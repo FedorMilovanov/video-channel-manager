@@ -1275,7 +1275,9 @@ def reconcile_comment_add(
     comment_id: Annotated[str, typer.Option("--comment-id")],
     current_title: Annotated[str, typer.Option("--current-title")],
     confirm_owner_map_sha256: Annotated[str, typer.Option("--confirm-owner-map-sha256")],
-    record: Annotated[bool, typer.Option("--record", help="Persist a local positive reconciliation receipt only")] = False,
+    record: Annotated[
+        bool, typer.Option("--record", help="Persist a local positive reconciliation receipt only")
+    ] = False,
     client_secret: Annotated[Path | None, typer.Option("--client-secret")] = None,
 ) -> None:
     """Reconcile a positive additional-comment effect after a concurrent owner edit; no provider writes."""
@@ -1396,7 +1398,14 @@ def reconcile_comment_add(
             writer.close()
             api.close()
     except (
-        OSError, ValueError, KeyError, TypeError, TimeoutError, AccountNotFoundError, YouTubeApiError, YouTubeWriteError
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        TimeoutError,
+        AccountNotFoundError,
+        YouTubeApiError,
+        YouTubeWriteError,
     ) as exc:
         console.print(f"[red]Read-only comment reconciliation stopped:[/red] {exc}")
         raise typer.Exit(code=2) from exc
