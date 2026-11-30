@@ -255,3 +255,19 @@ def test_public_cover_drift_after_post_is_uncertain(monkeypatch, tmp_path):
         s.run_one("03", execute=True, confirm=s.CONFIRM, receipt_dir=tmp_path)
     assert calls == [1]
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "unsafe_url",
+    [
+        "file:///etc/passwd",
+        "http://api.telegra.ph/getPage/test",
+        "https://evil.example/getPage/test",
+        "https://user:pass@api.telegra.ph/getPage/test",
+    ],
+)
+def test_read_rejects_non_https_or_unexpected_host(unsafe_url: str) -> None:
+    from urllib.request import Request
+
+    with pytest.raises(s.UnsafeRevision, match="Unexpected Telegraph URL scheme or host"):
+        s._read(Request(unsafe_url))

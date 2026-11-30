@@ -254,3 +254,21 @@ def test_outside_approved_window_no_slot_is_normal_noop(monitor, monkeypatch, ca
     assert monitor.main() is None
     assert "NO_SCHEDULED_SLOT_TODAY" in capsys.readouterr().out
     assert not (monitor.ROOT / "operator-logs/readback-2026-11-22.json").exists()
+
+
+@pytest.mark.parametrize(
+    "unsafe_url",
+    [
+        "http://graph.facebook.com/v26.0/123",
+        "file://graph.facebook.com/etc/passwd",
+        "https://user:pass@graph.facebook.com/v26.0/123",
+        "https://evil.example/v26.0/123",
+    ],
+)
+def test_get_rejects_non_https_or_credential_bearing_meta_urls(unsafe_url: str) -> None:
+    spec = importlib.util.spec_from_file_location("local_1925_raw", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with pytest.raises(RuntimeError, match="Unexpected Meta host"):
+        module.get(unsafe_url, "unused-token")

@@ -29,7 +29,7 @@ import re
 import stat
 import tempfile
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -246,7 +246,7 @@ def _edit_locked(args: argparse.Namespace, markdown_path: Path) -> int:
         seen.add(block_id)
 
     article["revision"] = args.revision
-    article.setdefault("metadata", {})["updated_at"] = date.today().isoformat()
+    article.setdefault("metadata", {})["updated_at"] = datetime.now(tz=UTC).date().isoformat()
     _require_source_credit(article)
     # Render/validate both outputs before the first write. Stage both files and
     # a rollback copy so a failed second replacement restores the original pair.
