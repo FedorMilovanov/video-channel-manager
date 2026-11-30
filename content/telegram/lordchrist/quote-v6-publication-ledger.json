@@ -3,7 +3,7 @@
   "schema_version": 3,
   "project_key": "lord-god-strength",
   "channel_username": "@lordchrist",
-  "queue_digest": "sha256:04080166ae8d63e3ff09cc9a5b5f1ec3aa7824ed60df37b20cc9f0329627680f",
+  "queue_digest": "sha256:d51f51e467b554c83f69da245a35b7ad08f78f41e734de7c656b2030f9fe1c3f",
   "entries": {
     "lordchrist-ryle-religion-cost": {
       "publication_id": "lordchrist-ryle-religion-cost",
@@ -682,7 +682,7 @@
     },
     "lordchrist-kuyper-near-unto-god": {
       "publication_id": "lordchrist-kuyper-near-unto-god",
-      "payload_sha256": "sha256:9717dee8539eee2a21f9fa27af3ed68184d8e7220c9cf05d44e9d90084129bea",
+      "payload_sha256": "sha256:55badb9caae039bfe4e2769b445f4254f9caa6bc0192faad2926b043663051bb",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -707,7 +707,7 @@
     },
     "lordchrist-bavinck-revelation": {
       "publication_id": "lordchrist-bavinck-revelation",
-      "payload_sha256": "sha256:2cbe96cc21d6fa734a3237503eadcfc1a54a2ec5b0a6b10e78182430ecfbb248",
+      "payload_sha256": "sha256:7fddfe8d6acefbef86863d4bf0daf7a3ea37a1cdac7aeb5becda7fb934500cb7",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
