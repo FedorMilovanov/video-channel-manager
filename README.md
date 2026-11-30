@@ -488,7 +488,7 @@ python -m pytest --cov=video_channel_manager --cov-report=term-missing
 pip-audit --skip-editable --desc on
 ```
 
-CI запускается на Python 3.11, 3.12 и 3.13. Blocking gates: dependency graph, compileall, vulnerability audit, Ruff correctness, Ruff formatting, strict mypy и full pytest. Completed-state CI `30994245235` прошёл во всех шести средах (`796 passed, 1 xfailed`, coverage `78%` по `14,306` statements, Ruff format `449` файлов, strict mypy `145` source files и три PowerShell environment green); актуальный срез `main` на 30.11.2026: **340** модулей под strict `mypy` и `coverage-ratchet` (`total_floor` `79.0%`, фактическое покрытие `79.64%`), **1 492** отформатированных файла, **0** `pending_owner_decision` в [`docs/operations/module-disposition.json`](docs/operations/module-disposition.json) и **5 700+** модульных/интеграционных тестов + PowerShell Pester в трёх окружениях.
+CI запускается на Python 3.11, 3.12 и 3.13. Blocking gates: dependency graph, compileall, vulnerability audit, Ruff correctness, Ruff formatting, strict mypy и full pytest. Completed-state CI `30994245235` прошёл во всех шести средах (`796 passed, 1 xfailed`, coverage `78%` по `14,306` statements, Ruff format `449` файлов, strict mypy `145` source files и три PowerShell environment green); актуальный срез `main` на 30.11.2026: **340** модулей под strict `mypy` и `coverage-ratchet` (`total_floor` `79.3%`, фактическое покрытие `79.85%`), **1 492** отформатированных файла, **0** `pending_owner_decision` в [`docs/operations/module-disposition.json`](docs/operations/module-disposition.json) и **5 700+** модульных/интеграционных тестов + PowerShell Pester в трёх окружениях.
 
 # Текущий статус развития
 

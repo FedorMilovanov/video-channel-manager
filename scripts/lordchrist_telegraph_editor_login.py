@@ -13,16 +13,25 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 TELEGRAPH_PAGE = "Rabstvo-svobody-11-11"
 AUTH_URL_PATTERN = re.compile(r"https://edit\.telegra\.ph/auth/[A-Za-z0-9_-]{8,256}\Z")
 MAX_API_RESPONSE_BYTES = 65_536
+_ALLOWED_API_HOSTS = frozenset({"api.telegra.ph", "api.telegram.org"})
 
 
 def post_form(url: str, fields: Mapping[str, str]) -> dict[str, Any]:
     """Send an HTTPS POST, keeping all credentials out of URL query strings."""
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in _ALLOWED_API_HOSTS
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        raise RuntimeError("Telegraph editor login API endpoint is not an allowed HTTPS host")
     request = Request(
         url,
         data=urlencode(fields).encode("utf-8"),
