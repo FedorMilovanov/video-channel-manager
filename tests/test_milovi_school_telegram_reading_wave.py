@@ -75,7 +75,9 @@ def test_three_exact_school_photo_releases_keep_cake_and_school_distinct() -> No
 
 def test_only_one_existing_provider_writer_and_no_competing_video_workflow() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert 'cron: "37 9 17,21,25 11 *"' in text
+    assert "schedule:" not in text
+    assert "cron:" not in text
+    assert "workflow_dispatch:" in text
     assert "group: milovi-cake-telegram-publisher" in text
     assert "workflow_run:" not in text
     assert "initialize-all" not in text
@@ -89,7 +91,8 @@ def test_only_one_existing_provider_writer_and_no_competing_video_workflow() -> 
     assert "python -m scripts.milovi_school_reading_due due" in text
     video = (ROOT / ".github/workflows/milovi-telegram-muted15-due-20261108.yml").read_text(encoding="utf-8")
     assert "group: milovi-cake-telegram-publisher" in video
-    assert 'cron: "7,27,47 16,17 8-22 11 *"' in video
+    assert "schedule:" not in video
+    assert "cron:" not in video
 
 
 def test_school_publications_start_pending_and_not_sent(tmp_path: Path) -> None:

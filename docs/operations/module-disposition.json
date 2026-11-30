@@ -41,15 +41,6 @@
       "evidence": "tests/test_lordchrist_quote_v5_render_proof.py"
     },
     {
-      "module": "video_channel_manager.milovi_telegram_follow_on",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_telegram_follow_on.py"
-      ],
-      "statements": 300,
-      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported milovi_telegram_follow_on, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
       "module": "video_channel_manager.platforms.vk.clips_candidate_triage",
       "status": "pending_owner_decision",
       "owning_tests": [
@@ -84,27 +75,6 @@
       ],
       "statements": 110,
       "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported telegram_quote_quality_v4, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.telegram_release_binding",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_telegram_release_binding.py"
-      ],
-      "statements": 36,
-      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported telegram_release_binding, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.telegram_research_release",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_telegram_release_binding.py",
-        "tests/test_telegram_release_review.py",
-        "tests/test_telegram_research_release.py",
-        "tests/test_telegram_rich_legacy_digests.py"
-      ],
-      "statements": 48,
-      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported telegram_research_release, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
     },
     {
       "module": "video_channel_manager.youtube_release_execution",

@@ -61,13 +61,14 @@ def test_quote_v4_preflight_keeps_the_exact_step_order() -> None:
     assert positions == sorted(positions)
 
 
-def test_quote_v4_preflight_automatic_trigger_still_requires_successful_main_ci() -> None:
+def test_quote_v4_preflight_retires_automatic_ci_and_pr_triggers() -> None:
     workflow = _workflow()
 
-    assert "- CI" in workflow
-    assert "github.event.workflow_run.conclusion == 'success'" in workflow
-    assert "github.event.workflow_run.head_branch == 'main'" in workflow
-    assert "refusing stale activation proof" in workflow
+    assert "workflow_run:" not in workflow
+    assert "pull_request:" not in workflow
+    assert "schedule:" not in workflow
+    assert "workflow_dispatch:" in workflow
+    assert "if: github.event_name == 'workflow_dispatch'" in workflow
 
 
 def test_quote_v4_preflight_dispatch_is_explicit_read_only_staging_only() -> None:
@@ -78,20 +79,6 @@ def test_quote_v4_preflight_dispatch_is_explicit_read_only_staging_only() -> Non
     assert "never authorizes a provider write" in workflow
     assert "staging_sha" in workflow
     assert "current_main" in workflow
-
-
-def test_quote_v4_preflight_staging_pull_request_run_requires_the_exact_label() -> None:
-    """A staged read-only proof is available only on an explicitly labelled
-    same-repository pull request; forks never receive repository secrets."""
-
-    workflow = _workflow()
-
-    assert "pull_request:" in workflow
-    assert "github.event.pull_request.head.repo.full_name == github.repository" in workflow
-    assert "contains(github.event.pull_request.labels.*.name, 'lordchrist-read-only-preflight')" in workflow
-    assert "github.event.pull_request.head.sha" in workflow
-    assert "This staged run is verification evidence only" in workflow
-    assert "Unsupported preflight event" in workflow
 
 
 def test_quote_v4_preflight_is_provider_inert_and_never_writes_state() -> None:

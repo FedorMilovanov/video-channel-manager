@@ -140,6 +140,9 @@ jobs:
         run: |
           set -euo pipefail
           python -m video_channel_manager.telegram_github_quality_gate \
+            --workflow ci.yml \
+            --sha "$GITHUB_SHA"
+          python -m video_channel_manager.telegram_github_quality_gate \
             --workflow milovi-telegram-feed-quality.yml \
             --sha "$GITHUB_SHA"
 
@@ -288,6 +291,9 @@ jobs:
             echo "main advanced after durable intent; do not send and do not replay this intent" >&2
             exit 3
           }
+          python -m video_channel_manager.telegram_github_quality_gate \
+            --workflow ci.yml \
+            --sha "$GITHUB_SHA"
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow milovi-telegram-feed-quality.yml \
             --sha "$GITHUB_SHA"
