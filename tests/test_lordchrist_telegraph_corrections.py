@@ -85,7 +85,7 @@ def test_corrected_page_created_exactly_once_without_split(monkeypatch, tmp_path
     args, ledger, original = setup(monkeypatch, tmp_path, "page_claimed")
     args.stage = "send-page"
     monkeypatch.setenv("LORDCHRIST_TELEGRAPH_ACCESS_TOKEN", "test-token")
-    monkeypatch.setattr(m, "HttpxLiveTransport", lambda: object())
+    monkeypatch.setattr(m, "HttpxLiveTransport", object)
     monkeypatch.setattr(m, "ensure_telegraph_token", lambda *a, **k: "test-token")
     calls = []
 

@@ -146,7 +146,7 @@ def test_historical_cached_manifest_accepts_fresh_optional_telemetry(tmp_path: P
         expected_source_id="historical-media-1",
         expected_source_duration_seconds=None,
         expected_path=media,
-        probe=lambda path: _fresh_report(path),
+        probe=_fresh_report,
     )
 
     assert parsed.manifest_sha256 == evidence.manifest_sha256

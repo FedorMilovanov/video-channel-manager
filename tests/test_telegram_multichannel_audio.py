@@ -193,7 +193,12 @@ def test_unauthorized_profile_never_contacts_provider(tmp_path, monkeypatch):
     profile = _profile(False)
     payload = _payload(profile, audio, thumb=thumb)
     called = []
-    with httpx.Client(transport=httpx.MockTransport(lambda req: called.append(req))) as client:
+
+    def _unexpected_request(req: httpx.Request) -> httpx.Response:
+        called.append(req)
+        raise AssertionError("unexpected HTTP request")
+
+    with httpx.Client(transport=httpx.MockTransport(_unexpected_request)) as client:
         with pytest.raises(ValueError, match="not authorized"):
             send_audio_once(profile, _target(profile), payload, token="test", client=client, now=NOW)
     assert not called

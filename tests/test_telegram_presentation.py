@@ -182,7 +182,7 @@ def test_renderer_uses_telegram_utf16_entity_offsets() -> None:
     post = TelegramQueue.model_validate(payload).posts[0]
 
     rendered = render_post(post)
-    body_bold = [entity for entity in rendered.expected_entities if entity.type == "bold"][0]
+    body_bold = next(entity for entity in rendered.expected_entities if entity.type == "bold")
     plain_before = rendered.text.split(emoji_quote, 1)[0]
     assert body_bold.offset == _utf16_length(plain_before)
     assert body_bold.length == _utf16_length(emoji_quote)

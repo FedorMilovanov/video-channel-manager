@@ -82,8 +82,7 @@ def _is_system_collection(collection: Any) -> bool:
     return (
         collection.privacy_status == "system"
         or collection.ref.remote_id.startswith("-")
-        or isinstance(raw_id, int)
-        and raw_id < 0
+        or (isinstance(raw_id, int) and raw_id < 0)
         or bool(collection.metadata.get("is_system"))
     )
 

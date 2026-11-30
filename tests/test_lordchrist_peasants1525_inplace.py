@@ -105,7 +105,7 @@ def test_page_revision_always_targets_existing_path(monkeypatch):
     monkeypatch.setattr(revision, "_prove_owner", lambda _: None)
     monkeypatch.setattr(revision, "_post_readback", lambda *_: None)
     monkeypatch.setattr(revision, "_proof_reconciled_page", lambda *_: None)
-    monkeypatch.setattr(revision, "HttpxLiveTransport", lambda: object())
+    monkeypatch.setattr(revision, "HttpxLiveTransport", object)
     called = []
 
     def edit(transport, payload_arg, **kwargs):

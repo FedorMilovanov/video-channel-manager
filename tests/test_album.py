@@ -281,3 +281,96 @@ def test_artwork_plan_reserves_neutral_plus_seven_active_states() -> None:
     assert len(plan["states"]) == 8
     assert plan["states"][0]["filename"] == "cover-neutral.png"
     assert plan["states"][-1]["filename"] == "track-07.png"
+
+
+def test_core_acquire_probe_render_verify_and_package_offline(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    import json
+    import subprocess
+    from types import SimpleNamespace
+
+    import video_channel_manager._album_core as core
+
+    root = tmp_path / "data" / "albums" / "black-man"
+    root.mkdir(parents=True)
+    manifest = core.create_album_manifest(project_key="legendary-poet", album_key="black-man", total_tracks=2)
+    manifest = core.configure_youtube_track(manifest, ordinal=1, video_id="VID00000001", title="Track One")
+    local_audio = tmp_path / "track-2.wav"
+    local_audio.write_bytes(b"local-audio-bytes")
+    manifest = core.configure_local_track(manifest, ordinal=2, path=local_audio, title="Track Two")
+
+    monkeypatch.setattr(core.shutil, "which", lambda _exe: "/usr/bin/fake-tool")
+
+    cached_track = root / "cache" / "track-01-VID00000001.m4a"
+
+    def fake_run(command: list[str], *, timeout_seconds: float) -> subprocess.CompletedProcess[str]:
+        assert timeout_seconds > 0
+        if "--dump-single-json" in command:
+            meta = {"id": "VID00000001", "channel_id": manifest.expected_channel_id}
+            return subprocess.CompletedProcess(command, 0, stdout=json.dumps(meta), stderr="")
+        if "--print" in command:
+            cached_track.parent.mkdir(parents=True, exist_ok=True)
+            cached_track.write_bytes(b"acquired-youtube-audio")
+            return subprocess.CompletedProcess(command, 0, stdout=f"{cached_track}\n", stderr="")
+        out_path = Path(command[-1])
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"rendered-mp4-bytes")
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(core, "_run", fake_run)
+    acquired_manifest = core.acquire_youtube_tracks(manifest, root=root, yt_dlp="yt-dlp")
+    assert acquired_manifest.tracks[0].status == "acquired"
+
+    monkeypatch.setattr(
+        core,
+        "probe_audio_file",
+        lambda path, **_kwargs: _FakeReport(path, 3665.0 if "track-01" in path.name else 12.0),
+    )
+    probed_manifest = core.probe_album_tracks(acquired_manifest, ffprobe="ffprobe")
+    assert [t.status for t in probed_manifest.tracks] == ["probed", "probed"]
+
+    timing = core.build_album_timing(probed_manifest, grid_seconds=5, minimum_gap_seconds=1.0)
+    assert timing.tracks[1].chapter_timestamp == "01:01:10"
+    timing_file = root / "timing.json"
+    core.save_album_timing(timing_file, timing)
+    reloaded_timing = core.load_album_timing(timing_file, manifest=probed_manifest)
+    assert reloaded_timing.timing_sha256 == timing.timing_sha256
+
+    artwork_dir = root / "artwork"
+    artwork_dir.mkdir(parents=True)
+    (artwork_dir / "cover-neutral.png").write_bytes(b"png")
+    (artwork_dir / "track-01.png").write_bytes(b"png1")
+    (artwork_dir / "track-02.png").write_bytes(b"png2")
+
+    rendered_final = core.render_album(probed_manifest, reloaded_timing, root=root, ffmpeg="ffmpeg")
+    assert rendered_final.is_file()
+
+    monkeypatch.setattr(
+        core,
+        "probe_media",
+        lambda _path, **_kwargs: SimpleNamespace(
+            duration_seconds=reloaded_timing.total_duration_seconds + 0.25,
+            to_dict=lambda: {"fixture": True},
+        ),
+    )
+    verification = core.verify_album_render(
+        probed_manifest,
+        reloaded_timing,
+        final_path=rendered_final,
+        duration_tolerance_seconds=1.0,
+    )
+    assert verification["verified"] is True
+
+    package = core.build_album_package(probed_manifest, reloaded_timing, verification, final_path=rendered_final)
+    assert package["provider_write_authorized"] is False
+    assert package["chapters"] == ["00:00 Track One", "01:01:10 Track Two"]
+
+    with pytest.raises(AlbumError, match="above tolerance"):
+        core.verify_album_render(
+            probed_manifest,
+            reloaded_timing,
+            final_path=rendered_final,
+            duration_tolerance_seconds=0.05,
+        )
