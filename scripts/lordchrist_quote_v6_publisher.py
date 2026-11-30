@@ -22,6 +22,7 @@ from video_channel_manager.telegram_presentation import (
     formatting_entities_match,
 )
 from video_channel_manager.telegram_state import (
+    daily_slot_closed_reason,
     initialize_ledger,
     load_dispatch,
     load_ledger,
@@ -256,6 +257,15 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
         raise ValueError("manual publication ID is not the strict next pending v6 publication")
     if mode == "scheduled" and expected_id is not None:
         raise ValueError("scheduled dispatch must not carry an explicit publication ID")
+    closed_reason = daily_slot_closed_reason(
+        ledger,
+        mode=mode,
+        scheduled_slot="morning" if mode == "scheduled" else None,
+        now=now,
+    )
+    if closed_reason is not None:
+        print(json.dumps({"prepared": False, "reason": closed_reason}))
+        return 3
     # Expected editorial HOLD is a safe no-op, not a failed provider attempt.
     # No target lookup, intent or protected-state write occurs on this path.
     try:

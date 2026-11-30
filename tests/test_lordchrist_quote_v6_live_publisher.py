@@ -204,8 +204,12 @@ def test_shared_writer_lock_and_state_first_send_last() -> None:
     assert "group: lordchrist-telegram-publisher" in workflow
     assert "cancel-in-progress: false" in workflow
     assert "queue: max" in workflow
+    assert 'cron: "7 1 * * *"' in workflow
+    assert 'cron: "37 3 * * *"' in workflow
+    assert 'cron: "13 5 * * *"' in workflow
     assert 'cron: "0 7 * * *"' in workflow
     assert 'cron: "23 7 * * *"' in workflow
+    assert "::notice title=lordchrist-quote-v6-prepare::" in workflow
     assert "GITHUB_WORKFLOW_SHA" in workflow
     assert "telegram_github_quality_gate" in workflow
     assert "Persist immutable pre-send intent" in workflow
