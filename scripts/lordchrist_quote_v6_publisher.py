@@ -46,6 +46,7 @@ from scripts.lordchrist_quote_v6_native_readonly import (
     QuoteV6NativeQueue,
     QuoteV6NativePost,
     build_editorial_v3_quote_v6_native_queue,
+    build_editorial_v4_quote_v6_native_queue,
     build_quote_v6_native_queue,
     build_restyled_quote_v6_native_queue,
 )
@@ -57,7 +58,8 @@ STATE_LEDGER = Path("content/telegram/lordchrist/quote-v6-publication-ledger.jso
 LEGACY_QUEUE = Path("content/telegram/lordchrist/verified-30-posts.json")
 LEGACY_LEDGER = Path("content/telegram/lordchrist/publication-ledger.json")
 PREVIOUS_V2_DIGEST = "sha256:13cac1b9630072b7929d8d96244153284779dc41961469d3f106e289df94eb0d"
-EXPECTED_DIGEST = "sha256:04080166ae8d63e3ff09cc9a5b5f1ec3aa7824ed60df37b20cc9f0329627680f"
+PREVIOUS_V3_DIGEST = "sha256:04080166ae8d63e3ff09cc9a5b5f1ec3aa7824ed60df37b20cc9f0329627680f"
+EXPECTED_DIGEST = "sha256:d51f51e467b554c83f69da245a35b7ad08f78f41e734de7c656b2030f9fe1c3f"
 EXPECTED_CHAT_ID = -1001295216957
 EXPECTED_BOT_ID = 8716602202
 EXPECTED_BOT_USERNAME = "preaching_mp3_bot"
@@ -67,7 +69,7 @@ MOSCOW = ZoneInfo("Europe/Moscow")
 
 def release_and_queue(root: Path) -> QuoteV6NativeQueue:
     release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"))
-    queue = build_editorial_v3_quote_v6_native_queue(root)
+    queue = build_editorial_v4_quote_v6_native_queue(root)
     required = {
         "schema_name": "video-channel-manager.lordchrist-v6-owner-requested-release",
         "schema_version": 1,
@@ -517,7 +519,7 @@ def migrate_editorial_v3(root: Path) -> None:
     from scripts.lordchrist_quote_v6_restyle import MANIFEST_PATH as V2_MANIFEST_PATH
 
     previous_queue = build_restyled_quote_v6_native_queue(root, manifest_path=V2_MANIFEST_PATH)
-    new_queue = release_and_queue(root)
+    new_queue = build_editorial_v3_quote_v6_native_queue(root)
     if previous_queue.digest != PREVIOUS_V2_DIGEST:
         raise ValueError("editorial v3 migration lost the exact live v2 baseline")
     path = root / STATE_PATH / STATE_LEDGER
@@ -578,6 +580,74 @@ def migrate_editorial_v3(root: Path) -> None:
     )
 
 
+def migrate_editorial_v4(root: Path) -> None:
+    """Rebind #28 Kuyper and #29 Bavinck to 1908 Dutch PD retranslations on the 13-published / 17-pending ledger."""
+    previous_queue = build_editorial_v3_quote_v6_native_queue(root)
+    new_queue = release_and_queue(root)
+    if previous_queue.digest != PREVIOUS_V3_DIGEST:
+        raise ValueError("editorial v4 migration lost the exact live v3 baseline")
+    path = root / STATE_PATH / STATE_LEDGER
+    ledger = load_ledger(path, previous_queue)
+    before = {p.publication_id: p for p in previous_queue.posts}
+    after = {p.publication_id: p for p in new_queue.posts}
+    if before.keys() != after.keys() or len(before) != 30:
+        raise ValueError("editorial v4 migration must preserve all 30 publication IDs")
+    changed: list[str] = []
+    published = 0
+    for publication_id, entry in ledger.entries.items():
+        old_post, new_post = before[publication_id], after[publication_id]
+        if entry.state == "published":
+            if (
+                entry.provider_effect != "verified"
+                or not entry.message_id
+                or entry.published_at_utc is None
+                or new_post.payload_sha256 != old_post.payload_sha256
+                or new_post.html_text != old_post.html_text
+            ):
+                raise ValueError("protected published history changed: " + publication_id)
+            published += 1
+            continue
+        if (
+            entry.state != "pending"
+            or entry.provider_effect != "impossible"
+            or entry.intent_id is not None
+            or entry.workflow_run_id is not None
+            or entry.message_id is not None
+            or entry.last_error is not None
+        ):
+            raise ValueError("pending editorial v4 migration is not safe: " + publication_id)
+        if old_post.payload_sha256 != new_post.payload_sha256:
+            changed.append(publication_id)
+    if published != 13 or set(changed) != {
+        "lordchrist-kuyper-near-unto-god",
+        "lordchrist-bavinck-revelation",
+    }:
+        raise ValueError("editorial v4 migration requires 13 verified and exact rebind of #28 and #29")
+    guard_cross_track(root)
+    for publication_id in changed:
+        ledger.entries[publication_id].payload_sha256 = after[publication_id].payload_sha256
+    ledger.queue_digest = new_queue.digest
+    save_ledger(path, ledger)
+    verified = load_ledger(path, new_queue)
+    if sum(e.state == "published" for e in verified.entries.values()) != 13:
+        raise ValueError("editorial v4 migration disturbed published history")
+    print(
+        json.dumps(
+            {
+                "migrated": True,
+                "kind": "editorial-v4",
+                "published_unchanged": 13,
+                "pending_preserved": 17,
+                "pending_payload_rebound": len(changed),
+                "rebound_publication_ids": sorted(changed),
+                "new_digest": new_queue.digest,
+                "provider_send": False,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
 def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, resolved_by: str) -> None:
     """Isolate an item with a concrete unresolved rights blocker without provider sends."""
     queue = release_and_queue(root)
@@ -625,6 +695,7 @@ def main() -> int:
             "migrate",
             "migrate-editorial",
             "migrate-editorial-v3",
+            "migrate-editorial-v4",
             "skip-blocked",
             "prepare",
             "send",
@@ -637,9 +708,9 @@ def main() -> int:
     parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
     args = parser.parse_args()
     root = args.root.resolve()
-    if args.command in {"init", "migrate", "migrate-editorial"}:
+    if args.command in {"init", "migrate", "migrate-editorial", "migrate-editorial-v3"}:
         raise ValueError(
-            "Historical v6 ledger initialization/migrations are retired on the live 12/18+ ledger. "
+            "Historical v6 ledger initialization/migrations are retired on the live 13/17+ ledger. "
             "No state mutation: prepare a separately reviewed exact pending-only successor release."
         )
     if args.command == "validate":
@@ -648,8 +719,8 @@ def main() -> int:
             make_rendered(post)
         print(json.dumps({"count": len(queue.posts), "digest": queue.digest, "release_requested": True}))
         return 0
-    if args.command == "migrate-editorial-v3":
-        migrate_editorial_v3(root)
+    if args.command == "migrate-editorial-v4":
+        migrate_editorial_v4(root)
         return 0
     if args.command == "skip-blocked":
         if not args.publication_id or not args.reason:

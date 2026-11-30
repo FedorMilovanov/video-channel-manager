@@ -357,15 +357,15 @@ def test_quote_v6_fault_after_response_before_commit_cannot_replay(
     assert strict_next_post(queue, durable)[0] is None
 
 
-RETIRED_MUTATIONS = ("initialize", "migrate-restyle", "migrate-editorial-v2")
+RETIRED_MUTATIONS = ("initialize", "migrate-restyle", "migrate-editorial-v2", "migrate-editorial-v3")
 
 
 def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
-    """The 11/19-era migrations must be unreachable, not merely discouraged."""
+    """The 11/19-era and 12/18-era migrations must be unreachable, not merely discouraged."""
 
     workflow = WORKFLOW.read_text(encoding="utf-8")
     guard = workflow.index(
-        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v3" && "$V6_ACTION" != "skip-blocked" ]]; then'
+        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v4" && "$V6_ACTION" != "skip-blocked" ]]; then'
     )
     guard_exit = workflow.index("exit 2", guard)
     assert "Retired v6 state mutation cannot run" in workflow
@@ -374,7 +374,7 @@ def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
         assert guard < guard_exit < branch, action
 
 
-@pytest.mark.parametrize("command", ("init", "migrate", "migrate-editorial"))
+@pytest.mark.parametrize("command", ("init", "migrate", "migrate-editorial", "migrate-editorial-v3"))
 def test_cli_refuses_retired_mutations_without_touching_state(monkeypatch, command: str) -> None:
     import sys
 
