@@ -225,6 +225,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main() -> int:
+    raise RuntimeError("VK_WAVE6_RETIRED_IMPORT_BLOCKED: use the reviewed wave operator.")
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=("claim", "edit"))
     parser.add_argument("--repo-root", type=Path, default=Path("."))

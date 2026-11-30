@@ -42,3 +42,12 @@ Do not delete workflows by age, prefix, or a misleading filename. Historical sta
 ## Exact acceptance
 
 Both Milovi due workflows keep original crons, `workflow_dispatch` read-only validation, `actions: write` exclusively to dispatch the unchanged single canonical Milovi publisher, shared concurrency with `cancel-in-progress: false`, exact quality checks and strict time/ledger gates. They lose `workflow_run`, repeat `initialize-all`, state pushes, persisted checkout credentials and `contents: write`. No provider requests, ledger mutation or reupload. Their init scripts remain as testable code, **not** automatic execution authority. Must pass exact PR-head Python, PowerShell, secret, Milovi contracts and required branch checks before merge.
+
+### Post-audit addendum — 30 November 2026
+
+Following the November 2026 workflow and complexity-reduction cleanup (`main@f5fd20a0`):
+
+- **Current directory totals:** **46** active workflow files in `.github/workflows/` and **6** retired workflows preserved as non-executable historical evidence in `.github/retired-workflows/`.
+- **Elapsed November 2026 cron & listener retirement completed:** `milovi-telegram-muted15-due-20261108.yml`, `milovi-telegram-school-reading-due-20261117.yml`, `lordchrist-shorts4-publisher.yml`, `lord-god-instagram-quote-readback-20261112.yml`, and `lord-god-reels-cloud-readback-20261112.yml` are now `workflow_dispatch`-only (`schedule:` removed); `lordchrist-shorts4-publisher.yml` and `lordchrist-quote-v4-preflight.yml` also retired their `workflow_run:` / `pull_request:` triggers, leaving **0** active `workflow_run:` workflows and **6** scheduled workflows (`lordchrist-charnock-scheduled-reissue`, `lordchrist-quiz-series-03-poster`, `lordchrist-quote-v6-publisher`, `lordchrist-release-backlog`, `lordchrist-telegram-poster`, `secret-scan`).
+- **Cross-lane gates & concurrency:** all three Milovi Telegram writers now enforce both `ci.yml` and `milovi-telegram-feed-quality.yml` on the exact `main` SHA before state/provider steps (while provider-free `milovi-reconcile-provider-outcome.yml` binds exact `main` SHA without blocking uncertain-outcome recovery on a quality workflow), and Lord God Instagram / VK workflows share single-target concurrency groups (`lord-god-instagram-publisher`, `lord-god-vk-publisher`) with `cancel-in-progress: false` and `queue: max`.
+

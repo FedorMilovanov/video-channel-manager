@@ -27,6 +27,7 @@ def _build_resumable_plan(snapshot: dict[str, object], policy: dict[str, object]
 
 
 def main() -> int:
+    raise RuntimeError("VK_WAVE6_RETIRED_IMPORT_BLOCKED: use the reviewed wave operator.")
     base_runner.build_final_megawave_plan = _build_resumable_plan
     return base_runner.main()
 

@@ -97,6 +97,7 @@ def _write_lock(args: argparse.Namespace, community_id: int) -> ContextManager[N
 
 
 def main(argv: list[str] | None = None) -> int:
+    raise RuntimeError("VK_WAVE6_RETIRED_IMPORT_BLOCKED: use the reviewed wave operator.")
     args = sync.build_parser().parse_args(argv)
     community_id, source_channel_id, project_key = _provider_identity(args)
     runtime = sync.SyncRuntime(
