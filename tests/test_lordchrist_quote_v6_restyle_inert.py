@@ -56,11 +56,11 @@ def test_restyle_cannot_change_history_or_source(tmp_path: Path) -> None:
 
 def _legacy_ledger_before_migration():
     from scripts.lordchrist_quote_v6_native_readonly import SOURCE_PATH, build_quote_v6_native_queue
+    from scripts.lordchrist_quote_v6_restyle import V1_MANIFEST_PATH, build_restyle_preview
     from video_channel_manager.telegram_state import initialize_ledger
-    from scripts.lordchrist_quote_v6_restyle import build_restyle_preview
 
     queue = build_quote_v6_native_queue(ROOT / SOURCE_PATH)
-    proposal = build_restyle_preview(ROOT)
+    proposal = build_restyle_preview(ROOT, manifest_path=V1_MANIFEST_PATH)
     ledger = initialize_ledger(queue)
     for index, published in enumerate(proposal["published_immutable"], start=1):
         entry = ledger.entries[published["publication_id"]]

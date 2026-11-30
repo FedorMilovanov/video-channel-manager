@@ -71,7 +71,7 @@ def test_inert_context_repair_candidates_preserve_exact_original_russian_spans()
         assert quote[begin:finish].endswith(end)
 
 
-def test_frozen_review_register_has_30_exact_sha_bound_cards_and_zero_grants():
+def test_review_register_and_activation_bind_30_v3_cards_with_16_cleared_and_2_rights_holds():
     queue = publisher.release_and_queue(ROOT)
     register = json.loads((ROOT / REVIEW_PATH).read_text(encoding="utf-8"))
     activation = json.loads((ROOT / ACTIVATION_PATH).read_text(encoding="utf-8"))
@@ -79,19 +79,37 @@ def test_frozen_review_register_has_30_exact_sha_bound_cards_and_zero_grants():
     assert register["publication_count"] == len(queue.posts) == 30
     assert register["published_snapshot"] == 12
     assert register["pending_snapshot"] == 18
-    assert activation["entries"] == []
+    assert len(activation["entries"]) == 16
+    assert set(activation["blocked_rights_publication_ids"]) == {
+        "lordchrist-kuyper-near-unto-god",
+        "lordchrist-bavinck-revelation",
+    }
     by_id = {card["publication_id"]: card for card in register["entries"]}
     assert len(by_id) == 30
     assert set(by_id) == {post.publication_id for post in queue.posts}
+    cleared_pending = 0
+    held_pending = 0
     for post in queue.posts:
         card = by_id[post.publication_id]
         assert card["payload_sha256"] == post.payload_sha256
         assert card["source_russian_sha256"] == post.source.original_ru_quote_sha256
         assert card["original_english_span_sha256"] == post.source.original_english_span_sha256
         assert card["source_url"] == post.source.url
-        assert card["semantic_verdict"] != "PASS_MEANING"
-        assert card["rights_clearance"] == "not_cleared"
+        if card["published_history"]:
+            assert card["semantic_verdict"] != "PASS_MEANING"
+            assert card["rights_clearance"] == "not_cleared"
+        elif post.publication_id in activation["blocked_rights_publication_ids"]:
+            assert card["rights_clearance"] != "documented_cleared"
+            held_pending += 1
+        else:
+            assert card["semantic_verdict"] == "PASS_MEANING"
+            assert card["rights_clearance"] == "documented_cleared"
+            assert card["original_collation"] == "source_collated_pre_publication"
+            assert card["russian_translation_review"] == "post_publication_human_review_pending"
+            cleared_pending += 1
     assert sum(card["published_history"] for card in register["entries"]) == 12
+    assert cleared_pending == 16
+    assert held_pending == 2
 
 
 def _activate(tmp_path: Path, post):
@@ -157,13 +175,14 @@ def _github_receipt(tmp_path: Path, *, mode: str = "valid"):
 
 
 def test_unapproved_original_review_register_fails_before_github_network(example):
-    root, queue, post = example
+    root, queue, _post = example
+    unapproved_post = next(p for p in queue.posts if p.publication_id == "lordchrist-kuyper-near-unto-god")
 
     def unexpected_get(_url, _token):
         raise AssertionError("must not contact GitHub before local source/rights approval")
 
     with pytest.raises(SemanticApprovalHold, match="no independent acceptance"):
-        require_semantic_approval(root, queue, post, github_get=unexpected_get)
+        require_semantic_approval(root, queue, unapproved_post, github_get=unexpected_get)
 
 
 @pytest.mark.parametrize("mode", ["valid", "self", "drift", "revoked", "unrelated"])
@@ -221,7 +240,7 @@ def test_historical_mutating_cli_commands_cannot_reinitialize_or_rebind_live_led
 
 def test_workflow_refuses_deprecated_manual_state_writes() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
-    guard = 'if [[ "$V6_ACTION" != "publish" ]]; then'
+    guard = 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v3" && "$V6_ACTION" != "skip-blocked" ]]; then'
     assert workflow.index(guard) < workflow.index('if [[ "$V6_ACTION" == "initialize" ]]; then')
     assert "pull-requests: read" in workflow
     assert workflow.count("GITHUB_TOKEN: ${{ github.token }}") == 2

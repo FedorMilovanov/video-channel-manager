@@ -49,6 +49,12 @@ def test_exact_html_plain_text_and_entities_roundtrip(index: int) -> None:
     assert len(plain.encode("utf-16-le")) // 2 <= 4096
     if post.presentation_style == "legacy_blockquote":
         assert {entity.type for entity in entities} == {"blockquote", "italic"}
+    elif post.presentation_style == "editorial_l1_v3":
+        body = post.html_text.rpartition("\n<i>")[0]
+        expected = {"blockquote", "italic"}
+        if "<b>" in body:
+            expected.add("bold")
+        assert {entity.type for entity in entities} == expected
     else:
         body = post.html_text.rpartition("\n<i>")[0]
         expected = {"italic"}
@@ -358,7 +364,9 @@ def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
     """The 11/19-era migrations must be unreachable, not merely discouraged."""
 
     workflow = WORKFLOW.read_text(encoding="utf-8")
-    guard = workflow.index('if [[ "$V6_ACTION" != "publish" ]]; then')
+    guard = workflow.index(
+        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v3" && "$V6_ACTION" != "skip-blocked" ]]; then'
+    )
     guard_exit = workflow.index("exit 2", guard)
     assert "Retired v6 state mutation cannot run" in workflow
     for action in RETIRED_MUTATIONS:
