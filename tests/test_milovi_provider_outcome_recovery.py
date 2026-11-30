@@ -313,3 +313,50 @@ def test_milovi_archive_verification_and_cli_roundtrip(
         ],
     )
     assert milovi_artifact.main() == 0
+
+    def fake_json(url: str, *, token: str) -> dict[str, Any]:
+        assert token == "secret"
+        if url.endswith(f"/runs/{RUN_ID}/attempts/{ATTEMPT}"):
+            return _run()
+        if "/jobs?" in url:
+            return _jobs()
+        if "/artifacts?" in url:
+            payload = _artifacts()
+            payload["artifacts"][0]["digest"] = digest
+            payload["artifacts"][0]["size_in_bytes"] = len(archive)
+            return payload
+        raise AssertionError(f"unexpected url: {url}")
+
+    monkeypatch.setattr(milovi_artifact, "_safe_github_json", fake_json)
+    proved_path = tmp_path / "proved.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi-artifact",
+            "prove",
+            "--dispatch",
+            str(dispatch_path),
+            "--source-run-id",
+            RUN_ID,
+            "--source-run-attempt",
+            ATTEMPT,
+            "--publication-id",
+            PUBLICATION_ID,
+            "--proof-output",
+            str(proved_path),
+        ],
+    )
+    assert milovi_artifact.main() == 0
+    assert proved_path.is_file()
+
+    bad_proof = proof.model_copy(update={"workflow_path": ".github/workflows/svodka-canary.yml"})
+    bad_proof_path = tmp_path / "bad-proof.json"
+    bad_proof_path.write_text(bad_proof.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["milovi-artifact", "fetch", "--proof", str(bad_proof_path), "--outcome-output", str(out_path)],
+    )
+    with pytest.raises(ValueError, match="not an exact Milovi provider-outcome proof"):
+        milovi_artifact.main()

@@ -13,6 +13,7 @@ concurrency:
   # Share with all Milovi Telegram article/photo/video mutations and state writes.
   group: milovi-cake-telegram-publisher
   cancel-in-progress: false
+  queue: max
 
 jobs:
   school-three-single-dispatcher:

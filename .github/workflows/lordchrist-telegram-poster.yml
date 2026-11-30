@@ -626,7 +626,7 @@ jobs:
             exit 3
           }
 
-          git -C "$STATE_DIR" fetch --no-tags origin "$STATE_BRANCH"
+          git -C "$STATE_DIR" fetch --no-tags origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$LEDGER_RELATIVE_PATH" > .runtime/remote-v4-ledger.json
           cmp -s "$LEDGER_PATH" .runtime/remote-v4-ledger.json || {
             echo "Remote v4 ledger differs from the exact initialized ledger." >&2
@@ -759,7 +759,7 @@ jobs:
             exit 3
           }
 
-          git -C "$STATE_DIR" fetch --no-tags origin "$STATE_BRANCH"
+          git -C "$STATE_DIR" fetch --no-tags origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$LEDGER_RELATIVE_PATH" > .runtime/remote-ledger.json
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$evidence_rel_dir/dispatch.json" > .runtime/remote-dispatch.json
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$evidence_rel_dir/rendered.json" > .runtime/remote-rendered.json
@@ -1155,7 +1155,7 @@ jobs:
             exit 3
           }
 
-          git -C "$STATE_DIR" fetch --no-tags origin "$STATE_BRANCH"
+          git -C "$STATE_DIR" fetch --no-tags origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$HISTORICAL_LEDGER_RELATIVE_PATH" > .runtime/remote-historical-ledger.json
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$evidence_rel_dir/intent.json" > .runtime/remote-historical-intent.json
           cmp -s "$HISTORICAL_INTENT_PATH" .runtime/remote-historical-intent.json || {

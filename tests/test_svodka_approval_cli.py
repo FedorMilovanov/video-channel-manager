@@ -72,3 +72,41 @@ def test_wrong_approved_release_digest_fails_closed(tmp_path: Path) -> None:
             approval_path=bad_approval,
             output_path=tmp_path / "should-not-exist.json",
         )
+
+
+def test_svodka_approval_cli_main_and_validation_guards(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from video_channel_manager.svodka_approval_cli import main
+
+    output = tmp_path / "cli-release.json"
+    rc = main(
+        [
+            "--profile",
+            str(PROFILE_PATH),
+            "--queue",
+            str(QUEUE_PATH),
+            "--binding",
+            str(BINDING_PATH),
+            "--approval",
+            str(APPROVAL_PATH),
+            "--output",
+            str(output),
+        ]
+    )
+    assert rc == 0
+    assert output.is_file()
+    out = capsys.readouterr().out
+    assert "approved_release_digest=sha256:" in out
+    assert "provider_write_performed=false" in out
+
+    naive_payload = json.loads(APPROVAL_PATH.read_text(encoding="utf-8"))
+    naive_payload["reviewed_at"] = "2026-08-08T10:00:00"
+    naive_path = tmp_path / "naive-approval.json"
+    naive_path.write_text(json.dumps(naive_payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="timezone-aware"):
+        load_svodka_release_approval(naive_path)
+
+    with pytest.raises(ValueError, match="invalid Svodka release approval"):
+        load_svodka_release_approval(tmp_path / "missing-approval.json")

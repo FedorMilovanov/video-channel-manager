@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -279,3 +280,166 @@ def test_recovered_outcome_must_match_persisted_dispatch_exactly() -> None:
 
     with pytest.raises(ValueError, match="differs from recovery request"):
         validate_recovered_outcome(dispatch, outcome, requested_publication_id="svodka-other-publication")
+
+    wrong_pub = outcome.model_copy(update={"publication_id": "svodka-different-publication"})
+    with pytest.raises(ValueError, match="publication differs from persisted dispatch"):
+        validate_recovered_outcome(dispatch, wrong_pub, requested_publication_id=PUBLICATION_ID)
+
+
+def test_svodka_outcome_artifact_cli_prove_fetch_and_validate_roundtrip(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import hashlib
+    import io
+    import sys
+    import zipfile
+
+    dispatch = _dispatch()
+    dispatch_path = tmp_path / "dispatch.json"
+    dispatch_path.write_text(dispatch.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    outcome = GenericProviderOutcome(
+        schema_name="video-channel-manager.telegram-generic-provider-outcome",
+        schema_version=1,
+        publication_id=PUBLICATION_ID,
+        provider_payload_sha256=PAYLOAD_SHA,
+        provider_effect="may_exist",
+        retryable=False,
+        error="ambiguous response",
+        receipt=None,
+    )
+    outcome_raw = (outcome.model_dump_json(indent=2) + "\n").encode("utf-8")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("svodka-outcome.json", outcome_raw)
+    archive = buf.getvalue()
+    archive_digest = "sha256:" + hashlib.sha256(archive).hexdigest()
+
+    def fake_json(url: str, *, token: str) -> dict[str, Any]:
+        assert token == "gh-token"
+        if url.endswith(f"/runs/{RUN_ID}/attempts/{ATTEMPT}"):
+            return _run(".github/workflows/svodka-canary.yml", "workflow_dispatch")
+        if "/jobs?" in url:
+            return _jobs(".github/workflows/svodka-canary.yml")
+        if "/artifacts?" in url:
+            payload = _artifacts()
+            payload["artifacts"][0]["digest"] = archive_digest
+            payload["artifacts"][0]["size_in_bytes"] = len(archive)
+            return payload
+        raise AssertionError(f"unexpected url: {url}")
+
+    monkeypatch.setattr(outcome_artifact, "_safe_github_json", fake_json)
+    monkeypatch.setattr(outcome_artifact, "_safe_github_bytes", lambda url, *, token, max_bytes: archive)
+    monkeypatch.setenv("GITHUB_API_URL", "https://api.github.test")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setenv("GH_TOKEN", "gh-token")
+
+    proof_path = tmp_path / "proof.json"
+    out_path = tmp_path / "recovered-outcome.json"
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "svodka-outcome-artifact",
+            "prove",
+            "--dispatch",
+            str(dispatch_path),
+            "--source-run-id",
+            RUN_ID,
+            "--source-run-attempt",
+            ATTEMPT,
+            "--publication-id",
+            PUBLICATION_ID,
+            "--proof-output",
+            str(proof_path),
+        ],
+    )
+    assert outcome_artifact.main() == 0
+    assert proof_path.is_file()
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "svodka-outcome-artifact",
+            "fetch",
+            "--proof",
+            str(proof_path),
+            "--outcome-output",
+            str(out_path),
+        ],
+    )
+    assert outcome_artifact.main() == 0
+    assert out_path.read_bytes() == outcome_raw
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "svodka-outcome-artifact",
+            "validate",
+            "--dispatch",
+            str(dispatch_path),
+            "--outcome",
+            str(out_path),
+            "--publication-id",
+            PUBLICATION_ID,
+        ],
+    )
+    assert outcome_artifact.main() == 0
+
+
+def test_svodka_outcome_artifact_http_json_and_validation_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    with pytest.raises(ValueError, match="exact owner/repository"):
+        fetch_provider_outcome_artifact_proof(
+            api_url="https://api.github.test",
+            repository="../bad",
+            token="tok",
+            dispatch=_dispatch(),
+            source_run_id=RUN_ID,
+            source_run_attempt=ATTEMPT,
+            requested_publication_id=PUBLICATION_ID,
+        )
+    with pytest.raises(ValueError, match="read credentials"):
+        fetch_provider_outcome_artifact_proof(
+            api_url="https://api.github.test",
+            repository="owner/repo",
+            token="  ",
+            dispatch=_dispatch(),
+            source_run_id=RUN_ID,
+            source_run_attempt=ATTEMPT,
+            requested_publication_id=PUBLICATION_ID,
+        )
+
+    class _JsonResp(io.BytesIO):
+        def __enter__(self) -> "_JsonResp":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr(
+        outcome_artifact.urllib.request,
+        "urlopen",
+        lambda req, timeout=30: _JsonResp(b'{"ok": true}'),
+    )
+    assert outcome_artifact._safe_github_json("https://api.github.test/x", token="t") == {"ok": True}
+
+    monkeypatch.setattr(
+        outcome_artifact.urllib.request,
+        "urlopen",
+        lambda req, timeout=30: _JsonResp(b"[1, 2]"),
+    )
+    with pytest.raises(RuntimeError, match="non-object response"):
+        outcome_artifact._safe_github_json("https://api.github.test/x", token="t")
+
+    def _boom(req: object, timeout: int = 30) -> object:
+        raise OSError("network down")
+
+    monkeypatch.setattr(outcome_artifact.urllib.request, "urlopen", _boom)
+    with pytest.raises(RuntimeError, match="proof unavailable"):
+        outcome_artifact._safe_github_json("https://api.github.test/x", token="t")

@@ -28,6 +28,7 @@ permissions:
 concurrency:
   group: milovi-cake-telegram-publisher
   cancel-in-progress: false
+  queue: max
 
 jobs:
   exact-control-plane:

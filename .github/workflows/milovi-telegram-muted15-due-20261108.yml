@@ -13,6 +13,7 @@ concurrency:
   # Same group as canonical Milovi publisher; state writes never overlap.
   group: milovi-cake-telegram-publisher
   cancel-in-progress: false
+  queue: max
 
 jobs:
   exact-owner-video-control:

@@ -84,6 +84,9 @@ def test_reconciliation_writes_confirmed_absent_outcome_only_after_proof() -> No
         resolution_index,
     )
     assert proof_index < resolution_index < quality_index < commit_index
+    assert 'SVODKA_SKIPPED_STATE_BASE_SHA=$(git -C "$STATE_DIR" rev-parse HEAD)' in workflow
+    assert '[[ "$parent_sha" == "$SVODKA_SKIPPED_STATE_BASE_SHA" ]]' in workflow
+    assert '[[ "$remote_before" == "$parent_sha" ]]' in workflow
     assert '--sha "$GITHUB_SHA"' in workflow
     assert 'provider_effect="confirmed_absent"' in workflow
     assert "retryable=True" in workflow

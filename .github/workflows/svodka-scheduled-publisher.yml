@@ -336,7 +336,7 @@ jobs:
             echo "remote state branch does not contain exact legacy recovery intent" >&2
             exit 3
           }
-          git -C "$STATE_DIR" fetch --no-tags origin "$STATE_BRANCH"
+          git -C "$STATE_DIR" fetch --no-tags origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$LEDGER_RELATIVE_PATH" > .runtime/remote-ledger.json
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$evidence_rel_dir/dispatch.json" > .runtime/remote-dispatch.json
           python -m video_channel_manager.telegram_multichannel_cli verify-intent \

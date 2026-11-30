@@ -385,3 +385,110 @@ def test_lordchrist_artifact_download_rejects_unsafe_initial_api_url(unsafe_api_
             token="top-secret",
             proof=proof_for(archive),
         )
+
+
+def test_lordchrist_outcome_artifact_cli_and_fetch_roundtrip(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    dispatch, run_payload, jobs_payload, artifacts_payload = source_proof_payloads()
+    archive = archive_bytes()
+    artifacts_payload["artifacts"][0]["size_in_bytes"] = len(archive)
+    artifacts_payload["artifacts"][0]["digest"] = "sha256:" + hashlib.sha256(archive).hexdigest()
+
+    dispatch_path = tmp_path / "dispatch.json"
+    dispatch_path.write_text(dispatch.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    proof_path = tmp_path / "proof.json"
+    outcome_path = tmp_path / "outcome.json"
+
+    def fake_json(url: str, *, token: str) -> dict[str, Any]:
+        assert token == "gh-token"
+        if url.endswith("/runs/12345/attempts/1"):
+            return run_payload
+        if "/jobs?" in url:
+            return jobs_payload
+        if "/artifacts?" in url:
+            return artifacts_payload
+        raise AssertionError(f"unexpected url: {url}")
+
+    monkeypatch.setattr(artifact_module, "_safe_github_json", fake_json)
+    monkeypatch.setattr(artifact_module, "_safe_github_bytes", lambda url, *, token, max_bytes: archive)
+    monkeypatch.setenv("GITHUB_API_URL", "https://api.github.test")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repository")
+    monkeypatch.setenv("GH_TOKEN", "gh-token")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lordchrist-outcome-artifact",
+            "--dispatch",
+            str(dispatch_path),
+            "--source-run-id",
+            "12345",
+            "--source-run-attempt",
+            "1",
+            "--publication-id",
+            dispatch.publication_id,
+            "--proof-output",
+            str(proof_path),
+            "--outcome-output",
+            str(outcome_path),
+        ],
+    )
+    assert artifact_module.main() == 0
+    assert proof_path.is_file()
+    assert outcome_path.read_bytes() == outcome_bytes()
+
+    with pytest.raises(ValueError, match="exact owner/repository"):
+        artifact_module.fetch_lordchrist_provider_outcome_artifact_proof(
+            api_url="https://api.github.test",
+            repository="../bad",
+            token="gh-token",
+            dispatch=dispatch,
+            source_run_id="12345",
+            source_run_attempt="1",
+            requested_publication_id=dispatch.publication_id,
+        )
+    with pytest.raises(ValueError, match="read credentials"):
+        artifact_module.fetch_lordchrist_provider_outcome_artifact_proof(
+            api_url="https://api.github.test",
+            repository="owner/repository",
+            token="   ",
+            dispatch=dispatch,
+            source_run_id="12345",
+            source_run_attempt="1",
+            requested_publication_id=dispatch.publication_id,
+        )
+
+
+def test_lordchrist_outcome_artifact_safe_github_json_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _JsonResp(io.BytesIO):
+        def __enter__(self) -> "_JsonResp":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr(
+        artifact_module.urllib.request,
+        "urlopen",
+        lambda req, timeout=30: _JsonResp(b'{"ok": 1}'),
+    )
+    assert artifact_module._safe_github_json("https://api.github.test/x", token="t") == {"ok": 1}
+
+    monkeypatch.setattr(
+        artifact_module.urllib.request,
+        "urlopen",
+        lambda req, timeout=30: _JsonResp(b"[1]"),
+    )
+    with pytest.raises(RuntimeError, match="non-object response"):
+        artifact_module._safe_github_json("https://api.github.test/x", token="t")
+
+    def _boom(req: object, timeout: int = 30) -> object:
+        raise OSError("boom")
+
+    monkeypatch.setattr(artifact_module.urllib.request, "urlopen", _boom)
+    with pytest.raises(RuntimeError, match="proof unavailable"):
+        artifact_module._safe_github_json("https://api.github.test/x", token="t")
