@@ -10,15 +10,15 @@ $ErrorActionPreference = 'Stop'
 $repo = 'FedorMilovanov/video-channel-manager'
 $workflow = 'lordchrist-charnock-scheduled-reissue.yml'
 $manifestPath = 'content/telegram/lordchrist/telegraph-v1/charnock/charnock-reschedule-2026.json'
+$v3CalendarPath = 'content/telegram/lordchrist/telegraph-v1/charnock/charnock-recovery-calendar-v3-20261124.json'
 $ledgerPath = 'content/telegram/lordchrist/telegraph-v1/publication-ledger.json'
 $approvedManifestSha256 = '13f3716d5dffc32291ac3c9ee12f82591389bcb5154e7ecf0a534741c6b960fd'
-$approvedWorkflowBlob = '3cd700040228cd6b6ba2227ad22cd87e7d7e9c32'
+$approvedWorkflowBlob = '8fc1f15e252bdcb6ee7bbf869d35582e0642bdbe'
 $confirm = 'RUN_APPROVED_CHARNOCK_SLOT_ONCE'
 $slots = [ordered]@{
-    '2026-11-20' = 'lordchrist-telegraph-charnock-09'
-    '2026-11-24' = 'lordchrist-telegraph-charnock-10'
     '2026-11-27' = 'lordchrist-telegraph-charnock-11'
     '2026-12-01' = 'lordchrist-telegraph-charnock-12'
+    '2026-12-18' = 'lordchrist-telegraph-charnock-10'
 }
 if ($Dispatch -and $ProbeAt) { throw 'Simulated time forbidden in execution mode' }
 $moscow = [TimeZoneInfo]::FindSystemTimeZoneById('Russian Standard Time')
@@ -35,7 +35,7 @@ if (-not $slots.Contains($dateKey)) {
     exit 0
 }
 $publicationId = $slots[$dateKey]
-if ($local.Hour -notin @(12, 13)) {
+if ($local.Hour -notin @(12, 13) -or ($local.Hour -eq 12 -and $local.Minute -lt 5)) {
     Write-Output "OUTSIDE_APPROVED_WINDOW date=$dateKey; no provider operation"
     exit 0
 }
@@ -75,10 +75,27 @@ if ($manifest.channel -cne '@lordchrist' -or $manifest.timezone -cne 'Europe/Mos
     $manifest.release_time -cne '12:00' -or @($manifest.items).Count -ne 8) {
     throw 'Approved release manifest structure changed'
 }
-$due = @($manifest.items | Where-Object {
+$v3File = Get-VerifiedGitHubFile -Path $v3CalendarPath -Ref 'main'
+$v3Calendar = $v3File.Text | ConvertFrom-Json -Depth 100
+if ($v3Calendar.schema_name -cne 'video-channel-manager.lordchrist-charnock-recovery-calendar' -or
+    $v3Calendar.schema_version -ne 3 -or $v3Calendar.channel -cne '@lordchrist' -or
+    $v3Calendar.timezone -cne 'Europe/Moscow' -or $v3Calendar.nominal_time -cne '12:05' -or
+    @($v3Calendar.slots).Count -ne 7) {
+    throw 'Approved V3 recovery calendar structure changed'
+}
+$due = @($v3Calendar.slots | Where-Object {
     $_.scheduled_on_moscow -ceq $dateKey -and $_.publication_id -ceq $publicationId
 })
 if ($due.Count -ne 1) { throw 'No unique exact approved Charnock due slot' }
+$dueSlot = $due[0]
+if ($Dispatch) {
+    $approval = $dueSlot.release_approval
+    if ($null -eq $approval -or
+        [string]::IsNullOrWhiteSpace([string]$approval.rights_receipt) -or
+        [string]::IsNullOrWhiteSpace([string]$approval.editorial_receipt)) {
+        throw 'V3 recovery slot lacks separate rights and editorial release_approval; no dispatch'
+    }
+}
 $ledgerFile = Get-VerifiedGitHubFile -Path $ledgerPath -Ref 'state/lordchrist-telegram'
 $ledger = $ledgerFile.Text | ConvertFrom-Json -Depth 100
 if ($ledger.schema_name -cne 'video-channel-manager.lordchrist-telegraph-ledger' -or

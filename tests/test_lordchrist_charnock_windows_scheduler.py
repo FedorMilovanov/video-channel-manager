@@ -21,13 +21,14 @@ def _install() -> str:
 
 def test_only_approved_dates_and_publications() -> None:
     content = _dispatch()
-    assert "'2026-11-20' = 'lordchrist-telegraph-charnock-09'" in content
-    assert "'2026-11-24' = 'lordchrist-telegraph-charnock-10'" in content
     assert "'2026-11-27' = 'lordchrist-telegraph-charnock-11'" in content
     assert "'2026-12-01' = 'lordchrist-telegraph-charnock-12'" in content
-    for num in ("06", "07", "08", "13"):
+    assert "'2026-12-18' = 'lordchrist-telegraph-charnock-10'" in content
+    assert "'2026-11-20'" not in content
+    assert "'2026-11-24'" not in content
+    for num in ("06", "07", "08", "09", "13"):
         assert f"lordchrist-telegraph-charnock-{num}" not in content
-    assert "$local.Hour -notin @(12, 13)" in content
+    assert "$local.Hour -notin @(12, 13) -or ($local.Hour -eq 12 -and $local.Minute -lt 5)" in content
     assert "NO_DUE" in content
     assert "OUTSIDE_APPROVED_WINDOW" in content
 
@@ -43,13 +44,22 @@ def test_no_forged_clock_can_dispatch() -> None:
 
 
 def test_verified_git_actor_and_immutable_artifacts() -> None:
+    import subprocess
+
+    actual_workflow_blob = subprocess.check_output(
+        ["git", "-C", str(ROOT), "hash-object", ".github/workflows/lordchrist-charnock-scheduled-reissue.yml"],
+        text=True,
+    ).strip()
     content = _dispatch()
     assert "repo = 'FedorMilovanov/video-channel-manager'" in content
     assert "actor -cne 'FedorMilovanov'" in content
     assert "approvedManifestSha256 = '13f3716d5dffc32291ac3c9ee12f82591389bcb5154e7ecf0a534741c6b960fd'" in content
-    assert "approvedWorkflowBlob = '3cd700040228cd6b6ba2227ad22cd87e7d7e9c32'" in content
+    assert f"approvedWorkflowBlob = '{actual_workflow_blob}'" in content
     assert "workflowFile.Blob -cne $approvedWorkflowBlob" in content
     assert "hash -cne $approvedManifestSha256" in content
+    assert "charnock-recovery-calendar-v3-20261124.json" in content
+    assert "rights_receipt" in content
+    assert "editorial_receipt" in content
     assert "'state/lordchrist-telegram'" in content
     assert "ALREADY_CLAIMED" in content
     assert "Original verified receipt missing" in content
@@ -70,10 +80,12 @@ def test_only_git_workflow_dispatch_can_mutate_remotely() -> None:
     assert "GITHUB_TOKEN" not in content
 
 
-def test_four_one_date_tasks_with_wake_and_no_catchup() -> None:
+def test_future_one_date_tasks_with_wake_and_no_catchup() -> None:
     content = _install()
-    for number, day in (("09", "2026-11-20"), ("10", "2026-11-24"), ("11", "2026-11-27"), ("12", "2026-12-01")):
+    for number, day in (("12", "2026-12-01"), ("10", "2026-12-18")):
         assert f"'{number}' = '{day}T12:05:00'" in content
+    for retired in ("'09'", "'11'", "2026-11-20", "2026-11-24"):
+        assert retired not in content
     assert "New-ScheduledTaskTrigger -Once -At" in content
     assert "New-TimeSpan -Minutes 30" in content
     assert "New-TimeSpan -Minutes 95" in content

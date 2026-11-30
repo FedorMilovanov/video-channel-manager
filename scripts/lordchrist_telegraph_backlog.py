@@ -40,6 +40,8 @@ REFORMATION_PAGE_URL = "https://telegra.ph/REFORMACIYA-EVANGELIE-PISANIE-I-SPORY
 QUOTE_V6_LEDGER_PATH = Path("content/telegram/lordchrist/quote-v6-publication-ledger.json")
 QUIZ_S03_LEDGER_PATH = Path("content/telegram/lordchrist/quiz/lordchrist-quiz-series-03-ledger.json")
 HISTORICAL_LEDGER_PATH = Path("content/telegram/lordchrist/historical-editorial/publication-ledger.json")
+SHORTS_V1_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v1-publication-ledger.json")
+SHORTS_V2_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v2-publication-ledger.json")
 DEFAULT_STATE_REF = "state/lordchrist-telegram"
 DEFAULT_STATE_REMOTE_REF = f"refs/remotes/origin/{DEFAULT_STATE_REF}"
 
@@ -129,6 +131,8 @@ def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any] | None:
         ("quote_v6", QUOTE_V6_LEDGER_PATH),
         ("quiz_s03", QUIZ_S03_LEDGER_PATH),
         ("historical", HISTORICAL_LEDGER_PATH),
+        ("shorts_v1", SHORTS_V1_LEDGER_PATH),
+        ("shorts_v2", SHORTS_V2_LEDGER_PATH),
     ):
         doc = _read_optional_json_from_ref(root, ref, rel_path)
         entries = doc.get("entries") if isinstance(doc, dict) else None
@@ -161,7 +165,7 @@ def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any] | None:
             "blocked": blocked,
             "ambiguous": ambiguous,
             "latest_published_on_moscow": _published_date(latest_utc),
-            "queue_digest": doc.get("queue_digest") if isinstance(doc, dict) else None,
+            "queue_digest": (doc.get("queue_digest") or doc.get("release_digest")) if isinstance(doc, dict) else None,
         }
     return lanes or None
 
@@ -658,9 +662,12 @@ def render(plan: dict[str, Any]) -> str:
     if plan["calendar_owned"]:
         lines.append("\nКАЛЕНДАРЬ ЧАРНОКА (оригинальные удалённые ID не подтверждают перевыпуск):")
         for r in plan["calendar_owned"]:
+            overdue_tag = (
+                f" [слот истёк {r['calendar_overdue_days']} дн. назад]" if r.get("calendar_overdue_days") else ""
+            )
             blockers = ", ".join(r["proposal_blockers"]) or "нет локальных блокеров; provider не проверен"
             lines.append(
-                f"  {r['publication_id']} — {r['calendar_date']}, удалённое сообщение "
+                f"  {r['publication_id']} — {r['calendar_date']}{overdue_tag}, удалённое сообщение "
                 f"{r['deleted_telegram_message_id']}, receipt={r['receipt_status']}; {blockers}"
             )
     aliases = [r for r in plan["published"] if r.get("historical_receipt_id")]

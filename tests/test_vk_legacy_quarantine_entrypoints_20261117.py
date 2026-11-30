@@ -72,3 +72,16 @@ def test_vk_login_cannot_force_refresh_legacy_alias_before_settings(
     with pytest.raises(typer.Exit) as exc:
         vk_cli.login(account=alias, token_file=None, force=True)
     assert exc.value.exit_code == 2
+
+
+def test_native_video_adapter_rejects_legacy_alias_before_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import video_channel_manager.wave_engine.vk_video_provider as video_module
+
+    monkeypatch.setattr(video_module, "get_settings", _no_settings)
+    with pytest.raises(ValueError, match="quarantined"):
+        video_module.VkNativeVideoUploadAdapter(
+            repository_root=tmp_path,
+            journal_directory=tmp_path / "journal",
+        )

@@ -646,7 +646,14 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
                 "c": {"state": "skipped_blocked", "provider_effect": "impossible"},
                 "d": {"state": "unknown", "provider_effect": "may_exist"},
             },
-        }
+        },
+        backlog.SHORTS_V1_LEDGER_PATH.as_posix(): {
+            "release_digest": "sha256:shortsv1",
+            "entries": {
+                "s1": {"state": "pending", "provider_effect": "impossible"},
+                "s2": {"state": "pending", "provider_effect": "impossible"},
+            },
+        },
     }
     monkeypatch.setattr(
         backlog,
@@ -662,5 +669,13 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
             "ambiguous": 1,
             "latest_published_on_moscow": "2026-11-30",
             "queue_digest": "sha256:quotev6",
-        }
+        },
+        "shorts_v1": {
+            "published": 0,
+            "pending": 2,
+            "blocked": 0,
+            "ambiguous": 0,
+            "latest_published_on_moscow": None,
+            "queue_digest": "sha256:shortsv1",
+        },
     }
