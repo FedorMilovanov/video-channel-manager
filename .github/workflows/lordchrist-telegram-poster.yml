@@ -1088,11 +1088,14 @@ jobs:
             args+=(--expected-publication-id "${{ steps.historical_intent.outputs.expected_publication_id }}")
           fi
           set +e
-          python -m video_channel_manager.telegram_historical_production prepare "${args[@]}"
+          prepare_json="$(python -m video_channel_manager.telegram_historical_production prepare "${args[@]}")"
           status=$?
           set -e
+          [[ -z "$prepare_json" ]] || echo "$prepare_json"
           if [[ "$status" -eq 3 ]]; then
             echo "prepared=false" >> "$GITHUB_OUTPUT"
+            reason="$(PREPARE_JSON="$prepare_json" python -c 'import json, os; raw = os.environ.get("PREPARE_JSON", "").strip(); print((json.loads(raw).get("reason") or "inert") if raw.startswith("{") else "inert")')"
+            echo "::notice title=lordchrist-historical::inert (${reason})"
             echo "Historical event is safely inert for this exact slot."
             exit 0
           fi

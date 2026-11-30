@@ -224,7 +224,7 @@
       "status": "owner_dispatch_only",
       "project_key": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "be4dee12456ee1dfc12f1a980842166df0d9598d4a66684c429dec694f05610d",
+      "sha256": "2d6978ed9d7c012983fb87adf60d7c79ec705f670dcc88605d531ee2f018c224",
       "reason": "Owner-approved Charnock 09-12 only; SHA-pinned manifest/workflow/ledger, fixed due Moscow slot, single GitHub workflow_dispatch; no Telegram provider client."
     },
     {
@@ -232,7 +232,7 @@
       "status": "owner_dispatch_only",
       "project_key": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "ae01808eb78203d9e73aeec418b3e350f0e1390f0d2384d31c4f7604bea972a1",
+      "sha256": "6a5b1f41f598f5c40a7d46b2510fc175f031c2d45777d7f10d802716810c473a",
       "reason": "Owner-login Windows one-date Charnock task registration, four read-only provider preflights and script hash pin; no direct Telegram provider call."
     }
   ],

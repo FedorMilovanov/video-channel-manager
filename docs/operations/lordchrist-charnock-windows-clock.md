@@ -1,21 +1,21 @@
-# Чарнок — локальные резервные часы Windows (№09–12)
+# Чарнок — локальные резервные часы Windows (V3 owner fallback: №10, №12)
 
 ## Назначение
 
-Issue [#997](https://github.com/FedorMilovanov/video-channel-manager/issues/997) фиксирует 6 поздних GitHub `schedule` runs 10/13/17 ноября. Поэтому резервный ручной `workflow_dispatch` из [PR #1021](https://github.com/FedorMilovanov/video-channel-manager/pull/1021) дополнен **независимыми локальными часами**. Это не новый издатель: локальный скрипт вызывает только существующий owner-only GitHub Actions workflow. Он не знает Telegram/Telegraph токенов и не отправляет сообщения напрямую.
+Issue [#997](https://github.com/FedorMilovanov/video-channel-manager/issues/997) фиксирует систематические поздние GitHub `schedule` runs в ноябре. Поэтому резервный ручной `workflow_dispatch` из [PR #1021](https://github.com/FedorMilovanov/video-channel-manager/pull/1021) (ограниченный в V3 выпусками `10–12`) дополнен **независимыми локальными часами**. Это не новый издатель: локальный скрипт вызывает только существующий owner-only GitHub Actions workflow. Он не знает Telegram/Telegraph токенов и не отправляет сообщения напрямую.
 
-| Выпуск | Утверждённый день (МСК) | Резервные запуски |
+| Выпуск | Статус / утверждённый день V3 (МСК) | Резервные запуски |
 |---|---|---|
-| №09 | 20.11.2026 | 12:05, 12:35, 13:05, 13:35 |
-| №10 | 24.11.2026 | 12:05, 12:35, 13:05, 13:35 |
-| №11 | 27.11.2026 | 12:05, 12:35, 13:05, 13:35 |
+| №09 | Терминален (`#1630`, 20.11.2026) — исключён (NO REPLAY) | — |
+| №11 | Слот 27.11.2026 истёк без перевыпуска — исключён из установки (no catch-up) | — |
 | №12 | 01.12.2026 | 12:05, 12:35, 13:05, 13:35 |
+| №10 | 18.12.2026 | 12:05, 12:35, 13:05, 13:35 |
 
-Четыре одноразовых Task Scheduler задания (с повтором каждые 30 минут в течение 95 минут), никаких бесконечных ежедневных cron и никакого catch-up. Установщик `scripts/install_lordchrist_charnock_windows_backup.ps1` сначала проверяет все четыре будущие даты в **read-only** режиме и SHA-256 оригинального скрипта, а затем создаёт задания.
+Два одноразовых Task Scheduler задания для будущих слотов (с повтором каждые 30 минут в течение 95 минут), никаких бесконечных ежедневных cron и никакого catch-up. Установщик `scripts/install_lordchrist_charnock_windows_backup.ps1` сначала проверяет будущие даты в **read-only** режиме и SHA-256 оригинального скрипта, а затем создаёт задания.
 
 ## Контроль и ограничения
 
-`scripts/lordchrist_charnock_external_dispatch.ps1` проверяет текущего GitHub actor `FedorMilovanov`, SHA-256 утверждённого манифеста, SHA Git blob workflow, дату и окно `12:00–13:59 Europe/Moscow`, оригинальную квитанцию в `state/lordchrist-telegram` и отсутствие любого `scheduled_reissue`. `-ProbeAt` разрешён только в режиме без отправки; с `-Dispatch` он запрещён. GitHub workflow сохраняет общий concurrency lock, runtime guards и запрет дублей. №06–08 (пропущенные слоты) и №13 (редакторский HOLD) в этот резерв не входят.
+`scripts/lordchrist_charnock_external_dispatch.ps1` проверяет текущего GitHub actor `FedorMilovanov`, SHA-256 исторического манифеста, актуальный SHA Git blob workflow `lordchrist-charnock-scheduled-reissue.yml` на `main`, структуру календаря V3 (`charnock-recovery-calendar-v3-20261124.json`), дату и точное окно `12:05–13:59 Europe/Moscow`, наличие непустых `release_approval.rights_receipt` и `release_approval.editorial_receipt` в режиме `-Dispatch`, оригинальную квитанцию в `state/lordchrist-telegram` и отсутствие любого `scheduled_reissue`. `-ProbeAt` разрешён только в режиме без отправки; с `-Dispatch` он запрещён. GitHub workflow сохраняет общий concurrency lock, runtime guards и запрет дублей. №06–08 (schedule-only в V3) и №13 (редакторский HOLD) в этот резерв не входят.
 
 Установка возможна только на Windows с часовой зоной `Russian Standard Time`, `pwsh` 7 и ранее авторизованным `gh api user = FedorMilovanov`.
 

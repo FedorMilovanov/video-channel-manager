@@ -1,4 +1,4 @@
-# Install four one-date Windows Task Scheduler backup triggers for approved Charnock slots.
+# Install two future one-date Windows Task Scheduler backup triggers for approved V3 Charnock owner-fallback slots.
 # Requires logged-on Fedor account. No token copies or Telegram operations.
 [CmdletBinding()]
 param([switch]$Install, [switch]$Verify)
@@ -13,11 +13,10 @@ $dispatcher = Join-Path $PSScriptRoot 'lordchrist_charnock_external_dispatch.ps1
 if (-not (Test-Path -LiteralPath $dispatcher -PathType Leaf)) {
     throw 'Reviewed Charnock dispatcher not found next to installer'
 }
+# #09 is terminal (#1630, NO REPLAY) and #11 (2026-11-27) is elapsed with no catch-up.
 $taskTimes = [ordered]@{
-    '09' = '2026-11-20T12:05:00'
-    '10' = '2026-11-24T12:05:00'
-    '11' = '2026-11-27T12:05:00'
     '12' = '2026-12-01T12:05:00'
+    '10' = '2026-12-18T12:05:00'
 }
 $prefix = 'Lordchrist-Charnock-Reissue-'
 $targetDirectory = Join-Path $env:LOCALAPPDATA 'LordchristCharnockScheduler'
