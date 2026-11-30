@@ -411,7 +411,7 @@ def test_public_page_can_take_a_short_consistency_window(monkeypatch):
         return len(calls) >= 3
 
     monkeypatch.setattr(terms, "validate_page", validate)
-    monkeypatch.setattr(terms.time, "sleep", lambda seconds: waits.append(seconds))
+    monkeypatch.setattr(terms.time, "sleep", waits.append)
     assert terms._wait_exact_page("swabia", "https://telegra.ph/History-1525-swabia-11-16")
     assert len(calls) == 3
     assert waits == [2, 5]

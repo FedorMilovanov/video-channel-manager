@@ -297,8 +297,8 @@ def build_final_megawave_plan(snapshot: dict[str, Any], policy: dict[str, Any]) 
                 "metadata": metadata,
             }
         )
-        for collection_id in target["expected_collection_ids"]:
-            collection_id = str(collection_id)
+        for raw_collection_id in target["expected_collection_ids"]:
+            collection_id = str(raw_collection_id)
             if collection_id.startswith("-"):
                 raise ValueError("Final megawave cannot mutate system albums")
             if collection_id not in collections:
