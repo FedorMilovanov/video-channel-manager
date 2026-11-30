@@ -390,7 +390,7 @@
 | **Оставлено + почему** | `youtube_release_execution.py` (279) — назван в `current-state.md` как часть main; 4 `archived_canary` — evidence-статус реестра; 7 модулей второго слоя — зарегистрированы `pending`, часть под archived-canary цепочками; все защиты §2 — D |
 | **Снятые блокеры** | нет (аудит не имел права снимать блокеры; все блокеры — редакционные/владельческие) |
 | **Остаток** | §11 — 12 решений; §8 шаги 3–7 |
-| **SHA** | ветка `arena/e592783a-video-channel-manager`; commit удалений `192cfd3aa5699dcfbe202ddcb26afc46e6d6eb26`; commit диагноза `4724caa5`; база `50041bbae8ddb02c2b053b0493e2430a02e6963f`; HEAD PR — см. §10.1 |
+| **SHA** | ветка `arena/e592783a-video-channel-manager`; база `50041bbae8ddb02c2b053b0493e2430a02e6963f`; commit диагноза `4724caa5`; commit удалений `192cfd3aa5699dcfbe202ddcb26afc46e6d6eb26`; аудит + ratchet-исправление `cc26838c7955ad71a0d32aa9046dbe3068a3a199`; последний код-коммит с зелёным CI — `be8003adf6d45c53fe1fd58e6a44083cd03251a8`; HEAD PR — docs-коммит после него (§10.1) |
 | **PR** | [#1155](https://github.com/FedorMilovanov/video-channel-manager/pull/1155) |
 | **CI** | см. §10.1 |
 | **Тесты (локально)** | `ruff check .` clean · `ruff format --check .` 1 514 файлов · `mypy src` 352 файла clean · `pytest -q -x` зелёный (5 765 собрано) · `test_module_disposition` + `test_coverage_ratchet` зелёные |
@@ -400,7 +400,9 @@
 | Коммит | SHA | Прогон | Результат |
 |---|---|---|---|
 | удалений (1-я попытка) | `192cfd3aa5699dcfbe202ddcb26afc46e6d6eb26` | CI [46412184645](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46412184645) | `quality (3.11)` — **failure** на шаге «Enforce quality gates»: coverage ratchet (см. §8, шаг 1); `quality (3.12)`, `quality (3.13)`, `fast-check`, 3 PowerShell — success. Остальные workflow на том же SHA: Secret scanning [46412184582](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46412184582) success, Pillow [46412184695](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46412184695) success, Svodka rollout candidate [46412184902](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46412184902) success, Milovi feed quality [46412184667](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46412184667) success, v4 preflight [46412184546](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46412184546) skipped (PR) |
-| исправление ratchet + аудит | см. HEAD PR | см. `gh pr checks 1155` | _(обновляется в финальном отчёте в чате; в файл — следующим docs-коммитом, если потребуется)_ |
+| ratchet-исправление + аудит (2-я попытка) | `cc26838c7955ad71a0d32aa9046dbe3068a3a199` | CI [46416213254](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46416213254) | все три `quality` — failure: `test_wave_executor_inventory.py` (digest `scripts/module_disposition.py` в `scripts/wave-executors.json` устарел после правки скана); остальные workflow success |
+| rebind digest (итог) | `be8003adf6d45c53fe1fd58e6a44083cd03251a8` | CI [46418237630](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46418237630) | **success**: `fast-check`, `quality (3.11/3.12/3.13)`, 3 PowerShell — pass; Secret scanning [46418237620](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46418237620), Milovi feed quality [46418237628](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46418237628), Pillow [46418237566](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46418237566), Svodka rollout candidate [46418237707](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46418237707) — success; v4 preflight [46418237678](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46418237678) — skipped (PR). PR #1155: `MERGEABLE`, `CLEAN` |
+| эта таблица (docs-only) | docs-коммит после `be8003a` | docs-only → `quality` пропускается | — |
 
 ---
 
