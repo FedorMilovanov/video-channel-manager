@@ -3,8 +3,126 @@
   "schema_version": 1,
   "release_id": "lordchrist-quote-v6-20261106",
   "channel_username": "@lordchrist",
-  "queue_digest": "sha256:13cac1b9630072b7929d8d96244153284779dc41961469d3f106e289df94eb0d",
-  "status": "hold_until_independent_source_translation_rights_and_meaning_review",
-  "entries": [],
-  "note": "Do not add self-approved entries. Each future grant must refer to an independently APPROVED, merged GitHub pull request whose exact reviewed semantic register bytes match the active main source; registration alone does not provide write authorization."
+  "queue_digest": "sha256:04080166ae8d63e3ff09cc9a5b5f1ec3aa7824ed60df37b20cc9f0329627680f",
+  "status": "active_owner_publish_first_with_item_specific_rights_holds",
+  "owner_policy_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1148#issuecomment-7287596085",
+  "entries": [
+    {
+      "publication_id": "lordchrist-calvin-prayer-opens-treasures",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-spurgeon-resurrection-of-the-dead",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-matthew-henry-heart-work",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-ryle-sanctification-three-necessaries",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-ryle-nature-of-sin",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-ryle-christian-is-a-soldier",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-ryle-assurance",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-ryle-practical-holiness",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-watson-divine-contentment",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-watson-contentment-nature",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-flavel-keeping-the-heart",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-whitefield-almost-christian",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-whitefield-method-of-grace-peace",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-bunyan-preaching-call",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-bunyan-pilgrim-celestial-city",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-whitefield-self-denial",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    }
+  ],
+  "blocked_rights_publication_ids": [
+    "lordchrist-kuyper-near-unto-god",
+    "lordchrist-bavinck-revelation"
+  ],
+  "note": "Bound to owner publish-first editorial policy (PR #1148 comment 7287596085, merged at d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7). 16 public-domain English-reference items cleared for publish-first + post-publication human review; #28 (Kuyper/de Vries) and #29 (Bavinck/Vos) held on evidenced intermediate English translation rights."
 }

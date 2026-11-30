@@ -34,7 +34,7 @@ def old_state():
 
 def test_new_queue_preserves_v1_snapshot_and_source_provenance() -> None:
     old, _ = old_state()
-    new = publisher.release_and_queue(ROOT)
+    new = build_restyled_quote_v6_native_queue(ROOT)
     manifest = build_restyle_preview(ROOT)
     assert new.digest != old.digest
     assert len(new.posts) == 30
@@ -81,9 +81,10 @@ def test_v2_migration_preserves_11_published_and_updates_only_pending(monkeypatc
     publisher.migrate_editorial_revision(ROOT)
     assert len(writes) == 1
     revised = writes[0]
-    assert revised.queue_digest == publisher.release_and_queue(ROOT).digest
+    v2_queue = build_restyled_quote_v6_native_queue(ROOT)
+    assert revised.queue_digest == v2_queue.digest
     changed = 0
-    new_posts = {p.publication_id: p for p in publisher.release_and_queue(ROOT).posts}
+    new_posts = {p.publication_id: p for p in v2_queue.posts}
     for id, before in original.entries.items():
         after = revised.entries[id]
         if before.state == "published":

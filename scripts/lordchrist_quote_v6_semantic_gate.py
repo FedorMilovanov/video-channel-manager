@@ -23,6 +23,10 @@ REVIEW_PATH = Path("content/telegram/lordchrist/quote-v6-semantic-review-v1.json
 ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-v6-semantic-activation-v1.json")
 RELEASE_ID = "lordchrist-quote-v6-20261106"
 REPO = "FedorMilovanov/video-channel-manager"
+OWNER_LOGIN = "FedorMilovanov"
+OWNER_PUBLISH_FIRST_POLICY = "owner_publish_first_post_publication_human_review"
+OWNER_PUBLISH_FIRST_PR_NUMBER = 1148
+OWNER_PUBLISH_FIRST_COMMENT_ID = 7287596085
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 _GITHUB = f"https://api.github.com/repos/{REPO}"
 GitHubGet = Callable[[str, str], Any]
@@ -120,6 +124,12 @@ def require_semantic_approval(
     }
     if any(row.get(k) != value for k, value in expected.items()):
         raise SemanticApprovalHold("post/source SHA binding changed since acceptance")
+
+    policy_mode = grant.get("acceptance_mode")
+    if policy_mode == OWNER_PUBLISH_FIRST_POLICY:
+        _verify_owner_publish_first_grant(row=row, grant=grant, post=post, github_get=github_get)
+        return
+
     if (
         row.get("semantic_verdict") != "PASS_MEANING"
         or row.get("original_collation") != "independently_verified"
@@ -202,3 +212,65 @@ def require_semantic_approval(
         or not own[-1].get("submitted_at")
     ):
         raise SemanticApprovalHold("approved exact-head independent review absent/revoked")
+
+
+def _verify_owner_publish_first_grant(
+    *,
+    row: dict[str, Any],
+    grant: dict[str, Any],
+    post: QuoteV6NativePost,
+    github_get: GitHubGet,
+) -> None:
+    """Enforce owner publish-first editorial policy while keeping item-specific rights fail-closed."""
+    if (
+        row.get("semantic_verdict") != "PASS_MEANING"
+        or row.get("original_collation") != "source_collated_pre_publication"
+        or row.get("russian_translation_review") != "post_publication_human_review_pending"
+        or row.get("rights_clearance") != "documented_cleared"
+        or row.get("contiguous_source_span_verified") is not True
+        or not all(
+            isinstance(row.get(k), str) and len(row[k].strip()) >= 35
+            for k in ("reader_thesis", "reasoning_link", "reader_misreading", "edition_and_rights_note")
+        )
+    ):
+        raise SemanticApprovalHold(f"publish-first rights/editorial HOLD: {post.publication_id}")
+
+    comment_id = grant.get("owner_policy_comment_id")
+    pr_number = grant.get("source_preview_pr_number")
+    merged_sha = grant.get("source_preview_merged_commit_sha")
+    if (
+        comment_id != OWNER_PUBLISH_FIRST_COMMENT_ID
+        or pr_number != OWNER_PUBLISH_FIRST_PR_NUMBER
+        or not isinstance(merged_sha, str)
+        or not HEX40.fullmatch(merged_sha)
+    ):
+        raise SemanticApprovalHold("invalid owner publish-first policy receipt")
+
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token:
+        raise SemanticApprovalHold("GitHub read-only PR review token unavailable")
+
+    pr = github_get(f"{_GITHUB}/pulls/{pr_number}", token)
+    if (
+        not isinstance(pr, dict)
+        or not pr.get("merged_at")
+        or pr.get("base", {}).get("ref") != "main"
+        or pr.get("merge_commit_sha") != merged_sha
+    ):
+        raise SemanticApprovalHold("source preview PR #1148 is not merged to main at expected SHA")
+
+    comment = github_get(f"{_GITHUB}/issues/comments/{comment_id}", token)
+    body = comment.get("body", "") if isinstance(comment, dict) else ""
+    author = (
+        comment.get("user", {}).get("login", "")
+        if isinstance(comment, dict) and isinstance(comment.get("user"), dict)
+        else ""
+    )
+    html_url = comment.get("html_url", "") if isinstance(comment, dict) else ""
+    if (
+        comment.get("id") != comment_id
+        or str(author).casefold() != OWNER_LOGIN.casefold()
+        or f"/pull/{pr_number}#" not in str(html_url)
+        or "publish-first editorial acceptance" not in str(body).casefold()
+    ):
+        raise SemanticApprovalHold("owner publish-first decision comment missing or altered")
