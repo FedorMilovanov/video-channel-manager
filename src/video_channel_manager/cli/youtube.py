@@ -453,6 +453,180 @@ def release_status(
     typer.echo(json.dumps(report, ensure_ascii=True, indent=2))
 
 
+def _require_absolute_release_data_dir(data_dir: Path, operation_label: str) -> Path:
+    if not data_dir.is_absolute():
+        raise ValueError(f"{operation_label} requires an explicit absolute data directory.")
+    return data_dir
+
+
+@youtube_app.command("release-prepare-plan")
+def release_prepare_plan(
+    intent: Annotated[Path, typer.Option("--intent", help="Exact immutable upload intent JSON")],
+    output: Annotated[Path, typer.Option("--output", help="New output path for immutable release plan JSON")],
+    thumbnail: Annotated[Path | None, typer.Option("--thumbnail", help="Reviewed thumbnail file")] = None,
+    playlist: Annotated[list[str] | None, typer.Option("--playlist", help="Target playlist ID (repeatable)")] = None,
+    final_privacy: Annotated[str, typer.Option("--final-privacy", help="Final privacy status")] = "public",
+    comment_file: Annotated[
+        Path | None, typer.Option("--comment-file", help="Reviewed top-level comment UTF-8 file")
+    ] = None,
+    manual_pin: Annotated[bool, typer.Option("--manual-pin", help="Require manual pin evidence child")] = False,
+) -> None:
+    """Build an immutable local/provider-inert YouTube release plan from an exact upload intent."""
+    import argparse
+
+    from video_channel_manager.youtube_release_operations import prepare_plan
+    from video_channel_manager.youtube_upload_plan import UploadPlanError
+
+    try:
+        prepare_plan(
+            argparse.Namespace(
+                intent=intent,
+                output=output,
+                thumbnail=thumbnail,
+                playlist=playlist,
+                final_privacy=final_privacy,
+                comment_file=comment_file,
+                manual_pin=manual_pin,
+            )
+        )
+    except (OSError, ValueError, UploadPlanError) as exc:
+        typer.echo(f"Release plan preparation failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@youtube_app.command("release-adopt-existing")
+def release_adopt_existing(
+    evidence: Annotated[Path, typer.Option("--evidence", help="Exact immutable live-state evidence JSON")],
+    data_dir: Annotated[Path, typer.Option("--data-dir", help="Explicit absolute canonical data directory")],
+    output: Annotated[Path, typer.Option("--output", help="New output path for adoption receipt JSON")],
+) -> None:
+    """Adopt an existing verified YouTube target into the stable journal via read-only GET (zero writes)."""
+    import argparse
+
+    from video_channel_manager.youtube_release_operations import adopt_existing, build_readonly_client
+    from video_channel_manager.youtube_upload_plan import UploadPlanError
+
+    try:
+        checked_dir = _require_absolute_release_data_dir(data_dir, "Release adoption")
+        adopt_existing(
+            argparse.Namespace(evidence=evidence, data_dir=checked_dir, output=output),
+            client_builder=build_readonly_client,
+        )
+    except (OSError, ValueError, UploadPlanError, YouTubeApiError) as exc:
+        typer.echo(f"Release adoption failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@youtube_app.command("release-init")
+def release_init(
+    plan: Annotated[Path, typer.Option("--plan", help="Exact immutable release plan JSON")],
+    data_dir: Annotated[Path, typer.Option("--data-dir", help="Explicit absolute canonical data directory")],
+    output: Annotated[Path, typer.Option("--output", help="New output path for initialization receipt JSON")],
+    intent: Annotated[
+        Path | None, typer.Option("--intent", help="Exact immutable upload intent JSON for new uploads")
+    ] = None,
+    absence_evidence: Annotated[
+        Path | None,
+        typer.Option("--absence-evidence", help="Exact reviewed absence evidence JSON for new uploads"),
+    ] = None,
+) -> None:
+    """Initialize durable YouTube release state in the stable journal without provider writes."""
+    import argparse
+
+    from video_channel_manager.youtube_release_operations import initialize_release
+    from video_channel_manager.youtube_upload_plan import UploadPlanError
+
+    try:
+        checked_dir = _require_absolute_release_data_dir(data_dir, "Release initialization")
+        initialize_release(
+            argparse.Namespace(
+                plan=plan,
+                data_dir=checked_dir,
+                output=output,
+                intent=intent,
+                absence_evidence=absence_evidence,
+            )
+        )
+    except (OSError, ValueError, UploadPlanError) as exc:
+        typer.echo(f"Release initialization failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@youtube_app.command("release-record-manual-evidence")
+def release_record_manual_evidence(
+    plan: Annotated[Path, typer.Option("--plan", help="Exact immutable release plan JSON")],
+    data_dir: Annotated[Path, typer.Option("--data-dir", help="Explicit absolute canonical data directory")],
+    child: Annotated[str, typer.Option("--child", help="Exact release child ID allowing manual evidence")],
+    evidence: Annotated[Path, typer.Option("--evidence", help="Reviewed manual verification evidence JSON")],
+) -> None:
+    """Record reviewed manual verification evidence for an eligible release child without provider writes."""
+    import argparse
+
+    from video_channel_manager.youtube_release_operations import record_manual_evidence
+    from video_channel_manager.youtube_upload_plan import UploadPlanError
+
+    try:
+        checked_dir = _require_absolute_release_data_dir(data_dir, "Release manual-evidence recording")
+        record_manual_evidence(argparse.Namespace(plan=plan, data_dir=checked_dir, child=child, evidence=evidence))
+    except (OSError, ValueError, UploadPlanError) as exc:
+        typer.echo(f"Release manual-evidence recording failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@youtube_app.command("release-execute-next")
+def release_execute_next(
+    plan: Annotated[Path, typer.Option("--plan", help="Exact immutable release plan JSON")],
+    approval: Annotated[Path, typer.Option("--approval", help="Exact child-bound execution approval JSON")],
+    data_dir: Annotated[Path, typer.Option("--data-dir", help="Explicit absolute canonical data directory")],
+    execute: Annotated[
+        bool,
+        typer.Option("--execute", help="Explicit provider execution confirmation in addition to --approval"),
+    ] = False,
+) -> None:
+    """Execute at most one next approved YouTube release child under the stable-key lock."""
+    import argparse
+
+    import video_channel_manager.youtube_release_execution as release_exec
+    from video_channel_manager.youtube_upload_plan import UploadPlanError
+
+    try:
+        checked_dir = _require_absolute_release_data_dir(data_dir, "Release execution")
+        release_exec.execute_next(
+            argparse.Namespace(
+                plan=plan,
+                approval=approval,
+                data_dir=checked_dir,
+                execute=execute,
+            ),
+            provider_builder=release_exec.build_release_provider,
+        )
+    except (OSError, ValueError, UploadPlanError, YouTubeReleaseProviderError, YouTubeQuotaBlocked) as exc:
+        typer.echo(f"Release execution failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@youtube_app.command("release-reconcile")
+def release_reconcile(
+    plan: Annotated[Path, typer.Option("--plan", help="Exact immutable release plan JSON")],
+    data_dir: Annotated[Path, typer.Option("--data-dir", help="Explicit absolute canonical data directory")],
+) -> None:
+    """Reconcile one ambiguous (may_exist) YouTube release child read-only without blind replay."""
+    import argparse
+
+    import video_channel_manager.youtube_release_execution as release_exec
+    from video_channel_manager.youtube_upload_plan import UploadPlanError
+
+    try:
+        checked_dir = _require_absolute_release_data_dir(data_dir, "Release reconciliation")
+        release_exec.reconcile(
+            argparse.Namespace(plan=plan, data_dir=checked_dir),
+            provider_builder=release_exec.build_release_provider,
+        )
+    except (OSError, ValueError, UploadPlanError, YouTubeReleaseProviderError, YouTubeQuotaBlocked) as exc:
+        typer.echo(f"Release reconciliation failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
 @youtube_app.command("quota-status")
 def quota_status(
     client_secret: Annotated[Path | None, typer.Option("--client-secret")] = None,

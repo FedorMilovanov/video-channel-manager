@@ -83,8 +83,6 @@ def test_evidence_backed_entries_point_at_a_file_that_names_the_module() -> None
 
 def test_pending_entries_record_the_tests_that_keep_them_alive() -> None:
     pending = [entry for entry in _entries() if entry["status"] == "pending_owner_decision"]
-    assert pending, "the register exists because these decisions are open"
-
     for entry in pending:
         owning = entry.get("owning_tests")
         assert isinstance(owning, list) and owning, f"{entry['module']} must name the tests that import it"

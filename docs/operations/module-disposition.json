@@ -1,7 +1,7 @@
 {
   "schema_name": "video-channel-manager.module-disposition",
   "schema_version": 1,
-  "measured_at_utc": "2026-11-04T14:08:55Z",
+  "measured_at_utc": "2026-11-30T14:30:00Z",
   "rule": "Every module in src/video_channel_manager is either reachable from a production path (an import from src/ or scripts/, a pyproject console script, or a name/path used by a workflow, script or document) or listed here with a disposition. tests/test_module_disposition.py requires the two sets to match exactly, so the list can only change by decision.",
   "notes_are_evidence": "docs/operations/coverage-ratchet.json lists every module by path and is deliberately not evidence here.",
   "modules": [
@@ -27,6 +27,13 @@
       "note": "The exact owner-approved Nov 7 v12 window expired without provider dispatch; its one-time GitHub Actions workflow was retired. Preserve this read-only module and historical fail-closed/terminal-state tests as evidence only. It is not a current release entrypoint or authorization to backfill the pending v12 release."
     },
     {
+      "module": "video_channel_manager.telegram_custom_emoji_catalog",
+      "status": "archived_canary",
+      "evidence": "tests/test_telegram_custom_emoji_catalog.py",
+      "statements": 109,
+      "note": "Read-only Pydantic schema and content-addressed integrity validator for content/telegram/svodka/custom-emoji-catalog.json (67 Bot-API-verified custom emoji IDs bound to historical messages 12/17/20/23 under Issue #273). Consumed Svodka rich v1-v4 mutating senders were removed; preserve this validator and its test so the committed catalog JSON cannot drift silently."
+    },
+    {
       "module": "video_channel_manager.telegram_quote_v4_render_proof",
       "status": "archived_canary",
       "statements": 102,
@@ -39,51 +46,6 @@
       "statements": 99,
       "note": "Historical read-only quote-v5 render-proof canary. Quote-v5/depth-v3 was superseded by the verified quote-v6 writer, with historical release evidence retained. No production entrypoint invokes this module; the linked test still protects the old source-line and stand-alone review contracts. Preserve for forensic acceptance only, without activating, deleting, or republishing.",
       "evidence": "tests/test_lordchrist_quote_v5_render_proof.py"
-    },
-    {
-      "module": "video_channel_manager.platforms.vk.clips_candidate_triage",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_vk_clips_candidate_triage.py"
-      ],
-      "statements": 170,
-      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported clips_candidate_triage, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.platforms.vk.milovi_targeted_youtube_retry",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_targeted_youtube_retry.py"
-      ],
-      "statements": 157,
-      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported milovi_targeted_youtube_retry, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.svodka_rich_successor_v3",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_svodka_rich_successor_v3.py"
-      ],
-      "statements": 229,
-      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported svodka_rich_successor_v3, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.telegram_quote_quality_v4",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_lordchrist_quote_quality_v4.py"
-      ],
-      "statements": 110,
-      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported telegram_quote_quality_v4, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.youtube_release_execution",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_youtube_release_execution.py"
-      ],
-      "statements": 279,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
     }
   ]
 }
