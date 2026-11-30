@@ -16,12 +16,54 @@ if TYPE_CHECKING:
 RETIRED_SERIES_IDS = frozenset({"lordchrist-quiz-series-01", "lordchrist-quiz-series-02"})
 RETIRED_ONE_OFF_IDS = frozenset({"lordchrist-quiz-city-of-palms", "lordchrist-quiz-book-without-gods-name"})
 EDITORIAL_HOLD_SERIES_IDS = frozenset({"lordchrist-quiz-series-03"})
+AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset({"lordchrist-quiz-series-04"})
 _ALL_SERIES = RETIRED_SERIES_IDS | EDITORIAL_HOLD_SERIES_IDS
 _HISTORICAL_ITEM_PREFIXES = ("lordchrist-quiz-s01-", "lordchrist-quiz-s02-", "lordchrist-quiz-s03-")
 
 
 class EditorialExecutionHold(ValueError):
     """Execution is prohibited, independent of a historical release signature."""
+
+
+def _load_authorized_rollout_release(series_id: str) -> GenericReleaseQueue | None:
+    from video_channel_manager.lordchrist_quiz import load_quiz_release, series_runtime_path, validate_series
+
+    try:
+        validate_series(series_id, require_release_authorized=True)
+        return load_quiz_release(series_runtime_path(series_id))
+    except ValueError:
+        return None
+
+
+def _is_authorized_quiz_series_release(release: GenericReleaseQueue) -> bool:
+    for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
+        if release.release_id != f"{series_id}-v1" or not release.release_authorized:
+            continue
+        committed = _load_authorized_rollout_release(series_id)
+        if committed is None:
+            return False
+        return release.digest == committed.digest and release.model_dump(mode="json") == committed.model_dump(
+            mode="json"
+        )
+    return False
+
+
+def _is_authorized_quiz_payload(*, channel_username: str, chat_id: int | None, payload: object) -> bool:
+    dump_fn = getattr(payload, "model_dump", None)
+    if not callable(dump_fn):
+        return False
+    payload_json = dump_fn(mode="json")
+    for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
+        committed = _load_authorized_rollout_release(series_id)
+        if committed is None:
+            continue
+        if committed.channel_username.casefold() != channel_username.casefold():
+            continue
+        if chat_id is not None and committed.chat_id != chat_id:
+            continue
+        if any(item.payload.model_dump(mode="json") == payload_json for item in committed.items):
+            return True
+    return False
 
 
 def require_not_historical_quiz(release: GenericReleaseQueue) -> None:
@@ -38,15 +80,25 @@ def require_not_historical_quiz(release: GenericReleaseQueue) -> None:
         raise EditorialExecutionHold("Historical QUIZ identity is retired or on editorial HOLD; execution forbidden")
 
 
-def require_quiz_target_not_held(*, channel_username: str, chat_id: int | None, poll_type: str) -> None:
-    """Quarantine native quizzes for the exact channel without stopping other formats."""
+def require_quiz_target_not_held(
+    *,
+    channel_username: str,
+    chat_id: int | None,
+    poll_type: str,
+    payload: object | None = None,
+) -> None:
+    """Quarantine native quizzes for the exact channel unless bound to an authorized rollout."""
     if poll_type == "quiz" and (channel_username.casefold() == "@lordchrist" or chat_id == -1001295216957):
+        if _is_authorized_quiz_payload(channel_username=channel_username, chat_id=chat_id, payload=payload):
+            return
         raise EditorialExecutionHold("@lordchrist QUIZ requires a separately reviewed, owner-authorized rollout")
 
 
 def require_execution_not_held(release: GenericReleaseQueue) -> None:
     """Keep state initialization, advancement and send closed during the HOLD."""
     require_not_historical_quiz(release)
+    if _is_authorized_quiz_series_release(release):
+        return
     for item in release.items:
         require_quiz_target_not_held(
             channel_username=release.channel_username,

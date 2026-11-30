@@ -39,6 +39,7 @@ REFORMATION_MESSAGE_ID = 1593
 REFORMATION_PAGE_URL = "https://telegra.ph/REFORMACIYA-EVANGELIE-PISANIE-I-SPORY-XVI-VEKA-04-11-02"
 QUOTE_V6_LEDGER_PATH = Path("content/telegram/lordchrist/quote-v6-publication-ledger.json")
 QUIZ_S03_LEDGER_PATH = Path("content/telegram/lordchrist/quiz/lordchrist-quiz-series-03-ledger.json")
+QUIZ_S04_LEDGER_PATH = Path("content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json")
 HISTORICAL_LEDGER_PATH = Path("content/telegram/lordchrist/historical-editorial/publication-ledger.json")
 SHORTS_V1_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v1-publication-ledger.json")
 SHORTS_V2_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v2-publication-ledger.json")
@@ -130,6 +131,7 @@ def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any] | None:
     for lane_name, rel_path in (
         ("quote_v6", QUOTE_V6_LEDGER_PATH),
         ("quiz_s03", QUIZ_S03_LEDGER_PATH),
+        ("quiz_s04", QUIZ_S04_LEDGER_PATH),
         ("historical", HISTORICAL_LEDGER_PATH),
         ("shorts_v1", SHORTS_V1_LEDGER_PATH),
         ("shorts_v2", SHORTS_V2_LEDGER_PATH),

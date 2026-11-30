@@ -26,8 +26,9 @@ from video_channel_manager.telegram_target_binding import load_target_binding
 ROOT = Path(__file__).resolve().parents[1]
 SERIES = "lordchrist-quiz-series-03"
 WORKFLOW_DIR = ROOT / ".github" / "workflows"
-ACTIVE = WORKFLOW_DIR / "lordchrist-quiz-series-03-poster.yml"
 ARCHIVE = ROOT / ".github" / "retired-workflows"
+ACTIVE = ARCHIVE / "lordchrist-quiz-series-03-poster.yml"
+ACTIVE_S04 = WORKFLOW_DIR / "lordchrist-quiz-series-04-poster.yml"
 EXPECTED_SLUGS = (
     "atonement-goat",
     "sardis-vigil",
@@ -104,10 +105,12 @@ def test_series03_runtime_exact_sha_profile_and_bot_target_binding() -> None:
 def test_old_quiz_workflows_are_absent_from_all_executable_paths() -> None:
     assert not (WORKFLOW_DIR / "lordchrist-quiz-poster.yml").exists()
     assert not (WORKFLOW_DIR / "lordchrist-quiz-series-poster.yml").exists()
+    assert not (WORKFLOW_DIR / "lordchrist-quiz-series-03-poster.yml").exists()
     assert (ARCHIVE / "lordchrist-quiz-poster.yml").exists()
     assert (ARCHIVE / "lordchrist-quiz-series-02-poster.yml").exists()
+    assert ACTIVE.exists()
     executable = [p for p in WORKFLOW_DIR.glob("*.yml") if "quiz" in p.name.lower()]
-    assert executable == [ACTIVE]
+    assert executable == [ACTIVE_S04]
 
     workflow = ACTIVE.read_text(encoding="utf-8")
     assert "SERIES_ID: lordchrist-quiz-series-03" in workflow

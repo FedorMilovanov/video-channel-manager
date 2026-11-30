@@ -1,0 +1,277 @@
+{
+  "schema_name": "video-channel-manager.telegram-release-queue",
+  "schema_version": 1,
+  "release_id": "lordchrist-quiz-series-04-v1",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+  "timezone": "Europe/Moscow",
+  "daily_verified_limit": 1,
+  "target_binding_sha256": "sha256:4d4bd46405080512aaf31b4ee4bbeeca22eb1703642b585efc656b8f95e15bcd",
+  "chat_id": -1001295216957,
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "release_authorized": true,
+  "reviewed_candidate_sha256": "sha256:587578ab0a3f80579e6da3b63252303fec10363f540fcac0acb644e3c41b1432",
+  "reviewed_publication_id": null,
+  "reviewed_by": "Owner-authorized publish-first release (FedorMilovanov, 2026-11-30; PR #1148 policy #7287596085)",
+  "reviewed_at": "2026-11-30T22:00:00+03:00",
+  "items": [
+    {
+      "sequence": 1,
+      "publication_id": "lordchrist-quiz-s04-melchizedek-greater",
+      "scheduled_at": "2026-12-01T13:00:00+03:00",
+      "source_sha256": "sha256:6ac7d8c4b9c54749883ba1435c65d93bf109e15e34925e0fc1b23a761663425b",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s04-melchizedek-greater",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:6f2a44fafafa456d2d06aae24650dcb39657c9ceb53dd870ea1e88f9cd9bf04d",
+        "question": "Авраам дал десятину Мелхиседеку и получил от него благословение. Что автор Евр. 7:4–10 показывает этим сопоставлением?",
+        "options": [
+          "Мелхиседек занимает более высокое положение, чем Авраам и левитские священники",
+          "Авраам занимает более высокое положение, поскольку сам отдал десятину",
+          "Левитские священники получили своё служение непосредственно от Мелхиседека",
+          "Мелхиседек равен левитам, но старше Авраама по времени служения"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          0
+        ],
+        "explanation": "Авраам дал Мелхиседеку десятину и принял его благословение. Автор поясняет: больший благословляет меньшего. Даже Левий дал десятину через Авраама.\n\nЕвр. 7:4–10.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false
+      }
+    },
+    {
+      "sequence": 2,
+      "publication_id": "lordchrist-quiz-s04-ark-right-order",
+      "scheduled_at": "2026-12-03T13:00:00+03:00",
+      "source_sha256": "sha256:70878f3236f095686f18feae3a0dc1e0c091f20eb098202659c1cb84e1110dcc",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s04-ark-right-order",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:823a1fb7ecf72c75efc05526537450ce5feb8a1d51595b710cd1d94b04be141d",
+        "question": "После гибели Озы Давид вновь организовал перенесение ковчега завета. Как его несли теперь, согласно 1 Пар. 15:13–15?",
+        "options": [
+          "Ковчег несли на шестах только первосвященник и сыновья Аарона",
+          "Ковчег везли на повозке, которую сопровождали левиты",
+          "Левиты несли ковчег на плечах, на шестах",
+          "Ковчег на шестах несли представители всех колен Израиля"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "Давид признал, что прежде ковчег переносили не так, как велел Господь. При новом перенесении левиты несли его на плечах, на шестах, по Божьему установлению.\n\n1 Пар. 15:13–15.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false
+      }
+    },
+    {
+      "sequence": 3,
+      "publication_id": "lordchrist-quiz-s04-bronze-serpent",
+      "scheduled_at": "2026-12-05T13:00:00+03:00",
+      "source_sha256": "sha256:c87885babfc7bb59aae0212a506ae7977797f9e0029b8cff720ad41b2d087fc9",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s04-bronze-serpent",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:02983c4214092b90d20280a3228d2597f490f44a744826c9a1974dced342dc39",
+        "question": "Иисус напомнил Никодиму о медном змее, которого Моисей поднял в пустыне. Для чего, по Его словам, должен быть поднят Сын Человеческий (Ин. 3:14–15)?",
+        "options": [
+          "Чтобы всякий увидевший Его получил телесное исцеление",
+          "Чтобы через Него был установлен новый обряд очищения",
+          "Чтобы жизнь вечная зависела от соблюдения закона Моисея",
+          "Чтобы верующий в Него имел вечную жизнь"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          3
+        ],
+        "explanation": "В пустыне укушенные змеями оставались живы, взглянув на змея по слову Бога. Христос говорит о вечной жизни тех, кто верует в Него.\n\nЧис. 21:8–9; Ин. 3:14–15.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false
+      }
+    },
+    {
+      "sequence": 4,
+      "publication_id": "lordchrist-quiz-s04-isaac-return",
+      "scheduled_at": "2026-12-07T13:00:00+03:00",
+      "source_sha256": "sha256:7aef382bf607ef9b6682f09f655ca696cba6a2ab61fe33bf2dacd16a74999990",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s04-isaac-return",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:ff4170befb31107490e13c046ac213eb9a912a69c2b27eff95774edf6400e09d",
+        "question": "Бог обещал Аврааму потомство через Исаака, но испытал его повелением принести сына в жертву. На что полагался Авраам (Евр. 11:17–19)?",
+        "options": [
+          "На то, что Бог даст другого наследника вместо Исаака",
+          "На то, что Бог силён воскресить Исаака",
+          "На то, что обетование исполнится через первенца Измаила",
+          "На то, что Бог обязательно остановит испытание до смерти сына"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "Бог обещал Аврааму потомство именно через Исаака. Авраам верил, что Бог силён даже воскресить сына, и доверял обещанию. Бог остановил жертвоприношение; Исаак не умер.\n\nЕвр. 11:17–19.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false
+      }
+    },
+    {
+      "sequence": 5,
+      "publication_id": "lordchrist-quiz-s04-david-bread",
+      "scheduled_at": "2026-12-09T13:00:00+03:00",
+      "source_sha256": "sha256:9144bee340f0dd4cd796ab68edf68ea4113a1aea7e6748122d647ed53c161ff8",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s04-david-bread",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:be3950e90c53de4869302521774af5c9617f06f0349a020a277e6244ea51bd68",
+        "question": "Фарисеи осудили учеников за срывание колосьев в субботу. Что Иисус объяснил примером голодного Давида и священных хлебов (Мк. 2:23–28)?",
+        "options": [
+          "Что сильная нужда разрешает отменять любые Божьи заповеди",
+          "Что Давид мог есть священные хлебы исключительно по праву будущего царя",
+          "Что суббота дана человеку на благо, и Христос — её Господин",
+          "Что вопрос о субботе решается только разрешением священника"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "Когда Давид и его спутники голодали, они ели хлебы, предназначенные священникам. Иисус говорит, что суббота дана человеку, и называет Себя Господином субботы.\n\nМк. 2:25–28.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false
+      }
+    },
+    {
+      "sequence": 6,
+      "publication_id": "lordchrist-quiz-s04-one-sacrifice",
+      "scheduled_at": "2026-12-11T13:00:00+03:00",
+      "source_sha256": "sha256:3af57b453aa1163fafec1dede22ea87cd8800336434cd961fcd00dc9b389e5df",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s04-one-sacrifice",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:f0083bbf54993728672206eb5538e422ae154694dba20edbb928a2c5cbf636b7",
+        "question": "В Евр. 10:11–14 священники многократно приносят жертвы, а Христос принёс одну. В чём главное различие?",
+        "options": [
+          "Жертва Христа достаточна и не нуждается в повторении",
+          "Жертва Христа дополняет продолжающиеся храмовые жертвоприношения",
+          "Жертву Христа необходимо приносить снова ради новых грехов",
+          "Его приношение получило силу только благодаря прежним жертвам"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          0
+        ],
+        "explanation": "Повторные жертвы священников не могли уничтожить грех. Христос же принёс одну жертву за грехи: одним приношением Он навсегда сделал совершенными освящаемых.\n\nЕвр. 10:11–14.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false
+      }
+    },
+    {
+      "sequence": 7,
+      "publication_id": "lordchrist-quiz-s04-faith-and-works",
+      "scheduled_at": "2026-12-13T13:00:00+03:00",
+      "source_sha256": "sha256:6798007dd6e0294cafb085278bd2969d7a06f1b63efb6ad00cb0ce6e395dcea6",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s04-faith-and-works",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:5dbc9e2ebe15c8a8f8b48a4a45116bb9ab9248b8c1008c7d2391664fed8b91d8",
+        "question": "Что показывает пример бесов, которые веруют в единого Бога и трепещут (Иак. 2:19)?",
+        "options": [
+          "Вера становится спасительной, если знание о Боге вызывает страх",
+          "Силу живой веры можно определить по глубине религиозных переживаний",
+          "Человек оправдывается одними делами, даже без веры в Бога",
+          "Признание истины о Боге само по себе ещё не доказывает, что вера живая"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          3
+        ],
+        "explanation": "Бесы признают истину о Боге и трепещут, но это не спасительная вера. Иаков отличает такое знание от живой веры, которая проявляется в делах.\n\nИак. 2:14–20.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false
+      }
+    },
+    {
+      "sequence": 8,
+      "publication_id": "lordchrist-quiz-s04-adam-christ",
+      "scheduled_at": "2026-12-15T13:00:00+03:00",
+      "source_sha256": "sha256:9c07f4f7084f6ffcf86598153885d1df1f2fba7b773535b807fc0450aeb902ec",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s04-adam-christ",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:4d7f7fd971d97d825fb4efbb325d3ebb24863dcc55d99c6dd45aa2c80560b244",
+        "question": "В Рим. 5:17–19 Павел сравнивает Адама и Христа. Чем различаются последствия их поступков?",
+        "options": [
+          "Поступки обоих лишь показали людям примеры доброго и злого поведения",
+          "Грех Адама принёс осуждение, а послушание Христа — оправдание",
+          "Непослушание Адама коснулось многих, а послушание Христа — лишь Его Самого",
+          "Оправдание стало возможным только благодаря повторению людьми поступков Христа"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "Непослушание Адама повлекло осуждение, а послушание Христа — оправдание. Павел говорит о последствиях для многих; в ст. 17 он упоминает принимающих дар праведности.\n\nРим. 5:17–19.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false
+      }
+    }
+  ]
+}

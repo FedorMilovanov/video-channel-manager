@@ -1,0 +1,158 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-series-editorial-signoff",
+  "schema_version": 1,
+  "series_id": "lordchrist-quiz-series-04",
+  "approval_state": "owner_publish_first_post_publication_human_review",
+  "independent_human_pre_publication_review_claimed": false,
+  "owner_policy_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1148#issuecomment-7287596085",
+  "owner_policy_pr_number": 1148,
+  "owner_policy_comment_id": 7287596085,
+  "owner_policy_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7",
+  "owner_series_authorization": "Owner-authorized publish-first rollout of lordchrist-quiz-series-04 on 2026-11-30 with 4 distractor refinements, 2-2-2-2 answer balance, and 48h schedule starting 2026-12-01 13:00 MSK; human review follows verified Telegram publication.",
+  "items": [
+    {
+      "publication_id": "lordchrist-quiz-s04-melchizedek-greater",
+      "source_sha256": "sha256:6ac7d8c4b9c54749883ba1435c65d93bf109e15e34925e0fc1b23a761663425b",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & distractor audit (2026-11-30)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 2: дающий десятину в Евр. 7:4–7 представлен как меньший, а не превосходящий принимающего.",
+        "Неверно 3: Евр. 7:5–10 сопоставляет Мелхиседека и левитов, но не учит, будто левиты получили служение от него.",
+        "Неверно 4: Мелхиседек представлен не равным левитам по старшинству, а превосходящим само левитское священство."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-ark-right-order",
+      "source_sha256": "sha256:70878f3236f095686f18feae3a0dc1e0c091f20eb098202659c1cb84e1110dcc",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & distractor audit (2026-11-30)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: по 1 Пар. 15:2, 14–15 нести ковчег на шестах должны были освятившиеся левиты, а не только первосвященник с сыновьями Аарона.",
+        "Неверно 2: повозку использовали при первой ошибочной попытке (2 Цар. 6:3), тогда как при исправлении ковчег несли на плечах.",
+        "Неверно 4: весь Израиль участвовал в торжестве, но нести ковчег Господь поручил именно левитам (1 Пар. 15:2, 15)."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-bronze-serpent",
+      "source_sha256": "sha256:c87885babfc7bb59aae0212a506ae7977797f9e0029b8cff720ad41b2d087fc9",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & distractor audit (2026-11-30)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: в Ин. 3:15 обещана вечная жизнь верующему в Сына, а не телесное исцеление каждому увидевшему.",
+        "Неверно 2: Христос говорит Никодиму о вере в вознесённого Сына Человеческого, а не об учреждении нового обряда очищения.",
+        "Неверно 3: вечная жизнь в Ин. 3:14–15 связана с верой в Сына Человеческого, а не с соблюдением закона Моисея."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-isaac-return",
+      "source_sha256": "sha256:7aef382bf607ef9b6682f09f655ca696cba6a2ab61fe33bf2dacd16a74999990",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & distractor audit (2026-11-30)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: обетование потомства было прямо связано с Исааком (Евр. 11:18), а не с заменой его другим наследником.",
+        "Неверно 3: по Быт. 21:12 и Евр. 11:18 обещанное семя названо именно в Исааке, а не в первенце Измаиле.",
+        "Неверно 4: Бог действительно остановил жертвоприношение, но Евр. 11:19 говорит о вере Авраама в силу воскресения, а не в отмену испытания."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-david-bread",
+      "source_sha256": "sha256:9144bee340f0dd4cd796ab68edf68ea4113a1aea7e6748122d647ed53c161ff8",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & distractor audit (2026-11-30)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: Христос не учит, будто любая нужда произвольно отменяет все Божьи заповеди.",
+        "Неверно 2: в Мк. 2:25–26 подчёркнута нужда голодного Давида и его спутников, а не исключительная привилегия будущего царя.",
+        "Неверно 4: вывод Иисуса в Мк. 2:27–28 раскрывает назначение субботы и власть Сына Человеческого, а не процедуру разрешения у священника."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-one-sacrifice",
+      "source_sha256": "sha256:3af57b453aa1163fafec1dede22ea87cd8800336434cd961fcd00dc9b389e5df",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & distractor audit (2026-11-30)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 2: в Евр. 10:11–14 единственная жертва Христа противопоставлена многократным храмовым жертвам, а не дополняет их.",
+        "Неверно 3: Христос принёс одну жертву за грехи навсегда и не нуждается в повторных приношениях за новые грехи.",
+        "Неверно 4: прежние жертвы не могли уничтожить грех, поэтому приношение Христа не черпает силу из них."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-faith-and-works",
+      "source_sha256": "sha256:6798007dd6e0294cafb085278bd2969d7a06f1b63efb6ad00cb0ce6e395dcea6",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & distractor audit (2026-11-30)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: бесы веруют и трепещут (Иак. 2:19), поэтому сам по себе страх перед Богом не делает веру спасительной.",
+        "Неверно 2: Иаков проверяет подлинность живой веры делами, а не глубиной религиозных переживаний.",
+        "Неверно 3: Иаков обличает мёртвую бездеятельную веру, но не учит оправданию одними делами без веры в Бога."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-adam-christ",
+      "source_sha256": "sha256:9c07f4f7084f6ffcf86598153885d1df1f2fba7b773535b807fc0450aeb902ec",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & distractor audit (2026-11-30)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: в Рим. 5:17–19 речь идёт о реальном вменении осуждения и оправдания, а не лишь о нравственных примерах.",
+        "Неверно 3: стихи 18–19 прямо говорят, что послушанием Одного многие сделаются праведными, а не только Сам Христос.",
+        "Неверно 4: оправдание даётся через послушание Христа как дар праведности (ст. 17), а не повторением Его поступков людьми."
+      ]
+    }
+  ]
+}
