@@ -75,17 +75,33 @@ def test_provider_workflow_step_contract_matches_recovery_verifier() -> None:
 def test_archived_outcome_recovery_persists_only_after_provenance_without_current_quality_dependency() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
+    readonly_checkout = workflow.index("Check out isolated durable state branch")
     prove_index = workflow.index("Prove source run and archived outcome provenance")
     download_index = workflow.index("Download exact archived provider outcome")
     validate_index = workflow.index("Validate recovered outcome against persisted dispatch")
+    writer_checkout = workflow.index("Enable exact Svodka state writer")
+    reverify_index = workflow.index("Re-verify unchanged durable intent before apply")
     apply_index = workflow.index("Apply archived outcome without provider access")
     persist_index = workflow.index("Persist recovered provider outcome state")
     current_main_index = workflow.index('git -C "$STATE_DIR" ls-remote origin refs/heads/main')
     commit_index = workflow.index("Recover archived Svodka provider outcome for run")
 
     assert (
-        prove_index < download_index < validate_index < apply_index < persist_index < current_main_index < commit_index
+        readonly_checkout
+        < prove_index
+        < download_index
+        < validate_index
+        < writer_checkout
+        < reverify_index
+        < apply_index
+        < persist_index
+        < current_main_index
+        < commit_index
     )
+    assert 'SVODKA_STATE_BASE_SHA=$(git -C "$STATE_DIR" rev-parse HEAD)' in workflow
+    assert '[[ "$current_state_sha" == "$SVODKA_STATE_BASE_SHA" ]]' in workflow
+    assert '[[ "$parent_sha" == "$SVODKA_STATE_BASE_SHA" ]]' in workflow
+    assert '[[ "$remote_before" == "$parent_sha" ]]' in workflow
     assert '[[ "$current_main_sha" == "$GITHUB_SHA" ]]' in workflow
     assert "recovery runtime SHA is no longer current main" in workflow
     assert "telegram_github_quality_gate" not in workflow

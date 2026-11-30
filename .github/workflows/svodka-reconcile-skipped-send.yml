@@ -190,6 +190,8 @@ jobs:
               raise SystemExit("persisted dispatch run attempt differs from requested reconciliation")
           PY
 
+          echo "SVODKA_SKIPPED_STATE_BASE_SHA=$(git -C "$STATE_DIR" rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - name: Prove original provider send step never ran
         env:
           GH_TOKEN: ${{ github.token }}
@@ -368,6 +370,16 @@ jobs:
             --workflow svodka-approved-release-quality.yml \
             --sha "$GITHUB_SHA"
 
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$parent_sha" == "$SVODKA_SKIPPED_STATE_BASE_SHA" ]] || {
+            echo "durable Svodka state base changed before skipped-send reconciliation commit" >&2
+            exit 3
+          }
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote durable Svodka state moved before skipped-send reconciliation push" >&2
+            exit 3
+          }
           git -C "$STATE_DIR" commit -m "Reconcile skipped Svodka provider send for run $SOURCE_RUN_ID/$SOURCE_RUN_ATTEMPT [skip ci]"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"

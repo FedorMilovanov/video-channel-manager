@@ -145,7 +145,7 @@ jobs:
           ref: state/svodka-telegram
           path: .state/svodka
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Verify unresolved persisted provider intent
         env:
@@ -196,6 +196,7 @@ jobs:
           if dispatch["workflow_run_attempt"] != os.environ["SOURCE_RUN_ATTEMPT"]:
               raise SystemExit("persisted dispatch run attempt differs from recovery request")
           PY
+          echo "SVODKA_STATE_BASE_SHA=$(git -C "$STATE_DIR" rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Prove source run and archived outcome provenance
         env:
@@ -248,6 +249,32 @@ jobs:
             --outcome "$RECOVERED_OUTCOME_PATH" \
             --publication-id "$REQUESTED_PUBLICATION_ID"
 
+      - name: Enable exact Svodka state writer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/svodka-telegram
+          path: .state/svodka
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Re-verify unchanged durable intent before apply
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_state_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$current_state_sha" == "$SVODKA_STATE_BASE_SHA" ]] || {
+            echo "durable Svodka state changed while recovery proof was built" >&2
+            exit 3
+          }
+          dispatch_path="$STATE_DIR/content/telegram/svodka/dispatches/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT/dispatch.json"
+          python -m video_channel_manager.telegram_multichannel_cli verify-intent \
+            --release "$RELEASE_PATH" \
+            --ledger "$LEDGER_PATH" \
+            --envelope "$dispatch_path"
+
       - name: Apply archived outcome without provider access
         env:
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
@@ -285,6 +312,16 @@ jobs:
           git -C "$STATE_DIR" add -- "$LEDGER_RELATIVE_PATH" "$evidence_rel_dir/outcome.json" "$evidence_rel_dir/outcome-recovery-proof.json"
           git -C "$STATE_DIR" diff --cached --quiet && {
             echo "archived-outcome recovery produced no durable state delta" >&2
+            exit 3
+          }
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$parent_sha" == "$SVODKA_STATE_BASE_SHA" ]] || {
+            echo "durable Svodka state base changed before recovery commit" >&2
+            exit 3
+          }
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote durable Svodka state moved before recovery push" >&2
             exit 3
           }
           git -C "$STATE_DIR" commit -m "Recover archived Svodka provider outcome for run $SOURCE_RUN_ID/$SOURCE_RUN_ATTEMPT [skip ci]"

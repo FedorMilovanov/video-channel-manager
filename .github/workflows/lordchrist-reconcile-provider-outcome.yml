@@ -148,6 +148,7 @@ jobs:
           if dispatch.publication_id != os.environ["REQUESTED_PUBLICATION_ID"]:
               raise SystemExit("durable dispatch publication differs from recovery request")
           PY
+          echo "LORDCHRIST_STATE_BASE_SHA=$(git -C "$STATE_DIR" rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Prove and download exact archived provider outcome
         env:
@@ -182,6 +183,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          current_state_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$current_state_sha" == "$LORDCHRIST_STATE_BASE_SHA" ]] || {
+            echo "durable Lordchrist state changed while recovery proof was built" >&2
+            exit 4
+          }
           evidence_dir="$STATE_DIR/content/telegram/lordchrist/dispatches/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT"
           python -m video_channel_manager.telegram_lordchrist_outcome_cli \
             --queue "$QUEUE_PATH" \
@@ -233,6 +239,15 @@ jobs:
             exit 4
           }
           parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$parent_sha" == "$LORDCHRIST_STATE_BASE_SHA" ]] || {
+            echo "durable Lordchrist state base changed before recovery commit" >&2
+            exit 4
+          }
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote durable Lordchrist state moved before recovery push" >&2
+            exit 4
+          }
           git -C "$STATE_DIR" commit -m "Recover Lordchrist provider outcome for run $SOURCE_RUN_ID/$SOURCE_RUN_ATTEMPT [skip ci]"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
 

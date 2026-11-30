@@ -135,6 +135,12 @@ jobs:
           git -C "$STATE_DIR" config user.name "svodka-publisher[bot]"
           git -C "$STATE_DIR" config user.email "svodka-publisher@users.noreply.github.com"
           git -C "$STATE_DIR" add -- "$LEDGER_RELATIVE_PATH"
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote durable Svodka state moved before stale-window skip push" >&2
+            exit 3
+          }
           git -C "$STATE_DIR" commit -m "Skip expired Svodka publication windows [skip ci]"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"

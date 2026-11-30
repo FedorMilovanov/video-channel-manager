@@ -142,7 +142,7 @@ jobs:
           MESSAGE_ID: ${{ inputs.message_id }}
         run: |
           set -euo pipefail
-          git -C "$STATE_DIR" fetch --no-tags origin "$STATE_BRANCH"
+          git -C "$STATE_DIR" fetch --no-tags origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$HISTORICAL_LEDGER_RELATIVE_PATH" > .state-approved-ledger.json
           python -m video_channel_manager.telegram_historical_production status \
             --release "$HISTORICAL_RELEASE_PATH" \

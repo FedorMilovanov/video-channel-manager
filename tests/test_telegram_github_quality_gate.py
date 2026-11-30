@@ -246,3 +246,55 @@ def test_cli_uses_bounded_wait_only_for_scheduled_execution(
 def test_quality_gate_rejects_non_https_or_credential_bearing_api_urls(unsafe_url: str) -> None:
     with pytest.raises(ValueError, match="safe HTTPS API URL"):
         quality_gate._safe_github_json(unsafe_url, token="token")
+
+
+def test_quality_gate_http_json_and_parameter_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    class _JsonResp(io.BytesIO):
+        def __enter__(self) -> "_JsonResp":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr(
+        quality_gate.urllib.request,
+        "urlopen",
+        lambda req, timeout=30: _JsonResp(b'{"ref": "refs/heads/main"}'),
+    )
+    assert quality_gate._safe_github_json("https://api.github.test/ref", token="tok") == {"ref": "refs/heads/main"}
+
+    monkeypatch.setattr(
+        quality_gate.urllib.request,
+        "urlopen",
+        lambda req, timeout=30: _JsonResp(b"[1]"),
+    )
+    with pytest.raises(RuntimeError, match="non-object response"):
+        quality_gate._safe_github_json("https://api.github.test/ref", token="tok")
+
+    def _boom(req: object, timeout: int = 30) -> object:
+        raise OSError("boom")
+
+    monkeypatch.setattr(quality_gate.urllib.request, "urlopen", _boom)
+    with pytest.raises(RuntimeError, match="quality proof unavailable"):
+        quality_gate._safe_github_json("https://api.github.test/ref", token="tok")
+
+    for kwargs, match in (
+        ({"head_sha": "abc"}, "40-character"),
+        ({"repository": "../bad"}, "exact owner/repository"),
+        ({"workflow_file": "../ci.yml"}, "exact workflow filename"),
+        ({"token": "  "}, "read credentials"),
+        ({"wait_seconds": -1}, "non-negative"),
+        ({"poll_seconds": 0}, "positive"),
+    ):
+        params: dict[str, Any] = {
+            "api_url": "https://api.github.test",
+            "repository": "owner/repo",
+            "token": "tok",
+            "workflow_file": WORKFLOW,
+            "head_sha": SHA,
+        }
+        params.update(kwargs)
+        with pytest.raises(ValueError, match=match):
+            require_successful_quality_run(**params)

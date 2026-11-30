@@ -103,6 +103,8 @@ jobs:
 
           text = canonical.read_text(encoding="utf-8")
           assert "group: milovi-cake-telegram-publisher" in text
+          assert "cancel-in-progress: false" in text
+          assert "queue: max" in text
           assert "state/milovi-cake-telegram" in text
           assert "require-execution-authorized" in text
           assert "telegram_multichannel_cli prepare" in text
@@ -126,6 +128,8 @@ jobs:
           recovery_text = recovery.read_text(encoding="utf-8")
           assert "workflow_dispatch:" in recovery_text
           assert "group: milovi-cake-telegram-publisher" in recovery_text
+          assert "cancel-in-progress: false" in recovery_text
+          assert "queue: max" in recovery_text
           assert "actions: read" in recovery_text
           assert "contents: write" in recovery_text
           assert "telegram_milovi_outcome_artifact prove" in recovery_text

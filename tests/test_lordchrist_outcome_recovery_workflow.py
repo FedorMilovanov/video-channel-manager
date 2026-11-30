@@ -50,6 +50,10 @@ def test_recovery_rechecks_intent_and_runtime_freshness_before_durable_commit() 
     current_main = text.index("git ls-remote origin refs/heads/main", persist)
     commit = text.index("Recover Lordchrist provider outcome for run", persist)
     assert first_verify < download < writer < second_verify < apply < persist < current_main < commit
+    assert 'LORDCHRIST_STATE_BASE_SHA=$(git -C "$STATE_DIR" rev-parse HEAD)' in text
+    assert '[[ "$current_state_sha" == "$LORDCHRIST_STATE_BASE_SHA" ]]' in text
+    assert '[[ "$parent_sha" == "$LORDCHRIST_STATE_BASE_SHA" ]]' in text
+    assert '[[ "$remote_before" == "$parent_sha" ]]' in text
     assert '[[ "$current_main_sha" == "$GITHUB_SHA" ]]' in text
 
 

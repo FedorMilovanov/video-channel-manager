@@ -300,7 +300,7 @@ jobs:
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
           remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
           [[ "$local_sha" == "$remote_sha" ]] || exit 3
-          git -C "$STATE_DIR" fetch --no-tags origin "$STATE_BRANCH"
+          git -C "$STATE_DIR" fetch --no-tags origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$evidence/dispatch.json" > .runtime/v6-persisted-dispatch.json
           cmp -s .runtime/lordchrist-v6-dispatch.json .runtime/v6-persisted-dispatch.json || exit 3
           echo "persisted=true" >> "$GITHUB_OUTPUT"
