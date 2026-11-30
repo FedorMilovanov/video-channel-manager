@@ -272,6 +272,9 @@ jobs:
           if [[ "$result" -eq 3 ]]; then
             reason="$(PREPARE_JSON="$prepare_json" python -c 'import json, os; data = json.loads(os.environ.get("PREPARE_JSON") or "{}"); reason = str(data.get("reason") or "no_op"); detail = str(data.get("detail") or ""); print((f"{reason}: {detail}" if detail else reason)[:500])' 2>/dev/null || echo "no_op")"
             echo "::notice title=lordchrist-quote-v6-prepare::${reason}"
+            if [[ "$reason" == editorial_hold* || "$reason" == *"blocked"* ]]; then
+              echo "::warning title=lordchrist-quote-v6-hold::${reason}"
+            fi
             echo "prepared=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi

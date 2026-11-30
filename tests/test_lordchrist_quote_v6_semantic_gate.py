@@ -371,3 +371,43 @@ def test_late_scheduled_run_after_same_day_verified_publication_is_clean_noop(
     result = json.loads(capsys.readouterr().out)
     assert result == {"prepared": False, "reason": expected_reason}
     assert ledger == untouched
+
+
+def test_early_scheduled_cron_before_1000_moscow_is_clean_noop(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Early UTC crons (01:07 / 03:37 / 05:13 UTC = 04:07 / 06:37 / 08:13 MSK)
+    # fire intentionally early to absorb GitHub scheduler lag. When GitHub has
+    # low lag and starts the job before 10:00 MSK, prepare must exit 3 cleanly
+    # (no red failure, no GitHub API review probe, no Telegram preflight).
+    queue = publisher.release_and_queue(ROOT)
+    ledger = initialize_ledger(queue)
+    untouched = ledger.model_copy(deep=True)
+
+    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
+    monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
+    monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 12, 1, 5, 14, tzinfo=UTC))  # 08:14 MSK
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
+    monkeypatch.setattr(
+        publisher,
+        "require_semantic_approval",
+        lambda *_args: pytest.fail("semantic GitHub API check ran before 10:00 MSK slot opened"),
+    )
+    monkeypatch.setattr(
+        publisher,
+        "target_from_provider",
+        lambda: pytest.fail("Telegram preflight ran before 10:00 MSK slot opened"),
+    )
+    monkeypatch.setattr(
+        publisher,
+        "save_ledger",
+        lambda *_args: pytest.fail("protected ledger mutated before 10:00 MSK slot opened"),
+    )
+    assert publisher.prepare(ROOT, mode="scheduled", expected_id=None) == 3
+    result = json.loads(capsys.readouterr().out)
+    assert result["prepared"] is False
+    assert result["reason"] == "scheduled_slot_not_open_yet"
+    assert "10:00 Europe/Moscow" in result["detail"]
+    assert ledger == untouched

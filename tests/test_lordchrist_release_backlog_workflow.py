@@ -31,6 +31,8 @@ def test_reports_from_the_real_queue_and_durable_ledger() -> None:
         in text
     )
     assert "--ledger-ref refs/remotes/origin/state/lordchrist-telegram" in text
+    assert "--milovi-ledger-ref refs/remotes/origin/state/milovi-cake-telegram" in text
+    assert "--svodka-ledger-ref refs/remotes/origin/state/svodka-telegram" in text
     assert "git fetch --depth=1 origin" in text
     assert "$GITHUB_STEP_SUMMARY" in text
     assert "::notice title=lordchrist-release-backlog::" in text

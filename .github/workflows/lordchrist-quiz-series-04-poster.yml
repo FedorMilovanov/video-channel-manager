@@ -2,9 +2,13 @@ name: Lordchrist quiz series publisher
 
 on:
   schedule:
-    # Early UTC morning triggers absorb multi-hour GitHub Actions cron lag so
-    # scheduled evaluations still land inside the 13:00..19:00 MSK (10:00..16:00 UTC)
-    # six-hour freshness window; runs arriving before 10:00 UTC cleanly no-op.
+    # Early UTC morning triggers (01:17 = 04:17 MSK, 02:47 = 05:47 MSK) plus
+    # two-hour steps through 14:17 UTC absorb 6..15 hour GitHub Actions cron lag
+    # so scheduled evaluations still land inside the 13:00..19:00 MSK
+    # (10:00..16:00 UTC) six-hour freshness window; runs arriving before
+    # 10:00 UTC or after same-day publication cleanly no-op.
+    - cron: "17 1 * * *"
+    - cron: "47 2 * * *"
     - cron: "17 4,6,8,10,12,14 * * *"
     # 13:00 Europe/Moscow daily; Series 04 immutable slots are every 48h (1..15 Dec).
     - cron: "0 10 * * *"
@@ -207,6 +211,7 @@ jobs:
             echo "durable lordchrist state branch did not accept expired-item skip" >&2
             exit 3
           }
+          echo "::warning title=lordchrist-quiz-series-04::expired pending quiz item(s) transitioned to skipped in durable ledger"
 
       - name: Resolve the next due series quiz
         if: steps.gate.outputs.operation == 'publish'
@@ -229,9 +234,14 @@ jobs:
               print("due=true")
               print(f"publication_id={decision['publication_id']}")
           else:
+              reason = str(decision.get("reason") or "not_due")
+              pub_id = str(decision.get("publication_id") or "")
+              detail = f"{reason} ({pub_id})" if pub_id else reason
+              level = "warning" if "stale" in reason or "blocked" in reason else "notice"
               print("due=false")
               print("publication_id=")
-              print(f"No series quiz is due in this run: {decision.get('reason')}", file=sys.stderr)
+              print(f"::{level} title=lordchrist-quiz-series-04::{detail}", file=sys.stderr)
+              print(f"No series quiz is due in this run: {reason}", file=sys.stderr)
           PY
 
       - name: Nothing due in this run

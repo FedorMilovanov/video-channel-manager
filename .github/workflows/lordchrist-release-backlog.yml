@@ -36,12 +36,14 @@ jobs:
             --disable-pip-version-check --only-binary=:all: \
             -r requirements/telegram-publisher.txt
           "$runtime/bin/python" -m pip check
-      - name: Fetch the durable ledger ref read-only
+      - name: Fetch durable Telegram ledger refs read-only
         shell: bash
         run: |
           set -euo pipefail
           git fetch --depth=1 origin \
-            state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram
+            state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram \
+            state/milovi-cake-telegram:refs/remotes/origin/state/milovi-cake-telegram \
+            state/svodka-telegram:refs/remotes/origin/state/svodka-telegram
       - name: Report what is waiting and which dates keep releases apart
         shell: bash
         run: |
@@ -49,6 +51,8 @@ jobs:
           mkdir -p artifacts
           PYTHONPATH=src "$RUNNER_TEMP/lordchrist-backlog-runtime/bin/python" scripts/lordchrist_telegraph_backlog.py \
             --ledger-ref refs/remotes/origin/state/lordchrist-telegram \
+            --milovi-ledger-ref refs/remotes/origin/state/milovi-cake-telegram \
+            --svodka-ledger-ref refs/remotes/origin/state/svodka-telegram \
             --out artifacts/lordchrist-release-backlog.json > artifacts/report.txt
           cat artifacts/report.txt
           {

@@ -654,6 +654,24 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
                 "s2": {"state": "pending", "provider_effect": "impossible"},
             },
         },
+        backlog.RESEARCH_V2_LEDGER_PATH.as_posix(): {
+            "release_digest": "sha256:researchv2",
+            "entries": {
+                "lordchrist-research-three-preachers-numbers": {
+                    "state": "unknown",
+                    "provider_effect": "may_exist",
+                },
+                "lordchrist-research-sermons-survive-century": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                },
+            },
+        },
+        backlog.RESEARCH_V2_RETIREMENT_PATH.as_posix(): {
+            "schema_name": "video-channel-manager.lordchrist-research-retirement",
+            "disposition": "retired_no_replay",
+            "publication_id": "lordchrist-research-three-preachers-numbers",
+        },
     }
     monkeypatch.setattr(
         backlog,
@@ -678,4 +696,82 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
             "latest_published_on_moscow": None,
             "queue_digest": "sha256:shortsv1",
         },
+        "research_v2": {
+            "published": 0,
+            "pending": 1,
+            "blocked": 0,
+            "ambiguous": 0,
+            "retired": 1,
+            "latest_published_on_moscow": None,
+            "queue_digest": "sha256:researchv2",
+        },
     }
+
+
+def test_summarize_external_channels_reads_milovi_and_svodka_readonly(monkeypatch, tmp_path: Path) -> None:
+    docs = {
+        ("milovi-ref", backlog.MILOVI_FEED_INDEX_PATH.as_posix()): {
+            "channel_username": "@MiloviCake",
+            "entries": {
+                "m1": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "updated_at_utc": "2026-11-24T12:00:00Z",
+                },
+                "m2": {"state": "pending", "provider_effect": "impossible"},
+            },
+        },
+        ("svodka-ref", backlog.SVODKA_PILOT_LEDGER_PATH.as_posix()): {
+            "release_id": "svodka-pilot-2026-08",
+            "entries": {
+                "sv1": {"state": "skipped", "provider_effect": "impossible"},
+            },
+        },
+        ("svodka-ref", backlog.SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH.as_posix()): {
+            "release_id": "svodka-rich-v4-cdn-finalizer-2026-08",
+            "entries": {
+                "sv4": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "scheduled_at": "2026-08-18T21:10:00+03:00",
+                },
+            },
+        },
+    }
+    monkeypatch.setattr(
+        backlog,
+        "_read_optional_json_from_ref",
+        lambda _root, ref, path: docs.get((ref, path.as_posix())),
+    )
+    ext = backlog.summarize_external_channels(
+        tmp_path,
+        milovi_ref="milovi-ref",
+        svodka_ref="svodka-ref",
+    )
+    assert ext is not None
+    assert ext["milovi_cake"]["feed_index"] == {
+        "published": 1,
+        "pending": 1,
+        "blocked": 0,
+        "ambiguous": 0,
+        "latest_published_on_moscow": "2026-11-24",
+    }
+    assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 1
+    assert ext["svodka"]["lanes"]["rich_v4"]["published"] == 1
+    assert ext["svodka"]["lanes"]["rich_v4"]["latest_published_on_moscow"] == "2026-08-18"
+
+    queue, ledger, manifest = _fixture(tmp_path)
+    plan = backlog.build_plan(
+        queue_path=queue,
+        ledger_path=ledger,
+        manifest_path=manifest,
+        today=date(2026, 11, 21),
+        start=date(2026, 11, 21),
+        gap_days=2,
+        repo_root=tmp_path,
+        external_channels=ext,
+    )
+    rendered = backlog.render(plan)
+    assert "ДРУГИЕ TELEGRAM-КАНАЛЫ РЕПОЗИТОРИЯ" in rendered
+    assert "@MiloviCake (feed_index): published=1, pending=1" in rendered
+    assert "@deep_info_life (rich_v4): published=1, pending=0" in rendered

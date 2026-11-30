@@ -43,6 +43,15 @@ QUIZ_S04_LEDGER_PATH = Path("content/telegram/lordchrist/quiz/lordchrist-quiz-se
 HISTORICAL_LEDGER_PATH = Path("content/telegram/lordchrist/historical-editorial/publication-ledger.json")
 SHORTS_V1_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v1-publication-ledger.json")
 SHORTS_V2_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v2-publication-ledger.json")
+SUCCESSOR_DEPTH_V3_LEDGER_PATH = Path("content/telegram/lordchrist/successor-depth-v3-publication-ledger.json")
+RESEARCH_V2_LEDGER_PATH = Path("content/telegram/lordchrist/research-v2/publication-ledger.json")
+RESEARCH_V2_RETIREMENT_PATH = Path("content/telegram/lordchrist/research-v2/retirement.json")
+MILOVI_FEED_INDEX_PATH = Path("content/telegram/milovi-cake/feed/index.json")
+SVODKA_PILOT_LEDGER_PATH = Path("content/telegram/svodka/publication-ledger.json")
+SVODKA_RICH_PRODUCTION_LEDGER_PATH = Path("content/telegram/svodka/rich-production-ledger.json")
+SVODKA_RICH_SUCCESSOR_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-ledger.json")
+SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-v3-ledger.json")
+SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-v4-ledger.json")
 DEFAULT_STATE_REF = "state/lordchrist-telegram"
 DEFAULT_STATE_REMOTE_REF = f"refs/remotes/origin/{DEFAULT_STATE_REF}"
 
@@ -125,8 +134,63 @@ def _read_optional_json_from_ref(root: Path, ref: str, path: Path) -> dict[str, 
     return parsed if isinstance(parsed, dict) else None
 
 
+def _summarize_entries_dict(
+    entries: dict[str, Any],
+    *,
+    retired_publication_ids: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
+    published = 0
+    pending = 0
+    blocked = 0
+    retired = 0
+    ambiguous = 0
+    latest_utc: str | None = None
+    for pid, entry in entries.items():
+        if not isinstance(entry, dict):
+            continue
+        state = entry.get("state")
+        effect = entry.get("provider_effect")
+        if pid in retired_publication_ids:
+            retired += 1
+        elif state == "published" and effect == "verified":
+            published += 1
+            ts = entry.get("published_at_utc") or entry.get("updated_at_utc") or entry.get("scheduled_at")
+            if isinstance(ts, str) and (latest_utc is None or ts > latest_utc):
+                latest_utc = ts
+        elif state == "pending" and effect == "impossible":
+            pending += 1
+        elif state in {"skipped", "skipped_blocked", "failed", "failed_no_effect"} and effect in {
+            "impossible",
+            "not_dispatched",
+            "confirmed_absent",
+        }:
+            blocked += 1
+        else:
+            ambiguous += 1
+    summary: dict[str, Any] = {
+        "published": published,
+        "pending": pending,
+        "blocked": blocked,
+        "ambiguous": ambiguous,
+        "latest_published_on_moscow": _published_date(latest_utc),
+    }
+    if retired:
+        summary["retired"] = retired
+    return summary
+
+
 def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any] | None:
     """Read-only summary of adjacent @lordchrist Telegram ledgers on the same state ref."""
+    retirement_doc = _read_optional_json_from_ref(root, ref, RESEARCH_V2_RETIREMENT_PATH)
+    retired_research_ids: frozenset[str] = frozenset()
+    if (
+        isinstance(retirement_doc, dict)
+        and retirement_doc.get("schema_name") == "video-channel-manager.lordchrist-research-retirement"
+        and retirement_doc.get("disposition") == "retired_no_replay"
+        and isinstance(retirement_doc.get("publication_id"), str)
+    ):
+        retired_research_ids = frozenset({retirement_doc["publication_id"]})
+
     lanes: dict[str, Any] = {}
     for lane_name, rel_path in (
         ("quote_v6", QUOTE_V6_LEDGER_PATH),
@@ -135,41 +199,64 @@ def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any] | None:
         ("historical", HISTORICAL_LEDGER_PATH),
         ("shorts_v1", SHORTS_V1_LEDGER_PATH),
         ("shorts_v2", SHORTS_V2_LEDGER_PATH),
+        ("successor_depth_v3", SUCCESSOR_DEPTH_V3_LEDGER_PATH),
+        ("research_v2", RESEARCH_V2_LEDGER_PATH),
     ):
         doc = _read_optional_json_from_ref(root, ref, rel_path)
         entries = doc.get("entries") if isinstance(doc, dict) else None
         if not isinstance(entries, dict):
             continue
-        published = 0
-        pending = 0
-        blocked = 0
-        ambiguous = 0
-        latest_utc: str | None = None
-        for entry in entries.values():
-            if not isinstance(entry, dict):
-                continue
-            state = entry.get("state")
-            effect = entry.get("provider_effect")
-            if state == "published" and effect == "verified":
-                published += 1
-                ts = entry.get("published_at_utc")
-                if isinstance(ts, str) and (latest_utc is None or ts > latest_utc):
-                    latest_utc = ts
-            elif state == "pending" and effect == "impossible":
-                pending += 1
-            elif state == "skipped_blocked":
-                blocked += 1
-            else:
-                ambiguous += 1
-        lanes[lane_name] = {
-            "published": published,
-            "pending": pending,
-            "blocked": blocked,
-            "ambiguous": ambiguous,
-            "latest_published_on_moscow": _published_date(latest_utc),
-            "queue_digest": (doc.get("queue_digest") or doc.get("release_digest")) if isinstance(doc, dict) else None,
-        }
+        retired_ids = retired_research_ids if lane_name == "research_v2" else frozenset()
+        stats = _summarize_entries_dict(entries, retired_publication_ids=retired_ids)
+        stats["queue_digest"] = (
+            (doc.get("queue_digest") or doc.get("release_digest") or doc.get("release_sha256"))
+            if isinstance(doc, dict)
+            else None
+        )
+        lanes[lane_name] = stats
     return lanes or None
+
+
+def summarize_external_channels(
+    root: Path,
+    *,
+    milovi_ref: str | None = None,
+    svodka_ref: str | None = None,
+) -> dict[str, Any] | None:
+    """Read-only summary of @MiloviCake and @deep_info_life durable state refs when supplied."""
+    channels: dict[str, Any] = {}
+    if milovi_ref:
+        index_doc = _read_optional_json_from_ref(root, milovi_ref, MILOVI_FEED_INDEX_PATH)
+        entries = index_doc.get("entries") if isinstance(index_doc, dict) else None
+        if isinstance(entries, dict):
+            channels["milovi_cake"] = {
+                "channel_username": index_doc.get("channel_username") or "@MiloviCake",
+                "state_ref": milovi_ref,
+                "feed_index": _summarize_entries_dict(entries),
+            }
+    if svodka_ref:
+        svodka_lanes: dict[str, Any] = {}
+        for lane_name, rel_path in (
+            ("pilot", SVODKA_PILOT_LEDGER_PATH),
+            ("rich_v1", SVODKA_RICH_PRODUCTION_LEDGER_PATH),
+            ("rich_v2", SVODKA_RICH_SUCCESSOR_LEDGER_PATH),
+            ("rich_v3", SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH),
+            ("rich_v4", SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH),
+        ):
+            doc = _read_optional_json_from_ref(root, svodka_ref, rel_path)
+            entries = doc.get("entries") if isinstance(doc, dict) else None
+            if not isinstance(entries, dict):
+                continue
+            stats = _summarize_entries_dict(entries)
+            stats["release_id"] = doc.get("release_id") if isinstance(doc, dict) else None
+            svodka_lanes[lane_name] = stats
+        if svodka_lanes:
+            channels["svodka"] = {
+                "channel_username": "@deep_info_life",
+                "state_ref": svodka_ref,
+                "lanes": svodka_lanes,
+            }
+    return channels or None
 
 
 def load_calendar_manifest(path: Path) -> dict[str, dict[str, Any]]:
@@ -551,6 +638,7 @@ def build_plan(
     ledger_source: str = "file",
     repo_root: Path = ROOT,
     channel_lanes: dict[str, Any] | None = None,
+    external_channels: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if gap_days < 1:
         raise SystemExit("--gap must be at least 1 day")
@@ -639,6 +727,8 @@ def build_plan(
     }
     if channel_lanes is not None:
         result_plan["channel_lanes"] = channel_lanes
+    if external_channels is not None:
+        result_plan["external_channels"] = external_channels
     return result_plan
 
 
@@ -703,10 +793,31 @@ def render(plan: dict[str, Any]) -> str:
         lines.append("\nСОСЕДНИЕ ЛЕЙНЫ @lordchrist (из того же state ref, только чтение):")
         for lane_key, stats in plan["channel_lanes"].items():
             last = stats.get("latest_published_on_moscow") or "—"
+            retired_note = f", retired={stats['retired']}" if stats.get("retired") else ""
             lines.append(
                 f"  {lane_key}: published={stats['published']}, pending={stats['pending']}, "
-                f"blocked={stats['blocked']}, ambiguous={stats['ambiguous']}, last_moscow={last}"
+                f"blocked={stats['blocked']}, ambiguous={stats['ambiguous']}{retired_note}, last_moscow={last}"
             )
+    if plan.get("external_channels"):
+        lines.append("\nДРУГИЕ TELEGRAM-КАНАЛЫ РЕПОЗИТОРИЯ (только чтение):")
+        milovi = plan["external_channels"].get("milovi_cake")
+        if isinstance(milovi, dict) and isinstance(milovi.get("feed_index"), dict):
+            m = milovi["feed_index"]
+            last = m.get("latest_published_on_moscow") or "—"
+            lines.append(
+                f"  {milovi.get('channel_username', '@MiloviCake')} (feed_index): "
+                f"published={m['published']}, pending={m['pending']}, "
+                f"blocked={m['blocked']}, ambiguous={m['ambiguous']}, last_moscow={last}"
+            )
+        svodka = plan["external_channels"].get("svodka")
+        if isinstance(svodka, dict) and isinstance(svodka.get("lanes"), dict):
+            for lane_key, s in svodka["lanes"].items():
+                last = s.get("latest_published_on_moscow") or "—"
+                lines.append(
+                    f"  {svodka.get('channel_username', '@deep_info_life')} ({lane_key}): "
+                    f"published={s['published']}, pending={s['pending']}, "
+                    f"blocked={s['blocked']}, ambiguous={s['ambiguous']}, last_moscow={last}"
+                )
     if plan["ledger_source"] == "absent":
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(
@@ -748,6 +859,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--queue", type=Path, default=QUEUE_PATH)
     parser.add_argument("--ledger", type=Path, default=LEDGER_PATH)
     parser.add_argument("--ledger-ref", help="read the durable ledger from this git ref instead")
+    parser.add_argument("--milovi-ledger-ref", help="optional git ref for read-only @MiloviCake state summary")
+    parser.add_argument("--svodka-ledger-ref", help="optional git ref for read-only @deep_info_life state summary")
     parser.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
     parser.add_argument("--today", help="override for tests: YYYY-MM-DD")
     parser.add_argument("--start", help="first proposed date: YYYY-MM-DD (default: today's remaining midday slot)")
@@ -779,6 +892,12 @@ def main(argv: list[str] | None = None) -> int:
         except SystemExit:
             ledger_source = "absent"
 
+    external_channels = summarize_external_channels(
+        root,
+        milovi_ref=args.milovi_ledger_ref,
+        svodka_ref=args.svodka_ledger_ref,
+    )
+
     plan = build_plan(
         queue_path=resolve(args.queue),
         ledger_path=resolve(args.ledger),
@@ -791,6 +910,7 @@ def main(argv: list[str] | None = None) -> int:
         ledger_source=ledger_source,
         repo_root=root,
         channel_lanes=channel_lanes,
+        external_channels=external_channels,
     )
     if args.out:
         requested_out = args.out if args.out.is_absolute() else root / args.out
