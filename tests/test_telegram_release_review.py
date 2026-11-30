@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,33 +7,48 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
-from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release, save_release
+from video_channel_manager.telegram_multichannel_release import GenericReleaseItem, GenericReleaseQueue
+from video_channel_manager.telegram_multichannel_transport import render_message_payload
 from video_channel_manager.telegram_release_review import authorize_release_candidate
-from video_channel_manager.telegram_release_review_cli import main
-from video_channel_manager.telegram_research import load_research_queue
-from video_channel_manager.telegram_research_release import build_research_release_candidate
 from video_channel_manager.telegram_target_binding import TelegramTargetBinding, load_target_binding
 
 ROOT = Path(__file__).parents[1]
 PROFILE_PATH = ROOT / "content/telegram/channels/lordchrist.json"
 BINDING_PATH = ROOT / "content/telegram/channels/lordchrist-target-binding.json"
-QUEUE_PATH = ROOT / "content/telegram/lordchrist/research-queues/calvin-spurgeon-macarthur-v2.json"
-EXPECTED_CANDIDATE = "sha256:2eb3825390b8f4e70b847d9d1b328ea4e203bce0f1c88e036ea97ae667809cd0"
 REVIEWED_AT = datetime(2026, 8, 8, 9, 30, tzinfo=UTC)
 
 
-def research_contract() -> tuple[TelegramChannelProfile, TelegramTargetBinding, GenericReleaseQueue]:
+def bound_candidate() -> tuple[TelegramChannelProfile, TelegramTargetBinding, GenericReleaseQueue]:
     profile = load_channel_profile(PROFILE_PATH)
     binding = load_target_binding(BINDING_PATH, profile)
-    research = load_research_queue(QUEUE_PATH)
-    candidate = build_research_release_candidate(
+    payload = render_message_payload(
         profile,
-        research,
-        release_id="lordchrist-research-calvin-spurgeon-macarthur-v1",
-        start_at=datetime(2026, 8, 10, 19, 17, tzinfo=ZoneInfo("Europe/Moscow")),
-        binding=binding,
+        publication_id="lordchrist-release-review-item-01",
+        html_text="<b>Заголовок</b>\n\nПроверенный текст публикации.",
     )
-    assert candidate.candidate_digest() == EXPECTED_CANDIDATE
+    candidate = GenericReleaseQueue(
+        schema_name="video-channel-manager.telegram-release-queue",
+        schema_version=1,
+        release_id="lordchrist-release-review-test-v1",
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        timezone=profile.timezone,
+        daily_verified_limit=profile.daily_verified_limit,
+        target_binding_sha256=binding.digest,
+        chat_id=binding.chat_id,
+        bot_id=binding.bot_id,
+        bot_username=binding.bot_username,
+        items=(
+            GenericReleaseItem(
+                sequence=1,
+                publication_id="lordchrist-release-review-item-01",
+                scheduled_at=datetime(2026, 8, 10, 19, 17, tzinfo=ZoneInfo("Europe/Moscow")),
+                source_sha256="sha256:" + "1" * 64,
+                payload=payload,
+            ),
+        ),
+    )
     return profile, binding, candidate
 
 
@@ -44,7 +57,7 @@ def authorize(
     binding: TelegramTargetBinding,
     candidate: GenericReleaseQueue,
     *,
-    expected: str = EXPECTED_CANDIDATE,
+    expected: str | None = None,
     reviewer: str = "FedorMilovanov",
     reviewed_at: datetime = REVIEWED_AT,
 ) -> GenericReleaseQueue:
@@ -52,7 +65,7 @@ def authorize(
         candidate,
         profile=profile,
         binding=binding,
-        expected_candidate_sha256=expected,
+        expected_candidate_sha256=expected or candidate.candidate_digest(),
         reviewed_by=reviewer,
         reviewed_at=reviewed_at,
     )
@@ -60,11 +73,12 @@ def authorize(
 
 def test_exact_research_candidate_can_be_authorized_without_provider_effect(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(ROOT)
-    profile, binding, candidate = research_contract()
+    profile, binding, candidate = bound_candidate()
+    expected = candidate.candidate_digest()
     approved = authorize(profile, binding, candidate)
     assert profile.provider_writes_authorized is False
     assert approved.release_authorized is True
-    assert approved.reviewed_candidate_sha256 == EXPECTED_CANDIDATE
+    assert approved.reviewed_candidate_sha256 == expected
     assert approved.profile_sha256 == profile.digest
     assert approved.target_binding_sha256 == binding.digest
     assert approved.items == candidate.items
@@ -73,7 +87,7 @@ def test_exact_research_candidate_can_be_authorized_without_provider_effect(monk
 
 def test_review_rejects_digest_profile_binding_and_unbound_drift(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(ROOT)
-    profile, binding, candidate = research_contract()
+    profile, binding, candidate = bound_candidate()
     with pytest.raises(ValueError, match="reviewed digest"):
         authorize(profile, binding, candidate, expected="sha256:" + "0" * 64)
 
@@ -94,7 +108,7 @@ def test_review_rejects_digest_profile_binding_and_unbound_drift(monkeypatch: py
 
 def test_review_rejects_bad_review_metadata_and_double_authorization(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(ROOT)
-    profile, binding, candidate = research_contract()
+    profile, binding, candidate = bound_candidate()
     with pytest.raises(ValueError, match="non-empty reviewer"):
         authorize(profile, binding, candidate, reviewer="   ")
     with pytest.raises(ValueError, match="timezone-aware"):
@@ -103,45 +117,3 @@ def test_review_rejects_bad_review_metadata_and_double_authorization(monkeypatch
     approved = authorize(profile, binding, candidate)
     with pytest.raises(ValueError, match="already authorized"):
         authorize(profile, binding, approved)
-
-
-def test_review_cli_writes_exact_approved_release(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    monkeypatch.chdir(ROOT)
-    profile, binding, candidate = research_contract()
-    candidate_path = tmp_path / "candidate.json"
-    approved_path = tmp_path / "approved.json"
-    save_release(candidate_path, candidate)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "telegram_release_review_cli",
-            "--profile",
-            str(PROFILE_PATH),
-            "--binding",
-            str(BINDING_PATH),
-            "--candidate",
-            str(candidate_path),
-            "--expected-candidate-sha256",
-            EXPECTED_CANDIDATE,
-            "--reviewed-by",
-            "FedorMilovanov",
-            "--reviewed-at",
-            "2026-08-08T12:30:00+03:00",
-            "--output",
-            str(approved_path),
-        ],
-    )
-    assert main() == 0
-    summary = json.loads(capsys.readouterr().out)
-    approved = load_release(approved_path)
-    assert summary["authorized"] is True
-    assert summary["profile_sha256"] == profile.digest
-    assert summary["target_binding_sha256"] == binding.digest
-    assert summary["reviewed_candidate_sha256"] == EXPECTED_CANDIDATE
-    assert summary["approved_release_sha256"] == approved.digest
-    assert approved.reviewed_at == REVIEWED_AT

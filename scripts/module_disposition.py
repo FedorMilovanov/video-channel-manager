@@ -29,6 +29,10 @@ NOT_EVIDENCE = {
     "docs/operations/module-disposition.json",
 }
 
+# Audits describe modules (often as dead code); they never invoke one, so a mention there is not
+# the "document and wire" branch of the pending decision.
+NOT_EVIDENCE_PREFIXES = ("docs/audits/",)
+
 TEXT_SOURCES = (
     ".github/workflows/*.yml",
     "scripts/*",
@@ -62,7 +66,7 @@ def text_corpus(root: Path = ROOT) -> dict[str, str]:
     for pattern in TEXT_SOURCES:
         for path in root.glob(pattern):
             relative = path.relative_to(root).as_posix()
-            if path.is_file() and relative not in NOT_EVIDENCE:
+            if path.is_file() and relative not in NOT_EVIDENCE and not relative.startswith(NOT_EVIDENCE_PREFIXES):
                 corpus[relative] = path.read_text(encoding="utf-8", errors="ignore")
     return corpus
 

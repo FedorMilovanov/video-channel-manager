@@ -1,13 +1,9 @@
 name: Lordchrist eight exact Shorts video publisher (two immutable four-item waves)
 
+# Both four-item ledgers are durably initialized on state/lordchrist-telegram,
+# and the Nov 8–15 2026 scheduled windows have elapsed (current-state.md, #810).
+# Retain manual workflow_dispatch only; consumed CI workflow_run and expired crons are retired.
 on:
-  workflow_run:
-    workflows:
-      - CI
-    types:
-      - completed
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       wave:
@@ -31,13 +27,6 @@ on:
       confirm:
         required: false
         type: string
-  schedule:
-    # Owner approved Nov 8 as the first scheduled video canary; Nov 9-11
-    # require its verified Telegram receipt and the exact same source authority.
-    # 13:07 UTC = 16:07 Europe/Moscow, Nov 8-11, year-gated below.
-    - cron: "7 13 8-11 11 *"
-    # Continuation after verified Nov 8-11 predecessor wave.
-    - cron: "7 13 12-15 11 *"
 
 permissions:
   contents: write
@@ -50,11 +39,7 @@ concurrency:
 
 jobs:
   four-video-single-writer:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_sha == github.sha))
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:

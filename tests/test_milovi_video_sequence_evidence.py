@@ -4,6 +4,8 @@ import json
 import zipfile
 from pathlib import Path
 
+import pytest
+
 from video_channel_manager.platforms.vk import milovi_gap_thumbnail_evidence as gap
 from video_channel_manager.platforms.vk import milovi_video_sequence_evidence as seq
 
@@ -212,3 +214,29 @@ def test_browser_sequence_module_contains_no_mutation_actions() -> None:
     assert "set_input_files" not in source
     assert "video.save" not in source
     assert "wall.post" not in source
+
+
+def test_build_video_sequence_evidence_validates_inputs_before_browser_launch(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="wait_ms must be between 250 and 5000"):
+        seq.build_video_sequence_evidence(
+            input_zip=tmp_path / "missing.zip",
+            output_dir=tmp_path / "out",
+            zip_output=tmp_path / "out.zip",
+            wait_ms=100,
+        )
+
+    existing_out = tmp_path / "existing-out"
+    existing_out.mkdir()
+    with pytest.raises(ValueError, match="must not already exist"):
+        seq.build_video_sequence_evidence(
+            input_zip=tmp_path / "missing.zip",
+            output_dir=existing_out,
+            zip_output=tmp_path / "out.zip",
+        )
+
+    with pytest.raises(ValueError, match="input evidence ZIP does not exist"):
+        seq.build_video_sequence_evidence(
+            input_zip=tmp_path / "missing.zip",
+            output_dir=tmp_path / "out",
+            zip_output=tmp_path / "out.zip",
+        )

@@ -50,6 +50,8 @@ def test_canonical_writer_owns_one_state_and_concurrency_namespace() -> None:
     assert "state/milovi-cake-telegram" in text
     assert "content/telegram/milovi-cake/feed/index.json" in text
     assert "require-execution-authorized" in text
+    assert text.count("--workflow ci.yml") == 2
+    assert text.count("--workflow milovi-telegram-feed-quality.yml") == 2
     assert "telegram_multichannel_cli prepare" in text
     assert "sync-index" in text
     assert MUTATION_MARKER in text
@@ -57,6 +59,10 @@ def test_canonical_writer_owns_one_state_and_concurrency_namespace() -> None:
     assert "schedule:" not in text
     assert "cron:" not in text
     assert "[skip ci]" not in text.casefold()
+
+    recovery = (WORKFLOWS / "milovi-reconcile-provider-outcome.yml").read_text(encoding="utf-8")
+    assert "telegram_github_quality_gate" not in recovery
+    assert '[[ "$remote_main" == "$GITHUB_SHA" ]]' in recovery
 
 
 def test_read_only_target_discovery_does_not_become_a_second_writer() -> None:

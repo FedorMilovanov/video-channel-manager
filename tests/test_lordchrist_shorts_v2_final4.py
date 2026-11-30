@@ -108,8 +108,9 @@ def test_second_wave_scheduled_canary_binds_exact_immutable_manifest() -> None:
 
 def test_continuation_reuses_one_existing_guarded_writer_and_protected_evidence() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
-    assert "7 13 8-11 11 *" in workflow
-    assert "7 13 12-15 11 *" in workflow
+    assert "schedule:" not in workflow
+    assert "cron:" not in workflow
+    assert "workflow_run:" not in workflow
     assert "lordchrist-telegram-publisher" in workflow
     assert "content/telegram/lordchrist/shorts-v2-publication-ledger.json" in workflow
     assert "require all" not in workflow.lower() or "verified" in workflow.lower()

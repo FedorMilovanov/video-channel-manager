@@ -1,8 +1,6 @@
 name: Lord God Instagram — read-only Reels provider readback (Nov 12–21)
+# The approved Nov 12–21 2026 Reels readback window has elapsed; manual read-only preflight only.
 on:
-  schedule:
-    - cron: '40 16 12-21 11 *' # primary: 19:40 Moscow, AFTER local 19:25 readback
-    - cron: '10 17 12-21 11 *' # backup: 20:10 Moscow, GET-only
   workflow_dispatch:
 
 permissions:

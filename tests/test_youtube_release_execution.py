@@ -687,3 +687,222 @@ def test_reconcile_refuses_unsafe_child_instead_of_replaying_mutation(tmp_path: 
         )
     assert fake.calls == []
     assert child_by_id(_release(stable), "thumbnail")["provider_effect"] == "may_exist"
+
+
+def test_youtube_cli_wires_release_prepare_init_execute_reconcile_and_manual_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    import video_channel_manager.youtube_release_execution as exec_mod
+    from video_channel_manager.cli.app import app
+
+    runner = CliRunner()
+    media = tmp_path / "cli-release.mp4"
+    media.write_bytes(b"cli-release-fixture")
+    media_sha = "sha256:" + hashlib.sha256(media.read_bytes()).hexdigest()
+    spec_path = tmp_path / "spec.json"
+    spec_path.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-manager.youtube-video-upload-spec",
+                "schema_version": "2.0",
+                "project_key": "legendary-poet",
+                "account_alias": "legendary-poet",
+                "target_channel_id": CHANNEL_ID,
+                "expected_media_sha256": media_sha,
+                "title": "CLI Release Fixture",
+                "description": "CLI release description",
+                "tags": ["Есенин"],
+                "privacy_status": "private",
+                "contains_synthetic_media": True,
+                "self_declared_made_for_kids": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    data_dir = (tmp_path / "state").resolve()
+    intent = build_intent(json.loads(spec_path.read_text(encoding="utf-8")), media)
+    intent_path = tmp_path / "intent.json"
+    intent_path.write_text(json.dumps(intent), encoding="utf-8")
+    stable = journal_path(data_dir, intent["upload_key_sha256"])
+    write_json_atomic(stable, planned_journal(intent))
+
+    plan_path = tmp_path / "plan.json"
+    prep = runner.invoke(
+        app,
+        [
+            "youtube",
+            "release-prepare-plan",
+            "--intent",
+            str(intent_path),
+            "--output",
+            str(plan_path),
+            "--manual-pin",
+        ],
+    )
+    assert prep.exit_code == 0, prep.output
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+
+    # Relative data-dir is rejected fail-closed across mutating/state commands
+    rel_init = runner.invoke(
+        app,
+        [
+            "youtube",
+            "release-init",
+            "--plan",
+            str(plan_path),
+            "--data-dir",
+            "relative-state",
+            "--output",
+            str(tmp_path / "bad.json"),
+        ],
+    )
+    assert rel_init.exit_code == 2
+    assert "explicit absolute data directory" in rel_init.output
+
+    absence = {
+        "schema_name": ABSENCE_EVIDENCE_SCHEMA,
+        "schema_version": ABSENCE_EVIDENCE_VERSION,
+        "project_key": plan["project_key"],
+        "account_alias": plan["account_alias"],
+        "target_channel_id": plan["target_channel_id"],
+        "upload_key_sha256": plan["upload_key_sha256"],
+        "media_sha256": plan["media"]["sha256"],
+        "provider_effect": "confirmed_absent",
+        "provider_writes_performed": 0,
+        "reviewed_by": "FedorMilovanov",
+        "reviewed_at": "2026-08-10T12:10:00+00:00",
+    }
+    absence_path = tmp_path / "absence.json"
+    absence_path.write_text(json.dumps(absence), encoding="utf-8")
+    absence_sha = validate_absence_evidence(absence, plan=plan)
+
+    init_out = tmp_path / "init-receipt.json"
+    init_res = runner.invoke(
+        app,
+        [
+            "youtube",
+            "release-init",
+            "--plan",
+            str(plan_path),
+            "--data-dir",
+            str(data_dir),
+            "--intent",
+            str(intent_path),
+            "--absence-evidence",
+            str(absence_path),
+            "--output",
+            str(init_out),
+        ],
+    )
+    assert init_res.exit_code == 0, init_res.output
+
+    approval_path = _write_approval(tmp_path, _approval(plan, "upload-session", absence_sha))
+
+    fake = FakeProvider()
+    fake.session_result = ReleaseProviderResult(
+        provider_effect="verified",
+        evidence={"session_created": True},
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    monkeypatch.setattr(exec_mod, "build_release_provider", lambda _alias: fake)
+
+    # Without --execute, refuses before touching provider
+    no_exec = runner.invoke(
+        app,
+        [
+            "youtube",
+            "release-execute-next",
+            "--plan",
+            str(plan_path),
+            "--approval",
+            str(approval_path),
+            "--data-dir",
+            str(data_dir),
+        ],
+    )
+    assert no_exec.exit_code == 2
+    assert "explicit --execute" in no_exec.output
+    assert fake.calls == []
+
+    # With --execute and exact child-bound approval, processes one child
+    ok_exec = runner.invoke(
+        app,
+        [
+            "youtube",
+            "release-execute-next",
+            "--plan",
+            str(plan_path),
+            "--approval",
+            str(approval_path),
+            "--data-dir",
+            str(data_dir),
+            "--execute",
+        ],
+    )
+    assert ok_exec.exit_code == 0, ok_exec.output
+    assert "YOUTUBE RELEASE CHILD PROCESSED: upload-session; NEXT: upload" in ok_exec.stdout
+
+    # Mark upload may_exist and verify release-reconcile CLI path
+    journal = read_json(stable)
+    release = prepare_child(journal["release"], child_id="upload", payload={"upload": True})
+    release = transition_child(release, child_id="upload", provider_effect="may_exist")
+    journal["release"] = release
+    write_json_atomic(stable, journal)
+    fake.status_result = ReleaseProviderResult(
+        provider_effect="verified",
+        remote_id="video-cli-1",
+        evidence={"completed": True},
+    )
+    rec = runner.invoke(
+        app,
+        ["youtube", "release-reconcile", "--plan", str(plan_path), "--data-dir", str(data_dir)],
+    )
+    assert rec.exit_code == 0, rec.output
+    assert "YOUTUBE RELEASE RECONCILIATION COMPLETE FOR upload." in rec.stdout
+
+    # Advance intermediate children so manual-pin-evidence is unblocked, then record manual evidence via CLI
+    journal = read_json(stable)
+    release = journal["release"]
+    for prior_child in (
+        "processing-private",
+        "metadata-status",
+        "thumbnail",
+        "visibility-publication",
+        "top-level-comment",
+    ):
+        release = _advance(release, prior_child, remote_id="video-cli-1")
+    journal["release"] = release
+    write_json_atomic(stable, journal)
+
+    manual_ev = tmp_path / "manual-pin.json"
+    manual_ev.write_text(
+        json.dumps(
+            {
+                "release_plan_sha256": plan["release_plan_sha256"],
+                "child_id": "manual-pin-evidence",
+                "provider_effect": "verified",
+                "reviewed_by": "FedorMilovanov",
+                "reviewed_at": "2026-08-10T12:30:00+00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
+    man = runner.invoke(
+        app,
+        [
+            "youtube",
+            "release-record-manual-evidence",
+            "--plan",
+            str(plan_path),
+            "--data-dir",
+            str(data_dir),
+            "--child",
+            "manual-pin-evidence",
+            "--evidence",
+            str(manual_ev),
+        ],
+    )
+    assert man.exit_code == 0, man.output
+    assert child_by_id(_release(stable), "manual-pin-evidence")["provider_effect"] == "verified"

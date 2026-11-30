@@ -48,9 +48,11 @@ def test_lord_god_workflow_is_manual_main_only_and_environment_gated() -> None:
     assert text.count("environment: The_Lord_God_VK") == 2
     assert text.count("github.ref == 'refs/heads/main'") == 2
     assert text.count("github.run_attempt == 1") == 2
-    assert "group: lord-god-vk-postponed-wave" in text
+    assert "group: lord-god-vk-publisher" in text
     assert "cancel-in-progress: false" in text
     assert "queue: max" in text
+    canary = (ROOT / ".github/workflows/lord-god-vk-community-key-canary.yml").read_text(encoding="utf-8")
+    assert "group: lord-god-vk-publisher" in canary
     assert "actions: read" in text
     assert "contents: read" in text
 

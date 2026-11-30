@@ -270,7 +270,9 @@ def test_cli_without_elapsed_window_is_green_and_does_not_open_protected_state(
 
 def test_workflow_audits_after_dispatch_without_new_schedule_or_writer() -> None:
     text = Path(".github/workflows/milovi-telegram-school-reading-due-20261117.yml").read_text(encoding="utf-8")
-    assert 'cron: "37 9 17,21,25 11 *"' in text
+    assert "schedule:" not in text
+    assert "cron:" not in text
+    assert "workflow_dispatch:" in text
     assert "group: milovi-cake-telegram-publisher" in text
     assert "always() && github.event_name == 'schedule'" in text
     assert text.index("Dispatch only existing canonical single-writer") < text.index(

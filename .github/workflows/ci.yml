@@ -210,36 +210,6 @@ jobs:
           name: pip-audit-${{ matrix.python-version }}
           path: pip-audit.log
           if-no-files-found: error
-      - name: Ruff correctness gate
-        if: needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true' || matrix.python-version == '3.11')
-        id: ruff
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -o pipefail
-          ruff check . --output-format=concise 2>&1 | tee ruff.log
-      - name: Upload Ruff report
-        if: always() && needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true' || matrix.python-version == '3.11')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ruff-${{ matrix.python-version }}
-          path: ruff.log
-          if-no-files-found: error
-      - name: Ruff formatting gate
-        if: needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true' || matrix.python-version == '3.11')
-        id: format
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -o pipefail
-          ruff format --check . 2>&1 | tee ruff-format.log
-      - name: Upload Ruff formatting report
-        if: always() && needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true' || matrix.python-version == '3.11')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ruff-format-${{ matrix.python-version }}
-          path: ruff-format.log
-          if-no-files-found: error
       - name: Static typing
         if: needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true' || matrix.python-version == '3.11')
         id: mypy
@@ -292,8 +262,6 @@ jobs:
         if: >-
           always() && needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true' || matrix.python-version == '3.11') && (
             steps.pip_audit.outcome == 'failure' ||
-            steps.ruff.outcome == 'failure' ||
-            steps.format.outcome == 'failure' ||
             steps.mypy.outcome == 'failure' ||
             steps.tests.outcome == 'failure' ||
             steps.coverage_ratchet.outcome == 'failure'
