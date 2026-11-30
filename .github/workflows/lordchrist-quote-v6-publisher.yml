@@ -12,6 +12,7 @@ on:
           - migrate-restyle
           - migrate-editorial-v2
           - migrate-editorial-v3
+          - migrate-editorial-v4
           - skip-blocked
           - publish
       publication_id:
@@ -109,9 +110,9 @@ jobs:
             echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Fail closed before legacy 11/19 initialize/migrate commands can write protected state.
-          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v3" && "$V6_ACTION" != "skip-blocked" ]]; then
-            echo "::error::Retired v6 state mutation cannot run on the advanced 12/18+ ledger" >&2
+          # Fail closed before legacy initialize/migrate commands can write protected state.
+          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v4" && "$V6_ACTION" != "skip-blocked" ]]; then
+            echo "::error::Retired v6 state mutation cannot run on the advanced 13/17+ ledger" >&2
             exit 2
           fi
           if [[ "$V6_ACTION" == "initialize" ]]; then
@@ -143,6 +144,16 @@ jobs:
             echo "migrate=true" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
             echo "migration_command=migrate-editorial-v3" >> "$GITHUB_OUTPUT"
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$V6_ACTION" == "migrate-editorial-v4" ]]; then
+            [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
+            [[ "$V6_CONFIRM" == "MIGRATE:editorial-v4" ]] || exit 2
+            echo "initialize=false" >> "$GITHUB_OUTPUT"
+            echo "migrate=true" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
+            echo "migration_command=migrate-editorial-v4" >> "$GITHUB_OUTPUT"
             echo "mode=none" >> "$GITHUB_OUTPUT"
             exit 0
           fi

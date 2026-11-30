@@ -1,0 +1,51 @@
+{
+  "schema_name": "lordchrist-quote-v6-dutch-primary-retranslation-manifest",
+  "schema_version": 1,
+  "editorial_revision": 4,
+  "generated_on": "2026-11-30",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "previous_queue_digest": "sha256:04080166ae8d63e3ff09cc9a5b5f1ec3aa7824ed60df37b20cc9f0329627680f",
+  "baseline_published_count": 13,
+  "baseline_pending_count": 17,
+  "rebound_pending_count": 2,
+  "policy": "Direct Russian translation from 1908 Dutch public-domain originals (Kampen: J. H. Kok, 1908), eliminating any intermediate English translator copyright dependency.",
+  "entries": [
+    {
+      "sequence": 28,
+      "publication_id": "lordchrist-kuyper-near-unto-god",
+      "author": "Абрахам Кёйпер",
+      "author_death_year": 1920,
+      "primary_dutch_edition": "Abraham Kuyper, Nabij God te zijn: Meditatiën, Eerste Deel (Kampen: J. H. Kok, 1908), Meditatie I, pp. 1–2",
+      "primary_dutch_url": "https://www.dbnl.org/arch/kuyp002nabi01_01/pag/kuyp002nabi01_01.pdf",
+      "primary_dutch_span": "En toch, die liefde voor God kan hoog van zin, kan ernstig, kan zelfs tot een ontvonken van heilige geestdrift in staat zijn, zonder dat de ziel nog gemeenschap met den Eeuwige verwierf, zonder dat er nog sprake kwam van een verborgen omgang met God; zonder dat de hooge God nog zijn God werd; zonder dat de ziel 't nog als in hartstocht uitriep: God heb ik lief.\nLiefde voor God, in het gemeen genomen, is nog zoo veelszins liefde voor de idee van God, liefde voor de Fontein des Levens, voor de Bron van alle goed, voor den Wachter Israëls die nooit sluimert, voor Hem, die wat ook wisselt, blijft in alle eeuwigheid.\nMaar als het uit de ziel weerklinkt: God heb ik lief! dan wordt die idee, dan wordt het begrip, dan wordt het wezen van het Eeuwige Wezen verpersoonlijkt. Dan wordt die God een Herder die ons leidt, een Vader die ons geestelijk genereerde, een Bonds-God met Wien we in bond staan, een Vriend die „ons zijne vriendschap biedt”, een Heere, in Wiens dienst we staan, de God onzes vertrouwens, niet meer alleen God, maar onze God.",
+      "format_lane": "quote_v6_short_draft",
+      "quote_text_ru": "И всё же эта любовь к Богу может быть возвышенной, серьёзной, даже способной зажечь святое воодушевление — и при этом душа ещё не обрела общения с Вечным, ещё нет и речи о сокровенном хождении перед Богом, вышний Бог ещё не стал её Богом, и душа ещё не воскликнула в горячем порыве: «Я люблю Бога».\n\nЛюбовь к Богу вообще во многом остаётся ещё любовью к самой идее Бога — к Источнику жизни, к Началу всякого блага, к Стражу Израиля, Который не дремлет, к Тому, Кто при любых переменах пребывает вовеки.\n\nНо когда из самой души звучит: «Я люблю Бога!» — тогда эта идея, это понятие, сама сущность Вечного обретает для нас живое лицо. Тогда этот Бог становится Пастырем, Который нас ведёт, Отцом, духовно нас родившим, Богом завета, с Которым мы состоим в завете, Другом, предлагающим нам Свою дружбу, Господом, на службе у Которого мы стоим, Богом нашего упования — уже не только Богом вообще, но нашим Богом.",
+      "attribution_ru": "— Абрахам Кёйпер, «Быть вблизи Бога» (размышление I, изд. 1908)",
+      "hashtags_ru": "#АбрахамКёйпер #ОбщениеСБогом #Вера",
+      "html_text": "И всё же эта любовь к Богу может быть возвышенной, серьёзной, даже способной зажечь святое воодушевление — и при этом душа ещё не обрела общения с Вечным, ещё нет и речи о сокровенном хождении перед Богом, <b>вышний Бог ещё не стал её Богом</b>, и душа ещё не воскликнула в горячем порыве: «Я люблю Бога».\n\nЛюбовь к Богу вообще во многом остаётся ещё любовью к самой идее Бога — к Источнику жизни, к Началу всякого блага, к Стражу Израиля, Который не дремлет, к Тому, Кто при любых переменах пребывает вовеки.\n\nНо когда из самой души звучит: «Я люблю Бога!» — тогда эта идея, это понятие, сама сущность Вечного обретает для нас живое лицо. Тогда этот Бог становится Пастырем, Который нас ведёт, Отцом, духовно нас родившим, Богом завета, с Которым мы состоим в завете, Другом, предлагающим нам Свою дружбу, Господом, на службе у Которого мы стоим, Богом нашего упования — уже не только Богом вообще, но <i>нашим Богом</i>.\n<i>— Абрахам Кёйпер, «Быть вблизи Бога» (размышление I, изд. 1908)</i>\n\n#АбрахамКёйпер #ОбщениеСБогом #Вера",
+      "reader_thesis_ru": "Общее благоговение перед идеей Бога отличается от живого заветного общения, в котором Бог становится для верующего «нашим Богом».",
+      "reasoning_link_ru": "Прямой перевод трёх смежных абзацев первого размышления из нидерландского первоиздания А. Кёйпера 1908 г. (Nabij God te zijn, Eerste Deel, с. 1–2): противопоставление общей «любви к идее Бога» и личного возгласа души «God heb ik lief!» («Я люблю Бога!»).",
+      "reader_misreading_ru": "Читатель не должен смешивать перемену в познании и обращении души к Богу с изменением самой вечной природы Бога, который от века остаётся Личностью.",
+      "edition_and_rights_note_ru": "Абрахам Кёйпер (ум. 1920), нидерландское первоиздание Nabij God te zijn: Meditatiën, Eerste Deel (Kampen: J. H. Kok, 1908, Meditatie I, DBNL kuyp002nabi01_01) в общественном достоянии во всех юрисдикциях (US pre-1931; РФ ст. 1281 ГК и ЕС >100 лет со смерти автора); прямой редакционный перевод с нидерландского без какого-либо использования английского перевода Дж. Х. де Фриза."
+    },
+    {
+      "sequence": 29,
+      "publication_id": "lordchrist-bavinck-revelation",
+      "author": "Герман Бавинк",
+      "author_death_year": 1921,
+      "primary_dutch_edition": "Herman Bavinck, Wijsbegeerte der openbaring: Stone-lezingen voor het jaar 1908, gehouden te Princeton N.J. (Kampen: J. H. Kok, 1908), Lezing I, p. 20",
+      "primary_dutch_url": "https://www.dbnl.org/arch/bavi002wijs01_01/pag/bavi002wijs01_01.pdf",
+      "primary_dutch_span": "Het geloof aan deze bijzondere openbaring is het uitgangspunt en de grondslag der Christelijke theologie. Gelijk de wetenschap nooit aan het leven voorafgaat, maar er altijd op volgt en uit voortvloeit, zoo is ook de wetenschap der kennis Gods op de realiteit zijner openbaring gebouwd. Als God niet bestaat, of als Hij zich niet geopenbaard heeft en dus niet kenbaar is, dan is alle religie een waan en alle theologie een hersenschim. Maar op den grondslag der openbaring opgebouwd, ontvangt de theologie toch ook eene heerlijke taak, de taak, om eene wetenschap der openbaring Gods en van zijne kennis te zijn.",
+      "format_lane": "quote_v6_short_draft",
+      "quote_text_ru": "Вера в это особое откровение есть отправная точка и основание христианского богословия. Как наука никогда не предшествует жизни, но всегда следует за ней и вырастает из неё, так и наука богопознания строится на действительности Божьего откровения. Если Бога нет или если Он не открыл Себя и потому непознаваем, тогда всякая религия — самообман, а всякое богословие — призрак воображения. Но, созидаясь на основании откровения, богословие получает поистине прекрасное призвание — быть наукой об откровении Бога и о познании Его.",
+      "attribution_ru": "— Герман Бавинк, «Философия откровения» (лекция I, изд. 1908)",
+      "hashtags_ru": "#ГерманБавинк #Откровение #Богословие",
+      "html_text": "Вера в это особое откровение есть отправная точка и основание христианского богословия. Как наука никогда не предшествует жизни, но всегда следует за ней и вырастает из неё, так и наука богопознания строится на действительности Божьего откровения. <i>Если Бога нет или если Он не открыл Себя и потому непознаваем</i>, тогда всякая религия — самообман, а всякое богословие — призрак воображения. Но, <b>созидаясь на основании откровения, богословие получает поистине прекрасное призвание</b> — быть наукой об откровении Бога и о познании Его.\n<i>— Герман Бавинк, «Философия откровения» (лекция I, изд. 1908)</i>\n\n#ГерманБавинк #Откровение #Богословие",
+      "reader_thesis_ru": "Христианское богословие возможно и осмысленно только потому, что живой Бог действительно открыл Себя людям.",
+      "reasoning_link_ru": "Прямой перевод четырёх смежных предложений первой лекции из нидерландского первоиздания Г. Бавинка 1908 г. (Wijsbegeerte der openbaring, Kampen: J. H. Kok, 1908, с. 20): условное предложение от противного подчёркивает, что реальность Божьего откровения предшествует научному богословию так же, как сама жизнь предшествует науке.",
+      "reader_misreading_ru": "Условный оборот «Если Бога нет или если Он не открыл Себя...» является доказательством от противного в защиту необходимости откровения, а не сомнением автора в бытии Бога.",
+      "edition_and_rights_note_ru": "Герман Бавинк (ум. 1921), нидерландское первоиздание Wijsbegeerte der openbaring: Stone-lezingen voor het jaar 1908 (Kampen: J. H. Kok, 1908, с. 20, DBNL bavi002wijs01_01) в общественном достоянии во всех юрисдикциях (US pre-1931; РФ ст. 1281 ГК и ЕС >100 лет со смерти автора); прямой редакционный перевод с нидерландского без какого-либо использования английского перевода 1909 г."
+    }
+  ]
+}

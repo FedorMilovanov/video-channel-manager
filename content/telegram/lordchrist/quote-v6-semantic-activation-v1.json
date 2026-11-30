@@ -3,8 +3,8 @@
   "schema_version": 1,
   "release_id": "lordchrist-quote-v6-20261106",
   "channel_username": "@lordchrist",
-  "queue_digest": "sha256:04080166ae8d63e3ff09cc9a5b5f1ec3aa7824ed60df37b20cc9f0329627680f",
-  "status": "active_owner_publish_first_with_item_specific_rights_holds",
+  "queue_digest": "sha256:d51f51e467b554c83f69da245a35b7ad08f78f41e734de7c656b2030f9fe1c3f",
+  "status": "active_owner_publish_first_all_18_cleared",
   "owner_policy_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1148#issuecomment-7287596085",
   "entries": [
     {
@@ -113,6 +113,20 @@
       "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
     },
     {
+      "publication_id": "lordchrist-kuyper-near-unto-god",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
+      "publication_id": "lordchrist-bavinck-revelation",
+      "acceptance_mode": "owner_publish_first_post_publication_human_review",
+      "owner_policy_comment_id": 7287596085,
+      "source_preview_pr_number": 1148,
+      "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+    },
+    {
       "publication_id": "lordchrist-whitefield-self-denial",
       "acceptance_mode": "owner_publish_first_post_publication_human_review",
       "owner_policy_comment_id": 7287596085,
@@ -120,9 +134,6 @@
       "source_preview_merged_commit_sha": "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
     }
   ],
-  "blocked_rights_publication_ids": [
-    "lordchrist-kuyper-near-unto-god",
-    "lordchrist-bavinck-revelation"
-  ],
-  "note": "Bound to owner publish-first editorial policy (PR #1148 comment 7287596085, merged at d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7). 16 public-domain English-reference items cleared for publish-first + post-publication human review; #28 (Kuyper/de Vries) and #29 (Bavinck/Vos) held on evidenced intermediate English translation rights."
+  "blocked_rights_publication_ids": [],
+  "note": "Bound to owner publish-first editorial policy (PR #1148 comment 7287596085, merged at d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7) + direct 1908 Dutch public-domain retranslations for #28 (Kuyper, Nabij God te zijn, 1908) and #29 (Bavinck, Wijsbegeerte der openbaring, 1908). All 18 post-v2 items (including #15 published as Telegram #1634 and all 17 remaining pending items) are 100% cleared with zero blocked items."
 }

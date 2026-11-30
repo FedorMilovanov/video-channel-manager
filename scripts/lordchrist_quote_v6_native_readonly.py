@@ -526,3 +526,94 @@ def build_editorial_v3_quote_v6_native_queue(
         candidate_digest=_sha(_canonical(digest_input)),
         posts=tuple(posts),
     )
+
+
+DUTCH_V4_RETRANSLATION_PATH = Path("content/telegram/lordchrist/quote-v6-dutch-primary-retranslation-v4.json")
+
+
+def build_editorial_v4_quote_v6_native_queue(
+    root: Path,
+    *,
+    dutch_manifest_path: Path = DUTCH_V4_RETRANSLATION_PATH,
+) -> QuoteV6NativeQueue:
+    """Build the 30-card queue preserving 28 v3 cards verbatim and rebinding #28/#29 to 1908 Dutch originals."""
+    v3_queue = build_editorial_v3_quote_v6_native_queue(root)
+    manifest = json.loads((root / dutch_manifest_path).read_text(encoding="utf-8"))
+    entries = manifest.get("entries")
+    if (
+        manifest.get("schema_name") != "lordchrist-quote-v6-dutch-primary-retranslation-manifest"
+        or manifest.get("previous_queue_digest") != v3_queue.digest
+        or not isinstance(entries, list)
+        or len(entries) != 2
+    ):
+        raise ValueError("invalid Dutch primary retranslation manifest for editorial v4")
+    by_id = {entry["publication_id"]: entry for entry in entries}
+    if set(by_id) != {"lordchrist-kuyper-near-unto-god", "lordchrist-bavinck-revelation"}:
+        raise ValueError("editorial v4 must target only Kuyper (#28) and Bavinck (#29)")
+
+    posts: list[QuoteV6NativePost] = []
+    for base_post in v3_queue.posts:
+        entry = by_id.get(base_post.publication_id)
+        if entry is None:
+            posts.append(base_post)
+            continue
+        if entry.get("sequence") != base_post.sequence or entry.get("author") != base_post.source.author:
+            raise ValueError(f"editorial v4 provenance mismatch for {base_post.publication_id}")
+        html_text = entry["html_text"]
+        plain_text = _strip_supported_html(html_text)
+        quote_ru = entry["quote_text_ru"]
+        dutch_span = entry["primary_dutch_span"]
+        if len(dutch_span.strip()) < 200:
+            raise ValueError("primary Dutch source span is incomplete")
+        attribution = entry["attribution_ru"]
+        hashtags = entry["hashtags_ru"]
+        work = attribution.removeprefix("— ").partition(", ")[2]
+        payload = {
+            "publication_id": base_post.publication_id,
+            "project_key": "lord-god-strength",
+            "channel_username": "@lordchrist",
+            "html_text": html_text,
+            "parse_mode": "HTML",
+            "link_preview_disabled": True,
+        }
+        posts.append(
+            QuoteV6NativePost(
+                sequence=base_post.sequence,
+                publication_id=base_post.publication_id,
+                title=base_post.title,
+                text=plain_text,
+                quote_text=quote_ru,
+                attribution_line=attribution,
+                hashtags=hashtags,
+                html_text=html_text,
+                source_payload_sha256=_sha(_canonical(payload)),
+                render_html_sha256=_sha(html_text),
+                presentation_style="editorial_short_v3",
+                source=QuoteV6Source(
+                    author=base_post.source.author,
+                    work=work,
+                    url=entry["primary_dutch_url"],
+                    original_english_span_sha256=_sha(dutch_span),
+                    original_ru_quote_sha256=_sha(quote_ru),
+                ),
+            )
+        )
+
+    digest_input = [
+        {
+            "publication_id": post.publication_id,
+            "candidate_payload_sha256": post.payload_sha256,
+            "quoted_russian_sha256": post.source.original_ru_quote_sha256,
+        }
+        for post in posts
+    ]
+    return QuoteV6NativeQueue(
+        schema_name=NATIVE_SCHEMA,
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username="@lordchrist",
+        release_state="provider_inert_candidate",
+        provider_writes_authorized=False,
+        candidate_digest=_sha(_canonical(digest_input)),
+        posts=tuple(posts),
+    )
