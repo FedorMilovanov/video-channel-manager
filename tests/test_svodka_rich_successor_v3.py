@@ -6,7 +6,6 @@ from typing import Any, cast
 
 import pytest
 
-from video_channel_manager.svodka_rich_reconciliation import semantic_structure_sha256
 from video_channel_manager.svodka_rich_successor_v3 import (
     PREDECESSOR_MESSAGE_ID,
     PREDECESSOR_PUBLICATION_ID,
@@ -72,12 +71,6 @@ def test_v3_document_uses_observed_telegram_heading_canonicalization_and_one_rea
     assert len(article.media) == 1
     assert len(document.provider_assigned_media_paths) == 1
     assert render.provider_assigned_media == tuple(media.media_id for media in article.media)
-
-
-def test_message_28_plain_heading_fragment_normalization_is_semantically_exact() -> None:
-    fragmented = {"blocks": [{"type": "heading", "size": 2, "text": ["1️⃣", " ", "Заголовок"]}]}
-    canonical = {"blocks": [{"type": "heading", "size": 2, "text": "1️⃣ Заголовок"}]}
-    assert semantic_structure_sha256(fragmented) == semantic_structure_sha256(canonical)
 
 
 def test_v3_ledger_starts_provider_impossible_and_never_selects_canary_mode() -> None:

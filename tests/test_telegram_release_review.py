@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,9 +7,8 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
-from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release, save_release
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_release_review import authorize_release_candidate
-from video_channel_manager.telegram_release_review_cli import main
 from video_channel_manager.telegram_research import load_research_queue
 from video_channel_manager.telegram_research_release import build_research_release_candidate
 from video_channel_manager.telegram_target_binding import TelegramTargetBinding, load_target_binding
@@ -103,45 +100,3 @@ def test_review_rejects_bad_review_metadata_and_double_authorization(monkeypatch
     approved = authorize(profile, binding, candidate)
     with pytest.raises(ValueError, match="already authorized"):
         authorize(profile, binding, approved)
-
-
-def test_review_cli_writes_exact_approved_release(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    monkeypatch.chdir(ROOT)
-    profile, binding, candidate = research_contract()
-    candidate_path = tmp_path / "candidate.json"
-    approved_path = tmp_path / "approved.json"
-    save_release(candidate_path, candidate)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "telegram_release_review_cli",
-            "--profile",
-            str(PROFILE_PATH),
-            "--binding",
-            str(BINDING_PATH),
-            "--candidate",
-            str(candidate_path),
-            "--expected-candidate-sha256",
-            EXPECTED_CANDIDATE,
-            "--reviewed-by",
-            "FedorMilovanov",
-            "--reviewed-at",
-            "2026-08-08T12:30:00+03:00",
-            "--output",
-            str(approved_path),
-        ],
-    )
-    assert main() == 0
-    summary = json.loads(capsys.readouterr().out)
-    approved = load_release(approved_path)
-    assert summary["authorized"] is True
-    assert summary["profile_sha256"] == profile.digest
-    assert summary["target_binding_sha256"] == binding.digest
-    assert summary["reviewed_candidate_sha256"] == EXPECTED_CANDIDATE
-    assert summary["approved_release_sha256"] == approved.digest
-    assert approved.reviewed_at == REVIEWED_AT

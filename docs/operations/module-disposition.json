@@ -13,15 +13,6 @@
       "statements": 3
     },
     {
-      "module": "video_channel_manager.editorial.instagram_identity",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_instagram_identity.py"
-      ],
-      "statements": 17,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
       "module": "video_channel_manager.lordchrist_peasants1525_term_pages",
       "status": "archived_canary",
       "evidence": "tests/test_lordchrist_peasants1525_term_pages.py",
@@ -29,158 +20,11 @@
       "statements": 261
     },
     {
-      "module": "video_channel_manager.lordchrist_research_rollout",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_lordchrist_research_rollout.py"
-      ],
-      "statements": 95,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.milovi_telegram_activation_review",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_telegram_activation_review.py"
-      ],
-      "statements": 141,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.milovi_telegram_bootstrap",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_telegram_activation_review.py",
-        "tests/test_milovi_telegram_bootstrap.py",
-        "tests/test_milovi_telegram_operational_queue_runtime.py"
-      ],
-      "statements": 254,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
       "module": "video_channel_manager.milovi_telegram_due_dispatch",
       "status": "archived_canary",
       "evidence": "tests/test_milovi_telegram_due_dispatch.py",
       "statements": 73,
       "note": "The exact owner-approved Nov 7 v12 window expired without provider dispatch; its one-time GitHub Actions workflow was retired. Preserve this read-only module and historical fail-closed/terminal-state tests as evidence only. It is not a current release entrypoint or authorization to backfill the pending v12 release."
-    },
-    {
-      "module": "video_channel_manager.milovi_telegram_follow_on_readiness",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_telegram_follow_on_readiness.py"
-      ],
-      "statements": 153,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.platforms.vk.clips_evidence_pipeline",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_vk_clips_evidence_pipeline.py"
-      ],
-      "statements": 79,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.platforms.vk.milovi_canary_reconcile",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_canary_reconcile.py"
-      ],
-      "statements": 150,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.platforms.vk.milovi_d48_youtube_fallback",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_d48_youtube_fallback.py"
-      ],
-      "statements": 167,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.platforms.vk.milovi_d48_youtube_overlay_clean",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_d48_youtube_overlay_clean.py"
-      ],
-      "statements": 205,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.platforms.vk.milovi_media_match_probe_stable",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_media_match_probe_stable.py"
-      ],
-      "statements": 38,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.platforms.vk.milovi_targeted_youtube_retry_stable",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_milovi_targeted_youtube_retry_stable.py"
-      ],
-      "statements": 26,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.svodka_rich_reconciliation",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_svodka_rich_reconciliation.py",
-        "tests/test_svodka_rich_successor_v3.py"
-      ],
-      "statements": 102,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.svodka_rich_successor_v4",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_svodka_rich_successor_v4.py"
-      ],
-      "statements": 254,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.telegram_custom_emoji_canary",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_telegram_custom_emoji_catalog_canary.py"
-      ],
-      "statements": 163,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.telegram_historical_batch",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_telegram_historical_batch.py"
-      ],
-      "statements": 227,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.telegram_quote_content_findings",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_lordchrist_quote_content_findings.py"
-      ],
-      "statements": 108,
-      "note": "No production import, console script, documented invocation or workflow reaches this research module in the current exact-main scan. It is retained only for source-review tests; explicit owner review is required before deletion or activation."
-    },
-    {
-      "module": "video_channel_manager.telegram_quote_source_probe",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_lordchrist_quote_source_probe.py"
-      ],
-      "statements": 82,
-      "note": "No production import, console script, documented invocation or workflow reaches this research module in the current exact-main scan. It is retained only for source-review tests; explicit owner review is required before deletion or activation."
     },
     {
       "module": "video_channel_manager.telegram_quote_v4_render_proof",
@@ -197,40 +41,70 @@
       "evidence": "tests/test_lordchrist_quote_v5_render_proof.py"
     },
     {
-      "module": "video_channel_manager.telegram_release_binding_cli",
+      "module": "video_channel_manager.milovi_telegram_follow_on",
+      "status": "pending_owner_decision",
+      "owning_tests": [
+        "tests/test_milovi_telegram_follow_on.py"
+      ],
+      "statements": 300,
+      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported milovi_telegram_follow_on, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
+    },
+    {
+      "module": "video_channel_manager.platforms.vk.clips_candidate_triage",
+      "status": "pending_owner_decision",
+      "owning_tests": [
+        "tests/test_vk_clips_candidate_triage.py"
+      ],
+      "statements": 170,
+      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported clips_candidate_triage, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
+    },
+    {
+      "module": "video_channel_manager.platforms.vk.milovi_targeted_youtube_retry",
+      "status": "pending_owner_decision",
+      "owning_tests": [
+        "tests/test_milovi_targeted_youtube_retry.py"
+      ],
+      "statements": 157,
+      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported milovi_targeted_youtube_retry, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
+    },
+    {
+      "module": "video_channel_manager.svodka_rich_successor_v3",
+      "status": "pending_owner_decision",
+      "owning_tests": [
+        "tests/test_svodka_rich_successor_v3.py"
+      ],
+      "statements": 229,
+      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported svodka_rich_successor_v3, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
+    },
+    {
+      "module": "video_channel_manager.telegram_quote_quality_v4",
+      "status": "pending_owner_decision",
+      "owning_tests": [
+        "tests/test_lordchrist_quote_quality_v4.py"
+      ],
+      "statements": 110,
+      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported telegram_quote_quality_v4, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
+    },
+    {
+      "module": "video_channel_manager.telegram_release_binding",
       "status": "pending_owner_decision",
       "owning_tests": [
         "tests/test_telegram_release_binding.py"
       ],
-      "statements": 28,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
+      "statements": 36,
+      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported telegram_release_binding, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
     },
     {
-      "module": "video_channel_manager.telegram_release_review_cli",
+      "module": "video_channel_manager.telegram_research_release",
       "status": "pending_owner_decision",
       "owning_tests": [
-        "tests/test_telegram_release_review.py"
+        "tests/test_telegram_release_binding.py",
+        "tests/test_telegram_release_review.py",
+        "tests/test_telegram_research_release.py",
+        "tests/test_telegram_rich_legacy_digests.py"
       ],
-      "statements": 30,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.telegram_research_editorial_v3",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_telegram_research_editorial_v3.py"
-      ],
-      "statements": 152,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
-    },
-    {
-      "module": "video_channel_manager.telegram_research_release_cli",
-      "status": "pending_owner_decision",
-      "owning_tests": [
-        "tests/test_telegram_research_release_cli.py"
-      ],
-      "statements": 33,
-      "note": "No caller: nothing under src/ or scripts/ imports it, it is not a console script, and no workflow, script or document invokes it. Only these tests import it. Decide: delete it with those tests, or document and wire it as a supported entrypoint."
+      "statements": 48,
+      "note": "Exposed on 2026-11-30 when the 22 unreachable modules listed before it were deleted with their tests: only those modules imported telegram_research_release, and no console script, workflow, script or document names it. The remaining importers are the owning tests. Same open decision as before: delete it with those tests, or document and wire it as a supported entrypoint."
     },
     {
       "module": "video_channel_manager.youtube_release_execution",

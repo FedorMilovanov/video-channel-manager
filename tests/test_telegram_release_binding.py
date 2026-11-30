@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,9 +7,8 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
-from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release, save_release
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_release_binding import bind_release_candidate
-from video_channel_manager.telegram_release_binding_cli import main
 from video_channel_manager.telegram_release_review import authorize_release_candidate
 from video_channel_manager.telegram_research import load_research_queue
 from video_channel_manager.telegram_research_release import build_research_release_candidate
@@ -118,52 +115,8 @@ def test_binding_rejects_already_authorized_release() -> None:
         )
 
 
-def test_release_binding_cli_writes_exact_unauthorized_bound_candidate(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    profile, binding, candidate = contract()
-    candidate_path = tmp_path / "candidate.json"
-    output_path = tmp_path / "bound.json"
-    save_release(candidate_path, candidate)
-    expected = candidate.candidate_digest()
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "telegram_release_binding_cli",
-            "--profile",
-            str(PROFILE_PATH),
-            "--binding",
-            str(BINDING_PATH),
-            "--candidate",
-            str(candidate_path),
-            "--expected-unbound-candidate-sha256",
-            expected,
-            "--output",
-            str(output_path),
-        ],
-    )
-
-    assert main() == 0
-    summary = json.loads(capsys.readouterr().out)
-    bound = load_release(output_path)
-    assert summary["bound"] is True
-    assert summary["authorized"] is False
-    assert summary["provider_write_performed"] is False
-    assert summary["unbound_candidate_sha256"] == expected
-    assert summary["bound_candidate_sha256"] == bound.candidate_digest()
-    assert summary["target_binding_sha256"] == binding.digest
-    assert bound.profile_sha256 == profile.digest
-    assert bound.items == candidate.items
-    assert bound.release_authorized is False
-
-
 def test_release_binding_runtime_has_no_provider_or_secret_dependency() -> None:
-    source = (ROOT / "src/video_channel_manager/telegram_release_binding.py").read_text(encoding="utf-8")
-    cli = (ROOT / "src/video_channel_manager/telegram_release_binding_cli.py").read_text(encoding="utf-8")
-    combined = source + "\n" + cli
+    combined = (ROOT / "src/video_channel_manager/telegram_release_binding.py").read_text(encoding="utf-8")
     for forbidden in (
         "httpx",
         "preflight_channel",
