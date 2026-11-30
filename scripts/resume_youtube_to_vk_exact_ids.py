@@ -172,6 +172,7 @@ def _write_lock_context(
 
 
 def main() -> int:
+    raise RuntimeError("VK_WAVE6_RETIRED_IMPORT_BLOCKED: use the reviewed wave operator.")
     args = _parser().parse_args()
     if getattr(args, "execute", False):
         raise _retired_mutation_error()
