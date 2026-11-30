@@ -155,11 +155,16 @@ def test_ambiguous_publish_is_not_retried(publisher, monkeypatch):
 
 def test_unapproved_wave_has_no_schedule_and_readonly_manual_dispatch():
     yml = (ROOT / ".github/workflows/lord-god-instagram-carousel-cloud-20261116.yml").read_text(encoding="utf-8")
+    quote_yml = (ROOT / ".github/workflows/lord-god-instagram-quote-cloud-20261111.yml").read_text(encoding="utf-8")
     assert "  schedule:" not in yml
     assert "    - cron:" not in yml
     assert "  workflow_dispatch:" in yml
     assert "LORD_GOD_CLOUD_MODE: preflight" in yml
+    assert "group: lord-god-instagram-publisher" in yml
+    assert "group: lord-god-instagram-publisher" in quote_yml
     assert "cancel-in-progress: false" in yml
+    assert "queue: max" in yml
+    assert "queue: max" in quote_yml
 
 
 def test_unapproved_images_block_all_scheduled_provider_writes(publisher, monkeypatch):

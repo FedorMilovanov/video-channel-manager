@@ -22,7 +22,10 @@ def test_exact_four_video_workflow_is_one_writer_and_provider_conservative() -> 
     assert profile.state_branch == "state/lordchrist-telegram"
     assert profile.channel_username == release.channel_username == "@lordchrist"
     assert target.chat_id == release.chat_id == -1001295216957
-    assert "7 13 8-11 11 *" in text
+    assert "schedule:" not in text
+    assert "cron:" not in text
+    assert "workflow_run:" not in text
+    assert "workflow_dispatch:" in text
     assert "lordchrist-short-ba4ZahiY-U0" in text
     assert "2026-11-08" in text
     assert 'valid_days=(8,9,10,11) if os.environ["WAVE"]=="v1" else (12,13,14,15)' in text
@@ -35,14 +38,13 @@ def test_exact_four_video_workflow_is_one_writer_and_provider_conservative() -> 
     assert text.index("Archive exact provider outcome") < text.index("Apply receipt")
     assert "telegram_multichannel_cli apply-outcome" in text
     assert "scripts.lordchrist_quote_v6_publisher import guard_cross_track" in text
-    assert "github.event.workflow_run.head_sha == github.sha" in text
     assert "gh workflow run" not in text
     assert "manual" in text and "scheduled" in text
 
 
 def test_no_scheduler_can_forge_first_manual_canary() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "8-11 11 *" in text
+    assert "schedule:" not in text
     assert "mode=manual" in text
     assert "publish-canary" in text
     assert "PUBLISH:$PUBLICATION_INPUT" in text

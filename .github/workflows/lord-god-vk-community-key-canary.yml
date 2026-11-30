@@ -19,8 +19,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: lord-god-vk-community-key-canary
+  group: lord-god-vk-publisher
   cancel-in-progress: false
+  queue: max
 
 env:
   PYTHONPATH: src

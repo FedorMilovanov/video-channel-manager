@@ -1,11 +1,8 @@
 name: Milovi Telegram exact approved 15-video November schedule
 
+# The Nov 8–22 2026 approved window has elapsed; durable state remains untouched.
+# Manual read-only validation only; no cron re-arming without a new reviewed release.
 on:
-  schedule:
-    # 19:07, 19:27, 19:47, 20:07, 20:27, 20:47 Moscow.
-    # Independent due checks protect against GitHub scheduled-event delays;
-    # all six remain inside the strict 19:00-21:00 verified window.
-    - cron: "7,27,47 16,17 8-22 11 *"
   workflow_dispatch:
 
 permissions:
@@ -50,6 +47,8 @@ jobs:
           set -euo pipefail
           remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
           [[ "$remote_main" == "$GITHUB_SHA" ]] || exit 3
+          python -m video_channel_manager.telegram_github_quality_gate \
+            --workflow ci.yml --sha "$GITHUB_SHA"
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow milovi-telegram-feed-quality.yml --sha "$GITHUB_SHA"
 
