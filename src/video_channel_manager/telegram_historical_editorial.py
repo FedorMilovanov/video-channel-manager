@@ -69,6 +69,22 @@ def __getattr__(name: str) -> object:
 
 
 __all__ = [
-    *_core.__all__,
+    "HistoricalClaim",
+    "HistoricalEditorialQueueV1",
+    "HistoricalImagePlan",
+    "HistoricalPost",
+    "HistoricalProseClaimBindings",
+    "HistoricalSchedule",
+    "HistoricalSectionClaimBinding",
+    "HistoricalSource",
+    "HistoricalSourceRegistry",
+    "HistoricalVerification",
+    "REQUIRED_THEOLOGY_COMMITMENTS",
+    "SourceBindingKind",
+    "TheologyProfile",
+    "TheologyReview",
     "build_historical_rich_document",
+    "load_historical_editorial_queue",
+    "load_historical_source_registry",
+    "load_theology_profile",
 ]

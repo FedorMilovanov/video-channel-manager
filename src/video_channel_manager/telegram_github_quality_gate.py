@@ -13,7 +13,15 @@ ALLOWED_QUALITY_EVENTS = frozenset({"push", "workflow_dispatch"})
 SCHEDULED_QUALITY_WAIT_SECONDS = 420.0
 
 
+def _require_https_url(url: str) -> str:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise ValueError("GitHub quality gate requires a safe HTTPS API URL")
+    return url
+
+
 def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
+    _require_https_url(url)
     request = urllib.request.Request(
         url,
         headers={
@@ -91,7 +99,9 @@ def require_successful_quality_run(
 ) -> dict[str, Any]:
     if re.fullmatch(r"[0-9a-f]{40}", head_sha) is None:
         raise ValueError("quality gate requires an exact 40-character GitHub SHA")
-    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None:
+    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None or any(
+        part in {".", ".."} for part in repository.split("/")
+    ):
         raise ValueError("quality gate requires an exact owner/repository name")
     if re.fullmatch(r"[A-Za-z0-9_.-]+\.ya?ml", workflow_file) is None:
         raise ValueError("quality gate requires an exact workflow filename")

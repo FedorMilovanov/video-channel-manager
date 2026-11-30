@@ -148,3 +148,39 @@ def test_disabled_collection_plan_creates_missing_album_and_populates_both() -> 
     assert {item.target.remote_id for item in add_operations} == {"vk-a", "vk-b"}
     assert any(str(item.payload["collection_id"]).startswith("pending:create:") for item in add_operations)
     assert all(item.enabled is False for item in plan.operations)
+
+
+def test_compare_cli_snapshots_and_plans_commands_are_read_only_and_fail_closed(tmp_path) -> None:
+    from typer.testing import CliRunner
+
+    from video_channel_manager.cli.app import app
+
+    runner = CliRunner()
+    source, target = _comparison_fixture()
+    source_path = tmp_path / "source.json"
+    target_path = tmp_path / "target.json"
+    source_path.write_text(source.model_dump_json(indent=2), encoding="utf-8")
+    target_path.write_text(target.model_dump_json(indent=2), encoding="utf-8")
+
+    reports_dir = tmp_path / "reports"
+    snap_res = runner.invoke(
+        app,
+        ["compare", "snapshots", str(source_path), str(target_path), "-o", str(reports_dir), "--basename", "check"],
+    )
+    assert snap_res.exit_code == 0, snap_res.stdout
+    assert (reports_dir / "check.json").is_file()
+    assert (reports_dir / "check.md").is_file()
+
+    plans_dir = tmp_path / "plans"
+    plan_res = runner.invoke(
+        app,
+        ["compare", "plans", str(source_path), str(target_path), "-o", str(plans_dir), "--basename", "check"],
+    )
+    assert plan_res.exit_code == 0, plan_res.stdout
+    assert (plans_dir / "check-transfer-full-length.disabled.json").is_file()
+    assert (plans_dir / "check-organize-vk-albums.disabled.json").is_file()
+
+    bad_path = tmp_path / "bad.json"
+    bad_path.write_text("{not-json", encoding="utf-8")
+    assert runner.invoke(app, ["compare", "snapshots", str(bad_path), str(target_path)]).exit_code == 2
+    assert runner.invoke(app, ["compare", "plans", str(bad_path), str(target_path)]).exit_code == 2

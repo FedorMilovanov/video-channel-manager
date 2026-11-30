@@ -202,3 +202,23 @@ def test_artifact_redirect_rejects_non_https_storage_url(
             proof=proof,
             output=tmp_path / "svodka-outcome.json",
         )
+
+
+@pytest.mark.parametrize(
+    "unsafe_api_url",
+    [
+        "file:///tmp",
+        "http://api.github.test",
+        "https://user:pass@api.github.test",
+    ],
+)
+def test_artifact_download_rejects_unsafe_initial_api_url(tmp_path: Path, unsafe_api_url: str) -> None:
+    archive = archive_bytes()
+    with pytest.raises(ValueError, match="safe HTTPS URL"):
+        download_verified_provider_outcome(
+            api_url=unsafe_api_url,
+            repository="owner/repository",
+            token="top-secret",
+            proof=proof_for(archive),
+            output=tmp_path / "svodka-outcome.json",
+        )

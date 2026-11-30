@@ -79,7 +79,15 @@ def _github_headers(token: str) -> dict[str, str]:
     }
 
 
+def _require_https_url(url: str, *, purpose: str = "API") -> str:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise ValueError(f"GitHub Lordchrist outcome {purpose} is not a safe HTTPS URL")
+    return url
+
+
 def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
+    _require_https_url(url)
     request = urllib.request.Request(url, headers=_github_headers(token))
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -99,6 +107,7 @@ def _bounded_read(response: Any, *, max_bytes: int) -> bytes:
 
 
 def _safe_github_bytes(url: str, *, token: str, max_bytes: int) -> bytes:
+    _require_https_url(url)
     request = urllib.request.Request(url, headers=_github_headers(token))
     opener = urllib.request.build_opener(_NoRedirect())
     try:
@@ -283,7 +292,9 @@ def fetch_lordchrist_provider_outcome_artifact_proof(
     source_run_attempt: str,
     requested_publication_id: str,
 ) -> LordchristProviderOutcomeArtifactProof:
-    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None:
+    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None or any(
+        part in {".", ".."} for part in repository.split("/")
+    ):
         raise ValueError("Lordchrist outcome recovery requires an exact owner/repository name")
     if not token.strip():
         raise ValueError("Lordchrist outcome recovery requires GitHub Actions read credentials")
@@ -356,6 +367,17 @@ def download_verified_lordchrist_provider_outcome(
     token: str,
     proof: LordchristProviderOutcomeArtifactProof,
 ) -> bytes:
+    parts = repository.split("/")
+    if (
+        len(parts) != 2
+        or any(part in {".", ".."} for part in parts)
+        or re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None
+    ):
+        raise ValueError("Lordchrist outcome recovery requires an exact owner/repository name")
+    if not token.strip():
+        raise ValueError("Lordchrist outcome recovery requires GitHub Actions read credentials")
+    if proof.artifact_size_in_bytes > MAX_OUTCOME_ARCHIVE_BYTES:
+        raise ValueError("proved Lordchrist outcome artifact is unexpectedly large")
     archive_url = f"{api_url.rstrip('/')}/repos/{repository}/actions/artifacts/{proof.artifact_id}/zip"
     archive_bytes = _safe_github_bytes(archive_url, token=token, max_bytes=MAX_OUTCOME_ARCHIVE_BYTES)
     return verify_lordchrist_provider_outcome_archive(archive_bytes, proof)

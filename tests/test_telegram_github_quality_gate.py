@@ -233,3 +233,16 @@ def test_cli_uses_bounded_wait_only_for_scheduled_execution(
     assert quality_gate.main() == 0
     assert captured["wait_seconds"] == expected_wait
     assert '"quality_proven": true' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "unsafe_url",
+    [
+        "file:///etc/passwd",
+        "http://api.github.test/repos/owner/repo",
+        "https://user:secret@api.github.test/repos/owner/repo",
+    ],
+)
+def test_quality_gate_rejects_non_https_or_credential_bearing_api_urls(unsafe_url: str) -> None:
+    with pytest.raises(ValueError, match="safe HTTPS API URL"):
+        quality_gate._safe_github_json(unsafe_url, token="token")
