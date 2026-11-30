@@ -609,7 +609,58 @@ def test_main_falls_back_to_state_ref_without_claiming_freshness(tmp_path: Path,
         return {}
 
     monkeypatch.setattr(backlog, "load_ledger_from_ref", fake_load)
+    monkeypatch.setattr(
+        backlog,
+        "summarize_channel_lanes",
+        lambda _root, _ref: {
+            "quote_v6": {
+                "published": 13,
+                "pending": 17,
+                "blocked": 0,
+                "ambiguous": 0,
+                "latest_published_on_moscow": "2026-11-30",
+                "queue_digest": "sha256:" + "d" * 64,
+            }
+        },
+    )
     out = tmp_path / "plan.json"
     assert backlog.main(["--today", "2026-11-21", "--out", str(out), "--json"]) == 0
     assert seen == [backlog.DEFAULT_STATE_REMOTE_REF]
-    assert "not_proven" in json.loads(out.read_text(encoding="utf-8"))["ledger_freshness"]
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert "not_proven" in saved["ledger_freshness"]
+    assert saved["channel_lanes"]["quote_v6"]["published"] == 13
+    assert "СОСЕДНИЕ ЛЕЙНЫ @lordchrist" in backlog.render(saved)
+
+
+def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(monkeypatch, tmp_path: Path) -> None:
+    docs = {
+        backlog.QUOTE_V6_LEDGER_PATH.as_posix(): {
+            "queue_digest": "sha256:quotev6",
+            "entries": {
+                "a": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "published_at_utc": "2026-11-30T19:50:11Z",
+                },
+                "b": {"state": "pending", "provider_effect": "impossible"},
+                "c": {"state": "skipped_blocked", "provider_effect": "impossible"},
+                "d": {"state": "unknown", "provider_effect": "may_exist"},
+            },
+        }
+    }
+    monkeypatch.setattr(
+        backlog,
+        "_read_optional_json_from_ref",
+        lambda _root, _ref, path: docs.get(path.as_posix()),
+    )
+    summary = backlog.summarize_channel_lanes(tmp_path, "refs/remotes/origin/state/lordchrist-telegram")
+    assert summary == {
+        "quote_v6": {
+            "published": 1,
+            "pending": 1,
+            "blocked": 1,
+            "ambiguous": 1,
+            "latest_published_on_moscow": "2026-11-30",
+            "queue_digest": "sha256:quotev6",
+        }
+    }

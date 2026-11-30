@@ -284,6 +284,53 @@ def _verified_publications_on(
     ]
 
 
+def daily_slot_closed_reason(
+    ledger: TelegramLedger,
+    *,
+    mode: DispatchMode,
+    scheduled_slot: ScheduledSlot | None = None,
+    publication_timezone: str = PUBLICATION_TIMEZONE,
+    now: datetime | None = None,
+) -> str | None:
+    """Return a clean no-op reason when today's Moscow publication budget is already satisfied."""
+    now = now or utc_now()
+    if now.tzinfo is None:
+        raise ValueError("prepare timestamp must be timezone-aware")
+    if mode == "manual" and scheduled_slot is not None:
+        raise ValueError("manual execution cannot carry a scheduled slot")
+
+    today = publication_local_date(now, publication_timezone)
+    published_today = _verified_publications_on(ledger, today, publication_timezone)
+    if mode == "manual":
+        if published_today:
+            return f"one publication is already verified for {today.isoformat()}"
+        return None
+    if scheduled_slot is None:
+        # Backward-safe programmatic behavior for legacy callers. Production workflow always supplies an explicit slot.
+        if published_today:
+            return f"one publication is already verified for {today.isoformat()}"
+        return None
+
+    manual_today = [entry for entry in published_today if entry.dispatch_mode == "manual"]
+    if manual_today:
+        return f"manual publication already verified for {today.isoformat()}; scheduled slots are closed for the day"
+    legacy_scheduled_today = [
+        entry for entry in published_today if entry.dispatch_mode == "scheduled" and entry.scheduled_slot is None
+    ]
+    if legacy_scheduled_today:
+        return f"legacy scheduled publication already verified for {today.isoformat()}; transition day is closed"
+    same_slot = [
+        entry
+        for entry in published_today
+        if entry.dispatch_mode == "scheduled" and entry.scheduled_slot == scheduled_slot
+    ]
+    if same_slot:
+        return f"scheduled slot {scheduled_slot} is already verified for {today.isoformat()}"
+    if len(published_today) >= 2:
+        return f"two publications are already verified for {today.isoformat()}"
+    return None
+
+
 def prepare_next(
     queue: TelegramQueue,
     ledger: TelegramLedger,
@@ -321,42 +368,15 @@ def prepare_next(
     if target.chat_type != "channel":
         raise ValueError("target proof is not a Telegram channel")
 
-    today = publication_local_date(now, publication_timezone)
-    published_today = _verified_publications_on(ledger, today, publication_timezone)
-    if mode == "manual":
-        if published_today:
-            return PreparedDispatch(None, f"one publication is already verified for {today.isoformat()}")
-    elif scheduled_slot is None:
-        # Backward-safe programmatic behavior for legacy callers. Production workflow always supplies an explicit slot.
-        if published_today:
-            return PreparedDispatch(None, f"one publication is already verified for {today.isoformat()}")
-    else:
-        manual_today = [entry for entry in published_today if entry.dispatch_mode == "manual"]
-        if manual_today:
-            return PreparedDispatch(
-                None,
-                f"manual publication already verified for {today.isoformat()}; scheduled slots are closed for the day",
-            )
-        legacy_scheduled_today = [
-            entry for entry in published_today if entry.dispatch_mode == "scheduled" and entry.scheduled_slot is None
-        ]
-        if legacy_scheduled_today:
-            return PreparedDispatch(
-                None,
-                f"legacy scheduled publication already verified for {today.isoformat()}; transition day is closed",
-            )
-        same_slot = [
-            entry
-            for entry in published_today
-            if entry.dispatch_mode == "scheduled" and entry.scheduled_slot == scheduled_slot
-        ]
-        if same_slot:
-            return PreparedDispatch(
-                None,
-                f"scheduled slot {scheduled_slot} is already verified for {today.isoformat()}",
-            )
-        if len(published_today) >= 2:
-            return PreparedDispatch(None, f"two publications are already verified for {today.isoformat()}")
+    closed_reason = daily_slot_closed_reason(
+        ledger,
+        mode=mode,
+        scheduled_slot=scheduled_slot,
+        publication_timezone=publication_timezone,
+        now=now,
+    )
+    if closed_reason is not None:
+        return PreparedDispatch(None, closed_reason)
 
     if mode == "scheduled":
         manual_canary = any(

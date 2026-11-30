@@ -313,3 +313,61 @@ def test_late_scheduled_quote_hold_is_not_reported_as_a_provider_failure(
         assert result["prepared"] is False
         assert result["reason"] == "editorial_hold"
     assert ledger == untouched
+
+
+@pytest.mark.parametrize(
+    ("dispatch_mode", "scheduled_slot", "expected_reason"),
+    [
+        ("manual", None, "manual publication already verified for 2026-11-30; scheduled slots are closed for the day"),
+        ("scheduled", "morning", "scheduled slot morning is already verified for 2026-11-30"),
+    ],
+)
+def test_late_scheduled_run_after_same_day_verified_publication_is_clean_noop(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    dispatch_mode: str,
+    scheduled_slot: str | None,
+    expected_reason: str,
+) -> None:
+    # Regression for run 46500568651 (2026-11-30T19:55:50Z / 22:55 MSK):
+    # when today's Moscow slot is already published & verified, a delayed
+    # GitHub cron arriving past 21:00 MSK must exit 3 (no-op) before
+    # validate_schedule, semantic GitHub API calls, or Telegram preflight.
+    queue = publisher.release_and_queue(ROOT)
+    ledger = initialize_ledger(queue)
+    first = ledger.entries[queue.posts[0].publication_id]
+    first.state = "published"
+    first.provider_effect = "verified"
+    first.dispatch_mode = dispatch_mode  # type: ignore[assignment]
+    first.scheduled_slot = scheduled_slot  # type: ignore[assignment]
+    first.published_at_utc = datetime(2026, 11, 30, 19, 50, 11, tzinfo=UTC)
+    first.message_id = 1634
+    first.actual_chat_id = -1001295216957
+    first.bot_id = 8716602202
+    first.bot_username = "preaching_mp3_bot"
+    untouched = ledger.model_copy(deep=True)
+
+    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
+    monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
+    monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 11, 30, 19, 55, 50, tzinfo=UTC))
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
+    monkeypatch.setattr(
+        publisher,
+        "require_semantic_approval",
+        lambda *_args: pytest.fail("semantic GitHub API check ran on an already-closed Moscow day"),
+    )
+    monkeypatch.setattr(
+        publisher,
+        "target_from_provider",
+        lambda: pytest.fail("Telegram preflight ran on an already-closed Moscow day"),
+    )
+    monkeypatch.setattr(
+        publisher,
+        "save_ledger",
+        lambda *_args: pytest.fail("protected ledger mutated on an already-closed Moscow day"),
+    )
+    assert publisher.prepare(ROOT, mode="scheduled", expected_id=None) == 3
+    result = json.loads(capsys.readouterr().out)
+    assert result == {"prepared": False, "reason": expected_reason}
+    assert ledger == untouched

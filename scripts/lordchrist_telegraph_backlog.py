@@ -37,6 +37,9 @@ REFORMATION_RECEIPT_ID = "lordchrist-telegraph-history-reformation-1517-01"
 REFORMATION_QUEUE_BLOB = "b3f4f310157488f716bf38990f7b7da77589f5c8"
 REFORMATION_MESSAGE_ID = 1593
 REFORMATION_PAGE_URL = "https://telegra.ph/REFORMACIYA-EVANGELIE-PISANIE-I-SPORY-XVI-VEKA-04-11-02"
+QUOTE_V6_LEDGER_PATH = Path("content/telegram/lordchrist/quote-v6-publication-ledger.json")
+QUIZ_S03_LEDGER_PATH = Path("content/telegram/lordchrist/quiz/lordchrist-quiz-series-03-ledger.json")
+HISTORICAL_LEDGER_PATH = Path("content/telegram/lordchrist/historical-editorial/publication-ledger.json")
 DEFAULT_STATE_REF = "state/lordchrist-telegram"
 DEFAULT_STATE_REMOTE_REF = f"refs/remotes/origin/{DEFAULT_STATE_REF}"
 
@@ -106,6 +109,61 @@ def load_ledger(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     return _ledger_entries(_read_json(path), source=str(path))
+
+
+def _read_optional_json_from_ref(root: Path, ref: str, path: Path) -> dict[str, Any] | None:
+    try:
+        raw = subprocess.check_output(
+            ["git", "-C", str(root), "show", f"{ref}:{path.as_posix()}"], stderr=subprocess.PIPE
+        )
+        parsed = json.loads(raw)
+    except (subprocess.CalledProcessError, FileNotFoundError, json.JSONDecodeError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any] | None:
+    """Read-only summary of adjacent @lordchrist Telegram ledgers on the same state ref."""
+    lanes: dict[str, Any] = {}
+    for lane_name, rel_path in (
+        ("quote_v6", QUOTE_V6_LEDGER_PATH),
+        ("quiz_s03", QUIZ_S03_LEDGER_PATH),
+        ("historical", HISTORICAL_LEDGER_PATH),
+    ):
+        doc = _read_optional_json_from_ref(root, ref, rel_path)
+        entries = doc.get("entries") if isinstance(doc, dict) else None
+        if not isinstance(entries, dict):
+            continue
+        published = 0
+        pending = 0
+        blocked = 0
+        ambiguous = 0
+        latest_utc: str | None = None
+        for entry in entries.values():
+            if not isinstance(entry, dict):
+                continue
+            state = entry.get("state")
+            effect = entry.get("provider_effect")
+            if state == "published" and effect == "verified":
+                published += 1
+                ts = entry.get("published_at_utc")
+                if isinstance(ts, str) and (latest_utc is None or ts > latest_utc):
+                    latest_utc = ts
+            elif state == "pending" and effect == "impossible":
+                pending += 1
+            elif state == "skipped_blocked":
+                blocked += 1
+            else:
+                ambiguous += 1
+        lanes[lane_name] = {
+            "published": published,
+            "pending": pending,
+            "blocked": blocked,
+            "ambiguous": ambiguous,
+            "latest_published_on_moscow": _published_date(latest_utc),
+            "queue_digest": doc.get("queue_digest") if isinstance(doc, dict) else None,
+        }
+    return lanes or None
 
 
 def load_calendar_manifest(path: Path) -> dict[str, dict[str, Any]]:
@@ -486,6 +544,7 @@ def build_plan(
     holds: frozenset[str] = EDITORIAL_HOLDS,
     ledger_source: str = "file",
     repo_root: Path = ROOT,
+    channel_lanes: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if gap_days < 1:
         raise SystemExit("--gap must be at least 1 day")
@@ -557,7 +616,7 @@ def build_plan(
             if record["receipt_status"] == "ambiguous"
         )
     proposal = propose_slots(waiting, start=start, gap_days=gap_days, busy=occupied) if not suppressed_by else []
-    return {
+    result_plan: dict[str, Any] = {
         "schema_name": "video-channel-manager.lordchrist-telegraph-backlog-plan",
         "schema_version": 1,
         "generated_for": today.isoformat(),
@@ -572,6 +631,9 @@ def build_plan(
         "proposal": proposal,
         "editorial_holds": sorted(holds),
     }
+    if channel_lanes is not None:
+        result_plan["channel_lanes"] = channel_lanes
+    return result_plan
 
 
 def render(plan: dict[str, Any]) -> str:
@@ -628,6 +690,14 @@ def render(plan: dict[str, Any]) -> str:
         lines.append(f"\nЧЕРНОВИК ДАТ (зазор {plan['gap_days']} дн. от занятых дат; не разрешение):")
         for slot in plan["proposal"]:
             lines.append(f"  {slot['proposed_date']} — {slot['publication_id']} (было {slot['was_scheduled_for']})")
+    if plan.get("channel_lanes"):
+        lines.append("\nСОСЕДНИЕ ЛЕЙНЫ @lordchrist (из того же state ref, только чтение):")
+        for lane_key, stats in plan["channel_lanes"].items():
+            last = stats.get("latest_published_on_moscow") or "—"
+            lines.append(
+                f"  {lane_key}: published={stats['published']}, pending={stats['pending']}, "
+                f"blocked={stats['blocked']}, ambiguous={stats['ambiguous']}, last_moscow={last}"
+            )
     if plan["ledger_source"] == "absent":
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(
@@ -686,13 +756,16 @@ def main(argv: list[str] | None = None) -> int:
     if start < today:
         raise SystemExit("--start cannot be before --today")
     ledger_entries: dict[str, Any] | None = None
+    channel_lanes: dict[str, Any] | None = None
     ledger_source = "file"
     if args.ledger_ref:
         ledger_entries = load_ledger_from_ref(root, args.ledger_ref, args.ledger)
+        channel_lanes = summarize_channel_lanes(root, args.ledger_ref)
         ledger_source = args.ledger_ref
     elif not resolve(args.ledger).is_file():
         try:
             ledger_entries = load_ledger_from_ref(root, DEFAULT_STATE_REMOTE_REF, args.ledger)
+            channel_lanes = summarize_channel_lanes(root, DEFAULT_STATE_REMOTE_REF)
             ledger_source = DEFAULT_STATE_REF
         except SystemExit:
             ledger_source = "absent"
@@ -708,6 +781,7 @@ def main(argv: list[str] | None = None) -> int:
         ledger_entries=ledger_entries,
         ledger_source=ledger_source,
         repo_root=root,
+        channel_lanes=channel_lanes,
     )
     if args.out:
         requested_out = args.out if args.out.is_absolute() else root / args.out
