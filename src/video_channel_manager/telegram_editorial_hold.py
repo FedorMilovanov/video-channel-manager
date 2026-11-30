@@ -25,60 +25,42 @@ class EditorialExecutionHold(ValueError):
     """Execution is prohibited, independent of a historical release signature."""
 
 
+def _load_authorized_rollout_release(series_id: str) -> GenericReleaseQueue | None:
+    from video_channel_manager.lordchrist_quiz import load_quiz_release, series_runtime_path, validate_series
+
+    try:
+        validate_series(series_id, require_release_authorized=True)
+        return load_quiz_release(series_runtime_path(series_id))
+    except ValueError:
+        return None
+
+
 def _is_authorized_quiz_series_release(release: GenericReleaseQueue) -> bool:
     for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
         if release.release_id != f"{series_id}-v1" or not release.release_authorized:
             continue
-        from video_channel_manager.lordchrist_quiz import (
-            BINDING_PATH,
-            PROFILE_PATH,
-            build_series_candidate,
-            load_quiz_release,
-            load_quiz_series,
-            require_future_series_editorial_signoff,
-            series_runtime_path,
-            series_spec_path,
-        )
-        from video_channel_manager.telegram_channel_profile import load_channel_profile
-        from video_channel_manager.telegram_target_binding import load_target_binding
-
-        try:
-            profile = load_channel_profile(PROFILE_PATH)
-            binding = load_target_binding(BINDING_PATH, profile)
-            series = load_quiz_series(series_spec_path(series_id))
-            committed = load_quiz_release(series_runtime_path(series_id))
-            candidate = build_series_candidate(profile, series, binding)
-            require_future_series_editorial_signoff(series)
-        except ValueError:
+        committed = _load_authorized_rollout_release(series_id)
+        if committed is None:
             return False
-        return (
-            committed.release_authorized
-            and committed.reviewed_candidate_sha256 == candidate.candidate_digest()
-            and release.digest == committed.digest
-            and release.model_dump(mode="json") == committed.model_dump(mode="json")
+        return release.digest == committed.digest and release.model_dump(mode="json") == committed.model_dump(
+            mode="json"
         )
     return False
 
 
 def _is_authorized_quiz_payload(*, channel_username: str, chat_id: int | None, payload: object) -> bool:
-    if payload is None:
+    dump_fn = getattr(payload, "model_dump", None)
+    if not callable(dump_fn):
         return False
-    from video_channel_manager.lordchrist_quiz import load_quiz_release, series_runtime_path, validate_series
-
+    payload_json = dump_fn(mode="json")
     for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
-        try:
-            validate_series(series_id, require_release_authorized=True)
-            committed = load_quiz_release(series_runtime_path(series_id))
-        except ValueError:
+        committed = _load_authorized_rollout_release(series_id)
+        if committed is None:
             continue
         if committed.channel_username.casefold() != channel_username.casefold():
             continue
         if chat_id is not None and committed.chat_id != chat_id:
             continue
-        dump_fn = getattr(payload, "model_dump", None)
-        if not callable(dump_fn):
-            continue
-        payload_json = dump_fn(mode="json")
         if any(item.payload.model_dump(mode="json") == payload_json for item in committed.items):
             return True
     return False

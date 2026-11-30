@@ -249,6 +249,82 @@ def test_series04_can_initialize_prepare_and_dispatch_only_exact_authorized_payl
     with pytest.raises(EditorialExecutionHold, match="QUIZ requires"):
         require_execution_not_held(tampered_release)
 
+    # Channel/chat mismatch and missing signoff also fail closed.
+    with pytest.raises(EditorialExecutionHold, match="QUIZ requires"):
+        require_quiz_target_not_held(
+            channel_username="@otherchannel",
+            chat_id=binding.chat_id,
+            poll_type="quiz",
+            payload=first_payload,
+        )
+    with pytest.raises(EditorialExecutionHold, match="QUIZ requires"):
+        require_quiz_target_not_held(
+            channel_username="@lordchrist",
+            chat_id=-1001234567890,
+            poll_type="quiz",
+            payload=first_payload,
+        )
+
+
+def test_editorial_hold_fails_closed_when_signoff_is_missing_or_invalid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    release = load_release(quiz.series_runtime_path(SERIES_04))
+    series = quiz.load_quiz_series(quiz.series_spec_path(SERIES_04))
+    first_payload = release.items[0].payload
+
+    monkeypatch.setattr(quiz, "QUIZ_DIR", tmp_path)
+    # Copy spec & runtime without signoff -> validate_series raises ValueError -> hold fails closed.
+    (tmp_path / f"{SERIES_04}.json").write_bytes(
+        (ROOT / f"content/telegram/lordchrist/quiz/{SERIES_04}.json").read_bytes()
+    )
+    (tmp_path / f"{SERIES_04}-runtime.json").write_bytes(
+        (ROOT / f"content/telegram/lordchrist/quiz/{SERIES_04}-runtime.json").read_bytes()
+    )
+    with pytest.raises(EditorialExecutionHold, match="QUIZ requires"):
+        require_execution_not_held(release)
+    with pytest.raises(EditorialExecutionHold, match="QUIZ requires"):
+        require_quiz_target_not_held(
+            channel_username=profile.channel_username,
+            chat_id=binding.chat_id,
+            poll_type="quiz",
+            payload=first_payload,
+        )
+
+    # Invalid owner publish-first signoff fields are rejected.
+    bad_signoff = {
+        "series_id": SERIES_04,
+        "approval_state": "owner_publish_first_post_publication_human_review",
+        "independent_human_pre_publication_review_claimed": True,
+        "items": [{} for _ in series.items],
+    }
+    signoff_path = tmp_path / f"{SERIES_04}-editorial-signoff.json"
+    signoff_path.write_text(__import__("json").dumps(bad_signoff), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing exact policy provenance"):
+        quiz.require_future_series_editorial_signoff(series)
+
+    bad_item_signoff = {
+        "series_id": SERIES_04,
+        "approval_state": "owner_publish_first_post_publication_human_review",
+        "independent_human_pre_publication_review_claimed": False,
+        "owner_policy_decision_url": quiz.OWNER_PUBLISH_FIRST_POLICY_URL,
+        "owner_policy_pr_number": quiz.OWNER_PUBLISH_FIRST_PR_NUMBER,
+        "owner_policy_comment_id": quiz.OWNER_PUBLISH_FIRST_COMMENT_ID,
+        "owner_policy_merged_commit_sha": quiz.OWNER_PUBLISH_FIRST_MERGED_COMMIT_SHA,
+        "owner_series_authorization": "Owner authorized",
+        "items": [{"publication_id": item.publication_id} for item in series.items],
+    }
+    signoff_path.write_text(__import__("json").dumps(bad_item_signoff), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing exact owner publish-first evidence"):
+        quiz.require_future_series_editorial_signoff(series)
+
+    bad_item_signoff["items"][0] = None  # type: ignore[index]
+    signoff_path.write_text(__import__("json").dumps(bad_item_signoff), encoding="utf-8")
+    with pytest.raises(ValueError, match="item review must be an object"):
+        quiz.require_future_series_editorial_signoff(series)
+
 
 def test_series04_workflow_active_and_series03_retired() -> None:
     assert WORKFLOW_04.is_file()
