@@ -719,7 +719,10 @@ def send_poll_once(
 ) -> GenericSendReceipt:
     # This transport can be called directly, without the release CLI.
     require_quiz_target_not_held(
-        channel_username=target.channel_username, chat_id=target.chat_id, poll_type=payload.poll_type
+        channel_username=target.channel_username,
+        chat_id=target.chat_id,
+        poll_type=payload.poll_type,
+        payload=payload,
     )
     _require_provider_write_authorized(profile)
     target_check_now = now or datetime.now(tz=UTC)

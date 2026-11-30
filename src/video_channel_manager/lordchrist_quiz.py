@@ -180,13 +180,24 @@ def build_series_candidate(
     )
 
 
+OWNER_PUBLISH_FIRST_POLICY_URL = (
+    "https://github.com/FedorMilovanov/video-channel-manager/pull/1148#issuecomment-7287596085"
+)
+OWNER_PUBLISH_FIRST_COMMENT_ID = 7287596085
+OWNER_PUBLISH_FIRST_PR_NUMBER = 1148
+OWNER_PUBLISH_FIRST_MERGED_COMMIT_SHA = "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+
+
 def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) -> None:
-    """Fail closed for new quiz releases until each exact item has a separate review.
+    """Fail closed for new quiz releases until each exact item has verified signoff.
 
     Historical Series 01/02 are retired; Series 03 has an unconditional
     execution HOLD. Their old sealed receipts must not be retroactively altered.
-    A signoff file is a necessary record, not cryptographic proof that a
-    person actually read the text; GitHub review provenance must be verified.
+    A signoff file is a necessary record, not cryptographic proof that an
+    external person actually read the text; either independent GitHub PR review
+    provenance must be verified or explicit owner publish-first authorization
+    (PR #1148 comment 7287596085 + explicit owner series signoff) must bind
+    each exact item's source_sha256 without fabricating a human reviewer.
     """
     if series.series_id in {
         "lordchrist-quiz-series-01",
@@ -202,9 +213,14 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
     if not isinstance(signoff, dict):
         raise ValueError("future quiz editorial signoff must be a JSON object")
     reviews = signoff.get("items")
+    approval_state = signoff.get("approval_state")
     if (
         signoff.get("series_id") != series.series_id
-        or signoff.get("approval_state") != "independent_human_approved"
+        or approval_state
+        not in {
+            "independent_human_approved",
+            "owner_publish_first_post_publication_human_review",
+        }
         or not isinstance(reviews, list)
         or len(reviews) != len(series.items)
     ):
@@ -216,6 +232,42 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
         "three_distractors_checked",
         "post_vote_explanation_checked",
     )
+    if approval_state == "owner_publish_first_post_publication_human_review":
+        if (
+            signoff.get("owner_policy_decision_url") != OWNER_PUBLISH_FIRST_POLICY_URL
+            or signoff.get("owner_policy_comment_id") != OWNER_PUBLISH_FIRST_COMMENT_ID
+            or signoff.get("owner_policy_pr_number") != OWNER_PUBLISH_FIRST_PR_NUMBER
+            or signoff.get("owner_policy_merged_commit_sha") != OWNER_PUBLISH_FIRST_MERGED_COMMIT_SHA
+            or signoff.get("independent_human_pre_publication_review_claimed") is not False
+            or not isinstance(signoff.get("owner_series_authorization"), str)
+            or not str(signoff.get("owner_series_authorization")).strip()
+        ):
+            raise ValueError("owner publish-first quiz signoff is missing exact policy provenance")
+        for spec, review in zip(series.items, reviews, strict=True):
+            if not isinstance(review, dict):
+                raise ValueError("future quiz editorial item review must be an object")
+            preparer = review.get("prepared_by")
+            authorizer = review.get("authorized_by")
+            distractor_notes = review.get("distractor_rejections")
+            if (
+                review.get("publication_id") != spec.publication_id
+                or review.get("source_sha256") != spec_source_sha256(spec)
+                or review.get("status") != "approved_for_publish_first"
+                or review.get("reviewer_type") != "owner_publish_first_delegated_audit"
+                or not isinstance(preparer, str)
+                or not preparer.strip()
+                or authorizer != "FedorMilovanov"
+                or preparer.strip().casefold() == authorizer.casefold()
+                or not isinstance(distractor_notes, list)
+                or len(distractor_notes) != 3
+                or any(not isinstance(note, str) or len(note.strip()) < 20 for note in distractor_notes)
+                or any(review.get(field) is not True for field in requirements)
+            ):
+                raise ValueError(
+                    f"future quiz editorial approval missing exact owner publish-first evidence for {spec.publication_id}"
+                )
+        return
+
     for spec, review in zip(series.items, reviews, strict=True):
         if not isinstance(review, dict):
             raise ValueError("future quiz editorial item review must be an object")

@@ -1,0 +1,260 @@
+"""Series 04 owner-authorized publish-first QUIZ rollout and hold boundary tests."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import httpx
+import pytest
+
+from video_channel_manager import lordchrist_quiz as quiz
+from video_channel_manager.telegram_channel_profile import load_channel_profile
+from video_channel_manager.telegram_editorial_hold import (
+    EditorialExecutionHold,
+    require_execution_not_held,
+    require_quiz_target_not_held,
+)
+from video_channel_manager.telegram_multichannel_release import load_release
+from video_channel_manager.telegram_multichannel_state import (
+    initialize_ledger,
+    mark_published,
+    prepare_next,
+)
+from video_channel_manager.telegram_multichannel_transport import (
+    GenericSendReceipt,
+    GenericTargetProof,
+    send_poll_once,
+)
+from video_channel_manager.telegram_publication_freshness import publication_freshness
+from video_channel_manager.telegram_target_binding import load_target_binding
+
+ROOT = Path(__file__).resolve().parents[1]
+SERIES_04 = "lordchrist-quiz-series-04"
+SERIES_03 = "lordchrist-quiz-series-03"
+WORKFLOW_04 = ROOT / ".github/workflows/lordchrist-quiz-series-04-poster.yml"
+RETIRED_03 = ROOT / ".github/retired-workflows/lordchrist-quiz-series-03-poster.yml"
+
+EXPECTED_S04_SLUGS = (
+    "melchizedek-greater",
+    "ark-right-order",
+    "bronze-serpent",
+    "isaac-return",
+    "david-bread",
+    "one-sacrifice",
+    "faith-and-works",
+    "adam-christ",
+)
+
+
+def _target(profile, binding, now: datetime) -> GenericTargetProof:
+    return GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        bot_id=binding.bot_id,
+        bot_username=binding.bot_username,
+        chat_id=binding.chat_id,
+        chat_username=binding.chat_username,
+        chat_title=profile.channel_title,
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now,
+    )
+
+
+def test_series04_spec_editorial_quality_and_balanced_answer_keys() -> None:
+    series = quiz.load_quiz_series(quiz.series_spec_path(SERIES_04))
+    assert series.series_id == SERIES_04
+    assert len(series.items) == 8
+    assert [item.publication_id for item in series.items] == [
+        f"lordchrist-quiz-s04-{slug}" for slug in EXPECTED_S04_SLUGS
+    ]
+    assert series.items[0].scheduled_at.isoformat() == "2026-12-01T13:00:00+03:00"
+    assert series.items[-1].scheduled_at.isoformat() == "2026-12-15T13:00:00+03:00"
+    assert all(
+        nxt.scheduled_at - cur.scheduled_at == timedelta(days=2)
+        for cur, nxt in zip(series.items, series.items[1:], strict=False)
+    )
+
+    key_counts = [0, 0, 0, 0]
+    for item in series.items:
+        assert item.layout == "v2"
+        assert quiz.build_poll_description(item) is None
+        assert len(item.options) == 4
+        assert len({opt.casefold() for opt in item.options}) == 4
+        assert 45 <= len(item.question) <= 300
+        assert 100 <= len(item.explanation) <= 200
+        assert "\n\n" in item.explanation
+        assert any(ref in item.explanation for ref in item.scripture_references)
+        key_counts[item.correct_option_index] += 1
+
+    # Exact 2-2-2-2 positional balance across the 8 quizzes.
+    assert key_counts == [2, 2, 2, 2]
+
+    # Verify the 4 weak/self-negating distractors were replaced.
+    joined_options = " | ".join(opt for item in series.items for opt in item.options)
+    assert "не свидетельствуют о превосходстве" not in joined_options
+    assert "но без шестов" not in joined_options
+    assert "отменит обещание о потомстве" not in joined_options
+    assert "Дела могут заменить веру" not in joined_options
+
+
+def test_series04_runtime_and_signoff_pass_execution_gate_while_series03_stays_held() -> None:
+    validated = quiz.validate_series(
+        SERIES_04,
+        require_release_authorized=True,
+        require_execution_authorized=True,
+    )
+    assert validated["release_id"] == "lordchrist-quiz-series-04-v1"
+    assert validated["release_authorized"] is True
+    assert validated["items"] == 8
+
+    # Series 03 remains sealed on permanent editorial HOLD.
+    with pytest.raises(ValueError, match="editorial hold after owner rejection"):
+        quiz.validate_series(SERIES_03, require_execution_authorized=True)
+
+
+def test_series04_can_initialize_prepare_and_dispatch_only_exact_authorized_payloads(
+    tmp_path: Path,
+) -> None:
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    release = load_release(quiz.series_runtime_path(SERIES_04))
+
+    ledger_path = quiz.series_state_init(SERIES_04, tmp_path)
+    assert quiz.series_state_check(SERIES_04, tmp_path) == {"pending": 8}
+
+    # Build a synthetic verified historical canary ledger from the archived city-of-palms release.
+    canary_release = load_release(quiz.runtime_path("lordchrist-quiz-city-of-palms"))
+    canary_ledger = initialize_ledger(release).model_copy(
+        update={
+            "release_digest": canary_release.digest,
+            "release_id": canary_release.release_id,
+            "entries": {
+                "lordchrist-quiz-city-of-palms": initialize_ledger(release)
+                .entries["lordchrist-quiz-s04-melchizedek-greater"]
+                .model_copy(
+                    update={
+                        "publication_id": "lordchrist-quiz-city-of-palms",
+                        "provider_payload_sha256": canary_release.items[0].payload.provider_payload_sha256,
+                        "state": "published",
+                        "provider_effect": "verified",
+                        "intent_id": "a" * 32,
+                        "dispatch_mode": "manual",
+                        "workflow_run_id": "1",
+                        "workflow_run_attempt": "1",
+                        "github_sha": "1" * 40,
+                        "github_workflow_sha": "2" * 40,
+                        "attempted_at_utc": datetime(2026, 10, 29, 17, 23, tzinfo=UTC),
+                        "published_at_utc": datetime(2026, 10, 29, 17, 23, tzinfo=UTC),
+                        "message_id": 1591,
+                        "message_url": "https://t.me/lordchrist/1591",
+                        "actual_chat_id": binding.chat_id,
+                        "actual_chat_username": binding.chat_username,
+                        "bot_id": binding.bot_id,
+                        "bot_username": binding.bot_username,
+                    }
+                )
+            },
+        }
+    )
+
+    due_utc = datetime(2026, 12, 1, 10, 17, tzinfo=UTC)  # 13:17 MSK on 2026-12-01
+    decision = publication_freshness(
+        release,
+        "lordchrist-quiz-s04-melchizedek-greater",
+        now=due_utc,
+        max_lag_minutes=360,
+    )
+    assert decision.eligible is True
+
+    ledger = quiz.load_ledger(ledger_path, release)
+    target = _target(profile, binding, due_utc)
+    prepared = prepare_next(
+        profile,
+        release,
+        ledger,
+        run_id="999",
+        run_attempt="1",
+        github_sha="1" * 40,
+        github_workflow_sha="2" * 40,
+        mode="scheduled",
+        target=target,
+        verified_canary=(canary_release, canary_ledger),
+        now=due_utc,
+    )
+    assert prepared.envelope is not None
+    assert prepared.envelope.publication_id == "lordchrist-quiz-s04-melchizedek-greater"
+
+    first_payload = release.items[0].payload
+
+    def fake_telegram(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "ok": True,
+                "result": {
+                    "message_id": 2001,
+                    "chat": {
+                        "id": binding.chat_id,
+                        "type": "channel",
+                        "username": binding.chat_username,
+                        "title": profile.channel_title,
+                    },
+                    "poll": {
+                        "id": "poll-2001",
+                        "question": first_payload.question,
+                        "options": [{"text": opt, "voter_count": 0} for opt in first_payload.options],
+                        "type": "quiz",
+                        "is_anonymous": True,
+                        "allows_multiple_answers": False,
+                        "allows_revoting": False,
+                        "members_only": False,
+                        "correct_option_ids": list(first_payload.correct_option_ids or ()),
+                        "explanation": first_payload.explanation,
+                    },
+                },
+            },
+            request=request,
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(fake_telegram)) as client:
+        receipt = send_poll_once(
+            profile,
+            target,
+            first_payload,
+            token="synthetic-token",
+            client=client,
+            now=due_utc,
+        )
+    assert isinstance(receipt, GenericSendReceipt)
+    mark_published(ledger, prepared.envelope, receipt)
+    assert ledger.entries["lordchrist-quiz-s04-melchizedek-greater"].state == "published"
+
+    # Mutating a single word of an authorized Series 04 payload immediately trips the hold!
+    tampered_payload = first_payload.model_copy(update={"question": first_payload.question + "?"})
+    with pytest.raises(EditorialExecutionHold, match="QUIZ requires"):
+        require_quiz_target_not_held(
+            channel_username="@lordchrist",
+            chat_id=binding.chat_id,
+            poll_type="quiz",
+            payload=tampered_payload,
+        )
+
+    tampered_release = release.model_copy(update={"reviewed_by": "Tampered"})
+    with pytest.raises(EditorialExecutionHold, match="QUIZ requires"):
+        require_execution_not_held(tampered_release)
+
+
+def test_series04_workflow_active_and_series03_retired() -> None:
+    assert WORKFLOW_04.is_file()
+    assert RETIRED_03.is_file()
+    wf = WORKFLOW_04.read_text(encoding="utf-8")
+    assert "SERIES_ID: lordchrist-quiz-series-04" in wf
+    assert "if: github.ref == 'refs/heads/main'" in wf
+    assert "github.event_name != 'schedule'" not in wf
+    assert "Series 03 publication on editorial hold" not in wf
