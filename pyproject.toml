@@ -66,8 +66,8 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 # Start with correctness-oriented blocking rules. Formatting and broader style
 # families are reported separately until the first provider adapters stabilize.
-select = ["E4", "E7", "E9", "F", "B"]
-ignore = ["B008", "B014", "E501"]
+select = ["E4", "E7", "E9", "F", "B", "PLE"]
+ignore = ["B008", "E501"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -95,6 +95,7 @@ exclude = [
 [tool.mypy]
 python_version = "3.11"
 strict = true
+warn_unused_ignores = true
 packages = ["video_channel_manager"]
 plugins = ["pydantic.mypy"]
 
