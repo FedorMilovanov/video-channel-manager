@@ -10,7 +10,8 @@ a disposition for each module, either `package_entrypoint` (with evidence that n
 yet, with its owning tests recorded). This test requires the measured set and the register to match in
 both directions: new unreachable code fails until someone writes a line about it, and a module that
 becomes reachable has to leave the register. The scan deliberately ignores the two registers that list
-every module by path, which would otherwise make the whole package look used.
+every module by path, which would otherwise make the whole package look used, and `docs/audits/`,
+which names modules to describe them (often as dead code) and never invokes one.
 """
 
 from __future__ import annotations
@@ -109,6 +110,9 @@ def test_the_scan_does_not_treat_the_registers_as_evidence() -> None:
 
     for register in ("docs/operations/coverage-ratchet.json", "docs/operations/module-disposition.json"):
         assert register not in corpus
+    assert not [relative for relative in corpus if relative.startswith("docs/audits/")], (
+        "an audit that names a module must not make it reachable"
+    )
 
 
 @pytest.mark.parametrize("module", ["video_channel_manager.__main__"])

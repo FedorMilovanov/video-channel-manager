@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from video_channel_manager.platforms.vk.clips_owner_reconciliation import (
     build_owner_clips_wall_reconciliation,
     extract_wall_native_clips,
@@ -214,3 +216,52 @@ def test_reconciliation_rejects_cross_project_identity_before_using_evidence() -
         assert "canonical project identity" in str(exc)
     else:
         raise AssertionError("cross-project reconciliation must fail closed")
+
+
+def test_cli_writes_read_only_reconciliation_and_never_claims_surface_completeness(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    import json
+    import sys
+
+    from video_channel_manager.platforms.vk import clips_owner_reconciliation as module
+
+    wall_ids = [456239130, 456240001]
+    posts_path = tmp_path / "posts.json"
+    probe_path = tmp_path / "probe.json"
+    output_path = tmp_path / "out" / "reconciliation.json"
+    posts_path.write_text(json.dumps(_published_posts(wall_ids)), encoding="utf-8")
+    probe_path.write_text(json.dumps(_owner_probe(wall_ids)), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "clips_owner_reconciliation",
+            "--project",
+            "milovi-cake",
+            "--community",
+            str(MILOVI_COMMUNITY_ID),
+            "--owner-id",
+            str(MILOVI_OWNER_ID),
+            "--published-wall-posts",
+            str(posts_path),
+            "--owner-probe",
+            str(probe_path),
+            "--output",
+            str(output_path),
+        ],
+    )
+
+    assert module.main() == 0
+
+    written = json.loads(output_path.read_text(encoding="utf-8"))
+    summary = json.loads(capsys.readouterr().out)
+    assert written["status"] == "wall_coverage_reconciled_experimental"
+    assert written["provider_writes"] == 0
+    assert summary["wall_clips"] == summary["owner_probe_clips"] == summary["both"] == 2
+    assert summary["surface_complete_claim"] is False
+    assert summary["provider_writes"] == 0
+
+    posts_path.write_text(json.dumps({"not": "a list"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="must be a JSON list"):
+        module.main()
