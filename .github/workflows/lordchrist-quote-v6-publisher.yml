@@ -4,27 +4,37 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: Historical manual canary only; initialize/rebind actions are RETIRED and rejected
+        description: Publisher action (legacy 11/19 initialize/migrate actions remain retired)
         required: true
         type: choice
         options:
           - initialize
           - migrate-restyle
           - migrate-editorial-v2
+          - migrate-editorial-v3
+          - migrate-editorial-v4
+          - skip-blocked
           - publish
       publication_id:
-        description: First canary publication ID (manual publish only)
+        description: Exact strict-next publication ID (manual publish or skip-blocked)
         required: false
         type: string
       confirm:
-        description: Confirm with PUBLISH:<publication_id> (manual publish only)
+        description: Confirm with PUBLISH:<publication_id> or SKIP:<publication_id>
+        required: false
+        type: string
+      reason:
+        description: Evidenced item-specific rights blocker note (skip-blocked only)
         required: false
         type: string
   schedule:
+    # Early UTC morning trigger (04:07 Moscow) does not fire until >= 10:00 Moscow
+    # unless GitHub Actions cron congestion delays it 6..16 hours into 10:00..20:59 MSK.
+    - cron: "7 1 * * *"
     # 07:00 UTC = 10:00 Europe/Moscow, never add timezone here.
     # The exact release starts no earlier than Sunday 2026-11-08.
     - cron: "0 7 * * *"
-    # Offset fallback for GitHub top-of-hour congestion. Both triggers target
+    # Offset fallback for GitHub top-of-hour congestion. All triggers target
     # the SAME morning slot and durable ledger; never two daily quotes.
     - cron: "23 7 * * *"
 
@@ -90,16 +100,19 @@ jobs:
           V6_ACTION: ${{ inputs.action }}
           V6_PUBLICATION_ID: ${{ inputs.publication_id }}
           V6_CONFIRM: ${{ inputs.confirm }}
+          V6_REASON: ${{ inputs.reason }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
             echo "mode=scheduled" >> "$GITHUB_OUTPUT"
             echo "initialize=false" >> "$GITHUB_OUTPUT"
+            echo "migrate=false" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Fail closed before legacy initialize/migrate commands can write protected state.
-          if [[ "$V6_ACTION" != "publish" ]]; then
-            echo "::error::Retired v6 state mutation cannot run on the advanced 12/18+ ledger" >&2
+          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v4" && "$V6_ACTION" != "skip-blocked" ]]; then
+            echo "::error::Retired v6 state mutation cannot run on the advanced 13/17+ ledger" >&2
             exit 2
           fi
           if [[ "$V6_ACTION" == "initialize" ]]; then
@@ -124,10 +137,43 @@ jobs:
             echo "mode=none" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if [[ "$V6_ACTION" == "migrate-editorial-v3" ]]; then
+            [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
+            [[ "$V6_CONFIRM" == "MIGRATE:editorial-v3" ]] || exit 2
+            echo "initialize=false" >> "$GITHUB_OUTPUT"
+            echo "migrate=true" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
+            echo "migration_command=migrate-editorial-v3" >> "$GITHUB_OUTPUT"
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$V6_ACTION" == "migrate-editorial-v4" ]]; then
+            [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
+            [[ "$V6_CONFIRM" == "MIGRATE:editorial-v4" ]] || exit 2
+            echo "initialize=false" >> "$GITHUB_OUTPUT"
+            echo "migrate=true" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
+            echo "migration_command=migrate-editorial-v4" >> "$GITHUB_OUTPUT"
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$V6_ACTION" == "skip-blocked" ]]; then
+            [[ "$V6_PUBLICATION_ID" =~ ^lordchrist-[a-z0-9][a-z0-9-]{4,100}$ ]] || exit 2
+            [[ "$V6_CONFIRM" == "SKIP:$V6_PUBLICATION_ID" ]] || exit 2
+            [[ "${#V6_REASON}" -ge 20 ]] || exit 2
+            echo "initialize=false" >> "$GITHUB_OUTPUT"
+            echo "migrate=false" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=true" >> "$GITHUB_OUTPUT"
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           [[ "$V6_ACTION" == "publish" ]] || exit 2
-          [[ "$V6_PUBLICATION_ID" == "lordchrist-ryle-religion-cost" ]] || exit 2
+          # Historical first canary lordchrist-ryle-religion-cost is already verified; allow any valid strict-next ID.
+          [[ "$V6_PUBLICATION_ID" =~ ^lordchrist-[a-z0-9][a-z0-9-]{4,100}$ ]] || exit 2
           [[ "$V6_CONFIRM" == "PUBLISH:$V6_PUBLICATION_ID" ]] || exit 2
           echo "initialize=false" >> "$GITHUB_OUTPUT"
+          echo "migrate=false" >> "$GITHUB_OUTPUT"
+          echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
           echo "mode=manual" >> "$GITHUB_OUTPUT"
 
       - name: Initialize exactly one separate v6 ledger (no messages sent)
@@ -174,7 +220,28 @@ jobs:
             echo "No state migration was prepared: refusing a no-op success" >&2
             exit 3
           }
-          git -C "$STATE_DIR" commit -m "Rebind pending @lordchrist editorial revision after 11 verified [skip ci]"
+          git -C "$STATE_DIR" commit -m "Rebind pending @lordchrist editorial revision [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 3
+
+      - name: Isolate item with unresolved rights blocker in shared state (no send)
+        if: steps.invocation.outputs.skip_blocked == 'true'
+        shell: bash
+        env:
+          BLOCKED_PUBLICATION_ID: ${{ inputs.publication_id }}
+          BLOCKED_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          python -m scripts.lordchrist_quote_v6_publisher skip-blocked \
+            --publication-id "$BLOCKED_PUBLICATION_ID" \
+            --reason "$BLOCKED_REASON"
+          git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "$STATE_LEDGER"
+          git -C "$STATE_DIR" diff --cached --quiet && exit 3
+          git -C "$STATE_DIR" commit -m "Isolate rights-blocked quote-v6 item $BLOCKED_PUBLICATION_ID [skip ci]"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
           remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
@@ -182,7 +249,7 @@ jobs:
 
       - name: Preflight exact Telegram bot and prepare one quote (no provider write)
         id: prepare
-        if: steps.invocation.outputs.initialize != 'true' && steps.invocation.outputs.migrate != 'true'
+        if: steps.invocation.outputs.initialize != 'true' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
         shell: bash
         env:
           EXPECTED_V6_PUBLICATION_ID: ${{ inputs.publication_id }}

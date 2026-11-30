@@ -16,12 +16,17 @@ from zoneinfo import ZoneInfo
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
     require_no_cross_track_unresolved_effects,
 )
-from video_channel_manager.telegram_presentation import _RenderBuilder, formatting_entities_match
+from video_channel_manager.telegram_presentation import (
+    TelegramTextEntity,
+    _RenderBuilder,
+    formatting_entities_match,
+)
 from video_channel_manager.telegram_state import (
     initialize_ledger,
     load_dispatch,
     load_ledger,
     prepare_next,
+    resolve_entry,
     save_ledger,
     save_model,
     strict_next_post,
@@ -40,6 +45,8 @@ from scripts.lordchrist_quote_v6_native_readonly import (
     SOURCE_PATH,
     QuoteV6NativeQueue,
     QuoteV6NativePost,
+    build_editorial_v3_quote_v6_native_queue,
+    build_editorial_v4_quote_v6_native_queue,
     build_quote_v6_native_queue,
     build_restyled_quote_v6_native_queue,
 )
@@ -50,7 +57,9 @@ STATE_PATH = Path(".state/lordchrist")
 STATE_LEDGER = Path("content/telegram/lordchrist/quote-v6-publication-ledger.json")
 LEGACY_QUEUE = Path("content/telegram/lordchrist/verified-30-posts.json")
 LEGACY_LEDGER = Path("content/telegram/lordchrist/publication-ledger.json")
-EXPECTED_DIGEST = "sha256:13cac1b9630072b7929d8d96244153284779dc41961469d3f106e289df94eb0d"
+PREVIOUS_V2_DIGEST = "sha256:13cac1b9630072b7929d8d96244153284779dc41961469d3f106e289df94eb0d"
+PREVIOUS_V3_DIGEST = "sha256:04080166ae8d63e3ff09cc9a5b5f1ec3aa7824ed60df37b20cc9f0329627680f"
+EXPECTED_DIGEST = "sha256:d51f51e467b554c83f69da245a35b7ad08f78f41e734de7c656b2030f9fe1c3f"
 EXPECTED_CHAT_ID = -1001295216957
 EXPECTED_BOT_ID = 8716602202
 EXPECTED_BOT_USERNAME = "preaching_mp3_bot"
@@ -60,7 +69,7 @@ MOSCOW = ZoneInfo("Europe/Moscow")
 
 def release_and_queue(root: Path) -> QuoteV6NativeQueue:
     release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"))
-    queue = build_restyled_quote_v6_native_queue(root)
+    queue = build_editorial_v4_quote_v6_native_queue(root)
     required = {
         "schema_name": "video-channel-manager.lordchrist-v6-owner-requested-release",
         "schema_version": 1,
@@ -155,8 +164,42 @@ def make_rendered(post: QuoteV6NativePost) -> tuple[str, str, tuple]:
     import html
     import re
 
+    if post.presentation_style == "editorial_l1_v3":
+        plain_parts: list[str] = []
+        entities: list[TelegramTextEntity] = []
+        stack: list[tuple[str, int]] = []
+        utf16_offset = 0
+        tag_map = {"b": "bold", "i": "italic", "blockquote": "blockquote"}
+        for token in re.split(r"(</?(?:b|i|blockquote)>)", post.html_text):
+            if not token:
+                continue
+            if token.startswith("</") and token.endswith(">"):
+                tname = token[2:-1]
+                if not stack or stack[-1][0] != tname:
+                    raise ValueError("unbalanced closing tag in editorial_l1_v3 HTML")
+                _, start = stack.pop()
+                entities.append(TelegramTextEntity(type=tag_map[tname], offset=start, length=utf16_offset - start))
+            elif token.startswith("<") and token.endswith(">"):
+                tname = token[1:-1]
+                if tname not in tag_map:
+                    raise ValueError("unsupported tag in editorial_l1_v3 HTML")
+                stack.append((tname, utf16_offset))
+            else:
+                if "<" in token or ">" in token:
+                    raise ValueError("unescaped angle bracket in editorial_l1_v3 HTML")
+                piece = html.unescape(token)
+                plain_parts.append(piece)
+                utf16_offset += len(piece.encode("utf-16-le")) // 2
+        if stack:
+            raise ValueError("unclosed tag in editorial_l1_v3 HTML")
+        plain_text = "".join(plain_parts)
+        if plain_text != post.text:
+            raise ValueError("source-bound v6 formatting differs from canonical native rendering")
+        ordered = tuple(sorted(entities, key=lambda e: (e.offset, -e.length, e.type)))
+        return post.html_text, plain_text, ordered
+
     builder = _RenderBuilder()
-    if post.presentation_style == "inline_emphasis":
+    if post.presentation_style in {"inline_emphasis", "editorial_short_v3"}:
         body, separator, _remainder = post.html_text.rpartition("\n<i>")
         if not separator:
             raise ValueError("reviewed inline body and attribution are not separable")
@@ -207,10 +250,10 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     if post is None:
         print(json.dumps({"prepared": False, "reason": reason}))
         return 3
-    if mode == "manual" and expected_id != FIRST_ID:
-        raise ValueError("only the exact first manual canary may be dispatched explicitly")
+    if mode == "manual" and not expected_id:
+        raise ValueError("manual dispatch requires an explicit publication ID")
     if mode == "manual" and expected_id != post.publication_id:
-        raise ValueError("manual canary is not the first pending v6 publication")
+        raise ValueError("manual publication ID is not the strict next pending v6 publication")
     if mode == "scheduled" and expected_id is not None:
         raise ValueError("scheduled dispatch must not carry an explicit publication ID")
     # Expected editorial HOLD is a safe no-op, not a failed provider attempt.
@@ -345,11 +388,11 @@ def migrate_pending_restyle(root: Path) -> None:
     The existing state is loaded with the OLD source digest. Published entries
     are immutable, and any intervening publication/intent fails closed.
     """
-    from scripts.lordchrist_quote_v6_restyle import build_restyle_preview
+    from scripts.lordchrist_quote_v6_restyle import V1_MANIFEST_PATH, build_restyle_preview
 
     old_queue = build_quote_v6_native_queue(root / SOURCE_PATH)
-    proposed = build_restyle_preview(root)
-    new_queue = release_and_queue(root)
+    proposed = build_restyle_preview(root, manifest_path=V1_MANIFEST_PATH)
+    new_queue = build_restyled_quote_v6_native_queue(root, manifest_path=V1_MANIFEST_PATH)
     if (
         proposed["original_queue_digest"] != old_queue.digest
         or proposed["prospective_queue_digest"] != new_queue.digest
@@ -411,7 +454,7 @@ def migrate_editorial_revision(root: Path) -> None:
     from scripts.lordchrist_quote_v6_restyle import V1_MANIFEST_PATH
 
     previous_queue = build_restyled_quote_v6_native_queue(root, manifest_path=V1_MANIFEST_PATH)
-    new_queue = release_and_queue(root)
+    new_queue = build_restyled_quote_v6_native_queue(root)
     if previous_queue.digest != "sha256:62a15d4b19057509fb38023847ccbdbde319f9d428a9d6463074ae11b3940b03":
         raise ValueError("editorial v2 migration lost the exact live v1 baseline")
     path = root / STATE_PATH / STATE_LEDGER
@@ -471,17 +514,203 @@ def migrate_editorial_revision(root: Path) -> None:
     )
 
 
+def migrate_editorial_v3(root: Path) -> None:
+    """Rebind the 18 pending PR #1148 payloads on the exact 12-published / 18-pending ledger; sends nothing."""
+    from scripts.lordchrist_quote_v6_restyle import MANIFEST_PATH as V2_MANIFEST_PATH
+
+    previous_queue = build_restyled_quote_v6_native_queue(root, manifest_path=V2_MANIFEST_PATH)
+    new_queue = build_editorial_v3_quote_v6_native_queue(root)
+    if previous_queue.digest != PREVIOUS_V2_DIGEST:
+        raise ValueError("editorial v3 migration lost the exact live v2 baseline")
+    path = root / STATE_PATH / STATE_LEDGER
+    ledger = load_ledger(path, previous_queue)
+    before = {p.publication_id: p for p in previous_queue.posts}
+    after = {p.publication_id: p for p in new_queue.posts}
+    if before.keys() != after.keys() or len(before) != 30:
+        raise ValueError("editorial v3 migration must preserve all 30 publication IDs")
+    changed: list[str] = []
+    published = 0
+    for publication_id, entry in ledger.entries.items():
+        old_post, new_post = before[publication_id], after[publication_id]
+        if entry.state == "published":
+            if (
+                entry.provider_effect != "verified"
+                or not entry.message_id
+                or entry.published_at_utc is None
+                or new_post.payload_sha256 != old_post.payload_sha256
+                or new_post.html_text != old_post.html_text
+            ):
+                raise ValueError("protected published history changed: " + publication_id)
+            published += 1
+            continue
+        if (
+            entry.state != "pending"
+            or entry.provider_effect != "impossible"
+            or entry.intent_id is not None
+            or entry.workflow_run_id is not None
+            or entry.message_id is not None
+            or entry.last_error is not None
+            or old_post.payload_sha256 == new_post.payload_sha256
+        ):
+            raise ValueError("pending editorial v3 migration is not safe: " + publication_id)
+        changed.append(publication_id)
+    if published != 12 or len(changed) != 18:
+        raise ValueError("editorial v3 migration requires exactly 12 verified and 18 pending with changes")
+    guard_cross_track(root)
+    for publication_id in changed:
+        ledger.entries[publication_id].payload_sha256 = after[publication_id].payload_sha256
+    ledger.queue_digest = new_queue.digest
+    save_ledger(path, ledger)
+    verified = load_ledger(path, new_queue)
+    if sum(e.state == "published" for e in verified.entries.values()) != 12:
+        raise ValueError("editorial v3 migration disturbed published history")
+    print(
+        json.dumps(
+            {
+                "migrated": True,
+                "kind": "editorial-v3",
+                "published_unchanged": 12,
+                "pending_preserved": 18,
+                "pending_payload_rebound": len(changed),
+                "new_digest": new_queue.digest,
+                "provider_send": False,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+def migrate_editorial_v4(root: Path) -> None:
+    """Rebind #28 Kuyper and #29 Bavinck to 1908 Dutch PD retranslations on the 13-published / 17-pending ledger."""
+    previous_queue = build_editorial_v3_quote_v6_native_queue(root)
+    new_queue = release_and_queue(root)
+    if previous_queue.digest != PREVIOUS_V3_DIGEST:
+        raise ValueError("editorial v4 migration lost the exact live v3 baseline")
+    path = root / STATE_PATH / STATE_LEDGER
+    ledger = load_ledger(path, previous_queue)
+    before = {p.publication_id: p for p in previous_queue.posts}
+    after = {p.publication_id: p for p in new_queue.posts}
+    if before.keys() != after.keys() or len(before) != 30:
+        raise ValueError("editorial v4 migration must preserve all 30 publication IDs")
+    changed: list[str] = []
+    published = 0
+    for publication_id, entry in ledger.entries.items():
+        old_post, new_post = before[publication_id], after[publication_id]
+        if entry.state == "published":
+            if (
+                entry.provider_effect != "verified"
+                or not entry.message_id
+                or entry.published_at_utc is None
+                or new_post.payload_sha256 != old_post.payload_sha256
+                or new_post.html_text != old_post.html_text
+            ):
+                raise ValueError("protected published history changed: " + publication_id)
+            published += 1
+            continue
+        if (
+            entry.state != "pending"
+            or entry.provider_effect != "impossible"
+            or entry.intent_id is not None
+            or entry.workflow_run_id is not None
+            or entry.message_id is not None
+            or entry.last_error is not None
+        ):
+            raise ValueError("pending editorial v4 migration is not safe: " + publication_id)
+        if old_post.payload_sha256 != new_post.payload_sha256:
+            changed.append(publication_id)
+    if published != 13 or set(changed) != {
+        "lordchrist-kuyper-near-unto-god",
+        "lordchrist-bavinck-revelation",
+    }:
+        raise ValueError("editorial v4 migration requires 13 verified and exact rebind of #28 and #29")
+    guard_cross_track(root)
+    for publication_id in changed:
+        ledger.entries[publication_id].payload_sha256 = after[publication_id].payload_sha256
+    ledger.queue_digest = new_queue.digest
+    save_ledger(path, ledger)
+    verified = load_ledger(path, new_queue)
+    if sum(e.state == "published" for e in verified.entries.values()) != 13:
+        raise ValueError("editorial v4 migration disturbed published history")
+    print(
+        json.dumps(
+            {
+                "migrated": True,
+                "kind": "editorial-v4",
+                "published_unchanged": 13,
+                "pending_preserved": 17,
+                "pending_payload_rebound": len(changed),
+                "rebound_publication_ids": sorted(changed),
+                "new_digest": new_queue.digest,
+                "provider_send": False,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, resolved_by: str) -> None:
+    """Isolate an item with a concrete unresolved rights blocker without provider sends."""
+    queue = release_and_queue(root)
+    path = root / STATE_PATH / STATE_LEDGER
+    ledger = load_ledger(path, queue)
+    guard_cross_track(root)
+    card = json.loads(
+        (root / "content/telegram/lordchrist/quote-v6-semantic-review-v1.json").read_text(encoding="utf-8")
+    )
+    row = next((x for x in card.get("entries", []) if x.get("publication_id") == publication_id), None)
+    if not isinstance(row, dict) or row.get("rights_clearance") == "documented_cleared":
+        raise ValueError(
+            f"cannot skip cleared or unknown publication {publication_id}: requires evidenced rights blocker"
+        )
+    entry = resolve_entry(
+        ledger,
+        publication_id,
+        resolution="skip",
+        evidence_note=reason,
+        resolved_by=resolved_by,
+        now=utc_now(),
+    )
+    save_ledger(path, ledger)
+    print(
+        json.dumps(
+            {
+                "skipped": True,
+                "publication_id": publication_id,
+                "state": entry.state,
+                "provider_effect": entry.provider_effect,
+                "reconciliation_note": entry.reconciliation_note,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("validate", "init", "migrate", "migrate-editorial", "prepare", "send"))
+    parser.add_argument(
+        "command",
+        choices=(
+            "validate",
+            "init",
+            "migrate",
+            "migrate-editorial",
+            "migrate-editorial-v3",
+            "migrate-editorial-v4",
+            "skip-blocked",
+            "prepare",
+            "send",
+        ),
+    )
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--mode", choices=("manual", "scheduled"), default="scheduled")
     parser.add_argument("--publication-id")
+    parser.add_argument("--reason")
+    parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
     args = parser.parse_args()
     root = args.root.resolve()
-    if args.command in {"init", "migrate", "migrate-editorial"}:
+    if args.command in {"init", "migrate", "migrate-editorial", "migrate-editorial-v3"}:
         raise ValueError(
-            "Historical v6 ledger initialization/migrations are retired on the live 12/18+ ledger. "
+            "Historical v6 ledger initialization/migrations are retired on the live 13/17+ ledger. "
             "No state mutation: prepare a separately reviewed exact pending-only successor release."
         )
     if args.command == "validate":
@@ -490,14 +719,18 @@ def main() -> int:
             make_rendered(post)
         print(json.dumps({"count": len(queue.posts), "digest": queue.digest, "release_requested": True}))
         return 0
-    if args.command == "init":
-        init(root)
+    if args.command == "migrate-editorial-v4":
+        migrate_editorial_v4(root)
         return 0
-    if args.command == "migrate":
-        migrate_pending_restyle(root)
-        return 0
-    if args.command == "migrate-editorial":
-        migrate_editorial_revision(root)
+    if args.command == "skip-blocked":
+        if not args.publication_id or not args.reason:
+            raise ValueError("skip-blocked requires --publication-id and --reason")
+        skip_rights_blocked_item(
+            root,
+            publication_id=args.publication_id,
+            reason=args.reason,
+            resolved_by=args.resolved_by,
+        )
         return 0
     if args.command == "prepare":
         return prepare(root, mode=args.mode, expected_id=args.publication_id)

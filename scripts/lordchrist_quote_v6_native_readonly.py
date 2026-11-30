@@ -56,12 +56,19 @@ class QuoteV6NativePost(BaseModel):
     source_payload_sha256: str = Field(pattern=SHA256_PATTERN)
     render_html_sha256: str = Field(pattern=SHA256_PATTERN)
     source: QuoteV6Source
-    presentation_style: Literal["legacy_blockquote", "inline_emphasis"] = "legacy_blockquote"
+    presentation_style: Literal[
+        "legacy_blockquote",
+        "inline_emphasis",
+        "editorial_short_v3",
+        "editorial_l1_v3",
+    ] = "legacy_blockquote"
 
     @model_validator(mode="after")
     def exact_render_binding(self) -> "QuoteV6NativePost":
         if self.quote_text != self.quote_text.strip():
             raise ValueError("quote contains unreviewed leading/trailing whitespace")
+        if self.presentation_style in {"editorial_short_v3", "editorial_l1_v3"}:
+            return _validate_editorial_v3(self)
         if not self.quote_text.startswith("«") or not self.quote_text.endswith("»"):
             raise ValueError("quote boundaries missing")
         if self.attribution_line != self.attribution_line.strip() or not self.attribution_line.startswith("— "):
@@ -331,5 +338,282 @@ def build_restyled_quote_v6_native_queue(root: Path, *, manifest_path: Path | No
         release_state="provider_inert_candidate",
         provider_writes_authorized=False,
         candidate_digest=proposed["prospective_queue_digest"],
+        posts=tuple(posts),
+    )
+
+
+BILINGUAL_V3_PREVIEW_PATH = Path(
+    "docs/audits/2026-11-20-lordchrist-quote-v6-18-bilingual-lexical-and-format-previews-inert.json"
+)
+
+
+def _strip_supported_html(markup: str) -> str:
+    stripped = re.sub(r"</?(?:b|i|blockquote)>", "", markup)
+    if "<" in stripped or ">" in stripped:
+        raise ValueError("editorial v3 body contains unsupported HTML markup")
+    return html.unescape(stripped)
+
+
+def _validate_editorial_v3(post: QuoteV6NativePost) -> QuoteV6NativePost:
+    """Validate source-collated editorial v3 short or L1 post while keeping published history untouched."""
+    if post.quote_text.startswith("«") or post.quote_text.endswith("»"):
+        raise ValueError("editorial v3 quote_text must not wrap the entire quote in outer guillemets")
+    if post.attribution_line != post.attribution_line.strip() or not post.attribution_line.startswith("— "):
+        raise ValueError("attribution must be a single reviewed line prefixed with em dash")
+    if "\n" in post.attribution_line:
+        raise ValueError("attribution must occupy one line")
+    if not post.attribution_line.removeprefix("— ").startswith(post.source.author + ","):
+        raise ValueError("source author and reader attribution differ")
+    tags = post.hashtags.split()
+    if (
+        "_" in post.hashtags
+        or not 2 <= len(tags) <= 6
+        or any(not t.startswith("#") or not t[1:].isalnum() for t in tags)
+    ):
+        raise ValueError("editorial v3 hashtags must use CamelCase without underscores")
+    if len(set(tags)) != len(tags):
+        raise ValueError("duplicate editorial v3 hashtags")
+
+    markup = post.html_text
+    if markup.count("<b>") != markup.count("</b>") or markup.count("<i>") != markup.count("</i>"):
+        raise ValueError("unbalanced bold/italic HTML tags in editorial v3 post")
+    if markup.count("<blockquote>") != markup.count("</blockquote>"):
+        raise ValueError("unbalanced blockquote HTML tags in editorial v3 post")
+
+    expected_tail = (
+        "\n<i>" + html.escape(post.attribution_line, quote=True) + "</i>\n\n" + html.escape(post.hashtags, quote=True)
+    )
+    if not markup.endswith(expected_tail):
+        raise ValueError("editorial v3 HTML must end with italic attribution and hashtag footer")
+    body_markup = markup[: -len(expected_tail)]
+
+    if post.presentation_style == "editorial_short_v3":
+        if "<blockquote" in body_markup.lower() or "\u2060" in body_markup:
+            raise ValueError("editorial_short_v3 forbids blockquote and U+2060 spacer")
+        bold_count, italic_count = body_markup.count("<b>"), body_markup.count("<i>")
+        if not 1 <= bold_count + italic_count <= 2 or bold_count > 1 or italic_count > 1:
+            raise ValueError("editorial_short_v3 requires one or two balanced emphasis spans")
+        if _strip_supported_html(body_markup) != post.quote_text:
+            raise ValueError("editorial_short_v3 rendered quote text differs from quote_text")
+    else:
+        if body_markup.count("<blockquote>") != 1:
+            raise ValueError("editorial_l1_v3 requires exactly one native blockquote entity")
+        head_intro, sep, quote_part = body_markup.partition("\n\n\u2060\n<blockquote>")
+        if not sep or not quote_part.endswith("</blockquote>"):
+            raise ValueError("editorial_l1_v3 requires title/intro, U+2060 spacer, and blockquote")
+        quote_inner = quote_part[: -len("</blockquote>")]
+        if not head_intro.startswith("<b>") or "</b>\n\n" not in head_intro:
+            raise ValueError("editorial_l1_v3 requires uppercase bold title followed by editor intro")
+        if _strip_supported_html(quote_inner) != post.quote_text:
+            raise ValueError("editorial_l1_v3 blockquote text differs from quote_text")
+
+    plain = _strip_supported_html(markup)
+    if post.text != plain:
+        raise ValueError("editorial v3 plain text differs from HTML rendering")
+    if post.render_html_sha256 != _sha(post.html_text):
+        raise ValueError("editorial v3 render_html_sha256 mismatch")
+    payload = {
+        "publication_id": post.publication_id,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "html_text": post.html_text,
+        "parse_mode": "HTML",
+        "link_preview_disabled": True,
+    }
+    if post.source_payload_sha256 != _sha(_canonical(payload)):
+        raise ValueError("editorial v3 payload hash does not bind exact HTML")
+    if post.source.original_ru_quote_sha256 != _sha(post.quote_text):
+        raise ValueError("editorial v3 Russian quote hash does not match quote_text")
+    if len(post.text.encode("utf-16-le")) // 2 > 4096:
+        raise ValueError("Telegram UTF-16 limit exceeded")
+    return post
+
+
+def build_editorial_v3_quote_v6_native_queue(
+    root: Path,
+    *,
+    bilingual_preview_path: Path = BILINGUAL_V3_PREVIEW_PATH,
+) -> QuoteV6NativeQueue:
+    """Build the 30-card queue preserving all 12 published payloads verbatim and binding the 18 PR #1148 candidates."""
+    from scripts.lordchrist_quote_v6_restyle import MANIFEST_PATH as V2_MANIFEST_PATH
+
+    v2_queue = build_restyled_quote_v6_native_queue(root, manifest_path=V2_MANIFEST_PATH)
+    preview = json.loads((root / bilingual_preview_path).read_text(encoding="utf-8"))
+    entries = preview.get("entries")
+    if (
+        preview.get("schema_name") != "lordchrist-v6-18-pending-selected-lexical-checkpoints-and-format-previews"
+        or not isinstance(entries, list)
+        or len(entries) != 18
+    ):
+        raise ValueError("invalid 18-card bilingual preview source for editorial v3")
+    by_id = {entry["publication_id"]: entry for entry in entries}
+    if len(by_id) != 18:
+        raise ValueError("duplicate publication IDs in 18-card bilingual preview")
+
+    posts: list[QuoteV6NativePost] = []
+    for base_post in v2_queue.posts:
+        entry = by_id.get(base_post.publication_id)
+        if entry is None:
+            posts.append(base_post)
+            continue
+        if (
+            entry.get("sequence") != base_post.sequence
+            or entry.get("original_source_url") != base_post.source.url
+            or entry.get("historical_english_span_sha256") != base_post.source.original_english_span_sha256
+        ):
+            raise ValueError(f"editorial v3 provenance mismatch for {base_post.publication_id}")
+        lane = entry.get("format_lane")
+        if lane == "quote_v6_short_draft":
+            style = "editorial_short_v3"
+        elif lane == "separate_L1_editorial_article_not_quote_v6":
+            style = "editorial_l1_v3"
+        else:
+            raise ValueError(f"unsupported editorial v3 format lane: {lane}")
+        html_text = entry["telegram_html_preview_inert"]
+        plain_text = _strip_supported_html(html_text)
+        quote_ru = entry["proposed_quote_text_ru"]
+        attribution = entry["attribution_ru"]
+        hashtags = entry["hashtags_ru"]
+        work = attribution.removeprefix("— ").partition(", ")[2]
+        payload = {
+            "publication_id": base_post.publication_id,
+            "project_key": "lord-god-strength",
+            "channel_username": "@lordchrist",
+            "html_text": html_text,
+            "parse_mode": "HTML",
+            "link_preview_disabled": True,
+        }
+        posts.append(
+            QuoteV6NativePost(
+                sequence=base_post.sequence,
+                publication_id=base_post.publication_id,
+                title=base_post.title,
+                text=plain_text,
+                quote_text=quote_ru,
+                attribution_line=attribution,
+                hashtags=hashtags,
+                html_text=html_text,
+                source_payload_sha256=_sha(_canonical(payload)),
+                render_html_sha256=_sha(html_text),
+                presentation_style=style,
+                source=QuoteV6Source(
+                    author=base_post.source.author,
+                    work=work,
+                    url=base_post.source.url,
+                    original_english_span_sha256=base_post.source.original_english_span_sha256,
+                    original_ru_quote_sha256=_sha(quote_ru),
+                ),
+            )
+        )
+
+    if len(posts) - len(by_id) != 12:
+        raise ValueError("editorial v3 must preserve exactly 12 published historical entries")
+    digest_input = [
+        {
+            "publication_id": post.publication_id,
+            "candidate_payload_sha256": post.payload_sha256,
+            "quoted_russian_sha256": post.source.original_ru_quote_sha256,
+        }
+        for post in posts
+    ]
+    return QuoteV6NativeQueue(
+        schema_name=NATIVE_SCHEMA,
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username="@lordchrist",
+        release_state="provider_inert_candidate",
+        provider_writes_authorized=False,
+        candidate_digest=_sha(_canonical(digest_input)),
+        posts=tuple(posts),
+    )
+
+
+DUTCH_V4_RETRANSLATION_PATH = Path("content/telegram/lordchrist/quote-v6-dutch-primary-retranslation-v4.json")
+
+
+def build_editorial_v4_quote_v6_native_queue(
+    root: Path,
+    *,
+    dutch_manifest_path: Path = DUTCH_V4_RETRANSLATION_PATH,
+) -> QuoteV6NativeQueue:
+    """Build the 30-card queue preserving 28 v3 cards verbatim and rebinding #28/#29 to 1908 Dutch originals."""
+    v3_queue = build_editorial_v3_quote_v6_native_queue(root)
+    manifest = json.loads((root / dutch_manifest_path).read_text(encoding="utf-8"))
+    entries = manifest.get("entries")
+    if (
+        manifest.get("schema_name") != "lordchrist-quote-v6-dutch-primary-retranslation-manifest"
+        or manifest.get("previous_queue_digest") != v3_queue.digest
+        or not isinstance(entries, list)
+        or len(entries) != 2
+    ):
+        raise ValueError("invalid Dutch primary retranslation manifest for editorial v4")
+    by_id = {entry["publication_id"]: entry for entry in entries}
+    if set(by_id) != {"lordchrist-kuyper-near-unto-god", "lordchrist-bavinck-revelation"}:
+        raise ValueError("editorial v4 must target only Kuyper (#28) and Bavinck (#29)")
+
+    posts: list[QuoteV6NativePost] = []
+    for base_post in v3_queue.posts:
+        entry = by_id.get(base_post.publication_id)
+        if entry is None:
+            posts.append(base_post)
+            continue
+        if entry.get("sequence") != base_post.sequence or entry.get("author") != base_post.source.author:
+            raise ValueError(f"editorial v4 provenance mismatch for {base_post.publication_id}")
+        html_text = entry["html_text"]
+        plain_text = _strip_supported_html(html_text)
+        quote_ru = entry["quote_text_ru"]
+        dutch_span = entry["primary_dutch_span"]
+        if len(dutch_span.strip()) < 200:
+            raise ValueError("primary Dutch source span is incomplete")
+        attribution = entry["attribution_ru"]
+        hashtags = entry["hashtags_ru"]
+        work = attribution.removeprefix("— ").partition(", ")[2]
+        payload = {
+            "publication_id": base_post.publication_id,
+            "project_key": "lord-god-strength",
+            "channel_username": "@lordchrist",
+            "html_text": html_text,
+            "parse_mode": "HTML",
+            "link_preview_disabled": True,
+        }
+        posts.append(
+            QuoteV6NativePost(
+                sequence=base_post.sequence,
+                publication_id=base_post.publication_id,
+                title=base_post.title,
+                text=plain_text,
+                quote_text=quote_ru,
+                attribution_line=attribution,
+                hashtags=hashtags,
+                html_text=html_text,
+                source_payload_sha256=_sha(_canonical(payload)),
+                render_html_sha256=_sha(html_text),
+                presentation_style="editorial_short_v3",
+                source=QuoteV6Source(
+                    author=base_post.source.author,
+                    work=work,
+                    url=entry["primary_dutch_url"],
+                    original_english_span_sha256=_sha(dutch_span),
+                    original_ru_quote_sha256=_sha(quote_ru),
+                ),
+            )
+        )
+
+    digest_input = [
+        {
+            "publication_id": post.publication_id,
+            "candidate_payload_sha256": post.payload_sha256,
+            "quoted_russian_sha256": post.source.original_ru_quote_sha256,
+        }
+        for post in posts
+    ]
+    return QuoteV6NativeQueue(
+        schema_name=NATIVE_SCHEMA,
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username="@lordchrist",
+        release_state="provider_inert_candidate",
+        provider_writes_authorized=False,
+        candidate_digest=_sha(_canonical(digest_input)),
         posts=tuple(posts),
     )

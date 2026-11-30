@@ -383,14 +383,14 @@
       "status": "independent_tool"
     },
     {
-      "path": "scripts/charnock_telegraph_surgical_revision.py",
-      "sha256": "71a25b61e7774356d1615029ccec954eb34da56719ab51bb54cd5ff781138e53",
-      "status": "independent_tool",
-      "project_owner": "lord-god-strength",
-      "direct_entrypoint": true,
-      "provider_write_capable": true,
       "callers": [],
-      "private_imports": []
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_telegraph_surgical_revision.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "71a25b61e7774356d1615029ccec954eb34da56719ab51bb54cd5ff781138e53",
+      "status": "independent_tool"
     },
     {
       "callers": [],
@@ -776,7 +776,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
-      "sha256": "f6481d56e8ee46aedafc8f147d4f243c09f3363e6c0783cd2ac699a40bc8af0e",
+      "sha256": "de495819371ccdf5a6e670467f9b84582acb854cd6fb0cbd5f32b7cc489bbefa",
       "status": "independent_tool"
     },
     {
@@ -798,7 +798,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "836417d7ed6288f7b7136bb8772ff04d95a0c58cff92bad71afc5541647742ed",
+      "sha256": "88ddedd32e98dd3cbf52bb636fd3ffe16ee005a97be425b4514b571024b328e0",
       "status": "independent_tool"
     },
     {
@@ -833,7 +833,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
-      "sha256": "3c3fd563e81dd9cb073dd63199d511a491c665f54292ad4a38bce9ce6676bf26",
+      "sha256": "d885f872b28e2d5a2cbf46cb8bd8e46867e64ca9fb1e8845fc5aa66afd0ab9a3",
       "status": "independent_tool"
     },
     {
@@ -1490,58 +1490,58 @@
       "status": "independent_tool"
     },
     {
-      "path": "scripts/charnock_telegraph_series_inplace.py",
-      "sha256": "2251ff5550afe49a67b956de522e98ed5f30850eab40bfd3ec64cefee4b2df5c",
-      "status": "independent_tool",
-      "project_owner": "lord-god-strength",
-      "direct_entrypoint": true,
-      "provider_write_capable": true,
       "callers": [],
-      "private_imports": []
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_telegraph_series_inplace.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "2251ff5550afe49a67b956de522e98ed5f30850eab40bfd3ec64cefee4b2df5c",
+      "status": "independent_tool"
     },
     {
-      "path": "scripts/charnock_telegraph_qc_reissue.py",
-      "sha256": "3084c5c63461d1687e45ce862305463a6ac72efdf764f46e1654c82799b6025c",
-      "status": "independent_tool",
-      "project_owner": "lord-god-strength",
-      "direct_entrypoint": true,
-      "provider_write_capable": false,
       "callers": [
         ".github/workflows/lordchrist-charnock-qc-reissue.yml"
       ],
-      "private_imports": []
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_telegraph_qc_reissue.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "3084c5c63461d1687e45ce862305463a6ac72efdf764f46e1654c82799b6025c",
+      "status": "independent_tool"
     },
     {
-      "path": "scripts/lordchrist_telegraph_backlog.py",
-      "sha256": "5746cfa3cda5df2ed498fdf3fdf531d72dd144936fefb8282fb4e22c4f8ca28a",
-      "status": "independent_tool",
-      "project_owner": "lord-god-strength",
-      "direct_entrypoint": true,
-      "provider_write_capable": false,
       "callers": [
         ".github/workflows/lordchrist-release-backlog.yml"
       ],
-      "private_imports": []
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_telegraph_backlog.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "5746cfa3cda5df2ed498fdf3fdf531d72dd144936fefb8282fb4e22c4f8ca28a",
+      "status": "independent_tool"
     },
     {
+      "callers": [],
+      "direct_entrypoint": true,
       "path": "scripts/charnock_article_edit.py",
-      "sha256": "272c0f9a6e1bc19983c1d77fb3f709832daf75381d72eaeffd92952eea3f56a2",
-      "status": "independent_tool",
+      "private_imports": [],
       "project_owner": "lord-god-strength",
-      "direct_entrypoint": true,
       "provider_write_capable": false,
-      "callers": [],
-      "private_imports": []
+      "sha256": "272c0f9a6e1bc19983c1d77fb3f709832daf75381d72eaeffd92952eea3f56a2",
+      "status": "independent_tool"
     },
     {
-      "path": "scripts/charnock_article_render_md.py",
-      "sha256": "2c7e0ff00249829d4a3e91359c7ed3df14a1aba8b3ff34df58d24e8ef80a601b",
-      "status": "independent_tool",
-      "project_owner": "lord-god-strength",
-      "direct_entrypoint": true,
-      "provider_write_capable": false,
       "callers": [],
-      "private_imports": []
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_article_render_md.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "2c7e0ff00249829d4a3e91359c7ed3df14a1aba8b3ff34df58d24e8ef80a601b",
+      "status": "independent_tool"
     },
     {
       "callers": [
