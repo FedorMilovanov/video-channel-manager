@@ -139,3 +139,19 @@ def test_rejected_telegram_send_fails_without_printing_link(capsys: pytest.Captu
     with pytest.raises(RuntimeError, match="private one-time login delivery rejected"):
         _send(fake)
     assert URL not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "unsafe_url",
+    [
+        "file:///etc/passwd",
+        "http://api.telegra.ph/getAccountInfo",
+        "https://evil.example/getAccountInfo",
+        "https://user:pass@api.telegram.org/bot123/getChat",
+    ],
+)
+def test_post_form_rejects_disallowed_scheme_host_or_credentials(unsafe_url: str) -> None:
+    from scripts.lordchrist_telegraph_editor_login import post_form
+
+    with pytest.raises(RuntimeError, match="allowed HTTPS host"):
+        post_form(unsafe_url, {"access_token": "unused"})

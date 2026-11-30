@@ -12,7 +12,7 @@ import json
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -258,7 +258,19 @@ def render_report(payload: dict[str, Any], source: Path) -> str:
     if not long_without_playlist:
         lines.append("None detected with current evidence.")
     else:
-        for video in sorted(long_without_playlist, key=lambda item: item.published_at or datetime.min, reverse=True):
+        for video in sorted(
+            long_without_playlist,
+            key=lambda item: (
+                item.published_at.astimezone(UTC)
+                if item.published_at is not None and item.published_at.tzinfo is not None
+                else (
+                    item.published_at.replace(tzinfo=UTC)
+                    if item.published_at is not None
+                    else datetime.min.replace(tzinfo=UTC)
+                )
+            ),
+            reverse=True,
+        ):
             lines.append(f"- `{video.video_id}` — {video.duration_seconds or '?'} sec — {video.title}")
 
     lines.extend(["", "## Shorts candidates requiring geometry", ""])

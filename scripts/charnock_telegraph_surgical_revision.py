@@ -23,7 +23,7 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 HOST = "https://api.telegra.ph"
@@ -155,6 +155,14 @@ def _json_result(data: bytes, operation: str) -> dict[str, Any]:
 
 
 def _read(req: Request) -> bytes:
+    parsed = urlsplit(req.full_url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != "api.telegra.ph"
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        raise UnsafeRevision("Unexpected Telegraph URL scheme or host")
     with urlopen(req, timeout=20) as response:
         result = response.read(MAX_RESPONSE + 1)
     if len(result) > MAX_RESPONSE:

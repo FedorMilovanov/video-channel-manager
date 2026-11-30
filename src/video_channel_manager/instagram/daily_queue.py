@@ -6,7 +6,7 @@ import math
 import re
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -229,8 +229,8 @@ def priority_score(
     views = max(view_count, 0)
     likes = max(like_count, 0)
     engagement = likes / views if views else 0.0
-    newest = datetime.strptime(newest_date, "%Y%m%d").date()
-    uploaded = datetime.strptime(upload_date, "%Y%m%d").date()
+    newest = datetime.strptime(newest_date, "%Y%m%d").replace(tzinfo=UTC).date()
+    uploaded = datetime.strptime(upload_date, "%Y%m%d").replace(tzinfo=UTC).date()
     age_days = max((newest - uploaded).days, 0)
     recency = max(0.0, 1.0 - age_days / 365.0)
     return round(
