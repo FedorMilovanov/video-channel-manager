@@ -7,8 +7,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: lord-god-instagram-carousels-20261116
+  group: lord-god-instagram-publisher
   cancel-in-progress: false
+  queue: max
 
 jobs:
   source-backed-carousel:

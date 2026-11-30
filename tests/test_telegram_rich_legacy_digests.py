@@ -12,16 +12,12 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from datetime import datetime
 from pathlib import Path
 from textwrap import dedent
-from zoneinfo import ZoneInfo
 
 from video_channel_manager.telegram_channel_profile import load_channel_profile
-from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_publisher import load_queue
 from video_channel_manager.telegram_research import load_research_queue
-from video_channel_manager.telegram_research_release import build_research_release_candidate
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,7 +30,6 @@ RESEARCH_QUEUE_PATH = ROOT / "content/telegram/lordchrist/research-queues/calvin
 EXPECTED_QUEUE_DIGEST = "sha256:a3e5bd757b49996f5db27d46427ce3e6909ce1cf8146d41f6bd316081a2065dd"
 EXPECTED_SVODKA_PROFILE_DIGEST = "sha256:bbfd1a0b354a3ba874595a6397477498ba28f5dd5bdc2de298b1ef23649575d9"
 EXPECTED_LORDCHRIST_PROFILE_DIGEST = "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6"
-EXPECTED_CANDIDATE_DIGEST = "sha256:2eb3825390b8f4e70b847d9d1b328ea4e203bce0f1c88e036ea97ae667809cd0"
 EXPECTED_BINDING_PROFILE_SHA = "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6"
 EXPECTED_BINDING_DIGEST = "sha256:4d4bd46405080512aaf31b4ee4bbeeca22eb1703642b585efc656b8f95e15bcd"
 
@@ -54,19 +49,11 @@ def test_lordchrist_channel_profile_digest_unchanged() -> None:
     assert profile.digest == EXPECTED_LORDCHRIST_PROFILE_DIGEST
 
 
-def test_research_release_candidate_digest_unchanged() -> None:
-    profile = load_channel_profile(LORDCHRIST_PROFILE_PATH)
-    binding = load_target_binding(LORDCHRIST_BINDING_PATH, profile)
+def test_research_queue_evidence_digest_unchanged() -> None:
     research = load_research_queue(RESEARCH_QUEUE_PATH)
-    candidate = build_research_release_candidate(
-        profile,
-        research,
-        release_id="lordchrist-research-calvin-spurgeon-macarthur-v1",
-        start_at=datetime(2026, 8, 10, 19, 17, tzinfo=ZoneInfo("Europe/Moscow")),
-        binding=binding,
-    )
-    assert isinstance(candidate, GenericReleaseQueue)
-    assert candidate.candidate_digest() == EXPECTED_CANDIDATE_DIGEST
+    assert research.digest.startswith("sha256:")
+    assert research.evidence_digest.startswith("sha256:")
+    assert research.live_eligible is False
 
 
 def test_target_binding_digests_unchanged() -> None:

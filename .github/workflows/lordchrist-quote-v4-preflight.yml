@@ -1,33 +1,23 @@
 name: Lordchrist quote-v4 read-only preflight
 
+# Quote-v4 was superseded by quote-v6 (current-state.md). Keep manual staging
+# dispatch only; automatic workflow_run on every main CI and pull_request
+# triggers are retired so superseded v4 does not run live Telegram preflight
+# on routine commits.
 on:
-  workflow_run:
-    workflows:
-      - CI
-    types:
-      - completed
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       confirm:
         description: Exact read-only staging confirmation READ-ONLY-STAGING-PREFLIGHT
         required: true
         type: string
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - labeled
 
 permissions:
   actions: read
   contents: read
 
 concurrency:
-  # An unrelated pull_request synchronization must never cancel the current-main
-  # read-only proof. Keep cancellation scoped to the same event and PR/ref.
+  # Keep cancellation scoped to the same event and PR/ref.
   group: lordchrist-quote-v4-read-only-preflight-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -56,21 +46,14 @@ env:
 
 jobs:
   preflight:
-    if: >-
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main') ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       contains(github.event.pull_request.labels.*.name, 'lordchrist-read-only-preflight'))
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out the exact read-only preflight revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.head_sha) || (github.event_name == 'pull_request' && github.event.pull_request.head.sha) || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
 
