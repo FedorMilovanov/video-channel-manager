@@ -10,8 +10,9 @@ WORKFLOW = ROOT / ".github/workflows/lordchrist-jude-telegraph-readonly.yml"
 
 def test_manual_owner_main_only_and_no_state_write_permission() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    workflow = yaml.load(text, Loader=yaml.BaseLoader)
-    assert set(workflow["on"]) == {"workflow_dispatch"}
+    workflow = yaml.safe_load(text)
+    on_block = workflow.get(True) or workflow.get("on")
+    assert set(on_block) == {"workflow_dispatch"}
     assert workflow["permissions"] == {"actions": "read", "contents": "read"}
     job = workflow["jobs"]["inspect"]
     assert "github.actor == 'FedorMilovanov'" in job["if"]

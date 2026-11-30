@@ -190,3 +190,126 @@ def test_milovi_archive_precedes_state_apply_and_recovery_is_provider_free() -> 
         "sendVideo",
     ):
         assert forbidden not in recovery
+
+
+def test_milovi_archive_verification_and_cli_roundtrip(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import hashlib
+    import io
+    import json
+    import sys
+    import zipfile
+
+    import video_channel_manager.telegram_milovi_outcome_artifact as milovi_artifact
+    from video_channel_manager.telegram_github_outcome_artifact import ProviderOutcomeArtifactProof
+    from video_channel_manager.telegram_milovi_outcome_artifact import (
+        OUTCOME_FILENAME,
+        download_verified_provider_outcome,
+        verify_provider_outcome_archive,
+    )
+
+    outcome_raw = (
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+                "schema_version": 1,
+                "publication_id": PUBLICATION_ID,
+                "provider_payload_sha256": PAYLOAD_SHA,
+                "provider_effect": "not_dispatched",
+                "retryable": True,
+                "error": "network timeout before request",
+                "receipt": None,
+            },
+            ensure_ascii=False,
+        )
+        + "\n"
+    ).encode("utf-8")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(OUTCOME_FILENAME, outcome_raw)
+    archive = buf.getvalue()
+    digest = "sha256:" + hashlib.sha256(archive).hexdigest()
+
+    proof = ProviderOutcomeArtifactProof(
+        source_run_id=RUN_ID,
+        source_run_attempt=ATTEMPT,
+        workflow_path=WORKFLOW_PATH,
+        event="workflow_dispatch",
+        run_status="completed",
+        run_conclusion="failure",
+        head_sha=HEAD_SHA,
+        publication_id=PUBLICATION_ID,
+        artifact_id=991,
+        artifact_name=artifact_name(RUN_ID, ATTEMPT),
+        artifact_digest=digest,
+        artifact_size_in_bytes=len(archive),
+        persist_step_conclusion="success",
+        send_step_conclusion="success",
+        archive_step_conclusion="success",
+        final_state_step_conclusion="failure",
+        checked_at_utc=NOW,
+    )
+    assert verify_provider_outcome_archive(archive, proof) == outcome_raw
+
+    with pytest.raises(ValueError, match="exact owner/repository"):
+        download_verified_provider_outcome(
+            api_url="https://api.github.test",
+            repository="../bad",
+            token="secret",
+            proof=proof,
+            output=tmp_path / "out.json",
+        )
+    with pytest.raises(ValueError, match="read credentials"):
+        download_verified_provider_outcome(
+            api_url="https://api.github.test",
+            repository="owner/repo",
+            token="   ",
+            proof=proof,
+            output=tmp_path / "out.json",
+        )
+    with pytest.raises(ValueError, match="safe HTTPS URL"):
+        download_verified_provider_outcome(
+            api_url="file:///tmp",
+            repository="owner/repo",
+            token="secret",
+            proof=proof,
+            output=tmp_path / "out.json",
+        )
+
+    monkeypatch.setattr(milovi_artifact, "_safe_github_bytes", lambda url, *, token, max_bytes: archive)
+    proof_path = tmp_path / "proof.json"
+    proof_path.write_text(proof.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    out_path = tmp_path / "outcome.json"
+    dispatch_path = tmp_path / "dispatch.json"
+    dispatch_path.write_text(_dispatch().model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    monkeypatch.setenv("GITHUB_API_URL", "https://api.github.test")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setenv("GH_TOKEN", "secret")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["milovi-artifact", "fetch", "--proof", str(proof_path), "--outcome-output", str(out_path)],
+    )
+    assert milovi_artifact.main() == 0
+    assert out_path.read_bytes() == outcome_raw
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi-artifact",
+            "validate",
+            "--dispatch",
+            str(dispatch_path),
+            "--outcome",
+            str(out_path),
+            "--publication-id",
+            PUBLICATION_ID,
+        ],
+    )
+    assert milovi_artifact.main() == 0

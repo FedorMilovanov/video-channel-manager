@@ -100,7 +100,15 @@ def _github_headers(token: str) -> dict[str, str]:
     }
 
 
+def _require_https_url(url: str, *, purpose: str = "API") -> str:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise ValueError(f"GitHub provider-outcome {purpose} is not a safe HTTPS URL")
+    return url
+
+
 def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
+    _require_https_url(url)
     request = urllib.request.Request(url, headers=_github_headers(token))
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -120,6 +128,7 @@ def _bounded_read(response: Any, *, max_bytes: int) -> bytes:
 
 
 def _safe_github_bytes(url: str, *, token: str, max_bytes: int) -> bytes:
+    _require_https_url(url)
     request = urllib.request.Request(url, headers=_github_headers(token))
     opener = urllib.request.build_opener(_NoRedirect())
     try:
@@ -297,6 +306,17 @@ def prove_provider_outcome_artifact(
     )
 
 
+def _require_repository_slug(repository: str, *, message: str) -> str:
+    parts = repository.split("/")
+    if (
+        len(parts) != 2
+        or any(part in {".", ".."} for part in parts)
+        or re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None
+    ):
+        raise ValueError(message)
+    return repository
+
+
 def fetch_provider_outcome_artifact_proof(
     *,
     api_url: str,
@@ -307,8 +327,7 @@ def fetch_provider_outcome_artifact_proof(
     source_run_attempt: str,
     requested_publication_id: str,
 ) -> ProviderOutcomeArtifactProof:
-    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None:
-        raise ValueError("outcome recovery requires an exact owner/repository name")
+    _require_repository_slug(repository, message="outcome recovery requires an exact owner/repository name")
     if not token.strip():
         raise ValueError("outcome recovery requires GitHub Actions read credentials")
     attempt = _positive_integer(source_run_attempt, field_name="source_run_attempt")
@@ -381,8 +400,7 @@ def download_verified_provider_outcome(
     proof: ProviderOutcomeArtifactProof,
     output: Path,
 ) -> None:
-    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None:
-        raise ValueError("outcome recovery requires an exact owner/repository name")
+    _require_repository_slug(repository, message="outcome recovery requires an exact owner/repository name")
     if not token.strip():
         raise ValueError("outcome recovery requires GitHub Actions read credentials")
     if proof.artifact_size_in_bytes > MAX_OUTCOME_ARCHIVE_BYTES:

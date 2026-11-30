@@ -8,10 +8,8 @@ its fixed UTC+3 offset without downloading or installing ``tzdata``.
 
 from __future__ import annotations
 
-import runpy
 import zoneinfo
 from datetime import timedelta, timezone
-from pathlib import Path
 from typing import Any
 
 _WAVE6_RETIRED_EXECUTOR = True
@@ -31,9 +29,3 @@ def _portable_zoneinfo(key: str, *args: Any, **kwargs: Any) -> timezone | zonein
 
 
 # Retired compatibility module: never patch process-global zoneinfo on import.
-
-if __name__ == "__main__":
-    runpy.run_path(
-        str(Path(__file__).with_name("schedule_lord_god_wall_tail.py")),
-        run_name="__main__",
-    )

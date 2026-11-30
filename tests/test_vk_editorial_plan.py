@@ -144,3 +144,75 @@ def test_vk_catalog_plan_rejects_draft_unreviewed_or_malformed_review() -> None:
     naive = replace(record, reviewed_at="2026-07-25T20:22:00")
     with pytest.raises(ValueError, match="timezone-aware review"):
         apply_editorial_records_to_vk_catalog_plan(_catalog_plan(), [naive])
+
+
+def test_content_plan_validate_and_adapt_vk_catalog_cli_commands(tmp_path: Path) -> None:
+    from typer.testing import CliRunner
+
+    from video_channel_manager.cli.app import app
+    from video_channel_manager.editorial.content_plan import build_content_plan, make_content_operation
+    from video_channel_manager.platforms.youtube.renderers import YouTubeCommentRenderer
+
+    runner = CliRunner()
+    record = _record()
+    rendered = YouTubeCommentRenderer().render(record)
+    op = make_content_operation(record=record, rendered=rendered, target_id="RQIlUvFf1KQ", action="create")
+    signed_plan = build_content_plan(
+        source_snapshot="snapshot/comments-20260725.json",
+        source_snapshot_sha256="sha256:" + "a" * 64,
+        source_snapshot_generated_at="2026-07-25T20:30:00+00:00",
+        operations=[op],
+    )
+    signed_path = tmp_path / "signed-content-plan.json"
+    signed_path.write_text(json.dumps(signed_plan, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    ok = runner.invoke(app, ["content", "plan", "validate", str(signed_path)])
+    assert ok.exit_code == 0, ok.stdout
+
+    tampered_path = tmp_path / "tampered.json"
+    tampered = dict(signed_plan)
+    tampered["plan_sha256"] = "sha256:" + "0" * 64
+    tampered_path.write_text(json.dumps(tampered, ensure_ascii=False, indent=2), encoding="utf-8")
+    assert runner.invoke(app, ["content", "plan", "validate", str(tampered_path)]).exit_code == 2
+
+    not_json_path = tmp_path / "broken.json"
+    not_json_path.write_text("{broken", encoding="utf-8")
+    assert runner.invoke(app, ["content", "plan", "validate", str(not_json_path)]).exit_code == 2
+
+    vk_plan_path = tmp_path / "vk-catalog.json"
+    vk_plan_path.write_text(json.dumps(_catalog_plan(), ensure_ascii=False, indent=2), encoding="utf-8")
+    adapted_out = tmp_path / "adapted-vk.json"
+    record_file = Path(__file__).resolve().parents[1] / "content" / "editorial" / "examples" / "tyutchev-night-sea.json"
+    adapt_res = runner.invoke(
+        app,
+        [
+            "content",
+            "plan",
+            "adapt-vk-catalog",
+            str(vk_plan_path),
+            "--input",
+            str(record_file),
+            "--output",
+            str(adapted_out),
+            "--require-all",
+        ],
+    )
+    assert adapt_res.exit_code == 0, adapt_res.stdout
+    validate_vk_catalog_plan(json.loads(adapted_out.read_text(encoding="utf-8")))
+
+    assert (
+        runner.invoke(
+            app,
+            [
+                "content",
+                "plan",
+                "adapt-vk-catalog",
+                str(not_json_path),
+                "--input",
+                str(record_file),
+                "--output",
+                str(tmp_path / "unused.json"),
+            ],
+        ).exit_code
+        == 2
+    )
