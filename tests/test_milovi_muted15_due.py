@@ -146,7 +146,9 @@ def test_unknown_result_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 def test_workflow_serializes_shared_state_and_does_not_send_directly() -> None:
     src = Path(".github/workflows/milovi-telegram-muted15-due-20261108.yml").read_text(encoding="utf-8")
-    assert "7,27,47 16,17 8-22 11 *" in src
+    assert "schedule:" not in src
+    assert "cron:" not in src
+    assert "workflow_dispatch:" in src
     assert "audit-expired" in src
     assert "always() && github.event_name == 'schedule'" in src
     assert "Milovi Telegram feed quality" not in src

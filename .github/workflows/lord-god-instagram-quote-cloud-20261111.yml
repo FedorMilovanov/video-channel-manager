@@ -7,8 +7,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: lord-god-instagram-cloud-quotes-20261111
+  group: lord-god-instagram-publisher
   cancel-in-progress: false
+  queue: max
 
 jobs:
   quote-photo:

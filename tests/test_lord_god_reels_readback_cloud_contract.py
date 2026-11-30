@@ -148,14 +148,22 @@ def test_scheduled_missing_reel_fails_visible(proof, monkeypatch, capsys):
     assert "REEL_MISSING_ON_META 2026-11-12 SyioCn3HBTI" in capsys.readouterr().out
 
 
-def test_cloud_workflow_has_only_readonly_crons():
+def test_cloud_workflow_retires_elapsed_november_crons_and_remains_readonly():
     text = (ROOT / ".github/workflows/lord-god-reels-cloud-readback-20261112.yml").read_text(encoding="utf-8")
-    assert text.count("    - cron:") == 2
-    assert "cron: '40 16 12-21 11 *'" in text
-    assert "cron: '10 17 12-21 11 *'" in text
+    assert "schedule:" not in text
+    assert "cron:" not in text
+    assert "workflow_dispatch:" in text
     assert "LORD_GOD_REELS_PROOF_MODE:" in text
     assert "cancel-in-progress: false" in text
     assert "/media_publish" not in text
+
+    quote_readback = (ROOT / ".github/workflows/lord-god-instagram-quote-readback-20261112.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "schedule:" not in quote_readback
+    assert "cron:" not in quote_readback
+    assert "workflow_dispatch:" in quote_readback
+    assert "/media_publish" not in quote_readback
 
 
 def test_reels_meta_feed_paging_reads_next_page_with_encoded_cursor(proof, monkeypatch):

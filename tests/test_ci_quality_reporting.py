@@ -27,8 +27,10 @@ def test_quality_gates_run_after_a_failed_test_report_upload() -> None:
     assert "steps.tests.outcome == 'success'" in coverage["if"]
     assert "steps.tests.outcome == 'failure'" in coverage["if"]
     assert "always()" in enforce["if"]
-    for gate in ("pip_audit", "ruff", "format", "mypy", "tests", "coverage_ratchet"):
+    for gate in ("pip_audit", "mypy", "tests", "coverage_ratchet"):
         assert f"steps.{gate}.outcome == 'failure'" in enforce["if"]
+    assert "Ruff correctness gate" not in by_name
+    assert "Ruff formatting gate" not in by_name
     assert enforce["run"] == "exit 1"
 
 

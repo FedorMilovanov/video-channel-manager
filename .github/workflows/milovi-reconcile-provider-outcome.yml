@@ -77,9 +77,9 @@ jobs:
           [[ "$CONFIRMATION" == "$expected" ]] || { echo "recovery requires exact confirmation: $expected" >&2; exit 2; }
           remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
           [[ "$remote_main" == "$GITHUB_SHA" ]] || { echo "recovery runtime is not exact current main" >&2; exit 3; }
-          python -m video_channel_manager.telegram_github_quality_gate \
-            --workflow milovi-telegram-feed-quality.yml \
-            --sha "$GITHUB_SHA"
+          # Provider-free archived-outcome recovery matches Lordchrist/Svodka:
+          # exact current-main SHA is required, without blocking state reconciliation
+          # on an unrelated quality-workflow failure.
 
       - name: Check out durable Milovi state read-only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

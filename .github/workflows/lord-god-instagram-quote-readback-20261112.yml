@@ -1,9 +1,7 @@
 name: Lord God Instagram ? independent GET-only quote photo receipts (Nov 12?15)
 
+# The approved Nov 12-15 2026 quote-readback window has elapsed; manual read-only preflight only.
 on:
-  schedule:
-    - cron: '35 10 12-15 11 *' # 13:35 Moscow, after 12:45/13:10 approved attempts
-    - cron: '5 11 12-15 11 *' # 14:05 Moscow, second independent readback
   workflow_dispatch:
 
 permissions:

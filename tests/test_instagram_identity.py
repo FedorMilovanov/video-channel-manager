@@ -5,12 +5,9 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from video_channel_manager.editorial.instagram_identity import (
-    InstagramIdentityBindingError,
-    build_instagram_project_binding,
-)
 from video_channel_manager.exchange.instagram_identity import (
     InstagramAccountObservation,
+    InstagramProjectBinding,
     InstagramProjectBindingRegistry,
 )
 
@@ -118,46 +115,18 @@ def test_facebook_login_identity_proof_requires_linked_page_and_page_discovery_s
         )
 
 
-def test_human_binding_uses_numeric_provider_id_not_username_as_identity() -> None:
-    observation = _instagram_login_observation(username="TheLegendaryPoOet")
-    binding = build_instagram_project_binding(
-        observation,
-        project_key="legendary-poet",
-        observation_sha256=ACCOUNT_DIGEST,
-        approved_at=NOW,
-        approved_by="Fedor Milovanov",
-    )
-
-    assert binding.project_key == "legendary-poet"
-    assert binding.instagram_professional_account_id == observation.instagram_professional_account_id
-    assert binding.username_observed == "TheLegendaryPoOet"
-    assert binding.provider_writes_authorized is False
-
-
-def test_binding_rejects_unknown_project_and_registry_rejects_cross_project_provider_reuse() -> None:
-    observation = _instagram_login_observation()
-    with pytest.raises(InstagramIdentityBindingError, match="unknown canonical project_key"):
-        build_instagram_project_binding(
-            observation,
-            project_key="legendary-poet-typo",
+def test_registry_rejects_cross_project_provider_reuse() -> None:
+    def binding(project_key: str) -> InstagramProjectBinding:
+        return InstagramProjectBinding(
+            project_key=project_key,
+            instagram_professional_account_id="123456789012345",
             observation_sha256=ACCOUNT_DIGEST,
+            username_observed="TheLegendaryPoOet",
             approved_at=NOW,
             approved_by="reviewer",
         )
 
-    first = build_instagram_project_binding(
-        observation,
-        project_key="legendary-poet",
-        observation_sha256=ACCOUNT_DIGEST,
-        approved_at=NOW,
-        approved_by="reviewer",
-    )
-    second = build_instagram_project_binding(
-        observation,
-        project_key="lord-god-strength",
-        observation_sha256=ACCOUNT_DIGEST,
-        approved_at=NOW,
-        approved_by="reviewer",
-    )
+    first = binding("legendary-poet")
+    assert first.provider_writes_authorized is False
     with pytest.raises(ValidationError, match="cannot bind to multiple projects"):
-        InstagramProjectBindingRegistry(bindings=(first, second))
+        InstagramProjectBindingRegistry(bindings=(first, binding("lord-god-strength")))
