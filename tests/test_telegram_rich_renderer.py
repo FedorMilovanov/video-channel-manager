@@ -243,10 +243,10 @@ def test_list_items_carry_type_in_input_and_label_in_expected() -> None:
 def test_pullquote_uses_text_and_credit() -> None:
     _, document = ALL_RENDER_SCENARIOS[3]  # quote
     telegram_document, _ = render_rich_document(document, _target())
-    pullquote = [b for b in telegram_document.input_rich_message["blocks"] if b["type"] == "pullquote"][0]
+    pullquote = next(b for b in telegram_document.input_rich_message["blocks"] if b["type"] == "pullquote")
     assert pullquote["text"] == "Не потому, что я достоин, а потому, что Он верен."
     assert pullquote["credit"] == "Автор размышления"
-    blockquote = [b for b in telegram_document.input_rich_message["blocks"] if b["type"] == "blockquote"][0]
+    blockquote = next(b for b in telegram_document.input_rich_message["blocks"] if b["type"] == "blockquote")
     assert blockquote["credit"] == "Еф. 2:8"
     assert isinstance(blockquote["blocks"], list)
 

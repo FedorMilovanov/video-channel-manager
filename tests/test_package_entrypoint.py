@@ -48,6 +48,7 @@ def test_the_module_entrypoint_prints_help_without_touching_providers() -> None:
         capture_output=True,
         text=True,
         timeout=180,
+        check=False,
     )
 
     assert completed.returncode == 0, completed.stderr

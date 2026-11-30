@@ -152,7 +152,7 @@ def build_vk_editorial_title_wave(
         )
 
     operations.sort(key=lambda item: item["operation_id"])
-    review_only.sort(key=lambda item: canonical_sha256(item))
+    review_only.sort(key=canonical_sha256)
 
     plan: dict[str, Any] = {
         "schema_name": base_plan["schema_name"],

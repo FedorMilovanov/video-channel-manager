@@ -39,7 +39,7 @@
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",
       "provider_write_capable": true,
-      "sha256": "0d9870068a471656a69872d8f7936d5a8444712d75d180e0dc0d5ddd6c536a93",
+      "sha256": "5c9fe6a3ed5fefe80d4cd35194a97d1a5118e6488075641866a4c6ea740b0244",
       "status": "retired"
     },
     {
@@ -49,7 +49,7 @@
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",
       "provider_write_capable": true,
-      "sha256": "edda1e051ab88649962829645999a10bc156aa5f7a66dbebaf814b4e36fe473b",
+      "sha256": "4e17f8b217e731d17983b0aa001dd5a14604558931655efd895673c47d8276ed",
       "status": "retired"
     },
     {

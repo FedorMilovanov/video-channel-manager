@@ -38,8 +38,8 @@ def scan_local_media(
     """Read-only recursive media inventory. Files are never moved or modified."""
 
     records: list[LocalMediaRecord] = []
-    for root in roots:
-        root = root.expanduser().resolve()
+    for raw_root in roots:
+        root = raw_root.expanduser().resolve()
         if not root.exists():
             raise FileNotFoundError(root)
         candidates = [root] if root.is_file() else root.rglob("*")
