@@ -159,6 +159,17 @@ def prove_provider_outcome_artifact(
     )
 
 
+def _require_repository_slug(repository: str) -> str:
+    parts = repository.split("/")
+    if (
+        len(parts) != 2
+        or any(part in {".", ".."} for part in parts)
+        or re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None
+    ):
+        raise ValueError("outcome recovery requires an exact owner/repository name")
+    return repository
+
+
 def fetch_provider_outcome_artifact_proof(
     *,
     api_url: str,
@@ -169,8 +180,7 @@ def fetch_provider_outcome_artifact_proof(
     source_run_attempt: str,
     requested_publication_id: str,
 ) -> ProviderOutcomeArtifactProof:
-    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None:
-        raise ValueError("outcome recovery requires an exact owner/repository name")
+    _require_repository_slug(repository)
     if not token.strip():
         raise ValueError("outcome recovery requires GitHub Actions read credentials")
     attempt = _positive_integer(source_run_attempt, field_name="source_run_attempt")
@@ -229,6 +239,11 @@ def verify_provider_outcome_archive(archive_bytes: bytes, proof: ProviderOutcome
 def download_verified_provider_outcome(
     *, api_url: str, repository: str, token: str, proof: ProviderOutcomeArtifactProof, output: Path
 ) -> None:
+    _require_repository_slug(repository)
+    if not token.strip():
+        raise ValueError("outcome recovery requires GitHub Actions read credentials")
+    if proof.artifact_size_in_bytes > MAX_OUTCOME_ARCHIVE_BYTES:
+        raise ValueError("proved provider-outcome artifact is unexpectedly large")
     archive_url = f"{api_url.rstrip('/')}/repos/{repository}/actions/artifacts/{proof.artifact_id}/zip"
     archive_bytes = _safe_github_bytes(archive_url, token=token, max_bytes=MAX_OUTCOME_ARCHIVE_BYTES)
     output.parent.mkdir(parents=True, exist_ok=True)
