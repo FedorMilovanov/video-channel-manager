@@ -33,7 +33,13 @@ def get_token():
 
 
 def get(url, token):
-    if urllib.parse.urlsplit(url).hostname != "graph.facebook.com":
+    parsed = urllib.parse.urlsplit(url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != "graph.facebook.com"
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
         raise RuntimeError("Unexpected Meta host")
     with urllib.request.urlopen(
         urllib.request.Request(
