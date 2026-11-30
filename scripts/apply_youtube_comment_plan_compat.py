@@ -18,6 +18,7 @@ def _configure_utf8_stream(stream: TextIO) -> None:
 
 
 def _run() -> NoReturn:
+    raise RuntimeError("VK_WAVE6_RETIRED_IMPORT_BLOCKED: use the reviewed wave operator.")
     """Preserve the operational entrypoint used by existing Windows runbooks.
 
     The moderation-state reads, context-aware exact reads, and bounded eventual

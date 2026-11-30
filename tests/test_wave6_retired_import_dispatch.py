@@ -15,12 +15,20 @@ RETIRED_ENTRYPOINTS = {
     "apply_vk_catalog_plan.py": ("main",),
     "apply_vk_editorial_cleanup_plan.py": ("main",),
     "apply_vk_wall_post_plan.py": ("main",),
+    "apply_youtube_comment_plan_compat.py": ("_run",),
     "apply_youtube_copy_plan_v3.py": ("main",),
+    "complete_vk_longform_tail.py": ("main",),
+    "peasants1525_rich_layout_repair.py": ("main",),
+    "recover_youtube_copy_apply.py": ("main",),
+    "refresh_youtube_comments.py": ("main",),
     "repair_vk_descriptions_from_sync_journal.py": ("main",),
+    "resume_youtube_to_vk_exact_ids.py": ("main",),
     "run_vk_p1_final_megawave.py": ("run", "main"),
+    "run_vk_p1_final_megawave_resume.py": ("main",),
     "run_vk_wall_wave.py": ("run", "main"),
     "sync_youtube_thumbnails_to_vk.py": ("main",),
-    "complete_vk_longform_tail.py": ("main",),
+    "sync_youtube_to_vk_textsafe.py": ("main",),
+    "vk_shorts_reset.py": ("main",),
 }
 
 
@@ -69,7 +77,7 @@ def test_retired_wave6_imported_dispatchers_refuse_before_provider_code(
 def test_retired_import_guards_preserve_exact_wave6_inventory_and_other_modules() -> None:
     registry = json.loads((ROOT / "scripts" / "wave-executors.json").read_text(encoding="utf-8"))
     rows = {item["path"]: item for item in registry["executors"]}
-    assert len(RETIRED_ENTRYPOINTS) == 10
+    assert len(RETIRED_ENTRYPOINTS) == 18
 
     for filename in RETIRED_ENTRYPOINTS:
         relative = f"scripts/{filename}"

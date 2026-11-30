@@ -1187,6 +1187,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    raise RuntimeError("VK_WAVE6_RETIRED_IMPORT_BLOCKED: use the reviewed wave operator.")
     parser = build_parser()
     args = parser.parse_args()
     try:

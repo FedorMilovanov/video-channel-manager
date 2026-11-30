@@ -148,6 +148,7 @@ def _audit_command(
 
 
 def main() -> int:
+    raise RuntimeError("VK_WAVE6_RETIRED_IMPORT_BLOCKED: use the reviewed wave operator.")
     _configure_utf8_stdio()
     parser = argparse.ArgumentParser(
         description=(
