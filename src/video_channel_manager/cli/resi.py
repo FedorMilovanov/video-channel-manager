@@ -114,15 +114,13 @@ def _render_handoff(spec: ResiHandoffSpec, *, require_single_audio: bool) -> str
     marker = '    Write-Host "Available DASH formats:"'
     if marker not in script:
         raise RuntimeError("Resi handoff renderer changed; single-audio gate insertion point is missing")
-    gate = "\n".join(
-        [
-            '    Write-Host "Verifying source has exactly one audio stream..."',
-            "    $SourceAudioProbeJson = (& ffprobe -v error -rw_timeout 30000000 -select_streams a -show_entries stream=index -of json $SourceUrl | Out-String)",
-            '    if ($LASTEXITCODE -ne 0) { throw "ffprobe source audio preflight failed" }',
-            "    $SourceAudioProbe = $SourceAudioProbeJson | ConvertFrom-Json",
-            "    $SourceAudioStreams = @($SourceAudioProbe.streams)",
-            '    if ($SourceAudioStreams.Count -ne 1) { throw "Language-confirmed FULL download requires exactly one source audio stream; explicit audio selection is required before download." }',
-        ]
+    gate = (
+        '    Write-Host "Verifying source has exactly one audio stream..."\n'
+        "    $SourceAudioProbeJson = (& ffprobe -v error -rw_timeout 30000000 -select_streams a -show_entries stream=index -of json $SourceUrl | Out-String)\n"
+        '    if ($LASTEXITCODE -ne 0) { throw "ffprobe source audio preflight failed" }\n'
+        "    $SourceAudioProbe = $SourceAudioProbeJson | ConvertFrom-Json\n"
+        "    $SourceAudioStreams = @($SourceAudioProbe.streams)\n"
+        '    if ($SourceAudioStreams.Count -ne 1) { throw "Language-confirmed FULL download requires exactly one source audio stream; explicit audio selection is required before download." }'
     )
     return script.replace(marker, gate + "\n" + marker, 1)
 

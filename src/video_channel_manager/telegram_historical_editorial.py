@@ -50,9 +50,12 @@ def build_historical_rich_document(
     for block in article.blocks:
         if getattr(block, "block_id", None) in _INTERNAL_READER_BLOCK_IDS:
             continue
-        if isinstance(block, RichBlockDetails) and block.block_id == "d-sources":
-            block = block.model_copy(update={"summary": "Источники"})
-        reader_blocks.append(block)
+        reader_block = (
+            block.model_copy(update={"summary": "Источники"})
+            if isinstance(block, RichBlockDetails) and block.block_id == "d-sources"
+            else block
+        )
+        reader_blocks.append(reader_block)
 
     return article.model_copy(
         update={

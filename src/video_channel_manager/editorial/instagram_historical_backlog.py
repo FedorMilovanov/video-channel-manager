@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Set
+from collections.abc import Mapping, Set as AbstractSet
 
 from video_channel_manager.editorial._project_profiles import PROJECT_CHANNEL_IDS
 from video_channel_manager.exchange.instagram_historical_backlog import (
@@ -35,7 +35,7 @@ def build_instagram_historical_backlog(
     registry: InstagramReelFactoryRegistry,
     *,
     historical_mapping: Mapping[str, str],
-    reviewed_video_ids: Set[str],
+    reviewed_video_ids: AbstractSet[str],
     youtube_channel_id: str,
     source_mapping_sha256: str,
     source_reviewed_corpus_sha256: str,

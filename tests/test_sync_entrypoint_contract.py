@@ -44,7 +44,7 @@ def test_base_run_rejects_wrong_source_channel_before_token_access(monkeypatch: 
             )
         )
     )
-    monkeypatch.setattr(sync, "get_settings", lambda: object())
+    monkeypatch.setattr(sync, "get_settings", object)
     monkeypatch.setattr(sync, "load_audit", lambda path: source)
 
     class ForbiddenTokenStore:
