@@ -266,6 +266,20 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     if closed_reason is not None:
         print(json.dumps({"prepared": False, "reason": closed_reason}))
         return 3
+    if mode == "scheduled":
+        local_now = now.astimezone(MOSCOW)
+        window_start = datetime.combine(local_now.date(), time(10), tzinfo=MOSCOW)
+        if local_now < window_start:
+            print(
+                json.dumps(
+                    {
+                        "prepared": False,
+                        "reason": "scheduled_slot_not_open_yet",
+                        "detail": f"scheduled morning slot opens at 10:00 Europe/Moscow (now {local_now.strftime('%H:%M')} MSK)",
+                    }
+                )
+            )
+            return 3
     # Expected editorial HOLD is a safe no-op, not a failed provider attempt.
     # No target lookup, intent or protected-state write occurs on this path.
     try:

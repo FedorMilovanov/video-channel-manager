@@ -1096,6 +1096,9 @@ jobs:
             echo "prepared=false" >> "$GITHUB_OUTPUT"
             reason="$(PREPARE_JSON="$prepare_json" python -c 'import json, os; raw = os.environ.get("PREPARE_JSON", "").strip(); print((json.loads(raw).get("reason") or "inert") if raw.startswith("{") else "inert")')"
             echo "::notice title=lordchrist-historical::inert (${reason})"
+            if [[ "$reason" == *"canary"* || "$reason" == *"hold"* || "$reason" == *"replenishment"* || "$reason" == *"blocked"* ]]; then
+              echo "::warning title=lordchrist-historical-hold::inert (${reason})"
+            fi
             echo "Historical event is safely inert for this exact slot."
             exit 0
           fi
