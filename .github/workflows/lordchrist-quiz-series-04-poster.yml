@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate, initialize state, or publish the next due Series 04 quiz
+        description: Validate, initialize state, publish due quiz, or reconcile archived outcome
         required: true
         default: validate
         type: choice
@@ -23,8 +23,22 @@ on:
           - validate
           - initialize-state
           - publish
+          - reconcile-outcome
       confirm:
-        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04 or PUBLISH:@lordchrist:lordchrist-quiz-series-04
+        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>
+        required: false
+        type: string
+      source_run_id:
+        description: Exact failed/cancelled Series 04 quiz workflow run id (reconcile-outcome only)
+        required: false
+        type: string
+      source_run_attempt:
+        description: Exact source workflow run attempt (reconcile-outcome only)
+        required: false
+        default: "1"
+        type: string
+      publication_id:
+        description: Exact unresolved Series 04 publication_id (reconcile-outcome only)
         required: false
         type: string
 
@@ -51,6 +65,8 @@ jobs:
       TARGET_PROOF_PATH: .runtime/lordchrist-quiz-series-target-proof.json
       ENVELOPE_PATH: .runtime/lordchrist-quiz-series-dispatch.json
       OUTCOME_PATH: .runtime/lordchrist-quiz-series-outcome.json
+      RECOVERED_OUTCOME_PATH: .runtime/lordchrist-quiz-series-recovered-outcome.json
+      RECOVERY_PROOF_PATH: .runtime/lordchrist-quiz-series-recovery-proof.json
       FRESHNESS_PATH: .runtime/lordchrist-quiz-series-freshness.json
       MAX_PUBLICATION_LAG_MINUTES: "360"
 
@@ -90,6 +106,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_OPERATION: ${{ inputs.operation || 'publish' }}
           CONFIRM: ${{ inputs.confirm || '' }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || '' }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt || '1' }}
+          PUBLICATION_ID: ${{ inputs.publication_id || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -124,6 +143,32 @@ jobs:
                 --series-id "$SERIES_ID" \
                 --require-execution-authorized
               ;;
+            reconcile-outcome)
+              [[ "$EVENT_NAME" == "workflow_dispatch" ]] || {
+                echo "reconcile-outcome requires workflow_dispatch" >&2
+                exit 2
+              }
+              [[ "$SOURCE_RUN_ID" =~ ^[1-9][0-9]*$ ]] || {
+                echo "source_run_id must be a positive integer" >&2
+                exit 2
+              }
+              [[ "$SOURCE_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || {
+                echo "source_run_attempt must be a positive integer" >&2
+                exit 2
+              }
+              [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
+                echo "publication_id must be an exact Series 04 quiz id" >&2
+                exit 2
+              }
+              expected_confirm="RECOVER-LORDCHRIST-QUIZ:$SOURCE_RUN_ID:$SOURCE_RUN_ATTEMPT:$PUBLICATION_ID"
+              [[ "$CONFIRM" == "$expected_confirm" ]] || {
+                echo "reconcile-outcome requires exact confirmation: $expected_confirm" >&2
+                exit 2
+              }
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$SERIES_ID" \
+                --require-release-authorized
+              ;;
             *)
               echo "unsupported control-plane operation" >&2
               exit 3
@@ -140,7 +185,7 @@ jobs:
         run: echo "Exact lordchrist quiz series bundle is valid. This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main CI proof before state/provider path
-        if: steps.gate.outputs.operation != 'validate'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -150,6 +195,50 @@ jobs:
             --workflow ci.yml \
             --sha "$GITHUB_SHA"
 
+      - name: Check out durable quiz state read-only for outcome proof
+        if: steps.gate.outputs.operation == 'reconcile-outcome'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prove and download exact archived quiz provider outcome
+        if: steps.gate.outputs.operation == 'reconcile-outcome'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt || '1' }}
+          PUBLICATION_ID: ${{ inputs.publication_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence_dir="$STATE_DIR/content/telegram/lordchrist/quiz-series-dispatches/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT"
+          dispatch="$evidence_dir/dispatch.json"
+          [[ -f "$dispatch" && -f "$evidence_dir/target-proof.json" ]] || {
+            echo "exact Series 04 quiz dispatch/target-proof evidence is missing" >&2
+            exit 3
+          }
+          python -m video_channel_manager.telegram_multichannel_cli verify-intent \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}" \
+            --envelope "$dispatch"
+          python -m video_channel_manager.telegram_lordchrist_quiz_outcome_artifact prove \
+            --dispatch "$dispatch" \
+            --source-run-id "$SOURCE_RUN_ID" \
+            --source-run-attempt "$SOURCE_RUN_ATTEMPT" \
+            --publication-id "$PUBLICATION_ID" \
+            --proof-output "$RECOVERY_PROOF_PATH"
+          python -m video_channel_manager.telegram_lordchrist_quiz_outcome_artifact fetch \
+            --proof "$RECOVERY_PROOF_PATH" \
+            --outcome-output "$RECOVERED_OUTCOME_PATH"
+          python -m video_channel_manager.telegram_lordchrist_quiz_outcome_artifact validate \
+            --dispatch "$dispatch" \
+            --outcome "$RECOVERED_OUTCOME_PATH" \
+            --publication-id "$PUBLICATION_ID"
+          echo "QUIZ_STATE_BASE_SHA=$(git -C "$STATE_DIR" rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - name: Check out isolated durable lordchrist state
         if: steps.gate.outputs.operation != 'validate'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -158,6 +247,73 @@ jobs:
           path: .state/lordchrist
           fetch-depth: 0
           persist-credentials: true
+
+      - name: Reconcile archived quiz outcome without provider access
+        if: steps.gate.outputs.operation == 'reconcile-outcome'
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt || '1' }}
+          PUBLICATION_ID: ${{ inputs.publication_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_state_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$current_state_sha" == "$QUIZ_STATE_BASE_SHA" ]] || {
+            echo "durable Lordchrist state changed while quiz recovery proof was built" >&2
+            exit 4
+          }
+          dispatch_rel="content/telegram/lordchrist/quiz-series-dispatches/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT"
+          dispatch="$STATE_DIR/$dispatch_rel/dispatch.json"
+          python -m video_channel_manager.telegram_multichannel_cli verify-intent \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}" \
+            --envelope "$dispatch"
+          python -m video_channel_manager.telegram_multichannel_cli apply-outcome \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}" \
+            --envelope "$dispatch" \
+            --outcome "$RECOVERED_OUTCOME_PATH"
+
+          recovery_rel_dir="content/telegram/lordchrist/quiz-series-recoveries/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT"
+          mkdir -p "$STATE_DIR/$recovery_rel_dir"
+          cp -- "$RECOVERY_PROOF_PATH" "$STATE_DIR/$recovery_rel_dir/outcome-recovery-proof.json"
+          cp -- "$RECOVERED_OUTCOME_PATH" "$STATE_DIR/$recovery_rel_dir/provider-outcome.json"
+          cp -- "$RECOVERED_OUTCOME_PATH" "$STATE_DIR/$dispatch_rel/outcome.json"
+
+          current_main_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+          [[ "$current_main_sha" == "$GITHUB_SHA" ]] || {
+            echo "quiz recovery runtime SHA is no longer current main; refusing durable state mutation" >&2
+            exit 4
+          }
+
+          git -C "$STATE_DIR" config user.name "lordchrist-quiz[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- \
+            "${{ steps.gate.outputs.ledger_relative_path }}" \
+            "$dispatch_rel/outcome.json" \
+            "$recovery_rel_dir"
+          git -C "$STATE_DIR" diff --cached --quiet && {
+            echo "quiz outcome reconciliation produced no durable state/evidence delta" >&2
+            exit 4
+          }
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$parent_sha" == "$QUIZ_STATE_BASE_SHA" ]] || {
+            echo "durable state base changed before quiz recovery commit" >&2
+            exit 4
+          }
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote durable state moved before quiz recovery push" >&2
+            exit 4
+          }
+          git -C "$STATE_DIR" commit -m "Recover lordchrist quiz series outcome for run $SOURCE_RUN_ID/$SOURCE_RUN_ATTEMPT [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_sha" == "$local_sha" ]] || {
+            echo "remote recovered quiz state commit verification failed" >&2
+            exit 4
+          }
 
       - name: Initialize exact quiz series state
         if: steps.gate.outputs.operation == 'initialize-state'

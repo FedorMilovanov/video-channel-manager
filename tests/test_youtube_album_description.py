@@ -105,3 +105,66 @@ def test_cli_writes_immutable_text_and_evidence(tmp_path: Path) -> None:
 
     with pytest.raises(AlbumDescriptionError, match="overwrite immutable"):
         cli.render(args)
+
+
+def test_cli_error_guards_and_run_entrypoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    body = tmp_path / "body.txt"
+    body.write_text("Intro\n\n[[CHAPTERS_FROM_EXACT_VERIFIED_TIMING]]\n\nFooter\n", encoding="utf-8")
+    package_path = tmp_path / "package.json"
+    package_path.write_text(json.dumps(_package()), encoding="utf-8")
+
+    # 1. Identical output and evidence paths fail closed.
+    same = tmp_path / "same.txt"
+    with pytest.raises(AlbumDescriptionError, match="paths must differ"):
+        cli.render(
+            argparse.Namespace(
+                project="legendary-poet",
+                body=body,
+                package=package_path,
+                output=same,
+                evidence=same,
+            )
+        )
+
+    # 2. Pre-existing evidence rolls back newly written output file.
+    out_rollback = tmp_path / "desc.txt"
+    ev_existing = tmp_path / "desc.evidence.json"
+    ev_existing.write_text("{}", encoding="utf-8")
+    with pytest.raises(AlbumDescriptionError, match="overwrite immutable render evidence"):
+        cli.render(
+            argparse.Namespace(
+                project="legendary-poet",
+                body=body,
+                package=package_path,
+                output=out_rollback,
+                evidence=ev_existing,
+            )
+        )
+    assert not out_rollback.exists()
+
+    # 3. Non-object JSON or missing package fails closed via run() with SystemExit(2).
+    arr_pkg = tmp_path / "array.json"
+    arr_pkg.write_text("[]", encoding="utf-8")
+    for pkg_arg in (arr_pkg, tmp_path / "missing.json"):
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "youtube-album-description",
+                "--project",
+                "legendary-poet",
+                "--body",
+                str(body),
+                "--package",
+                str(pkg_arg),
+                "--output",
+                str(tmp_path / "o.txt"),
+                "--evidence",
+                str(tmp_path / "e.json"),
+            ],
+        )
+        with pytest.raises(SystemExit) as exc_info:
+            cli.run()
+        assert exc_info.value.code == 2
+        assert "ERROR:" in capsys.readouterr().out

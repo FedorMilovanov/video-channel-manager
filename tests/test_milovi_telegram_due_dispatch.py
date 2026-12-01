@@ -100,3 +100,51 @@ def test_state_hash_change_refuses_dispatch() -> None:
 def test_consumed_nov7_one_shot_workflow_is_retired_not_replayable() -> None:
     """An expired owner window must not leave an executable annual cron behind."""
     assert not WORKFLOW.exists()
+
+
+def test_due_dispatch_input_guards_state_object_and_cli_main(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ledger, index = _state()
+    with pytest.raises(ValueError, match="accepts only schedule or manual"):
+        due.dispatch_decision(ledger, index, event="push", now=due.SLOT_UTC)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        due.dispatch_decision(ledger, index, event="workflow_dispatch", now=due.SLOT_UTC.replace(tzinfo=None))
+
+    bad_ledger = {**ledger, "release_id": "other"}
+    with pytest.raises(ValueError, match="not for exact authorized release"):
+        due.dispatch_decision(bad_ledger, index, event="workflow_dispatch", now=due.SLOT_UTC)
+
+    bad_index = {**index, "channel_username": "@WrongChannel"}
+    with pytest.raises(ValueError, match="wrong Telegram channel"):
+        due.dispatch_decision(ledger, bad_index, event="workflow_dispatch", now=due.SLOT_UTC)
+
+    missing_index = {**index, "entries": {}}
+    with pytest.raises(ValueError, match="missing from durable state"):
+        due.dispatch_decision(ledger, missing_index, event="workflow_dispatch", now=due.SLOT_UTC)
+
+    # _state_object rejects non-dict JSON and parses dict JSON.
+    monkeypatch.setattr(
+        due.subprocess,
+        "run",
+        lambda *a, **kw: type("Completed", (), {"stdout": "[]"})(),
+    )
+    with pytest.raises(ValueError, match="not an object"):
+        due._state_object(due.LEDGER_PATH)
+
+    def fake_git_show(cmd: list[str], **kw: object) -> object:
+        spec = cmd[-1]
+        payload = ledger if spec.endswith(due.LEDGER_PATH) else index
+        return type("Completed", (), {"stdout": __import__("json").dumps(payload)})()
+
+    monkeypatch.setattr(due.subprocess, "run", fake_git_show)
+    out_file = tmp_path / "github-output.txt"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["milovi_telegram_due_dispatch", "--event", "workflow_dispatch", "--output", str(out_file)],
+    )
+    assert due.main() == 0
+    assert out_file.read_text(encoding="utf-8") == "dispatch=false\n"
+    printed = __import__("json").loads(capsys.readouterr().out)
+    assert printed["should_dispatch"] is False
+    assert printed["provider_write_performed"] is False
