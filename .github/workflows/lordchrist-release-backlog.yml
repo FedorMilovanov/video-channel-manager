@@ -41,9 +41,9 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --depth=1 origin \
-            state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram \
-            state/milovi-cake-telegram:refs/remotes/origin/state/milovi-cake-telegram \
-            state/svodka-telegram:refs/remotes/origin/state/svodka-telegram
+            +refs/heads/state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram \
+            +refs/heads/state/milovi-cake-telegram:refs/remotes/origin/state/milovi-cake-telegram \
+            +refs/heads/state/svodka-telegram:refs/remotes/origin/state/svodka-telegram
       - name: Report what is waiting and which dates keep releases apart
         shell: bash
         run: |

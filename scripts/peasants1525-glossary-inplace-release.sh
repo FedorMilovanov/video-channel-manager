@@ -52,7 +52,7 @@ persist() {
 }
 
 verify_main
-git fetch origin "$state_branch:refs/remotes/origin/$state_branch"
+git fetch origin "+refs/heads/$state_branch:refs/remotes/origin/$state_branch"
 git worktree add "$state_dir" "origin/$state_branch"
 test -f "$ledger_path"
 git -C "$state_dir" config user.name "lordchrist-inplace-revision[bot]"

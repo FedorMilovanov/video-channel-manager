@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 from video_channel_manager.domain.enums import ChannelKind, PlatformName
 from video_channel_manager.domain.models import ChannelRecord, RemoteRef, VideoRecord
 from video_channel_manager.exchange.audit_package import AuditPackage
+from video_channel_manager import lordchrist_shorts_artifacts as lsa
 from video_channel_manager.lordchrist_shorts import (
     YOUTUBE_CHANNEL_ID,
     HistoricalDurationBaseline,
@@ -262,3 +264,97 @@ def test_build_wave_refuses_existing_destination_without_touching_it(tmp_path: P
 
     assert sentinel.read_text(encoding="utf-8") == "existing evidence\n"
     assert {item.name for item in output_dir.iterdir()} == {"keep.txt"}
+
+
+def test_shorts_artifacts_cli_subcommands_and_error_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fresh_audit = _audit(generated_at=datetime.now(UTC) - timedelta(hours=1))
+    audit_path, baseline_path = _write_inputs(tmp_path, fresh_audit)
+
+    # Missing file error path in _load_frozen_model and incomplete file set in _publish_wave_directory.
+    with pytest.raises(ValueError, match="cannot read"):
+        lsa._load_frozen_model(tmp_path / "missing.json", AuditPackage, label="AuditPackage")
+    with pytest.raises(ValueError, match="complete fixed artifact set"):
+        lsa._publish_wave_directory(tmp_path / "incomplete", {"manifest.json": b"{}"})
+
+    # 1. CLI build-wave
+    wave_dir = tmp_path / "cli-wave"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lordchrist_shorts_artifacts",
+            "build-wave",
+            "--audit",
+            str(audit_path),
+            "--baseline",
+            str(baseline_path),
+            "--output-dir",
+            str(wave_dir),
+        ],
+    )
+    assert lsa.main() == 0
+    wave_out = json.loads(capsys.readouterr().out)
+    assert wave_out["inventory_item_count"] == 2
+    assert wave_out["provider_write_performed"] is False
+
+    # 2. CLI reconcile-baseline
+    recon_out_path = tmp_path / "reconciliation.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lordchrist_shorts_artifacts",
+            "reconcile-baseline",
+            "--audit",
+            str(audit_path),
+            "--baseline",
+            str(baseline_path),
+            "--output",
+            str(recon_out_path),
+        ],
+    )
+    assert lsa.main() == 0
+    recon_out = json.loads(capsys.readouterr().out)
+    assert recon_out["historical_item_count"] == 1
+    assert recon_out["provider_write_performed"] is False
+    assert recon_out_path.is_file()
+
+    # 3. CLI backlog-status (using shorts-inventory.json emitted by build-wave)
+    backlog_out_path = tmp_path / "backlog.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lordchrist_shorts_artifacts",
+            "backlog-status",
+            "--inventory",
+            str(wave_dir / "shorts-inventory.json"),
+            "--output",
+            str(backlog_out_path),
+        ],
+    )
+    assert lsa.main() == 0
+    backlog_out = json.loads(capsys.readouterr().out)
+    assert backlog_out["inventory_item_count"] == 2
+    assert backlog_out["release_authorized"] is False
+    assert backlog_out_path.is_file()
+
+    # 4. CLI ValueError handling returns exit code 2
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lordchrist_shorts_artifacts",
+            "build-wave",
+            "--audit",
+            str(audit_path),
+            "--baseline",
+            str(baseline_path),
+            "--output-dir",
+            str(wave_dir),  # already exists
+        ],
+    )
+    assert lsa.main() == 2
+    assert "already exists" in capsys.readouterr().out

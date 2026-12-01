@@ -52,7 +52,7 @@ persist() {
 }
 
 current_main_ci
-git fetch origin state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram
+git fetch origin +refs/heads/state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram
 git worktree add "$state_dir" origin/state/lordchrist-telegram
 test -f "$LEDGER_PATH"
 git -C "$state_dir" config user.name "lordchrist-charnock-schedule[bot]"

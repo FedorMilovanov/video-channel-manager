@@ -125,3 +125,50 @@ def test_lock_rejects_blank_identity(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="cannot be blank"):
         with local_youtube_write_lock(tmp_path / "youtube.lock", account=" ", channel_id="channel"):
             pass
+
+
+def test_stale_dead_pid_recovery_and_edge_cases(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _windows_pid_is_running(0) is False
+    assert _pid_is_running(0) is False
+
+    # Dead local PID is quarantined and replaced cleanly on next lock acquisition.
+    lock_path = tmp_path / "dead.lock"
+    lock_path.write_text(
+        json.dumps({"pid": 99999999, "hostname": "", "nonce": "old-nonce"}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock._pid_is_running", lambda _pid: False)
+    with local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
+        assert json.loads(lock_path.read_text(encoding="utf-8"))["account"] == "acc"
+    assert not lock_path.exists()
+
+    # Different hostname is never treated as stale.
+    remote_lock = tmp_path / "remote.lock"
+    remote_lock.write_text(
+        json.dumps({"pid": 99999999, "hostname": "other-host.invalid", "nonce": "n"}),
+        encoding="utf-8",
+    )
+    assert _existing_lock_is_stale(remote_lock) is False
+
+    # Non-integer / missing pid falls back to age check.
+    bad_pid_lock = tmp_path / "badpid.lock"
+    bad_pid_lock.write_text(json.dumps({"pid": "not-an-int"}), encoding="utf-8")
+    assert _existing_lock_is_stale(bad_pid_lock, invalid_grace_seconds=0.0) is True
+    bad_type_lock = tmp_path / "badtype.lock"
+    bad_type_lock.write_text(json.dumps({"pid": []}), encoding="utf-8")
+    assert _existing_lock_is_stale(bad_type_lock, invalid_grace_seconds=0.0) is True
+
+    # POSIX os.kill branches (ProcessLookupError -> False, PermissionError -> True).
+    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock._pid_is_running", _pid_is_running)
+
+    def raise_lookup(_pid: int, _sig: int) -> None:
+        raise ProcessLookupError
+
+    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.kill", raise_lookup)
+    assert _pid_is_running(12345) is False
+
+    def raise_perm(_pid: int, _sig: int) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.kill", raise_perm)
+    assert _pid_is_running(12345) is True

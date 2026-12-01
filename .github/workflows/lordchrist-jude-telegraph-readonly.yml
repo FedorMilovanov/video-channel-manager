@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --depth=1 origin \
-            state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram
+            +refs/heads/state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram
           ledger_sha="$(git rev-parse refs/remotes/origin/state/lordchrist-telegram)"
           [[ "$ledger_sha" =~ ^[a-f0-9]{40}$ ]] || exit 3
           git show "${ledger_sha}:content/telegram/lordchrist/telegraph-v1/publication-ledger.json" \

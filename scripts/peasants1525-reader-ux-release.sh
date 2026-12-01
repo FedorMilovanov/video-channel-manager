@@ -51,7 +51,7 @@ verify_main
 python -m video_channel_manager.telegram_github_quality_gate \
   --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 480
 
-git fetch origin "$state_branch:refs/remotes/origin/$state_branch"
+git fetch origin "+refs/heads/$state_branch:refs/remotes/origin/$state_branch"
 git worktree add "$state_dir" "origin/$state_branch"
 test -f "$ledger"
 git -C "$state_dir" config user.name "lordchrist-reader-ux[bot]"
