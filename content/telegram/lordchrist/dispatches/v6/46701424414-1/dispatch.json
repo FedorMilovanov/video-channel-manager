@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:d51f51e467b554c83f69da245a35b7ad08f78f41e734de7c656b2030f9fe1c3f",
+  "publication_id": "lordchrist-watson-divine-contentment",
+  "sequence": 21,
+  "intent_id": "f7560f3da97c958594ef6579cf9be441",
+  "workflow_run_id": "46701424414",
+  "workflow_run_attempt": "1",
+  "github_sha": "c5409e5949ea99bd63321eef1d3dce9cf6eb5a5c",
+  "github_workflow_sha": "c5409e5949ea99bd63321eef1d3dce9cf6eb5a5c",
+  "payload_sha256": "sha256:cd11f8c2e8f5006b87ddf8d23d123da3ee7eac40d265dbbf042cd502ae57474d",
+  "text": "Когда забота выходит за должные пределы, выражая недоверие Богу или отвлекая сердце от главного, она глубоко бесчестит Бога. Человек словно отрицает Его провидение, будто Господь находится на небесах и не видит, что происходит на земле. Это подобно тому, как если бы мастер сделал часы, а затем оставил их идти сами по себе. Чрезмерная тревога отвлекает сердце от лучшего: размышляя о том, как нам прожить, мы забываем о том, как предстоит умереть. Такая тревога разъедает душу и лишает её сил.\n— Томас Уотсон, «Искусство Божественного довольства»\n\n#ТомасУотсон #Довольство #БожийПромысел",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-01T17:18:32.078350Z"
+  },
+  "prepared_at_utc": "2026-12-01T17:18:30.134930Z"
+}
