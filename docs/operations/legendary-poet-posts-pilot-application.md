@@ -152,7 +152,9 @@ The Posts resource documentation states that the methods are restricted to selec
 
 A public YouTube Help Community question on 25 November 2026 asks how to request access to the same pilot; the page available during this review does not provide a verified official answer. Do not treat community posts as policy or as an application route.
 
-### Audit form mismatch
+### Existing Google correspondence and audit-form route
+
+The 24 November approval email explicitly says **do not reply to that email** and points to the applicable YouTube API forms: the Quota Request Form, YouTube Researcher Program Form, Appeals Form, and Change of Control Form. The Researcher Program, Appeals, and Change of Control routes do not match this creator-owned pilot request. The only potentially relevant listed route is the [YouTube API Services Audit and Quota Extension Form](https://support.google.com/youtube/contact/yt_api_form?hl=en).
 
 The [current Audit and Quota Extension Form](https://support.google.com/youtube/contact/yt_api_form?hl=en) currently offers:
 - a compliance audit to request additional quota; or
@@ -162,7 +164,7 @@ The project has an existing 110,000-unit ordinary quota grant. The public form's
 
 The form also requires legal identity and address details, a public API-client URL, a primary contact, a privacy-policy URL, use-case and audience selections, evidence, and mandatory legal attestations.
 
-**Decision:** the audit form is a plausible compliance channel because YouTube's policy requires prior approval when an API Client's use case changes, but its current public fields do not represent this Posts pilot request accurately. Ask YouTube API Services to confirm whether to use that form with an attached explanation or a different pilot-enrollment route. Do not choose an inaccurate quota amount or attest to an inaccurate request type.
+**Decision:** the audit form is the only potentially relevant route named in the approval email, and YouTube's policy requires prior approval when an API Client's use case changes. However, the public form does not list Posts methods or the separate Posts quota bucket. Do not reply to the approval email. Do not submit a misleading form; first obtain confirmation of how to represent the Posts pilot and its separate quota through the applicable form or its supporting-materials route. Do not choose an inaccurate quota amount or attest to an inaccurate request type.
 
 ### Eligibility risk
 
