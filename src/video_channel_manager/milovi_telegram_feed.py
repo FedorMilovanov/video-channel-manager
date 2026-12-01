@@ -41,6 +41,7 @@ VIDEO_ARTIFACT_REPOSITORY = "FedorMilovanov/video-channel-manager"
 VIDEO_ARTIFACT_REF = "agent/milovi-video-accepted-73c578eff825"
 VIDEO_EVIDENCE_SHA256 = "sha256:73c578eff82563300c463361bd3998caeba8a083ce0de4ed29cc271617dfd6ae"
 MUTED_VIDEO_VARIANTS_PATH = Path("content/telegram/milovi-cake/accepted-video-variants-2026-11.json")
+MUTED15_EDITORIAL_PLAN_PATH = Path("content/telegram/milovi-cake/november-muted15-editorial-plan-20261106.json")
 RETIRED_PUBLICATIONS_PATH = Path("content/telegram/milovi-cake/retired-publications-2026-11.json")
 MUTED_PROVENANCE_SHA256 = "sha256:9657c47381b923394cee72d7dd832174f69de8293e648b0ae68876a58f8309be"
 PENDING_NULL_ATTEMPT_FIELDS = (
@@ -650,6 +651,28 @@ def validate_bundle(
                 ) != accepted.get("muted_video_stream_sha256"):
                     raise ValueError("Milovi muted15 candidate lacks exact parent video-stream identity")
                 editorial_guards = candidate.get("editorial_guards")
+                editorial_plan = _read_json(MUTED15_EDITORIAL_PLAN_PATH)
+                plan_rows = editorial_plan.get("items")
+                if not isinstance(plan_rows, list):
+                    raise ValueError("Milovi muted15 editorial plan has no exact item list")
+                plan_matches = [
+                    row
+                    for row in plan_rows
+                    if isinstance(row, dict) and row.get("publication_id") == publication_id
+                ]
+                if len(plan_matches) != 1:
+                    raise ValueError("Milovi muted15 candidate lacks one exact editorial plan row")
+                plan_item = plan_matches[0]
+                if (
+                    editorial_plan.get("schema_name") != "video-channel-manager.milovi-telegram-muted15-editorial-plan"
+                    or editorial_plan.get("target") != CHANNEL_USERNAME
+                    or editorial_plan.get("artifact_commit") != accepted.get("artifact_commit")
+                    or editorial_plan.get("artifact_ref") != accepted.get("artifact_ref")
+                    or plan_item.get("media_id") != video.media_id
+                    or plan_item.get("candidate_path") != str(video.candidate_path)
+                    or plan_item.get("sha256") != accepted.get("sha256")
+                ):
+                    raise ValueError("Milovi muted15 candidate differs from its exact editorial plan binding")
                 if (
                     not isinstance(editorial_guards, dict)
                     or editorial_guards.get("source_visual_rights_verified") is not True
@@ -659,6 +682,7 @@ def validate_bundle(
                     accepted.get("historical_duplicates_reconciled") is not True
                     or not isinstance(editorial_guards, dict)
                     or editorial_guards.get("historical_duplicate_reconciliation_required") is not False
+                    or plan_item.get("duplicate_clearance_verified") is not True
                 ):
                     muted_variant_editorial_blockers.append("historical_duplicate_reconciliation_pending")
         elif (
