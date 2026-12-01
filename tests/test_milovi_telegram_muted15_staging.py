@@ -10,6 +10,7 @@ from video_channel_manager.milovi_telegram_feed import (
     MiloviFeedAdditionalMutedVideoBinding,
     _load_video,
     materialize_video,
+    state_check,
     state_init,
     validate_bundle,
 )
@@ -97,7 +98,7 @@ def test_fifteen_muted_edits_are_exact_but_editorially_blocked_until_clearance()
     assert max(dates).startswith("2026-11-22T19:00")
 
 
-def test_muted15_state_initialization_fails_before_creating_state(tmp_path: Path) -> None:
+def test_muted15_state_and_initialization_gates_fail_before_creating_state(tmp_path: Path) -> None:
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     for row in plan["items"]:
         with pytest.raises(
@@ -105,6 +106,11 @@ def test_muted15_state_initialization_fails_before_creating_state(tmp_path: Path
             match="still requires exact source visual-rights and historical duplicate clearance",
         ):
             state_init(row["publication_id"], state_checkout=tmp_path)
+        with pytest.raises(
+            ValueError,
+            match="still requires exact source visual-rights and historical duplicate clearance",
+        ):
+            state_check(row["publication_id"], state_checkout=tmp_path, require_publishable=True)
     assert list(tmp_path.iterdir()) == []
 
 
