@@ -55,7 +55,7 @@ The 24 November approval email says **do not reply** and points to the applicabl
 | Primary business category | OWNER INPUT | Select the truthful category matching the applicant's actual activity |
 | Organization size/type | Independent Developer / Sole Proprietor | Candidate; confirm |
 | Primary contact name | Fedor Milovanov | OWNER INPUT: confirm |
-| Primary contact email | `viktorcoy2012@gmail.com` | Candidate only: this mailbox received the 24 Nov approval; confirm it is the Google Cloud Console account/contact address |
+| Primary contact email | OWNER INPUT | Confirm the exact Google Account email used for Cloud Console and the existing approval correspondence. Do not copy a personal address into this public repository. |
 | Technical contact | Same as primary contact | Candidate; confirm |
 | Business contact | Same as primary contact | Candidate; confirm |
 
