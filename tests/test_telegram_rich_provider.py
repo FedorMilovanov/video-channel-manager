@@ -729,3 +729,187 @@ def test_mutating_rich_transport_has_zero_retries_and_explicit_request_timeouts(
     assert timeout.read_seconds == 45
     assert timeout.write_seconds == 30
     assert timeout.pool_seconds == 15
+
+
+def test_rich_provider_block_tree_table_map_media_and_multipart_guards() -> None:
+    import video_channel_manager.telegram_rich_provider as rp
+
+    # Limits, int range, true-only, caption, location
+    with pytest.raises(ValueError, match="exceeds the official 32768-character limit"):
+        rp._validate_rich_limits({"html": "x" * 32769})
+    with pytest.raises(ValueError, match="exceeds the official 50-media limit"):
+        rp._validate_rich_limits({"html": "x", "media": [{}] * 51})
+    with pytest.raises(ValueError, match="must be an integer between"):
+        rp._require_int_range(99, field_name="f", minimum=1, maximum=6)
+    with pytest.raises(ValueError, match="must be omitted or exactly true"):
+        rp._validate_true_only_fields({"is_open": False}, ("is_open",))
+    with pytest.raises(ValueError, match="must contain text and optional credit only"):
+        rp._validate_caption({"bad": 1})
+    with pytest.raises(ValueError, match="must be a Location object"):
+        rp._validate_location("not-dict")
+    with pytest.raises(ValueError, match="latitude is invalid"):
+        rp._validate_location({"latitude": 95, "longitude": 0})
+    with pytest.raises(ValueError, match="longitude is invalid"):
+        rp._validate_location({"latitude": 0, "longitude": 195})
+
+    # Table cells validation
+    for bad_cells, match in [
+        ([], "must contain rows"),
+        ([[]], "row must contain cells"),
+        ([["bad"]], "cell must be an object"),
+        ([[{"extra": 1}]], "unsupported fields"),
+        ([[{"colspan": 1, "align": "left", "valign": "top"}]], "colspan must be an integer greater than 1"),
+        ([[{"align": "bad", "valign": "top"}]], "align is invalid"),
+        ([[{"align": "left", "valign": "bad"}]], "valign is invalid"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            rp._validate_table_cells(bad_cells)
+    assert (
+        rp._validate_table_cells([[{"text": "A", "is_header": True, "colspan": 2, "align": "left", "valign": "top"}]])
+        == 1
+    )
+
+    # Block tree validation: depth, thinking, unsupported, heading/math/anchor/details/list/table/map/media
+    with pytest.raises(ValueError, match="non-empty list"):
+        rp._validate_block_tree([], outgoing=True)
+    with pytest.raises(ValueError, match="16-level limit"):
+        rp._validate_block_tree([{"type": "paragraph", "text": "x"}], outgoing=True, depth=17)
+    with pytest.raises(ValueError, match="must be an object"):
+        rp._validate_block_tree(["bad"], outgoing=True)
+    with pytest.raises(ValueError, match="thinking blocks are draft-only"):
+        rp._validate_block_tree([{"type": "thinking"}], outgoing=True)
+    with pytest.raises(ValueError, match="unsupported by the reviewed Bot API"):
+        rp._validate_block_tree([{"type": "unknown_block"}], outgoing=True)
+    with pytest.raises(ValueError, match="unsupported fields"):
+        rp._validate_block_tree([{"type": "paragraph", "text": "x", "extra": 1}], outgoing=True)
+    with pytest.raises(ValueError, match="has no text"):
+        rp._validate_block_tree([{"type": "paragraph"}], outgoing=True)
+    with pytest.raises(ValueError, match="has no expression"):
+        rp._validate_block_tree([{"type": "mathematical_expression"}], outgoing=True)
+    with pytest.raises(ValueError, match="has no name"):
+        rp._validate_block_tree([{"type": "anchor", "name": ""}], outgoing=True)
+    with pytest.raises(ValueError, match="has no summary"):
+        rp._validate_block_tree(
+            [{"type": "details", "blocks": [{"type": "paragraph", "text": "x"}]}],
+            outgoing=True,
+        )
+
+    # List block branches
+    for bad_item, out_flag, match in [
+        ("bad", True, "item must be an object"),
+        ({"extra": 1, "blocks": [{"type": "paragraph", "text": "x"}]}, True, "unsupported fields"),
+        ({"blocks": [{"type": "paragraph", "text": "x"}]}, False, "has no label"),
+        ({"blocks": [{"type": "paragraph", "text": "x"}], "value": "bad"}, True, "value must be an integer"),
+        ({"blocks": [{"type": "paragraph", "text": "x"}], "type": "Z"}, True, "label type is invalid"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            rp._validate_block_tree([{"type": "list", "items": [bad_item]}], outgoing=out_flag)
+
+    # Valid rich block tree exercising heading, table, map, list, details, outgoing/incoming media
+    valid_outgoing_blocks = [
+        {"type": "heading", "text": "H1", "size": 2},
+        {"type": "mathematical_expression", "expression": "x+1"},
+        {"type": "anchor", "name": "sec1"},
+        {
+            "type": "table",
+            "cells": [[{"text": "c", "align": "center", "valign": "middle"}]],
+            "is_bordered": True,
+        },
+        {
+            "type": "map",
+            "location": {"latitude": 55.75, "longitude": 37.61},
+            "zoom": 14,
+            "width": 600,
+            "height": 400,
+            "caption": {"text": "Map"},
+        },
+        {
+            "type": "list",
+            "items": [{"blocks": [{"type": "paragraph", "text": "i"}], "type": "1", "value": 1}],
+        },
+        {
+            "type": "photo",
+            "photo": {"type": "photo", "media": "attach://img1"},
+            "caption": {"text": "Pic"},
+        },
+    ]
+    assert rp._validate_block_tree(valid_outgoing_blocks, outgoing=True) >= 7
+
+    with pytest.raises(ValueError, match="map dimensions violate"):
+        rp._validate_block_tree(
+            [
+                {
+                    "type": "map",
+                    "location": {"latitude": 0, "longitude": 0},
+                    "zoom": 10,
+                    "width": 0,
+                    "height": 400,
+                }
+            ],
+            outgoing=True,
+        )
+
+    # Incoming photo & audio validation + _validate_returned_file errors
+    for bad_file, match in [
+        ("bad", "not a Bot API file object"),
+        ({}, "has no file_id"),
+        ({"file_id": "f1"}, "has no file_unique_id"),
+        ({"file_id": "f1", "file_unique_id": "u1", "width": 0}, "invalid width"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            rp._validate_returned_file(bad_file, required_numeric=("width",))
+
+    incoming_blocks = [
+        {
+            "type": "photo",
+            "photo": [{"file_id": "f1", "file_unique_id": "u1", "width": 100, "height": 100}],
+            "has_spoiler": True,
+        },
+        {
+            "type": "audio",
+            "audio": {"file_id": "f2", "file_unique_id": "u2", "duration": 10},
+        },
+    ]
+    assert rp._validate_block_tree(incoming_blocks, outgoing=False) == 2
+
+    # InputRichMessage validation & TelegramRichMultipartProvider
+    for bad_in, match in [
+        ({"html": "x", "extra": 1}, "unsupported fields"),
+        ({"html": "x", "markdown": "y"}, "exactly one of"),
+        ({"html": ""}, "non-empty string"),
+        ({"blocks": []}, "non-empty list"),
+        ({"html": "x", "is_rtl": "yes"}, "must be a boolean"),
+        ({"html": "x", "media": []}, "non-empty list when present"),
+        ({"html": "x", "media": [{"id": "bad id!", "media": {}}]}, "id is invalid"),
+        (
+            {"html": "x", "media": [{"id": "m1", "media": {"type": "photo", "media": "attach://m1"}}]},
+            "must exactly match tg:// media references",
+        ),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            rp._validate_input_rich_message(bad_in)
+
+    with pytest.raises(ValueError, match="requires at least one attachment"):
+        rp.TelegramRichMultipartProvider(token="tok", attachments={})
+
+    def mp_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}}, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(mp_handler)) as client:
+        mp_prov = rp.TelegramRichMultipartProvider(
+            token="tok",
+            attachments={"img1": ("img1.jpg", b"\xff\xd8\xff", "image/jpeg")},
+            http_client=client,
+        )
+        with pytest.raises(ValueError, match="attachment references differ"):
+            mp_prov.send_rich_message(
+                chat_id=CHAT_ID,
+                rich_message={"blocks": [{"type": "paragraph", "text": "no attach"}]},
+                timeout=TelegramRichRequestTimeout(),
+            )
+        resp = mp_prov.send_rich_message(
+            chat_id=CHAT_ID,
+            rich_message={"blocks": [{"type": "photo", "photo": {"type": "photo", "media": "attach://img1"}}]},
+            timeout=TelegramRichRequestTimeout(),
+        )
+        assert resp.status_code == 200

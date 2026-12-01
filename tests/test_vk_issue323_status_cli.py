@@ -104,3 +104,31 @@ def test_milovi_323_status_cli_exposes_no_write_confirmation_flags() -> None:
     assert "--journal" in plain_help
     assert "--schedule" in plain_help
     assert "--prepared-manifest" in plain_help
+
+
+def test_milovi_323_status_probe_module_main_and_missing_journal_guard(
+    monkeypatch: Any,
+    tmp_path: Path,
+) -> None:
+    import sys
+    import pytest
+
+    with pytest.raises(status_probe.MiloviStatusProbeBlocked, match="durable journal is missing"):
+        status_probe.run_issue_323_status_probe(
+            output_path=tmp_path / "out.json",
+            journal_path=tmp_path / "missing-journal.json",
+            schedule_path=tmp_path / "sched.json",
+            prepared_manifest_path=tmp_path / "prep.json",
+        )
+
+    monkeypatch.setattr(
+        status_probe,
+        "run_issue_323_status_probe",
+        lambda **_kw: {
+            "status": "verified_read_only",
+            "first_action_source_id": "src1",
+            "first_safe_next_action": "none",
+        },
+    )
+    monkeypatch.setattr(sys, "argv", ["milovi_issue323_status_probe", "--output", str(tmp_path / "out.json")])
+    assert status_probe.main() == 0

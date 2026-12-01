@@ -268,3 +268,153 @@ def test_media_route_cli_builds_direct_remaster_from_exact_evidence(tmp_path: Pa
     assert payload["counts"]["direct_remaster"] == 1
     assert payload["records"][0]["route"] == "direct_remaster"
     assert payload["records"][0]["media_manifest_sha256"] == evidence.manifest_sha256
+
+
+def test_instagram_cli_validation_guards_and_milovi_preview(
+    tmp_path: Path,
+    monkeypatch: object,
+) -> None:
+    import pytest
+    import video_channel_manager.cli.instagram as ig_cli
+
+    mp = pytest.MonkeyPatch()
+    try:
+        with pytest.raises(ValueError, match="cannot read"):
+            ig_cli._read_bytes(tmp_path / "missing.json")
+
+        bad_map = tmp_path / "bad-map.json"
+        bad_map.write_text("{bad", encoding="utf-8")
+        with pytest.raises(ValueError, match="invalid mapping JSON"):
+            ig_cli._load_mapping(bad_map)
+        bad_map.write_text("[]", encoding="utf-8")
+        with pytest.raises(ValueError, match="expected mapping JSON object"):
+            ig_cli._load_mapping(bad_map)
+        bad_map.write_text(json.dumps({" ": "v"}), encoding="utf-8")
+        with pytest.raises(ValueError, match="invalid YouTube video ID"):
+            ig_cli._load_mapping(bad_map)
+        bad_map.write_text(json.dumps({"vid": " "}), encoding="utf-8")
+        with pytest.raises(ValueError, match="invalid provider target"):
+            ig_cli._load_mapping(bad_map)
+
+        with pytest.raises(ValueError, match="reviewed editorial directory does not exist"):
+            ig_cli._load_reviewed_video_ids(tmp_path / "no-dir", project_key="legendary-poet")
+
+        rev_dir = tmp_path / "rev"
+        rev_dir.mkdir()
+        (rev_dir / f"{VIDEO_ID}.json").write_text("{bad", encoding="utf-8")
+        with pytest.raises(ValueError, match="invalid reviewed editorial JSON"):
+            ig_cli._load_reviewed_video_ids(rev_dir, project_key="legendary-poet")
+        (rev_dir / f"{VIDEO_ID}.json").write_text("[]", encoding="utf-8")
+        with pytest.raises(ValueError, match="expected reviewed editorial JSON object"):
+            ig_cli._load_reviewed_video_ids(rev_dir, project_key="legendary-poet")
+        (rev_dir / f"{VIDEO_ID}.json").write_text(
+            json.dumps({"video_id": VIDEO_ID, "channel_id": "UCwrong"}),
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError, match="channel does not match"):
+            ig_cli._load_reviewed_video_ids(rev_dir, project_key="legendary-poet")
+
+        assert ig_cli._resolve_supporting_sources(
+            project_key="lord-god-strength",
+            mapping_path=None,
+            reviewed_dir=None,
+        ) == ({}, None, set(), None)
+
+        bad_json = tmp_path / "bad-obj.json"
+        bad_json.write_text("{bad", encoding="utf-8")
+        with pytest.raises(ValueError, match="invalid AuditPackage"):
+            ig_cli._read_audit_package(bad_json)
+        with pytest.raises(ValueError, match="invalid Instagram video intake"):
+            ig_cli._read_intake(bad_json)
+        with pytest.raises(ValueError, match="invalid Instagram Reel registry"):
+            ig_cli._read_reel_registry(bad_json)
+        with pytest.raises(ValueError, match="invalid Instagram media route"):
+            ig_cli._read_media_route(bad_json)
+
+        assert ig_cli._load_media_manifest_dir(None) == {}
+        with pytest.raises(ValueError, match="media manifest directory does not exist"):
+            ig_cli._load_media_manifest_dir(tmp_path / "no-manifests")
+
+        dup_manifests = tmp_path / "dup-manifests"
+        dup_manifests.mkdir()
+        ev = _media_evidence(tmp_path)
+        write_media_artifact_manifest(ev, dup_manifests / "a.json")
+        write_media_artifact_manifest(ev, dup_manifests / "b.json")
+        with pytest.raises(ValueError, match="duplicate media evidence source_id"):
+            ig_cli._load_media_manifest_dir(dup_manifests)
+
+        assert ig_cli._load_media_review_dir(None) == {}
+        with pytest.raises(ValueError, match="media review directory does not exist"):
+            ig_cli._load_media_review_dir(tmp_path / "no-reviews")
+        bad_reviews = tmp_path / "bad-reviews"
+        bad_reviews.mkdir()
+        (bad_reviews / f"{VIDEO_ID}.json").write_text("{bad", encoding="utf-8")
+        with pytest.raises(ValueError, match="invalid Instagram media review"):
+            ig_cli._load_media_review_dir(bad_reviews)
+        rev_obj = InstagramMediaReview(
+            project_key="legendary-poet",
+            youtube_channel_id=CHANNEL_ID,
+            youtube_video_id=VIDEO_ID,
+            media_manifest_sha256=ev.manifest_sha256,
+            rights_status="cleared",
+            master_provenance="project_owned_clean_master",
+            reviewed_at=datetime(2026, 8, 20, tzinfo=UTC),
+            reviewed_by="test-reviewer",
+        )
+        (bad_reviews / f"{VIDEO_ID}.json").unlink()
+        (bad_reviews / "WRONG.json").write_text(rev_obj.model_dump_json(), encoding="utf-8")
+        with pytest.raises(ValueError, match="does not match filename"):
+            ig_cli._load_media_review_dir(bad_reviews)
+
+        # CLI failure branches (unknown project, bad intake, bad registry, milovi-cake-preview)
+        res_unknown = runner.invoke(
+            app,
+            ["instagram", "video-intake", str(bad_json), "--project", "unknown-proj"],
+        )
+        assert res_unknown.exit_code == 2
+        assert "Unknown project" in res_unknown.output
+
+        assert runner.invoke(app, ["instagram", "media-route", str(bad_json)]).exit_code == 2
+        assert runner.invoke(app, ["instagram", "reel-queue", str(bad_json)]).exit_code == 2
+        assert runner.invoke(app, ["instagram", "factory-coverage", str(bad_json), str(bad_json)]).exit_code == 2
+        assert runner.invoke(app, ["instagram", "historical-backlog", str(bad_json)]).exit_code == 2
+        assert (
+            runner.invoke(
+                app,
+                [
+                    "instagram",
+                    "milovi-cake-preview",
+                    str(bad_json),
+                    str(bad_json),
+                    str(bad_json),
+                    str(bad_json),
+                ],
+            ).exit_code
+            == 2
+        )
+
+        # milovi-cake-preview success with stubbed preview_from_files
+        import video_channel_manager.editorial.milovi_instagram_transfer_preview as milovi_prev
+
+        mp.setattr(
+            milovi_prev,
+            "preview_from_files",
+            lambda **_kw: {"candidate_count": 3, "armed": False},
+        )
+        fake_settings = type("S", (), {"data_dir": tmp_path})()
+        mp.setattr(ig_cli, "get_settings", lambda: fake_settings)
+        res_milovi = runner.invoke(
+            app,
+            [
+                "instagram",
+                "milovi-cake-preview",
+                str(bad_json),
+                str(bad_json),
+                str(bad_json),
+                str(bad_json),
+            ],
+        )
+        assert res_milovi.exit_code == 0, res_milovi.output
+        assert "Candidates: 3" in res_milovi.output
+    finally:
+        mp.undo()

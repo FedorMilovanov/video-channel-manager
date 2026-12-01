@@ -363,3 +363,107 @@ def test_partial_successor_ledger_is_fail_closed(
             legacy_ledger_path=predecessor_ledger_path,
             research_ledger_path=research_ledger_path,
         )
+
+
+def test_quote_runtime_cli_main_initialize_and_resolve(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from video_channel_manager.telegram_presentation import load_presentation_policy
+    from video_channel_manager.telegram_quote_runtime import main
+
+    runtime_path = tmp_path / "runtime.json"
+    runtime_path.write_text(_build_runtime().model_dump_json(indent=2) + "\n", encoding="utf-8")
+    ledger_out = tmp_path / "succ-ledger.json"
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_runtime",
+            "initialize-ledger",
+            "--runtime-queue",
+            str(runtime_path),
+            "--ledger",
+            str(ledger_out),
+            "--confirm",
+            "WRONG",
+        ],
+    )
+    with pytest.raises(RuntimeError, match="exact confirmation"):
+        main()
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_runtime",
+            "initialize-ledger",
+            "--runtime-queue",
+            str(runtime_path),
+            "--ledger",
+            str(ledger_out),
+            "--confirm",
+            "INITIALIZE_REVIEWED_SUCCESSOR_LEDGER",
+        ],
+    )
+    assert main() == 0
+    assert ledger_out.exists()
+
+    # Overwrite guard + non-successor queue guard
+    with pytest.raises(ValueError, match="refusing to overwrite"):
+        initialize_successor_ledger(ledger_out, runtime_path)
+    with pytest.raises(ValueError, match="requires a successor runtime queue"):
+        initialize_successor_ledger(tmp_path / "other.json", PREDECESSOR_QUEUE)
+
+    # resolve CLI command
+    predecessor = load_queue(PREDECESSOR_QUEUE)
+    pred_ledger = initialize_ledger(predecessor)
+    for entry in pred_ledger.entries.values():
+        entry.state = "skipped"
+        entry.provider_effect = "impossible"
+    pred_ledger_path = tmp_path / "pred-ledger.json"
+    _write_ledger(pred_ledger_path, pred_ledger)
+    policy = load_presentation_policy()
+    sel_out = tmp_path / "selection.json"
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_runtime",
+            "resolve",
+            "--predecessor-queue",
+            str(PREDECESSOR_QUEUE),
+            "--predecessor-ledger",
+            str(pred_ledger_path),
+            "--candidate",
+            str(CANDIDATE),
+            "--translation-ledger",
+            str(TRANSLATION),
+            "--integrity-amendments",
+            str(AMENDMENTS),
+            "--release",
+            str(RELEASE),
+            "--activation",
+            str(ACTIVATION),
+            "--runtime-queue",
+            str(runtime_path),
+            "--successor-ledger",
+            str(ledger_out),
+            f"--expected-chat-id={CHAT_ID}",
+            "--expected-bot-id",
+            str(BOT_ID),
+            "--expected-bot-username",
+            BOT_USERNAME,
+            "--presentation-policy-id",
+            policy.policy_id,
+            "--presentation-policy-sha256",
+            policy.digest,
+            "--output",
+            str(sel_out),
+        ],
+    )
+    assert main() == 0
+    assert json.loads(sel_out.read_text(encoding="utf-8"))["active_release"] == "successor"

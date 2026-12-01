@@ -205,3 +205,48 @@ def test_render_proof_proves_the_restored_anaphora_slot_when_it_becomes_next(tmp
     assert proof["title_rendered"] is False
     assert proof["entity_layout"] == ["blockquote", "italic"]
     assert proof["attribution_line"] == "Иоанн Златоуст, Беседа 7 на Послание к Филиппийцам"
+
+
+def test_quote_v5_render_proof_cli_main_and_exhausted_queue(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from video_channel_manager.telegram_quote_v5_render_proof import main
+
+    queue_path, ledger_path = _state_paths(tmp_path)
+    out = tmp_path / "proof-v5.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_v5_render_proof",
+            "--queue",
+            str(queue_path),
+            "--ledger",
+            str(ledger_path),
+            "--presentation-policy",
+            str(V5_POLICY),
+            "--activation",
+            str(tmp_path / ACTIVATION.name),
+            "--standalone-review",
+            str(STANDALONE_REVIEW),
+            "--output",
+            str(out),
+        ],
+    )
+    assert main() == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["next_sequence"] == 18
+
+    done_dir = tmp_path / "done"
+    done_dir.mkdir()
+    q60, l60 = _state_paths(done_dir, published_prefix=60)
+    done_proof = build_render_proof(
+        queue_path=q60,
+        ledger_path=l60,
+        presentation_policy_path=V5_POLICY,
+        activation_path=tmp_path / "done" / ACTIVATION.name,
+        standalone_review_path=STANDALONE_REVIEW,
+    )
+    assert done_proof["queue_complete"] is True
+    assert done_proof["next_sequence"] is None

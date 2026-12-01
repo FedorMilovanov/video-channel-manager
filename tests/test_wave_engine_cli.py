@@ -682,3 +682,106 @@ def test_wave_cli_article_prepare_result_verify_and_schema_documents(
     )
     assert ver_rec.exit_code == 0
     _ = result_obj
+
+
+def test_wave_cli_video_prepare_preview_labels_and_helpers(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _source_obj, plan, _intent = _wall_retry_documents(tmp_path)
+
+    # preview
+    res_prev = runner.invoke(app, ["wave", "preview", str(tmp_path / "plan.json")])
+    assert res_prev.exit_code == 0
+    assert "Wave plan preview" in res_prev.output
+
+    # video prepare pass & fail
+    monkeypatch.setattr(
+        wave_cli,
+        "prepare_vk_video_wave",
+        lambda **_kw: {
+            "owner_creator_absence_evidence_attached": False,
+            "project_key": "legendary-poet",
+            "canary_id": "vid1",
+            "canary": {"request_path": "c.json", "request_sha256": "sha256:c"},
+            "batch": {"request_path": "b.json", "request_sha256": "sha256:b"},
+        },
+    )
+    res_vp = runner.invoke(
+        app,
+        [
+            "wave",
+            "video",
+            "prepare",
+            "--project",
+            "legendary-poet",
+            "--source-audit",
+            str(tmp_path / "a.json"),
+            "--candidate-id",
+            "vid1",
+            "--canary-id",
+            "vid1",
+            "--output-root",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert res_vp.exit_code == 0
+    assert "BLOCKED FOR NEW PROVIDER UPLOAD" in res_vp.output
+
+    monkeypatch.setattr(
+        wave_cli,
+        "prepare_vk_video_wave",
+        lambda **_kw: (_ for _ in ()).throw(wave_cli.VkVideoPreparationError("bad video")),
+    )
+    assert (
+        runner.invoke(
+            app,
+            [
+                "wave",
+                "video",
+                "prepare",
+                "--project",
+                "legendary-poet",
+                "--source-audit",
+                str(tmp_path / "a.json"),
+                "--candidate-id",
+                "vid1",
+                "--canary-id",
+                "vid1",
+                "--output-root",
+                str(tmp_path / "out"),
+            ],
+        ).exit_code
+        == 2
+    )
+
+    # _plan_label branches & schema_documents / load_json_object
+    assert wave_cli._plan_label(plan) == "VK video wall"
+    for kind, pol, expected in [
+        (wave_cli.VK_ARTICLE_OPERATION_KIND, "policy-v1", "Article"),
+        (wave_cli.VK_VIDEO_OPERATION_KIND, "policy-v1", "VK video"),
+        (wave_cli.LORD_GOD_WALL_OPERATION_KIND, "policy-v1", "Lord God VK wall"),
+        (wave_cli.YOUTUBE_COMMENT_OPERATION_KIND, wave_cli.YOUTUBE_COMMENT_POLICY_VERSION, "Lord God YouTube comment"),
+        ("custom.unknown", "policy-v1", "Wave"),
+    ]:
+        src = WaveSourceEvidence.build(
+            project=ProjectBinding(project_key="legendary-poet", community_id=235216998, owner_id=-235216998),
+            policy_version=pol,
+            artifacts=(EvidenceArtifact(path="source.json", sha256=file_sha256(tmp_path / "source.json")),),
+        )
+        p = WavePlan.build(
+            source=src,
+            specs=(
+                WaveOperationSpec(
+                    order_key="000001",
+                    operation_kind=kind,
+                    mutation_class=MutationClass.AMBIGUOUS_MUTATION,
+                    payload={"k": 1},
+                ),
+            ),
+        )
+        assert wave_cli._plan_label(p) == expected
+
+    schemas = wave_cli.schema_documents()
+    assert schemas
+    assert wave_cli.load_json_object(tmp_path / "source.json") == {"source": True}

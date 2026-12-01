@@ -149,3 +149,74 @@ def test_incomplete_wall_snapshot_is_unknown_even_without_visible_delta() -> Non
 
     assert delta.status is VkWallDeltaStatus.UNKNOWN_REQUIRES_RECONCILIATION
     assert delta.reasons == ("before_snapshot_incomplete",)
+
+
+def test_upload_wall_guard_roundtrip_comparison_and_validation_guards() -> None:
+    import pytest
+    from video_channel_manager.platforms.vk.wall_safety import (
+        VkUploadWallGuard,
+        build_upload_wall_guard,
+        compare_upload_wall_guards,
+    )
+
+    captured_at = datetime(2026, 8, 4, 2, 0, tzinfo=UTC)
+    before = build_upload_wall_guard(
+        community_id=235216998,
+        published_items=[_post(10)],
+        postponed_items=[_post(20, text="A")],
+        head_limit=50,
+        captured_at=captured_at,
+    )
+    as_dict = before.as_dict()
+    assert VkUploadWallGuard.from_mapping(as_dict) == before
+
+    clean = compare_upload_wall_guards(before, before)
+    assert clean.clean is True
+    assert clean.as_dict()["status"] == "clean"
+
+    after = build_upload_wall_guard(
+        community_id=235216998,
+        published_items=[_post(11)],
+        postponed_items=[_post(20, text="B")],
+        published_total=5,
+        postponed_total=6,
+        head_limit=50,
+        captured_at=captured_at,
+    )
+    changed = compare_upload_wall_guards(before, after)
+    assert changed.status is VkWallDeltaStatus.CHANGED
+    assert "published_total_changed" in changed.reasons
+    assert "postponed_total_changed" in changed.reasons
+
+    for patch, match in [
+        ({"schema_name": "other"}, "Unsupported or missing"),
+        ({"schema_version": 99}, "Unsupported VK upload wall guard version"),
+        ({"published_posts": "bad"}, "must be lists"),
+        ({"published_posts": ["bad"]}, "non-object post"),
+        ({"guard_sha256": "sha256:" + "0" * 64}, "self-digest does not match"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            VkUploadWallGuard.from_mapping({**as_dict, **patch})
+
+    with pytest.raises(ValueError, match="different communities"):
+        compare_upload_wall_guards(
+            before,
+            build_upload_wall_guard(
+                community_id=60805374,
+                published_items=[],
+                postponed_items=[],
+                head_limit=50,
+                captured_at=captured_at,
+            ),
+        )
+    with pytest.raises(ValueError, match="different head limits"):
+        compare_upload_wall_guards(
+            before,
+            build_upload_wall_guard(
+                community_id=235216998,
+                published_items=[_post(10)],
+                postponed_items=[_post(20, text="A")],
+                head_limit=25,
+                captured_at=captured_at,
+            ),
+        )

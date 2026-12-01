@@ -256,3 +256,12 @@ def test_share_playlist_prefix_never_strips_adjacent_social_label() -> None:
     assert any(fix.code == "share_preview_emphasis" for fix in fixes)
     assert "share_preview_emphasis" not in _codes(fixed)
     assert autofix_youtube_description(fixed)[0] == fixed
+
+
+def test_youtube_copy_module_autofix_delegates_to_safe_contract() -> None:
+    from video_channel_manager.editorial import youtube_copy
+
+    description = """Первый *абзац*.
+
+Сборник *«Радуница»*, затем *VK*: https://vk.com/thelegendarypoet и *«Что?»*."""
+    assert youtube_copy.autofix_youtube_description(description) == autofix_youtube_description(description)

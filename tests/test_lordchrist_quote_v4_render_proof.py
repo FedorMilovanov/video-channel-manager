@@ -414,3 +414,33 @@ def test_publisher_gates_and_status_share_the_production_workflow() -> None:
     assert "Report actual quote publication status\n        if: always()" in quote_job
     assert quote_job.count("send \\") == 1
     assert "cancel-in-progress: false" in quote_job
+
+
+def test_quote_v4_render_proof_cli_main_writes_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from video_channel_manager.telegram_quote_v4_render_proof import main
+
+    queue_path, ledger_path = _state_paths(tmp_path)
+    out = tmp_path / "proof-v4.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_v4_render_proof",
+            "--queue",
+            str(queue_path),
+            "--ledger",
+            str(ledger_path),
+            "--presentation-policy",
+            str(V4_POLICY),
+            "--activation",
+            str(tmp_path / ACTIVATION.name),
+            "--output",
+            str(out),
+        ],
+    )
+    assert main() == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["next_sequence"] == 16
