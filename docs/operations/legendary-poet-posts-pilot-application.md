@@ -100,7 +100,7 @@ Initial fields:
 - `status.publishingStatus`
 - `status.archiveState`
 
-Do **not** request `statistics` or `attachments in the initial pilot scope. Do not download or cache post images or other audiovisual content.
+Do **not** request `statistics` or `attachments` in the initial pilot scope. Do not download or cache post images or other audiovisual content.
 
 ### Explicit exclusions
 
