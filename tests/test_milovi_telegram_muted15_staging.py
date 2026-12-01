@@ -49,6 +49,8 @@ def test_fifteen_muted_edits_are_exact_but_editorially_blocked_until_clearance()
         assert accepted["content_approved"] is True
         assert accepted["rights_verified"] is True
         assert Path(accepted["rights_evidence_path"]).is_file()
+        assert row["rights_verified"] is True
+        assert row["duplicate_clearance_verified"] is False
         assert accepted["historical_duplicates_reconciled"] is False
         candidate = json.loads(Path(row["candidate_path"]).read_text(encoding="utf-8"))
         caption = candidate["caption"]
@@ -64,6 +66,7 @@ def test_fifteen_muted_edits_are_exact_but_editorially_blocked_until_clearance()
         video = _load_video(ROOT / "releases" / f"{pid}-video.json")
         assert isinstance(video, MiloviFeedAdditionalMutedVideoBinding)
         assert video.media_id == media_id
+        assert str(video.candidate_path) == row["candidate_path"]
         assert video.artifact_git_blob_sha1 == accepted["git_blob_sha1"]
         release = load_release(ROOT / "releases" / f"{pid}-runtime.json")
         auth = json.loads((ROOT / "releases" / f"{pid}-execution-authority.json").read_text(encoding="utf-8"))
