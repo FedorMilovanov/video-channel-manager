@@ -240,3 +240,190 @@ def test_build_video_sequence_evidence_validates_inputs_before_browser_launch(tm
             output_dir=tmp_path / "out",
             zip_output=tmp_path / "out.zip",
         )
+
+
+def test_build_video_sequence_evidence_and_cli_with_mocked_playwright_and_pillow(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    in_zip = _build_thumbnail_evidence_input(tmp_path)
+    exe = tmp_path / "chrome.exe"
+    exe.write_bytes(b"bin")
+
+    # Fake Pillow Image & ImageOps supporting large-image downscale (>720), save, dhash, and DCT phash
+    class FakeImg:
+        def __init__(self, width: int = 1080, height: int = 1920) -> None:
+            self.size = (width, height)
+
+        def __enter__(self) -> "FakeImg":
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return
+
+        def load(self) -> None:
+            return
+
+        def convert(self, _mode: str) -> "FakeImg":
+            return self
+
+        def resize(self, size: tuple[int, int], _resample: object = None) -> "FakeImg":
+            return FakeImg(size[0], size[1])
+
+        def save(self, buf, **_kwargs: object) -> None:
+            buf.write(b"\xff\xd8\xffFAKEJPEG")
+
+        def getdata(self) -> list[int]:
+            return [((i * 31) + 7) % 256 for i in range(self.size[0] * self.size[1])]
+
+    fake_image_mod = SimpleNamespace(open=lambda _b: FakeImg(), Resampling=SimpleNamespace(LANCZOS=1))
+    fake_ops_mod = SimpleNamespace(fit=lambda _img, size, **_kw: FakeImg(size[0], size[1]))
+    monkeypatch.setattr(seq, "_load_pillow", lambda: (fake_image_mod, fake_ops_mod))
+
+    fp, norm_bytes = seq._frame_fingerprint(b"raw")
+    assert norm_bytes == b"\xff\xd8\xffFAKEJPEG"
+    assert len(fp.dhash_hex) == 16 and len(fp.phash_hex) == 16
+
+    # Fake Playwright video handle, frame, page, browser
+    class FakeVideoHandle:
+        def __init__(self) -> None:
+            self._calls = 0
+
+        def evaluate(self, script: str, target: float | None = None) -> object:
+            if target is None:
+                return {
+                    "duration": 20.0,
+                    "videoWidth": 720,
+                    "videoHeight": 1280,
+                    "readyState": 4,
+                    "clientWidth": 360,
+                    "clientHeight": 640,
+                    "visible": True,
+                }
+            self._calls += 1
+            return {"ok": True, "reason": "seeked", "currentTime": target, "readyState": 4}
+
+        def screenshot(self, **_kw: object) -> bytes:
+            return b"png-bytes"
+
+    class FakeFrame:
+        def query_selector_all(self, _sel: str) -> list[FakeVideoHandle]:
+            return [FakeVideoHandle()]
+
+    class FakeSeqPage:
+        def __init__(self) -> None:
+            self.url = ""
+            self.frames = [FakeFrame()]
+
+        def goto(self, url: str, **_kw: object) -> None:
+            if "SiluLt5Bz1c" in url:
+                # Redirect away to trigger identity_not_observed branch
+                self.url = "https://www.youtube.com/shorts/redirected_other"
+            elif "BAVKrQQ00XI" in url:
+                raise RuntimeError("simulated navigation failure")
+            else:
+                self.url = url
+
+        def wait_for_timeout(self, _ms: int) -> None:
+            return
+
+        def title(self) -> str:
+            return "Video Page"
+
+        def evaluate(self, _script: str) -> str:
+            return "ok"
+
+    class FakeSeqContext:
+        def new_page(self) -> FakeSeqPage:
+            return FakeSeqPage()
+
+        def close(self) -> None:
+            return
+
+    class FakeSeqBrowser:
+        def new_context(self, **_kw: object) -> FakeSeqContext:
+            return FakeSeqContext()
+
+        def close(self) -> None:
+            return
+
+    class FakeSeqMgr:
+        def __enter__(self) -> object:
+            return SimpleNamespace(chromium=SimpleNamespace(launch=lambda **_kw: FakeSeqBrowser()))
+
+        def __exit__(self, *_args: object) -> None:
+            return
+
+    monkeypatch.setattr(
+        seq.importlib,
+        "import_module",
+        lambda _name: SimpleNamespace(sync_playwright=FakeSeqMgr),
+    )
+
+    out_dir = tmp_path / "seq-out"
+    out_zip = tmp_path / "seq-out.zip"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi_video_sequence_evidence",
+            "--input",
+            str(in_zip),
+            "--output-dir",
+            str(out_dir),
+            "--zip-output",
+            str(out_zip),
+            "--browser-executable",
+            str(exe),
+            "--headless",
+            "--wait-ms",
+            "250",
+        ],
+    )
+    assert seq.main() == 0
+    cli_out = json.loads(capsys.readouterr().out)
+    assert cli_out["status"] == "partial_browser_evidence"
+    assert cli_out["pairs"] == 8
+    assert cli_out["youtube_captured"] == 6
+    assert cli_out["vk_captured"] == 8
+    assert cli_out["provider_writes"] == 0
+    assert out_zip.is_file()
+
+    # Re-run fails closed with exit code 2
+    assert seq.main() == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "failed"
+
+    # Exercise remaining _evidence_class & _operational_disposition branches + unsupported platform
+    with pytest.raises(ValueError, match="unsupported platform"):
+        seq._identity_url_matches(platform="vimeo", expected_id="1", raw_url="https://vimeo.com/1")
+    assert (
+        seq._evidence_class({"comparable": False}, youtube_duration_s=None, vk_duration_s=None)
+        == "INSUFFICIENT_VIDEO_EVIDENCE"
+    )
+    assert (
+        seq._evidence_class(
+            {"comparable": True, "support_coverage": 0.8, "strong_match_count": 5, "median_support_distance": 10.0},
+            youtube_duration_s=20.0,
+            vk_duration_s=10.0,
+        )
+        == "STRONG_SHARED_SEQUENCE_EDIT_VARIANT_SUPPORT"
+    )
+    assert (
+        seq._evidence_class(
+            {"comparable": True, "support_coverage": 0.4, "loose_coverage": 0.65, "median_row_best_distance": 12.0},
+            youtube_duration_s=20.0,
+            vk_duration_s=20.0,
+        )
+        == "SHARED_SOURCE_SEQUENCE_SUPPORT"
+    )
+    assert (
+        seq._evidence_class(
+            {"comparable": True, "support_coverage": 0.3, "loose_coverage": 0.4, "median_row_best_distance": 16.0},
+            youtube_duration_s=20.0,
+            vk_duration_s=20.0,
+        )
+        == "INCONCLUSIVE_VIDEO_SEQUENCE"
+    )
+    assert seq._operational_disposition("INCONCLUSIVE_VIDEO_SEQUENCE") == "REVIEW_REQUIRED_NO_UPLOAD"

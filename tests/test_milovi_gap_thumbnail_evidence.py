@@ -159,3 +159,161 @@ def test_result_contract_never_promotes_support_to_mutation_authority() -> None:
     assert '"schedule_authorized": False' in source
     assert "video.save" not in source
     assert "wall.post" not in source
+
+
+def _make_fake_pillow() -> object:
+    from types import SimpleNamespace
+
+    class FakeImageObj:
+        def __init__(self, width: int = 16, height: int = 16) -> None:
+            self.size = (width, height)
+
+        def __enter__(self) -> "FakeImageObj":
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return
+
+        def load(self) -> None:
+            return
+
+        def convert(self, _mode: str) -> "FakeImageObj":
+            return self
+
+        def resize(self, size: tuple[int, int], _resample: object = None) -> "FakeImageObj":
+            return FakeImageObj(size[0], size[1])
+
+        def getdata(self) -> list[int]:
+            return [(i * 17) % 256 for i in range(self.size[0] * self.size[1])]
+
+    return SimpleNamespace(
+        open=lambda _buf: FakeImageObj(),
+        Resampling=SimpleNamespace(LANCZOS=1),
+    )
+
+
+def test_build_gap_thumbnail_evidence_and_cli_with_mocked_http_and_pillow(tmp_path: Path, monkeypatch, capsys) -> None:
+    import sys
+
+    import httpx
+    import pytest
+
+    # Build input zip where the first VK clip has a first_frame URL and another has none
+    in_zip = _build_exact_input(tmp_path)
+    monkeypatch.setattr(gap, "_load_pillow", _make_fake_pillow)
+
+    # Exercise _pick_vk_frame_url, _youtube_thumb_url, _support_label, _dhash
+    assert (
+        gap._pick_vk_frame_url(
+            {
+                "first_frame": [
+                    {"url": "http://insecure.example/x.jpg", "width": 100, "height": 100},
+                    {"url": "https://sun1.userapi.com/small.jpg", "width": 100, "height": 100},
+                    {"url": "https://sun1.userapi.com/large.jpg", "width": 400, "height": 400},
+                ]
+            }
+        )
+        == "https://sun1.userapi.com/large.jpg"
+    )
+    assert gap._pick_vk_frame_url({"image": [{"url": "https://example.com/no.jpg"}]}) is None
+    with pytest.raises(ValueError, match="invalid YouTube thumbnail kind"):
+        gap._youtube_thumb_url("abc", "9")
+
+    assert gap._support_label(None) == "NO_SUPPORTING_VISUAL_EVIDENCE"
+    assert (
+        gap._support_label({"visual_dhash_distance": 3, "duration_delta_s": 1, "metadata_score": 0.5})
+        == "STRONG_SUPPORTING_CANDIDATE"
+    )
+    assert (
+        gap._support_label({"visual_dhash_distance": 9, "duration_delta_s": 2, "metadata_score": 0.1})
+        == "POSSIBLE_SUPPORTING_CANDIDATE"
+    )
+    assert (
+        gap._support_label({"visual_dhash_distance": 30, "duration_delta_s": 1, "metadata_score": 0.7})
+        == "METADATA_SUPPORTING_CANDIDATE"
+    )
+    assert (
+        gap._support_label({"visual_dhash_distance": 30, "duration_delta_s": 20, "metadata_score": 0.1})
+        == "NO_STRONG_MATCH_OBSERVED"
+    )
+
+    # Direct _download_image edge cases: rejected host, non-image content-type, HTTP error
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "non-image" in url:
+            return httpx.Response(200, headers={"content-type": "text/html"}, content=b"<html>")
+        if "boom" in url:
+            return httpx.Response(503, content=b"err")
+        return httpx.Response(200, headers={"content-type": "image/jpeg"}, content=b"\xff\xd8\xffJPG")
+
+    mock_client = httpx.Client(transport=httpx.MockTransport(mock_handler))
+    ev_rej, st_rej = gap._download_image(
+        mock_client, url="https://evil.example/a.jpg", output=tmp_path / "r.jpg", timeout_seconds=5.0
+    )
+    assert ev_rej is None and st_rej["status"] == "rejected_url"
+    ev_html, st_html = gap._download_image(
+        mock_client, url="https://i.ytimg.com/non-image.jpg", output=tmp_path / "h.jpg", timeout_seconds=5.0
+    )
+    assert ev_html is None and st_html["status"] == "non_image_response"
+    ev_err, st_err = gap._download_image(
+        mock_client, url="https://i.ytimg.com/boom.jpg", output=tmp_path / "e.jpg", timeout_seconds=5.0
+    )
+    assert ev_err is None and st_err["status"] == "error"
+
+    # Inject a single frame URL on one wall clip by monkeypatching _read_input
+    orig_read_input = gap._read_input
+
+    def patched_read_input(path: Path):
+        clips, hashes = orig_read_input(path)
+        first_key = sorted(clips)[0]
+        clips[first_key] = {
+            **clips[first_key],
+            "first_frame": [{"url": "https://sun1.userapi.com/frame.jpg", "width": 320, "height": 568}],
+        }
+        return clips, hashes
+
+    monkeypatch.setattr(gap, "_read_input", patched_read_input)
+    orig_httpx_client = httpx.Client
+    monkeypatch.setattr(
+        gap.httpx,
+        "Client",
+        lambda **_kw: orig_httpx_client(transport=httpx.MockTransport(mock_handler)),
+    )
+
+    out_dir = tmp_path / "gap-out"
+    out_zip = tmp_path / "gap-out.zip"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi_gap_thumbnail_evidence",
+            "--input",
+            str(in_zip),
+            "--output-dir",
+            str(out_dir),
+            "--zip-output",
+            str(out_zip),
+            "--timeout-seconds",
+            "10",
+        ],
+    )
+    assert gap.main() == 0
+    cli_summary = json.loads(capsys.readouterr().out)
+    assert cli_summary["status"] == "partial_network_evidence"
+    assert cli_summary["candidate_count"] == 25
+    assert cli_summary["provider_writes"] == 0
+    assert out_zip.is_file()
+
+    # Re-run fails closed with exit code 2 because output_dir exists
+    assert gap.main() == 2
+    err_summary = json.loads(capsys.readouterr().out)
+    assert err_summary["status"] == "failed"
+
+    # Timeout bounds validation
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        gap.build_gap_thumbnail_evidence(
+            input_zip=in_zip,
+            output_dir=tmp_path / "x",
+            zip_output=tmp_path / "x.zip",
+            timeout_seconds=1.0,
+        )

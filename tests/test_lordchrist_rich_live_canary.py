@@ -210,3 +210,336 @@ def test_new_live_canary_ledger_is_pending_and_non_retryable_states_are_named() 
     assert '"delivery_mode": "multipart-attach"' in source
     assert "publish_rich_once(" in source
     assert "sendMessage" not in source
+
+
+def test_lordchrist_rich_live_canary_offline_lifecycle_and_cli(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+    from datetime import UTC
+
+    import video_channel_manager.lordchrist_rich_live_canary as canary
+    from video_channel_manager.telegram_multichannel_transport import GenericTargetProof
+    from video_channel_manager.telegram_rich_provider import TelegramRichProviderResponse
+
+    root = Path(".")
+    release = load_release(RELEASE_PATH, root)
+
+    # Pin require_live_window so offline lifecycle runs inside the exact canary window
+    window_time = datetime.fromisoformat("2026-08-19T00:00:00+03:00")
+    orig_require_window = canary.require_live_window
+    monkeypatch.setattr(
+        canary,
+        "require_live_window",
+        lambda rel, now=None: orig_require_window(rel, window_time if now is None else now),
+    )
+
+    # Set up clean state_root with no same-Moscow-day publications
+    state_root = tmp_path / "state_root"
+    (state_root / "content/telegram/lordchrist").mkdir(parents=True)
+    (state_root / "content/telegram/lordchrist/publication-ledger.json").write_text(
+        json.dumps(
+            {
+                "entries": {
+                    "p1": {
+                        "state": "published",
+                        "provider_effect": "verified",
+                        "published_at_utc": "2026-08-10T10:00:00Z",
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        canary,
+        "require_no_cross_track_unresolved_effects",
+        lambda **_kw: {"clear": True},
+    )
+
+    ledger_path = tmp_path / "rich-ledger.json"
+
+    # 1. CLI preview & ensure-ledger & guard & status
+    assert canary.main(["preview", "--release", str(RELEASE_PATH), "--root", str(root)]) == 0
+    preview_payload = json.loads(capsys.readouterr().out)
+    assert preview_payload["publication_id"] == PUBLICATION_ID
+    assert preview_payload["provider_write_performed"] is False
+
+    assert (
+        canary.main(
+            [
+                "ensure-ledger",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--ledger",
+                str(ledger_path),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["state"] == "pending"
+
+    assert (
+        canary.main(
+            [
+                "guard",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--ledger",
+                str(ledger_path),
+                "--state-root",
+                str(state_root),
+            ]
+        )
+        == 0
+    )
+    guard_payload = json.loads(capsys.readouterr().out)
+    assert guard_payload["combined_verified_today"] == 0
+
+    assert (
+        canary.main(
+            [
+                "status",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--ledger",
+                str(ledger_path),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["state"] == "pending"
+
+    # 2. Mock _LordChristMediaReader.fetch for deterministic offline JPEG bytes
+    monkeypatch.setattr(
+        canary._LordChristMediaReader,
+        "fetch",
+        lambda _self, url: (200, "image/jpeg", b"\xff\xd8\xff" + url.encode("utf-8")),
+    )
+    media_proof_path = tmp_path / "media-proof.json"
+    assert (
+        canary.main(
+            [
+                "media-proof",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--output",
+                str(media_proof_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        canary.main(
+            [
+                "media-proof",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--expected",
+                str(media_proof_path),
+                "--output",
+                str(media_proof_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # 3. Synthesize valid offline GenericTargetProof and test preflight CLI via stubbed run_preflight
+    document, _render, _article = build_document(root, release)
+    target_proof = GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username=document.target.channel_username,
+        profile_sha256=document.target.profile_sha256,
+        bot_id=document.target.bot_id,
+        bot_username=document.target.bot_username,
+        chat_id=document.target.chat_id,
+        chat_username="lordchrist",
+        chat_title="LordChrist",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=datetime.now(tz=UTC),
+    )
+    target_proof_path = tmp_path / "target-proof.json"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fake-offline-token")
+    monkeypatch.setattr(canary, "run_preflight", lambda *_a, **_kw: target_proof)
+    assert (
+        canary.main(
+            [
+                "preflight",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--output",
+                str(target_proof_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # 4. Prepare durable intent via CLI
+    intent_path = tmp_path / "intent.json"
+    assert (
+        canary.main(
+            [
+                "prepare",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--ledger",
+                str(ledger_path),
+                "--state-root",
+                str(state_root),
+                "--target-proof",
+                str(target_proof_path),
+                "--media-proof",
+                str(media_proof_path),
+                "--github-repository",
+                canary.REPOSITORY,
+                "--github-sha",
+                "a" * 40,
+                "--run-id",
+                "12345",
+                "--run-attempt",
+                "1",
+                "--intent-output",
+                str(intent_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Guard now fails closed on unresolved "intent" state
+    with pytest.raises(ValueError, match="unresolved LordChrist rich canary state blocks writer"):
+        canary.guard_state(root, state_root, release, canary.load_ledger(ledger_path, release))
+
+    # 5. Offline send + apply across may_exist, verified, and failed_no_effect outcomes
+    class StubRichProvider:
+        def __init__(self, **_kw: object) -> None:
+            return
+
+        def get_me(self, **_kw: object) -> TelegramRichProviderResponse:
+            return TelegramRichProviderResponse(
+                status_code=200,
+                body={
+                    "ok": True,
+                    "result": {
+                        "id": document.target.bot_id,
+                        "is_bot": True,
+                        "username": document.target.bot_username,
+                    },
+                },
+            )
+
+        def send_rich_message(self, **_kw: object) -> TelegramRichProviderResponse:
+            return TelegramRichProviderResponse(
+                status_code=200,
+                body={
+                    "ok": True,
+                    "result": {
+                        "message_id": 777,
+                        "chat": {
+                            "id": document.target.chat_id,
+                            "username": "lordchrist",
+                            "type": "channel",
+                        },
+                    },
+                },
+            )
+
+        def close(self) -> None:
+            return
+
+    monkeypatch.setattr(canary, "_LordChristMultipartProvider", StubRichProvider)
+    outcome_path = tmp_path / "outcome.json"
+    assert (
+        canary.main(
+            [
+                "send",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--intent",
+                str(intent_path),
+                "--target-proof",
+                str(target_proof_path),
+                "--media-recheck",
+                str(media_proof_path),
+                "--outcome",
+                str(outcome_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    assert (
+        canary.main(
+            [
+                "apply",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(root),
+                "--ledger",
+                str(ledger_path),
+                "--intent",
+                str(intent_path),
+                "--outcome",
+                str(outcome_path),
+            ]
+        )
+        == 0
+    )
+    applied_entry = json.loads(capsys.readouterr().out)
+    assert applied_entry["state"] == "may_exist"
+
+    # Exercise apply branches for verified and failed_no_effect
+    intent_obj = json.loads(intent_path.read_text(encoding="utf-8"))
+    outcome_model = canary.TelegramRichProviderOutcome.model_validate_json(outcome_path.read_text(encoding="utf-8"))
+    ledger_pub = new_ledger(release)
+    ledger_pub["entries"][PUBLICATION_ID]["state"] = "intent"
+    ledger_pub["entries"][PUBLICATION_ID]["document_sha256"] = intent_obj["document_sha256"]
+    canary.apply(
+        ledger_pub,
+        intent_obj,
+        outcome_model.model_copy(
+            update={
+                "provider_effect": "verified",
+                "message_id": 777,
+                "message_url": "https://t.me/lordchrist/777",
+                "error": None,
+            }
+        ),
+    )
+    assert ledger_pub["entries"][PUBLICATION_ID]["state"] == "published"
+    assert ledger_pub["entries"][PUBLICATION_ID]["message_id"] == 777
+
+    ledger_fail = new_ledger(release)
+    ledger_fail["entries"][PUBLICATION_ID]["state"] = "intent"
+    ledger_fail["entries"][PUBLICATION_ID]["document_sha256"] = intent_obj["document_sha256"]
+    canary.apply(
+        ledger_fail,
+        intent_obj,
+        outcome_model.model_copy(update={"provider_effect": "impossible", "error": None}),
+    )
+    assert ledger_fail["entries"][PUBLICATION_ID]["state"] == "failed_no_effect"
