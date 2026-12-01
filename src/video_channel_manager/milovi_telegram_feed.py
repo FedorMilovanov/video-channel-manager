@@ -651,7 +651,10 @@ def validate_bundle(
                 ):
                     raise ValueError("Milovi muted15 candidate lacks exact parent video-stream identity")
                 editorial_guards = candidate.get("editorial_guards")
-                if not isinstance(editorial_guards, dict) or editorial_guards.get("source_visual_rights_verified") is not True:
+                if (
+                    not isinstance(editorial_guards, dict)
+                    or editorial_guards.get("source_visual_rights_verified") is not True
+                ):
                     muted_variant_editorial_blockers.append("source_visual_rights_not_verified")
                 if (
                     accepted.get("historical_duplicates_reconciled") is not True
@@ -701,6 +704,8 @@ def validate_bundle(
             raise ValueError("Milovi execution authority does not bind exact authorized release digest")
 
     blockers: list[str] = list(muted_variant_editorial_blockers)
+    if muted_variant_rights_approved is False:
+        blockers.append("muted_variant_rights_not_approved")
     if not release.release_authorized:
         blockers.append("release_authorized=false")
     if not authority.execution_authorized:
