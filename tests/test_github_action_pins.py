@@ -142,3 +142,21 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
                     f"{wf_path.name}:{job_id} checkout persists credentials outside isolated state branch: "
                     f"persist={persist!r}, ref={ref!r}, path={path!r}"
                 )
+
+    for quality_wf in ("ci.yml", "milovi-telegram-feed-quality.yml", "svodka-quality.yml"):
+        data = yaml.safe_load((WORKFLOW_DIR / quality_wf).read_text(encoding="utf-8"))
+        cancel = data.get("concurrency", {}).get("cancel-in-progress")
+        assert cancel is not True, (
+            f"{quality_wf} gates downstream scheduled publishers on exact main SHA; "
+            f"cancel-in-progress must not cancel refs/heads/main runs (got {cancel!r})"
+        )
+
+    repo_root = WORKFLOW_DIR.parents[1]
+    for candidate in [*sorted(WORKFLOW_DIR.glob("*.yml")), *sorted((repo_root / "scripts").glob("*.sh"))]:
+        text = candidate.read_text(encoding="utf-8")
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            if ":refs/remotes/origin/" in line:
+                assert "+refs/heads/" in line, (
+                    f"{candidate.relative_to(repo_root)}:{lineno} must use forced +refs/heads/... refspec "
+                    f"when fetching into refs/remotes/origin/: {line.strip()!r}"
+                )

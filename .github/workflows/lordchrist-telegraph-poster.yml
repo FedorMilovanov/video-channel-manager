@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           if git ls-remote --exit-code --heads origin "$STATE_BRANCH" >/dev/null 2>&1; then
-            git fetch origin "$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
+            git fetch origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
             git worktree add .state/lordchrist "origin/$STATE_BRANCH"
           else
             mkdir -p .state/lordchrist

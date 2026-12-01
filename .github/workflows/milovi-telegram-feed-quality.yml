@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: milovi-telegram-feed-quality-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   permanent-feed-contract:
