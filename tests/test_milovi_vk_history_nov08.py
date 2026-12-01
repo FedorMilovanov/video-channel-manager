@@ -52,7 +52,7 @@ def _mock_provider(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, response: di
 
     class FakeToken:
         token_type = "community"
-        scopes = ["wall"]
+        scopes = ("wall",)
 
         def is_expired(self):
             return False

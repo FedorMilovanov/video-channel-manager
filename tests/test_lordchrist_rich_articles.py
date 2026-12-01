@@ -103,7 +103,7 @@ def test_queue_rejects_article_bytes_that_differ_from_the_reviewed_blob(tmp_path
     (tmp_path / "cover.jpg").write_bytes((ROOT / ready.cover_path).read_bytes())  # type: ignore[operator]
     (tmp_path / "queue.json").write_text(json.dumps(queue, ensure_ascii=False), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="cover bytes differ|article bytes differ"):
+    with pytest.raises(ValueError, match=r"cover bytes differ|article bytes differ"):
         load_queue(tmp_path / "queue.json", tmp_path)
 
 

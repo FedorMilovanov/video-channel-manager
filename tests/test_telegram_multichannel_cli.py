@@ -298,7 +298,7 @@ def test_integrated_preflight_rejects_invalid_authority_before_network(monkeypat
         pytest.fail("invalid profile or release must not reach the provider")
 
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli.preflight_channel", unexpected)
-    with pytest.raises(ValueError, match="write-disabled|not authorized|binding differs"):
+    with pytest.raises(ValueError, match=r"write-disabled|not authorized|binding differs"):
         _preflight_release_target(profile, release, BINDING_PATH)
 
 
@@ -368,7 +368,7 @@ def test_persisted_send_claim_blocks_replay_even_with_new_output_path(
         outcome = _send_persisted_once(profile, release, ledger_path, envelope, output)
         assert GenericProviderOutcome.model_validate_json(output.read_text(encoding="utf-8")) == outcome
 
-    with pytest.raises(ValueError, match="intent already claimed|outcome already exists"):
+    with pytest.raises(ValueError, match=r"intent already claimed|outcome already exists"):
         _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "other-outcome.json")
     assert len(calls) == 1
     assert load_ledger(ledger_path, release).entries[envelope.publication_id].provider_effect == "may_exist"
@@ -654,4 +654,173 @@ def test_cli_initialize_validate_skip_expired_verify_and_send_once_subcommands(
             mode="scheduled",
             expected_publication_id=None,
             recover_stale_predecessors=True,
+        )
+
+
+def test_multichannel_cli_and_state_validation_and_dispatch_error_guards(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    import subprocess
+    from pydantic import ValidationError
+
+    import video_channel_manager.telegram_multichannel_cli as cli_mod
+    from video_channel_manager.telegram_multichannel_state import (
+        GenericLedgerEntry,
+        GenericPublicationLedger,
+    )
+    from video_channel_manager.telegram_multichannel_transport import TelegramApiError
+
+    profile, send_release, send_ledger, envelope = _prepared_runtime()
+
+    # _send_exact_payload error handlers: TelegramApiError + unexpected Exception -> may_exist
+    monkeypatch.setenv(profile.bot_token_env, "123456:TESTTOKEN")
+    monkeypatch.setattr(
+        cli_mod,
+        "send_message_once",
+        lambda *_a, **_kw: (_ for _ in ()).throw(
+            TelegramApiError("rate limit", provider_effect="not_dispatched", retryable=True)
+        ),
+    )
+    out_api = _send_exact_payload(profile, send_release, send_ledger, envelope)
+    assert out_api.provider_effect == "not_dispatched"
+    assert out_api.retryable is True
+
+    monkeypatch.setattr(
+        cli_mod,
+        "send_message_once",
+        lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("socket reset mid-stream")),
+    )
+    out_exc = _send_exact_payload(profile, send_release, send_ledger, envelope)
+    assert out_exc.provider_effect == "may_exist"
+    assert out_exc.retryable is False
+
+    # _load_model, _load_local_outcome, _state_git, _require_state_origin, _remote_state_head guards
+    with pytest.raises(ValueError, match="invalid runtime artifact"):
+        cli_mod._load_model(tmp_path / "missing-model.json", GenericProviderOutcome)
+
+    claim_p, res_p = cli_mod._local_dispatch_paths(tmp_path / "l.json", envelope)
+    claim_p.parent.mkdir(parents=True, exist_ok=True)
+    claim_p.write_text(envelope.model_copy(update={"intent_id": "x" * 24}).model_dump_json(), encoding="utf-8")
+    with pytest.raises(ValueError, match="local dispatch claim differs"):
+        _load_local_outcome(tmp_path / "l.json", envelope)
+
+    claim_p.write_text(envelope.model_dump_json(), encoding="utf-8")
+    res_p.write_text(out_api.model_copy(update={"intent_id": "y" * 24}).model_dump_json(), encoding="utf-8")
+    with pytest.raises(ValueError, match="local outcome intent differs"):
+        _load_local_outcome(tmp_path / "l.json", envelope)
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_a, **_kw: (_ for _ in ()).throw(OSError("git missing")),
+    )
+    with pytest.raises(ValueError, match="Git operation unavailable"):
+        cli_mod._state_git(tmp_path, "status")
+
+    monkeypatch.setattr(cli_mod, "_state_git", lambda *_a: "https://evil.example.com/repo.git")
+    with pytest.raises(ValueError, match="exact canonical repository"):
+        cli_mod._require_state_origin(tmp_path)
+
+    monkeypatch.setattr(cli_mod, "_state_git", lambda *_a: "only-one-token")
+    with pytest.raises(ValueError, match="remote ref is missing or ambiguous"):
+        cli_mod._remote_state_head(tmp_path, "state/svodka")
+
+    # GenericLedgerEntry & GenericPublicationLedger invariant validation guards
+    base_entry = {
+        "publication_id": "pub-001",
+        "provider_payload_sha256": "sha256:" + "a" * 64,
+    }
+    valid_prov = {
+        "intent_id": "intent-0123456789abcdef",
+        "workflow_run_id": "100",
+        "workflow_run_attempt": "1",
+        "github_sha": "1" * 40,
+        "github_workflow_sha": "2" * 40,
+        "dispatch_mode": "manual",
+        "attempted_at_utc": datetime(2026, 8, 9, 8, 0, tzinfo=UTC),
+        "actual_chat_id": -100123,
+        "actual_chat_username": "svodka",
+        "bot_id": 42,
+        "bot_username": "svodkabot",
+    }
+    for bad_patch, match_text in (
+        ({"state": "published", "provider_effect": "may_exist"}, "provider_effect=verified"),
+        (
+            {**valid_prov, "state": "published", "provider_effect": "verified", "intent_id": "short"},
+            "durable intent_id",
+        ),
+        (
+            {**valid_prov, "state": "published", "provider_effect": "verified", "workflow_run_id": None},
+            "workflow run provenance",
+        ),
+        (
+            {**valid_prov, "state": "published", "provider_effect": "verified", "workflow_run_attempt": "0"},
+            "valid workflow run attempt",
+        ),
+        ({**valid_prov, "state": "published", "provider_effect": "verified", "github_sha": "bad"}, "exact GitHub SHA"),
+        (
+            {**valid_prov, "state": "published", "provider_effect": "verified", "github_workflow_sha": "bad"},
+            "exact workflow SHA",
+        ),
+        (
+            {**valid_prov, "state": "published", "provider_effect": "verified", "actual_chat_id": 5},
+            "exact channel identity",
+        ),
+        ({**valid_prov, "state": "published", "provider_effect": "verified", "bot_id": 0}, "exact bot identity"),
+        (
+            {**valid_prov, "state": "published", "provider_effect": "verified", "message_id": None},
+            "verified message identity",
+        ),
+        (
+            {
+                **valid_prov,
+                "state": "published",
+                "provider_effect": "verified",
+                "message_id": 10,
+                "message_url": "https://t.me/svodka/10",
+                "published_at_utc": None,
+            },
+            "timezone-aware published timestamp",
+        ),
+        (
+            {
+                **valid_prov,
+                "state": "published",
+                "provider_effect": "verified",
+                "message_id": 10,
+                "message_url": "https://t.me/svodka/10",
+                "published_at_utc": datetime(2026, 8, 9, 7, 0, tzinfo=UTC),
+            },
+            "cannot precede dispatch attempt",
+        ),
+        ({**valid_prov, "state": "dispatching", "provider_effect": "verified"}, "provider_effect=may_exist"),
+        (
+            {**valid_prov, "state": "dispatching", "provider_effect": "may_exist", "message_id": 1},
+            "cannot claim a verified message",
+        ),
+        ({"state": "failed", "provider_effect": "may_exist"}, "no provider message was created"),
+        (
+            {"state": "failed", "provider_effect": "not_dispatched", "intent_id": "intent-0123456789abcdef"},
+            "cannot retain live dispatch",
+        ),
+        ({"state": "skipped", "provider_effect": "not_dispatched"}, "provider_effect=impossible"),
+        ({"state": "skipped", "provider_effect": "impossible", "message_id": 1}, "cannot retain dispatch"),
+        ({"state": "pending", "provider_effect": "may_exist"}, "cannot retain a possible or verified"),
+        ({"state": "pending", "provider_effect": "impossible", "message_id": 1}, "cannot retain dispatch"),
+    ):
+        with pytest.raises(ValidationError, match=match_text):
+            GenericLedgerEntry(**{**base_entry, **bad_patch})  # type: ignore[arg-type]
+
+    e1 = GenericLedgerEntry(**{**base_entry, **valid_prov, "state": "dispatching", "provider_effect": "may_exist"})  # type: ignore[arg-type]
+    with pytest.raises(ValidationError, match="does not match publication_id"):
+        GenericPublicationLedger(
+            schema_name="video-channel-manager.telegram-generic-publication-ledger",
+            schema_version=1,
+            release_digest="sha256:" + "a" * 64,
+            release_id="r1",
+            project_key="svodka",
+            channel_username="svodka",
+            profile_sha256="sha256:" + "b" * 64,
+            entries={"wrong-key": e1},
         )

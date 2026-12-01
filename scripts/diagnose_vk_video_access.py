@@ -57,7 +57,7 @@ def main() -> int:
             "user_id": user.user_id,
             "display_name": user.display_name,
         }
-    except Exception as exc:  # noqa: BLE001 - diagnostic must serialize provider failures
+    except Exception as exc:
         report["checks"]["token_identity"] = _error_payload(exc)
         report["recommendation"] = f"Refresh the VK user token: video-manager vk login --account {args.account}"
         exit_code = 2
@@ -66,7 +66,7 @@ def main() -> int:
         try:
             client.validate_video_access(user.user_id)
             report["checks"]["user_video_permission"] = {"ok": True}
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             report["checks"]["user_video_permission"] = _error_payload(exc)
             report["recommendation"] = (
                 "The token cannot read video.get for its own user. Refresh it with video and groups permissions: "
@@ -89,7 +89,7 @@ def main() -> int:
                         "Confirm administrator access or refresh the token."
                     )
                     exit_code = 3
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 report["checks"]["managed_community"] = _error_payload(exc)
                 report["recommendation"] = (
                     f"Refresh the VK token with groups permission: video-manager vk login --account {args.account}"
@@ -103,7 +103,7 @@ def main() -> int:
                     "ok": True,
                     "visible_video_count": len(videos),
                 }
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 report["checks"]["community_video_access"] = _error_payload(exc)
                 report["recommendation"] = (
                     "Token identity, video permission, and community administration are valid, but VK denied "

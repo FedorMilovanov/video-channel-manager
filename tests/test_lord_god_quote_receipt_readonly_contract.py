@@ -60,7 +60,7 @@ def test_immutable_plan_rejects_caption_tampering(reader):
 )
 def test_malformed_paging_fails_closed(reader, monkeypatch, paging):
     monkeypatch.setattr(reader, "graph_get", lambda *args, **kwargs: {"data": [], "paging": paging})
-    with pytest.raises(RuntimeError, match="malformed|incomplete"):
+    with pytest.raises(RuntimeError, match=r"malformed|incomplete"):
         reader.list_media("offline-token")
 
 
@@ -104,7 +104,7 @@ def test_invalid_provider_photo_evidence_is_not_proven(reader, field, value):
     row = reader.read_plan()[0]
     post = _image(row)
     post[field] = value
-    with pytest.raises(RuntimeError, match="not proven|Invalid IMAGE"):
+    with pytest.raises(RuntimeError, match=r"not proven|Invalid IMAGE"):
         reader.exact_receipt(row, [post])
 
 

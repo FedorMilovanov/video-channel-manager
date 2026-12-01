@@ -172,7 +172,7 @@ def test_duplicate_early_and_original_verified_receipts_are_incident_not_suppres
     _initialized(tmp_path)
     _verified_early(tmp_path)
     _set_state(tmp_path, ORIGINAL, state="published", message_id=28)
-    with pytest.raises(ValueError, match="both.*verified"):
+    with pytest.raises(ValueError, match=r"both.*verified"):
         school.audit_expired(datetime(2026, 11, 17, 14, 30, tzinfo=LOCAL), checkout=tmp_path)
     with pytest.raises(ValueError, match="reconcile without replay"):
         school.due(tmp_path, now=datetime(2026, 11, 17, 12, 37, tzinfo=LOCAL))

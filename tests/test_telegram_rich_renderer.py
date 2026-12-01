@@ -213,7 +213,7 @@ def test_render_document_round_trips_through_plain_projection() -> None:
     _, document = ALL_RENDER_SCENARIOS[0]
     telegram_document, result = render_rich_document(document, _target())
     assert result.render_sha256.startswith("sha256:")
-    assert result.article_digest == telegram_document.target.profile_sha256 or True  # target is caller-provided
+    assert result.article_digest == document.digest
 
 
 def test_map_block_zoom_is_clamped_in_expected_returned() -> None:

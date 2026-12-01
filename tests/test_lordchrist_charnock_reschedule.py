@@ -873,7 +873,7 @@ def test_v3_real_calendar_preview_exact_reviewed_sources_and_announcements(numbe
     assert len(payload.nodes) == entry["reviewed_node_count"]
     assert ledger == snapshot
     assert entry["release_approval"] is None
-    with pytest.raises(RuntimeError, match="release evidence|TELEGRAM SEND HOLD"):
+    with pytest.raises(RuntimeError, match=r"release evidence|TELEGRAM SEND HOLD"):
         m.require_v3_release(entry)
 
 
@@ -933,7 +933,7 @@ def test_v3_refuses_duplicate_dates_or_identity_drift(tmp_path, field):
     data = _copy_v3_contract(tmp_path)
     data["slots"][0][field] = data["slots"][1][field]
     (tmp_path / m.V3_CALENDAR).write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(RuntimeError, match="identity/date|identity drifted"):
+    with pytest.raises(RuntimeError, match=r"identity/date|identity drifted"):
         m.load_recovery_calendar_v3(tmp_path)
 
 

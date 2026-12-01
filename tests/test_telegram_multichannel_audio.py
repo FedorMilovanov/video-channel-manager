@@ -491,7 +491,7 @@ def test_canonical_audio_history_blocks_other_unresolved_release(tmp_path, monke
         current_intent_id=prepared.envelope.intent_id,
         now=NOW,
     )
-    with pytest.raises(ValueError, match="already published|unresolved channel"):
+    with pytest.raises(ValueError, match=r"already published|unresolved channel"):
         require_audio_channel_admission(candidate, new_path, revised.publication_id, now=NOW)
 
 
@@ -625,7 +625,7 @@ def test_remote_audio_claim_allows_only_one_sender(tmp_path, monkeypatch, race_a
     else:
         assert winner().provider_effect == "may_exist"
 
-    with pytest.raises(ValueError, match="not the exact current remote state|Git push failed"):
+    with pytest.raises(ValueError, match=r"not the exact current remote state|Git push failed"):
         _send_persisted_once(profile, release, second / relative, envelope, tmp_path / "second-outcome.json")
     assert len(calls) == 1
     assert not (tmp_path / "second-outcome.json").exists()
@@ -719,7 +719,7 @@ def test_publish_audio_command_uses_single_durable_executor(tmp_path, monkeypatc
     ]
     monkeypatch.setattr(sys, "argv", args)
     if scenario != "verified":
-        with pytest.raises(ValueError, match="exact strict-next|write-disabled|outside the durable"):
+        with pytest.raises(ValueError, match=r"exact strict-next|write-disabled|outside the durable"):
             main()
         assert not checks and not calls and not output.exists()
         assert _git(state, "rev-parse", "HEAD") == base
@@ -848,7 +848,7 @@ def test_register_audio_release_without_provider_access(tmp_path, monkeypatch, s
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli.preflight_channel", forbidden)
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._send_exact_payload", forbidden)
     if scenario != "registered":
-        with pytest.raises(ValueError, match="tracked reviewed|exact authorized|exact pinned"):
+        with pytest.raises(ValueError, match=r"tracked reviewed|exact authorized|exact pinned"):
             _register_audio_release(profile, release, binding_path, state)
         assert _git(state, "rev-parse", "HEAD") == base
         assert not (directory / "audio-releases").exists()

@@ -195,3 +195,163 @@ def test_closed_gop_proof_fails_when_ffprobe_packet_location_is_missing(
         inspect_instagram_closed_gop(media, expected_codec="h264")
 
     assert caught.value.reasons == ("intra_packet_location_missing:0",)
+
+
+def test_nal_and_idr_helpers_reject_malformed_access_units() -> None:
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._nal_types(b"abc", codec="h264", nal_length_size=3)
+    assert caught.value.reasons == ("nal_length_size_unsupported",)
+
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._nal_types(b"\x00\x00", codec="h264", nal_length_size=4)
+    assert caught.value.reasons == ("truncated_nal_length_prefix",)
+
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._nal_types(b"\x00\x00\x00\x00", codec="h264", nal_length_size=4)
+    assert caught.value.reasons == ("invalid_length_prefixed_nal_unit",)
+
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._nal_types(b"\x00\x00\x00\x01\x85", codec="h264", nal_length_size=4)
+    assert caught.value.reasons == ("invalid_h264_nal_header",)
+
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._nal_types(b"\x00\x00\x00\x01\x60", codec="h264", nal_length_size=4)
+    assert caught.value.reasons == ("invalid_h264_nal_type",)
+
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._nal_types(b"\x00\x00\x00\x01\x26", codec="hevc", nal_length_size=4)
+    assert caught.value.reasons == ("invalid_hevc_nal_header",)
+
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._nal_types(b"\x00\x00\x00\x02\x01\x01", codec="av1", nal_length_size=4)
+    assert caught.value.reasons == ("video_codec_not_h264_or_hevc",)
+
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._nal_types(b"", codec="h264", nal_length_size=4)
+    assert caught.value.reasons == ("access_unit_has_no_nal_units",)
+
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._is_idr_access_unit((5,), codec="vp9")
+    assert caught.value.reasons == ("video_codec_not_h264_or_hevc",)
+
+
+def test_intra_frames_and_inspect_closed_gop_fail_closed_error_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from video_channel_manager.instagram.mp4_structure import InstagramMp4StructureError
+
+    media = tmp_path / "sample.mp4"
+    media.write_bytes(b"0123456789abcdef")
+
+    with pytest.raises(ValueError, match="timeout_seconds must be positive"):
+        gop_module._intra_frames(media, ffprobe="ffprobe", timeout_seconds=0)
+
+    def _raise_fnf(*args: object, **kwargs: object) -> object:
+        raise FileNotFoundError("no ffprobe")
+
+    monkeypatch.setattr(subprocess, "run", _raise_fnf)
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._intra_frames(media, ffprobe="ffprobe", timeout_seconds=1.0)
+    assert caught.value.reasons == ("ffprobe_not_found",)
+
+    def _raise_timeout(*args: object, **kwargs: object) -> object:
+        raise subprocess.TimeoutExpired(cmd=["ffprobe"], timeout=1.0)
+
+    monkeypatch.setattr(subprocess, "run", _raise_timeout)
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._intra_frames(media, ffprobe="ffprobe", timeout_seconds=1.0)
+    assert caught.value.reasons == ("ffprobe_closed_gop_timeout",)
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args=["ffprobe"], returncode=1, stdout="", stderr="bad"),
+    )
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._intra_frames(media, ffprobe="ffprobe", timeout_seconds=1.0)
+    assert caught.value.reasons == ("ffprobe_closed_gop_failed",)
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args=["ffprobe"], returncode=0, stdout="{bad", stderr=""),
+    )
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._intra_frames(media, ffprobe="ffprobe", timeout_seconds=1.0)
+    assert caught.value.reasons == ("ffprobe_closed_gop_invalid_json",)
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args=["ffprobe"], returncode=0, stdout="[]", stderr=""),
+    )
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._intra_frames(media, ffprobe="ffprobe", timeout_seconds=1.0)
+    assert caught.value.reasons == ("ffprobe_closed_gop_non_object",)
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args=["ffprobe"], returncode=0, stdout='{"frames": "bad"}', stderr=""
+        ),
+    )
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._intra_frames(media, ffprobe="ffprobe", timeout_seconds=1.0)
+    assert caught.value.reasons == ("ffprobe_closed_gop_frames_missing",)
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: _completed([{"pict_type": "P", "pkt_pos": 0, "pkt_size": 4}]),
+    )
+    with pytest.raises(InstagramClosedGopError) as caught:
+        gop_module._intra_frames(media, ffprobe="ffprobe", timeout_seconds=1.0)
+    assert caught.value.reasons == ("intra_frame_missing",)
+
+    # Missing file
+    with pytest.raises(InstagramClosedGopError) as caught:
+        inspect_instagram_closed_gop(tmp_path / "does-not-exist.mp4")
+    assert caught.value.reasons == ("media_file_missing",)
+
+    # Structure error forwarding
+    def _raise_struct(path: Path) -> InstagramMp4VideoSampleEvidence:
+        raise InstagramMp4StructureError(("mp4_missing_moov",))
+
+    monkeypatch.setattr(gop_module, "inspect_instagram_mp4_video_sample", _raise_struct)
+    with pytest.raises(InstagramClosedGopError) as caught:
+        inspect_instagram_closed_gop(media)
+    assert caught.value.reasons == ("mp4_missing_moov",)
+
+    # Codec mismatch
+    monkeypatch.setattr(
+        gop_module,
+        "inspect_instagram_mp4_video_sample",
+        lambda path: InstagramMp4VideoSampleEvidence("avc1", "h264", 4),
+    )
+    with pytest.raises(InstagramClosedGopError) as caught:
+        inspect_instagram_closed_gop(media, expected_codec="hevc")
+    assert caught.value.reasons == ("mp4_sample_codec_mismatch",)
+
+    # Packet outside file
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: _completed([{"pict_type": "I", "pkt_pos": 8, "pkt_size": 999}]),
+    )
+    with pytest.raises(InstagramClosedGopError) as caught:
+        inspect_instagram_closed_gop(media, expected_codec="h264")
+    assert caught.value.reasons == ("intra_packet_outside_file:0",)
+
+    # Malformed NAL inside frame wraps reason with intra_frame_0 prefix
+    bad_media = tmp_path / "bad-nal.mp4"
+    bad_media.write_bytes(b"prefix00\x00\x00\x00\x00")
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: _completed([{"pict_type": "I", "pkt_pos": 8, "pkt_size": 4}]),
+    )
+    with pytest.raises(InstagramClosedGopError) as caught:
+        inspect_instagram_closed_gop(bad_media, expected_codec="h264")
+    assert caught.value.reasons == ("intra_frame_0:invalid_length_prefixed_nal_unit",)

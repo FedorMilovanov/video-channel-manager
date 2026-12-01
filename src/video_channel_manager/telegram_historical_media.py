@@ -209,7 +209,7 @@ def _sha256(data: bytes) -> str:
 
 
 def _sha1(data: bytes) -> str:
-    return hashlib.sha1(data).hexdigest()  # noqa: S324 - upstream archival identity is SHA-1 by contract
+    return hashlib.sha1(data).hexdigest()
 
 
 def _image_probe(data: bytes) -> tuple[Literal["image/jpeg", "image/png"], int, int]:

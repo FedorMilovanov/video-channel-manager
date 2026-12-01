@@ -160,7 +160,7 @@ def test_send_photo_once_rejects_local_media_drift_before_http(
         return httpx.Response(500, json={"ok": False}, request=request)
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(ValueError, match="byte-size|SHA-256"):
+        with pytest.raises(ValueError, match=r"byte-size|SHA-256"):
             send_photo_once(profile, target, payload, token="test-token", client=client, now=NOW)
     assert calls == 0
 

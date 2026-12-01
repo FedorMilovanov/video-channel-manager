@@ -238,7 +238,7 @@ def test_instagram_resumable_binary_upload_refuses_a_foreign_upload_uri_before_d
         handler=lambda request: httpx.Response(200, json={"success": True}, request=request),
     )
     try:
-        with pytest.raises(InstagramProviderError, match="rupload.facebook.com"):
+        with pytest.raises(InstagramProviderError, match=r"rupload\.facebook\.com"):
             client.upload_local_video(  # type: ignore[attr-defined]
                 "https://evil.example.com/upload", _BytesStream(MEDIA_BYTES), file_size=len(MEDIA_BYTES)
             )

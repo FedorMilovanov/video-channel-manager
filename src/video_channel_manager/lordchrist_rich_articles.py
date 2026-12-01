@@ -88,7 +88,7 @@ def git_blob_sha(path: Path) -> str:
     """Return the git blob identity of a file (the identity the queue commits to)."""
 
     data = path.read_bytes()
-    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()  # noqa: S324
+    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
 
 
 def _identity(raw: Any, *, field: str, root: Path) -> tuple[Path, str]:

@@ -206,7 +206,7 @@ def test_reconcile_stops_on_open_wall_get_circuit_before_any_provider_call(tmp_p
     )
     writer.flood_control.record("wall.get")
 
-    with pytest.raises(VkWriteError, match="circuit is open for wall.get") as captured:
+    with pytest.raises(VkWriteError, match=r"circuit is open for wall\.get") as captured:
         writer.reconcile_exact(wall=parse_video_wall_operation(_operation()))
 
     assert captured.value.attempts == 0
@@ -285,7 +285,7 @@ class _PostflightReadErrorWriter(_ScheduleWriter):
 def test_schedule_postflight_wall_get_rejection_is_unknown() -> None:
     writer = _PostflightReadErrorWriter(after=_capture())
 
-    with pytest.raises(UnknownProviderOutcomeError, match="wall.get"):
+    with pytest.raises(UnknownProviderOutcomeError, match=r"wall\.get"):
         writer.schedule(wall=parse_video_wall_operation(_operation()))
 
     assert writer.wall_post_calls == 1
@@ -333,7 +333,7 @@ def test_adapter_classifies_preflight_wall_get_rejection_as_retry_safe(
         )
     )
 
-    with pytest.raises(OperationRejectedError, match="wall.get"):
+    with pytest.raises(OperationRejectedError, match=r"wall\.get"):
         adapter.execute(_operation())
 
 

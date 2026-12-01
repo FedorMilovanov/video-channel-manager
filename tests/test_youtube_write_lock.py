@@ -23,18 +23,18 @@ class _FakeKernel32:
         self.last_error = last_error
         self.closed: list[int] = []
 
-    def OpenProcess(self, access: int, inherit_handle: bool, pid: int) -> int:  # noqa: N802
+    def OpenProcess(self, access: int, inherit_handle: bool, pid: int) -> int:
         assert access == 0x1000
         assert inherit_handle is False
         assert pid > 0
         return self.handle
 
-    def GetExitCodeProcess(self, handle: int, exit_code: object) -> int:  # noqa: N802
+    def GetExitCodeProcess(self, handle: int, exit_code: object) -> int:
         assert handle == self.handle
         exit_code._obj.value = self.exit_code  # type: ignore[attr-defined]
         return 1
 
-    def CloseHandle(self, handle: int) -> int:  # noqa: N802
+    def CloseHandle(self, handle: int) -> int:
         self.closed.append(handle)
         return 1
 

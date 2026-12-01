@@ -302,7 +302,7 @@ def test_verified_canary_requires_exact_durable_v4_render_before_next_send(tmp_p
         payload["provider_payload_sha256"] = "sha256:" + "0" * 64
         evidence.write_text(json.dumps(payload))
     with pytest.raises(
-        ValueError, match="invalid rendered Telegram post|differs from the reviewed presentation policy"
+        ValueError, match=r"invalid rendered Telegram post|differs from the reviewed presentation policy"
     ):
         validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path), require_provider_writes=True)
 

@@ -104,7 +104,7 @@ def test_cross_channel_mislabel_and_multi_video_writes_refused(kind: str) -> Non
         operations.append({"video_id": "Another0000", "channel_id": channel, "after_description": NEW_TEXT})
     elif kind == "operation_owner":
         operations[0]["channel_id"] = "UCother"
-    with pytest.raises(ValueError, match="one exact owner-bound|independent"):
+    with pytest.raises(ValueError, match=r"one exact owner-bound|independent"):
         _check(payload, operations, channel=channel)
 
 

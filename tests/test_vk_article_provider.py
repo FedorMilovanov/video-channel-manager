@@ -398,3 +398,222 @@ def test_vk_article_wall_writer_and_adapter_reconcile_offline(tmp_path: Path, mo
     adapter.writer = writer
     rec_out = adapter.reconcile(approved_op)
     assert rec_out["status"] == "reconciled_exact_post"
+
+
+def test_vk_article_validation_policy_and_writer_rejection_guards(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    from video_channel_manager.wave_engine.engine import OperationRejectedError
+
+    # Field validators
+    with pytest.raises(VkArticleWallError, match="exact non-empty string"):
+        provider_module._exact_string("  padded ", field="f")
+    with pytest.raises(VkArticleWallError, match="exact integer"):
+        provider_module._exact_int(True, field="n")
+    with pytest.raises(VkArticleWallError, match="absolute HTTPS URL"):
+        provider_module._https_url("http://thelegendarypoet.ru/x", field="u")
+    with pytest.raises(VkArticleWallError, match="must use host"):
+        provider_module._https_url("https://example.org/x", field="u", required_host="thelegendarypoet.ru")
+    with pytest.raises(VkArticleWallError, match="canonical VK plain text"):
+        provider_module._normalized_message(f"Trailing \r\n{ARTICLE_URL}", article_url=ARTICLE_URL)
+    with pytest.raises(VkArticleWallError, match="15,000-character"):
+        provider_module._normalized_message(("а" * 15_001) + f"\n{ARTICLE_URL}", article_url=ARTICLE_URL)
+    with pytest.raises(VkArticleWallError, match="exact article URL once"):
+        provider_module._normalized_message("Без ссылки", article_url=ARTICLE_URL)
+    with pytest.raises(VkArticleWallError, match="object or null"):
+        provider_module._parse_required_canary("bad")
+    with pytest.raises(VkArticleWallError, match="required_canary message digest mismatch"):
+        provider_module._parse_required_canary(
+            {
+                "editorial_operation_id": "op-1",
+                "article_url": ARTICLE_URL,
+                "message": MESSAGE,
+                "message_sha256": "sha256:" + "0" * 64,
+                "publish_date": PUBLISH_DATE,
+            }
+        )
+
+    # parse_article_operation guards
+    base_op = _operation()
+    with pytest.raises(VkArticleWallError, match="unsupported operation kind"):
+        parse_article_operation(base_op.model_copy(update={"operation_kind": "other.kind"}))
+    with pytest.raises(VkArticleWallError, match="project/community/owner binding"):
+        parse_article_operation(
+            base_op.model_copy(
+                update={
+                    "project": ProjectBinding.model_construct(
+                        project_key="other",
+                        community_id=1,
+                        owner_id=-1,
+                    )
+                }
+            )
+        )
+    for bad_update, expected_msg in (
+        ({"asset_sha256": "BAD"}, "lowercase SHA-256"),
+        ({"policy_sha256": "sha256:" + "0" * 64}, "approved article policy"),
+        ({"guid": "bad-guid"}, "vcm-art-"),
+    ):
+        pl = dict(base_op.payload)
+        pl.update(bad_update)
+        with pytest.raises(VkArticleWallError, match=expected_msg):
+            parse_article_operation(base_op.model_copy(update={"payload": pl}))
+
+    # _expected_canary & assert_approved_article_operation guards
+    with pytest.raises(VkArticleWallError, match="no canary operation"):
+        provider_module._expected_canary({"operations": []})
+
+    repo = _temporary_repository(tmp_path / "pol1")
+    pol_file = repo / VK_ARTICLE_POLICY_RELATIVE_PATH
+    orig_pol_text = pol_file.read_text(encoding="utf-8")
+    approved_art = parse_article_operation(_approved_operation())
+
+    pol_file.write_text("{invalid", encoding="utf-8")
+    with pytest.raises(VkArticleWallError, match="cannot read approved article policy"):
+        provider_module.assert_approved_article_operation(repository_root=repo, article=approved_art)
+
+    pol_file.write_text("[]", encoding="utf-8")
+    with pytest.raises(VkArticleWallError, match="JSON object"):
+        provider_module.assert_approved_article_operation(repository_root=repo, article=approved_art)
+
+    pol_file.write_text('{"policy_sha256": "bad"}', encoding="utf-8")
+    with pytest.raises(VkArticleWallError, match="policy digest mismatch"):
+        provider_module.assert_approved_article_operation(repository_root=repo, article=approved_art)
+
+    import dataclasses
+
+    pol_file.write_text(orig_pol_text, encoding="utf-8")
+    with pytest.raises(VkArticleWallError, match="absent or duplicated"):
+        provider_module.assert_approved_article_operation(
+            repository_root=repo,
+            article=dataclasses.replace(approved_art, editorial_operation_id="missing-id"),
+        )
+    with pytest.raises(VkArticleWallError, match="differs from its exact approved policy row"):
+        provider_module.assert_approved_article_operation(
+            repository_root=repo,
+            article=dataclasses.replace(approved_art, publish_date=approved_art.publish_date + 1),
+        )
+    with pytest.raises(VkArticleWallError, match="guid differs"):
+        provider_module.assert_approved_article_operation(
+            repository_root=repo,
+            article=dataclasses.replace(approved_art, guid="vcm-art-0000000000000000000000000000"),
+        )
+    with pytest.raises(VkArticleWallError, match="cannot require itself"):
+        provider_module.assert_approved_article_operation(
+            repository_root=repo,
+            article=dataclasses.replace(approved_art, required_canary={"x": 1}),
+        )
+
+    # Batch row (ordinal 2) requires exact canary
+    pol_obj = json.loads(orig_pol_text)
+    row2 = pol_obj["operations"][1]
+    seed2 = (
+        f"{VK_ARTICLE_APPROVED_POLICY_SHA256}:{row2['operation_id']}:{row2['publish_date']}:{row2['message_sha256']}"
+    )
+    guid2 = "vcm-art-" + hashlib.sha256(seed2.encode("utf-8")).hexdigest()[:28]
+    art2 = ArticleOperation(
+        editorial_operation_id=row2["operation_id"],
+        account_alias=VK_ARTICLE_ACCOUNT_ALIAS,
+        article_url=row2["url"],
+        image_source_url=row2["image_url"],
+        message=row2["message"],
+        message_sha256=row2["message_sha256"],
+        publish_date=row2["publish_date"],
+        guid=guid2,
+        asset_path="asset.jpg",
+        asset_sha256="a" * 64,
+        asset_width=1200,
+        asset_height=630,
+        policy_sha256=VK_ARTICLE_APPROVED_POLICY_SHA256,
+        required_canary=None,
+    )
+    with pytest.raises(VkArticleWallError, match="lacks the exact approved canary requirement"):
+        provider_module.assert_approved_article_operation(repository_root=repo, article=art2)
+
+    # jpeg_dimensions edge cases: filler bytes, APP0 skip, short SOF, zero dims, missing SOF
+    app0_then_sof = b"\xff\xd8\x00\xff\xff\xd0\xff\xe0\x00\x04\x00\x00" + _jpeg()[2:]
+    assert jpeg_dimensions(app0_then_sof) == (1200, 630)
+    with pytest.raises(VkArticleWallError, match="SOF segment is too short"):
+        jpeg_dimensions(b"\xff\xd8\xff\xc0\x00\x04\x00\x00\xff\xd9")
+    with pytest.raises(VkArticleWallError, match="invalid dimensions"):
+        jpeg_dimensions(_jpeg(width=0, height=630))
+    with pytest.raises(VkArticleWallError, match="dimensions were not found"):
+        jpeg_dimensions(b"\xff\xd8\xff\xe0\x00\x04\x00\x00\xff\xd9")
+
+    # Writer preflight & upload/save/reconcile guards
+    dup_post = _post(post_id=1, text=MESSAGE, publish_date=PUBLISH_DATE)
+    with pytest.raises(VkArticleWallError, match="more than one exact"):
+        VkArticleWallWriter._preflight_conflicts(_capture(postponed=[dup_post, {**dup_post, "id": 2}]), _article())
+    with pytest.raises(VkArticleWallError, match="already published"):
+        VkArticleWallWriter._preflight_conflicts(_capture(published=[dup_post]), _article())
+    non_exact_same_msg = {**dup_post, "attachments": []}
+    with pytest.raises(VkArticleWallError, match="non-exact"):
+        VkArticleWallWriter._preflight_conflicts(_capture(published=[non_exact_same_msg]), _article())
+    with pytest.raises(VkArticleWallError, match="postponed canary is absent"):
+        VkArticleWallWriter._assert_canary(
+            _capture(), {"message": MESSAGE, "article_url": ARTICLE_URL, "publish_date": PUBLISH_DATE}
+        )
+
+    w = object.__new__(VkArticleWallWriter)
+    w._read_wall_surface = lambda **_kw: ([], 1, False)  # type: ignore[method-assign]
+    with pytest.raises(VkArticleWallError, match="incomplete"):
+        w.capture_complete_wall()
+    w._read_wall_surface = lambda **_kw: ([], 1, True)  # type: ignore[method-assign]
+    cap_ok = w.capture_complete_wall()
+    assert cap_ok.published == ()
+
+    w._call = lambda *_a, **_kw: {"upload_url": "http://insecure"}  # type: ignore[method-assign]
+    with pytest.raises(VkArticleWallError, match="no usable HTTPS URL"):
+        w._wall_upload_url()
+
+    for bad_json, err_match in (
+        ([], "non-object"),
+        ({"photo": ""}, "no photo"),
+        ({"photo": "p", "hash": ""}, "no hash"),
+        ({"photo": "p", "hash": "h", "server": "1"}, "exact integer"),
+    ):
+        w._http_client = httpx.Client(transport=httpx.MockTransport(lambda _r, j=bad_json: httpx.Response(200, json=j)))
+        with pytest.raises(RuntimeError, match=err_match):
+            w._upload_jpeg_once(upload_url="https://pu.vk.com/u", article=_article(), jpeg=_jpeg())
+
+    w._call = lambda *_a, **_kw: []  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError, match="returned 0 photos"):
+        w._save_wall_photo({"photo": "p", "server": 1, "hash": "h"})
+    w._call = lambda *_a, **_kw: [{"owner_id": 0, "id": 0}]  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError, match="invalid photo identity"):
+        w._save_wall_photo({"photo": "p", "server": 1, "hash": "h"})
+
+    w.capture_complete_wall = lambda **_kw: _capture()  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError, match="requires one match"):
+        w.reconcile_exact(article=_article())
+    w.capture_complete_wall = lambda **_kw: _capture(published=[dup_post])  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError, match="not on the postponed surface"):
+        w.reconcile_exact(article=_article())
+
+    # Adapter init & dimension/time rejection guards
+    with pytest.raises(ValueError, match="exact local VK alias"):
+        VkPostponedArticlePhotoAdapter(repository_root=repo, account_alias="wrong-alias")
+
+    bad_jpeg = _jpeg(width=800, height=600)
+    (repo / "asset.jpg").write_bytes(bad_jpeg)
+    op_bad_dim = _approved_operation()
+    pl_dim = dict(op_bad_dim.payload)
+    pl_dim["asset_sha256"] = hashlib.sha256(bad_jpeg).hexdigest()
+    adp = _adapter(repo, _FakeWriter())
+    monkeypatch.setattr(provider_module, "datetime", _FrozenDateTime)
+    with pytest.raises(OperationRejectedError, match="dimensions differ"):
+        adp.execute(op_bad_dim.model_copy(update={"payload": pl_dim}))
+
+    (repo / "asset.jpg").write_bytes(_jpeg())
+
+    class _LateDateTime:
+        @classmethod
+        def now(cls, tz: object = None) -> RealDateTime:
+            return RealDateTime(2035, 1, 1, 0, 0, tzinfo=UTC)
+
+    monkeypatch.setattr(provider_module, "datetime", _LateDateTime)
+    with pytest.raises(OperationRejectedError, match="not safely in the future"):
+        adp.execute(_approved_operation())

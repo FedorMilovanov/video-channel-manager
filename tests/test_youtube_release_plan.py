@@ -242,7 +242,7 @@ def test_resigned_release_plan_rejects_draft_or_rights_hold_copy(tmp_path: Path,
         {key: value for key, value in plan.items() if key != "release_plan_sha256"}
     )
 
-    with pytest.raises(UploadPlanError, match="Unresolved metadata|Publication hold marker"):
+    with pytest.raises(UploadPlanError, match=r"Unresolved metadata|Publication hold marker"):
         validate_release_plan(plan, verify_files=False)
 
 

@@ -50,7 +50,7 @@ def _get_json(url: str, token: str) -> Any:
         method="GET",
     )
     try:
-        with urlopen(request, timeout=12) as response:  # noqa: S310 — exact GitHub API prefix above
+        with urlopen(request, timeout=12) as response:
             return json.load(response)
     except (HTTPError, URLError, TimeoutError, ValueError) as exc:
         raise SemanticApprovalHold("independent GitHub review readback unavailable") from exc

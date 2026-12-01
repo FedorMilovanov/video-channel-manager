@@ -55,7 +55,7 @@ def main() -> int:
 
     details_by_id: dict[str, dict[str, Any]] = {}
     for batch in chunks(video_ids, 50):
-        response = client._get(  # noqa: SLF001 - temporary owner-only enrichment utility
+        response = client._get(
             "videos",
             params={
                 "part": "fileDetails,processingDetails",

@@ -871,15 +871,19 @@ class InstagramProviderClient:
 class InstagramProductionService:
     """Safe orchestration for preflight, publish, resume and reconciliation."""
 
-    _PUBLISH_AMBIGUOUS = {
-        PublicationStatus.PUBLISH_REQUESTED,
-        PublicationStatus.PUBLISH_UNKNOWN,
-        PublicationStatus.PUBLISHED_UNRESOLVED,
-    }
-    _CONTAINER_AMBIGUOUS = {
-        PublicationStatus.CONTAINER_REQUESTED,
-        PublicationStatus.CONTAINER_UNKNOWN,
-    }
+    _PUBLISH_AMBIGUOUS = frozenset(
+        {
+            PublicationStatus.PUBLISH_REQUESTED,
+            PublicationStatus.PUBLISH_UNKNOWN,
+            PublicationStatus.PUBLISHED_UNRESOLVED,
+        }
+    )
+    _CONTAINER_AMBIGUOUS = frozenset(
+        {
+            PublicationStatus.CONTAINER_REQUESTED,
+            PublicationStatus.CONTAINER_UNKNOWN,
+        }
+    )
 
     def __init__(
         self,

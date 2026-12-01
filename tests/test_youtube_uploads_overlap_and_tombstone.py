@@ -114,7 +114,7 @@ def test_confirmed_deleted_upload_is_ignored_only_after_owner_videos_list_omits_
 def test_unconfirmed_deleted_marker_must_still_fail_closed(tmp_path: Path) -> None:
     pages = {"": {"items": [_live_item("LIVE", "PLI1"), _deleted_item("MISSING", "PLI2", exact=False)]}}
     client, _ = _setup(tmp_path, pages, {"LIVE"})
-    with pytest.raises(YouTubeApiError, match="omitted upload IDs.*MISSING"):
+    with pytest.raises(YouTubeApiError, match=r"omitted upload IDs.*MISSING"):
         client.list_videos("UC1")
 
 
@@ -137,7 +137,7 @@ def test_reused_playlist_item_id_with_different_video_ids_is_blocked(tmp_path: P
 def test_missing_unmarked_upload_remains_fail_closed(tmp_path: Path) -> None:
     pages = {"": {"items": [_live_item("VID1", "PLI1"), _live_item("MISSING", "PLI2")]}}
     client, requests = _setup(tmp_path, pages, {"VID1"})
-    with pytest.raises(YouTubeApiError, match="omitted upload IDs.*MISSING"):
+    with pytest.raises(YouTubeApiError, match=r"omitted upload IDs.*MISSING"):
         client.list_videos("UC1")
     assert requests == ["VID1,MISSING"]
 

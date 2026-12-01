@@ -521,3 +521,54 @@ def test_postponed_text_edit_plan_validators_loaders_and_classify_conflicts(tmp_
         op,
         {"owner_id": OWNER_ID, "id": 12513, "date": op["publish_date"], "attachments": [], "text": "other"},
     ) == (VkPostponedTextState.CONFLICT, "text_matches_neither_before_nor_after")
+
+
+def test_postponed_text_edit_identity_rule_surface_and_snapshot_guards(tmp_path: Path) -> None:
+    import video_channel_manager.platforms.vk.postponed_text_edit as pte
+    from video_channel_manager.platforms.vk.postponed_text_edit import VkPostponedTextEditError
+
+    arr_path = tmp_path / "arr.json"
+    arr_path.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON document must be an object"):
+        pte._read_json_object(arr_path)
+
+    for ident_kwargs, msg in (
+        ({"project_key": "milovi", "community_id": 0, "owner_id": 0}, "positive exact integer"),
+        ({"project_key": "milovi", "community_id": 68859909, "owner_id": 68859909}, "exactly equal -community_id"),
+        ({"project_key": "unknown-proj", "community_id": 68859909, "owner_id": -68859909}, "unknown or inconsistent"),
+    ):
+        with pytest.raises(ValueError, match=msg):
+            pte._validate_project_identity(**ident_kwargs)
+
+    for raw_rule, msg in (
+        ("not-a-dict", r"rules\[0\] must be an object"),
+        ({"match": "regex", "value": "x", "expected_per_post": 1}, r"rules\[0\]\.match must be exact or prefix"),
+        ({"match": "exact", "value": "a\nb", "expected_per_post": 1}, r"rules\[0\]\.value must be one non-empty line"),
+        (
+            {"match": "exact", "value": "a", "expected_per_post": True},
+            r"rules\[0\]\.expected_per_post must be a non-negative",
+        ),
+    ):
+        with pytest.raises(ValueError, match=msg):
+            pte._validate_rule(raw_rule, index=0)
+
+    with pytest.raises(VkPostponedTextEditError, match="attachment #0 is not an object"):
+        pte._require_attachment_list({"attachments": ["bad"]}, context="post 1")
+
+    with pytest.raises(VkPostponedTextEditError, match="invalid post identity"):
+        pte._postponed_by_id([{"owner_id": 999, "id": 1}], owner_id=OWNER_ID)
+    with pytest.raises(VkPostponedTextEditError, match="duplicated post_id"):
+        pte._postponed_by_id([{"owner_id": OWNER_ID, "id": 1}, {"owner_id": OWNER_ID, "id": 1}], owner_id=OWNER_ID)
+
+    with pytest.raises(VkPostponedTextEditError, match="matches multiple removal rules"):
+        pte._apply_rules(
+            "Keep\nRemove me",
+            [
+                {"match": "exact", "value": "Remove me", "expected_per_post": 1},
+                {"match": "prefix", "value": "Remove", "expected_per_post": 1},
+            ],
+        )
+    with pytest.raises(VkPostponedTextEditError, match="expected 2 match"):
+        pte._apply_rules("Keep\nRemove me", [{"match": "exact", "value": "Remove me", "expected_per_post": 2}])
+    with pytest.raises(VkPostponedTextEditError, match="empty post"):
+        pte._apply_rules("Remove me", [{"match": "exact", "value": "Remove me", "expected_per_post": 1}])

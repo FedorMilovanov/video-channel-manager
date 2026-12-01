@@ -12,7 +12,7 @@ from video_channel_manager.config import get_settings
 from video_channel_manager.platforms.vk import VkApiClient, VkTokenStore
 
 from lord_god_article_wave_v3 import photo_wave_v5 as v5
-from lord_god_article_wave_v3 import photo_wave_v5_compat as photo_wave_v5_compat  # noqa: F401
+from lord_god_article_wave_v3 import photo_wave_v5_compat as photo_wave_v5_compat
 from lord_god_article_wave_v3 import photo_wave_v5_upload_retry as upload_retry
 from lord_god_article_wave_v3.common import (
     ACCOUNT_ALIAS,

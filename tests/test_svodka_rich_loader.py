@@ -105,8 +105,11 @@ def test_footnotes_and_sources_are_carried_as_provenance() -> None:
     assert document.sources[0].source_id == "src-nasa-venus-facts"
     assert document.sources[0].url.startswith("https://")
     # footnotes must not be injected into the visible text (editorial copy stays intact)
-    visible = " ".join(str(fragment) for fragment in document.metadata.title.split())
-    assert "1" not in visible or True
+    from video_channel_manager.telegram_rich_validation import plain_text
+
+    visible = plain_text(document)
+    assert "[1]" not in visible
+    assert "science.nasa.gov" not in visible
 
 
 def test_media_slots_are_preserved_as_plans_not_assets() -> None:

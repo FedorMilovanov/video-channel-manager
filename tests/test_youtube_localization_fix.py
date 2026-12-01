@@ -610,7 +610,7 @@ def test_localization_postflight_missing_tags_never_verifies(tmp_path: Path, del
         return httpx.Response(200, json={"items": [current]})
 
     writer = _writer(tmp_path, handle, verification_delays=delays)
-    with pytest.raises(YouTubeWriteError, match="snippet.protected_fields"):
+    with pytest.raises(YouTubeWriteError, match=r"snippet\.protected_fields"):
         writer.replace_localized_description(**_args(original))
     assert methods == ["GET", "PUT", *(["GET"] * (1 + len(delays)))]
 

@@ -114,7 +114,7 @@ def test_cache_reuse_rejects_changed_file_bytes(tmp_path: Path) -> None:
     evidence = _evidence(media)
     media.write_bytes(b"changed-video-bytes")
 
-    with pytest.raises(MediaArtifactError, match="size|SHA-256"):
+    with pytest.raises(MediaArtifactError, match=r"size|SHA-256"):
         _validate(media, evidence)
 
 
@@ -143,7 +143,7 @@ def test_mp4_container_does_not_prove_h264_aac_compatibility(tmp_path: Path) -> 
     media = tmp_path / "video.mp4"
     media.write_bytes(b"vp9-opus-in-mp4")
 
-    with pytest.raises(MediaArtifactError, match="video_codec_not_allowed|audio_codec_not_allowed"):
+    with pytest.raises(MediaArtifactError, match=r"video_codec_not_allowed|audio_codec_not_allowed"):
         build_media_artifact_evidence(
             source=_source(),
             acquisition=controlled_master_acquisition(media),
@@ -167,7 +167,7 @@ def test_remux_evidence_still_requires_compatible_probe(tmp_path: Path) -> None:
         input_artifact_sha256="sha256:" + "2" * 64,
     )
 
-    with pytest.raises(MediaArtifactError, match="video_codec_not_allowed|audio_codec_not_allowed"):
+    with pytest.raises(MediaArtifactError, match=r"video_codec_not_allowed|audio_codec_not_allowed"):
         build_media_artifact_evidence(
             source=_source(),
             acquisition=acquisition,

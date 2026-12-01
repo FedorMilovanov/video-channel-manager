@@ -696,7 +696,7 @@ def test_panorama_scope_cannot_be_removed_or_relabelled(tmp_path: Path, scope):
     else:
         plan["source_scope"] = scope
     finalize_copy_plan(plan, checked_video_ids=[VID])
-    with pytest.raises(ValueError, match="scope|bound chapter source"):
+    with pytest.raises(ValueError, match=r"scope|bound chapter source"):
         require_chapter_release(plan, execute=True, confirm_review_sha256=plan["source_chapter_review_sha256"])
 
 

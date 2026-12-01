@@ -98,5 +98,5 @@ def test_unresolved_v4_provider_intent_blocks_other_lordchrist_writers(
         bot_username="preaching_mp3_bot",
     )
     state.write_text(ledger.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="v4=.*"):
+    with pytest.raises(ValueError, match=r"v4=.*"):
         _guard(state)
