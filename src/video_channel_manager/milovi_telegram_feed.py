@@ -676,6 +676,7 @@ def validate_bundle(
                 if (
                     not isinstance(editorial_guards, dict)
                     or editorial_guards.get("source_visual_rights_verified") is not True
+                    or plan_item.get("rights_verified") is not True
                 ):
                     muted_variant_editorial_blockers.append("source_visual_rights_not_verified")
                 if (
