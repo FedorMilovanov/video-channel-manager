@@ -24,6 +24,7 @@ from video_channel_manager.platforms.youtube import (
 
 def _raw() -> dict[str, Any]:
     return {
+        "kind": "youtube#video",
         "id": "video-test",
         "etag": "one",
         "snippet": {

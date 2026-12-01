@@ -302,6 +302,8 @@ def load_panorama_owner_evidence(
 
     A receipt is historical evidence, never fresh write authority or a quota grant.
     """
+    from video_channel_manager.platforms.youtube.lord_god_presentation import panorama_owner_revision
+
     owner, playlist, sources = (
         json.loads(p.read_text(encoding="utf-8-sig")) for p in (owner_file, playlist_file, source_file)
     )
@@ -320,7 +322,7 @@ def load_panorama_owner_evidence(
         raise ValueError("Incomplete owner metadata/localization response")
     before = snippet.get("description")
     title = snippet.get("title")
-    revision = canonical_sha256(raw)
+    revision = panorama_owner_revision(raw)
     if (
         owner.get("schema") != "panorama-exact-owner-one-probe-v1"
         or owner.get("status") != "OWNER_READ_SUCCESS"
