@@ -39,7 +39,7 @@ def test_blank_or_nonstring_alias_fails_closed(invalid_alias: str) -> None:
 
 
 def test_new_reviewed_alias_is_not_mistaken_for_quarantined_credential() -> None:
-    assert QUARANTINED_LEGACY_VK_ALIASES == {"default", "legendary-poet"}
+    assert {"default", "legendary-poet"} == QUARANTINED_LEGACY_VK_ALIASES
     reject_quarantined_legacy_alias("vk-lord-god-community-key")
 
 

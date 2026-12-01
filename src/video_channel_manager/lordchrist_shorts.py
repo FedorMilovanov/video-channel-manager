@@ -1203,7 +1203,7 @@ def _require_effect_tracks_clear(
 
     if not tracks:
         raise ValueError("LordChrist durable state proof contains no provider-effect records")
-    retired_by_track = {track: retired_publication_ids for track in tracks}
+    retired_by_track = dict.fromkeys(tracks, retired_publication_ids)
     require_no_unresolved_provider_effects_across_tracks(
         tracks=tracks,
         retired_publication_ids_by_track=retired_by_track,

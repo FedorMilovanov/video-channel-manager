@@ -504,7 +504,7 @@ def test_registered_callables_and_owning_tests_exist() -> None:
 def test_high_risk_boundaries_define_minimum_fault_stages() -> None:
     for boundary in _load_register()["boundaries"]:
         stages = set(boundary["required_fault_stages"])
-        assert REQUIRED_HIGH_RISK_STAGES <= stages, boundary["boundary_id"]
+        assert stages >= REQUIRED_HIGH_RISK_STAGES, boundary["boundary_id"]
         if boundary["risk"] == "P0":
             assert boundary["reconciliation_identity"].strip()
             assert boundary["postflight_evidence"].strip()

@@ -52,7 +52,7 @@ def test_provider_inert_schedule_requires_actual_publishable_protected_state(
             pid: {
                 "state": "pending",
                 "provider_effect": "impossible",
-                **{field: None for field in PENDING_NULL_ATTEMPT_FIELDS},
+                **dict.fromkeys(PENDING_NULL_ATTEMPT_FIELDS),
             }
         }
     }

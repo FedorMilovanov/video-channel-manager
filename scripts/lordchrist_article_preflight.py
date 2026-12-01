@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Preflight длинной статьи @lordchrist для редактора «Статья» (lane L2).
 
 Проверяет Markdown-источник (L2-MD). Воздух вокруг заголовков живёт

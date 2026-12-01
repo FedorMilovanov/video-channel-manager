@@ -385,7 +385,7 @@ def _validate_plan_project(plan: WavePlan, result: WaveResult, project: ProjectB
 
 
 def _expected_delta(plan: WavePlan, comparison: CrossPlatformComparison) -> IntegrationExpectedDelta:
-    counts = {stage: 0 for stage in IntegrationStageKind}
+    counts = dict.fromkeys(IntegrationStageKind, 0)
     for operation in plan.operations:
         counts[_operation_stage(operation)] += 1
     catalog = comparison.catalog_identity

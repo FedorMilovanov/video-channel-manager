@@ -153,7 +153,4 @@ def invocation_exists(module: str, root: Path = ROOT) -> bool:
     """True when a workflow, script or document invokes the module by name or by path."""
 
     module_path = f"src/{module.replace('.', '/')}.py"
-    for text in text_corpus(root).values():
-        if f"-m {module}" in text or module_path in text:
-            return True
-    return False
+    return any(f"-m {module}" in text or module_path in text for text in text_corpus(root).values())

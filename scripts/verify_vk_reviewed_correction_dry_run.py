@@ -185,7 +185,7 @@ def _verify_editorial_profile(plan: dict[str, Any]) -> None:
     if not required_principles <= principles:
         raise ValueError("Editorial profile is missing required principles")
     stance_sources = {str(value) for value in plan.get("stance_source_ids", [])}
-    if not _STANCE_SOURCE_IDS <= stance_sources:
+    if not stance_sources >= _STANCE_SOURCE_IDS:
         raise ValueError("Plan is missing required site or Research stance sources")
 
 
@@ -338,7 +338,7 @@ def verify_bundle(path: Path) -> dict[str, Any]:
         source_ids = {
             str(item.get("source_id")) for item in operation.get("source_evidence", []) if isinstance(item, dict)
         }
-        if not _STANCE_SOURCE_IDS <= source_ids:
+        if not source_ids >= _STANCE_SOURCE_IDS:
             raise ValueError(f"Operation lacks site or Research evidence: {remote_id}")
         if (
             not {

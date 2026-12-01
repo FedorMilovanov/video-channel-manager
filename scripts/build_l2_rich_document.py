@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """L2-MD → `blocks` документа rich-article-document.
 
 Markdown статьи — единственный источник текста: копи-страница и документ для

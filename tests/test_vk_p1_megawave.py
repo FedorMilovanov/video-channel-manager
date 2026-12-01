@@ -335,9 +335,9 @@ def test_build_vk_p1_megawave_decisions_and_final_plan_end_to_end() -> None:
             }
         )
 
-    needed_cols = set(real_policy["collection_labels"].keys()) | set(
-        str(k) for k in (real_policy.get("album_title_overrides") or {}).keys()
-    )
+    needed_cols = set(real_policy["collection_labels"].keys()) | {
+        str(k) for k in (real_policy.get("album_title_overrides") or {})
+    }
     snap_cols = [
         {
             "ref": {"remote_id": cid},

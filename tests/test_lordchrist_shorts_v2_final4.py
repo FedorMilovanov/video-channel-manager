@@ -49,7 +49,7 @@ def test_four_continuation_shorts_are_exact_and_separate_from_immutable_predeces
     assert manifest["state_initialized"] is False
     assert manifest["schedule_activated"] is False
     assert len(release.items) == len(manifest["items"]) == 4
-    assert set(x.publication_id for x in predecessor.items).isdisjoint(x.publication_id for x in release.items)
+    assert {x.publication_id for x in predecessor.items}.isdisjoint(x.publication_id for x in release.items)
 
     for i, (item, source) in enumerate(zip(release.items, manifest["items"], strict=True)):
         video_id = IDS[i]

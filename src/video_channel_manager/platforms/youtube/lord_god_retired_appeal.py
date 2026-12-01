@@ -45,9 +45,7 @@ def _is_exact_retired_appeal(line: str) -> bool:
     # No source, copyright, licensing or third-party attribution URL may be
     # deleted as part of a merely administrative appeal removal.
     links = [url.rstrip(".,;)]") for url in re.findall(r"https?://[^\s<>\"']+", text)]
-    if any(link not in _ALLOWED_APPEAL_URLS for link in links):
-        return False
-    return True
+    return not any(link not in _ALLOWED_APPEAL_URLS for link in links)
 
 
 def _substantive_characters(description: str) -> int:

@@ -126,7 +126,7 @@ def build_restyle_preview(root: Path = ROOT, *, manifest_path: Path = MANIFEST_P
         footer = " ".join(tags)
         rich = body_html + "\n<i>" + html.escape(old.attribution_line, quote=False) + "</i>\n\n" + html.escape(footer)
         plain = body + "\n" + old.attribution_line + "\n\n" + footer
-        if "«" == body[0] and "»" == body[-1]:
+        if body[0] == "«" and body[-1] == "»":
             raise ValueError("outer quotation marks were not removed")
         if "<blockquote" in rich.lower() or "</blockquote" in rich.lower():
             raise ValueError("the new quote lane forbids wrapping the entire quotation in a quote block")
