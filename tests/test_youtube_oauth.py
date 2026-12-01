@@ -175,3 +175,145 @@ def test_needs_refresh_uses_leeway() -> None:
         expires_at=datetime.now(UTC) + timedelta(seconds=30),
     )
     assert token.needs_refresh(leeway_seconds=90)
+
+
+def test_oauth_authorize_loopback_callback_and_error_guards(tmp_path: Path) -> None:
+    import threading
+    import urllib.error
+    import urllib.request
+
+    config = _config(tmp_path)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "access_token": "loopback-access",
+                "refresh_token": "loopback-refresh",
+                "expires_in": 3600,
+                "scope": YOUTUBE_READONLY_SCOPE,
+                "token_type": "Bearer",
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    flow = InstalledOAuthFlow(config, http_client=client)
+    seen_urls: list[str] = []
+
+    def simulate_browser(auth_url: str) -> bool:
+        parsed = urlparse(auth_url)
+        query = parse_qs(parsed.query)
+        redirect_uri = query["redirect_uri"][0]
+        state = query["state"][0]
+
+        def _hit() -> None:
+            wrong_url = redirect_uri.replace("/oauth2/callback", "/other")
+            with pytest.raises(urllib.error.HTTPError) as http_err:
+                urllib.request.urlopen(wrong_url, timeout=2)
+            assert http_err.value.code == 404
+            cb_url = f"{redirect_uri}?code=loopback-code&state={state}"
+            with urllib.request.urlopen(cb_url, timeout=2) as resp:
+                assert resp.status == 200
+                assert b"Authorization received" in resp.read()
+
+        t = threading.Thread(target=_hit, daemon=True)
+        t.start()
+        return True
+
+    token = flow.authorize(
+        timeout_seconds=5,
+        force_consent=False,
+        open_browser=simulate_browser,
+        on_authorization_url=seen_urls.append,
+    )
+    assert token.access_token == "loopback-access"
+    assert len(seen_urls) == 1
+    assert "prompt=consent" not in seen_urls[0]
+
+    # Timeout when no callback arrives
+    with pytest.raises(OAuthFlowError, match="timed out"):
+        flow.authorize(timeout_seconds=0, open_browser=lambda _u: True)
+
+    # State mismatch
+    def bad_state_browser(auth_url: str) -> bool:
+        redirect_uri = parse_qs(urlparse(auth_url).query)["redirect_uri"][0]
+        threading.Thread(
+            target=lambda: urllib.request.urlopen(f"{redirect_uri}?code=x&state=wrong", timeout=2).read(),
+            daemon=True,
+        ).start()
+        return True
+
+    with pytest.raises(OAuthFlowError, match="state mismatch"):
+        flow.authorize(timeout_seconds=5, open_browser=bad_state_browser)
+
+    # Provider error callback
+    def error_browser(auth_url: str) -> bool:
+        q = parse_qs(urlparse(auth_url).query)
+        redirect_uri, state = q["redirect_uri"][0], q["state"][0]
+        threading.Thread(
+            target=lambda: urllib.request.urlopen(
+                f"{redirect_uri}?error=access_denied&state={state}", timeout=2
+            ).read(),
+            daemon=True,
+        ).start()
+        return True
+
+    with pytest.raises(OAuthFlowError, match="access_denied"):
+        flow.authorize(timeout_seconds=5, open_browser=error_browser)
+
+    # Missing code callback
+    def missing_code_browser(auth_url: str) -> bool:
+        q = parse_qs(urlparse(auth_url).query)
+        redirect_uri, state = q["redirect_uri"][0], q["state"][0]
+        threading.Thread(
+            target=lambda: urllib.request.urlopen(f"{redirect_uri}?state={state}", timeout=2).read(),
+            daemon=True,
+        ).start()
+        return True
+
+    with pytest.raises(OAuthFlowError, match="did not include an authorization code"):
+        flow.authorize(timeout_seconds=5, open_browser=missing_code_browser)
+
+
+def test_oauth_payload_and_refresh_validation_errors(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+
+    # Missing refresh token
+    flow_empty = InstalledOAuthFlow(
+        config,
+        http_client=httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={}))),
+    )
+    no_refresh = OAuthToken(
+        access_token="access",
+        refresh_token=None,
+        expires_at=datetime.now(UTC) + timedelta(minutes=10),
+    )
+    with pytest.raises(OAuthFlowError, match="do not contain a refresh token"):
+        flow_empty.refresh(no_refresh)
+
+    # Usable access token missing on exchange & refresh
+    with pytest.raises(OAuthFlowError, match="usable access token"):
+        flow_empty.exchange_code(code="c", redirect_uri="http://127.0.0.1/cb", code_verifier="v")
+    with pytest.raises(OAuthFlowError, match="usable access token"):
+        flow_empty.refresh(
+            OAuthToken(access_token="a", refresh_token="r", expires_at=datetime.now(UTC) + timedelta(minutes=5))
+        )
+
+    # Non-JSON 400 response, invalid JSON 200 response, and non-dict 200 response
+    responses = iter(
+        [
+            httpx.Response(400, text="plain error client_secret=secret"),
+            httpx.Response(200, text="not-json"),
+            httpx.Response(200, json=["list-payload"]),
+        ]
+    )
+    flow_bad = InstalledOAuthFlow(
+        config,
+        http_client=httpx.Client(transport=httpx.MockTransport(lambda _r: next(responses))),
+    )
+    with pytest.raises(OAuthFlowError, match="HTTP 400"):
+        flow_bad.exchange_code(code="c", redirect_uri="http://127.0.0.1/cb", code_verifier="v")
+    with pytest.raises(OAuthFlowError, match="invalid JSON"):
+        flow_bad.exchange_code(code="c", redirect_uri="http://127.0.0.1/cb", code_verifier="v")
+    with pytest.raises(OAuthFlowError, match="non-object payload"):
+        flow_bad.exchange_code(code="c", redirect_uri="http://127.0.0.1/cb", code_verifier="v")

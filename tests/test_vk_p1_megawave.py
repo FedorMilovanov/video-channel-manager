@@ -220,3 +220,158 @@ def test_wrapper_invokes_only_final_resumable_executor() -> None:
     assert "recent_album_identity_drift_allowed" in executor
     assert "writer.add_to_album" in executor
     assert "writer.rename_album" in executor
+
+
+def test_build_vk_p1_megawave_decisions_and_final_plan_end_to_end() -> None:
+    from types import SimpleNamespace
+
+    import pytest
+
+    from video_channel_manager.platforms.vk.editorial_final_megawave import (
+        build_final_megawave_plan,
+        verify_final_megawave_plan,
+    )
+    from video_channel_manager.platforms.vk.editorial_megawave import (
+        build_evidence_safe_description,
+        build_vk_p1_megawave_decisions,
+        is_poem_like_block,
+    )
+
+    poem = "Строка один\nСтрока два\nСтрока три\nСтрока четыре"
+    assert is_poem_like_block(poem) is True
+    assert is_poem_like_block("Коротко") is False
+    assert is_poem_like_block("Строка один\nСтрока два\nСтрока три\nhttps://example.com") is False
+
+    long_claim = "Неподтверждённый биографический рассказ. " * 4
+    rich_desc = (
+        f"{long_claim}https://example.com/source и #Поэзия\n\n"
+        f"{poem}\n\n"
+        "Плейлист: https://vkvideo.ru/playlist/-235216998_4\n\n"
+        "#Литература #Классика\n\n"
+        "🎧 The Legendary Poet — официальный подвал"
+    )
+    safe_desc, safe_meta = build_evidence_safe_description(rich_desc, "Тестовое произведение")
+    assert safe_meta["urls_unchanged"] is True
+    assert safe_meta["hashtags_unchanged"] is True
+    assert "extracted_urls" in safe_meta["preserved_block_kinds"]
+    assert "extracted_hashtags" in safe_meta["preserved_block_kinds"]
+    assert "poem_like_block" in safe_meta["preserved_block_kinds"]
+    assert "metadata_link_block" in safe_meta["preserved_block_kinds"]
+    assert "hashtag_block" in safe_meta["preserved_block_kinds"]
+    assert "channel_footer" in safe_meta["preserved_block_kinds"]
+
+    # Build synthetic 42-target / 37-unit / 111-video megawave decision set
+    mega_targets = []
+    videos_list = []
+    research_units = []
+    for idx in range(42):
+        vid_id = f"-235216998_{456239000 + idx}"
+        unit_idx = idx if idx < 37 else 36
+        title = f"Произведение {unit_idx:02d}"
+        desc = f"Черновое описание группы {unit_idx:02d}.\n\n{poem}\n\n#Тег{unit_idx:02d}"
+        mega_targets.append({"video_id": vid_id, "expected_title": title})
+        videos_list.append(SimpleNamespace(ref=SimpleNamespace(remote_id=vid_id), title=title, description=desc))
+        if idx < 37:
+            research_units.append(
+                {
+                    "research_unit_id": f"unit:{idx:02d}",
+                    "priority": "P1",
+                    "description": desc,
+                    "videos": [{"video_id": vid_id}],
+                }
+            )
+        else:
+            research_units[36]["videos"].append({"video_id": vid_id})
+
+    for extra in range(42, 111):
+        extra_id = f"-235216998_{456239000 + extra}"
+        videos_list.append(
+            SimpleNamespace(ref=SimpleNamespace(remote_id=extra_id), title=f"Extra {extra}", description="x")
+        )
+
+    fake_pkg = SimpleNamespace(
+        channel=SimpleNamespace(ref=SimpleNamespace(platform=SimpleNamespace(value="vk"), channel_id="235216998")),
+        videos=videos_list,
+    )
+    queue = {"mode": "review_only", "remote_writes": 0, "research_units": research_units}
+    mega_policy = {
+        "target_community_id": 235216998,
+        "mode": "single_megawave",
+        "target_count": 42,
+        "expected_research_units": 37,
+        "targets": mega_targets,
+        "sources": [{"source_id": "src-1"}],
+        "decision_set_id": "mega-test",
+    }
+    decisions = build_vk_p1_megawave_decisions(fake_pkg, queue, mega_policy)
+    assert decisions["target_count"] == 42
+    assert decisions["unique_description_count"] == 37
+
+    with pytest.raises(ValueError, match="single_megawave"):
+        build_vk_p1_megawave_decisions(fake_pkg, queue, {**mega_policy, "mode": "wrong"})
+    with pytest.raises(ValueError, match="review-only"):
+        build_vk_p1_megawave_decisions(fake_pkg, {**queue, "remote_writes": 1}, mega_policy)
+
+    # Now build & verify the full v2 final megawave plan against the real repository policy
+    real_policy = _policy()
+    inv = real_policy["expected_inventory"]
+    real_targets = list(real_policy["targets"])
+    snap_videos = []
+    for item in real_targets:
+        snap_videos.append(
+            {
+                "ref": {"remote_id": str(item["video_id"])},
+                "title": str(item["expected_title"]),
+                "description": f"Старое описание {item['video_id']}.\n\n{poem}",
+            }
+        )
+    while len(snap_videos) < int(inv["videos"]):
+        extra_idx = len(snap_videos)
+        snap_videos.append(
+            {
+                "ref": {"remote_id": f"-235216998_999{extra_idx:03d}"},
+                "title": f"Unrelated {extra_idx}",
+                "description": "Unrelated description",
+            }
+        )
+
+    needed_cols = set(real_policy["collection_labels"].keys()) | set(
+        str(k) for k in (real_policy.get("album_title_overrides") or {}).keys()
+    )
+    snap_cols = [
+        {
+            "ref": {"remote_id": cid},
+            "title": f"Old album {cid}",
+            "metadata": {"share_url": f"https://vkvideo.ru/playlist/-235216998_{cid}"},
+        }
+        for cid in sorted(needed_cols)
+    ]
+    while len(snap_cols) < int(inv["collections"]):
+        cid = str(1000 + len(snap_cols))
+        snap_cols.append(
+            {
+                "ref": {"remote_id": cid},
+                "title": f"Extra col {cid}",
+                "metadata": {"share_url": f"https://vkvideo.ru/playlist/-235216998_{cid}"},
+            }
+        )
+
+    snap_memberships = [_membership("-2", f"-235216998_888{i:03d}") for i in range(int(inv["memberships"]))]
+    snapshot = {
+        "snapshot_id": "snap-test-01",
+        "channel": {"ref": {"channel_id": real_policy["target_community_id"]}},
+        "videos": snap_videos,
+        "collections": snap_cols,
+        "memberships": snap_memberships,
+    }
+
+    plan = build_final_megawave_plan(snapshot, real_policy)
+    verdict = verify_final_megawave_plan(snapshot, real_policy, plan)
+    assert verdict["status"] == "verified"
+    assert verdict["targets"] == 42
+    assert verdict["description_updates"] == 42
+
+    with pytest.raises(ValueError, match="plan SHA mismatch"):
+        verify_final_megawave_plan(snapshot, real_policy, {**plan, "plan_sha256": "0" * 64})
+    with pytest.raises(ValueError, match="Unexpected final megawave plan schema"):
+        verify_final_megawave_plan(snapshot, real_policy, {**plan, "schema_name": "wrong"})
