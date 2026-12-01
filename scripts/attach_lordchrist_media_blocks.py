@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Привязать присланные изображения к документу статьи как media-блоки.
 
 `build_l2_rich_document.py` пересобирает `blocks` из Markdown, поэтому картинки

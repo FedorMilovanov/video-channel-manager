@@ -91,7 +91,7 @@ def test_early_scope_classifier_fails_closed(tmp_path, monkeypatch, event, paren
         return changed
 
     monkeypatch.setattr(subprocess, "check_output", git)
-    exec(compile(script, "ci.yml:scope", "exec"), {})
+    exec(compile(script, "ci.yml:scope", "exec"), {})  # noqa: S102
     assert output.read_text(encoding="utf-8").strip() == f"docs_only={str(expected).lower()}"
 
 

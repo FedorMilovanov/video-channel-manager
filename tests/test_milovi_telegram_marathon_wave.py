@@ -66,7 +66,7 @@ def test_every_photo_slot_has_existing_exact_transport_evidence() -> None:
     assert manifest["status"] == "provider_inert_exact_transport_verified"
     assert manifest["photo_count"] == manifest["transport_ready_count"] == 9
     assert len(photo_items) == 9
-    assert set(item["media_id"] for item in photo_items) == set(by_id)
+    assert {item["media_id"] for item in photo_items} == set(by_id)
     for item in photo_items:
         proof = by_id[item["media_id"]]
         assert proof["source_sha256"].startswith("sha256:")

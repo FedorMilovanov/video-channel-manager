@@ -133,7 +133,7 @@ class HistoricalMediaAcquisitionManifestV2(BaseModel):
             raise ValueError("historical media acquisition publication/slot pairs must be unique")
         if len(publications) != 8:
             raise ValueError("complete historical media acquisition must cover exactly eight publications")
-        counts = {publication_id: 0 for publication_id in publications}
+        counts = dict.fromkeys(publications, 0)
         for publication_id, _slot in source_keys:
             counts[publication_id] += 1
         if set(counts.values()) != {2}:

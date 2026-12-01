@@ -67,7 +67,7 @@ def test_series02_textual_review_shape_and_distinct_answers() -> None:
 
     for item in series.items:
         assert len(item.options) == 4
-        assert len(set(o.casefold() for o in item.options)) == 4
+        assert len({o.casefold() for o in item.options}) == 4
         assert len(item.question) >= 45
         assert 100 <= len(item.explanation) <= 200
         assert item.layout == "v2"

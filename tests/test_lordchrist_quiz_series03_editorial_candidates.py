@@ -45,7 +45,7 @@ def test_pending_rewrites_are_source_bound_and_never_publication_approval() -> N
         assert len(candidate["editorial_findings"]) > 40
         assert 45 <= len(candidate["question"]) <= 300
         assert len(candidate["options"]) == 4
-        assert len(set(option.casefold() for option in candidate["options"])) == 4
+        assert len({option.casefold() for option in candidate["options"]}) == 4
         assert all(0 < len(option) <= 100 for option in candidate["options"])
         assert 0 <= candidate["correct_option_index"] <= 3
         assert 100 <= len(candidate["explanation"]) <= 200

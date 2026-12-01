@@ -86,7 +86,7 @@ def test_future_release_cannot_be_signed_without_independent_exact_item_reviews(
                 "prepared_by": "Fixture Author",
                 "reviewed_by": "Fixture Reviewer",
                 "review_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/123#pullrequestreview-456",
-                **{field: True for field in requirements},
+                **dict.fromkeys(requirements, True),
             }
             for item in series.items
         ],

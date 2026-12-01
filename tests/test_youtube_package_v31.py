@@ -9,23 +9,8 @@ SINGING = "https://www.youtube.com/playlist?list=PLy9lLJfoq3uaxXMvilfZIYVXsf4fY1
 
 
 def make_package() -> str:
-    titles = "\n".join(
-        [
-            "Есенин ⚡ СЕРДЦЕ ПРОДОЛЖАЕТ ПЕТЬ ⚡ Сергей Есенин",
-            "Поэтический цикл ⚡ ЗНАКИ ВРЕМЕНИ ⚡ Сергей Есенин",
-            "Есенин: страницы жизни ⚡ СТИХИ СКВОЗЬ ГОДЫ",
-            "Тема природы ⚡ ОБРАЗ ЗИМЫ ⚡ Сергей Есенин",
-            "«Открытая книга» ⚡ ПОЭЗИЯ И ВРЕМЯ ⚡ Сергей Есенин",
-        ]
-    )
-    social = "\n".join(
-        [
-            "*VK:* https://vk.ru/thelegendarypoet",
-            "*Телеграм:* https://t.me/thelegendarypoet",
-            "*Рутуб:* https://rutube.ru/channel/74579453/",
-            "*Сайт:* https://thelegendarypoet.ru/",
-        ]
-    )
+    titles = "Есенин ⚡ СЕРДЦЕ ПРОДОЛЖАЕТ ПЕТЬ ⚡ Сергей Есенин\nПоэтический цикл ⚡ ЗНАКИ ВРЕМЕНИ ⚡ Сергей Есенин\nЕсенин: страницы жизни ⚡ СТИХИ СКВОЗЬ ГОДЫ\nТема природы ⚡ ОБРАЗ ЗИМЫ ⚡ Сергей Есенин\n«Открытая книга» ⚡ ПОЭЗИЯ И ВРЕМЯ ⚡ Сергей Есенин"
+    social = "*VK:* https://vk.ru/thelegendarypoet\n*Телеграм:* https://t.me/thelegendarypoet\n*Рутуб:* https://rutube.ru/channel/74579453/\n*Сайт:* https://thelegendarypoet.ru/"
     paragraphs = []
     for i in range(6):
         seed = f"Литературный абзац {i + 1}. Образы и композиция могут обсуждаться отдельно от фактов. "

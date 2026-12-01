@@ -9,7 +9,7 @@ from video_channel_manager.platforms.vk.milovi_rollout_sources import ROLL_OUT_I
 
 
 def _facts(*, duration: float = 59.0, width: int = 1080, height: int = 1920) -> dict[str, tuple[int, int, float]]:
-    return {source_id: (width, height, duration) for source_id in ROLL_OUT_IDS}
+    return dict.fromkeys(ROLL_OUT_IDS, (width, height, duration))
 
 
 def _asset() -> SourceAsset:

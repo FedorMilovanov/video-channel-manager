@@ -34,7 +34,7 @@ def test_19_new_presentations_have_exact_source_and_preserve_11_publications() -
         assert p.payload_sha256 == original[p.publication_id].payload_sha256
     for p in changed:
         assert "<blockquote>" not in p.html_text
-        assert "«" != p.text[0]
+        assert p.text[0] != "«"
         assert "_" not in p.hashtags
         body = p.html_text.rpartition("\n<i>")[0]
         assert body.count("<b>") + body.count("<i>") in {1, 2}

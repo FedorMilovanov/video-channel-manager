@@ -95,9 +95,7 @@ def _obsolete_owner_navigation_or_contact(url: str) -> bool:
         return True
     if host == "vk.com" and path == "/curtmf":
         return True
-    if host in {"donatepay.ru", "new.donatepay.ru"}:
-        return True
-    return False
+    return host in {"donatepay.ru", "new.donatepay.ru"}
 
 
 # YouTube-native emphasis is part of a line's presentation, not its

@@ -141,9 +141,7 @@ def _is_long_prose_paragraph(paragraph: str) -> bool:
     if len(paragraph) <= 700 or _is_metadata_paragraph(paragraph):
         return False
     lines = [line.strip() for line in paragraph.splitlines() if line.strip()]
-    if len(lines) >= 6 and max((len(line) for line in lines), default=0) <= 180:
-        return False
-    return True
+    return not (len(lines) >= 6 and max((len(line) for line in lines), default=0) <= 180)
 
 
 def _italic_marker_positions(text: str) -> list[int]:

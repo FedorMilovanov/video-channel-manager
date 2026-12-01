@@ -50,9 +50,7 @@ def _windows_pid_is_running(pid: int, *, kernel32: Any | None = None) -> bool:
         else:
             raw_error = getattr(api, "last_error", 0)
             error = int(raw_error) if isinstance(raw_error, int | str) else 0
-        if error == _WINDOWS_ERROR_INVALID_PARAMETER:
-            return False
-        return True
+        return error != _WINDOWS_ERROR_INVALID_PARAMETER
 
     try:
         exit_code = wintypes.DWORD()

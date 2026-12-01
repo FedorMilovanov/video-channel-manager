@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """L2-MD → HTML copy page для редактора «Статья» (lane L2).
 
 Детерминированно материализует то, что Markdown выразить не может:

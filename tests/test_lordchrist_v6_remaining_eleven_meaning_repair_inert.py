@@ -31,7 +31,7 @@ def test_remaining_eleven_exact_contiguous_source_quotes_keep_editorial_text_sep
         x["publication_id"] for x in source["items"] if x["sequence"] in ELEVEN
     }
     assert not ELEVEN.intersection(OTHER_FOUR | OTHER_THREE)
-    assert ELEVEN | OTHER_FOUR | OTHER_THREE == {9, 12, *range(15, 31)}
+    assert {9, 12, *range(15, 31)} == ELEVEN | OTHER_FOUR | OTHER_THREE
     assert data["published_records_mutated"] is False
     assert data["protected_ledger_mutated"] is False
     assert data["publisher_modified"] is False

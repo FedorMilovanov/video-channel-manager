@@ -66,7 +66,7 @@ def test_retired_wave6_imported_dispatchers_refuse_before_provider_code(
         )
         ast.fix_missing_locations(isolated)
         namespace: dict[str, object] = {}
-        exec(compile(isolated, filename=str(source), mode="exec"), namespace, namespace)
+        exec(compile(isolated, filename=str(source), mode="exec"), namespace, namespace)  # noqa: S102
         arguments: tuple[object, ...] = (object(),) if name == "run" else ()
         dispatcher = namespace[name]
         assert callable(dispatcher)

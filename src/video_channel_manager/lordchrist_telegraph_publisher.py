@@ -594,9 +594,7 @@ def _apply_telegraph_layout_rules(nodes: list[dict[str, Any] | str]) -> list[dic
             prev_was_quote = False
             continue
         out.append(node)
-        if isinstance(node, dict) and node.get("tag") == "blockquote":
-            prev_was_quote = True
-        elif _is_credit_node(node):
+        if (isinstance(node, dict) and node.get("tag") == "blockquote") or _is_credit_node(node):
             prev_was_quote = True
         elif isinstance(node, dict) and node.get("tag") == "figure":
             prev_was_quote = False

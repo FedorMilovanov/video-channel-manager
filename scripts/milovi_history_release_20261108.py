@@ -68,7 +68,7 @@ def migrate_pending(checkout: Path) -> dict[str, str]:
     if (
         row.publication_id != PUB
         or row.release_id != PUB
-        or row.ledger_relative_path != str((STATE / f"{PUB}.json")).replace("\\", "/")
+        or row.ledger_relative_path != str(STATE / f"{PUB}.json").replace("\\", "/")
         or index.project_key != "milovi-cake"
         or index.channel_username != "@MiloviCake"
     ):
