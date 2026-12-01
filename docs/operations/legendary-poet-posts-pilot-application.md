@@ -69,14 +69,13 @@ The API reference lists `id`, `snippet`, `statistics`, `attachments`, and `statu
 
 ### Purpose
 
-Provide the channel owner with a reliable, read-only inventory of Community posts belonging to the owner's exact The Legendary Poet channel. The inventory will help reconcile the channel's existing editorial records with the current YouTube state, including posts that the owner can see but that are not public yet.
+Provide the channel owner with a reliable, read-only view of Community posts returned for the exact The Legendary Poet channel. The feature will display only the fields returned by `posts.list` so the owner can inspect source records, including scheduled and archived posts visible only to the owner. It will not compare API Data with separate local records or create derived data.
 
 The tool will support:
 - listing posts for the exact owner channel;
-- identifying the exact post ID, text, publication timestamp, and processing/publication/archive status;
-- comparing the current owner-visible post inventory with the owner's local editorial records;
-- highlighting missing, duplicate, or changed records for human review;
-- producing a local, owner-only audit report.
+- displaying the exact post ID, channel ID, text, publication timestamp, and processing/publication/archive status returned by the API;
+- following the API's `nextPageToken` to display subsequent pages;
+- presenting those source-returned fields in a local, owner-only view without computed summaries or derived classifications.
 
 This is an owner-operated creator workflow. It is not a public directory, analytics service, social listening product, data broker, or third-party channel monitoring service.
 
@@ -113,7 +112,8 @@ The requested capability does not include:
 - reading other creators' non-public data or other channels;
 - public display, resale, advertising, profiling, or third-party distribution of authorized post data;
 - cross-content-owner aggregation;
-- statistics, derived metrics, or analytics based on post statistics;
+- statistics, analytics, or any new or derived data or metrics based on API Data;
+- comparison of API Data with local editorial records or other sources, discrepancy flags, scoring, classifications, or derived reports;
 - copying or downloading audiovisual content.
 
 Any future expansion beyond this exact read-only scope requires a separate owner decision and Google's prior approval where required.
@@ -130,7 +130,7 @@ Proposed controls:
 5. Refresh or delete stored post data within 30 calendar days; do not retain post text or other non-statistical API data indefinitely.
 6. On revocation or a deletion request, delete associated locally stored data as soon as possible and within the applicable policy deadline (7 calendar days for user-requested deletion; follow the policy's revocation-specific requirements).
 7. Do not download or store post images or audiovisual content.
-8. Do not use post data to train models, target advertising, profile viewers, or create derived metrics.
+8. Do not use API Data to train models, target advertising, profile viewers, or create new or derived data or metrics. Do not compare API Data with local editorial records or generate discrepancy flags, classifications, scores, or derived reports.
 9. Preserve a clear route for privacy questions and deletion requests. The current Privacy Policy provides a GitHub issue/contact route and asks requesters to obtain a private contact method. Confirm that Google accepts this route; a public email is optional and must not be added without owner approval.
 
 Policy references:
@@ -174,11 +174,11 @@ The form says applicants must demonstrate significant independent value to the Y
 
 ### What the API Client does
 
-Video Channel Manager is a privately operated, locally installed command-line application used by its owner for authorized YouTube channel administration, editorial verification, and media organization. The proposed new capability is limited to read-only retrieval of Community posts from one exact owner-managed channel, The Legendary Poet (`UC-78ys2S3cQ3lpqgXfo-SvQ`). It will use the documented `posts.list` method to reconcile post IDs, text, publication times, and publication/archive status with the owner's local editorial records. It will not publish, edit, delete, schedule, or upload posts or images. It does not monitor third-party channels, sell data, serve advertisements, or provide public access to authorized post data.
+Video Channel Manager is a privately operated, locally installed command-line application used by its owner for authorized YouTube channel administration and media organization. The proposed new capability is limited to read-only retrieval and display of Community posts from one exact owner-managed channel, The Legendary Poet (`UC-78ys2S3cQ3lpqgXfo-SvQ`). It will use the documented `posts.list` method and display only the source-returned post IDs, text, publication times, and publication/archive status in a local owner-only view. It will not compare API Data with local editorial records, calculate derived data, or generate discrepancy reports. It will not publish, edit, delete, schedule, or upload posts or images. It does not monitor third-party channels, sell data, serve advertisements, or provide public access to authorized post data.
 
 ### Value to the user
 
-The immediate user is the channel owner. The feature would replace manual checking of the channel's Community tab with an exact, owner-authorized inventory that includes scheduled and archived posts. It would help the owner detect discrepancies between the current channel state and local editorial records before making any separate human decision. The tool does not claim to provide a public service or third-party creator analytics.
+The immediate user is the channel owner. The feature would provide a single local, read-only view of the exact source-returned Community post fields for the owner's channel, including scheduled and archived posts visible only to the owner. It is a presentation of API Data for direct owner inspection, not a reconciliation, analytics, classification, or derived-reporting tool. The tool does not claim to provide a public service or third-party creator analytics.
 
 ### Requested pilot access
 
@@ -213,8 +213,8 @@ flowchart TD
     B --> C[OAuth authorization already granted to VCM]
     C --> D[Official GET posts.list only]
     D --> E[Local temporary snapshot: id, snippet, status]
-    E --> F[Compare with local editorial records]
-    F --> G[Owner-only discrepancy report]
+    E --> F[Display source-returned fields]
+    F --> G[Owner-only post list]
     G --> H[Refresh or delete API data within 30 days]
     D -. forbidden .-> X[No insert, update, delete, imageUpload]
 ```
