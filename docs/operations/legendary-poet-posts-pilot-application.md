@@ -170,7 +170,7 @@ The form also requires legal identity and address details, a public API-client U
 
 The form says applicants must demonstrate significant independent value to the YouTube ecosystem and its users. VCM is currently a privately operated owner-only CLI. The proposed value is real for the creator-owner, but the wider ecosystem benefit is limited. Do not claim external customers, public availability, or broad user impact that does not exist. Ask Google whether a creator-owned internal tool qualifies for the pilot before investing in a full resubmission.
 
-## 7. Application narrative — approved draft wording
+## 7. Proposed application narrative — draft wording
 
 ### What the API Client does
 
