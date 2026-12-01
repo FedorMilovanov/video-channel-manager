@@ -55,11 +55,11 @@ The existing VCM CLI does not currently have a verified Posts-specific privacy-a
 
 ## Contact information — owner action required
 
-The existing policy points privacy questions to the repository issue/contact page and asks the requester to obtain a private contact method. Before submission to YouTube, the owner should confirm whether this is an adequate contact route or provide an address that may be published in the policy.
+The existing policy points privacy questions to the repository issue/contact page and asks the requester to obtain a private contact method. This is the current contact route. Before submission, confirm that Google accepts it; the owner may optionally approve a dedicated public contact address, but it is not added automatically.
 
-**Do not replace this placeholder with a personal email address without the owner's explicit approval:**
+**Optional owner-approved public contact address (leave the existing GitHub private-contact route in place unless the owner chooses otherwise):**
 
-`[OWNER-APPROVED PUBLIC PRIVACY CONTACT ADDRESS REQUIRED BEFORE PUBLICATION]`
+`[OPTIONAL — ADD ONLY IF THE OWNER EXPLICITLY APPROVES PUBLICATION]`
 
 ## Publication gate
 
