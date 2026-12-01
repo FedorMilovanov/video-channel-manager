@@ -362,8 +362,8 @@ def materialize_complete_v2(
     plan_by_id = {plan.asset_id: plan for plan in _PLANS}
     if len(plan_by_id) != 16 or set(plan_by_id) != set(asset_by_id):
         raise ValueError("historical materialization plans do not exactly match the 16-asset manifest")
-    topic_by_publication = {
-        item.get("publication_id"): item
+    topic_by_publication: dict[str, dict[str, object]] = {
+        item["publication_id"]: item
         for item in topics
         if isinstance(item, dict) and isinstance(item.get("publication_id"), str)
     }
