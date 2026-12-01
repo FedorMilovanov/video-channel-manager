@@ -170,6 +170,10 @@ The form also requires legal identity and address details, a public API-client U
 
 The form says applicants must demonstrate significant independent value to the YouTube ecosystem and its users. VCM is currently a privately operated owner-only CLI. The proposed value is real for the creator-owner, but the wider ecosystem benefit is limited. Do not claim external customers, public availability, or broad user impact that does not exist. Ask Google whether a creator-owned internal tool qualifies for the pilot before investing in a full resubmission.
 
+### Additional policy gate for a locally installed CLI
+
+The current YouTube Developer Policies require non-website API Clients, including installed applications, to be capable of being remotely updated to use the latest YouTube API Services versions. VCM is a locally installed CLI. The public README documents a local editable installation, but the reviewed material does not yet demonstrate a supported remote-update mechanism or its user-facing update path. A public GitHub source repository alone is not evidence that an installed client can be remotely updated. Before submission, document and verify the actual update path, or ask YouTube API Services whether maintainer-driven updates from the repository satisfy this requirement for a private owner-operated CLI. Do not claim this policy gate is satisfied until verified.
+
 ## 7. Proposed application narrative — draft wording
 
 ### What the API Client does
