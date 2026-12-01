@@ -54,6 +54,7 @@ jobs:
           Acquire::http::Timeout "20";
           Acquire::https::Timeout "20";
           APT
+          sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           command -v ffprobe
           ffprobe -version | head -n 1
