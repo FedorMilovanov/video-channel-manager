@@ -66,7 +66,7 @@ def _validate_public_https_url(value: str) -> str:
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("credential-bearing source URLs are forbidden")
     hostname = parsed.hostname.rstrip(".").lower()
-    if hostname == "localhost" or hostname.endswith(".localhost") or hostname.endswith(".local"):
+    if hostname == "localhost" or hostname.endswith((".localhost", ".local")):
         raise ValueError("local-only source hostnames are forbidden")
     try:
         literal_ip = ipaddress.ip_address(hostname)

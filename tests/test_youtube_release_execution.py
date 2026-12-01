@@ -400,7 +400,7 @@ def test_ambiguous_upload_blocks_next_until_reconcile(tmp_path: Path) -> None:
 
 
 def test_reconcile_upload_uses_status_query_and_persists_exact_offset(tmp_path: Path) -> None:
-    plan, plan_path, stable, _ = _fixture(tmp_path)
+    _plan, plan_path, stable, _ = _fixture(tmp_path)
     journal = read_json(stable)
     release = _advance(
         journal["release"],
@@ -666,7 +666,7 @@ def test_manual_pin_required_never_calls_provider(tmp_path: Path) -> None:
 
 
 def test_reconcile_refuses_unsafe_child_instead_of_replaying_mutation(tmp_path: Path) -> None:
-    plan, plan_path, stable, _ = _fixture(tmp_path)
+    _plan, plan_path, stable, _ = _fixture(tmp_path)
     journal = read_json(stable)
     release = _advance(
         journal["release"],

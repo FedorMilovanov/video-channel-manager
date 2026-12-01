@@ -5,7 +5,8 @@ import json
 import re
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any, Literal, Mapping, Sequence
+from typing import Any, Literal
+from collections.abc import Mapping, Sequence
 
 ProviderEffect = Literal["not_dispatched", "confirmed_absent", "may_exist", "verified"]
 ReadbackVerdict = Literal["verified", "mismatch", "unobserved"]

@@ -6,9 +6,8 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
-from typing import ContextManager
 
 _WAVE6_RETIRED_EXECUTOR = True
 if __name__ == "__main__":
@@ -82,7 +81,7 @@ def _provider_identity(args: argparse.Namespace) -> tuple[int, str, str]:
     return community_id, source_channel_id, project_key
 
 
-def _write_lock(args: argparse.Namespace, community_id: int) -> ContextManager[None]:
+def _write_lock(args: argparse.Namespace, community_id: int) -> AbstractContextManager[None]:
     if not args.execute:
         return nullcontext()
     settings = get_settings()

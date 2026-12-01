@@ -483,18 +483,18 @@ def test_result_requires_exact_status_and_mutation_semantics() -> None:
         unknown_requires_reconciliation=False,
         evidence={},
     )
+    payload = {
+        "schema_name": "video-manager.wave-result",
+        "schema_version": 1,
+        "plan_self_digest": safe_plan.self_digest,
+        "project": safe_plan.project.model_dump(mode="json"),
+        "source_snapshot_id": safe_plan.source_snapshot_id,
+        "operation_set_digest": safe_plan.operation_set_digest,
+        "status": "failed",
+        "operations": [succeeded.model_dump(mode="json")],
+    }
+    payload["self_digest"] = object_sha256(payload)
     with pytest.raises(ValidationError, match="failed result"):
-        payload = {
-            "schema_name": "video-manager.wave-result",
-            "schema_version": 1,
-            "plan_self_digest": safe_plan.self_digest,
-            "project": safe_plan.project.model_dump(mode="json"),
-            "source_snapshot_id": safe_plan.source_snapshot_id,
-            "operation_set_digest": safe_plan.operation_set_digest,
-            "status": "failed",
-            "operations": [succeeded.model_dump(mode="json")],
-        }
-        payload["self_digest"] = object_sha256(payload)
         WaveResult.model_validate_json(json.dumps(payload))
 
 

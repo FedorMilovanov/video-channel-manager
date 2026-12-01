@@ -11,7 +11,8 @@ import textwrap
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
+from collections.abc import Sequence
 
 from video_channel_manager.telegram_historical_archival_revision import (
     HistoricalRevisionPackageV2,

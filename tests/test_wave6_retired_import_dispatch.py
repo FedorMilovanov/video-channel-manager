@@ -68,9 +68,9 @@ def test_retired_wave6_imported_dispatchers_refuse_before_provider_code(
         namespace: dict[str, object] = {}
         exec(compile(isolated, filename=str(source), mode="exec"), namespace, namespace)
         arguments: tuple[object, ...] = (object(),) if name == "run" else ()
+        dispatcher = namespace[name]
+        assert callable(dispatcher)
         with pytest.raises(RuntimeError, match="VK_WAVE6_RETIRED_IMPORT_BLOCKED"):
-            dispatcher = namespace[name]
-            assert callable(dispatcher)
             dispatcher(*arguments)
 
 

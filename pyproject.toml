@@ -66,14 +66,16 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 # Start with correctness-oriented blocking rules. Formatting and broader style
 # families are reported separately until the first provider adapters stabilize.
-select = ["E4", "E7", "E9", "F", "B", "PLE", "PLW", "DTZ", "S506", "ISC001", "ISC002", "T10", "LOG", "RSE", "G", "PGH", "RUF006", "RUF012", "RUF013", "RUF015", "RUF018", "RUF019", "RUF021", "RUF043", "RUF100", "SIM222", "SIM223", "YTT", "FA", "ICN", "TID", "PYI025"]
+select = ["E4", "E7", "E9", "F", "B", "PLE", "PLW", "DTZ", "S506", "ISC001", "ISC002", "T10", "LOG", "RSE", "G", "PGH", "PIE", "PT001", "PT003", "PT012", "PT013", "PT014", "PT015", "PT017", "PT022", "PT023", "PT024", "PT027", "A001", "RUF006", "RUF010", "RUF012", "RUF013", "RUF015", "RUF018", "RUF019", "RUF021", "RUF032", "RUF033", "RUF034", "RUF036", "RUF043", "RUF046", "RUF051", "RUF059", "RUF100", "SIM222", "SIM223", "UP017", "UP022", "UP035", "YTT", "FA", "ICN", "TID", "PYI025"]
 ignore = ["B008", "E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["DTZ"]
 "docs/history/operational-attempts/**" = ["RUF100"]
 "scripts/complete_vk_longform_tail.py" = ["RUF100"]
+"scripts/schedule_lord_god_article_wave_current.py" = ["UP022"]
 "scripts/schedule_lord_god_article_wave_v3.py" = ["RUF100"]
+"scripts/lord_god_article_wave_v3/**" = ["UP022", "UP035"]
 
 [tool.ruff.format]
 quote-style = "double"

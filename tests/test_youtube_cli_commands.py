@@ -5,6 +5,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 from typer.testing import CliRunner
@@ -175,6 +176,7 @@ def test_youtube_cli_accounts_channels_quota_recent_and_scan(
     assert "writer" in res_acc.output and "broken" in res_acc.output
 
     # quota-status & quota-configure
+    pacific_today = datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
     res_qs = runner.invoke(youtube_app, ["quota-status", "--client-secret", str(secret_file)])
     assert res_qs.exit_code == 0
     res_qc_bad = runner.invoke(
@@ -184,7 +186,7 @@ def test_youtube_cli_accounts_channels_quota_recent_and_scan(
             "--confirm-project-number",
             "999",
             "--pacific-day",
-            "2026-11-30",
+            pacific_today,
             "--shared",
             "1000",
             "--search",
@@ -203,7 +205,7 @@ def test_youtube_cli_accounts_channels_quota_recent_and_scan(
             "--confirm-project-number",
             "123456789012",
             "--pacific-day",
-            "2026-11-30",
+            pacific_today,
             "--shared",
             "1000",
             "--search",
@@ -449,6 +451,7 @@ def test_youtube_cli_components_login_accounts_channels_quota_and_recent_guards(
     assert res_rec_bad.exit_code == 2
 
     # quota-status & quota-configure mismatch + valid configure
+    pacific_today = datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
     assert runner.invoke(youtube_app, ["quota-status", "--client-secret", str(tmp_path / "nope.json")]).exit_code == 2
     assert runner.invoke(youtube_app, ["quota-status"]).exit_code == 0
     assert (
@@ -459,7 +462,7 @@ def test_youtube_cli_components_login_accounts_channels_quota_and_recent_guards(
                 "--confirm-project-number",
                 "999",
                 "--pacific-day",
-                "2026-11-30",
+                pacific_today,
                 "--shared",
                 "1000",
                 "--search",
@@ -480,7 +483,7 @@ def test_youtube_cli_components_login_accounts_channels_quota_and_recent_guards(
                 "--confirm-project-number",
                 "123456789012",
                 "--pacific-day",
-                "2026-11-30",
+                pacific_today,
                 "--shared",
                 "1000",
                 "--search",

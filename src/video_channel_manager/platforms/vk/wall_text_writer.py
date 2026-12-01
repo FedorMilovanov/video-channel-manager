@@ -3,7 +3,8 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from video_channel_manager.platforms.vk.wall import VkWallRecoveryRequired, VkWallWriter
 from video_channel_manager.platforms.vk.wall_safety import (

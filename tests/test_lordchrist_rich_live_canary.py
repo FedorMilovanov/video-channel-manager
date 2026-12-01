@@ -30,7 +30,7 @@ def _input_media_identities(value: object) -> list[str]:
     def walk(candidate: object) -> None:
         if isinstance(candidate, dict):
             identity = candidate.get("media")
-            if isinstance(identity, str) and (identity.startswith("attach://") or identity.startswith("https://")):
+            if isinstance(identity, str) and (identity.startswith(("attach://", "https://"))):
                 identities.append(identity)
             for child in candidate.values():
                 walk(child)

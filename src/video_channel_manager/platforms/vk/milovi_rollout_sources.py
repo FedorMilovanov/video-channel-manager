@@ -116,8 +116,7 @@ def _run_checked(args: list[str], *, timeout: int) -> str:
     completed = subprocess.run(
         args,
         check=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -252,7 +251,7 @@ def _download_source(yt_dlp: str, ffprobe: str, source_id: str, media_dir: Path)
         source_id=source_id,
         source_url=source_url,
         title=title,
-        duration_seconds=int(round(observed_duration)),
+        duration_seconds=round(observed_duration),
         media_path=str(media_path),
         media_sha256=sha256_file(media_path),
         width=width,

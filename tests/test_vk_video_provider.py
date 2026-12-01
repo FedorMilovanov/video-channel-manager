@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -120,7 +120,7 @@ def _valid_owner_absence(*, source_id: str = "yt-1") -> dict[str, Any]:
         "read_only": True,
         "provider_effect": "safe_read_only",
         "verdict": "confirmed_absent",
-        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "observed_at": datetime.now(UTC).isoformat(),
         "surfaces": {
             surface: {
                 "pagination_complete": True,

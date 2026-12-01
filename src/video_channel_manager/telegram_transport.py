@@ -221,7 +221,7 @@ def preflight_target(
             method="getChat",
             provider_effect="not_dispatched",
         )
-        actual_chat_id, actual_username, actual_type = _validate_channel_record(
+        actual_chat_id, _actual_username, actual_type = _validate_channel_record(
             numeric_chat,
             expected_chat_id=expected_chat_id,
         )

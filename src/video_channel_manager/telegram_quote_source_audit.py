@@ -42,7 +42,7 @@ def _require_public_https(raw_url: str) -> str:
     host = (parsed.hostname or "").casefold()
     if parsed.scheme != "https" or not host or "." not in host:
         raise ValueError(f"web-audit URL must be a public HTTPS URL: {raw_url}")
-    if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
+    if host == "localhost" or host.endswith((".localhost", ".local")):
         raise ValueError(f"web-audit URL must not target a local host: {raw_url}")
     try:
         ip = ipaddress.ip_address(host)

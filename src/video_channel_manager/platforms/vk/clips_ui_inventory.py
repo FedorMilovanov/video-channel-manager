@@ -8,7 +8,8 @@ import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any
+from collections.abc import Iterable, Sequence
 from urllib.parse import urlsplit, urlunsplit
 
 from video_channel_manager.editorial._project_profiles import PROJECT_VK_COMMUNITY_IDS

@@ -4,7 +4,8 @@ import hashlib
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from video_channel_manager.config import get_settings
 from video_channel_manager.platforms.vk.quarantine import reject_quarantined_legacy_alias

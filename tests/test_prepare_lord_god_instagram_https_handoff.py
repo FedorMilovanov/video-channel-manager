@@ -20,7 +20,7 @@ handoff = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(handoff)
 
 
-@pytest.fixture()
+@pytest.fixture
 def case(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     video = tmp_path / "owned.mp4"
     video.write_bytes(b"owned-original-reel-test-bytes")

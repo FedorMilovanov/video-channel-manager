@@ -308,27 +308,27 @@ def test_depth_cli_resolve_and_initialize_v2_and_v3_ledgers(
     depth_v2_runtime_path.write_text(depth_v2_queue.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
     depth_v2_ledger_path = tmp_path / "depth-v2-ledger.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_depth",
+            "initialize-ledger",
+            "--runtime-queue",
+            str(depth_v2_runtime_path),
+            "--source-v1-runtime-queue",
+            str(source_v1_runtime_path),
+            "--source-v1-ledger",
+            str(source_v1_ledger_path),
+            "--release",
+            str(DEPTH_RELEASE),
+            "--ledger",
+            str(depth_v2_ledger_path),
+            "--confirm",
+            "WRONG",
+        ],
+    )
     with pytest.raises(RuntimeError, match="exact confirmation"):
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "telegram_quote_depth",
-                "initialize-ledger",
-                "--runtime-queue",
-                str(depth_v2_runtime_path),
-                "--source-v1-runtime-queue",
-                str(source_v1_runtime_path),
-                "--source-v1-ledger",
-                str(source_v1_ledger_path),
-                "--release",
-                str(DEPTH_RELEASE),
-                "--ledger",
-                str(depth_v2_ledger_path),
-                "--confirm",
-                "WRONG",
-            ],
-        )
         main()
 
     monkeypatch.setattr(
@@ -437,27 +437,27 @@ def test_depth_cli_resolve_and_initialize_v2_and_v3_ledgers(
     assert selection_out.is_file() and runtime_v3_path.is_file()
 
     restore_path = CONTENT / "successor-depth-restore-v1.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_depth",
+            "initialize-v3-ledger",
+            "--runtime-queue",
+            str(runtime_v3_path),
+            "--depth-v2-runtime-queue",
+            str(depth_v2_runtime_path),
+            "--depth-v2-ledger",
+            str(depth_v2_ledger_path),
+            "--restore",
+            str(restore_path),
+            "--ledger",
+            str(depth_v3_ledger_path),
+            "--confirm",
+            "WRONG",
+        ],
+    )
     with pytest.raises(RuntimeError, match="exact confirmation"):
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "telegram_quote_depth",
-                "initialize-v3-ledger",
-                "--runtime-queue",
-                str(runtime_v3_path),
-                "--depth-v2-runtime-queue",
-                str(depth_v2_runtime_path),
-                "--depth-v2-ledger",
-                str(depth_v2_ledger_path),
-                "--restore",
-                str(restore_path),
-                "--ledger",
-                str(depth_v3_ledger_path),
-                "--confirm",
-                "WRONG",
-            ],
-        )
         main()
 
     monkeypatch.setattr(

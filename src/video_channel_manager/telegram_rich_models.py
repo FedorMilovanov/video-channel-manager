@@ -42,7 +42,8 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import date
-from typing import Annotated, Any, Iterator, Literal, TypeAlias
+from typing import Annotated, Any, Literal, TypeAlias
+from collections.abc import Iterator
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 

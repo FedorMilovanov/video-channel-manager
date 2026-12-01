@@ -411,9 +411,9 @@ def test_milovi_feed_cli_materialize_state_and_sync_lifecycle(
     assert feed.main() == 0
     assert (tmp_path / jpeg_rel).read_bytes() == jpeg_bytes
 
+    bad_webp = tmp_path / "bad.webp"
+    bad_webp.write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="source bytes differ"):
-        bad_webp = tmp_path / "bad.webp"
-        bad_webp.write_bytes(b"corrupt")
         feed.materialize_photo(photo_pub, source_path=bad_webp, output_path=jpeg_rel)
 
     video_pub = "milovi-feed-20990103-001"

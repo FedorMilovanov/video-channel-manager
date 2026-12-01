@@ -4,7 +4,8 @@ import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from video_channel_manager.config import get_settings
 from video_channel_manager.platforms.vk.lock import local_vk_write_lock

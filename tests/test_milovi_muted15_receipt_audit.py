@@ -129,11 +129,17 @@ def test_inconsistent_published_receipt_never_silently_clears_a_video_slot(
     # Generic ledger/index consistency alone does not check the target, link,
     # JSON identity types or the reviewed two-hour window.
     assert state_check(row["publication_id"], state_checkout=tmp_path)["state"] == "published"
+    call = (
+        (lambda: due.exact_state_decision(row, checkout=tmp_path))
+        if surface == "due"
+        else (
+            lambda: due.missed_delivery_windows(
+                datetime(2026, 11, 10, 0, 0, tzinfo=MOSCOW), two_rows, checkout=tmp_path
+            )
+        )
+    )
     with pytest.raises(ValueError, match="reconcile without replay"):
-        if surface == "due":
-            due.exact_state_decision(row, checkout=tmp_path)
-        else:
-            due.missed_delivery_windows(datetime(2026, 11, 10, 0, 0, tzinfo=MOSCOW), two_rows, checkout=tmp_path)
+        call()
     assert _snapshot(tmp_path) == before
 
 
@@ -217,11 +223,17 @@ def test_pending_impossible_with_stale_attempt_evidence_never_dispatches_or_sile
     path.write_text(json.dumps(ledger), encoding="utf-8")
     before = _snapshot(tmp_path)
     assert state_check(row["publication_id"], state_checkout=tmp_path)["state"] == "pending"
+    call = (
+        (lambda: due.exact_state_decision(row, checkout=tmp_path))
+        if surface == "due"
+        else (
+            lambda: due.missed_delivery_windows(
+                datetime(2026, 11, 10, 0, 0, tzinfo=MOSCOW), two_rows, checkout=tmp_path
+            )
+        )
+    )
     with pytest.raises(ValueError, match="reconcile without replay"):
-        if surface == "due":
-            due.exact_state_decision(row, checkout=tmp_path)
-        else:
-            due.missed_delivery_windows(datetime(2026, 11, 10, 0, 0, tzinfo=MOSCOW), two_rows, checkout=tmp_path)
+        call()
     assert _snapshot(tmp_path) == before
 
 
@@ -234,11 +246,17 @@ def test_pending_impossible_requires_complete_explicit_null_attempt_evidence(
     ledger = json.loads(path.read_text(encoding="utf-8"))
     del ledger["entries"][row["publication_id"]]["attempted_at_utc"]
     path.write_text(json.dumps(ledger), encoding="utf-8")
+    call = (
+        (lambda: due.exact_state_decision(row, checkout=tmp_path))
+        if surface == "due"
+        else (
+            lambda: due.missed_delivery_windows(
+                datetime(2026, 11, 10, 0, 0, tzinfo=MOSCOW), two_rows, checkout=tmp_path
+            )
+        )
+    )
     with pytest.raises(ValueError, match="reconcile without replay"):
-        if surface == "due":
-            due.exact_state_decision(row, checkout=tmp_path)
-        else:
-            due.missed_delivery_windows(datetime(2026, 11, 10, 0, 0, tzinfo=MOSCOW), two_rows, checkout=tmp_path)
+        call()
 
 
 @pytest.mark.parametrize("state", ["unknown", "dispatching"])
@@ -292,11 +310,17 @@ def test_boolean_index_message_identity_is_not_a_raw_integer_receipt(
     index_path.write_text(json.dumps(index), encoding="utf-8")
     before = _snapshot(tmp_path)
     assert state_check(row["publication_id"], state_checkout=tmp_path)["state"] == "published"
+    call = (
+        (lambda: due.exact_state_decision(row, checkout=tmp_path))
+        if surface == "due"
+        else (
+            lambda: due.missed_delivery_windows(
+                datetime(2026, 11, 10, 0, 0, tzinfo=MOSCOW), two_rows, checkout=tmp_path
+            )
+        )
+    )
     with pytest.raises(ValueError, match="reconcile without replay"):
-        if surface == "due":
-            due.exact_state_decision(row, checkout=tmp_path)
-        else:
-            due.missed_delivery_windows(datetime(2026, 11, 10, 0, 0, tzinfo=MOSCOW), two_rows, checkout=tmp_path)
+        call()
     assert _snapshot(tmp_path) == before
 
 

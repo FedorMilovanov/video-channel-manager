@@ -295,13 +295,12 @@ def test_reservation_failure_releases_unused_units_but_retains_attempts(tmp_path
     day = guard.budget_status()["pacific_day"]
     assert isinstance(day, str)
     guard.configure_day(day=day, allowances={"shared": 50, "search": 0, "uploads": 0}, evidence="console")
-    with pytest.raises(httpx.ConnectError):
-        with guard.reserve(50):
 
-            def fail() -> httpx.Response:
-                raise httpx.ConnectError("synthetic failure")
+    def fail() -> httpx.Response:
+        raise httpx.ConnectError("synthetic failure")
 
-            guard(fail, "GET", "videos")
+    with pytest.raises(httpx.ConnectError), guard.reserve(50):
+        guard(fail, "GET", "videos")
     with guard.reserve(49):
         with pytest.raises(YouTubeQuotaBlocked, match="Nested"):
             with guard.reserve(50):

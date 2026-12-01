@@ -38,7 +38,7 @@ class _FakeVideoDescriptionWriter:
     def __init__(
         self,
         *,
-        reads: tuple[dict[str, Any] | None | VkWriteError, ...],
+        reads: tuple[dict[str, Any] | VkWriteError | None, ...],
         call_error: VkWriteError | None = None,
     ) -> None:
         self._reads = iter(reads)

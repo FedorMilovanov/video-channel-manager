@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import socket
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -109,7 +109,7 @@ def test_audit_uses_exact_end_of_moscow_window_and_never_looks_ahead(tmp_path: P
     at = school.audit_expired(datetime(2026, 11, 21, 14, 30, tzinfo=LOCAL), checkout=tmp_path)
     assert before["missed_windows"] == []
     assert at["missed_windows"] == [CROISSANT]
-    utc_equivalent = school.audit_expired(datetime(2026, 11, 21, 11, 30, tzinfo=timezone.utc), checkout=tmp_path)
+    utc_equivalent = school.audit_expired(datetime(2026, 11, 21, 11, 30, tzinfo=UTC), checkout=tmp_path)
     assert utc_equivalent == at
     later = school.audit_expired(datetime(2026, 11, 25, 14, 30, tzinfo=LOCAL), checkout=tmp_path)
     assert later["missed_windows"] == [CROISSANT, STOHRER]
@@ -305,11 +305,13 @@ def test_school_pending_with_attempt_provenance_fails_for_reconciliation_without
     ledger_path.write_text(json.dumps(ledger), encoding="utf-8")
     monkeypatch.setattr(school, "require_first_ten_real_cake_videos", lambda *_args: None)
     before = _snapshot(tmp_path)
+    call = (
+        (lambda: school.due(tmp_path, now=datetime(2026, 11, 21, 12, 37, tzinfo=LOCAL)))
+        if surface == "due"
+        else (lambda: school.audit_expired(datetime(2026, 11, 22, 0, 35, tzinfo=LOCAL), checkout=tmp_path))
+    )
     with pytest.raises(ValueError, match="reconcile without replay"):
-        if surface == "due":
-            school.due(tmp_path, now=datetime(2026, 11, 21, 12, 37, tzinfo=LOCAL))
-        else:
-            school.audit_expired(datetime(2026, 11, 22, 0, 35, tzinfo=LOCAL), checkout=tmp_path)
+        call()
     assert _snapshot(tmp_path) == before
 
 
@@ -324,11 +326,13 @@ def test_early_pending_with_attempt_provenance_cannot_be_treated_as_absent(
     ledger_path.write_text(json.dumps(ledger), encoding="utf-8")
     monkeypatch.setattr(school, "require_first_ten_real_cake_videos", lambda *_args: None)
     before = _snapshot(tmp_path)
+    call = (
+        (lambda: school.due(tmp_path, now=datetime(2026, 11, 17, 12, 37, tzinfo=LOCAL)))
+        if surface == "due"
+        else (lambda: school.audit_expired(datetime(2026, 11, 17, 14, 30, tzinfo=LOCAL), checkout=tmp_path))
+    )
     with pytest.raises(ValueError, match="reconcile without replay"):
-        if surface == "due":
-            school.due(tmp_path, now=datetime(2026, 11, 17, 12, 37, tzinfo=LOCAL))
-        else:
-            school.audit_expired(datetime(2026, 11, 17, 14, 30, tzinfo=LOCAL), checkout=tmp_path)
+        call()
     assert _snapshot(tmp_path) == before
 
 
@@ -380,11 +384,13 @@ def test_school_pending_requires_explicit_attempt_nulls(
     del ledger["entries"][CROISSANT]["attempted_at_utc"]
     ledger_path.write_text(json.dumps(ledger), encoding="utf-8")
     monkeypatch.setattr(school, "require_first_ten_real_cake_videos", lambda *_args: None)
+    call = (
+        (lambda: school.due(tmp_path, now=datetime(2026, 11, 21, 12, 37, tzinfo=LOCAL)))
+        if surface == "due"
+        else (lambda: school.audit_expired(datetime(2026, 11, 22, 0, 35, tzinfo=LOCAL), checkout=tmp_path))
+    )
     with pytest.raises(ValueError, match="reconcile without replay"):
-        if surface == "due":
-            school.due(tmp_path, now=datetime(2026, 11, 21, 12, 37, tzinfo=LOCAL))
-        else:
-            school.audit_expired(datetime(2026, 11, 22, 0, 35, tzinfo=LOCAL), checkout=tmp_path)
+        call()
 
 
 def test_school_allows_late_verification_of_in_window_intent_when_already_observed(tmp_path: Path) -> None:

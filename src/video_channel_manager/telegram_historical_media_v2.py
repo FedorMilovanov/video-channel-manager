@@ -5,7 +5,8 @@ import json
 import zipfile
 from io import BytesIO
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
+from collections.abc import Sequence
 from urllib.parse import urlparse
 
 import httpx

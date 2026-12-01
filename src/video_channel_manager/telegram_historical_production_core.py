@@ -8,7 +8,8 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
+from collections.abc import Sequence
 from zoneinfo import ZoneInfo
 
 from video_channel_manager.lordchrist_cross_track_effect_guard import require_no_cross_track_unresolved_effects

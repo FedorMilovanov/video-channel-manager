@@ -18,7 +18,7 @@ The module performs no HTTP calls, no file I/O, and no provider writes.
 
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from video_channel_manager.telegram_rich_models import (
     RichArticleDocument,

@@ -22,7 +22,7 @@ import copy
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Any
 
@@ -245,7 +245,7 @@ def _reconcile_one(key: str, receipt_dir: Path) -> dict[str, Any]:
         "effect": "VERIFIED_IN_PLACE_RECONCILED",
         "verification": {"mode": "reconciled", "read_only": True, "targets_after": list(targets)},
         "run_id": os.environ.get("GITHUB_RUN_ID"),
-        "verified_at_utc": datetime.now(timezone.utc).isoformat(),
+        "verified_at_utc": datetime.now(UTC).isoformat(),
     }
     _write_receipt(_receipt_path(receipt_dir, key, "-reconciled", live_sha), result)
     return result
@@ -369,7 +369,7 @@ def run_one(
             "content_utf8_bytes_after": _content_bytes(check["content"]),
         }
     result["run_id"] = os.environ.get("GITHUB_RUN_ID")
-    result["verified_at_utc"] = datetime.now(timezone.utc).isoformat()
+    result["verified_at_utc"] = datetime.now(UTC).isoformat()
     _write_receipt(_receipt_path(directory, key, "", after_sha), result)
     return result
 

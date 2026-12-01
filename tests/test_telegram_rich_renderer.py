@@ -211,7 +211,7 @@ def test_visible_text_is_semantically_equivalent_to_canonical_projection() -> No
 def test_render_document_round_trips_through_plain_projection() -> None:
     """The render digest is stable and derived from the exact input/expected shapes."""
     _, document = ALL_RENDER_SCENARIOS[0]
-    telegram_document, result = render_rich_document(document, _target())
+    _telegram_document, result = render_rich_document(document, _target())
     assert result.render_sha256.startswith("sha256:")
     assert result.article_digest == document.digest
 

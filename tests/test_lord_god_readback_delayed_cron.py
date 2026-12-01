@@ -74,7 +74,7 @@ def test_real_delayed_reel_cron_selects_nov13_not_future_nov14(monkeypatch, caps
     class FixedNow(dt.datetime):
         @classmethod
         def now(cls, tz=None):
-            return dt.datetime(2026, 11, 13, 22, 32, tzinfo=dt.timezone.utc).astimezone(tz)
+            return dt.datetime(2026, 11, 13, 22, 32, tzinfo=dt.UTC).astimezone(tz)
 
     monkeypatch.setattr(script, "datetime", FixedNow)
     monkeypatch.setattr(script, "check_identity", lambda token: None)
@@ -93,7 +93,7 @@ def test_delayed_photo_cron_does_not_check_upcoming_photo(monkeypatch, capsys) -
     class FixedNow(dt.datetime):
         @classmethod
         def now(cls, tz=None):
-            return dt.datetime(2026, 11, 13, 22, 32, tzinfo=dt.timezone.utc).astimezone(tz)
+            return dt.datetime(2026, 11, 13, 22, 32, tzinfo=dt.UTC).astimezone(tz)
 
     monkeypatch.setattr(
         script,

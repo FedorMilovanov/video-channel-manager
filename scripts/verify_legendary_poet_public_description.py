@@ -26,7 +26,7 @@ def main() -> int:
     parser.add_argument("--video-id", required=True)
     parser.add_argument("--expected-description-file", type=Path, required=True)
     parser.add_argument("--expected-title", default="")
-    parser.add_argument("--expected-playlist-memberships", type=int, choices=range(0, 101))
+    parser.add_argument("--expected-playlist-memberships", type=int, choices=range(101))
     parser.add_argument("--check-owner-pin", action="store_true")
     parser.add_argument("--cdp-url", default="http://127.0.0.1:9236")
     parser.add_argument("--output", type=Path)

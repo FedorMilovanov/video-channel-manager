@@ -16,7 +16,7 @@ import argparse
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Any
 
@@ -383,7 +383,7 @@ def run_one(
         "target_first_text": target_edges["first_text"],
         "target_last_text": target_edges["last_text"],
         "run_id": os.environ.get("GITHUB_RUN_ID"),
-        "observed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "observed_at_utc": datetime.now(UTC).isoformat(),
         "mode": mode,
         "effect": effect,
         "provider_write_attempted": False,

@@ -13,7 +13,8 @@ import sqlite3
 from contextlib import closing, nullcontext
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from video_channel_manager.platforms.youtube.comments import (
     YouTubeCommentError,

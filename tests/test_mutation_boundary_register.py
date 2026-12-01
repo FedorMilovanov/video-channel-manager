@@ -134,7 +134,7 @@ def _vk_method_is_read_only(method: str) -> bool:
     if method in _SAFE_VK_EXACT_READ_METHODS:
         return True
     _separator, _dot, action = method.rpartition(".")
-    return bool(action) and (action.startswith("get") or action.startswith("search"))
+    return bool(action) and (action.startswith(("get", "search")))
 
 
 def _keyword(call: ast.Call, name: str) -> ast.expr | None:

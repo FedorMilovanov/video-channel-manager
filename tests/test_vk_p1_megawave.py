@@ -250,7 +250,7 @@ def test_build_vk_p1_megawave_decisions_and_final_plan_end_to_end() -> None:
         "#Литература #Классика\n\n"
         "🎧 The Legendary Poet — официальный подвал"
     )
-    safe_desc, safe_meta = build_evidence_safe_description(rich_desc, "Тестовое произведение")
+    _safe_desc, safe_meta = build_evidence_safe_description(rich_desc, "Тестовое произведение")
     assert safe_meta["urls_unchanged"] is True
     assert safe_meta["hashtags_unchanged"] is True
     assert "extracted_urls" in safe_meta["preserved_block_kinds"]

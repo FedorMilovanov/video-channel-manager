@@ -163,7 +163,7 @@ def body_sentences(text: str) -> list[str]:
     """Предложения основного текста (без строк цитат `>`)."""
     out: list[str] = []
     for line in text.split("\n"):
-        if line.startswith(">") or not line.strip() or line.startswith("# "):
+        if line.startswith((">", "# ")) or not line.strip():
             continue
         protected = ABBR_RE.sub(lambda match: match.group(0)[:-1] + MARK, line)
         for match in SENTENCE_RE.finditer(protected):

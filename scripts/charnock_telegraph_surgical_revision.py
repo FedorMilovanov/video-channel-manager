@@ -20,7 +20,7 @@ import json
 import os
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -268,7 +268,7 @@ def run_one(key: str, *, execute: bool, confirm: str | None, receipt_dir: Path |
     if check.get("content") != after["content"]:
         raise UnsafeRevision("Provider effect UNCERTAIN: full content mismatch, do not retry")
     result["effect"] = "VERIFIED_IN_PLACE"
-    result["verified_at_utc"] = datetime.now(timezone.utc).isoformat()
+    result["verified_at_utc"] = datetime.now(UTC).isoformat()
     receipt_file.write_text(json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     return result
 

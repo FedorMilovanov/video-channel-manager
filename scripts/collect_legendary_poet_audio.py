@@ -15,7 +15,7 @@ import shutil
 import string
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 IGNORED_DIRS = {
@@ -192,7 +192,7 @@ def collect(roots: list[Path], target: Path, copy: bool, extensions: set[str]) -
         encoding="utf-8-sig",
     )
     summary["playlist_count"] = len(playlist_entries)
-    summary["completed_utc"] = datetime.now(timezone.utc).isoformat()
+    summary["completed_utc"] = datetime.now(UTC).isoformat()
     (target / "_АУДИО_СВОДКА.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )

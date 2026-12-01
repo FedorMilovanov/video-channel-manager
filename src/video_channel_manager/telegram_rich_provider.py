@@ -5,7 +5,8 @@ import hashlib
 import json
 import re
 from datetime import UTC, datetime, timedelta
-from typing import Any, Callable, Literal, Protocol
+from typing import Any, Literal, Protocol
+from collections.abc import Callable
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator

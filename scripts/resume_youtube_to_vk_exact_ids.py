@@ -14,10 +14,10 @@ import hashlib
 import json
 import sys
 import time
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, ContextManager
+from typing import Any
 
 from pydantic import ValidationError
 
@@ -159,7 +159,7 @@ def _write_lock_context(
     data_dir: Path,
     account: str,
     community_id: int,
-) -> ContextManager[None]:
+) -> AbstractContextManager[None]:
     if not execute:
         return nullcontext()
     lock_path = data_dir / "locks" / f"vk-{account}-{community_id}.lock"

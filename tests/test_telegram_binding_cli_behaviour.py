@@ -91,11 +91,11 @@ class _Transport:
         monkeypatch.setattr(cli, "preflight_channel", fake_preflight)
 
 
-@pytest.fixture()
+@pytest.fixture
 def transport(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Transport]:
     stub = _Transport()
     stub.install(monkeypatch)
-    yield stub
+    return stub
 
 
 def test_validate_reports_the_pinned_binding_and_never_touches_the_provider(

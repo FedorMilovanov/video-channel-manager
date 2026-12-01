@@ -107,7 +107,7 @@ def test_wrong_google_identity_preserves_existing_poet_token_and_registry(monkey
 
 
 def test_exact_channel_and_full_write_scope_replace_only_selected_alias(monkeypatch, tmp_path: Path):
-    store, original, registry, steps = _setup(
+    store, original, _registry, steps = _setup(
         monkeypatch, tmp_path, claimed_id=POET, grant_scopes=[YOUTUBE_FORCE_SSL_SCOPE]
     )
     other_alias = "fedor-milovanov"
@@ -136,7 +136,7 @@ def test_google_partial_scope_grant_never_replaces_existing_token(monkeypatch, t
 
 
 def test_unregistered_existing_token_refuses_authorization(monkeypatch, tmp_path: Path):
-    store, original, registry, steps = _setup(
+    store, original, _registry, steps = _setup(
         monkeypatch, tmp_path, claimed_id=POET, grant_scopes=[YOUTUBE_FORCE_SSL_SCOPE]
     )
     store.registry_path.unlink()

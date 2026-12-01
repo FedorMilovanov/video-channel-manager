@@ -34,7 +34,7 @@ def test_vk_accounts_is_local_and_does_not_call_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _local_settings(monkeypatch, tmp_path)
-    store = SimpleNamespace(list_accounts=lambda: [], token_exists=lambda _alias: True)
+    store = SimpleNamespace(list_accounts=list, token_exists=lambda _alias: True)
     monkeypatch.setattr(vk, "VkTokenStore", lambda _path: store)
     vk.accounts()
     assert "No VK accounts are registered" in capsys.readouterr().out
@@ -88,7 +88,7 @@ def test_vk_flood_status_read_only_local_registry(
     _local_settings(monkeypatch, tmp_path)
     store = SimpleNamespace(validate_alias=lambda x: x)
     monkeypatch.setattr(vk, "VkTokenStore", lambda _path: store)
-    gate = SimpleNamespace(list_open=lambda: [])
+    gate = SimpleNamespace(list_open=list)
     monkeypatch.setattr(vk, "VkCredentialFloodControl", lambda _store, _alias: gate)
     vk.flood_status("fixture")
     assert "Provider calls: 0" in capsys.readouterr().out

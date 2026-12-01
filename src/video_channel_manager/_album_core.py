@@ -434,7 +434,7 @@ def probe_album_tracks(
 
 
 def _chapter_timestamp(seconds: float) -> str:
-    rounded = int(math.floor(seconds + 1e-9))
+    rounded = math.floor(seconds + 1e-9)
     hours, remainder = divmod(rounded, 3600)
     minutes, secs = divmod(remainder, 60)
     if hours:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from video_channel_manager.application.cross_platform.models import (
     CrossPlatformComparison,

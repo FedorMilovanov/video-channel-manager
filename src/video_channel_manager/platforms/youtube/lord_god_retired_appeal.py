@@ -58,8 +58,7 @@ def _substantive_characters(description: str) -> int:
         if (
             not text
             or ("http" in text and len(text) < 200)
-            or text.startswith("#")
-            or text.startswith("━")
+            or text.startswith(("#", "━"))
             or re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?\s+.*", text)
             or any(
                 marker in text.casefold()

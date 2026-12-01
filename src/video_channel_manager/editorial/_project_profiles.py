@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 LORD_GOD_STRENGTH = "lord-god-strength"
 LEGENDARY_POET = "legendary-poet"

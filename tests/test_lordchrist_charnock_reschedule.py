@@ -152,7 +152,7 @@ def test_refuses_wrong_day_and_any_non_noon_hour(monkeypatch, tmp_path):
 
 
 def test_claim_preserves_original_and_prevents_duplicate(monkeypatch, tmp_path):
-    args, ledger, original, _ = setup(monkeypatch, tmp_path)
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path)
     got = m.execute(args)
     assert got["stage"] == "claimed"
     assert original["telegram_message_id"] == MESSAGE
@@ -275,7 +275,7 @@ def test_claim_original_deleted_message_id_must_match_source_before_provider_cal
 
 
 def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path):
-    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
     args.stage = "send"
     monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "test-only-token")
     monkeypatch.setattr(
@@ -353,7 +353,7 @@ def test_verify_requires_api_ack_and_distinct_numeric_id_before_any_public_read(
 
 
 def test_verification_requires_public_readback_and_no_resend(monkeypatch, tmp_path):
-    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="sent")
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="sent")
     args.stage = "verify"
     calls = []
 
@@ -690,7 +690,7 @@ def test_terminal_reissue_requires_distinct_real_new_message_id(monkeypatch, tmp
 
 
 def test_late_same_day_readback_finishes_without_any_second_send(monkeypatch, tmp_path):
-    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="sent")
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="sent")
     args.stage = "verify"
     late = datetime(2026, 11, 10, 14, 2, tzinfo=m.MOSCOW)
 

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
 from video_channel_manager.youtube_release_state import (
+    YouTubeReleaseStateError,
     build_release_state,
     child_by_id,
     mark_existing_target_absent,
@@ -93,7 +96,7 @@ def test_resumable_identity_still_rejects_media_or_session_change() -> None:
         runtime_updates={"next_offset": 50},
     )
 
-    try:
+    with pytest.raises(YouTubeReleaseStateError, match="different immutable payload digest"):
         prepare_child(
             state,
             child_id="upload",
@@ -104,7 +107,3 @@ def test_resumable_identity_still_rejects_media_or_session_change() -> None:
                 "offset": 50,
             },
         )
-    except Exception as exc:
-        assert "different immutable payload digest" in str(exc)
-    else:
-        raise AssertionError("changing resumable session identity must fail closed")
