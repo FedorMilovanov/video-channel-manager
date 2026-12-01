@@ -59,6 +59,7 @@ def test_unresolved_editorial_gates_never_dispatch_even_with_clean_pending_state
     row = due.reviewed_items()[0]
     assert row["publishable"] is False
     checked: list[str] = []
+
     def unexpected_state_check(
         name: str, *, state_checkout: Path, require_publishable: bool = False
     ) -> dict[str, object]:
