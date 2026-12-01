@@ -484,3 +484,181 @@ def test_video_prepare_rejects_incomplete_owner_creator_proof_before_creating_wa
         )
 
     assert not (root / "wave").exists()
+
+
+def test_video_prepare_acquisition_reuse_and_validation_guards(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import subprocess
+    from video_channel_manager.wave_engine.vk_video_prepare import (
+        _acquire_media,
+        _load_audit,
+        _repo_relative,
+        _reuse_media_manifest,
+        _single_project_value,
+        _yt_dlp_version,
+    )
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    outside = tmp_path / "outside.json"
+    outside.write_text("{}\n", encoding="utf-8")
+
+    with pytest.raises(VkVideoPreparationError, match="inside repository root"):
+        _repo_relative(root, outside)
+    with pytest.raises(VkVideoPreparationError, match="Invalid AuditPackage"):
+        _load_audit(outside)
+    with pytest.raises(VkVideoPreparationError, match="exactly one registered"):
+        _single_project_value((), field="YouTube channel")
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_a, **_kw: subprocess.CompletedProcess(args=["yt-dlp"], returncode=1, stdout="", stderr="err"),
+    )
+    with pytest.raises(VkVideoPreparationError, match="yt-dlp --version failed"):
+        _yt_dlp_version("yt-dlp")
+
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_a, **_kw: subprocess.CompletedProcess(
+            args=["yt-dlp"], returncode=0, stdout="2026.08.01\nextra\n", stderr=""
+        ),
+    )
+    assert _yt_dlp_version("yt-dlp") == "2026.08.01"
+
+    vid = _video(PlatformName.YOUTUBE, YT_CHANNEL, "yt-acq", "Заголовок", 305)
+    media_dir = root / "media"
+    manifests_dir = root / "manifests"
+    acq_dir = root / "acquisition"
+    for d in (media_dir, manifests_dir, acq_dir):
+        d.mkdir()
+
+    # yt-dlp non-zero exit
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_a, **_kw: subprocess.CompletedProcess(args=["yt-dlp"], returncode=2, stdout="", stderr="boom"),
+    )
+    with pytest.raises(VkVideoPreparationError, match="yt-dlp failed"):
+        _acquire_media(
+            project_key="legendary-poet",
+            source_channel_id=YT_CHANNEL,
+            video=vid,
+            media_directory=media_dir,
+            manifests_directory=manifests_dir,
+            acquisition_directory=acq_dir,
+            yt_dlp="yt-dlp",
+            tool_version="2026.08.01",
+        )
+
+    # yt-dlp succeeds and writes proof + mp4
+    final_mp4 = media_dir / "yt-acq.mp4"
+    final_mp4.write_bytes(b"mp4-bytes")
+
+    def _fake_ytdlp_ok(*_a: object, **_kw: object) -> subprocess.CompletedProcess[str]:
+        (acq_dir / "yt-acq.final-path.txt").write_text(str(final_mp4) + "\n", encoding="utf-8")
+        return subprocess.CompletedProcess(args=["yt-dlp"], returncode=0, stdout="ok\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", _fake_ytdlp_ok)
+    monkeypatch.setattr(
+        prepare_module,
+        "acquisition_from_structured_result",
+        lambda *_a, **_kw: SimpleNamespace(acquisition=SimpleNamespace(authoritative_final_path=str(final_mp4))),
+    )
+    fake_artifact = SimpleNamespace(
+        source=SimpleNamespace(source_id="yt-acq"),
+        acquisition=SimpleNamespace(authoritative_final_path=str(final_mp4)),
+        probe=SimpleNamespace(width=1920, height=1080, video_stream_count=1, audio_stream_count=1),
+        manifest_sha256="b" * 64,
+    )
+    monkeypatch.setattr(prepare_module, "probe_media_artifact", lambda **_kw: fake_artifact)
+    monkeypatch.setattr(
+        prepare_module,
+        "write_media_artifact_manifest",
+        lambda _art, mpath: mpath.write_text('{"manifest":true}\n', encoding="utf-8"),
+    )
+
+    out_mp4, out_manifest, out_result = _acquire_media(
+        project_key="legendary-poet",
+        source_channel_id=YT_CHANNEL,
+        video=vid,
+        media_directory=media_dir,
+        manifests_directory=manifests_dir,
+        acquisition_directory=acq_dir,
+        yt_dlp="yt-dlp",
+        tool_version="2026.08.01",
+    )
+    assert out_mp4 == final_mp4.resolve()
+    assert out_manifest.is_file() and out_result.is_file()
+
+    # _reuse_media_manifest success & outside-repo rejection
+    monkeypatch.setattr(prepare_module, "load_media_artifact_manifest", lambda _p: fake_artifact)
+    monkeypatch.setattr(prepare_module, "validate_cached_media_artifact", lambda *_a, **_kw: None)
+    reused_media, reused_manifest = _reuse_media_manifest(
+        manifest_path=out_manifest,
+        repository_root=root.resolve(),
+        project_key="legendary-poet",
+        source_channel_id=YT_CHANNEL,
+        source_id="yt-acq",
+        source_duration_seconds=305,
+    )
+    assert reused_media == final_mp4.resolve()
+    assert reused_manifest == out_manifest.resolve()
+
+    with pytest.raises(VkVideoPreparationError, match="inside repository root"):
+        _reuse_media_manifest(
+            manifest_path=outside,
+            repository_root=root.resolve(),
+            project_key="legendary-poet",
+            source_channel_id=YT_CHANNEL,
+            source_id="yt-acq",
+            source_duration_seconds=305,
+        )
+
+    # Top-level prepare_vk_video_wave guard branches
+    source_path = root / "youtube.json"
+    _write_audit(source_path, _audit(PlatformName.YOUTUBE, YT_CHANNEL, [vid]))
+    with pytest.raises(VkVideoPreparationError, match="remain inside repository root"):
+        prepare_vk_video_wave(
+            project_key="legendary-poet",
+            source_audit_path=source_path,
+            target_audit_path=None,
+            candidate_ids=["yt-acq"],
+            canary_id="yt-acq",
+            repository_root=root,
+            output_root=tmp_path / "outside-wave",
+        )
+    with pytest.raises(VkVideoPreparationError, match="processing_timeout_seconds must be positive"):
+        prepare_vk_video_wave(
+            project_key="legendary-poet",
+            source_audit_path=source_path,
+            target_audit_path=None,
+            candidate_ids=["yt-acq"],
+            canary_id="yt-acq",
+            repository_root=root,
+            output_root=root / "w1",
+            processing_timeout_seconds=0,
+        )
+    with pytest.raises(VkVideoPreparationError, match="one-source-per-run"):
+        prepare_vk_video_wave(
+            project_key="legendary-poet",
+            source_audit_path=source_path,
+            target_audit_path=None,
+            candidate_ids=["yt-acq", "yt-2"],
+            canary_id="yt-acq",
+            repository_root=root,
+            output_root=root / "w1",
+        )
+    with pytest.raises(VkVideoPreparationError, match="canary_id must equal"):
+        prepare_vk_video_wave(
+            project_key="legendary-poet",
+            source_audit_path=source_path,
+            target_audit_path=None,
+            candidate_ids=["yt-acq"],
+            canary_id="other",
+            repository_root=root,
+            output_root=root / "w1",
+        )

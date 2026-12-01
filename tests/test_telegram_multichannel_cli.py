@@ -494,3 +494,164 @@ def test_apply_outcome_split_job_requires_intent_binding(monkeypatch, tmp_path: 
     else:
         assert main() == 0
         assert load_ledger(ledger_path, release).entries[envelope.publication_id].state == "pending"
+
+
+def test_cli_initialize_validate_skip_expired_verify_and_send_once_subcommands(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from video_channel_manager.telegram_multichannel_cli import (
+        _configured_max_publication_lag_minutes,
+        _provider_effect,
+        _recover_expired_before_exact_manual_prepare,
+        _safe_error,
+    )
+    from video_channel_manager.telegram_multichannel_transport import TelegramApiError
+
+    release = _authorized_release()
+    release_path = tmp_path / "release.json"
+    save_release(release_path, release)
+    ledger_path = tmp_path / "ledger.json"
+
+    # initialize-ledger wrong confirm vs exact confirm
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "initialize-ledger",
+            "--release",
+            str(release_path),
+            "--output",
+            str(ledger_path),
+            "--confirm",
+            "WRONG",
+        ],
+    )
+    with pytest.raises(ValueError, match="confirmation does not match"):
+        main()
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "initialize-ledger",
+            "--release",
+            str(release_path),
+            "--output",
+            str(ledger_path),
+            "--confirm",
+            f"INITIALIZE:{release.digest}",
+        ],
+    )
+    assert main() == 0
+    assert ledger_path.is_file()
+    with pytest.raises(ValueError, match="refusing to overwrite"):
+        main()
+
+    # validate-ledger
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "validate-ledger",
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+        ],
+    )
+    assert main() == 0
+
+    # skip-expired without and with MAX_PUBLICATION_LAG_MINUTES
+    monkeypatch.delenv("MAX_PUBLICATION_LAG_MINUTES", raising=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "skip-expired",
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+        ],
+    )
+    assert main() == 0
+
+    monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "not-an-int")
+    with pytest.raises(ValueError, match="must be an integer"):
+        _configured_max_publication_lag_minutes()
+    monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "999")
+    with pytest.raises(ValueError, match="between 1 and 360"):
+        _configured_max_publication_lag_minutes()
+    monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "60")
+    assert _configured_max_publication_lag_minutes() == 60
+    assert main() == 0
+
+    # verify-intent & send-once CLI paths
+    profile, send_release, send_ledger, envelope = _prepared_runtime()
+    send_release_path = tmp_path / "send-release.json"
+    send_ledger_path = tmp_path / "send-ledger.json"
+    send_profile_path = tmp_path / "send-profile.json"
+    envelope_path = tmp_path / "send-envelope.json"
+    outcome_path = tmp_path / "send-outcome.json"
+    save_release(send_release_path, send_release)
+    save_ledger(send_ledger_path, send_ledger)
+    send_profile_path.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
+    envelope_path.write_text(envelope.model_dump_json(indent=2), encoding="utf-8")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "verify-intent",
+            "--release",
+            str(send_release_path),
+            "--ledger",
+            str(send_ledger_path),
+            "--envelope",
+            str(envelope_path),
+        ],
+    )
+    assert main() == 0
+
+    monkeypatch.delenv(profile.bot_token_env, raising=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "send-once",
+            "--profile",
+            str(send_profile_path),
+            "--release",
+            str(send_release_path),
+            "--ledger",
+            str(send_ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--outcome-output",
+            str(outcome_path),
+        ],
+    )
+    assert main() == 4
+    assert outcome_path.is_file()
+
+    # Unit helper branches
+    assert "RuntimeError" in _safe_error(RuntimeError("internal secret"))
+    assert _provider_effect(TelegramApiError("x", provider_effect="confirmed_absent")) == "confirmed_absent"
+    assert _provider_effect(TelegramApiError("x", provider_effect="verified")) == "verified"
+    assert _provider_effect(TelegramApiError("x", provider_effect="may_exist")) == "may_exist"
+
+    with pytest.raises(ValueError, match="exact manual prepare"):
+        _recover_expired_before_exact_manual_prepare(
+            send_release,
+            send_ledger,
+            mode="scheduled",
+            expected_publication_id=None,
+            recover_stale_predecessors=True,
+        )

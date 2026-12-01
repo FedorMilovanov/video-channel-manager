@@ -262,3 +262,229 @@ def test_depth_release_fails_closed_if_audit_blob_changes(tmp_path: Path) -> Non
             integrity_amendment_path=AMENDMENTS,
             audit_path=tampered,
         )
+
+
+def test_depth_cli_resolve_and_initialize_v2_and_v3_ledgers(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    from video_channel_manager.telegram_publisher import save_ledger
+    from video_channel_manager.telegram_quote_depth import (
+        DEPTH_V3_QUEUE_DIGEST,
+        V3_HANDOFF_PUBLISHED_PREFIX,
+        main,
+        require_exact_depth_v2_handoff,
+        resolve_depth_release,
+    )
+    from video_channel_manager.telegram_state import load_queue as load_predecessor_queue
+
+    predecessor_queue_path = CONTENT / "archived-old-queues" / "verified-30-posts.json"
+    predecessor_queue = load_predecessor_queue(predecessor_queue_path)
+    predecessor_ledger = initialize_ledger(predecessor_queue)
+    incomplete_pred_ledger_path = tmp_path / "incomplete-predecessor-ledger.json"
+    save_ledger(incomplete_pred_ledger_path, predecessor_ledger)
+
+    for entry in predecessor_ledger.entries.values():
+        entry.state = "skipped"
+        entry.provider_effect = "impossible"
+    pred_ledger_path = tmp_path / "predecessor-ledger.json"
+    save_ledger(pred_ledger_path, predecessor_ledger)
+
+    source = _source_v1_queue()
+    source_ledger = _exact_source_v1_ledger(source)
+    source_v1_ledger_path = tmp_path / "source-v1-ledger.json"
+    save_ledger(source_v1_ledger_path, source_ledger)
+
+    source_v1_runtime_path = tmp_path / "source-v1-runtime.json"
+    source_v1_runtime_path.write_text(source.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    depth_v2_queue = build_depth_runtime_queue(
+        candidate_path=CANDIDATE,
+        translation_ledger_path=TRANSLATION,
+        integrity_amendment_path=AMENDMENTS,
+    )
+    depth_v2_runtime_path = tmp_path / "depth-v2-runtime.json"
+    depth_v2_runtime_path.write_text(depth_v2_queue.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    depth_v2_ledger_path = tmp_path / "depth-v2-ledger.json"
+    with pytest.raises(RuntimeError, match="exact confirmation"):
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "telegram_quote_depth",
+                "initialize-ledger",
+                "--runtime-queue",
+                str(depth_v2_runtime_path),
+                "--source-v1-runtime-queue",
+                str(source_v1_runtime_path),
+                "--source-v1-ledger",
+                str(source_v1_ledger_path),
+                "--release",
+                str(DEPTH_RELEASE),
+                "--ledger",
+                str(depth_v2_ledger_path),
+                "--confirm",
+                "WRONG",
+            ],
+        )
+        main()
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_depth",
+            "initialize-ledger",
+            "--runtime-queue",
+            str(depth_v2_runtime_path),
+            "--source-v1-runtime-queue",
+            str(source_v1_runtime_path),
+            "--source-v1-ledger",
+            str(source_v1_ledger_path),
+            "--release",
+            str(DEPTH_RELEASE),
+            "--ledger",
+            str(depth_v2_ledger_path),
+            "--confirm",
+            "INITIALIZE_REVIEWED_DEPTH_V2_LEDGER",
+        ],
+    )
+    assert main() == 0
+    assert depth_v2_ledger_path.is_file()
+
+    # Promote posts 15..17 on depth_v2_ledger to verified published so V3 handoff (17) passes
+    from video_channel_manager.telegram_publisher import load_ledger
+
+    depth_v2_ledger = load_ledger(depth_v2_ledger_path, depth_v2_queue)
+    for idx in range(15, V3_HANDOFF_PUBLISHED_PREFIX + 1):
+        post = depth_v2_queue.posts[idx - 1]
+        depth_v2_ledger.entries[post.publication_id] = _published_entry(post, idx)
+    save_ledger(depth_v2_ledger_path, depth_v2_ledger)
+    require_exact_depth_v2_handoff(
+        depth_v2_queue,
+        depth_v2_ledger,
+        published_prefix=V3_HANDOFF_PUBLISHED_PREFIX,
+    )
+
+    with pytest.raises(ValueError, match="predecessor 30-post queue to be terminal"):
+        resolve_depth_release(
+            predecessor_queue_path=predecessor_queue_path,
+            predecessor_ledger_path=incomplete_pred_ledger_path,
+            candidate_path=CANDIDATE,
+            translation_ledger_path=TRANSLATION,
+            integrity_amendment_path=AMENDMENTS,
+            source_v1_runtime_queue_path=tmp_path / "sv1.json",
+            source_v1_ledger_path=source_v1_ledger_path,
+            depth_v2_runtime_queue_path=tmp_path / "dv2.json",
+            depth_v2_ledger_path=depth_v2_ledger_path,
+            runtime_queue_path=tmp_path / "rt.json",
+            depth_ledger_path=tmp_path / "dl.json",
+        )
+
+    with pytest.raises(ValueError, match="either the durable depth-v3 ledger or the sealed depth-v2"):
+        resolve_depth_release(
+            predecessor_queue_path=predecessor_queue_path,
+            predecessor_ledger_path=pred_ledger_path,
+            candidate_path=CANDIDATE,
+            translation_ledger_path=TRANSLATION,
+            integrity_amendment_path=AMENDMENTS,
+            source_v1_runtime_queue_path=tmp_path / "sv1.json",
+            source_v1_ledger_path=source_v1_ledger_path,
+            depth_v2_runtime_queue_path=tmp_path / "dv2.json",
+            depth_v2_ledger_path=tmp_path / "missing-dv2-ledger.json",
+            runtime_queue_path=tmp_path / "rt.json",
+            depth_ledger_path=tmp_path / "missing-dv3-ledger.json",
+        )
+
+    runtime_v3_path = tmp_path / "depth-v3-runtime.json"
+    depth_v3_ledger_path = tmp_path / "depth-v3-ledger.json"
+    selection_out = tmp_path / "selection.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_depth",
+            "resolve",
+            "--predecessor-queue",
+            str(predecessor_queue_path),
+            "--predecessor-ledger",
+            str(pred_ledger_path),
+            "--candidate",
+            str(CANDIDATE),
+            "--translation-ledger",
+            str(TRANSLATION),
+            "--integrity-amendments",
+            str(AMENDMENTS),
+            "--source-v1-runtime-queue",
+            str(tmp_path / "resolved-sv1.json"),
+            "--source-v1-ledger",
+            str(source_v1_ledger_path),
+            "--depth-v2-runtime-queue",
+            str(tmp_path / "resolved-dv2.json"),
+            "--depth-v2-ledger",
+            str(depth_v2_ledger_path),
+            "--runtime-queue",
+            str(runtime_v3_path),
+            "--depth-ledger",
+            str(depth_v3_ledger_path),
+            "--output",
+            str(selection_out),
+        ],
+    )
+    assert main() == 0
+    assert selection_out.is_file() and runtime_v3_path.is_file()
+
+    restore_path = CONTENT / "successor-depth-restore-v1.json"
+    with pytest.raises(RuntimeError, match="exact confirmation"):
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "telegram_quote_depth",
+                "initialize-v3-ledger",
+                "--runtime-queue",
+                str(runtime_v3_path),
+                "--depth-v2-runtime-queue",
+                str(depth_v2_runtime_path),
+                "--depth-v2-ledger",
+                str(depth_v2_ledger_path),
+                "--restore",
+                str(restore_path),
+                "--ledger",
+                str(depth_v3_ledger_path),
+                "--confirm",
+                "WRONG",
+            ],
+        )
+        main()
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_quote_depth",
+            "initialize-v3-ledger",
+            "--runtime-queue",
+            str(runtime_v3_path),
+            "--depth-v2-runtime-queue",
+            str(depth_v2_runtime_path),
+            "--depth-v2-ledger",
+            str(depth_v2_ledger_path),
+            "--restore",
+            str(restore_path),
+            "--ledger",
+            str(depth_v3_ledger_path),
+            "--confirm",
+            "INITIALIZE_REVIEWED_DEPTH_V3_LEDGER",
+        ],
+    )
+    assert main() == 0
+    assert depth_v3_ledger_path.is_file()
+    v3_ledger_text = depth_v3_ledger_path.read_text(encoding="utf-8")
+    assert DEPTH_V3_QUEUE_DIGEST in v3_ledger_text
+
+    # Re-initializing onto existing path fails closed
+    with pytest.raises(ValueError, match="refusing to overwrite existing depth-v3 ledger"):
+        main()

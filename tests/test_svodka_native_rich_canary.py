@@ -566,3 +566,337 @@ def test_future_edit_test_is_separate_provider_disabled_and_uses_rich_message() 
     details = next(block for block in plan.replacement_rich_message["blocks"] if block["type"] == "details")
     assert details["summary"] == "Источники и точная карта — проверено"
     assert "message_id" not in json.dumps(plan.replacement_rich_message, ensure_ascii=False)
+
+
+def test_cli_preview_media_proof_prepare_dispatch_and_finalize_roundtrip(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+    import video_channel_manager.svodka_native_rich_canary as canary_mod
+    from video_channel_manager.svodka_native_rich_canary import (
+        ExactFileOutcomeArchiver,
+        SvodkaRichMediaProofReader,
+        load_media_proof,
+        load_target_proof,
+        main,
+    )
+
+    doc_out = tmp_path / "doc.json"
+    edit_out = tmp_path / "future-edit.json"
+    assert (
+        main(
+            [
+                "preview",
+                "--profile",
+                str(PROFILE_PATH),
+                "--binding",
+                str(BINDING_PATH),
+                "--spec",
+                str(SPEC_PATH),
+                "--repository-root",
+                str(ROOT),
+                "--github-repository",
+                EXPECTED_REPOSITORY,
+                "--github-sha",
+                GITHUB_SHA,
+                "--document-output",
+                str(doc_out),
+                "--future-edit-output",
+                str(edit_out),
+            ]
+        )
+        == 0
+    )
+    assert doc_out.is_file() and edit_out.is_file()
+
+    def _mock_transport(request: httpx.Request) -> httpx.Response:
+        body = (
+            b"\xff\xd8\xffexact-nasa-map-bytes"
+            if "eclipse_map" in str(request.url)
+            else b"\xff\xd8\xffexact-nasa-plane-bytes"
+        )
+        return httpx.Response(200, headers={"content-type": "image/jpeg"}, content=body)
+
+    orig_client = httpx.Client
+    monkeypatch.setattr(
+        canary_mod.httpx,
+        "Client",
+        lambda **kwargs: orig_client(
+            transport=httpx.MockTransport(_mock_transport),
+            timeout=kwargs.get("timeout"),
+        ),
+    )
+
+    reader = SvodkaRichMediaProofReader()
+    try:
+        spec = load_canary_spec(SPEC_PATH)
+        status, ctype, raw = reader.fetch(spec.media_registry.assets[0].direct_media_url)
+        assert status == 200 and ctype == "image/jpeg" and raw.startswith(b"\xff\xd8\xff")
+    finally:
+        reader.close()
+
+    media_out = tmp_path / "media-proof.json"
+    assert (
+        main(
+            [
+                "media-proof",
+                "--spec",
+                str(SPEC_PATH),
+                "--repository-root",
+                str(ROOT),
+                "--output",
+                str(media_out),
+            ]
+        )
+        == 0
+    )
+    loaded_media = load_media_proof(media_out)
+    assert len(loaded_media.items) == 2
+
+    media_out_2 = tmp_path / "media-proof-2.json"
+    assert (
+        main(
+            [
+                "media-proof",
+                "--spec",
+                str(SPEC_PATH),
+                "--repository-root",
+                str(ROOT),
+                "--expected-proof",
+                str(media_out),
+                "--output",
+                str(media_out_2),
+            ]
+        )
+        == 0
+    )
+
+    target_path = tmp_path / "target.json"
+    _write_target(target_path, checked_at=datetime.now(tz=UTC))
+    loaded_target = load_target_proof(target_path)
+    assert loaded_target.chat_id == EXPECTED_CHAT_ID
+
+    state_path = tmp_path / "state.json"
+    intent_out = tmp_path / "intent.json"
+    assert (
+        main(
+            [
+                "prepare",
+                "--profile",
+                str(PROFILE_PATH),
+                "--binding",
+                str(BINDING_PATH),
+                "--spec",
+                str(SPEC_PATH),
+                "--target-proof",
+                str(target_path),
+                "--media-proof",
+                str(media_out_2),
+                "--state",
+                str(state_path),
+                "--repository-root",
+                str(ROOT),
+                "--confirmation",
+                CONFIRMATION,
+                "--github-repository",
+                EXPECTED_REPOSITORY,
+                "--github-ref",
+                EXPECTED_GITHUB_REF,
+                "--github-sha",
+                GITHUB_SHA,
+                "--github-workflow-sha",
+                GITHUB_SHA,
+                "--run-id",
+                WORKFLOW_RUN_ID,
+                "--run-attempt",
+                "1",
+                "--intent-output",
+                str(intent_out),
+            ]
+        )
+        == 0
+    )
+    write_model(state_path, load_canary_state(intent_out))
+
+    class StubHttpxProvider(FakeProvider):
+        def __init__(self, *, token: str) -> None:
+            assert token == "test-token"
+            super().__init__(_response())
+
+        def __enter__(self) -> "StubHttpxProvider":
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+    monkeypatch.setenv("SVODKA_TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setattr(canary_mod, "HttpxTelegramRichMutationProvider", StubHttpxProvider)
+
+    outcome_path = tmp_path / "provider-outcome.json"
+    assert (
+        main(
+            [
+                "dispatch",
+                "--profile",
+                str(PROFILE_PATH),
+                "--binding",
+                str(BINDING_PATH),
+                "--spec",
+                str(SPEC_PATH),
+                "--target-proof",
+                str(target_path),
+                "--media-proof",
+                str(media_out_2),
+                "--durable-state",
+                str(state_path),
+                "--provider-outcome",
+                str(outcome_path),
+                "--repository-root",
+                str(ROOT),
+            ]
+        )
+        == 0
+    )
+
+    archiver_dup = ExactFileOutcomeArchiver(outcome_path)
+    with pytest.raises(ValueError, match="already exists"):
+        archiver_dup.archive(b"{}", outcome_sha256="sha256:" + "0" * 64)
+    archiver_bad = ExactFileOutcomeArchiver(tmp_path / "bad-outcome.json")
+    with pytest.raises(ValueError, match="differ from the claimed digest"):
+        archiver_bad.archive(b"{}", outcome_sha256="sha256:" + "0" * 64)
+
+    final_state_path = tmp_path / "final-state.json"
+    assert (
+        main(
+            [
+                "finalize",
+                "--durable-intent",
+                str(state_path),
+                "--provider-outcome",
+                str(outcome_path),
+                "--artifact-name",
+                "svodka-outcome-artifact",
+                "--artifact-id",
+                "777",
+                "--artifact-url",
+                f"https://github.com/{EXPECTED_REPOSITORY}/actions/runs/{WORKFLOW_RUN_ID}/artifacts/777",
+                "--artifact-digest",
+                "c" * 64,
+                "--state-output",
+                str(final_state_path),
+            ]
+        )
+        == 0
+    )
+    final_loaded = load_canary_state(final_state_path)
+    assert isinstance(final_loaded, NativeRichCanaryOutcomeState)
+
+    with pytest.raises(ValueError, match="already reached durable terminal state"):
+        dispatch_canary_once(
+            profile_path=PROFILE_PATH,
+            binding_path=BINDING_PATH,
+            spec_path=SPEC_PATH,
+            target_proof_path=target_path,
+            media_proof_path=media_out_2,
+            durable_state_path=final_state_path,
+            provider_outcome_path=tmp_path / "unused2.json",
+            repository_root=ROOT,
+            provider=FakeProvider(_response()),
+        )
+    with pytest.raises(ValueError, match="already finalized"):
+        finalize_outcome_state(
+            durable_intent_path=final_state_path,
+            provider_outcome_path=outcome_path,
+            artifact_name="svodka-outcome-artifact",
+            artifact_id="777",
+            artifact_url=f"https://github.com/{EXPECTED_REPOSITORY}/actions/runs/{WORKFLOW_RUN_ID}/artifacts/777",
+            artifact_digest="c" * 64,
+        )
+
+
+def test_canary_validation_and_error_guards(tmp_path: Path) -> None:
+    from video_channel_manager.svodka_native_rich_canary import (
+        load_media_proof,
+        load_target_proof,
+    )
+
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid native rich canary spec"):
+        load_canary_spec(bad)
+    with pytest.raises(ValueError, match="invalid native rich canary target proof"):
+        load_target_proof(bad)
+    with pytest.raises(ValueError, match="invalid native rich canary remote media proof"):
+        load_media_proof(bad)
+    with pytest.raises(ValueError, match="invalid native rich canary state"):
+        load_canary_state(bad)
+
+    with pytest.raises(ValueError, match="exact reviewed GitHub repository"):
+        require_exact_invocation(
+            confirmation=CONFIRMATION,
+            github_repository="other/repo",
+            github_ref=EXPECTED_GITHUB_REF,
+        )
+
+    spec = load_canary_spec(SPEC_PATH)
+    for fetcher, match in [
+        (lambda _url: (404, "image/jpeg", b"\xff\xd8\xffabc"), "HTTP 404"),
+        (lambda _url: (200, "image/png", b"\x89PNG\r\n\x1a\nabc"), "unexpected exact MIME"),
+        (lambda _url: (200, "image/jpeg", b""), "empty or oversized"),
+        (lambda _url: (200, "image/jpeg", b"not-a-jpeg"), "MIME signature"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            prove_remote_media(spec=spec, repository_root=ROOT, fetcher=fetcher, now=NOW)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        prove_remote_media(
+            spec=spec,
+            repository_root=ROOT,
+            fetcher=_media_fetcher,
+            now=datetime(2026, 8, 10, 21, 15),
+        )
+
+    intent, target_path, state_path, media_proof_path = _prepare(tmp_path)
+    with pytest.raises(ValueError, match="SVODKA_TELEGRAM_BOT_TOKEN is required"):
+        dispatch_canary_once(
+            profile_path=PROFILE_PATH,
+            binding_path=BINDING_PATH,
+            spec_path=SPEC_PATH,
+            target_proof_path=target_path,
+            media_proof_path=media_proof_path,
+            durable_state_path=state_path,
+            provider_outcome_path=tmp_path / "out.json",
+            repository_root=ROOT,
+            token="   ",
+            now=NOW + timedelta(minutes=1),
+        )
+    with pytest.raises(ValueError, match="stale or has an invalid future timestamp"):
+        dispatch_canary_once(
+            profile_path=PROFILE_PATH,
+            binding_path=BINDING_PATH,
+            spec_path=SPEC_PATH,
+            target_proof_path=target_path,
+            media_proof_path=media_proof_path,
+            durable_state_path=state_path,
+            provider_outcome_path=tmp_path / "out2.json",
+            repository_root=ROOT,
+            provider=FakeProvider(_response()),
+            now=NOW + timedelta(hours=5),
+        )
+
+    with pytest.raises(ValueError, match="missing or malformed"):
+        finalize_outcome_state(
+            durable_intent_path=state_path,
+            provider_outcome_path=tmp_path / "missing-outcome.json",
+            artifact_name="art",
+            artifact_id="1",
+            artifact_url=f"https://github.com/{EXPECTED_REPOSITORY}/actions/runs/1/artifacts/1",
+            artifact_digest="c" * 64,
+            now=NOW + timedelta(minutes=2),
+        )
+
+    no_details_doc = intent.document.model_copy(
+        update={"input_rich_message": {"blocks": [{"type": "paragraph", "text": "x"}]}}
+    )
+    with pytest.raises(ValueError, match="no details block"):
+        build_future_edit_test_plan(no_details_doc, spec)
