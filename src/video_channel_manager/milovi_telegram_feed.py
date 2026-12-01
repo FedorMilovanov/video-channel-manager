@@ -684,7 +684,8 @@ def validate_bundle(
                         raise ValueError("Milovi muted15 candidate lacks one exact editorial plan row")
                     plan_item = plan_matches[0]
                     if (
-                        editorial_plan.get("schema_name") != "video-channel-manager.milovi-telegram-muted15-editorial-plan"
+                        editorial_plan.get("schema_name")
+                        != "video-channel-manager.milovi-telegram-muted15-editorial-plan"
                         or editorial_plan.get("target") != CHANNEL_USERNAME
                         or editorial_plan.get("artifact_commit") != accepted.get("artifact_commit")
                         or editorial_plan.get("artifact_ref") != accepted.get("artifact_ref")
