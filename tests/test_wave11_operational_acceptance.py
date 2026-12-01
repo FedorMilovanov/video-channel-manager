@@ -2,15 +2,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import zipfile
 from pathlib import Path
 from urllib.parse import parse_qs
 
 import httpx
+import pytest
 
 from video_channel_manager.platforms.vk.client import VkApiClient
 from video_channel_manager.platforms.vk.models import VkAccessToken
 from video_channel_manager.platforms.vk.store import VkTokenStore
+from video_channel_manager.tools import operational_package_acceptance as opa
 from video_channel_manager.tools.operational_package_acceptance import (
     verify_operational_package,
 )
@@ -166,3 +169,83 @@ def test_vk_managed_community_preflight_uses_moder_extended_and_bounded_page(
     communities = client.list_managed_communities()
 
     assert [item.community_id for item in communities] == [60805374]
+
+
+def test_acceptance_cli_and_manifest_edge_cases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 1. Valid editorial_bundle via CLI with --json-output
+    ed_archive = tmp_path / "editorial.zip"
+    ed_manifest = _manifest(
+        package_kind="editorial_bundle",
+        evidence_level="editorial_prepared",
+        provider_adapter_connected=False,
+    )
+    _write_zip(ed_archive, _bundle_files(ed_manifest))
+    json_out = tmp_path / "out" / "result.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["operational_package_acceptance", str(ed_archive), "--json-output", str(json_out)],
+    )
+    assert opa.main() == 0
+    parsed = json.loads(capsys.readouterr().out)
+    assert parsed["ok"] is True
+    assert parsed["package_kind"] == "editorial_bundle"
+    assert json_out.is_file()
+
+    # 2. Non-ZIP file & missing archive via CLI
+    not_zip = tmp_path / "plain.txt"
+    not_zip.write_text("not a zip\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["operational_package_acceptance", str(not_zip)])
+    assert opa.main() == 2
+    capsys.readouterr()
+
+    monkeypatch.setattr(sys, "argv", ["operational_package_acceptance", str(tmp_path / "missing.zip")])
+    assert opa.main() == 2
+    capsys.readouterr()
+
+    # 3. Manifest structural edge cases: 0 manifests, invalid JSON, non-dict root, missing acceptance
+    no_manifest_zip = tmp_path / "no-manifest.zip"
+    _write_zip(no_manifest_zip, {"README.txt": "hi\n"})
+    res_no = verify_operational_package(no_manifest_zip)
+    assert any("exactly one manifest.json" in err for err in res_no.acceptance_errors)
+
+    bad_json_zip = tmp_path / "bad-json.zip"
+    _write_zip(bad_json_zip, {"manifest.json": "{"})
+    res_bad = verify_operational_package(bad_json_zip)
+    assert any("invalid manifest JSON" in err for err in res_bad.acceptance_errors)
+
+    list_root_zip = tmp_path / "list-root.zip"
+    _write_zip(list_root_zip, {"manifest.json": "[]"})
+    res_list = verify_operational_package(list_root_zip)
+    assert any("manifest root must be an object" in err for err in res_list.acceptance_errors)
+
+    missing_acc_zip = tmp_path / "missing-acc.zip"
+    _write_zip(missing_acc_zip, {"manifest.json": "{}"})
+    res_missing = verify_operational_package(missing_acc_zip)
+    assert any("missing operational_acceptance" in err for err in res_missing.acceptance_errors)
+
+    # 4. Multiple PowerShell launchers, unknown project_key, non-dict target_identity, bad schema
+    multi_ps_files = _bundle_files(
+        _manifest(
+            schema_name="wrong",
+            schema_version="9.9",
+            project_key="unknown-proj",
+        )
+    )
+    multi_ps_files["second.ps1"] = "$x = 1\n"
+    multi_ps_zip = tmp_path / "multi-ps.zip"
+    _write_zip(multi_ps_zip, multi_ps_files)
+    res_multi = verify_operational_package(multi_ps_zip)
+    assert any("at most one PowerShell" in err for err in res_multi.acceptance_errors)
+    assert any("unknown project_key" in err for err in res_multi.acceptance_errors)
+    assert any("schema_name must be" in err for err in res_multi.acceptance_errors)
+    assert any("schema_version must be" in err for err in res_multi.acceptance_errors)
+
+    # 5. Retirement registry broken/missing handling
+    bad_reg = tmp_path / "bad-reg.json"
+    bad_reg.write_text('{"supported_entrypoints": []}', encoding="utf-8")
+    monkeypatch.setattr(opa, "_RETIREMENT_REGISTRY", bad_reg)
+    with pytest.raises(ValueError, match="no production-operator"):
+        opa._supported_production_entrypoint()
