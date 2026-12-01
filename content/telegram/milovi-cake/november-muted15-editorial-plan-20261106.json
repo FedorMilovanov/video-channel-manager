@@ -16,8 +16,8 @@
   "provider_mutation_allowed": true,
   "state_initialized": false,
   "schedule_activated": false,
-  "media_ownership_and_edit_review_required": false,
-  "historical_native_duplicate_reconciliation_required": false,
+  "media_ownership_and_edit_review_required": true,
+  "historical_native_duplicate_reconciliation_required": true,
   "historical_public_archive_gap": "Telegram post 19 identified as a 28-second Golden Bow cake; screenshot is black placeholder, but text and duration verified",
   "files_count": 15,
   "items": [
