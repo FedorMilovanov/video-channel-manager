@@ -10,7 +10,7 @@
     "lordchrist-quiz-s04-melchizedek-greater": {
       "publication_id": "lordchrist-quiz-s04-melchizedek-greater",
       "provider_payload_sha256": "sha256:6f2a44fafafa456d2d06aae24650dcb39657c9ceb53dd870ea1e88f9cd9bf04d",
-      "state": "pending",
+      "state": "skipped",
       "provider_effect": "impossible",
       "intent_id": null,
       "dispatch_mode": null,
@@ -26,7 +26,7 @@
       "actual_chat_username": null,
       "bot_id": null,
       "bot_username": null,
-      "last_error": null
+      "last_error": "publication freshness deadline expired at 2026-12-01T16:00:00+00:00 before dispatch"
     },
     "lordchrist-quiz-s04-ark-right-order": {
       "publication_id": "lordchrist-quiz-s04-ark-right-order",
