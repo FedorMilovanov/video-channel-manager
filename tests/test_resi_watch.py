@@ -503,3 +503,118 @@ def test_resi_handoff_help_exposes_language_audio_gate() -> None:
     output = plain_help(result.stdout)
     assert result.exit_code == 0
     assert "--require-single-audio" in output
+
+
+def test_resi_probe_page_keep_awake_and_error_guards_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    # probe_page with stubbed playwright.sync_api
+    exe = tmp_path / "chromium"
+    exe.write_bytes(b"bin")
+    with pytest.raises(resi_watch_module.ResiWatchDependencyError):
+        resi_watch_module._require_browser_executable(str(tmp_path / "missing"))
+    with pytest.raises(ValueError, match="wait_seconds"):
+        resi_watch_module.probe_page(RU_PAGE, 0)
+
+    class FakeReq:
+        def __init__(self, url: str, frame_url: str | None) -> None:
+            self.url = url
+            self.frame = SimpleNamespace(url=frame_url) if frame_url is not None else None
+
+    class FakePage:
+        url = RU_PAGE
+
+        def goto(self, _u: str, **_kw: object) -> None:
+            return
+
+        def wait_for_timeout(self, _ms: int) -> None:
+            return
+
+    class FakeCtx:
+        def __init__(self) -> None:
+            self._cb: Any = None
+
+        def new_page(self) -> FakePage:
+            return FakePage()
+
+        def on(self, _ev: str, cb: Any) -> None:
+            self._cb = cb
+            cb(FakeReq("https://example.com/other.js", None))
+            cb(FakeReq(RU_NEW, None))
+            cb(FakeReq(RU_NEW, RU_FRAME))
+
+    class FakeBrowser:
+        def new_context(self) -> FakeCtx:
+            return FakeCtx()
+
+        def close(self) -> None:
+            return
+
+    class FakeMgr:
+        def __enter__(self) -> Any:
+            return SimpleNamespace(
+                chromium=SimpleNamespace(
+                    executable_path=str(exe),
+                    launch=lambda **_kw: FakeBrowser(),
+                )
+            )
+
+        def __exit__(self, *_a: object) -> None:
+            return
+
+    monkeypatch.setattr(
+        resi_watch_module,
+        "import_module",
+        lambda _name: SimpleNamespace(sync_playwright=FakeMgr),
+    )
+    res = resi_watch_module.probe_page(RU_PAGE, 0.2)
+    assert len(res.observations) == 1
+    assert res.observations[0].player_id == "52260827-f6e9-4a2e-8978-aed53dbf1413"
+
+    # keep_system_awake on POSIX (no-op) and simulated Windows ('nt')
+    with resi_watch_module.keep_system_awake():
+        pass
+
+    exec_calls: list[int] = []
+
+    def fake_set_exec(flags: int) -> int:
+        exec_calls.append(flags)
+        return 1
+
+    fake_fn = SimpleNamespace(argtypes=None, restype=None, __call__=fake_set_exec)
+    monkeypatch.setattr(resi_watch_module.os, "name", "nt")
+    monkeypatch.setattr(
+        resi_watch_module.ctypes,
+        "windll",
+        SimpleNamespace(kernel32=SimpleNamespace(SetThreadExecutionState=fake_set_exec)),
+        raising=False,
+    )
+    _ = fake_fn
+    with resi_watch_module.keep_system_awake():
+        pass
+    assert len(exec_calls) == 2
+
+    # probe_audio_stream_count error branches
+    monkeypatch.setattr(
+        resi_watch_module.subprocess,
+        "run",
+        lambda *_a, **_kw: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd="ffprobe", timeout=90)),
+    )
+    with pytest.raises(RuntimeError, match="timed out"):
+        probe_audio_stream_count(RU_NEW)
+
+    monkeypatch.setattr(
+        resi_watch_module.subprocess,
+        "run",
+        lambda *_a, **_kw: SimpleNamespace(returncode=1, stdout="", stderr="bad stream"),
+    )
+    with pytest.raises(RuntimeError, match="bad stream"):
+        probe_audio_stream_count(RU_NEW)
+
+    monkeypatch.setattr(
+        resi_watch_module.subprocess,
+        "run",
+        lambda *_a, **_kw: SimpleNamespace(returncode=0, stdout="{invalid", stderr=""),
+    )
+    with pytest.raises(RuntimeError, match="invalid JSON"):
+        probe_audio_stream_count(RU_NEW)

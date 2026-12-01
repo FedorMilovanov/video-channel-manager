@@ -591,3 +591,94 @@ def test_video_prepare_cli_invalid_owner_evidence_fails_closed(
 
     assert result.exit_code == 2
     assert "incomplete native Creator inventory" in result.output
+
+
+def test_wave_cli_article_prepare_result_verify_and_schema_documents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager.wave_engine.models import (
+        WaveReconciliationRequest,
+        WaveReconciliationResult,
+    )
+
+    schemas = wave_cli.schema_documents()
+    assert schemas
+
+    # article prepare success + failure
+    monkeypatch.setattr(
+        wave_cli,
+        "prepare_legendary_poet_article_wave",
+        lambda **_kw: {
+            "assets": 10,
+            "policy_sha256": "sha256:p",
+            "canary": {"request_path": "c.json", "request_sha256": "sha256:c"},
+            "batch": {"request_path": "b.json", "request_sha256": "sha256:b"},
+        },
+    )
+    ok_prep = runner.invoke(app, ["wave", "article", "prepare", str(tmp_path / "p.json")])
+    assert ok_prep.exit_code == 0
+
+    monkeypatch.setattr(
+        wave_cli,
+        "prepare_legendary_poet_article_wave",
+        lambda **_kw: (_ for _ in ()).throw(wave_cli.ArticlePreparationError("bad policy")),
+    )
+    bad_prep = runner.invoke(app, ["wave", "article", "prepare", str(tmp_path / "p.json")])
+    assert bad_prep.exit_code == 2
+
+    # result verify & verify-reconciliation
+    _source_obj, plan, intent = _wall_retry_documents(tmp_path)
+    journal = tmp_path / "journal"
+    result_obj = _write_wall_retry_journal(journal, plan, intent)
+    res_ver = runner.invoke(
+        app,
+        ["wave", "result", "verify", str(journal / "result.json"), "--plan", str(tmp_path / "plan.json")],
+    )
+    assert res_ver.exit_code == 0
+
+    # Build unknown result + reconciliation request + reconciliation result
+    op = plan.operations[0]
+    unk_op = WaveOperationResult(
+        operation_id=op.operation_id,
+        status=OperationStatus.UNKNOWN_REQUIRES_RECONCILIATION,
+        attempt_count=1,
+        retry_safe=False,
+        unknown_requires_reconciliation=True,
+        evidence={},
+        error_kind="unknown",
+        error_message="lost",
+    )
+    unk_res = WaveResult.build(
+        plan=plan,
+        status=WaveStatus.UNKNOWN_REQUIRES_RECONCILIATION,
+        operations=(unk_op,),
+    )
+    unk_res_path = tmp_path / "unk-result.json"
+    write_json_atomic(unk_res_path, unk_res.model_dump(mode="json"))
+
+    req = WaveReconciliationRequest.build(plan=plan, result=unk_res)
+    req_path = tmp_path / "rec-req.json"
+    write_json_atomic(req_path, req.model_dump(mode="json"))
+
+    rec_res = WaveReconciliationResult.build(
+        request=req,
+        operations=(
+            WaveOperationResult(
+                operation_id=op.operation_id,
+                status=OperationStatus.RECONCILED,
+                attempt_count=1,
+                retry_safe=False,
+                unknown_requires_reconciliation=False,
+                evidence={"remote_id": "1"},
+            ),
+        ),
+    )
+    rec_res_path = tmp_path / "rec-res.json"
+    write_json_atomic(rec_res_path, rec_res.model_dump(mode="json"))
+
+    ver_rec = runner.invoke(
+        app,
+        ["wave", "result", "verify-reconciliation", str(rec_res_path), "--request", str(req_path)],
+    )
+    assert ver_rec.exit_code == 0
+    _ = result_obj
