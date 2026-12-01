@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from scripts import milovi_muted15_due as due
+from video_channel_manager import milovi_telegram_feed as feed
 from video_channel_manager.milovi_telegram_feed import state_check, state_init
 
 FEED = Path("content/telegram/milovi-cake/feed")
@@ -60,10 +61,23 @@ def _record_synthetic_verified(checkout: Path, row: dict, *, changes: dict[str, 
 
 
 @pytest.fixture
-def two_rows(tmp_path: Path) -> list[dict]:
+def two_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    # This fixture tests the receipt/state audit only. Its synthetic pending
+    # ledger is intentionally built below the separate muted15 release gate.
+    def structural_only_validation(
+        publication_id: str,
+        *,
+        require_release_authorized: bool = False,
+        require_execution_authorized: bool = False,
+    ) -> dict[str, object]:
+        return {"valid": True, "publication_id": publication_id}
+
+    monkeypatch.setattr(feed, "validate_bundle", structural_only_validation)
     rows = due.reviewed_items()[:2]
     for row in rows:
         state_init(row["publication_id"], state_checkout=tmp_path)
+        row["publishable"] = True
+        row["editorial_blockers"] = []
     return rows
 
 
