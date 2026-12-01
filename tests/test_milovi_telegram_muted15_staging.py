@@ -19,7 +19,7 @@ PLAN = ROOT / "november-muted15-editorial-plan-20261106.json"
 SHA_PREFIX = "sha256:"
 
 
-def test_fifteen_muted_edits_are_exact_and_owner_approved() -> None:
+def test_fifteen_muted_edits_are_exact_but_editorially_blocked_until_clearance() -> None:
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     variants = json.loads(MUTED_VIDEO_VARIANTS_PATH.read_text(encoding="utf-8"))["variants"]
     assert plan["files_count"] == len(plan["items"]) == 15
@@ -29,6 +29,8 @@ def test_fifteen_muted_edits_are_exact_and_owner_approved() -> None:
     assert plan["schedule_activated"] is False
     assert plan["owner_publication_approved"] is True
     assert plan["execution_authorized"] is True
+    assert plan["media_ownership_and_edit_review_required"] is True
+    assert plan["historical_native_duplicate_reconciliation_required"] is True
     ids, hashes, dates = set(), set(), set()
     for row in plan["items"]:
         pid, media_id = row["publication_id"], row["media_id"]
@@ -53,6 +55,8 @@ def test_fifteen_muted_edits_are_exact_and_owner_approved() -> None:
         assert candidate["caption_sha256"] == row["caption_sha256"]
         assert candidate["publication_authorized"] is False
         assert candidate["provider_mutation_allowed"] is False
+        assert candidate["editorial_guards"]["source_visual_rights_verified"] is False
+        assert candidate["editorial_guards"]["historical_duplicate_reconciliation_required"] is True
         assert candidate["accepted_video"]["artifact_sha256"] == accepted["sha256"]
         assert candidate["accepted_video"]["artifact_commit"] == accepted["artifact_commit"]
         video = _load_video(ROOT / "releases" / f"{pid}-video.json")
@@ -70,10 +74,17 @@ def test_fifteen_muted_edits_are_exact_and_owner_approved() -> None:
         result = validate_bundle(pid)
         assert result["valid"] and result["payload_kind"] == "video"
         assert result["provider_access_performed"] is False
-        assert result["blockers"] == []
+        assert result["blockers"] == [
+            "source_visual_rights_not_verified",
+            "historical_duplicate_reconciliation_pending",
+        ]
+        assert result["publishable"] is False
         assert result["execution_authorized"] is True
         assert result["provider_mutation_allowed"] is True
-        assert validate_bundle(pid, require_execution_authorized=True)["valid"] is True
+        with pytest.raises(ValueError, match="still requires exact source visual-rights and historical duplicate clearance"):
+            validate_bundle(pid, require_release_authorized=True)
+        with pytest.raises(ValueError, match="still requires exact source visual-rights and historical duplicate clearance"):
+            validate_bundle(pid, require_execution_authorized=True)
     assert len(ids) == len(hashes) == len(dates) == 15
     assert min(dates).startswith("2026-11-08T19:00")
     assert max(dates).startswith("2026-11-22T19:00")
