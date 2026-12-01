@@ -24,6 +24,7 @@ FEED = Path("content/telegram/milovi-cake/feed")
 
 def _state_init_synthetic(pid: str, checkout: Path) -> None:
     """Create receipt-test state below the separate muted15 editorial gate."""
+
     def structural_only_validation(publication_id: str, **_kwargs: object) -> dict[str, object]:
         return {"valid": True, "publication_id": publication_id}
 
