@@ -1,7 +1,14 @@
 # Current operational state
-Updated: 30 November 2026 Moscow read-only and exact-state reconciliation checkpoints (historical sections preserved)
+Updated: 1 December 2026, 19:52 MSK live reconciliation delta added; historical sections preserved
 This file is the concise current operational interpretation. It does **not** authorize provider mutation. Historical issues, comments, pull requests, CI runs, credentials, releases and receipts are evidence only; they are never standing execution authority.
 For every new task, resolve fresh current `main` and the relevant durable state before acting. Do not treat an older SHA, issue body, checkpoint comment or workflow run as the live baseline when newer terminal evidence exists.
+
+## Live reconciliation delta — 1 December 2026, 19:52 MSK
+
+- **Code baseline:** `main@c5409e5949ea99bd63321eef1d3dce9cf6eb5a5c`. PR #1178 is merged; exact post-merge CI run [46693857997](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46693857997) completed all seven jobs successfully. This is repository CI evidence, not provider execution authority.
+- **LordChrist QUIZ Series04:** the immutable first slot (Melchizedek, 1 Dec 13:00 Europe/Moscow) has no publication receipt. The only 1 Dec run found for workflow ID `436263350` is manual validation [46546571350](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/46546571350); its provider and state paths were skipped. Protected `state/lordchrist-telegram@b9e56913316079bd768aadca58dd587b47a37bed` still records all eight Series04 items as `pending/provider_effect=impossible`, with no run/message IDs. No schedule-triggered run was present in the 1 Dec run inventory at this checkpoint. The first six-hour window elapsed; no catch-up or replay. Next immutable slot: 3 Dec 13:00 MSK. The scheduled publisher's `skip-expired` step must be verified before claiming the first item was terminally skipped.
+- **Charnock recovery V3:** calendar `charnock-recovery-calendar-v3-20261124.json` (blob `d528e8c793b5aeb8b0a9200d13a1e42e7b8586b7`) keeps #12 at 1 Dec 12:05 MSK with `release_approval=null`; its same-day window elapsed without a Charnock Actions run in the 1 Dec inventory. No catch-up. #13 remains a separate 4 Dec SEND HOLD and also has `release_approval=null`. Historical Telegram IDs 1601/1602/1603 in the original publication ledger are November receipts, not V3 recovery receipts.
+- These are read-only findings and incident tracking only. No Telegram API call, provider write, resend, manual publish dispatch, release approval, or durable-state mutation was performed.
 ## LordChrist publication checkpoint (post-#1079; earlier notes are historical)
 
 This checkpoint supersedes older LordChrist quote/Shorts descriptions below for navigation, not execution authority. Re-read exact `main`, `state/lordchrist-telegram` and the owning issue; counts can advance independently of code. Detailed evidence: [ordered queue](2026-11-21-zero-open-tasks-plan.md) and [release calendar](2026-11-21-release-calendar.md).
