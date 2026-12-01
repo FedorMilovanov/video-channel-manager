@@ -210,3 +210,226 @@ def test_browser_autodiscovery_accepts_explicit_existing_executable(tmp_path: Pa
     executable = tmp_path / "browser.exe"
     executable.write_bytes(b"placeholder")
     assert clips_ui_inventory._resolve_browser_executable(executable) == executable.resolve()  # noqa: SLF001
+
+
+def test_playwright_probe_scroll_loop_and_cli_roundtrip(tmp_path: Path, monkeypatch, capsys) -> None:
+    import json
+    import sys
+    from types import SimpleNamespace
+
+    import pytest
+
+    exe = tmp_path / "chrome.exe"
+    exe.write_bytes(b"bin")
+
+    # Discovery via Windows-style env vars + error paths
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "pf"))
+    monkeypatch.delenv("ProgramFiles(x86)", raising=False)
+    with pytest.raises(RuntimeError, match="no supported installed Chromium browser"):
+        clips_ui_inventory._resolve_browser_executable(None)
+    with pytest.raises(RuntimeError, match="browser executable does not exist"):
+        clips_ui_inventory._resolve_browser_executable(tmp_path / "missing.exe")
+
+    # Required ID and bounds validation
+    with pytest.raises(ValueError, match="does not belong to exact Milovi owner"):
+        clips_ui_inventory._normalize_required_remote_ids(["-235216998_1"], owner_id=MILOVI_OWNER_ID)
+    with pytest.raises(ValueError, match="invalid required Clip ID"):
+        clips_ui_inventory._normalize_required_remote_ids(["-68859909_abc"], owner_id=MILOVI_OWNER_ID)
+    with pytest.raises(ValueError, match="must be unique"):
+        clips_ui_inventory._normalize_required_remote_ids(
+            [KNOWN_SHREK_CLIP, KNOWN_SHREK_CLIP], owner_id=MILOVI_OWNER_ID
+        )
+    for bad_kwargs in (
+        {"max_scrolls": 0},
+        {"stable_rounds_required": 1},
+        {"wait_ms": 50},
+    ):
+        with pytest.raises(ValueError):
+            build_vk_clips_ui_inventory(
+                project_key="milovi-cake",
+                community_id=MILOVI_COMMUNITY_ID,
+                owner_id=MILOVI_OWNER_ID,
+                **bad_kwargs,
+            )
+
+    # Fake Playwright module exercising persistent & ephemeral contexts, response listener, scroll stabilization
+    class FakeResponse:
+        def __init__(self, url: str, ctype: str, payload: Any) -> None:
+            self.url = url
+            self.headers = {"content-type": ctype}
+            self._payload = payload
+
+        def json(self) -> Any:
+            if isinstance(self._payload, Exception):
+                raise self._payload
+            return self._payload
+
+    class FakePage:
+        def __init__(self, dom_rows: list[dict[str, str]], body_text: str = "Milovi clips") -> None:
+            self._dom_rows = dom_rows
+            self._body_text = body_text
+            self.url = "https://vkvideo.ru/@milovi_cake/clips?secret=1"
+            self._listeners: list[Any] = []
+
+        def on(self, event: str, cb: Any) -> None:
+            if event == "response":
+                self._listeners.append(cb)
+
+        def goto(self, _url: str, **_kwargs: Any) -> None:
+            for cb in self._listeners:
+                cb(FakeResponse("https://evil.example/api", "application/json", {}))
+                cb(FakeResponse("https://vkvideo.ru/img.png", "image/png", {}))
+                cb(FakeResponse("https://vkvideo.ru/bad", "application/json", ValueError("bad json")))
+                cb(
+                    FakeResponse(
+                        "https://vkvideo.ru/al_video.php",
+                        "application/json; charset=utf-8",
+                        {
+                            "items": [
+                                {
+                                    "type": "short_video",
+                                    "owner_id": MILOVI_OWNER_ID,
+                                    "id": 456239130,
+                                    "title": "Шрек",
+                                },
+                                {"type": "short_video", "owner_id": True, "id": 1},
+                            ]
+                        },
+                    )
+                )
+
+        def wait_for_timeout(self, _ms: int) -> None:
+            return
+
+        def evaluate(self, script: str) -> Any:
+            if "querySelectorAll" in script:
+                return self._dom_rows
+            if "innerHeight" in script:
+                return {"scrollHeight": 1000, "scrollY": 500, "innerHeight": 500}
+            if "innerText" in script:
+                return self._body_text
+            return None
+
+        def title(self) -> str:
+            return "Milovi Cake Clips"
+
+    class FakeContext:
+        def __init__(self, page: FakePage) -> None:
+            self.pages = [page]
+            self.closed = False
+
+        def new_page(self) -> FakePage:
+            return self.pages[0]
+
+        def close(self) -> None:
+            self.closed = True
+
+    def install_fake_playwright(dom_rows: list[dict[str, str]], body_text: str = "", emit_clips: bool = True) -> None:
+        page = FakePage(dom_rows, body_text)
+        if not emit_clips:
+            page.goto = lambda _u, **_kw: None  # type: ignore[method-assign]
+        ctx = FakeContext(page)
+
+        class FakeBrowser:
+            def new_context(self) -> FakeContext:
+                return ctx
+
+            def close(self) -> None:
+                return
+
+        class FakeChromium:
+            def launch_persistent_context(self, **_kw: Any) -> FakeContext:
+                return ctx
+
+            def launch(self, **_kw: Any) -> FakeBrowser:
+                return FakeBrowser()
+
+        class FakeMgr:
+            def __enter__(self) -> Any:
+                return SimpleNamespace(chromium=FakeChromium())
+
+            def __exit__(self, *_args: Any) -> None:
+                return
+
+        monkeypatch.setattr(
+            clips_ui_inventory.importlib,
+            "import_module",
+            lambda _name: SimpleNamespace(sync_playwright=FakeMgr),
+        )
+
+    install_fake_playwright(
+        [
+            {"href": "https://vk.com/clip-68859909_456239130?q=1", "title": "Шрек"},
+            {"href": "https://vk.com/clip-235216998_456240001", "title": "Foreign"},
+        ]
+    )
+
+    out_path = tmp_path / "out" / "inventory.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "clips_ui_inventory",
+            "--project",
+            "milovi-cake",
+            "--community",
+            str(MILOVI_COMMUNITY_ID),
+            "--owner-id",
+            str(MILOVI_OWNER_ID),
+            f"--require-remote-id={KNOWN_SHREK_CLIP}",
+            "--browser-executable",
+            str(exe),
+            "--profile-dir",
+            str(tmp_path / "profile"),
+            "--max-scrolls",
+            "5",
+            "--stable-rounds",
+            "2",
+            "--wait-ms",
+            "250",
+            "--output",
+            str(out_path),
+        ],
+    )
+    assert clips_ui_inventory.main() == 0
+    cli_out = json.loads(capsys.readouterr().out)
+    assert cli_out["status"] == "ok_bounded_ui_observation"
+    assert cli_out["clips"] == 1
+    assert cli_out["required_found"] == [KNOWN_SHREK_CLIP]
+    assert out_path.is_file()
+
+    # Blocked/login status when no clips and captcha hint in body
+    install_fake_playwright([], body_text="Пожалуйста, войдите или пройдите captcha", emit_clips=False)
+    blocked_probe = clips_ui_inventory._run_playwright_probe(
+        url=MILOVI_PUBLIC_CLIPS_URL,
+        owner_id=MILOVI_OWNER_ID,
+        browser_executable=exe,
+        profile_dir=None,
+        headless=True,
+        max_scrolls=1,
+        stable_rounds_required=2,
+        wait_ms=250,
+    )
+    assert blocked_probe["status"] == "blocked_or_login_required"
+    assert "captcha" in blocked_probe["blocked_hints"]
+
+    # CLI failure path writes failure receipt and exits 2
+    err_out = tmp_path / "failed.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "clips_ui_inventory",
+            "--project",
+            "wrong-project",
+            "--community",
+            "1",
+            "--owner-id",
+            "-1",
+            "--output",
+            str(err_out),
+        ],
+    )
+    assert clips_ui_inventory.main() == 2
+    assert json.loads(err_out.read_text(encoding="utf-8"))["status"] == "failed_before_inventory"
