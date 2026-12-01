@@ -46,7 +46,7 @@ def _read_json(path: Path) -> dict:
 
 
 def reviewed_items() -> list[dict]:
-    """Prove all fifteen approved releases and immutable media before state work."""
+    """Verify exact release/media identity and preserve each item's editorial blockers."""
     doc = _read_json(PLAN)
     if (
         doc.get("schema_name") != "video-channel-manager.milovi-telegram-muted15-editorial-plan"
@@ -106,7 +106,7 @@ def reviewed_items() -> list[dict]:
 
 
 def due_row(now: datetime, rows: list[dict]) -> dict | None:
-    """Decide only inside one exact 2026 daily 19:00 Moscow two-hour slot."""
+    """Dispatch only a publishable item inside its exact 2026 two-hour Moscow slot."""
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("current clock must be timezone-aware")
     local = now.astimezone(MOSCOW)
