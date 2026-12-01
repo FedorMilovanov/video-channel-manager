@@ -64,6 +64,7 @@ def reviewed_items() -> list[dict]:
     if not isinstance(rows, list) or len(rows) != 15:
         raise ValueError("approved video plan does not contain exactly fifteen items")
     ids, hashes, digests = set(), set(), set()
+    reviewed: list[dict] = []
     for index, row in enumerate(rows):
         day = index + 8
         expected_id = f"milovi-feed-202611{day:02d}-001"
@@ -77,17 +78,23 @@ def reviewed_items() -> list[dict]:
             or row.get("rights_verified") is not True
         ):
             raise ValueError("owner-approved individual video/slot mismatch")
-        checked = validate_bundle(expected_id, require_execution_authorized=True)
+        checked = validate_bundle(expected_id)
         if (
             checked["valid"] is not True
             or checked["provider_access_performed"] is not False
-            or checked["blockers"]
             or checked["payload_kind"] != "video"
             or checked["release_digest"] != row["release_digest"]
             or checked["release_candidate_sha256"] != row["release_candidate_sha256"]
             or checked["provider_payload_sha256"] != row["provider_payload_sha256"]
         ):
             raise ValueError("exact signed video release differs from reviewed plan")
+        editorial_blockers = list(checked.get("blockers", []))
+        if row.get("duplicate_clearance_verified") is not True:
+            editorial_blockers.append("historical_duplicate_reconciliation_pending")
+        reviewed_row = dict(row)
+        reviewed_row["editorial_blockers"] = sorted(set(editorial_blockers))
+        reviewed_row["publishable"] = checked.get("publishable") is True and not reviewed_row["editorial_blockers"]
+        reviewed.append(reviewed_row)
         ids.add(expected_id)
         hashes.add(row["sha256"])
         digests.add(row["release_digest"])
@@ -95,7 +102,7 @@ def reviewed_items() -> list[dict]:
         raise ValueError("duplicate video IDs, media or release digest")
     if rows[0]["publication_id"] != EXACT_FIRST or rows[-1]["publication_id"] != EXACT_LAST:
         raise ValueError("video sequence does not match exact expected boundaries")
-    return rows
+    return reviewed
 
 
 def due_row(now: datetime, rows: list[dict]) -> dict | None:
@@ -111,6 +118,8 @@ def due_row(now: datetime, rows: list[dict]) -> dict | None:
     row = rows[local.day - 8]
     if row["publication_id"] != f"milovi-feed-202611{local.day:02d}-001":
         raise ValueError("scheduled day no longer matches reviewed release")
+    if row.get("publishable") is not True:
+        return None
     return row
 
 
@@ -182,6 +191,8 @@ def exact_state_decision(row: dict, *, checkout: Path, now: datetime | None = No
     observed_at = now if now is not None else datetime.now(UTC)
     if observed_at.tzinfo is None or observed_at.utcoffset() is None:
         raise ValueError("current clock must be timezone-aware")
+    if row.get("publishable") is not True:
+        return False
     pid = row["publication_id"]
     result = state_check(pid, state_checkout=checkout)
     if result["state"] == "published" and result["provider_effect"] == "verified":
@@ -252,7 +263,21 @@ def main() -> int:
         print(json.dumps({"initialized": ids, "count": len(ids), "provider_access": False}))
         return 0
     if args.operation == "validate":
-        print(json.dumps({"verified": True, "releases": len(rows), "provider_access": False}))
+        blockers = sorted({blocker for row in rows for blocker in row["editorial_blockers"]})
+        publishable = sum(row["publishable"] is True for row in rows)
+        print(
+            json.dumps(
+                {
+                    "bundle_structure_verified": True,
+                    "releases": len(rows),
+                    "publishable": publishable,
+                    "blocked": len(rows) - publishable,
+                    "editorial_blockers": blockers,
+                    "provider_access": False,
+                    "provider_mutation": False,
+                }
+            )
+        )
         return 0
     if args.operation == "audit-expired":
         if args.state_checkout is None:
