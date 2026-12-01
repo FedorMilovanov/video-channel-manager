@@ -58,11 +58,13 @@ def test_unresolved_editorial_gates_never_dispatch_even_with_clean_pending_state
     row = due.reviewed_items()[0]
     assert row["publishable"] is False
     checked: list[str] = []
-    monkeypatch.setattr(
-        due,
-        "state_check",
-        lambda name, *, state_checkout, require_publishable=False: checked.append(name),
-    )
+    def unexpected_state_check(
+        name: str, *, state_checkout: Path, require_publishable: bool = False
+    ) -> dict[str, object]:
+        checked.append(name)
+        return {}
+
+    monkeypatch.setattr(due, "state_check", unexpected_state_check)
     assert due.exact_state_decision(row, checkout=tmp_path) is False
     assert checked == []
 
