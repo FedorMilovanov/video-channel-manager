@@ -647,6 +647,7 @@ def test_full_map_transport_sends_only_localizations(tmp_path: Path, keep_russia
         "ambiguous",
         "delayed_drift",
         "bad_review",
+        "etag_only",
     ],
 )
 def test_panorama_reduction_one_shot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
@@ -654,7 +655,10 @@ def test_panorama_reduction_one_shot(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     from video_channel_manager.platforms.youtube.chapter_release import PANORAMA_PLAYLIST
     from video_channel_manager.platforms.youtube.copy_plan import canonical_sha256, sha256_text
-    from video_channel_manager.platforms.youtube.lord_god_presentation import plan_panorama_russian_metadata
+    from video_channel_manager.platforms.youtube.lord_god_presentation import (
+        panorama_owner_revision,
+        plan_panorama_russian_metadata,
+    )
     from video_channel_manager.platforms.youtube.lord_god_source_preservation import LORD_GOD_OWNER_CHANNEL
 
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
@@ -672,7 +676,7 @@ def test_panorama_reduction_one_shot(tmp_path: Path, monkeypatch: pytest.MonkeyP
         "owner_channel_id": LORD_GOD_OWNER_CHANNEL,
         "title": raw["snippet"]["title"],
         "description_sha256": sha256_text(raw["snippet"]["description"]),
-        "revision": canonical_sha256(raw),
+        "revision": panorama_owner_revision(raw),
         "locale_keys": sorted(raw["localizations"]),
         "raw": copy.deepcopy(raw),
     }
@@ -746,6 +750,8 @@ def test_panorama_reduction_one_shot(tmp_path: Path, monkeypatch: pytest.MonkeyP
                 return httpx.Response(200, json={"items": []})
             return httpx.Response(200, json={"items": [caption]})
         observed = copy.deepcopy(raw)
+        if scenario == "etag_only":
+            observed["etag"] = "fresh-etag"
         if scenario == "stale" or (scenario == "delayed_drift" and put_count):
             observed["snippet"]["description"] = "changed"
         return httpx.Response(200, json={"items": [observed]})
@@ -761,7 +767,7 @@ def test_panorama_reduction_one_shot(tmp_path: Path, monkeypatch: pytest.MonkeyP
         "confirm_video_id": raw["id"],
         "confirm_after_sha256": candidate["after_sha256"],
     }
-    if scenario == "success":
+    if scenario in {"success", "etag_only"}:
         receipt = writer.reduce_panorama_localizations(**args)
         assert receipt["captions_inventory_verified"]
         assert not receipt["public_display_verified"]
@@ -769,7 +775,7 @@ def test_panorama_reduction_one_shot(tmp_path: Path, monkeypatch: pytest.MonkeyP
     else:
         with pytest.raises((YouTubeWriteError, ValueError)):
             writer.reduce_panorama_localizations(**args)
-    dispatched = scenario in {"success", "caption_drift", "ambiguous", "delayed_drift"}
+    dispatched = scenario in {"success", "caption_drift", "ambiguous", "delayed_drift", "etag_only"}
     assert put_count == int(dispatched)
     assert intent.exists() is dispatched
     if dispatched:
