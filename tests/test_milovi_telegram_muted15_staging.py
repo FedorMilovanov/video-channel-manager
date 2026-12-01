@@ -126,6 +126,7 @@ def test_existing_v12_is_not_overwritten_by_fifteen_new_variants() -> None:
     signed = validate_bundle("milovi-feed-20261107-002", require_execution_authorized=True)
     assert signed["valid"]
     assert signed["provider_mutation_allowed"] is True
+    assert signed["publishable"] is True
 
 
 def test_fifteen_release_owner_attestation_exact_scope() -> None:
