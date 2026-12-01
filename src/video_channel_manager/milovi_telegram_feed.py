@@ -645,10 +645,9 @@ def validate_bundle(
             ):
                 raise ValueError("Milovi muted candidate lacks exact audio-free source binding")
             if isinstance(video, MiloviFeedAdditionalMutedVideoBinding):
-                if (
-                    candidate.get("source", {}).get("parent_sha256") != accepted.get("source_sha256")
-                    or accepted.get("source_video_stream_sha256") != accepted.get("muted_video_stream_sha256")
-                ):
+                if candidate.get("source", {}).get("parent_sha256") != accepted.get("source_sha256") or accepted.get(
+                    "source_video_stream_sha256"
+                ) != accepted.get("muted_video_stream_sha256"):
                     raise ValueError("Milovi muted15 candidate lacks exact parent video-stream identity")
                 editorial_guards = candidate.get("editorial_guards")
                 if (
