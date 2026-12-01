@@ -138,3 +138,95 @@ def test_complete_manifest_requires_exactly_sixteen_assets_two_per_eight_publica
                 "assets": manifest.model_dump(mode="json")["assets"][:-1],
             }
         )
+
+
+def test_acquire_historical_media_v2_and_cli_offline(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import hashlib
+    import json
+
+    import httpx
+
+    import video_channel_manager.telegram_historical_media_v2 as m2
+
+    epub_bytes = _epub()
+    epub_sha1 = hashlib.sha1(epub_bytes).hexdigest()  # noqa: S324
+    json_bytes = b'{"id": "d2cy4t36", "title": "Taylor"}'
+    json_sha1 = hashlib.sha1(json_bytes).hexdigest()  # noqa: S324
+
+    assets = []
+    for index in range(1, 9):
+        hero = _asset(index, "hero")
+        hero["expected_upstream_sha1"] = epub_sha1
+        doc = _asset(index, "document")
+        doc.update(
+            {
+                "source_page_url": "https://wellcomecollection.org/works/d2cy4t36",
+                "acquisition_page_url": "https://api.wellcomecollection.org/catalogue/v2/works/d2cy4t36",
+                "download_url": "https://api.wellcomecollection.org/catalogue/v2/works/d2cy4t36",
+                "expected_upstream_sha1": json_sha1,
+                "expected_source_mime": "application/json",
+                "output_file_name": f"complete-{index}-document.json",
+                "acquisition_kind": "direct_json",
+            }
+        )
+        assets.extend((hero, doc))
+
+    manifest_path = tmp_path / "manifest-v2.json"
+    manifest_payload = {
+        "schema_name": "video-channel-manager.telegram-historical-media-acquisition-manifest",
+        "schema_version": 2,
+        "manifest_id": "historical-media-acquisition-complete-example-v2",
+        "owning_issue": 561,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "state": "provider_inert",
+        "provider_writes_authorized": False,
+        "live_eligible": False,
+        "batch_manifest": {"path": "content/batch.json", "git_blob_sha": "b" * 40},
+        "assets": assets,
+    }
+    manifest_path.write_text(json.dumps(manifest_payload), encoding="utf-8")
+    monkeypatch.setattr(m2, "_validate_manifest_bindings", lambda *_a, **_kw: None)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "wellcomecollection" in str(request.url):
+            return httpx.Response(
+                200,
+                headers={"content-length": str(len(json_bytes)), "etag": '"j1"'},
+                content=json_bytes,
+            )
+        return httpx.Response(
+            200,
+            headers={"content-length": str(len(epub_bytes)), "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT"},
+            content=epub_bytes,
+        )
+
+    monkeypatch.setattr(
+        m2,
+        "_build_acquisition_client",
+        lambda: httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    out_dir = tmp_path / "acquired"
+    assert (
+        m2.main(
+            [
+                str(manifest_path),
+                "--output-dir",
+                str(out_dir),
+                "--repo-root",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    cli_receipt = json.loads(capsys.readouterr().out)
+    assert cli_receipt["status"] == "PASS"
+    assert cli_receipt["asset_count"] == 16
+    assert cli_receipt["provider_write_performed"] is False
+    assert (out_dir / "acquisition-receipt.json").is_file()
+
+    # Re-running into existing output_dir fails closed on existing file
+    with pytest.raises(ValueError, match="already exists"):
+        m2.acquire_historical_media_v2(manifest_path, output_dir=out_dir, repo_root=tmp_path)

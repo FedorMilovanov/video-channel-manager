@@ -302,3 +302,99 @@ def test_adapter_preserves_unknown_outcome_and_does_not_retry(
     with pytest.raises(UnknownProviderOutcomeError):
         adapter.execute(_approved_operation())
     assert writer.calls == 1
+
+
+def test_vk_article_wall_writer_and_adapter_reconcile_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from video_channel_manager.wave_engine.engine import OperationRejectedError
+
+    # Validation edge cases on jpeg_dimensions & _parse_required_canary
+    with pytest.raises(VkArticleWallError, match="not a JPEG"):
+        jpeg_dimensions(b"notjpeg")
+    with pytest.raises(VkArticleWallError, match="invalid segment length"):
+        jpeg_dimensions(b"\xff\xd8\xff\xe0\x00\x01\xff\xd9")
+
+    canary_payload = {
+        "editorial_operation_id": "op-canary",
+        "article_url": ARTICLE_URL,
+        "message": MESSAGE,
+        "message_sha256": "sha256:" + hashlib.sha256(MESSAGE.encode("utf-8")).hexdigest(),
+        "publish_date": PUBLISH_DATE,
+    }
+    parsed_canary = provider_module._parse_required_canary(canary_payload)
+    assert parsed_canary is not None and parsed_canary["editorial_operation_id"] == "op-canary"
+
+    # Exercise VkArticleWallWriter upload + save + schedule + reconcile_exact with mocked _call & _http_client
+    writer = object.__new__(VkArticleWallWriter)
+    article = _article()
+    scheduled_post = _post(post_id=555, text=MESSAGE, publish_date=PUBLISH_DATE, photo_id=77)
+    captures = [_capture(), _capture(postponed=[scheduled_post])]
+    writer._read_wall_surface = lambda **_kw: (  # type: ignore[method-assign]
+        ([], 1, True) if _kw["surface"].value == "published" else (list(captures[0].postponed), 1, True)
+    )
+    # Override capture_complete_wall directly to pop before/after
+    call_idx = {"i": 0}
+
+    def fake_capture(**_kw: object) -> WallCapture:
+        res = captures[min(call_idx["i"], len(captures) - 1)]
+        call_idx["i"] += 1
+        return res
+
+    writer.capture_complete_wall = fake_capture  # type: ignore[method-assign]
+
+    def fake_call(method: str, *, params: dict[str, object], **_kw: object) -> object:
+        if method == "photos.getWallUploadServer":
+            return {"upload_url": "https://pu.vk.com/upload"}
+        if method == "photos.saveWallPhoto":
+            return [{"owner_id": VK_ARTICLE_OWNER_ID, "id": 77, "access_key": "k1"}]
+        if method == "wall.post":
+            return {"post_id": 555}
+        raise AssertionError(method)
+
+    writer._call = fake_call  # type: ignore[method-assign]
+    writer._http_client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda _req: httpx.Response(200, json={"photo": "ph_blob", "server": 12, "hash": "h_abc"})
+        )
+    )
+
+    scheduled_res = writer.schedule(article=article, jpeg=_jpeg())
+    assert scheduled_res["status"] == "scheduled"
+    assert scheduled_res["remote_id"] == f"{VK_ARTICLE_OWNER_ID}_555"
+
+    # Subsequent call sees existing exact postponed post -> already_scheduled
+    already_res = writer.schedule(article=article, jpeg=_jpeg())
+    assert already_res["status"] == "already_scheduled"
+
+    # Reconcile exact
+    reconciled = writer.reconcile_exact(article=article)
+    assert reconciled["status"] == "reconciled_exact_post"
+
+    # Adapter rejection & reconcile paths
+    repo_root = _temporary_repository(tmp_path)
+    (repo_root / "asset.jpg").write_bytes(b"corrupted")
+    adapter = _adapter(repo_root, _FakeWriter())
+    with pytest.raises(OperationRejectedError, match="SHA-256 mismatch"):
+        adapter.execute(_approved_operation())
+
+    # Adapter reconcile with writer stub
+    (repo_root / "asset.jpg").write_bytes(_jpeg())
+    approved_op = _approved_operation()
+    approved_art = parse_article_operation(approved_op)
+    captures[:] = [
+        _capture(
+            postponed=[
+                _post(
+                    post_id=888,
+                    text=approved_art.message,
+                    publish_date=approved_art.publish_date,
+                    photo_id=99,
+                )
+            ]
+        )
+    ]
+    call_idx["i"] = 0
+    adapter.writer = writer
+    rec_out = adapter.reconcile(approved_op)
+    assert rec_out["status"] == "reconciled_exact_post"

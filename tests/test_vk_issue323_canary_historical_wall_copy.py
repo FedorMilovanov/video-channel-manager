@@ -74,3 +74,102 @@ def test_canary_explicit_different_legacy_copy_is_not_overwritten() -> None:
     asset = _asset(legacy_wall_message=explicit)
 
     assert asset.legacy_wall_message == explicit
+
+
+def test_milovi_rollout_sources_offline_download_cache_and_transcode(tmp_path, monkeypatch) -> None:
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import pytest
+
+    import video_channel_manager.platforms.vk.milovi_rollout_sources as mrs
+
+    assert (
+        mrs.build_description("  Торт  ", "abc")
+        == "Торт\n\nИсточник YouTube Shorts: https://www.youtube.com/shorts/abc"
+    )
+    assert mrs.build_description("   ", "abc") == "Источник YouTube Shorts: https://www.youtube.com/shorts/abc"
+    assert "Milovi Cake" in mrs.build_wall_message("", "abc")
+
+    # Missing executable check
+    monkeypatch.setattr(mrs.shutil, "which", lambda _n: None)
+    with pytest.raises(mrs.MiloviSourceError, match="Required executable is missing"):
+        mrs._require_tool("ffprobe")
+
+    # Subprocess failure branch
+    monkeypatch.setattr(
+        mrs.subprocess,
+        "run",
+        lambda *_a, **_kw: SimpleNamespace(returncode=1, stdout="", stderr="boom"),
+    )
+    with pytest.raises(mrs.MiloviSourceError, match="Command failed"):
+        mrs._run_checked(["ffprobe"], timeout=5)
+
+    # Stubbed subprocess for initial 12-item download, cache hit, and legacy codec transcode
+    codec_mode = {"v": "h264", "a": "aac"}
+
+    def fake_which(name: str) -> str:
+        return f"/usr/bin/{name}"
+
+    def fake_run(args: list[str], **_kw: object) -> object:
+        exe = Path(args[0]).name
+        if exe == "yt-dlp" and "--dump-single-json" in args:
+            sid = args[-1].rsplit("/", 1)[-1]
+            return SimpleNamespace(
+                returncode=0,
+                stdout=json.dumps(
+                    {
+                        "id": sid,
+                        "channel_id": mrs.YOUTUBE_CHANNEL_ID,
+                        "duration": 30.0,
+                        "title": f"Clip {sid}",
+                    }
+                ),
+                stderr="",
+            )
+        if exe == "yt-dlp":
+            out_idx = args.index("-o") + 1
+            mp4_path = Path(args[out_idx].replace("%(ext)s", "mp4"))
+            mp4_path.parent.mkdir(parents=True, exist_ok=True)
+            mp4_path.write_bytes(b"mp4-" + mp4_path.name.encode("utf-8"))
+            return SimpleNamespace(returncode=0, stdout=str(mp4_path) + "\n", stderr="")
+        if exe == "ffprobe":
+            return SimpleNamespace(
+                returncode=0,
+                stdout=json.dumps(
+                    {
+                        "streams": [
+                            {"codec_type": "video", "codec_name": codec_mode["v"], "width": 1080, "height": 1920},
+                            {"codec_type": "audio", "codec_name": codec_mode["a"]},
+                        ],
+                        "format": {"duration": "30.0"},
+                    }
+                ),
+                stderr="",
+            )
+        if exe == "ffmpeg":
+            out_path = Path(args[-1])
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(b"transcoded-" + out_path.name.encode("utf-8"))
+            codec_mode["v"] = "h264"
+            codec_mode["a"] = "aac"
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        raise AssertionError(exe)
+
+    monkeypatch.setattr(mrs.shutil, "which", fake_which)
+    monkeypatch.setattr(mrs.subprocess, "run", fake_run)
+
+    work_dir = tmp_path / "work"
+    downloaded = mrs.prepare_sources(work_dir)
+    assert len(downloaded) == 12
+    assert (work_dir / "prepared-sources.json").is_file()
+
+    # Second call hits existing valid H.264/AAC cache without downloading or transcoding
+    cached = mrs.prepare_sources(work_dir)
+    assert cached == downloaded
+
+    # Simulate legacy codec (vp9) triggering local ffmpeg transcode path
+    codec_mode["v"] = "vp9"
+    transcoded = mrs.prepare_sources(work_dir)
+    assert len(transcoded) == 12

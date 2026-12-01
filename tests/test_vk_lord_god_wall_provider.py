@@ -639,3 +639,98 @@ def test_community_key_lost_response_is_unknown_after_one_dispatch() -> None:
     with pytest.raises(UnknownProviderOutcomeError, match="lost provider response"):
         writer.schedule_text_with_community_key(wall)
     assert writer.calls == 1
+
+
+def test_lord_god_adapter_execute_reconcile_and_video_schedule_offline(tmp_path) -> None:
+    from types import SimpleNamespace
+
+    from video_channel_manager.platforms.vk.wall import VkWallRecoveryRequired
+    from video_channel_manager.wave_engine.engine import (
+        KnownProviderRejectionError,
+        OperationRejectedError,
+    )
+
+    with pytest.raises(ValueError, match="exact local VK alias"):
+        LordGodPostponedWallAdapter(account_alias="other-alias")
+
+    # schedule_video + reconcile_exact video path on FakeWriter
+    vid_wall = parse_lord_god_wall_operation(operation(video_payload()))
+    vid_fp = VkWallPostFingerprint(
+        owner_id=-60805374,
+        post_id=14001,
+        surface=VkWallSurface.POSTPONED,
+        publish_date=vid_wall.publish_date,
+        text_sha256=vid_wall.message_sha256,
+        attachments=("video-60805374_170994532",),
+    )
+
+    class VidWriter(_CircuitClosedWriter):
+        def __init__(self) -> None:
+            self.closed = False
+
+        def is_community_key(self) -> bool:
+            return False
+
+        def read_video(self, *, owner_id: int, video_id: int) -> dict[str, Any] | None:
+            return {
+                "title": "Джон МакАртур. Богодухновенность Библии",
+                "description": "Точное описание",
+                "player": "https://vk.com/video_ext.php",
+            }
+
+        def post_video(self, **_kw: object) -> object:
+            return SimpleNamespace(
+                remote_id="-60805374_14001",
+                publish_date=vid_wall.publish_date,
+                before_snapshot_sha256="sha256:" + "1" * 64,
+                after_snapshot_sha256="sha256:" + "2" * 64,
+                video_remote_id="-60805374_170994532",
+            )
+
+        def capture_wall_snapshot(self, **_kw: object) -> VkWallSnapshot:
+            return snapshot(vid_fp)
+
+        def close(self) -> None:
+            self.closed = True
+
+    adapter = object.__new__(LordGodPostponedWallAdapter)
+    adapter.settings = SimpleNamespace(data_dir=tmp_path / "data")
+    adapter.repository_root = tmp_path
+    adapter.account_alias = LORD_GOD_ACCOUNT_ALIAS
+    vw = VidWriter()
+    adapter.writer = vw
+
+    res = adapter.execute(operation(video_payload()))
+    assert res["status"] == "scheduled"
+    rec = adapter.reconcile(operation(video_payload()))
+    assert rec["status"] == "reconciled_exact_post"
+    adapter.close()
+    assert vw.closed is True
+
+    # Past publish_date rejected before lock
+    past = text_payload()
+    past["publish_date"] = 1_000_000
+    with pytest.raises(OperationRejectedError, match="not safely in the future"):
+        adapter.execute(operation(past))
+
+    # VkWriteError mapping: attempts=0 -> OperationRejectedError; code!=None -> KnownProviderRejectionError; recovery -> Unknown
+    class ErrWriter(VidWriter):
+        mode = "zero"
+
+        def schedule_text(self, _w: object) -> dict[str, Any]:
+            if self.mode == "zero":
+                raise VkWriteError("token expired", method="token", code=5, attempts=0)
+            if self.mode == "code":
+                raise VkWriteError("rejected", method="wall.post", code=100, attempts=1)
+            raise VkWallRecoveryRequired("postflight mismatch", method="wall.post", attempts=1)
+
+    ew = ErrWriter()
+    adapter.writer = ew
+    with pytest.raises(OperationRejectedError):
+        adapter.execute(operation(text_payload()))
+    ew.mode = "code"
+    with pytest.raises(KnownProviderRejectionError):
+        adapter.execute(operation(text_payload()))
+    ew.mode = "rec"
+    with pytest.raises(UnknownProviderOutcomeError):
+        adapter.execute(operation(text_payload()))

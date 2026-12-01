@@ -167,3 +167,132 @@ def test_manual_article_dispatch_is_routed_away_from_the_quote_job() -> None:
     assert "inputs.action == 'publish-article'" in article
     assert "github.event.schedule == '0 9 * * 2,5'" not in article
     assert "github.event_name == 'workflow_dispatch'" in article
+
+
+def test_lordchrist_rich_articles_cli_and_offline_send(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from datetime import UTC
+
+    import video_channel_manager.lordchrist_rich_articles as articles
+    import video_channel_manager.telegram_multichannel_transport as mct
+    import video_channel_manager.telegram_rich_provider as rich_prov
+
+    q_arg = str(ROOT / DEFAULT_QUEUE_PATH)
+    r_arg = str(ROOT)
+
+    assert articles.main(["queue-check", "--queue", q_arg, "--root", r_arg]) == 0
+    qc = json.loads(capsys.readouterr().out)
+    assert qc["items"] == 13 and qc["ready"] == 1
+
+    assert articles.main(["due", "--queue", q_arg, "--root", r_arg, "--now", "2026-10-22T12:00:00+03:00"]) == 0
+    assert json.loads(capsys.readouterr().out)["due"] == "lordchrist-rich-charnock-01"
+
+    assert articles.main(["due", "--queue", q_arg, "--root", r_arg, "--now", "2026-10-23T12:00:00+03:00"]) == 0
+    assert json.loads(capsys.readouterr().out)["due"] is None
+
+    assert (
+        articles.main(
+            [
+                "preview",
+                "--queue",
+                q_arg,
+                "--root",
+                r_arg,
+                "--publication-id",
+                "lordchrist-rich-charnock-01",
+                "--media-base-url",
+                MEDIA_BASE,
+            ]
+        )
+        == 0
+    )
+    prev = json.loads(capsys.readouterr().out)
+    assert prev["provider_write_performed"] is False
+
+    with pytest.raises(SystemExit):
+        articles.main(
+            [
+                "preview",
+                "--queue",
+                q_arg,
+                "--root",
+                r_arg,
+                "--publication-id",
+                "lordchrist-unknown",
+                "--media-base-url",
+                MEDIA_BASE,
+            ]
+        )
+
+    # Offline send via stubbed preflight_channel + TelegramRichMultipartProvider
+    ready = _queue()[0]
+    document, _render, _article = build_document(ROOT, ready, media_base_url=MEDIA_BASE)
+    target_proof = mct.GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username=document.target.channel_username,
+        profile_sha256=document.target.profile_sha256,
+        bot_id=document.target.bot_id,
+        bot_username=document.target.bot_username,
+        chat_id=document.target.chat_id,
+        chat_username=document.target.chat_username,
+        chat_title="LordChrist",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=datetime.now(tz=UTC),
+    )
+    monkeypatch.setattr(mct, "preflight_channel", lambda *_a, **_kw: target_proof)
+
+    class StubArticleProvider:
+        def __init__(self, **_kw: object) -> None:
+            return
+
+        def get_me(self, **_kw: object) -> rich_prov.TelegramRichProviderResponse:
+            return rich_prov.TelegramRichProviderResponse(
+                status_code=200,
+                body={
+                    "ok": True,
+                    "result": {
+                        "id": document.target.bot_id,
+                        "is_bot": True,
+                        "username": document.target.bot_username,
+                    },
+                },
+            )
+
+        def send_rich_message(self, **_kw: object) -> rich_prov.TelegramRichProviderResponse:
+            return rich_prov.TelegramRichProviderResponse(
+                status_code=400,
+                body={"ok": False, "error_code": 400, "description": "offline test rejection"},
+            )
+
+        def close(self) -> None:
+            return
+
+    monkeypatch.setattr(rich_prov, "TelegramRichMultipartProvider", StubArticleProvider)
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "offline-token")
+    outcome_path = tmp_path / "article-outcome.json"
+    assert (
+        articles.main(
+            [
+                "send",
+                "--queue",
+                q_arg,
+                "--root",
+                r_arg,
+                "--publication-id",
+                "lordchrist-rich-charnock-01",
+                "--media-base-url",
+                MEDIA_BASE,
+                "--outcome",
+                str(outcome_path),
+            ]
+        )
+        == 0
+    )
+    out_json = json.loads(capsys.readouterr().out)
+    assert out_json["provider_effect"] == "confirmed_absent"
+    assert outcome_path.is_file()

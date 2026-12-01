@@ -299,3 +299,380 @@ def test_historical_lane_is_routed_through_existing_single_writer_workflow() -> 
     assert "Persist historical intent before sendRichMessage" in workflow
     assert "Archive exact historical provider outcome before durable result mutation" in workflow
     assert "blind retry is forbidden" in workflow.lower()
+
+
+def test_historical_production_cli_and_guard_prepare_send_apply_lifecycle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from datetime import UTC
+
+    import video_channel_manager.telegram_historical_production as prod
+    import video_channel_manager.telegram_historical_production_core as core
+    from video_channel_manager.telegram_multichannel_transport import GenericTargetProof
+    from video_channel_manager.telegram_rich_provider import TelegramRichProviderResponse
+
+    release, queue, registry, profile_path, aux = _loaded()
+    ledger_path = tmp_path / "historical-ledger.json"
+
+    # Set up clean state_root with verified rich canary & empty legacy ledger
+    state_root = tmp_path / "state_root"
+    rich_canary_ledger = state_root / core.RICH_CANARY_LEDGER_RELATIVE
+    rich_canary_ledger.parent.mkdir(parents=True, exist_ok=True)
+    rich_canary_ledger.write_text(
+        json.dumps(
+            {
+                "entries": {
+                    "canary-1": {
+                        "state": "published",
+                        "provider_effect": "verified",
+                        "published_at_utc": "2026-08-19T00:00:00Z",
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    legacy_ledger = state_root / core.LEGACY_LEDGER_RELATIVE
+    legacy_ledger.parent.mkdir(parents=True, exist_ok=True)
+    legacy_ledger.write_text(
+        json.dumps(
+            {
+                "entries": {
+                    "q-1": {
+                        "state": "published",
+                        "provider_effect": "verified",
+                        "published_at_utc": "2026-08-10T10:00:00Z",
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(core, "require_no_cross_track_unresolved_effects", lambda **_kw: {"clear": True})
+
+    # 1. CLI preview, ensure-ledger, guard, coverage, status
+    assert prod.main(["preview", "--release", str(RELEASE_PATH), "--root", str(ROOT)]) == 0
+    assert json.loads(capsys.readouterr().out)["provider_write_performed"] is False
+
+    assert (
+        prod.main(
+            [
+                "ensure-ledger",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--ledger",
+                str(ledger_path),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["created"] is True
+
+    assert (
+        prod.main(
+            [
+                "guard",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--ledger",
+                str(ledger_path),
+                "--state-root",
+                str(state_root),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["clear"] is True
+
+    assert (
+        prod.main(
+            [
+                "coverage",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--ledger",
+                str(ledger_path),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["pending_count"] == 9
+
+    assert (
+        prod.main(
+            [
+                "status",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--ledger",
+                str(ledger_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # 2. Target proof + preflight CLI
+    canary_id = str(release["canary_publication_id"])
+    document, _render = build_document(
+        ROOT, release, queue, registry, profile_path, Path(aux["target_binding_path"]), canary_id
+    )
+    now_canary = datetime.fromisoformat(str(release["canary_not_before_moscow"]))
+    target_proof = GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username=document.target.channel_username,
+        profile_sha256=document.target.profile_sha256,
+        bot_id=document.target.bot_id,
+        bot_username=document.target.bot_username,
+        chat_id=document.target.chat_id,
+        chat_username=document.target.chat_username,
+        chat_title="LordChrist",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now_canary.astimezone(UTC),
+    )
+    target_path = tmp_path / "target-proof.json"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "offline-token")
+    monkeypatch.setattr(core, "run_preflight", lambda *_a, **_kw: target_proof)
+    assert (
+        prod.main(
+            [
+                "preflight",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--output",
+                str(target_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Scheduled prepare before canary is verified returns exit code 3
+    intent_path = tmp_path / "intent.json"
+    assert (
+        prod.main(
+            [
+                "prepare",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--ledger",
+                str(ledger_path),
+                "--state-root",
+                str(state_root),
+                "--mode",
+                "scheduled",
+                "--target-proof",
+                str(target_path),
+                "--github-repository",
+                core.REPOSITORY,
+                "--github-sha",
+                "b" * 40,
+                "--run-id",
+                "99",
+                "--run-attempt",
+                "1",
+                "--intent-output",
+                str(intent_path),
+            ]
+        )
+        == 3
+    )
+    assert json.loads(capsys.readouterr().out)["prepared"] is False
+
+    # Direct prepare in manual_canary window + CLI send + CLI apply
+    ledger = prod.load_ledger(ledger_path, release, queue, tuple(aux["planned_dates"]))
+    intent, updated_ledger, reason = prod.prepare(
+        ROOT,
+        state_root,
+        release,
+        queue,
+        registry,
+        profile_path,
+        Path(aux["target_binding_path"]),
+        Path(aux["legacy_profile_path"]),
+        tuple(aux["planned_dates"]),
+        ledger,
+        target_path,
+        mode="manual_canary",
+        expected_publication_id=canary_id,
+        repository=core.REPOSITORY,
+        sha="b" * 40,
+        run_id="100",
+        attempt="1",
+        now=now_canary,
+    )
+    assert intent is not None and reason == "prepared"
+    core._write(intent_path, intent)
+    core._write(ledger_path, updated_ledger)
+
+    # Refresh target_proof timestamp to current wall clock for CLI send
+    fresh_target = target_proof.model_copy(update={"checked_at_utc": datetime.now(tz=UTC)})
+    core._write(target_path, fresh_target.model_dump(mode="json"))
+    intent_fresh = {**intent, "target_proof_sha256": core._sha(fresh_target.model_dump(mode="json"))}
+    core._write(intent_path, intent_fresh)
+
+    class StubHistProvider:
+        def __init__(self, **_kw: object) -> None:
+            return
+
+        def get_me(self, **_kw: object) -> TelegramRichProviderResponse:
+            return TelegramRichProviderResponse(
+                status_code=200,
+                body={
+                    "ok": True,
+                    "result": {
+                        "id": document.target.bot_id,
+                        "is_bot": True,
+                        "username": document.target.bot_username,
+                    },
+                },
+            )
+
+        def send_rich_message(self, **_kw: object) -> TelegramRichProviderResponse:
+            return TelegramRichProviderResponse(
+                status_code=200,
+                body={
+                    "ok": True,
+                    "result": {
+                        "message_id": 1515,
+                        "chat": {
+                            "id": document.target.chat_id,
+                            "username": document.target.chat_username,
+                            "type": "channel",
+                        },
+                    },
+                },
+            )
+
+        def close(self) -> None:
+            return
+
+    monkeypatch.setattr(core, "HttpxTelegramRichMutationProvider", StubHistProvider)
+    outcome_path = tmp_path / "outcome.json"
+    assert (
+        prod.main(
+            [
+                "send",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--intent",
+                str(intent_path),
+                "--target-proof",
+                str(target_path),
+                "--outcome",
+                str(outcome_path),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    assert (
+        prod.main(
+            [
+                "apply",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--ledger",
+                str(ledger_path),
+                "--intent",
+                str(intent_path),
+                "--outcome",
+                str(outcome_path),
+            ]
+        )
+        == 0
+    )
+    applied_row = json.loads(capsys.readouterr().out)
+    assert applied_row["state"] == "may_exist"
+
+    # Also exercise core.apply verified & failed_no_effect branches + bind-successor CLI
+    outcome_model = core.TelegramRichProviderOutcome.model_validate_json(outcome_path.read_text(encoding="utf-8"))
+    ledger_v = new_ledger(release, queue, tuple(aux["planned_dates"]))
+    ledger_v["entries"][canary_id]["state"] = "intent"
+    ledger_v["entries"][canary_id]["document_sha256"] = intent_fresh["document_sha256"]
+    core.apply(
+        ledger_v,
+        release,
+        intent_fresh,
+        outcome_model.model_copy(
+            update={
+                "provider_effect": "verified",
+                "message_id": 1515,
+                "message_url": "https://t.me/lordchrist/1515",
+                "error": None,
+            }
+        ),
+    )
+    assert ledger_v["canary_verified_at_utc"] is not None
+
+    ledger_f = new_ledger(release, queue, tuple(aux["planned_dates"]))
+    ledger_f["entries"][canary_id]["state"] = "intent"
+    ledger_f["entries"][canary_id]["document_sha256"] = intent_fresh["document_sha256"]
+    core.apply(
+        ledger_f,
+        release,
+        intent_fresh,
+        outcome_model.model_copy(update={"provider_effect": "impossible", "error": None}),
+    )
+    assert ledger_f["entries"][canary_id]["state"] == "failed_no_effect"
+
+    succ_root = tmp_path / "succ_repo"
+    shutil.copytree(
+        ROOT / "content/telegram/lordchrist/historical-editorial/v1",
+        succ_root / "content/telegram/lordchrist/historical-editorial/v1",
+    )
+    shutil.copytree(ROOT / "content/telegram/channels", succ_root / "content/telegram/channels")
+    succ_manifest = (
+        succ_root / "content/telegram/lordchrist/historical-editorial/v1/cycles/2026-10-cycle-01/manifest.json"
+    )
+    shutil.copytree(
+        succ_root / "content/telegram/lordchrist/historical-editorial/v1/cycles/2026-09-cycle-01",
+        succ_manifest.parent,
+    )
+    manifest_obj = json.loads(succ_manifest.read_text(encoding="utf-8"))
+    manifest_obj["cycle_id"] = "history-cycle-2026-10-01"
+    manifest_obj["series_id"] = "series-history-2026-10-cycle-01"
+    succ_manifest.write_text(json.dumps(manifest_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    succ_ledger_path = tmp_path / "succ-ledger.json"
+    core._write(succ_ledger_path, new_ledger(release, queue, tuple(aux["planned_dates"])))
+    assert (
+        prod.main(
+            [
+                "bind-successor",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(succ_root),
+                "--ledger",
+                str(succ_ledger_path),
+                "--successor-manifest",
+                str(succ_manifest),
+                "--verified-by",
+                "offline-test",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["successor_cycle_id"] == "history-cycle-2026-10-01"
