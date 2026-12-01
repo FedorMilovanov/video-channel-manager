@@ -616,6 +616,7 @@ class YouTubeDescriptionWriter(HttpClientOwner):
         """One reviewed reduction, canonical lock/intent, no automatic replay."""
         from video_channel_manager.platforms.youtube.copy_plan import canonical_sha256
         from video_channel_manager.platforms.youtube.lord_god_presentation import (
+            panorama_owner_revision,
             require_panorama_russian_metadata_approval,
             verify_panorama_russian_metadata_readback,
         )
@@ -653,7 +654,7 @@ class YouTubeDescriptionWriter(HttpClientOwner):
                 self._panorama_live_membership(playlist)
                 captions_before = self._panorama_caption_inventory(video_id)
                 current = self.read_description(video_id)
-                if current.revision != expected["owner_revision"]:
+                if panorama_owner_revision(current.raw) != expected["owner_revision"]:
                     raise YouTubeRevisionConflictError("Exact owner revision changed; no PUT sent.")
                 intent.parent.mkdir(parents=True, exist_ok=True)
                 _persist_panorama_receipt(

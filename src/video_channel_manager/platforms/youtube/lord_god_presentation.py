@@ -255,6 +255,18 @@ def require_lord_god_youtube_presentation(plan: dict[str, Any]) -> None:
         )
 
 
+def panorama_owner_revision(raw: dict[str, Any]) -> str:
+    """Hash the exact owner resource content, excluding only its volatile API ETag.
+
+    YouTube videos.list returned a different top-level etag on consecutive
+    identical reads. The ETag is therefore transport metadata here, not a
+    stable content revision. Every other returned field remains revision-bound.
+    """
+    if not isinstance(raw, dict):
+        raise ValueError("Invalid Panorama owner resource for revision")
+    return canonical_sha256({key: value for key, value in raw.items() if key != "etag"})
+
+
 def _panorama_members(playlist: dict[str, Any]) -> list[dict[str, Any]]:
     """Validate the complete canonical membership once for individual and bulk review."""
     from video_channel_manager.platforms.youtube.chapter_release import PANORAMA_PLAYLIST
@@ -333,7 +345,7 @@ def plan_panorama_russian_metadata(owner: dict[str, Any], playlist: dict[str, An
         or not isinstance(snippet.get("categoryId"), str)
         or not isinstance(details.get("duration"), str)
         or not details["duration"]
-        or owner.get("revision") != canonical_sha256(raw)
+        or owner.get("revision") != panorama_owner_revision(raw)
         or owner.get("description_sha256") != sha256_text(description)
     ):
         raise ValueError("Exact Russian owner evidence mismatch")
@@ -361,7 +373,7 @@ def plan_panorama_russian_metadata(owner: dict[str, Any], playlist: dict[str, An
         "playlist_id": PANORAMA_PLAYLIST,
         "episode": member["position"] + 1,
         "video_id": video_id,
-        "owner_revision": canonical_sha256(raw),
+        "owner_revision": panorama_owner_revision(raw),
         "playlist_sha256": canonical_sha256(playlist),
         "primary_title_sha256": sha256_text(title),
         "primary_description_sha256": sha256_text(description),
@@ -433,7 +445,7 @@ def verify_panorama_russian_metadata_readback(
         channel_id=observed_snippet.get("channelId", ""),
         title=observed_snippet.get("title", ""),
         description=observed_snippet.get("description", ""),
-        revision=canonical_sha256(observed),
+        revision=panorama_owner_revision(observed),
         raw=observed,
     )
     drift = localization_postflight_drift(
