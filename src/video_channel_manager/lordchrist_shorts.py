@@ -1454,6 +1454,19 @@ def parser() -> argparse.ArgumentParser:
     inventory.add_argument("--exclude-candidates", action="store_true")
     inventory.add_argument("--max-snapshot-age-hours", type=int, default=48)
 
+    reconcile_cmd = sub.add_parser("reconcile-baseline")
+    reconcile_cmd.add_argument("--audit", type=Path, required=True)
+    reconcile_cmd.add_argument("--baseline", type=Path, required=True)
+    reconcile_cmd.add_argument("--output", type=Path, required=True)
+    reconcile_cmd.add_argument("--max-snapshot-age-hours", type=int, default=48)
+
+    backlog_cmd = sub.add_parser("backlog-status")
+    backlog_cmd.add_argument("--inventory", type=Path, required=True)
+    backlog_cmd.add_argument("--bindings", type=Path)
+    backlog_cmd.add_argument("--media", type=Path)
+    backlog_cmd.add_argument("--candidate-approval", type=Path)
+    backlog_cmd.add_argument("--output", type=Path, required=True)
+
     prepare = sub.add_parser("prepare-media")
     prepare.add_argument("--inventory", type=Path, required=True)
     prepare.add_argument("--bindings", type=Path, required=True)

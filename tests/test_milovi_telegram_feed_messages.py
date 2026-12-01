@@ -189,3 +189,276 @@ def test_permanent_writer_materializes_media_only_for_photo_payloads() -> None:
     assert text.count("telegram_multichannel_cli send-once") == 1
     assert "schedule:" not in text
     assert "cron:" not in text
+
+
+def test_milovi_feed_cli_materialize_state_and_sync_lifecycle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import sys
+    import types
+    from datetime import UTC
+    from video_channel_manager.telegram_multichannel_release import load_release
+    from video_channel_manager.telegram_multichannel_state import load_ledger, save_ledger
+
+    publication_id, candidate_path, releases = _write_message_bundle(
+        tmp_path,
+        monkeypatch,
+        text="Проверенный текст для CLI и индекса Milovi",
+    )
+    release_path = releases / f"{publication_id}-runtime.json"
+    base_release = load_release(release_path)
+    authorized_release = base_release.model_copy(
+        update={
+            "release_authorized": True,
+            "reviewed_publication_id": publication_id,
+            "reviewed_candidate_sha256": base_release.candidate_digest(),
+            "reviewed_by": "Fedor Milovanov",
+            "reviewed_at": datetime(2099, 1, 1, 8, 0, tzinfo=UTC),
+        }
+    )
+    save_release(release_path, authorized_release)
+
+    auth_path = releases / f"{publication_id}-execution-authority.json"
+    auth_data = json.loads(auth_path.read_text(encoding="utf-8"))
+    auth_data.update(
+        {
+            "release_digest": authorized_release.digest,
+            "execution_authorized": True,
+            "provider_mutation_allowed": True,
+            "authorized_by": "Fedor Milovanov",
+            "authorized_publication_id": publication_id,
+            "authorized_at": "2099-01-01T08:05:00+00:00",
+        }
+    )
+    auth_path.write_text(json.dumps(auth_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi_telegram_feed",
+            "validate",
+            "--publication-id",
+            publication_id,
+            "--require-release-authorized",
+            "--require-execution-authorized",
+        ],
+    )
+    assert feed.main() == 0
+
+    state_checkout = tmp_path / "state-checkout"
+    state_checkout.mkdir()
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi_telegram_feed",
+            "state-init",
+            "--publication-id",
+            publication_id,
+            "--state-checkout",
+            str(state_checkout),
+        ],
+    )
+    assert feed.main() == 0
+    # Idempotent re-init covers existing ledger & index branches
+    assert feed.main() == 0
+
+    feed.require_never_attempted_pending(publication_id, state_checkout=state_checkout)
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi_telegram_feed",
+            "state-check",
+            "--publication-id",
+            publication_id,
+            "--state-checkout",
+            str(state_checkout),
+            "--require-publishable",
+        ],
+    )
+    assert feed.main() == 0
+
+    # Transition ledger entry to published/verified and sync index via CLI
+    paths = feed.exact_paths(publication_id)
+    ledger = load_ledger(state_checkout / paths["ledger"], authorized_release)
+    entry = ledger.entries[publication_id]
+    entry.state = "published"
+    entry.provider_effect = "verified"
+    entry.intent_id = "milovi-cli-intent-0001"
+    entry.dispatch_mode = "manual"
+    entry.workflow_run_id = "123456789"
+    entry.workflow_run_attempt = "1"
+    entry.github_sha = "a" * 40
+    entry.github_workflow_sha = "b" * 40
+    entry.attempted_at_utc = datetime(2099, 1, 1, 8, 10, tzinfo=UTC)
+    entry.published_at_utc = datetime(2099, 1, 1, 8, 11, tzinfo=UTC)
+    entry.message_id = 4242
+    entry.message_url = "https://t.me/MiloviCake/4242"
+    entry.actual_chat_id = feed.EXPECTED_CHAT_ID
+    entry.actual_chat_username = "MiloviCake"
+    entry.bot_id = feed.EXPECTED_BOT_ID
+    entry.bot_username = feed.EXPECTED_BOT_USERNAME
+    save_ledger(state_checkout / paths["ledger"], ledger)
+
+    with pytest.raises(ValueError, match="differs from exact durable release ledger"):
+        feed.state_check(publication_id, state_checkout=state_checkout)
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi_telegram_feed",
+            "sync-index",
+            "--publication-id",
+            publication_id,
+            "--state-checkout",
+            str(state_checkout),
+        ],
+    )
+    assert feed.main() == 0
+    feed.require_raw_receipt_identifiers(publication_id, state_checkout=state_checkout)
+
+    with pytest.raises(ValueError, match="duplicate guard blocks another provider attempt"):
+        feed.state_check(publication_id, state_checkout=state_checkout, require_publishable=True)
+
+    # Test materialize-photo and materialize-video via CLI on synthetic bindings
+    photo_pub = "milovi-feed-20990102-001"
+    webp_bytes = b"RIFF\x24\x00\x00\x00WEBPVP8 synthetic-webp-source"
+    jpeg_bytes = b"\xff\xd8\xff\xe0exact-pillow-encoded-jpeg-bytes\xff\xd9"
+
+    class _FakeRgb:
+        def save(self, buf: io.BytesIO, **_kwargs: object) -> None:
+            buf.write(jpeg_bytes)
+
+    class _FakeOpenedImage:
+        format = "WEBP"
+        size = (64, 48)
+
+        def __enter__(self) -> "_FakeOpenedImage":
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            return None
+
+        def load(self) -> None:
+            return None
+
+        def convert(self, mode: str) -> _FakeRgb:
+            assert mode == "RGB"
+            return _FakeRgb()
+
+    fake_pil = types.ModuleType("PIL")
+    fake_image_mod = types.ModuleType("PIL.Image")
+    fake_image_mod.open = lambda _stream: _FakeOpenedImage()  # type: ignore[attr-defined]
+    fake_pil.Image = fake_image_mod  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "PIL", fake_pil)
+    monkeypatch.setitem(sys.modules, "PIL.Image", fake_image_mod)
+
+    webp_src = tmp_path / "gallery.webp"
+    webp_src.write_bytes(webp_bytes)
+    jpeg_rel = Path(f".runtime/milovi-test/{photo_pub}.jpg")
+    monkeypatch.chdir(tmp_path)
+    media_binding = {
+        "schema_name": "video-channel-manager.milovi-telegram-feed-media",
+        "schema_version": 1,
+        "project_key": "milovi-cake",
+        "publication_id": photo_pub,
+        "media_id": "p99",
+        "candidate_path": str(candidate_path),
+        "caption_sha256": _sha256_text("caption"),
+        "source": {
+            "repository": "FedorMilovanov/Milovi_Cake",
+            "commit": "c4eb3bf6ed6fd5c3c9e4c2d857e53d8bae093370",
+            "path": "img/gallery/test.webp",
+            "git_blob_sha1": feed._git_blob_sha1(webp_bytes),
+            "byte_size": len(webp_bytes),
+            "sha256": feed._sha256_bytes(webp_bytes),
+            "media_type": "image/webp",
+            "pixel_width": 64,
+            "pixel_height": 48,
+        },
+        "transport": {
+            "format": "image/jpeg",
+            "byte_size": len(jpeg_bytes),
+            "sha256": feed._sha256_bytes(jpeg_bytes),
+            "media_path": jpeg_rel.as_posix(),
+            "filename": f"{photo_pub}.jpg",
+            "encoder": "Pillow/JPEG quality=95 subsampling=0 optimize=false progressive=false exif=empty",
+        },
+        "provider_write_performed": False,
+    }
+    (releases / f"{photo_pub}-media.json").write_text(json.dumps(media_binding, indent=2), encoding="utf-8")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi_telegram_feed",
+            "materialize-photo",
+            "--publication-id",
+            photo_pub,
+            "--source",
+            str(webp_src),
+            "--output",
+            jpeg_rel.as_posix(),
+        ],
+    )
+    assert feed.main() == 0
+    assert (tmp_path / jpeg_rel).read_bytes() == jpeg_bytes
+
+    with pytest.raises(ValueError, match="source bytes differ"):
+        bad_webp = tmp_path / "bad.webp"
+        bad_webp.write_bytes(b"corrupt")
+        feed.materialize_photo(photo_pub, source_path=bad_webp, output_path=jpeg_rel)
+
+    video_pub = "milovi-feed-20990103-001"
+    mp4_bytes = b"\x00\x00\x00\x18ftypmp42exact-video-bytes"
+    mp4_src = tmp_path / "source.mp4"
+    mp4_src.write_bytes(mp4_bytes)
+    video_rel = Path(".runtime/milovi-test/milovi-v01-muted.mp4")
+    video_binding = {
+        "schema_name": "video-channel-manager.milovi-telegram-feed-video",
+        "schema_version": 3,
+        "project_key": "milovi-cake",
+        "publication_id": video_pub,
+        "media_id": "v01-muted",
+        "candidate_path": str(candidate_path),
+        "caption_sha256": _sha256_text("caption"),
+        "artifact_repository": "FedorMilovanov/video-channel-manager",
+        "artifact_ref": "agent/milovi-video-muted15-80ee7f9fea",
+        "artifact_commit": "9331af0c6015404bfda0cd2c6392066b78dc68b3",
+        "artifact_path": "artifacts/milovi-telegram/video-muted15/milovi-v01-muted.mp4",
+        "artifact_git_blob_sha1": feed._git_blob_sha1(mp4_bytes),
+        "artifact_byte_size": len(mp4_bytes),
+        "artifact_sha256": feed._sha256_bytes(mp4_bytes),
+        "provenance_sha256": "sha256:c62a03c876dfee047f39890d8837056a95f96d2f2a34062db7e5fa5f83ef31ba",
+        "local_media_path": video_rel.as_posix(),
+        "filename": "milovi-v01-muted.mp4",
+        "provider_write_performed": False,
+    }
+    (releases / f"{video_pub}-video.json").write_text(json.dumps(video_binding, indent=2), encoding="utf-8")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "milovi_telegram_feed",
+            "materialize-video",
+            "--publication-id",
+            video_pub,
+            "--source",
+            str(mp4_src),
+            "--output",
+            video_rel.as_posix(),
+        ],
+    )
+    assert feed.main() == 0
+    assert (tmp_path / video_rel).read_bytes() == mp4_bytes
+
+    with pytest.raises(ValueError, match="video bytes differ"):
+        feed.materialize_video(video_pub, source_path=bad_webp, output_path=video_rel)

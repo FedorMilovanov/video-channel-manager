@@ -335,3 +335,107 @@ def test_adapter_classifies_preflight_wall_get_rejection_as_retry_safe(
 
     with pytest.raises(OperationRejectedError, match="wall.get"):
         adapter.execute(_operation())
+
+
+def test_verify_video_already_applied_reconcile_and_adapter_guards(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    wall = parse_video_wall_operation(_operation())
+
+    class _VerifyWriter(VkVideoWallWriter):
+        def __init__(self, item: dict[str, object] | None, *, complete: bool = True) -> None:
+            self._item = item
+            self._complete = complete
+            self.closed = False
+
+        def assert_method_circuit_closed(self, method: str) -> None:
+            return None
+
+        def read_video(self, *, owner_id: int, video_id: int) -> dict[str, object] | None:
+            assert owner_id == VK_VIDEO_WALL_OWNER_ID and video_id == VIDEO_ID
+            return self._item
+
+        def _read_wall_surface(
+            self,
+            *,
+            community_id: int,
+            surface: object,
+            max_posts: int,
+        ) -> tuple[list[dict[str, object]], int, bool]:
+            del community_id, max_posts
+            items = [_post(post_id=88)] if str(getattr(surface, "value", "")) == "postponed" else []
+            return items, 1, self._complete
+
+        def close(self) -> None:
+            self.closed = True
+
+    good_video: dict[str, object] = {
+        "id": VIDEO_ID,
+        "title": TITLE,
+        "description": DESCRIPTION,
+        "player": "https://vk.com/video_ext.php?oid=-235216998&id=456239215",
+    }
+    vwriter = _VerifyWriter(good_video)
+    assert vwriter.verify_video(wall)["id"] == VIDEO_ID
+
+    already = vwriter.schedule(wall=wall)
+    assert already["status"] == "already_applied"
+    assert already["remote_id"] == f"{VK_VIDEO_WALL_OWNER_ID}_88"
+
+    reconciled = vwriter.reconcile_exact(wall=wall)
+    assert reconciled["status"] == "reconciled_exact_post"
+    assert reconciled["remote_id"] == f"{VK_VIDEO_WALL_OWNER_ID}_88"
+
+    with pytest.raises(VkVideoWallError, match="incomplete"):
+        _VerifyWriter(good_video, complete=False).capture_complete_wall()
+
+    for bad_item, match in [
+        (None, "is not visible"),
+        ({**good_video, "title": "Другой заголовок"}, "title differs"),
+        ({**good_video, "description": "Другое описание"}, "description differs"),
+        ({**good_video, "player": "", "files": {}}, "not playable"),
+    ]:
+        with pytest.raises(VkVideoWallError, match=match):
+            _VerifyWriter(bad_item).verify_video(wall)
+
+    # Adapter constructor, execute/reconcile/close branches
+    with pytest.raises(ValueError, match="exact local VK alias"):
+        VkPostponedVideoWallAdapter(account_alias="wrong-alias")
+
+    with pytest.raises(ValueError, match="quarantined"):
+        VkPostponedVideoWallAdapter()
+
+    import video_channel_manager.platforms.vk.writer as writer_mod
+
+    monkeypatch.setattr(provider_module, "reject_quarantined_legacy_alias", lambda _alias: None)
+    monkeypatch.setattr(writer_mod, "reject_quarantined_legacy_alias", lambda _alias: None)
+    monkeypatch.setattr(
+        provider_module,
+        "get_settings",
+        lambda: SimpleNamespace(data_dir=tmp_path, vk_api_version="5.199"),
+    )
+    adapter = VkPostponedVideoWallAdapter()
+    adapter.writer = vwriter  # type: ignore[assignment]
+    res = adapter.execute(_operation())
+    assert res["status"] == "already_applied"
+    rec = adapter.reconcile(_operation())
+    assert rec["status"] == "reconciled_exact_post"
+    adapter.close()
+    assert vwriter.closed is True
+
+    # Past publish_date rejected before provider write
+    op_past = _operation()
+    past_payload = dict(op_past.payload)
+    past_payload["publish_date"] = 1_700_000_000
+    seed = f"{SOURCE_ID}:{REMOTE_ID}:1700000000:{_sha(MESSAGE)}"
+    past_payload["guid"] = "vcm-vwall-" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:28]
+    with pytest.raises(OperationRejectedError, match="not safely in the future"):
+        adapter.execute(op_past.model_copy(update={"payload": past_payload}))
+
+    # VkWriteError without code in wall.post becomes UnknownProviderOutcomeError
+    adapter.writer = _ErrorWriter(  # type: ignore[assignment]
+        VkWriteError("transport dropped", method="wall.post", code=None, attempts=1)
+    )
+    with pytest.raises(UnknownProviderOutcomeError, match="transport dropped"):
+        adapter.execute(_operation())

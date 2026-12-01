@@ -354,3 +354,100 @@ def test_archival_rollout_reuses_existing_single_writer_without_new_workflow() -
     assert "telegram_historical_production prepare" in workflow
     assert "Persist historical intent before sendRichMessage" in workflow
     assert "Archive exact historical provider outcome before durable result mutation" in workflow
+
+
+def test_archival_transport_media_verification_and_canary_edge_guards(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+    from video_channel_manager.telegram_historical_archival_release import (
+        is_archival_release_payload,
+        load_archival_release,
+        verify_transport_media_bytes,
+    )
+
+    release, queue, registry, _profile_path, aux = _loaded()
+    pub_id = EXPECTED_PUBLICATION_IDS[0]
+    records_by_url = {str(rec["raw_url"]): rec for rec in registry.media[pub_id]}
+
+    def _ok_handler(request: httpx.Request) -> httpx.Response:
+        rec = records_by_url[str(request.url)]
+        local_bytes = (ROOT / str(rec["path"])).read_bytes()
+        return httpx.Response(
+            200,
+            headers={"content-type": str(rec["mime"]), "content-length": str(len(local_bytes))},
+            content=local_bytes,
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(_ok_handler)) as client:
+        proofs = verify_transport_media_bytes(ROOT, release, registry, pub_id, client=client)
+    assert len(proofs) == 2
+    assert all(item["provider_write_performed"] is False for item in proofs)
+
+    # Failure branches in _verify_remote_record
+    for handler, match in [
+        (lambda _req: httpx.Response(404, content=b""), "HTTP status differs"),
+        (
+            lambda _req: httpx.Response(200, headers={"content-type": "text/plain"}, content=b"x"),
+            "MIME differs",
+        ),
+        (
+            lambda req: httpx.Response(
+                200,
+                headers={"content-type": str(records_by_url[str(req.url)]["mime"])},
+                content=b"short",
+            ),
+            "byte identity differs",
+        ),
+        (
+            lambda req: httpx.Response(
+                200,
+                headers={
+                    "content-type": str(records_by_url[str(req.url)]["mime"]),
+                    "content-length": "9999999",
+                },
+                content=(ROOT / str(records_by_url[str(req.url)]["path"])).read_bytes(),
+            ),
+            "Content-Length differs",
+        ),
+    ]:
+        with httpx.Client(transport=httpx.MockTransport(handler)) as bad_client:
+            with pytest.raises(ValueError, match=match):
+                verify_transport_media_bytes(ROOT, release, registry, pub_id, client=bad_client)
+
+    with pytest.raises(ValueError, match="exact recurring publication"):
+        verify_transport_media_bytes(ROOT, release, registry, "unknown-id")
+
+    # Scheduled legacy bridge detection
+    legacy_raw = json.loads(LEGACY_RELEASE_PATH.read_text(encoding="utf-8"))
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    assert is_archival_release_payload(legacy_raw) is True
+    bridged_release, _, _, _, _ = load_archival_release(LEGACY_RELEASE_PATH, ROOT)
+    assert bridged_release["schema_name"] == release["schema_name"]
+
+    # sync_external_canary edge guards
+    ledger = new_ledger(release, queue, tuple(aux["planned_dates"]))
+    unchanged, armed = sync_external_canary(ledger, release, None)
+    assert armed is False and unchanged["canary_verified_at_utc"] is None
+
+    armed_ledger = dict(ledger)
+    armed_ledger["canary_verified_at_utc"] = "2026-09-10T09:00:00+00:00"
+    with pytest.raises(ValueError, match="external canary ledger is missing"):
+        sync_external_canary(armed_ledger, release, None)
+
+    unapproved = _canary_witness(approved=False)
+    _, armed_unapproved = sync_external_canary(dict(ledger), release, unapproved)
+    assert armed_unapproved is False
+
+    predated = _canary_witness(approved=True)
+    predated["canary_editorial_approved_at_utc"] = "2026-09-01T00:00:00+00:00"
+    predated["canary_verified_at_utc"] = "2026-09-01T00:00:00+00:00"
+    with pytest.raises(ValueError, match="predates transport verification"):
+        sync_external_canary(dict(ledger), release, predated)
+
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{bad", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid archival historical release JSON"):
+        load_archival_release(bad_json, ROOT)
