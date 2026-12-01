@@ -627,6 +627,10 @@ def validate_bundle(
     elif isinstance(item.payload, GenericVideoPayload):
         _require_only_binding(paths, "video")
         video = _load_video(paths["video"])
+        if publication_id in MUTED15_PUBLICATION_IDS and not isinstance(
+            video, MiloviFeedAdditionalMutedVideoBinding
+        ):
+            raise ValueError("Milovi muted15 publication requires the exact additional-muted video binding")
         if video.publication_id != publication_id:
             raise ValueError("Milovi video binding publication_id differs from release")
         candidate = _read_json(Path(video.candidate_path))
