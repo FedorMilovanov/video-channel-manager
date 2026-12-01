@@ -19,7 +19,8 @@ def test_fifteen_muted_release_rows_are_exact_but_editorially_blocked() -> None:
     assert len({row["sha256"] for row in rows}) == 15
     assert all(row["publishable"] is False for row in rows)
     assert all(
-        row["editorial_blockers"] == [
+        row["editorial_blockers"]
+        == [
             "historical_duplicate_reconciliation_pending",
             "source_visual_rights_not_verified",
         ]
