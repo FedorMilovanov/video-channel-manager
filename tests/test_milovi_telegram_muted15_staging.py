@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from video_channel_manager.milovi_telegram_feed import (
-    MUTED15_MEDIA_IDS,
+    MUTED15_PUBLICATION_IDS,
     MUTED_VIDEO_VARIANTS_PATH,
     MiloviFeedAdditionalMutedVideoBinding,
     _load_video,
@@ -26,7 +26,7 @@ def test_fifteen_muted_edits_are_exact_but_editorially_blocked_until_clearance()
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     variants = json.loads(MUTED_VIDEO_VARIANTS_PATH.read_text(encoding="utf-8"))["variants"]
     assert plan["files_count"] == len(plan["items"]) == 15
-    assert {row["media_id"] for row in plan["items"]} == MUTED15_MEDIA_IDS
+    assert {row["publication_id"] for row in plan["items"]} == MUTED15_PUBLICATION_IDS
     assert len(variants) == 16
     assert plan["artifact_commit"] == "9331af0c6015404bfda0cd2c6392066b78dc68b3"
     assert plan["release_authorized"] is True
