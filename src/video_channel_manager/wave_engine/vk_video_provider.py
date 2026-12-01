@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Any
 
@@ -89,7 +89,7 @@ def _validate_owner_absence_evidence(
         raise OperationRejectedError("VK owner absence evidence has invalid observed_at") from exc
     if observed_at.tzinfo is None or observed_at.utcoffset() is None:
         raise OperationRejectedError("VK owner absence evidence needs timezone-aware observed_at")
-    age = (datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)).total_seconds()
+    age = (datetime.now(UTC) - observed_at.astimezone(UTC)).total_seconds()
     if age < -300 or age > OWNER_ABSENCE_MAX_AGE_SECONDS:
         raise OperationRejectedError("VK owner absence evidence is stale or from the future")
 

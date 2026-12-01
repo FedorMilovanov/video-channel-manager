@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Sequence
+from collections.abc import Sequence
 
 from video_channel_manager.svodka_queue import load_svodka_draft
 from video_channel_manager.svodka_release import build_svodka_release_candidate

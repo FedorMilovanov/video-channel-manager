@@ -9,7 +9,8 @@ import sys
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
+from collections.abc import Sequence
 
 from video_channel_manager.config import get_settings
 from video_channel_manager.platforms.youtube.comment_plan import validate_comment_plan

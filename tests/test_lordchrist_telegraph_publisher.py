@@ -3,7 +3,8 @@ from __future__ import annotations
 import json
 from datetime import date
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 import pytest
 
@@ -455,9 +456,9 @@ def test_layout_rules_merge_quotes_tag_chapter_and_space_headings() -> None:
             and "Стивен Чарнок" in json.dumps(ch[0], ensure_ascii=False)
         )
 
-    credits = [n for n in nodes if _is_credit(n)]
-    assert len(credits) == len(blockquotes) - 1  # minus the Scripture epigraph
-    assert "(беседа I)" in json.dumps(credits[0], ensure_ascii=False)
+    credit_nodes = [n for n in nodes if _is_credit(n)]
+    assert len(credit_nodes) == len(blockquotes) - 1  # minus the Scripture epigraph
+    assert "(беседа I)" in json.dumps(credit_nodes[0], ensure_ascii=False)
     # Scripture epigraph credit stays bare — no chapter tag
     assert "— Мал. 1:11" in payload.compact_content_json
     assert "Мал. 1:11 (беседа" not in payload.compact_content_json

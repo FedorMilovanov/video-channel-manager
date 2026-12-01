@@ -26,7 +26,8 @@ import os
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Sequence, cast
+from typing import Any, cast
+from collections.abc import Sequence
 from zoneinfo import ZoneInfo
 
 from video_channel_manager.telegram_channel_profile import load_channel_profile

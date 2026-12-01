@@ -5,7 +5,8 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any, Iterable, Mapping
+from typing import Any
+from collections.abc import Iterable, Mapping
 
 VK_UPLOAD_WALL_POLICY_SCHEMA = "video-manager.vk-upload-wall-policy"
 VK_UPLOAD_WALL_POLICY_VERSION = 1

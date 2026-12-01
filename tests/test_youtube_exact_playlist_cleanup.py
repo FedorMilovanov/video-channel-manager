@@ -86,7 +86,7 @@ class MockProvider:
         assert method == "GET" and url.endswith("playlistItems")
         self.requests.append((method, resource))
         ids = params["id"].split(",")
-        return Response({"items": [copy.deepcopy(self.items[id]) for id in ids if id in self.items]})
+        return Response({"items": [copy.deepcopy(self.items[item_id]) for item_id in ids if item_id in self.items]})
 
     def _mutation_request(self, method, url, *, resource, params):
         assert method == "DELETE" and url.endswith("playlistItems")

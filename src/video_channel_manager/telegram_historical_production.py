@@ -22,7 +22,8 @@ import json
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
+from collections.abc import Sequence
 
 from video_channel_manager import telegram_historical_archival_release as _archival
 from video_channel_manager import telegram_historical_media_release as _media

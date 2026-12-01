@@ -72,7 +72,7 @@ def test_new_queue_preserves_v1_snapshot_and_source_provenance() -> None:
 
 
 def test_v2_migration_preserves_11_published_and_updates_only_pending(monkeypatch) -> None:
-    old, ledger = old_state()
+    _old, ledger = old_state()
     original = ledger.model_copy(deep=True)
     writes = []
     monkeypatch.setattr(publisher, "load_ledger", lambda path, queue: ledger)
@@ -85,14 +85,14 @@ def test_v2_migration_preserves_11_published_and_updates_only_pending(monkeypatc
     assert revised.queue_digest == v2_queue.digest
     changed = 0
     new_posts = {p.publication_id: p for p in v2_queue.posts}
-    for id, before in original.entries.items():
-        after = revised.entries[id]
+    for pub_id, before in original.entries.items():
+        after = revised.entries[pub_id]
         if before.state == "published":
             assert before == after
         else:
             assert after.state == "pending"
             assert after.provider_effect == "impossible"
-            assert after.payload_sha256 == new_posts[id].payload_sha256
+            assert after.payload_sha256 == new_posts[pub_id].payload_sha256
             if before.payload_sha256 != after.payload_sha256:
                 changed += 1
     assert changed >= 10

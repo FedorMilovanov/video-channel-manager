@@ -847,7 +847,7 @@ def _rotation_degrees(stream: dict[str, Any]) -> int:
         if candidate is None:
             continue
         try:
-            rotation = int(round(float(str(candidate))))
+            rotation = round(float(str(candidate)))
         except ValueError:
             continue
         return rotation % 360

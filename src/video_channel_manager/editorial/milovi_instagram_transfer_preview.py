@@ -11,7 +11,8 @@ import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 from zoneinfo import ZoneInfo
 
 PROJECT_KEY = "milovi-cake"

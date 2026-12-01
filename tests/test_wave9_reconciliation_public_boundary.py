@@ -68,9 +68,7 @@ def test_reconciliation_module_has_no_mutation_engine_or_writer_imports() -> Non
         if imported_names & forbidden_names:
             violations.append(f"forbidden names: {sorted(imported_names & forbidden_names)}")
         if module and (
-            module.endswith(".writer")
-            or module.endswith(".upload_media")
-            or module.endswith(".thumbnail_writer")
+            module.endswith((".writer", ".upload_media", ".thumbnail_writer"))
             or module == "video_channel_manager.wave_engine.engine"
         ):
             violations.append(f"forbidden module: {module}")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from typing import TypedDict
 from zoneinfo import ZoneInfo
@@ -104,7 +104,7 @@ def _early_paris_brest_verified(checkout: Path, entries: dict[str, object], as_o
         return False
     if result["state"] != "published" or result["provider_effect"] != "verified":
         raise ValueError("Early Paris-Brest effect is unresolved or inconsistent; reconcile without replay")
-    _require_exact_verified_receipt(checkout, OWNER_EARLY_PARIS_BREST, as_of=as_of or datetime.now(timezone.utc))
+    _require_exact_verified_receipt(checkout, OWNER_EARLY_PARIS_BREST, as_of=as_of or datetime.now(UTC))
     release = load_release(ROOT / "releases" / f"{OWNER_EARLY_PARIS_BREST}-runtime.json")
     original = load_release(ROOT / "releases" / f"{ORIGINAL_PARIS_BREST}-runtime.json")
     if (
@@ -128,7 +128,7 @@ def require_first_ten_real_cake_videos(
     checkout: Path, entries: dict[str, object], as_of: datetime | None = None
 ) -> None:
     """The channel's first screen must be actual Cake work, not School promos."""
-    observed_at = as_of or datetime.now(timezone.utc)
+    observed_at = as_of or datetime.now(UTC)
     for pid in FIRST_TEN:
         item = entries.get(pid)
         if not _verified(item, pid):
@@ -269,7 +269,7 @@ def _require_suppressed_original_pending(checkout: Path) -> None:
 
 def due(checkout: Path, *, now: datetime | None = None) -> dict[str, str]:
     validate_exact_releases()
-    observed_at = now if now is not None else datetime.now(timezone.utc)
+    observed_at = now if now is not None else datetime.now(UTC)
     if observed_at.tzinfo is None or observed_at.utcoffset() is None:
         raise ValueError("School due clock must be timezone-aware")
     clock = observed_at.astimezone(ZONE)
@@ -450,7 +450,7 @@ def main() -> int:
     elif args.command == "audit-expired":
         if args.state_checkout is None:
             parser.error("audit-expired requires --state-checkout")
-        report = audit_expired(datetime.now(timezone.utc), checkout=args.state_checkout)
+        report = audit_expired(datetime.now(UTC), checkout=args.state_checkout)
         print(json.dumps(report, ensure_ascii=False))
         if report["missed_windows"]:
             print(

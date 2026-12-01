@@ -70,7 +70,7 @@ def _sha(value: Any) -> str:
 
 
 def page_nodes(key: str) -> list[dict[str, Any]]:
-    title, meaning, context = PAGES[key]
+    _title, meaning, context = PAGES[key]
     return [
         {"tag": "p", "children": [meaning]},
         {"tag": "p", "children": [context]},

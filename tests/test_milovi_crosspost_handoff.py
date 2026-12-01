@@ -128,7 +128,7 @@ def test_owner_acknowledgement_not_optional(tmp_path: Path) -> None:
 
 
 def test_index_digest_required(tmp_path: Path) -> None:
-    path, sha, _, _ = fixture(tmp_path)
+    path, _sha, _, _ = fixture(tmp_path)
     with pytest.raises(HandoffError, match="Frozen index"):
         build(path, "0" * 64)
 

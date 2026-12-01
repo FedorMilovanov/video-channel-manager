@@ -6,7 +6,8 @@ import json
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
+from collections.abc import Sequence
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator

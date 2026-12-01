@@ -296,7 +296,7 @@ def claim_local_photo_once(item: dict, day: str) -> None:
             "INSERT INTO instagram_lord_god_quote_attempts "
             "(account_id, publication_day, item_id, caption_sha256, state, claimed_utc) "
             "VALUES (?,?,?,?,?,?)",
-            (INSTAGRAM_ACCOUNT, day, item["id"], digest, "CLAIMED", dt.datetime.now(dt.timezone.utc).isoformat()),
+            (INSTAGRAM_ACCOUNT, day, item["id"], digest, "CLAIMED", dt.datetime.now(dt.UTC).isoformat()),
         )
         connection.commit()
     except Exception:
@@ -321,7 +321,7 @@ def finalize_local_photo(item: dict, day: str, media_id: str, permalink: str) ->
             (
                 media_id,
                 permalink,
-                dt.datetime.now(dt.timezone.utc).isoformat(),
+                dt.datetime.now(dt.UTC).isoformat(),
                 INSTAGRAM_ACCOUNT,
                 day,
                 item["id"],

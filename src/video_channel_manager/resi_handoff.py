@@ -143,7 +143,7 @@ def parse_timestamp(value: str) -> float:
 def format_timestamp(seconds: float) -> str:
     if seconds < 0:
         raise ValueError("timestamp cannot be negative")
-    total_millis = int(round(seconds * 1000))
+    total_millis = round(seconds * 1000)
     hours, remainder = divmod(total_millis, 3_600_000)
     minutes, remainder = divmod(remainder, 60_000)
     whole_seconds, millis = divmod(remainder, 1000)

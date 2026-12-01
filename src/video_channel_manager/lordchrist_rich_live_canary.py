@@ -8,7 +8,8 @@ import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Sequence, cast
+from typing import Any, cast
+from collections.abc import Sequence
 from zoneinfo import ZoneInfo
 
 import httpx

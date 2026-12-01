@@ -4,6 +4,8 @@ import inspect
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from video_channel_manager.platforms.vk import clips_ui_inventory
 from video_channel_manager.platforms.vk.clips_ui_inventory import (
     MILOVI_PUBLIC_CLIPS_URL,
@@ -162,28 +164,20 @@ def test_reader_rejects_cross_project_or_wrong_route_before_browser_probe(monkey
 
     monkeypatch.setattr(clips_ui_inventory, "_run_playwright_probe", fake_probe)
 
-    try:
+    with pytest.raises(ValueError, match="intentionally scoped"):
         build_vk_clips_ui_inventory(
             project_key="legendary-poet",
             community_id=235216998,
             owner_id=-235216998,
         )
-    except ValueError as exc:
-        assert "intentionally scoped" in str(exc)
-    else:
-        raise AssertionError("cross-project browser read must fail closed")
 
-    try:
+    with pytest.raises(ValueError, match="unexpected Milovi public Clips route"):
         build_vk_clips_ui_inventory(
             project_key="milovi-cake",
             community_id=MILOVI_COMMUNITY_ID,
             owner_id=MILOVI_OWNER_ID,
             url="https://vkvideo.ru/@thelegendarypoet/clips",
         )
-    except ValueError as exc:
-        assert "unexpected Milovi public Clips route" in str(exc)
-    else:
-        raise AssertionError("wrong public Clips route must fail closed")
 
     assert called is False
 

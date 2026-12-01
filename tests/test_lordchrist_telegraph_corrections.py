@@ -71,7 +71,7 @@ def setup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, state: str | None = N
 
 
 def test_correction_claim_preserves_original_identity_and_refuses_replay(monkeypatch, tmp_path):
-    args, ledger, original = setup(monkeypatch, tmp_path)
+    args, _ledger, original = setup(monkeypatch, tmp_path)
     result = m.execute(args)
     assert result["stage"] == "prepare-page"
     assert original["telegraph_url"] == ORIGINAL
@@ -82,7 +82,7 @@ def test_correction_claim_preserves_original_identity_and_refuses_replay(monkeyp
 
 
 def test_corrected_page_created_exactly_once_without_split(monkeypatch, tmp_path):
-    args, ledger, original = setup(monkeypatch, tmp_path, "page_claimed")
+    args, _ledger, original = setup(monkeypatch, tmp_path, "page_claimed")
     args.stage = "send-page"
     monkeypatch.setenv("LORDCHRIST_TELEGRAPH_ACCESS_TOKEN", "test-token")
     monkeypatch.setattr(m, "HttpxLiveTransport", object)
@@ -106,7 +106,7 @@ def test_corrected_page_created_exactly_once_without_split(monkeypatch, tmp_path
 
 
 def test_no_telegram_edit_without_its_own_durable_claim(monkeypatch, tmp_path):
-    args, ledger, original = setup(monkeypatch, tmp_path, "page_created")
+    args, _ledger, _original = setup(monkeypatch, tmp_path, "page_created")
     args.stage = "edit-telegram"
     monkeypatch.setattr(m, "HttpxLiveTransport", lambda: pytest.fail("transport constructed"))
     with pytest.raises(RuntimeError, match="Exact correction stage not claimed"):
@@ -114,7 +114,7 @@ def test_no_telegram_edit_without_its_own_durable_claim(monkeypatch, tmp_path):
 
 
 def test_successful_edit_preserves_message_id_and_replaces_link(monkeypatch, tmp_path):
-    args, ledger, original = setup(monkeypatch, tmp_path, "telegram_claimed")
+    args, _ledger, original = setup(monkeypatch, tmp_path, "telegram_claimed")
     args.stage = "edit-telegram"
     monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "test-bot-token")
     monkeypatch.setattr(

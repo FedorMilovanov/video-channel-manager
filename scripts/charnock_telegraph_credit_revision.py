@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Any
 
@@ -282,7 +282,7 @@ def apply(key: str) -> dict[str, Any]:
         "state": "claimed_may_exist",
         "github_sha": github_sha,
         "run_id": os.environ.get("GITHUB_RUN_ID"),
-        "claimed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "claimed_at_utc": datetime.now(UTC).isoformat(),
     }
     claim_blob = persist_receipt(key, claim)
     # The durable claim exists even if the process now crashes. No blind replay.
@@ -319,7 +319,7 @@ def apply(key: str) -> dict[str, Any]:
             "provider_write_attempted": True,
             "state": "verified",
             "provider_readback_sha256": sha_content(check["content"]),
-            "verified_at_utc": datetime.now(timezone.utc).isoformat(),
+            "verified_at_utc": datetime.now(UTC).isoformat(),
         }
         persist_receipt(key, verified, previous_blob=claim_blob)
         return verified

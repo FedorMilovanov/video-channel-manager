@@ -12,7 +12,8 @@ import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
+from collections.abc import Sequence
 from urllib.parse import parse_qs, urlsplit
 
 from video_channel_manager.platforms.vk import clips_ui_inventory as clips_ui
@@ -120,13 +121,8 @@ def _identity_url_matches(*, platform: str, expected_id: str, raw_url: str) -> b
             path.endswith(f"/shorts/{expected_id}") or (path.endswith("/watch") and query_video_id == expected_id)
         )
     if platform == "vk":
-        allowed = (
-            host in {"vk.com", "vk.ru", "vkvideo.ru"}
-            or host.endswith(".vk.com")
-            or host.endswith(".vk.ru")
-            or host.endswith(".vkvideo.ru")
-        )
-        return allowed and (path.endswith(f"/clip{expected_id}") or path.endswith(f"/video{expected_id}"))
+        allowed = host in {"vk.com", "vk.ru", "vkvideo.ru"} or host.endswith((".vk.com", ".vk.ru", ".vkvideo.ru"))
+        return allowed and (path.endswith((f"/clip{expected_id}", f"/video{expected_id}")))
     raise ValueError(f"unsupported platform: {platform}")
 
 

@@ -4,7 +4,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Mapping
+from collections.abc import Mapping
 
 from video_channel_manager.platforms.vk.milovi_issue323_promotion_observation import (
     PromotionObservationBatch,

@@ -136,10 +136,7 @@ def public_wall_message(title: str) -> str:
 
 def public_urls(value: str) -> tuple[str, ...]:
     return tuple(
-        token
-        for line in value.splitlines()
-        for token in line.split()
-        if token.startswith("https://") or token.startswith("http://")
+        token for line in value.splitlines() for token in line.split() if token.startswith(("https://", "http://"))
     )
 
 

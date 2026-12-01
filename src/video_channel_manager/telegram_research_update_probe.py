@@ -6,7 +6,8 @@ import json
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal, Sequence
+from typing import Any, Literal
+from collections.abc import Sequence
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field

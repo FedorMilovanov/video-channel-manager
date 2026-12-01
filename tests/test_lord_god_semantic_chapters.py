@@ -510,7 +510,7 @@ def panorama_owner_fixture(tmp_path: Path):
 
 
 def test_exact_panorama_owner_append_and_execution_gate(tmp_path: Path):
-    owner, playlist, sources, review, paths, db = panorama_owner_fixture(tmp_path)
+    owner, playlist, _sources, _review, paths, db = panorama_owner_fixture(tmp_path)
     plan, report = build_panorama_owner_chapter_plan(*paths, db, video_id=VID)
     validate_copy_plan(plan)
     assert plan["checked_video_ids"] == [VID]
@@ -647,7 +647,7 @@ def test_exact_panorama_cli_is_offline_and_refuses_output_overwrite(tmp_path: Pa
     import sys
     from scripts import autofix_youtube_copy
 
-    owner, playlist, sources, review, paths, db = panorama_owner_fixture(tmp_path)
+    _owner, _playlist, _sources, _review, paths, db = panorama_owner_fixture(tmp_path)
     plan_path = tmp_path / "plan.json"
     report_path = tmp_path / "report.md"
     args = [
@@ -730,7 +730,7 @@ def test_exact_owner_historical_format_candidate_is_never_executable(tmp_path: P
     from scripts.audit_panorama_chapter_evidence import bind_format_preview_to_owner
     from video_channel_manager.platforms.youtube.chapter_release import normalize_existing_chapter_stamps
 
-    owner, playlist, sources, _, paths, _ = panorama_owner_fixture(tmp_path)
+    owner, _playlist, sources, _, paths, _ = panorama_owner_fixture(tmp_path)
     owner_file, playlist_file, source_file, _ = paths
     raw = owner["raw"]
     inventory = [("00:00", "Opening"), ("15:00", "Source"), ("65:00", "Canon")]

@@ -122,7 +122,7 @@ def test_renderer_fails_closed_on_unapproved_geographical_change():
 
 
 def test_claim_does_not_touch_telegram_and_does_not_replay(monkeypatch):
-    args, ledger, entry, saved = _fixture(monkeypatch, "claim")
+    args, _ledger, entry, saved = _fixture(monkeypatch, "claim")
     result = repair.execute(args)
     assert result == {"stage": "claim", "message_id": 1619}
     assert entry[repair.RECEIPT_KEY]["state"] == "claimed"
@@ -132,7 +132,7 @@ def test_claim_does_not_touch_telegram_and_does_not_replay(monkeypatch):
 
 
 def test_edit_uses_only_existing_message_and_requires_button_readback(monkeypatch):
-    args, ledger, entry, saved = _fixture(monkeypatch, "edit")
+    args, _ledger, entry, saved = _fixture(monkeypatch, "edit")
     markup = repair.render(_item().channel_post)
     entry[repair.RECEIPT_KEY] = {
         "state": "claimed",
@@ -186,7 +186,7 @@ def test_edit_uses_only_existing_message_and_requires_button_readback(monkeypatc
 
 
 def test_missing_article_button_never_records_success(monkeypatch):
-    args, ledger, entry, saved = _fixture(monkeypatch, "edit")
+    args, _ledger, entry, saved = _fixture(monkeypatch, "edit")
     entry[repair.RECEIPT_KEY] = {
         "state": "claimed",
         "run_id": args.run_id,
