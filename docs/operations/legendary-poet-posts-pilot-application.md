@@ -131,7 +131,7 @@ Proposed controls:
 6. On revocation or a deletion request, delete associated locally stored data as soon as possible and within the applicable policy deadline (7 calendar days for user-requested deletion; follow the policy's revocation-specific requirements).
 7. Do not download or store post images or audiovisual content.
 8. Do not use post data to train models, target advertising, profile viewers, or create derived metrics.
-9. Preserve a clear route for privacy questions and deletion requests. The existing privacy policy's contact route should be reviewed; a direct public contact address may be required/beneficial and needs owner approval.
+9. Preserve a clear route for privacy questions and deletion requests. The current Privacy Policy provides a GitHub issue/contact route and asks requesters to obtain a private contact method. Confirm that Google accepts this route; a public email is optional and must not be added without owner approval.
 
 Policy references:
 - [Developer Policies — privacy, revocation, Authorized Data and 30-day refresh/deletion](https://developers.google.com/youtube/terms/developer-policies)
@@ -224,7 +224,7 @@ No provider request is made by this documentation package. The first live reques
 - [ ] Confirm the exact legal applicant name and whether the application is as an individual.
 - [ ] Provide the real legal/contact address required by the form. Do not use an inferred country or VPN location.
 - [ ] Confirm which Google Account is used to sign in to the Cloud Console for project 1067074369047.
-- [ ] Confirm the primary contact email and whether it may be published in the Privacy Policy as a privacy contact.
+- [ ] Confirm the Google Cloud Console contact email and whether to retain the existing GitHub private-contact route in the Privacy Policy or publish a separate contact address.
 - [ ] Confirm whether the public GitHub repository is acceptable as the API Client's primary access URL for a local CLI.
 - [ ] Confirm the current Cloud Console project ID and project number before submission.
 - [ ] Confirm whether Google has a named representative; none is recorded in the available correspondence.
