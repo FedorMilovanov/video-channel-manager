@@ -143,3 +143,11 @@ def test_archival_package_stays_provider_inert() -> None:
     assert package.provider_writes_authorized is False
     assert package.live_eligible is False
     assert all(media.transport_ready is False for media in package.archival_media)
+
+
+def test_archival_revision_cli_main_against_checked_in_package() -> None:
+    from video_channel_manager.telegram_historical_archival_revision import main
+
+    packages = sorted(Path("content/telegram/lordchrist/historical-revisions").rglob("*v2*.json"))
+    if packages:
+        assert main([str(packages[0]), "--repo-root", "."]) == 0

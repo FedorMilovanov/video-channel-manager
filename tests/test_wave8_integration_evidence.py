@@ -583,3 +583,97 @@ def test_scope_digest_and_project_tampering_fail_closed() -> None:
     payload["totals"]["verified"] = 0
     with pytest.raises(ValidationError, match="totals|self_digest"):
         type(evidence).model_validate(payload)
+
+
+def test_wave8_integration_item_and_record_validation_guards() -> None:
+    import video_channel_manager.wave_engine.integration as wi
+
+    # IntegrationItemEvidence contract branches
+    with pytest.raises(ValidationError, match="normalized and non-empty"):
+        wi.IntegrationItemEvidence(
+            source_video_id=" bad ",
+            comparison_state="conflict",
+            operations=(),
+            uploaded=False,
+            outcome=IntegrationOutcome.REQUIRES_ATTENTION,
+        )
+    with pytest.raises(ValidationError, match="conflicted source item cannot carry"):
+        wi.IntegrationItemEvidence(
+            source_video_id="s1",
+            comparison_state="conflict",
+            target_video_id="t1",
+            operations=(),
+            uploaded=False,
+            outcome=IntegrationOutcome.REQUIRES_ATTENTION,
+        )
+    with pytest.raises(ValidationError, match="conflicted source item must require attention"):
+        wi.IntegrationItemEvidence(
+            source_video_id="s1",
+            comparison_state="conflict",
+            operations=(),
+            uploaded=True,
+            outcome=IntegrationOutcome.REQUIRES_ATTENTION,
+        )
+    with pytest.raises(ValidationError, match="matched source item requires target_video_id"):
+        wi.IntegrationItemEvidence(
+            source_video_id="s1",
+            comparison_state="matched",
+            operations=(),
+            uploaded=False,
+            outcome=IntegrationOutcome.DUPLICATE,
+        )
+    with pytest.raises(ValidationError, match="matched source item cannot carry"):
+        wi.IntegrationItemEvidence(
+            source_video_id="s1",
+            comparison_state="matched",
+            target_video_id="t1",
+            media_manifest_sha256="sha256:" + "1" * 64,
+            operations=(),
+            uploaded=False,
+            outcome=IntegrationOutcome.DUPLICATE,
+        )
+    with pytest.raises(ValidationError, match="matched source item must be classified as duplicate"):
+        wi.IntegrationItemEvidence(
+            source_video_id="s1",
+            comparison_state="matched",
+            target_video_id="t1",
+            operations=(),
+            uploaded=True,
+            outcome=IntegrationOutcome.DUPLICATE,
+        )
+    with pytest.raises(ValidationError, match="missing source item requires at least one"):
+        wi.IntegrationItemEvidence(
+            source_video_id="s1",
+            comparison_state="missing",
+            operations=(),
+            uploaded=False,
+            outcome=IntegrationOutcome.FAILED,
+        )
+
+    # _validate_thumbnail_record guards
+    thumb = _thumbnail_record(status=ThumbnailStatus.VERIFIED)
+    for patch, match in [
+        ({"schema_name": "other"}, "unexpected schema"),
+        ({"schema_version": "2.0"}, "unsupported version"),
+        ({"evidence_digest": "0" * 64}, "digest does not match"),
+    ]:
+        with pytest.raises(IntegrationEvidenceError, match=match):
+            wi._validate_thumbnail_record(ThumbnailOperationRecord(**{**asdict(thumb), **patch}))
+
+    # _remote_video_id
+    assert wi._remote_video_id(None) is None
+    assert wi._remote_video_id("-235216998_12345") == "12345"
+    with pytest.raises(IntegrationEvidenceError, match="malformed"):
+        wi._remote_video_id("bad-id")
+
+    # _validate_comparison_project & _validate_catalog guards
+    comp = _comparison(missing=[_missing_video("s1")]).model_copy(update={"catalog_identity": None})
+    with pytest.raises(IntegrationEvidenceError, match="requires catalog identity evidence"):
+        wi._validate_catalog(comp, PROJECT)
+
+    bad_src = _comparison(missing=[_missing_video("s1")])
+    bad_src = bad_src.model_copy(
+        update={"source_channel": RemoteRef(platform=PlatformName.VK, channel_id="1", remote_id="1")}
+    )
+    with pytest.raises(IntegrationEvidenceError, match="must be YouTube"):
+        wi._validate_comparison_project(bad_src, PROJECT)

@@ -437,3 +437,63 @@ def test_incomplete_wall_surface_blocks_before_mutation(tmp_path: Path) -> None:
         )
 
     assert wall_post_calls == 0
+
+
+def test_wall_plan_validation_and_upload_head_guards(tmp_path: Path) -> None:
+    from copy import deepcopy
+    from video_channel_manager.domain.enums import ChannelKind, PlatformName
+    from video_channel_manager.domain.models import ChannelRecord, RemoteRef, VideoRecord
+    from video_channel_manager.exchange.audit_package import AuditPackage
+    from video_channel_manager.platforms.vk.wall import build_vk_wall_post_plan, validate_vk_wall_post_plan
+    from video_channel_manager.platforms.vk.wall_safety import VkWallSurface
+
+    ch_ref = RemoteRef(platform=PlatformName.VK, channel_id=str(COMMUNITY_ID), remote_id=str(OWNER_ID))
+    vid_ref = RemoteRef(platform=PlatformName.VK, channel_id=str(COMMUNITY_ID), remote_id=f"{OWNER_ID}_{VIDEO_ID}")
+    target = AuditPackage(
+        channel=ChannelRecord(ref=ch_ref, title="Poet", kind=ChannelKind.VIDEO_CHANNEL),
+        videos=[VideoRecord(ref=vid_ref, title="Poem", description="Desc", revision="sha256:r")],
+    )
+    plan = build_vk_wall_post_plan(
+        target,
+        project_key="legendary-poet",
+        video_remote_id=f"{OWNER_ID}_{VIDEO_ID}",
+        message="Обычный текст поста без разметки.",
+        source_links=[],
+        publish_at=PUBLISH_AT,
+        now=NOW,
+    )
+    validate_vk_wall_post_plan(plan)
+
+    for patch, match in [
+        ({"schema_name": "other"}, "Unsupported VK wall post plan schema"),
+        ({"target_community_id": 0}, "positive exact integer"),
+        ({"target_owner_id": 1}, "target owner is inconsistent"),
+        ({"project_key": "lord-god-strength"}, "project/community identity is inconsistent"),
+        ({"video_owner_id": -1}, "video identity is inconsistent"),
+        ({"attachment": "video0_0"}, "attachment does not match"),
+        ({"message_sha256": "sha256:" + "0" * 64}, "hash mismatch"),
+        ({"publication_mode": "immediate"}, "postponed publication mode"),
+        ({"immediate_publication_authorized": "no"}, "exact boolean"),
+        ({"immediate_publication_authorized": True}, "not authorized"),
+        ({"publish_date": 0}, "positive exact integer"),
+        ({"guid": "bad"}, "guid is invalid"),
+        ({"guid": "vcm-0000000000000000000000000000"}, "guid does not match"),
+        ({"plan_sha256": "sha256:" + "0" * 64}, "self-digest does not match"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            validate_vk_wall_post_plan({**deepcopy(plan), **patch})
+
+    # probe_wall_get + capture_upload_wall_guard + malformed responses
+    writer = _writer(
+        tmp_path,
+        httpx.MockTransport(
+            lambda _req: httpx.Response(200, json={"response": {"count": 1, "items": [_video_post(1, text="A")]}})
+        ),
+    )
+    items, total = writer.probe_wall_get(community_id=COMMUNITY_ID)
+    assert len(items) == 1 and total == 1
+    guard = writer.capture_upload_wall_guard(community_id=COMMUNITY_ID, head_limit=10)
+    assert guard.published_total == 1 and guard.postponed_total == 1
+
+    with pytest.raises(ValueError, match="head_limit"):
+        writer._read_upload_wall_head(community_id=0, surface=VkWallSurface.PUBLISHED, head_limit=10)

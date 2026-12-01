@@ -346,70 +346,14 @@ def validate_youtube_description(description: str) -> list[CopyFinding]:
 
 
 def autofix_youtube_description(description: str) -> tuple[str, list[CopyFix]]:
-    """Apply only deterministic copy fixes that preserve wording and editorial meaning."""
+    """Delegate to the canonical conservative autofix implementation.
 
-    updated = description
-    fixes: list[CopyFix] = []
+    ``youtube_copy_safe.autofix_youtube_description`` enforces ``youtube-copy-automation-safety.md``
+    (review-only ambiguous punctuation scope; automatic fixes only for share-preview markers,
+    inner edge spaces, link-label colons, duplicate terminal periods, and multiple blank lines).
+    """
+    from video_channel_manager.editorial.youtube_copy_safe import (
+        autofix_youtube_description as safe_autofix_youtube_description,
+    )
 
-    first_match = FIRST_PARAGRAPH_RE.match(updated)
-    if first_match is not None:
-        first = first_match.group("first")
-        separator = first_match.group("separator")
-        prefix = _share_preview_prefix(first)
-        clean_first = _strip_emphasis_markers(prefix) + first[len(prefix) :]
-        if clean_first != first:
-            fixes.append(CopyFix("share_preview_emphasis", first, clean_first))
-            updated = f"{clean_first}{separator}{updated[first_match.end() :]}"
-
-    def trim_bold(match: re.Match[str]) -> str:
-        inner = match.group(1)
-        if inner == inner.strip():
-            return match.group(0)
-        after = f"*{inner.strip()}*"
-        fixes.append(CopyFix("bold_edge_space", match.group(0), after))
-        return after
-
-    def trim_italic(match: re.Match[str]) -> str:
-        inner = match.group(1)
-        if inner == inner.strip():
-            return match.group(0)
-        after = f"_{inner.strip()}_"
-        fixes.append(CopyFix("italic_edge_space", match.group(0), after))
-        return after
-
-    masked, replacements = _mask_non_markers(updated)
-    masked = BOLD_SPAN_RE.sub(trim_bold, masked)
-    masked = ITALIC_SPAN_RE.sub(trim_italic, masked)
-    updated = _restore_masks(masked, replacements)
-
-    def fix_punctuation(match: re.Match[str]) -> str:
-        span = match.group("span")
-        punctuation = match.group("punct")
-        inner = _emphasis_inner(span)
-        before = match.group(0)
-
-        if punctuation == ":":
-            if not _is_metadata_label(inner):
-                return before
-            after = _with_punctuation_inside(span, punctuation)
-        elif punctuation == "." and inner.endswith(_TERMINAL_PUNCTUATION):
-            after = span
-        elif inner.endswith(_TERMINAL_PUNCTUATION):
-            return before
-        else:
-            after = _with_punctuation_inside(span, punctuation)
-
-        if after != before:
-            fixes.append(CopyFix("punctuation", before, after))
-        return after
-
-    updated = PUNCT_OUTSIDE_RE.sub(fix_punctuation, updated)
-
-    def normalize_blank_lines(match: re.Match[str]) -> str:
-        before = match.group(0)
-        after = "\n\n"
-        fixes.append(CopyFix("multiple_blank_lines", before, after))
-        return after
-
-    updated = MULTI_BLANK_RE.sub(normalize_blank_lines, updated)
-    return updated, fixes
+    return safe_autofix_youtube_description(description)

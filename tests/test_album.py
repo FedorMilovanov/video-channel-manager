@@ -302,6 +302,7 @@ def test_core_acquire_probe_render_verify_and_package_offline(
     manifest = core.configure_local_track(manifest, ordinal=2, path=local_audio, title="Track Two")
 
     monkeypatch.setattr(core.shutil, "which", lambda _exe: "/usr/bin/fake-tool")
+    orig_core_run = core._run
 
     cached_track = root / "cache" / "track-01-VID00000001.m4a"
 
@@ -374,3 +375,33 @@ def test_core_acquire_probe_render_verify_and_package_offline(
             final_path=rendered_final,
             duration_tolerance_seconds=0.05,
         )
+
+    # _run & acquire/probe/timing error guards (restore saved _run without reloading class identity)
+    monkeypatch.setattr(core, "_run", orig_core_run)
+    with pytest.raises(AlbumError, match="not found"):
+        core._run([str(tmp_path / "nonexistent-binary-xyz-999")], timeout_seconds=1.0)
+    monkeypatch.setattr(
+        core.subprocess,
+        "run",
+        lambda *_a, **_kw: (_ for _ in ()).throw(subprocess.TimeoutExpired(["cmd"], 1.0)),
+    )
+    with pytest.raises(AlbumError, match="timed out"):
+        core._run(["cmd"], timeout_seconds=1.0)
+    monkeypatch.setattr(
+        core.subprocess,
+        "run",
+        lambda *_a, **_kw: subprocess.CompletedProcess(["cmd"], 2, stdout="", stderr="boom"),
+    )
+    with pytest.raises(AlbumError, match="cmd failed: boom"):
+        core._run(["cmd"], timeout_seconds=1.0)
+
+    monkeypatch.setattr(core.shutil, "which", lambda _exe: None)
+    with pytest.raises(AlbumError, match="yt-dlp executable was not found"):
+        core.acquire_youtube_tracks(manifest, root=root, yt_dlp="yt-dlp")
+
+    with pytest.raises(AlbumError, match="Unknown track 99"):
+        core.probe_album_tracks(manifest, track_ordinal=99)
+    with pytest.raises(AlbumError, match="grid_seconds must be between"):
+        core.build_album_timing(probed_manifest, grid_seconds=0)
+    with pytest.raises(AlbumError, match="minimum_gap_seconds"):
+        core.build_album_timing(probed_manifest, grid_seconds=5, minimum_gap_seconds=5.0)

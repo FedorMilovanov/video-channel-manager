@@ -300,3 +300,171 @@ def test_validate_public_cyrillic_manifest_error_is_safe_on_cp1252_console(
     assert result.exit_code == 2
     assert "\\u043c\\u0430\\u043d\\u0438\\u0444\\u0435\\u0441\\u0442" in rendered
     assert "Instagram public media validation failed" in rendered
+
+
+def test_instagram_production_cli_helpers_and_commands(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from video_channel_manager.instagram.production import (
+        InstagramPublishManifest,
+        InstagramProviderError,
+    )
+
+    # _console_safe_text LookupError fallback
+    bogus_console = SimpleNamespace(file=SimpleNamespace(encoding="unknown-encoding-xyz"))
+    monkeypatch.setattr(instagram_cli, "console", bogus_console)
+    assert "\\u0427" in instagram_cli._console_safe_text("Что")
+    monkeypatch.undo()
+
+    # _enforce_local_reel_size missing file vs oversize
+    instagram_cli._enforce_local_reel_size(tmp_path / "missing.mp4")
+    big = tmp_path / "big.mp4"
+    big.write_bytes(b"x")
+    monkeypatch.setattr(instagram_cli, "_META_REEL_MAX_BYTES", 0)
+    with pytest.raises(InstagramProductionError, match="accepts at most 0 bytes"):
+        instagram_cli._enforce_local_reel_size(big)
+    monkeypatch.setattr(instagram_cli, "_META_REEL_MAX_BYTES", 1_000_000_000)
+
+    # _preflight_failure_message branches
+    err_190 = InstagramProviderError("expired", error_code="190")
+    assert "Facebook Login credential" in instagram_cli._preflight_failure_message(err_190, login_mode="facebook")
+    assert "Instagram credential" in instagram_cli._preflight_failure_message(err_190, login_mode="instagram")
+    assert instagram_cli._preflight_failure_message(InstagramProductionError("plain"), login_mode=None) == "plain"
+
+    # Open service helpers + status + plan + preflight + publish + publish-local
+    db_url = f"sqlite:///{tmp_path / 'ig.db'}"
+    settings = SimpleNamespace(
+        database_url=db_url,
+        instagram_writes_enabled=False,
+        instagram_access_token="secret-token",
+        instagram_account_id="17841400000000001",
+        instagram_expected_username="thelegendarypoet",
+        instagram_login_mode="instagram",
+        instagram_facebook_page_id=None,
+        instagram_api_version="v22.0",
+        instagram_graph_base_url="https://graph.instagram.com",
+        instagram_rupload_base_url="https://rupload.facebook.com",
+        instagram_media_allowed_hosts=("cdn.example.com",),
+        instagram_request_timeout_seconds=10.0,
+        instagram_poll_interval_seconds=1.0,
+        instagram_poll_timeout_seconds=5.0,
+    )
+    monkeypatch.setattr(instagram_cli, "get_settings", lambda: settings)
+    monkeypatch.setattr(
+        InstagramRuntimeConfig,
+        "from_settings",
+        classmethod(
+            lambda cls, _s: InstagramRuntimeConfig(
+                login_mode="instagram",
+                graph_host="graph.instagram.com",
+                api_version="v22.0",
+                account_id="17841400000000001",
+                expected_username="thelegendarypoet",
+                access_token="secret-token",
+                writes_enabled=False,
+                media_allowed_hosts=("cdn.example.com",),
+                timeout_seconds=10.0,
+                poll_interval_seconds=1.0,
+                poll_attempts=3,
+            )
+        ),
+    )
+
+    svc, db = instagram_cli._open_service()
+    db.create_schema()
+    svc.close()
+    assert instagram_cli._resumable_upload_snapshot(db, "missing") is None
+    db.close()
+
+    local_svc, local_db = instagram_cli._open_local_service()
+    local_svc.close()
+    local_db.close()
+
+    rec_svc, rec_db = instagram_cli._open_reconciliation_service("missing")
+    rec_svc.close()
+    rec_db.close()
+
+    manifest = InstagramPublishManifest(
+        publication_key="pub-1",
+        account_id="17841400000000001",
+        video_url="https://cdn.example.com/reel.mp4",
+        media_sha256="sha256:" + "1" * 64,
+        media_size_bytes=1024,
+        caption="Test caption",
+    )
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(manifest.model_dump_json(indent=2), encoding="utf-8")
+
+    # plan mismatch vs success
+    settings.instagram_account_id = "other-account"
+    assert CliRunner().invoke(instagram_production_app, ["plan", str(manifest_path)]).exit_code == 2
+    settings.instagram_account_id = "17841400000000001"
+    res_plan = CliRunner().invoke(instagram_production_app, ["plan", str(manifest_path)])
+    assert res_plan.exit_code == 0, res_plan.output
+
+    # status unknown vs known
+    assert CliRunner().invoke(instagram_production_app, ["status", "unknown-key"]).exit_code == 2
+    res_status = CliRunner().invoke(instagram_production_app, ["status", "pub-1"])
+    assert res_status.exit_code == 0, res_status.output
+
+    # preflight pass and fail
+    monkeypatch.setattr(
+        instagram_cli,
+        "_open_service",
+        lambda: (
+            SimpleNamespace(
+                config=SimpleNamespace(login_mode="facebook"),
+                preflight=lambda: {"account_id": "17841400000000001", "ok": True},
+                publish=lambda _m, *, execute: (_ for _ in ()).throw(InstagramProductionError("writes disabled")),
+                close=lambda: None,
+            ),
+            SimpleNamespace(close=lambda: None),
+        ),
+    )
+    assert CliRunner().invoke(instagram_production_app, ["preflight"]).exit_code == 0
+    assert CliRunner().invoke(instagram_production_app, ["publish", str(manifest_path)]).exit_code == 2
+
+    monkeypatch.setattr(
+        instagram_cli,
+        "_open_service",
+        lambda: (
+            SimpleNamespace(
+                config=SimpleNamespace(login_mode="facebook"),
+                preflight=lambda: (_ for _ in ()).throw(err_190),
+                close=lambda: None,
+            ),
+            SimpleNamespace(close=lambda: None),
+        ),
+    )
+    res_pf_fail = CliRunner().invoke(instagram_production_app, ["preflight"])
+    assert res_pf_fail.exit_code == 2
+    assert "Facebook Login" in res_pf_fail.output
+
+    # validate-local failure & publish-local failure
+    monkeypatch.setattr(
+        instagram_cli,
+        "verify_local_reel",
+        lambda _p: (_ for _ in ()).throw(InstagramProductionError("bad mp4")),
+    )
+    assert CliRunner().invoke(instagram_production_app, ["validate-local", str(big)]).exit_code == 2
+
+    monkeypatch.setattr(
+        instagram_cli,
+        "_open_local_service",
+        lambda: (
+            SimpleNamespace(
+                config=SimpleNamespace(account_id="17841400000000001"),
+                publish_local=lambda *_a, **_kw: (_ for _ in ()).throw(InstagramProductionError("writes disabled")),
+                close=lambda: None,
+            ),
+            SimpleNamespace(close=lambda: None),
+        ),
+    )
+    monkeypatch.setattr(instagram_cli, "build_local_publish_manifest", lambda *_a, **_kw: manifest)
+    assert (
+        CliRunner()
+        .invoke(instagram_production_app, ["publish-local", str(big), "--publication-key", "pub-local"])
+        .exit_code
+        == 2
+    )

@@ -176,3 +176,119 @@ def test_probe_fails_closed_when_more_than_one_exact_match_exists() -> None:
     assert result.message_id is None
     assert result.matching_update_ids == (800, 801)
     assert [neighbor.message_id for neighbor in result.target_channel_neighbors] == [1700, 1701]
+
+
+def test_probe_cli_main_and_release_payload_lookup(
+    tmp_path: Path,
+    monkeypatch: Any,
+) -> None:
+    import pytest
+    import video_channel_manager.telegram_research_update_probe as probe_mod
+    from video_channel_manager.telegram_multichannel_release import (
+        GenericReleaseItem,
+        GenericReleaseQueue,
+        save_release,
+    )
+    from video_channel_manager.telegram_research_update_probe import (
+        _release_message_payload,
+        main,
+    )
+    from video_channel_manager.telegram_target_binding import load_target_binding
+
+    profile = load_channel_profile(PROFILE_PATH)
+    binding = load_target_binding(ROOT / "content/telegram/channels/lordchrist-target-binding.json", profile)
+    payload = _payload()
+    item = GenericReleaseItem(
+        sequence=1,
+        publication_id=payload.publication_id,
+        scheduled_at=ATTEMPTED,
+        source_sha256="sha256:" + "c" * 64,
+        payload=payload,
+    )
+    release = GenericReleaseQueue(
+        schema_name="video-channel-manager.telegram-release-queue",
+        schema_version=1,
+        release_id="lordchrist-research-probe-cli-test",
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        timezone=profile.timezone,
+        daily_verified_limit=profile.daily_verified_limit,
+        target_binding_sha256=binding.digest,
+        chat_id=binding.chat_id,
+        bot_id=binding.bot_id,
+        bot_username=binding.bot_username,
+        release_authorized=False,
+        items=(item,),
+    )
+    release_path = tmp_path / "release.json"
+    save_release(release_path, release)
+
+    with pytest.raises(ValueError, match="identify exactly one release item"):
+        _release_message_payload(release_path, "missing-id")
+
+    monkeypatch.delenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", raising=False)
+    with pytest.raises(SystemExit, match="LORDCHRIST_TELEGRAM_BOT_TOKEN is required"):
+        main(
+            [
+                "--release",
+                str(release_path),
+                "--publication-id",
+                payload.publication_id,
+                "--expected-chat-id",
+                f"--expected-chat-id={CHAT_ID}".split("=", 1)[1],
+                "--expected-chat-username",
+                f"@{USERNAME}",
+                "--attempted-at-utc",
+                "2026-08-10T12:58:06Z",
+                "--historical-run-id",
+                "31390497205",
+                "--historical-run-attempt",
+                "1",
+                "--historical-outcome-artifact-sha256",
+                ARTIFACT_SHA,
+                "--output",
+                str(tmp_path / "out.json"),
+            ]
+        )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        res: Any = {"url": ""} if request.url.path.endswith("/getWebhookInfo") else [_channel_post(payload)]
+        return httpx.Response(200, json={"ok": True, "result": res}, request=request)
+
+    orig_client = httpx.Client
+    monkeypatch.setattr(
+        probe_mod.httpx,
+        "Client",
+        lambda **kw: orig_client(transport=httpx.MockTransport(handler), timeout=kw.get("timeout")),
+    )
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "test-token")
+
+    out_path = tmp_path / "probe-out.json"
+    rc = main(
+        [
+            "--release",
+            str(release_path),
+            "--publication-id",
+            payload.publication_id,
+            f"--expected-chat-id={CHAT_ID}",
+            "--expected-chat-username",
+            f"@{USERNAME}",
+            "--attempted-at-utc",
+            "2026-08-10T12:58:06Z",
+            "--historical-run-id",
+            "31390497205",
+            "--historical-run-attempt",
+            "1",
+            "--historical-outcome-artifact-sha256",
+            ARTIFACT_SHA,
+            "--github-sha",
+            "b" * 40,
+            "--output",
+            str(out_path),
+        ]
+    )
+    assert rc == 0
+    saved = json.loads(out_path.read_text(encoding="utf-8"))
+    assert saved["status"] == "found"
+    assert saved["message_id"] == 1700

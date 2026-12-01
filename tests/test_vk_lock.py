@@ -286,3 +286,87 @@ def test_context_manager_releases_owned_lock_normally(tmp_path: Path) -> None:
         assert payload["nonce"]
 
     assert not lock_path.exists()
+
+
+def test_vk_lock_edge_cases_and_issue323_git_guards(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ctypes
+    import subprocess
+    import video_channel_manager.platforms.vk.lock as lock_mod
+    from video_channel_manager.platforms.vk.lock import community_vk_write_lock_path
+
+    assert _windows_pid_is_running(0) is False
+    assert lock_mod._pid_is_running(0) is False
+
+    # kernel32=None branch with missing WinDLL returns True (fail-closed)
+    monkeypatch.setattr(ctypes, "WinDLL", None, raising=False)
+    assert _windows_pid_is_running(42) is True
+
+    # Posix _pid_is_running branches
+    monkeypatch.setattr(lock_mod.os, "name", "posix")
+    monkeypatch.setattr(lock_mod.os, "kill", lambda _pid, _sig: (_ for _ in ()).throw(PermissionError("denied")))
+    assert lock_mod._pid_is_running(42) is True
+    monkeypatch.setattr(lock_mod.os, "kill", lambda _pid, _sig: (_ for _ in ()).throw(OSError("bad")))
+    assert lock_mod._pid_is_running(42) is False
+
+    # _lock_age_seconds missing path & _stale non-int / bad-str pid + foreign hostname
+    assert lock_mod._lock_age_seconds(tmp_path / "missing.lock") == 0.0
+    foreign = tmp_path / "foreign.lock"
+    foreign.write_text(json.dumps({"hostname": "other-host-xyz", "pid": 1}), encoding="utf-8")
+    assert _stale(foreign) is False
+
+    bad_pid = tmp_path / "bad-pid.lock"
+    bad_pid.write_text(json.dumps({"pid": []}), encoding="utf-8")
+    assert _stale(bad_pid, invalid_grace_seconds=0.0) is True
+    bad_pid.write_text(json.dumps({"pid": "not-an-int"}), encoding="utf-8")
+    assert _stale(bad_pid, invalid_grace_seconds=0.0) is True
+
+    # community_vk_write_lock_path & local_vk_write_lock validation guards
+    with pytest.raises(ValueError, match="community_id must be positive"):
+        community_vk_write_lock_path(tmp_path, community_id=0)
+    with pytest.raises(ValueError, match="community_id must be positive"):
+        lock_mod._canonicalize_requested_lock_path(tmp_path / "a.lock", community_id=-1)
+    with pytest.raises(ValueError, match="community_id must be positive"):
+        with local_vk_write_lock(tmp_path / "a.lock", account="acc", community_id=0, operation="op"):
+            pass
+    with pytest.raises(ValueError, match="account and operation cannot be blank"):
+        with local_vk_write_lock(tmp_path / "a.lock", account="  ", community_id=7, operation="op"):
+            pass
+
+    # _git_output OSError & nonzero exit
+    monkeypatch.setattr(
+        lock_mod.subprocess,
+        "run",
+        lambda *_a, **_kw: (_ for _ in ()).throw(OSError("no git")),
+    )
+    with pytest.raises(VkWriteError, match="git unavailable"):
+        lock_mod._git_output(("status",), cwd=tmp_path)
+
+    monkeypatch.setattr(
+        lock_mod.subprocess,
+        "run",
+        lambda *_a, **_kw: subprocess.CompletedProcess(["git"], 128, stdout="", stderr="fatal: bad repo"),
+    )
+    with pytest.raises(VkWriteError, match="fatal: bad repo"):
+        lock_mod._git_output(("status",), cwd=tmp_path)
+
+    # _require_issue323_execution_identity mismatch & clean match
+    sha = "a" * 40
+    monkeypatch.setenv("VCM_ISSUE323_APPROVED_MAIN_SHA", sha)
+    outputs = iter([str(tmp_path), "feature-branch", "b" * 40, "c" * 40, " M dirty.py"])
+    monkeypatch.setattr(lock_mod, "_git_output", lambda *_a, **_kw: next(outputs))
+    with pytest.raises(VkWriteError, match="execution identity mismatch"):
+        lock_mod._require_issue323_execution_identity(
+            community_id=68859909,
+            operation="milovi-issue-323-live-resume",
+        )
+
+    clean_outputs = iter([str(tmp_path), "main", sha, sha, ""])
+    monkeypatch.setattr(lock_mod, "_git_output", lambda *_a, **_kw: next(clean_outputs))
+    identity = lock_mod._require_issue323_execution_identity(
+        community_id=68859909,
+        operation="milovi-issue-323-live-resume",
+    )
+    assert identity is not None and identity["worktree"] == "clean"

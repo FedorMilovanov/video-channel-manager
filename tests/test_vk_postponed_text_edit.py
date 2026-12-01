@@ -437,3 +437,87 @@ def test_non_target_attachment_order_change_is_detected(tmp_path: Path) -> None:
     result = _execute(writer, plan, output_dir=tmp_path / "run")
 
     assert result["status"] == "non_target_postcondition_failed"
+
+
+def test_postponed_text_edit_plan_validators_loaders_and_classify_conflicts(tmp_path: Path) -> None:
+    import video_channel_manager.platforms.vk.postponed_text_edit as pte
+
+    writer = FakeWriter(postponed=[_post(12513, quote="A")])
+    plan = _build_plan(writer, [12513])
+    req_path = tmp_path / "req.json"
+    plan_path = tmp_path / "plan.json"
+    pte.write_vk_postponed_text_document(req_path, _request([12513], expected_count=1))
+    pte.write_vk_postponed_text_document(plan_path, plan)
+    assert pte.load_vk_postponed_text_edit_request(req_path)["expected_postponed_count"] == 1
+    assert pte.load_vk_postponed_text_edit_plan(plan_path)["operation_count"] == 1
+
+    # Request validation branches
+    base_req = _request([12513], expected_count=1)
+    for patch, match in [
+        ({"schema_name": "other"}, "unsupported"),
+        ({"schema_version": 99}, "unsupported"),
+        ({"expected_postponed_count": True}, "positive exact integer"),
+        ({"target_post_ids": "bad"}, "non-empty list"),
+        ({"target_post_ids": [0]}, "positive exact integers"),
+        ({"target_post_ids": [2, 1]}, "sorted and unique"),
+        ({"rules": []}, "non-empty list"),
+        ({"allow_attachments": "no"}, "exact boolean"),
+        ({"allow_attachments": True}, "attachment-free"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            validate_vk_postponed_text_edit_request({**base_req, **patch})
+
+    # Plan validation branches
+    for patch, match in [
+        ({"schema_name": "other"}, "unsupported VK postponed-text edit plan schema"),
+        ({"schema_version": 99}, "unsupported VK postponed-text edit plan version"),
+        ({"expected_postponed_count": 0}, "expected_postponed_count must be a positive exact integer"),
+        ({"target_post_ids": "bad"}, "must be lists"),
+        ({"target_post_ids": [-1]}, "positive exact integers"),
+        ({"target_post_ids": [2, 1]}, "sorted and unique"),
+        ({"operation_count": 99}, "operation_count must exactly match"),
+        ({"rules": []}, "rules must be a non-empty list"),
+        ({"allow_attachments": "no"}, "exact boolean"),
+        ({"allow_attachments": True}, "attachment-free"),
+        ({"source_snapshot": "bad"}, "source_snapshot must be an object"),
+        ({"generated_at": "2026-08-06T15:00:00"}, "timezone-aware"),
+        ({"request_sha256": "sha256:" + "0" * 64}, "request_sha256 does not match"),
+        ({"plan_sha256": "sha256:" + "0" * 64}, "plan self-digest does not match"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            validate_vk_postponed_text_edit_plan({**deepcopy(plan), **patch})
+
+    # Operation-level validation branches
+    for op_patch, match in [
+        ({"owner_id": 1}, "invalid identity"),
+        ({"before_text": ""}, "distinct non-empty texts"),
+        ({"before_text_sha256": "sha256:" + "0" * 64}, "before_text hash mismatch"),
+        ({"after_text_sha256": "sha256:" + "0" * 64}, "after_text hash mismatch"),
+        ({"attachments": [{"type": "photo"}]}, "attachments must be an empty list"),
+        ({"operation_id": "bad"}, "operation_id is invalid"),
+    ]:
+        mut = deepcopy(plan)
+        mut["operations"][0].update(op_patch)
+        with pytest.raises(ValueError, match=match):
+            validate_vk_postponed_text_edit_plan(mut)
+
+    # _classify conflict branches
+    op = plan["operations"][0]
+    assert pte._classify(op, None) == (VkPostponedTextState.CONFLICT, "post_absent_from_postponed_surface")
+    assert pte._classify(op, {"owner_id": 1, "id": 12513}) == (VkPostponedTextState.CONFLICT, "post_identity_changed")
+    assert pte._classify(op, {"owner_id": OWNER_ID, "id": 12513, "date": 1}) == (
+        VkPostponedTextState.CONFLICT,
+        "publish_date_changed",
+    )
+    assert pte._classify(
+        op,
+        {"owner_id": OWNER_ID, "id": 12513, "date": op["publish_date"], "attachments": "bad"},
+    ) == (VkPostponedTextState.CONFLICT, "attachments_invalid")
+    assert pte._classify(
+        op,
+        {"owner_id": OWNER_ID, "id": 12513, "date": op["publish_date"], "attachments": [{"type": "photo"}]},
+    ) == (VkPostponedTextState.CONFLICT, "attachments_present_on_attachment_free_target")
+    assert pte._classify(
+        op,
+        {"owner_id": OWNER_ID, "id": 12513, "date": op["publish_date"], "attachments": [], "text": "other"},
+    ) == (VkPostponedTextState.CONFLICT, "text_matches_neither_before_nor_after")
