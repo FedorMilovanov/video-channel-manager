@@ -131,7 +131,10 @@ jobs:
 
       - name: Provider-free validation complete
         if: inputs.operation == 'validate'
-        run: echo "Exact Milovi bundle was structurally validated. Editorial blockers, if any, are reported; this operation had no provider access and created no execution authority."
+        shell: bash
+        run: |
+          echo "Exact Milovi bundle was structurally validated. Editorial blockers, if any, are reported."
+          echo "This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main feed quality before state/provider path
         if: inputs.operation != 'validate'
