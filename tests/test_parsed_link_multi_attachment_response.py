@@ -88,7 +88,7 @@ def test_no_matching_link_reports_returned_attachment_shape() -> None:
         ]
     }
 
-    with pytest.raises(RuntimeError, match="attachment_types=.*photo.*video"):
+    with pytest.raises(RuntimeError, match=r"attachment_types=.*photo.*video"):
         preview.parse_link_response(
             response,
             article_url=operation["url"],

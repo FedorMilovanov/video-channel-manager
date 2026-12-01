@@ -632,7 +632,7 @@ def test_explicit_provider_reservation_rejection_is_terminal_known_failure(tmp_p
     writer = FakeWriter()
     writer.begin_error = ExplicitProviderReservationError("VK API 9 in video.save: Flood control")
 
-    with pytest.raises(UploadRejected, match="video.save was rejected"):
+    with pytest.raises(UploadRejected, match=r"video\.save was rejected"):
         run(record, writer, media)
 
     assert record["stage"] == UploadStage.REJECTED.value
@@ -648,7 +648,7 @@ def _rejected_record(tmp_path: Path, record: dict[str, Any]) -> dict[str, Any]:
     writer = FakeWriter()
     writer.begin_error = ExplicitProviderReservationError("VK API 9 in video.save: Flood control")
 
-    with pytest.raises(UploadRejected, match="video.save was rejected"):
+    with pytest.raises(UploadRejected, match=r"video\.save was rejected"):
         run(record, writer, media)
 
     assert record["stage"] == UploadStage.REJECTED.value

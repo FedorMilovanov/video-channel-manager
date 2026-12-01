@@ -150,12 +150,12 @@ def test_apply_intent_rejects_cross_project_wrong_policy_and_wrong_source_snapsh
 
     lord_source = _source(project_key="lord-god-strength")
     lord_plan = _plan(lord_source)
-    with pytest.raises(ValueError, match="(source digest differs|binding mismatch)"):
+    with pytest.raises(ValueError, match=r"(source digest differs|binding mismatch)"):
         intent.assert_matches(lord_plan, lord_source)
 
     other_policy_source = _source(policy_version="wave-policy-v2")
     other_policy_plan = _plan(other_policy_source)
-    with pytest.raises(ValueError, match="(source digest differs|binding mismatch)"):
+    with pytest.raises(ValueError, match=r"(source digest differs|binding mismatch)"):
         intent.assert_matches(other_policy_plan, other_policy_source)
 
 

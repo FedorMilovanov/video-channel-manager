@@ -592,3 +592,104 @@ def test_reconciliation_request_rejects_non_digest_operation_ids() -> None:
     payload["self_digest"] = object_sha256(payload_without_digest)
     with pytest.raises(ValidationError, match="SHA-256"):
         WaveReconciliationRequest.model_validate_json(json.dumps(payload))
+
+
+def test_wave_models_source_plan_apply_intent_and_operation_result_guards() -> None:
+    src = _source()
+    plan = _plan(MutationClass.SAFE_READ)
+
+    with pytest.raises(ValidationError, match="non-empty normalized string"):
+        ProjectBinding(project_key="  legendary-poet ", community_id=235216998, owner_id=-235216998)
+    for bad_path in ("/abs/path.json", "../up.json", "a\\b.json", "."):
+        with pytest.raises(ValidationError, match="exact normalized relative file path"):
+            EvidenceArtifact(path=bad_path, sha256="a" * 64)
+
+    src_py = src.model_dump()
+    with pytest.raises(ValidationError, match="policy_version must be a non-empty"):
+        WaveSourceEvidence(**{**src_py, "policy_version": " v1 "})
+    with pytest.raises(ValidationError, match="unique and sorted"):
+        WaveSourceEvidence(**{**src_py, "artifacts": (src.artifacts[0], src.artifacts[0])})
+    with pytest.raises(ValidationError, match="self_digest mismatch"):
+        WaveSourceEvidence(**{**src_py, "self_digest": "f" * 64})
+
+    with pytest.raises(ValidationError, match="order_key must be a non-empty"):
+        WaveOperationSpec(order_key=" 001 ", operation_kind="op", mutation_class=MutationClass.SAFE_READ, payload={})
+
+    intent = WaveApplyIntent.build(
+        source=src,
+        source_path="source.json",
+        source_file_sha256="1" * 64,
+        plan=plan,
+        plan_path="plan.json",
+        plan_file_sha256="2" * 64,
+        enable_provider_writes=False,
+    )
+    intent_json = intent.model_dump(mode="json")
+    with pytest.raises(ValidationError, match="exact normalized relative file paths"):
+        WaveApplyIntent(**{**intent_json, "source_path": "/abs.json"})
+    with pytest.raises(ValidationError, match="paths must differ"):
+        WaveApplyIntent(**{**intent_json, "plan_path": "source.json"})
+    with pytest.raises(ValidationError, match="apply intent self_digest mismatch"):
+        WaveApplyIntent(**{**intent_json, "self_digest": "f" * 64})
+
+    for field_patch, msg in (
+        ({"plan_self_digest": "f" * 64}, "apply intent plan digest differs"),
+        (
+            {"confirm_project": ProjectBinding.model_construct(project_key="other", community_id=1, owner_id=-1)},
+            "project confirmation differs",
+        ),
+        ({"confirm_source_snapshot_id": "f" * 64}, "source snapshot differs"),
+        ({"confirm_operation_count": 99}, "operation count differs"),
+        ({"confirm_operation_set_digest": "f" * 64}, "operation set differs"),
+    ):
+        with pytest.raises(ValueError, match=msg):
+            intent.model_copy(update=field_patch).assert_matches(plan, src)
+
+    for res_kwargs, msg in (
+        (
+            {
+                "operation_id": "a" * 64,
+                "status": OperationStatus.UNKNOWN_REQUIRES_RECONCILIATION,
+                "attempt_count": 1,
+                "retry_safe": True,
+                "unknown_requires_reconciliation": True,
+                "evidence": {},
+            },
+            "one-attempt, non-retry-safe, and flagged",
+        ),
+        (
+            {
+                "operation_id": "a" * 64,
+                "status": OperationStatus.SUCCEEDED,
+                "attempt_count": 1,
+                "retry_safe": False,
+                "unknown_requires_reconciliation": True,
+                "evidence": {},
+            },
+            "only unknown operation results may require reconciliation",
+        ),
+        (
+            {
+                "operation_id": "a" * 64,
+                "status": OperationStatus.NOT_ATTEMPTED,
+                "attempt_count": 1,
+                "retry_safe": False,
+                "unknown_requires_reconciliation": False,
+                "evidence": {},
+            },
+            "zero attempts and cannot be retry-safe",
+        ),
+        (
+            {
+                "operation_id": "a" * 64,
+                "status": OperationStatus.SUCCEEDED,
+                "attempt_count": 0,
+                "retry_safe": False,
+                "unknown_requires_reconciliation": False,
+                "evidence": {},
+            },
+            "attempted operation result must have exactly one attempt",
+        ),
+    ):
+        with pytest.raises(ValidationError, match=msg):
+            WaveOperationResult(**res_kwargs)  # type: ignore[arg-type]

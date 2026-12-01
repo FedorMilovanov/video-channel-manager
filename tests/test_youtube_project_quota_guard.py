@@ -284,7 +284,7 @@ def test_allowance_is_additional_to_existing_local_estimates_and_expires(tmp_pat
     with pytest.raises(YouTubeQuotaBlocked, match="allowance exhausted"):
         guard(lambda: pytest.fail("allowance exhausted"), "GET", "videos")
     now += timedelta(minutes=1)
-    with pytest.raises(YouTubeQuotaBlocked, match="allowance.*missing"):
+    with pytest.raises(YouTubeQuotaBlocked, match=r"allowance.*missing"):
         guard(lambda: pytest.fail("stale day"), "GET", "videos")
     guard.configure_day(day="2026-11-24", allowances={"shared": 1, "search": 0, "uploads": 0}, evidence="new day")
     guard(lambda: httpx.Response(200), "GET", "videos")

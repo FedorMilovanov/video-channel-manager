@@ -151,9 +151,9 @@ def test_acquire_historical_media_v2_and_cli_offline(
     import video_channel_manager.telegram_historical_media_v2 as m2
 
     epub_bytes = _epub()
-    epub_sha1 = hashlib.sha1(epub_bytes).hexdigest()  # noqa: S324
+    epub_sha1 = hashlib.sha1(epub_bytes).hexdigest()
     json_bytes = b'{"id": "d2cy4t36", "title": "Taylor"}'
-    json_sha1 = hashlib.sha1(json_bytes).hexdigest()  # noqa: S324
+    json_sha1 = hashlib.sha1(json_bytes).hexdigest()
 
     assets = []
     for index in range(1, 9):

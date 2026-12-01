@@ -304,7 +304,7 @@ def test_sqlite_ingest_rejects_unmapped_stage_and_duplicate_source_rows(tmp_path
     )
     request = _sqlite_request(tmp_path, ledger_path, ("duplicate-source",))
 
-    with pytest.raises(PackageAError, match="duplicate source row|not mapped"):
+    with pytest.raises(PackageAError, match=r"duplicate source row|not mapped"):
         load_local_records(request, input_root=tmp_path)
 
 

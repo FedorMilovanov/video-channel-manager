@@ -132,7 +132,7 @@ class HistoricalRevisionPreflightV1(BaseModel):
 
 
 def _git_blob(data: bytes) -> str:
-    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()  # noqa: S324
+    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
 
 
 def _read_json(path: Path) -> object:

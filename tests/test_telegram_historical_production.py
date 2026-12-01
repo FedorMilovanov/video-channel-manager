@@ -676,3 +676,189 @@ def test_historical_production_cli_and_guard_prepare_send_apply_lifecycle(
         == 0
     )
     assert json.loads(capsys.readouterr().out)["successor_cycle_id"] == "history-cycle-2026-10-01"
+
+
+def test_historical_production_editorial_gate_and_release_validation_guards(tmp_path: Path) -> None:
+    import video_channel_manager.telegram_historical_production as prod
+    import video_channel_manager.telegram_historical_production_core as core
+
+    # _editorial_approval_required, _expected_recurring_dates, _release_payload
+    with pytest.raises(ValueError, match="must be boolean"):
+        prod._editorial_approval_required({"editorial_approval_required": "yes"})
+    with pytest.raises(ValueError, match="must start on Monday"):
+        prod._expected_recurring_dates("2026-09-08", 3)  # Tuesday
+    with pytest.raises(ValueError, match="invalid historical production release"):
+        prod._release_payload(tmp_path / "missing.json", tmp_path)
+    arr_path = tmp_path / "arr.json"
+    arr_path.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="must be a JSON object"):
+        prod._release_payload(arr_path, tmp_path)
+
+    # _validate_editorial_gate fail-closed branches
+    rel_req = {"editorial_approval_required": True, "canary_publication_id": "pub-canary"}
+    with pytest.raises(ValueError, match="missing explicit editorial canary gate fields"):
+        prod._validate_editorial_gate({}, rel_req)
+
+    base_gate = {
+        prod.TRANSPORT_VERIFIED_FIELD: "2026-09-07T09:00:00",
+        prod.EDITORIAL_APPROVED_FIELD: None,
+        prod.EDITORIAL_APPROVED_BY_FIELD: None,
+        "canary_verified_at_utc": None,
+        "entries": {"pub-canary": {"state": "published", "provider_effect": "verified", "message_id": 1515}},
+    }
+    with pytest.raises(ValueError, match="timezone-aware"):
+        prod._validate_editorial_gate(base_gate, rel_req)
+
+    base_gate[prod.TRANSPORT_VERIFIED_FIELD] = "2026-09-07T09:00:00+00:00"
+    with pytest.raises(ValueError, match="cannot be armed before explicit editorial approval"):
+        prod._validate_editorial_gate({**base_gate, prod.EDITORIAL_APPROVED_BY_FIELD: "op"}, rel_req)
+
+    with pytest.raises(ValueError, match="requires prior transport verification"):
+        prod._validate_editorial_gate(
+            {
+                **base_gate,
+                prod.TRANSPORT_VERIFIED_FIELD: None,
+                prod.EDITORIAL_APPROVED_FIELD: "2026-09-07T10:00:00+00:00",
+                prod.EDITORIAL_APPROVED_BY_FIELD: "op",
+                "canary_verified_at_utc": "2026-09-07T10:00:00+00:00",
+            },
+            rel_req,
+        )
+
+    with pytest.raises(ValueError, match="requires approved_by"):
+        prod._validate_editorial_gate(
+            {
+                **base_gate,
+                prod.EDITORIAL_APPROVED_FIELD: "2026-09-07T10:00:00+00:00",
+                prod.EDITORIAL_APPROVED_BY_FIELD: "  ",
+                "canary_verified_at_utc": "2026-09-07T10:00:00+00:00",
+            },
+            rel_req,
+        )
+
+    with pytest.raises(ValueError, match="must equal exact editorial approval timestamp"):
+        prod._validate_editorial_gate(
+            {
+                **base_gate,
+                prod.EDITORIAL_APPROVED_FIELD: "2026-09-07T10:00:00+00:00",
+                prod.EDITORIAL_APPROVED_BY_FIELD: "op",
+                "canary_verified_at_utc": "2026-09-07T11:00:00+00:00",
+            },
+            rel_req,
+        )
+
+    with pytest.raises(ValueError, match="requires an exact verified canary publication"):
+        prod._validate_editorial_gate(
+            {
+                **base_gate,
+                prod.EDITORIAL_APPROVED_FIELD: "2026-09-07T10:00:00+00:00",
+                prod.EDITORIAL_APPROVED_BY_FIELD: "op",
+                "canary_verified_at_utc": "2026-09-07T10:00:00+00:00",
+                "entries": {"pub-canary": {"state": "pending", "provider_effect": "impossible", "message_id": None}},
+            },
+            rel_req,
+        )
+
+    # _safe_archival_ledger_migration guards
+    archival_rel = {
+        "schema_name": prod._archival.ARCHIVAL_RELEASE_SCHEMA,
+        "release_id": "archival-v3",
+    }
+    assert prod._safe_archival_ledger_migration(tmp_path / "none.json", archival_rel, None, (), create=False) is None
+    bad_pred = tmp_path / "bad-pred.json"
+    bad_pred.write_text('{"release_id": "unknown-release"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="neither the exact release nor the safe v2 predecessor"):
+        prod._safe_archival_ledger_migration(bad_pred, archival_rel, None, (), create=False)
+
+    # Core helper, second-pass, and successor-binding validation guards
+    arr_core = tmp_path / "core-arr.json"
+    arr_core.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON root must be an object"):
+        core._read(arr_core)
+
+    with pytest.raises(ValueError, match="does not exist"):
+        core._verify_blob(tmp_path, {"path": "missing.json", "git_blob_sha": "a" * 40}, label="doc")
+    real_doc = tmp_path / "doc.json"
+    real_doc.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="Git blob differs"):
+        core._verify_blob(tmp_path, {"path": "doc.json", "git_blob_sha": "0" * 40}, label="doc")
+
+    with pytest.raises(ValueError, match="remain inside the repository"):
+        core._repo_relative(tmp_path / "sub", tmp_path / "outside.json")
+
+    with pytest.raises(ValueError, match="Monday/Wednesday/Saturday"):
+        core._planned_dates({"cycle_start_date_moscow": "2026-09-07"}, (1,))
+
+    pubs = tuple(f"pub-{i}" for i in range(1, 10))
+    base_sp = {
+        "schema_name": core.SECOND_PASS_SCHEMA,
+        "schema_version": 1,
+        "owning_issue": core.OWNING_ISSUE,
+        "project_key": core.PROJECT,
+        "channel_username": core.CHANNEL,
+        "second_pass_reviewed_urls": 50,
+        "second_pass_unique_urls": 50,
+        "provider_write_performed": False,
+        "entries": [
+            {
+                "sequence": i,
+                "url": f"https://example.org/src-{i}",
+                "grade_assessment": "A",
+                "review_status": "reviewed",
+                "impact": "confirm",
+                "publication_ids": list(pubs),
+            }
+            for i in range(1, 51)
+        ],
+        "impact_counts": {"confirm": 50, "deepen": 0, "qualify": 0},
+        "post_coverage": dict.fromkeys(pubs, 50),
+        "conclusions": dict.fromkeys(pubs, "verified"),
+    }
+    core._validate_second_pass(base_sp, pubs)
+    for sp_patch, msg in (
+        ({"schema_version": 99}, "invalid historical second-pass verification header"),
+        ({"entries": []}, "exactly 50 reviewed URL records"),
+        ({"impact_counts": {"confirm": 0, "deepen": 0, "qualify": 0}}, "impact summary differs"),
+        ({"post_coverage": {}}, "coverage differs"),
+        ({"conclusions": {}}, "conclusions differ"),
+        ({"post_coverage": dict.fromkeys(pubs, 2)}, "at least three second-pass anchors"),
+    ):
+        with pytest.raises(ValueError, match=msg):
+            core._validate_second_pass({**base_sp, **sp_patch}, pubs)
+
+    for entry_override, msg in (
+        ({"sequence": 99}, "not contiguous"),
+        ({"url": "http://insecure.example"}, "not exact HTTPS"),
+        ({"impact": "bogus"}, "impact is invalid"),
+        ({"publication_ids": ["other-pub"]}, "not bound to this exact cycle"),
+    ):
+        bad_entries = [dict(e) for e in base_sp["entries"]]  # type: ignore[union-attr]
+        bad_entries[0].update(entry_override)
+        with pytest.raises(ValueError, match=msg):
+            core._validate_second_pass({**base_sp, "entries": bad_entries}, pubs)
+
+    rel_stub = {"release_id": "r1", "cycle_id": "c1"}
+    with pytest.raises(ValueError, match="must be an object or null"):
+        core._validate_successor_binding("bad", rel_stub)
+    with pytest.raises(ValueError, match="unexpected fields"):
+        core._validate_successor_binding({"extra": 1}, rel_stub)
+    valid_succ_keys = {
+        "schema_name": core.SUCCESSOR_BINDING_SCHEMA,
+        "schema_version": 1,
+        "current_release_id": "r1",
+        "current_release_sha256": core.release_digest(rel_stub),
+        "current_cycle_id": "c1",
+        "successor_cycle_id": "c2",
+        "successor_manifest_path": "manifest.json",
+        "successor_manifest_git_blob_sha": "a" * 40,
+        "successor_queue_sha256": "sha256:" + "b" * 64,
+        "successor_source_registry_sha256": "sha256:" + "c" * 64,
+        "successor_theology_profile_sha256": "sha256:" + "d" * 64,
+        "verified_at_utc": "2026-09-07T10:00:00",
+        "verified_by": "op",
+        "provider_write_performed": False,
+    }
+    with pytest.raises(ValueError, match="timestamp must be timezone-aware"):
+        core._validate_successor_binding(valid_succ_keys, rel_stub)
+    with pytest.raises(ValueError, match="binding is invalid"):
+        core._validate_successor_binding({**valid_succ_keys, "successor_cycle_id": "c1"}, rel_stub)

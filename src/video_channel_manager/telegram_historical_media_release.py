@@ -51,7 +51,7 @@ def _sha256_bytes(value: bytes) -> str:
 
 
 def _git_blob(value: bytes) -> str:
-    return hashlib.sha1(f"blob {len(value)}\0".encode() + value).hexdigest()  # noqa: S324
+    return hashlib.sha1(f"blob {len(value)}\0".encode() + value).hexdigest()
 
 
 def _read_json(path: Path) -> dict[str, Any]:

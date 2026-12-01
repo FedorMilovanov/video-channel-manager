@@ -785,3 +785,283 @@ def test_wave_cli_video_prepare_preview_labels_and_helpers(
     schemas = wave_cli.schema_documents()
     assert schemas
     assert wave_cli.load_json_object(tmp_path / "source.json") == {"source": True}
+
+
+def test_wave_cli_validated_apply_documents_and_apply_reconcile_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from video_channel_manager.wave_engine.models import WaveReconciliationRequest
+
+    source, plan, intent = _wall_retry_documents(tmp_path)
+    source_path = tmp_path / "source-evidence.json"
+    plan_path = tmp_path / "plan.json"
+    intent_path = tmp_path / "intent.json"
+    write_json_atomic(intent_path, intent.model_dump(mode="json"))
+
+    # Happy path of _validated_apply_documents
+    s_ok, p_ok, i_ok = wave_cli._validated_apply_documents(
+        source_path=source_path,
+        plan_path=plan_path,
+        intent_path=intent_path,
+        repository_root=tmp_path,
+        enable_provider_writes=True,
+    )
+    assert p_ok.self_digest == plan.self_digest
+    assert s_ok.self_digest == source.self_digest
+    assert i_ok.self_digest == intent.self_digest
+
+    # Provider-write confirmation mismatch
+    with pytest.raises(typer.BadParameter, match="provider-write confirmation"):
+        wave_cli._validated_apply_documents(
+            source_path=source_path,
+            plan_path=plan_path,
+            intent_path=intent_path,
+            repository_root=tmp_path,
+            enable_provider_writes=False,
+        )
+
+    # Source path mismatch
+    alt_source_path = tmp_path / "alt-source.json"
+    write_json_atomic(alt_source_path, source.model_dump(mode="json"))
+    with pytest.raises(typer.BadParameter, match="source path differs"):
+        wave_cli._validated_apply_documents(
+            source_path=alt_source_path,
+            plan_path=plan_path,
+            intent_path=intent_path,
+            repository_root=tmp_path,
+            enable_provider_writes=True,
+        )
+
+    # Plan path mismatch
+    alt_plan_path = tmp_path / "alt-plan.json"
+    write_json_atomic(alt_plan_path, plan.model_dump(mode="json"))
+    with pytest.raises(typer.BadParameter, match="plan path differs"):
+        wave_cli._validated_apply_documents(
+            source_path=source_path,
+            plan_path=alt_plan_path,
+            intent_path=intent_path,
+            repository_root=tmp_path,
+            enable_provider_writes=True,
+        )
+
+    # Source file SHA-256 differs (whitespace change preserving JSON model)
+    source_path.write_text(source_path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    with pytest.raises(typer.BadParameter, match="source evidence file SHA-256"):
+        wave_cli._validated_apply_documents(
+            source_path=source_path,
+            plan_path=plan_path,
+            intent_path=intent_path,
+            repository_root=tmp_path,
+            enable_provider_writes=True,
+        )
+    write_json_atomic(source_path, source.model_dump(mode="json"))
+
+    # Plan file SHA-256 differs
+    plan_path.write_text(plan_path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    with pytest.raises(typer.BadParameter, match="plan file SHA-256"):
+        wave_cli._validated_apply_documents(
+            source_path=source_path,
+            plan_path=plan_path,
+            intent_path=intent_path,
+            repository_root=tmp_path,
+            enable_provider_writes=True,
+        )
+    write_json_atomic(plan_path, plan.model_dump(mode="json"))
+
+    # Missing --journal-directory in apply
+    res_no_j = runner.invoke(
+        app,
+        [
+            "wave",
+            "apply",
+            "--source",
+            str(source_path),
+            "--plan",
+            str(plan_path),
+            "--intent",
+            str(intent_path),
+            "--repository-root",
+            str(tmp_path),
+            "--enable-provider-writes",
+        ],
+    )
+    assert res_no_j.exit_code == 2
+
+    # Retry journal outside repo root rejected (exit 3)
+    res_outside = runner.invoke(
+        app,
+        [
+            "wave",
+            "apply",
+            "--source",
+            str(source_path),
+            "--plan",
+            str(plan_path),
+            "--intent",
+            str(intent_path),
+            "--journal-directory",
+            str(tmp_path.parent / "outside-journal"),
+            "--repository-root",
+            str(tmp_path),
+            "--enable-provider-writes",
+        ],
+    )
+    assert res_outside.exit_code == 3
+
+    # Apply with mocked adapter & WaveEngine returning UNKNOWN_RECONCILIATION (exit 4) and FAILED (exit 3)
+    closed_calls: list[bool] = []
+
+    class _StubAdapter:
+        def __init__(self, **_kw: object) -> None:
+            pass
+
+        def close(self) -> None:
+            closed_calls.append(True)
+
+    monkeypatch.setattr(wave_cli, "VkPostponedVideoWallAdapter", _StubAdapter)
+
+    for status, expected_exit in (
+        (WaveStatus.UNKNOWN_REQUIRES_RECONCILIATION, 4),
+        (WaveStatus.FAILED, 3),
+    ):
+        monkeypatch.setattr(
+            wave_cli,
+            "WaveEngine",
+            lambda st=status: SimpleNamespace(apply=lambda **_kw: SimpleNamespace(status=st, operations=(1,))),
+        )
+        res_apply = runner.invoke(
+            app,
+            [
+                "wave",
+                "apply",
+                "--source",
+                str(source_path),
+                "--plan",
+                str(plan_path),
+                "--intent",
+                str(intent_path),
+                "--journal-directory",
+                str(tmp_path / f"j-{expected_exit}"),
+                "--repository-root",
+                str(tmp_path),
+                "--enable-provider-writes",
+            ],
+        )
+        assert res_apply.exit_code == expected_exit, res_apply.output
+    assert len(closed_calls) == 2
+
+    # Unregistered operation kind in apply -> exit 3
+    unreg_plan = WavePlan.build(
+        source=source,
+        specs=(
+            WaveOperationSpec(
+                order_key="000001",
+                operation_kind="custom.unregistered",
+                mutation_class=MutationClass.SAFE_READ,
+                payload={"x": 1},
+            ),
+        ),
+    )
+    unreg_plan_path = tmp_path / "unreg-plan.json"
+    write_json_atomic(unreg_plan_path, unreg_plan.model_dump(mode="json"))
+    unreg_intent = WaveApplyIntent.build(
+        source=source,
+        source_path="source-evidence.json",
+        source_file_sha256=file_sha256(source_path),
+        plan=unreg_plan,
+        plan_path="unreg-plan.json",
+        plan_file_sha256=file_sha256(unreg_plan_path),
+        enable_provider_writes=False,
+    )
+    unreg_intent_path = tmp_path / "unreg-intent.json"
+    write_json_atomic(unreg_intent_path, unreg_intent.model_dump(mode="json"))
+    res_unreg = runner.invoke(
+        app,
+        [
+            "wave",
+            "apply",
+            "--source",
+            str(source_path),
+            "--plan",
+            str(unreg_plan_path),
+            "--intent",
+            str(unreg_intent_path),
+            "--journal-directory",
+            str(tmp_path / "j-unreg"),
+            "--repository-root",
+            str(tmp_path),
+        ],
+    )
+    assert res_unreg.exit_code == 3
+
+    # Reconcile CLI: happy path + error path
+    unknown_op_res = WaveOperationResult(
+        operation_id=plan.operations[0].operation_id,
+        status=OperationStatus.UNKNOWN_REQUIRES_RECONCILIATION,
+        attempt_count=1,
+        retry_safe=False,
+        unknown_requires_reconciliation=True,
+        evidence={},
+        error_kind="unknown_provider_outcome",
+        error_message="lost",
+    )
+    unknown_result = WaveResult.build(
+        plan=plan,
+        status=WaveStatus.UNKNOWN_REQUIRES_RECONCILIATION,
+        operations=(unknown_op_res,),
+    )
+    result_path = tmp_path / "unknown-result.json"
+    write_json_atomic(result_path, unknown_result.model_dump(mode="json"))
+    req = WaveReconciliationRequest.build(
+        plan=plan,
+        result=unknown_result,
+    )
+    req_path = tmp_path / "reconcile-req.json"
+    write_json_atomic(req_path, req.model_dump(mode="json"))
+
+    monkeypatch.setattr(
+        wave_cli,
+        "WaveEngine",
+        lambda: SimpleNamespace(reconcile=lambda **_kw: SimpleNamespace(self_digest="sha256:rec")),
+    )
+    res_rec = runner.invoke(
+        app,
+        [
+            "wave",
+            "reconcile",
+            str(req_path),
+            "--plan",
+            str(plan_path),
+            "--result",
+            str(result_path),
+            "--output",
+            str(tmp_path / "rec-out.json"),
+            "--repository-root",
+            str(tmp_path),
+        ],
+    )
+    assert res_rec.exit_code == 0, res_rec.output
+
+    monkeypatch.setattr(
+        wave_cli,
+        "WaveEngine",
+        lambda: SimpleNamespace(reconcile=lambda **_kw: (_ for _ in ()).throw(RuntimeError("reconcile boom"))),
+    )
+    res_rec_err = runner.invoke(
+        app,
+        [
+            "wave",
+            "reconcile",
+            str(req_path),
+            "--plan",
+            str(plan_path),
+            "--result",
+            str(result_path),
+            "--output",
+            str(tmp_path / "rec-out2.json"),
+            "--repository-root",
+            str(tmp_path),
+        ],
+    )
+    assert res_rec_err.exit_code == 3

@@ -329,7 +329,7 @@ def test_live_non_video_projection_is_evidence_but_still_grants_no_delete(
     post["attachments"].append({"type": "link", "link": {"url": "https://vk.ru/milovi_cake"}})
     state = _cleanup_state()
 
-    with pytest.raises(MiloviIssue323AnomalyBlocked, match="no wall.delete is authorized"):
+    with pytest.raises(MiloviIssue323AnomalyBlocked, match=r"no wall\.delete is authorized"):
         _run_readonly_cleanup(monkeypatch, tmp_path, _ReadOnlyWriter(post), state=state)
 
     assert state["cleanup_475"]["observed_attachment_count"] == 2

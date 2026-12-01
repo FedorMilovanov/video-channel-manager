@@ -510,3 +510,228 @@ def test_generic_cross_track_guard_can_include_future_shorts_track() -> None:
         require_no_unresolved_provider_effects_across_tracks(
             tracks={"legacy": [safe], "research": [safe], "shorts": [blocked]}
         )
+
+
+def test_shorts_models_fail_closed_validation_guards() -> None:
+    from datetime import UTC, date, datetime
+    from pydantic import ValidationError
+    from video_channel_manager.lordchrist_shorts import (
+        AcceptedShortMedia,
+        CandidateApprovalManifest,
+        HistoricalDurationBaseline,
+        HistoricalDurationBaselineItem,
+        LordChristShortsInventory,
+        LordChristShortsMediaAcceptance,
+        LordChristShortsPolicy,
+        MediaProbeSummary,
+        OwnerMediaBinding,
+        OwnerMediaBindingManifest,
+        ShortsInventoryItem,
+        publication_id_for,
+    )
+
+    with pytest.raises(ValidationError, match="owner_media_sources must contain exactly"):
+        LordChristShortsPolicy(
+            schema_name="video-channel-manager.lordchrist-shorts-policy",
+            schema_version=1,
+            project_key="lord-god-strength",
+            youtube_channel_id="UCeSJsC6go2c9pdJCuUI1BYA",
+            youtube_oauth_alias="fedor-milovanov",
+            telegram_channel_username="@lordchrist",
+            telegram_profile_path="content/telegram/channels/lordchrist.json",
+            owner_media_sources=("google_takeout",),
+            automated_youtube_download_allowed=False,
+            telegram_provider_mutation_allowed=False,
+            telegram_stories_enabled=False,
+            timezone="Europe/Moscow",
+            slot_local_time="20:00",
+            daily_short_limit=1,
+            min_gap_from_editorial_hours=6,
+            order="oldest_first",
+            max_video_bytes=50_000_000,
+            max_duration_seconds=180,
+        )
+
+    vid = "dQw4w9WgXcQ"
+    base_item = {
+        "youtube_video_id": vid,
+        "publication_id": publication_id_for(vid),
+        "title": "Short 1",
+        "description": "Desc",
+        "published_at": datetime(2026, 1, 1, tzinfo=UTC),
+        "duration_seconds": 30,
+        "source_revision": "rev1",
+        "surface_status": "short",
+        "classification_reason": "vertical_60s",
+        "owner_confirmation_required": False,
+        "canonical_watch_url": f"https://www.youtube.com/watch?v={vid}",
+        "canonical_shorts_url": f"https://www.youtube.com/shorts/{vid}",
+    }
+    for patch, msg in (
+        ({"youtube_video_id": "bad!id!"}, "invalid YouTube video id"),
+        ({"publication_id": "x" * 24}, "publication_id must be derived"),
+        ({"canonical_watch_url": "https://example.com"}, "YouTube URLs must be derived"),
+        ({"owner_confirmation_required": True}, "candidate status and owner_confirmation_required"),
+    ):
+        with pytest.raises(ValidationError, match=msg):
+            ShortsInventoryItem(**{**base_item, **patch})  # type: ignore[arg-type]
+
+    valid_item = ShortsInventoryItem(**base_item)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError, match="inventory YouTube video ids must be unique"):
+        LordChristShortsInventory(
+            schema_name="video-channel-manager.lordchrist-shorts-inventory",
+            schema_version=1,
+            project_key="lord-god-strength",
+            youtube_channel_id="UCeSJsC6go2c9pdJCuUI1BYA",
+            youtube_oauth_alias="fedor-milovanov",
+            source_snapshot_id="snap-1",
+            generated_at=datetime(2026, 1, 2, tzinfo=UTC),
+            items=(valid_item, valid_item),
+            excluded_longform_count=0,
+            unresolved_non_candidate_count=0,
+        )
+
+    with pytest.raises(ValidationError, match="invalid YouTube video id in owner media binding"):
+        OwnerMediaBinding(
+            youtube_video_id="bad!id!",
+            source_kind="local_master",
+            source_path="/tmp/a.mp4",
+            expected_source_sha256="sha256:" + "a" * 64,
+            expected_source_byte_size=100,
+        )
+
+    b1 = OwnerMediaBinding(
+        youtube_video_id=vid,
+        source_kind="local_master",
+        source_path="/tmp/a.mp4",
+        expected_source_sha256="sha256:" + "a" * 64,
+        expected_source_byte_size=100,
+    )
+    b2_same_path = OwnerMediaBinding(
+        youtube_video_id="9bZkp7q19f0",
+        source_kind="local_master",
+        source_path="/tmp/a.mp4",
+        expected_source_sha256="sha256:" + "b" * 64,
+        expected_source_byte_size=100,
+    )
+    with pytest.raises(ValidationError, match="video ids must be unique"):
+        OwnerMediaBindingManifest(
+            schema_name="video-channel-manager.lordchrist-shorts-owner-media-bindings",
+            schema_version=1,
+            project_key="lord-god-strength",
+            youtube_channel_id="UCeSJsC6go2c9pdJCuUI1BYA",
+            items=(b1, b1),
+        )
+    with pytest.raises(ValidationError, match="one owner file path cannot be bound"):
+        OwnerMediaBindingManifest(
+            schema_name="video-channel-manager.lordchrist-shorts-owner-media-bindings",
+            schema_version=1,
+            project_key="lord-god-strength",
+            youtube_channel_id="UCeSJsC6go2c9pdJCuUI1BYA",
+            items=(b1, b2_same_path),
+        )
+
+    for app_patch, msg in (
+        ({"reviewed_at": datetime(2026, 1, 1)}, "timezone-aware"),
+        ({"approved_video_ids": ("bad!id!",)}, "invalid YouTube video id"),
+        ({"approved_video_ids": (vid, vid)}, "video ids must be unique"),
+    ):
+        with pytest.raises(ValidationError, match=msg):
+            CandidateApprovalManifest(
+                **{
+                    "schema_name": "video-channel-manager.lordchrist-shorts-candidate-approval",
+                    "schema_version": 1,
+                    "project_key": "lord-god-strength",
+                    "youtube_channel_id": "UCeSJsC6go2c9pdJCuUI1BYA",
+                    "inventory_snapshot_id": "s1",
+                    "approved_video_ids": (vid,),
+                    "reviewed_by": "op",
+                    "reviewed_at": datetime(2026, 1, 1, tzinfo=UTC),
+                    **app_patch,
+                }  # type: ignore[arg-type]
+            )
+
+    good_probe = MediaProbeSummary(
+        container="mov,mp4,m4a",
+        video_codec="h264",
+        pixel_format="yuv420p",
+        width=1080,
+        height=1920,
+        rotation_degrees=0,
+        duration_seconds=30.0,
+        audio_stream_count=1,
+        audio_codec="aac",
+    )
+    base_acc = {
+        "youtube_video_id": vid,
+        "publication_id": publication_id_for(vid),
+        "source_kind": "local_master",
+        "source_path": "/tmp/a.mp4",
+        "source_sha256": "sha256:" + "a" * 64,
+        "source_byte_size": 1000,
+        "source_probe": good_probe,
+        "transport_path": "/tmp/t.mp4",
+        "media_sha256": "sha256:" + "a" * 64,
+        "media_byte_size": 1000,
+        "transport_probe": good_probe,
+        "transcoded": False,
+    }
+    for acc_patch, msg in (
+        ({"publication_id": "x" * 24}, "publication_id mismatch"),
+        ({"transport_probe": good_probe.model_copy(update={"container": "webm"})}, "container must include mp4"),
+        ({"transport_probe": good_probe.model_copy(update={"video_codec": "vp9"})}, "must use H.264"),
+        ({"transport_probe": good_probe.model_copy(update={"pixel_format": "yuv444p"})}, "must use yuv420p"),
+        ({"transport_probe": good_probe.model_copy(update={"rotation_degrees": 90})}, "bake orientation"),
+        ({"transport_probe": good_probe.model_copy(update={"width": 1920, "height": 1080})}, "square or vertical"),
+        ({"transport_probe": good_probe.model_copy(update={"audio_codec": "mp3"})}, "audio must be AAC"),
+        (
+            {"transport_probe": good_probe.model_copy(update={"audio_stream_count": 0, "audio_codec": "aac"})},
+            "silent media cannot declare",
+        ),
+        ({"media_sha256": "sha256:" + "b" * 64}, "preserve exact owner bytes"),
+    ):
+        with pytest.raises(ValidationError, match=msg):
+            AcceptedShortMedia(**{**base_acc, **acc_patch})  # type: ignore[arg-type]
+
+    acc_transcoded = AcceptedShortMedia(
+        **{**base_acc, "transcoded": True, "media_sha256": "sha256:" + "c" * 64}  # type: ignore[arg-type]
+    )
+    with pytest.raises(ValidationError, match="requires an ffmpeg version record"):
+        LordChristShortsMediaAcceptance(
+            schema_name="video-channel-manager.lordchrist-shorts-media-acceptance",
+            schema_version=1,
+            project_key="lord-god-strength",
+            youtube_channel_id="UCeSJsC6go2c9pdJCuUI1BYA",
+            inventory_snapshot_id="s1",
+            provider_access_performed=False,
+            provider_write_performed=False,
+            ffmpeg_version=None,
+            ffprobe_version="6.1",
+            items=(acc_transcoded,),
+        )
+
+    with pytest.raises(ValidationError, match="invalid YouTube video id in historical duration baseline"):
+        HistoricalDurationBaselineItem(youtube_video_id="bad!id!", published_on=date(2026, 1, 1), duration_seconds=30)
+
+    hb_item = HistoricalDurationBaselineItem(youtube_video_id=vid, published_on=date(2026, 1, 1), duration_seconds=30)
+    with pytest.raises(ValidationError, match="must contain at least one item"):
+        HistoricalDurationBaseline(
+            schema_name="video-channel-manager.lordchrist-shorts-historical-duration-baseline",
+            schema_version=1,
+            project_key="lord-god-strength",
+            youtube_channel_id="UCeSJsC6go2c9pdJCuUI1BYA",
+            youtube_oauth_alias="fedor-milovanov",
+            evidence_scope="historical_duration_only_not_current_provider_state",
+            provider_effect="impossible",
+            provider_writes_authorized=False,
+            source_snapshot_id="s1",
+            source_generated_at=datetime(2026, 1, 1, tzinfo=UTC),
+            source_package_filename="pkg.json",
+            source_record_count=1,
+            source_channel_video_count=1,
+            selection_rule="published_on_or_after_2025-12-08_and_duration_le_180s",
+            owner_file_details_present=False,
+            proven_shorts=False,
+            items=(),
+        )
+    assert hb_item.youtube_video_id == vid

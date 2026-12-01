@@ -918,3 +918,203 @@ def test_public_url_container_error_uses_official_status_text() -> None:
 
     with _provider_client(_config(), httpx.MockTransport(handler)) as client:
         assert client.get_container_status("container-url-error") == ("ERROR", "Video fetch failed")
+
+
+def test_manifest_runtime_config_ledger_and_provider_error_guards() -> None:
+    from pydantic import SecretStr
+
+    from video_channel_manager.instagram.production import (
+        InstagramProviderError,
+        require_instagram_media_host,
+    )
+
+    # Manifest URL & cover integrity validators
+    with pytest.raises(ValidationError, match="public host"):
+        InstagramPublishManifest(
+            publication_key="k",
+            account_id=ACCOUNT_ID,
+            video_url="https://localhost/reel.mp4",
+            media_sha256=MEDIA_SHA256,
+            media_size_bytes=len(MEDIA_BYTES),
+            media_content_type="video/mp4",
+            caption="c",
+        )
+
+    cover_bytes = b"jpeg-cover"
+    cover_sha = f"sha256:{hashlib.sha256(cover_bytes).hexdigest()}"
+    # Global IP address accepted on video_url/cover_url validator
+    ip_manifest = InstagramPublishManifest(
+        publication_key="k-ip",
+        account_id=ACCOUNT_ID,
+        video_url="https://93.184.216.34/reel.mp4",
+        media_sha256=MEDIA_SHA256,
+        media_size_bytes=len(MEDIA_BYTES),
+        media_content_type="video/mp4",
+        caption="c",
+        cover_url="https://cdn.example.com/cover.jpg",
+        cover_sha256=cover_sha,
+        cover_size_bytes=len(cover_bytes),
+        cover_content_type="image/jpeg",
+        thumb_offset_ms=500,
+    )
+    assert ip_manifest.thumb_offset_ms == 500
+
+    with pytest.raises(ValidationError, match="Cover integrity fields require cover_url"):
+        InstagramPublishManifest(
+            publication_key="k-cov",
+            account_id=ACCOUNT_ID,
+            video_url=MEDIA_URL,
+            media_sha256=MEDIA_SHA256,
+            media_size_bytes=len(MEDIA_BYTES),
+            media_content_type="video/mp4",
+            caption="c",
+            cover_sha256=cover_sha,
+        )
+
+    with pytest.raises(InstagramConfigurationError, match="empty"):
+        require_instagram_media_host(ip_manifest.video_url, ())
+
+    # Cover verification in verify_instagram_manifest_media + transport failure
+    def media_handler(req: httpx.Request) -> httpx.Response:
+        if str(req.url).endswith("cover.jpg"):
+            return httpx.Response(
+                200,
+                request=req,
+                content=cover_bytes,
+                headers={"Content-Type": "image/jpeg", "Content-Length": str(len(cover_bytes))},
+            )
+        return _media_response(req)
+
+    manifest_with_cover = InstagramPublishManifest(
+        publication_key="k-with-cover",
+        account_id=ACCOUNT_ID,
+        video_url=MEDIA_URL,
+        media_sha256=MEDIA_SHA256,
+        media_size_bytes=len(MEDIA_BYTES),
+        media_content_type="video/mp4",
+        caption="c",
+        cover_url="https://cdn.example.com/cover.jpg",
+        cover_sha256=cover_sha,
+        cover_size_bytes=len(cover_bytes),
+        cover_content_type="image/jpeg",
+        thumb_offset_ms=250,
+    )
+    with httpx.Client(transport=httpx.MockTransport(media_handler)) as mc:
+        verified = verify_instagram_manifest_media(
+            manifest_with_cover,
+            allowed_hosts=("cdn.example.com",),
+            media_client=mc,
+        )
+        assert "cover" in verified
+
+    def net_fail(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("boom", request=req)
+
+    with httpx.Client(transport=httpx.MockTransport(net_fail)) as mc:
+        with pytest.raises(InstagramMediaVerificationError):
+            verify_instagram_manifest_media(_manifest(), allowed_hosts=("cdn.example.com",), media_client=mc)
+
+    # RuntimeConfig proxy, graph_host mismatch, write_gate, require_media_host
+    with pytest.raises(InstagramConfigurationError, match="loopback HTTP"):
+        InstagramRuntimeConfig(
+            login_mode="instagram",
+            graph_host="https://graph.instagram.com",
+            api_version=API_VERSION,
+            account_id=ACCOUNT_ID,
+            expected_username=USERNAME,
+            access_token="t",
+            writes_enabled=True,
+            media_allowed_hosts=("cdn.example.com",),
+            timeout_seconds=1.0,
+            poll_interval_seconds=0.0,
+            poll_attempts=1,
+            meta_proxy_url="https://evil.example.com:8080",
+        )
+
+    bad_settings = AppSettings.model_construct(
+        instagram_graph_api_version="v25.0",
+        instagram_account_id=ACCOUNT_ID,
+        instagram_access_token=SecretStr("tok"),
+        instagram_login_mode="instagram",
+        instagram_graph_host="https://graph.facebook.com",
+        instagram_account_username=USERNAME,
+        instagram_writes_enabled=False,
+        instagram_media_allowed_hosts=("cdn.example.com",),
+        instagram_request_timeout_seconds=5.0,
+        instagram_poll_interval_seconds=1.0,
+        instagram_poll_attempts=2,
+        instagram_meta_proxy_url=None,
+    )
+    with pytest.raises(InstagramConfigurationError, match="requires graph host"):
+        InstagramRuntimeConfig.from_settings(bad_settings)
+
+    cfg = _config()
+    with pytest.raises(InstagramWriteGateError, match="pass --execute"):
+        cfg.require_write_gate(execute=False)
+    cfg.require_media_host(_manifest().video_url)
+
+    # Ledger unconditional transition (expected_statuses=None) & unknown key errors
+    with _ledger() as ledger:
+        with pytest.raises(InstagramProductionError, match="Unknown publication key"):
+            ledger.get_manifest("missing-key")
+        with pytest.raises(InstagramProductionError, match="Unknown publication key"):
+            ledger.transition("missing-key", PublicationStatus.PLANNED)
+
+        m = _manifest(key="uncond-key")
+        ledger.ensure_planned(m)
+        snap = ledger.transition(
+            "uncond-key",
+            PublicationStatus.PUBLISHED,
+            expected_statuses=None,
+            container_id="c-1",
+            media_id="m-1",
+            provider_status="PUBLISHED",
+            error_code=None,
+            error_message=None,
+            increment_attempt=True,
+            container_requested=True,
+            publish_requested=True,
+            published=True,
+        )
+        assert snap.status == PublicationStatus.PUBLISHED
+        assert snap.provider_container_id == "c-1"
+        assert snap.provider_media_id == "m-1"
+        assert snap.attempt_count == 1
+        assert snap.published_at is not None
+
+        # Reconcile guards on service
+        with _provider_client(cfg, httpx.MockTransport(lambda r: _response(r, 200, {}))) as client:
+            svc = InstagramProductionService(cfg, ledger, client=client)
+            with pytest.raises(InstagramProductionError, match="Unknown publication key"):
+                svc.reconcile("no-such-key")
+            with pytest.raises(InstagramProductionError, match="Unknown publication key"):
+                svc.discover_published_media("no-such-key")
+            assert svc.reconcile("uncond-key").status == PublicationStatus.PUBLISHED
+            with pytest.raises(InstagramProductionError, match="does not accept reconciliation overrides"):
+                svc.reconcile("uncond-key", published_media_id="override")
+
+    # ProviderClient response malformed payload guards
+    def bad_provider_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("/non-json-err"):
+            return httpx.Response(502, request=req, content=b"plain gateway error")
+        if req.url.path.endswith("/non-obj"):
+            return httpx.Response(200, request=req, json=[1, 2])
+        if req.url.path.endswith(f"/{ACCOUNT_ID}/media"):
+            return _response(req, 200, {})
+        if req.url.path.endswith("/no-status"):
+            return _response(req, 200, {"id": "no-status"})
+        if req.url.path.endswith(f"/{ACCOUNT_ID}/media_publish"):
+            return _response(req, 200, {})
+        raise AssertionError(req.url)
+
+    with _provider_client(cfg, httpx.MockTransport(bad_provider_handler)) as client:
+        with pytest.raises(InstagramProviderError, match="HTTP 502"):
+            client._request("GET", "non-json-err")
+        with pytest.raises(InstagramProviderError, match="non-object JSON"):
+            client._request("GET", "non-obj")
+        with pytest.raises(InstagramProviderError, match="did not include an id"):
+            client.create_reel_container(manifest_with_cover)
+        with pytest.raises(InstagramProviderError, match="did not include status_code"):
+            client.get_container_status("no-status")
+        with pytest.raises(InstagramProviderError, match="did not include a media id"):
+            client.publish_container("c-1")

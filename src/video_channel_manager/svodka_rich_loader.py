@@ -91,7 +91,7 @@ class _HtmlToRichText(HTMLParser):
     part of the contract and fails closed.
     """
 
-    _SUPPORTED_TAGS = {"b", "strong", "i", "em", "a"}
+    _SUPPORTED_TAGS = frozenset({"b", "strong", "i", "em", "a"})
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)

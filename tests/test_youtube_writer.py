@@ -768,7 +768,7 @@ def test_lord_god_description_put_refuses_missing_owner_tags_before_http(tmp_pat
         (YOUTUBE_READONLY_SCOPE, YOUTUBE_FORCE_SSL_SCOPE),
         httpx.MockTransport(handle),
     )
-    with pytest.raises(YouTubeWriteError, match="snippet.tags.*No videos.update PUT"):
+    with pytest.raises(YouTubeWriteError, match=r"snippet.tags.*No videos.update PUT"):
         writer.replace_description(
             video_id="video-1",
             expected_channel_id=LORD_GOD_OWNER_CHANNEL,

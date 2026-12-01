@@ -330,7 +330,7 @@ def test_video_adapter_explicit_video_save_rejection_is_known_failure(
 
     monkeypatch.setattr(provider_module, "execute_upload_operation", fake_execute)
 
-    with pytest.raises(OperationRejectedError, match="video.save was rejected"):
+    with pytest.raises(OperationRejectedError, match=r"video\.save was rejected"):
         adapter.execute(operation)
 
 

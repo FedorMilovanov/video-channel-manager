@@ -827,3 +827,62 @@ def test_comment_rejects_broken_url_scheme(damaged: str) -> None:
         validate_comment_text(damaged)
     valid = "*Сайт:* https://thelegendarypoet.ru/\n*Видео:* https://youtu.be/a_b-C"
     assert validate_comment_text(valid) == valid
+
+
+def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Path) -> None:
+    import video_channel_manager.platforms.youtube.comments as cm
+    from video_channel_manager.platforms.youtube.comments import (
+        YouTubeCommentError,
+        YouTubeWriteScopeError,
+        validate_comment_text,
+    )
+
+    with pytest.raises(ValueError, match="cannot be blank"):
+        validate_comment_text("   \n  ")
+    with pytest.raises(ValueError, match="project safety limit"):
+        validate_comment_text("a" * 10000)
+
+    assert cm._dict_items({"items": "not-list"}) == []
+    assert cm._parse_datetime("not-a-date") is None
+    assert cm._error_reason({"error": {"errors": [{}]}}) is None
+    assert cm._author_channel_id({"authorChannelId": "bad"}) is None
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/bad-json":
+            return httpx.Response(200, content=b"{invalid")
+        if request.url.path == "/non-dict":
+            return httpx.Response(200, json=[1, 2])
+        if request.url.path == "/err-plain":
+            return httpx.Response(500, content=b"plain failure")
+        if request.url.path == "/videos":
+            return httpx.Response(200, json={"items": []})
+        return httpx.Response(200, json={"items": []})
+
+    writer = _writer(tmp_path, httpx.MockTransport(handle))
+    with pytest.raises(ValueError, match="positive strict inventory page limit"):
+        with writer.reserve_guarded_comment_wave(max_pages_per_status=0):
+            pass
+    with pytest.raises(YouTubeCommentError, match="positive reply page bound"):
+        with writer.reserve_guarded_reply_wave(max_pages=0):
+            pass
+
+    writer._quota_guard = None
+    with pytest.raises(YouTubeCommentError, match="Reviewed shared YouTube quota allowance"):
+        with writer.reserve_guarded_comment_wave(max_pages_per_status=1):
+            pass
+
+    with pytest.raises(YouTubeCommentError, match="invalid JSON"):
+        writer._request("GET", "bad-json", params={})
+    with pytest.raises(YouTubeCommentError, match="non-object response"):
+        writer._request("GET", "non-dict", params={})
+    with pytest.raises(YouTubeCommentError, match="YouTube API 500"):
+        writer._request("GET", "err-plain", params={})
+    with pytest.raises(YouTubeCommentError, match="Video not found or inaccessible"):
+        writer.create_top_level_comment(video_id="missing-vid", expected_channel_id="channel-1", text="Hello")
+
+    ro_token = writer.token_store.load_token(writer.account_alias).model_copy(
+        update={"scopes": ["https://www.googleapis.com/auth/youtube.readonly"]}
+    )
+    writer.token_store.save_token(writer.account_alias, ro_token)
+    with pytest.raises(YouTubeWriteScopeError, match="read-only"):
+        writer._token(require_write=True)

@@ -136,7 +136,7 @@ def test_unverified_external_canary_cannot_unlock_series02():
 def test_wrong_bot_binding_cannot_unlock_series02():
     case = _case()
     foreign_release = case[2].model_copy(update={"bot_id": 1234567890})
-    with pytest.raises(ValueError, match="ledger identity differs|external manual canary release differs"):
+    with pytest.raises(ValueError, match=r"ledger identity differs|external manual canary release differs"):
         _prepare(case, canary_release=foreign_release)
     assert case[5].entries["lordchrist-quiz-fixture-jephthah"].state == "pending"
 

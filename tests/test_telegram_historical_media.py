@@ -19,7 +19,7 @@ from video_channel_manager.telegram_historical_media import (
 
 
 def _git_blob(data: bytes) -> str:
-    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()  # noqa: S324
+    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
 
 
 def _write_json(path: Path, value: object) -> str:
@@ -203,7 +203,7 @@ def test_acquire_is_exact_byte_bound_and_provider_inert(tmp_path: Path) -> None:
                     "source_page_url": source_url,
                     "acquisition_page_url": source_url,
                     "download_url": download_url,
-                    "expected_upstream_sha1": hashlib.sha1(media).hexdigest(),  # noqa: S324
+                    "expected_upstream_sha1": hashlib.sha1(media).hexdigest(),
                     "expected_source_mime": "image/jpeg",
                     "output_file_name": "example-hero.jpg",
                     "rights_basis": "Public-domain archival image with source record.",
@@ -274,7 +274,7 @@ def test_acquire_pdf_preserves_exact_source_bytes(tmp_path: Path) -> None:
                     "source_page_url": source_url,
                     "acquisition_page_url": source_url,
                     "download_url": download_url,
-                    "expected_upstream_sha1": hashlib.sha1(pdf).hexdigest(),  # noqa: S324
+                    "expected_upstream_sha1": hashlib.sha1(pdf).hexdigest(),
                     "expected_source_mime": "application/pdf",
                     "output_file_name": "example-source.pdf",
                     "rights_basis": "Public-domain historical document with source record.",

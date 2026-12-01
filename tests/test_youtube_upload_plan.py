@@ -306,5 +306,5 @@ def test_signed_intent_cannot_smuggle_missing_or_string_synthetic_disclosure(tmp
     intent = build_intent(_spec(media_sha), media)
     intent["status"]["containsSyntheticMedia"] = invalid
     intent["intent_sha256"] = intent_digest(intent)
-    with pytest.raises(UploadPlanError, match="status.containsSyntheticMedia must be an explicit boolean"):
+    with pytest.raises(UploadPlanError, match=r"status\.containsSyntheticMedia must be an explicit boolean"):
         validate_intent(intent)

@@ -47,7 +47,7 @@ def test_windows_safe_name_preserves_cyrillic_and_removes_invalid_characters() -
 
 
 def test_rejects_non_mpd_url() -> None:
-    with pytest.raises(ValueError, match="DASH .mpd"):
+    with pytest.raises(ValueError, match=r"DASH \.mpd"):
         ResiHandoffSpec("https://example.com/video.mp4", "Video")
 
 

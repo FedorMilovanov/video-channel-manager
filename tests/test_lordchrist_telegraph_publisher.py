@@ -237,7 +237,7 @@ def test_inline_images_are_rendered_and_preflighted_before_any_publish_mutation(
 
     unavailable = FakeTransport()
     unavailable.status_overrides[payload.inline_media_urls[0]] = (404, b"")
-    with pytest.raises(RuntimeError, match="inline media URL .*not reachable as JPEG"):
+    with pytest.raises(RuntimeError, match=r"inline media URL .*not reachable as JPEG"):
         publish_telegraph_page(unavailable, payload, access_token="safe-test-token")
     assert unavailable.multipart_calls == [], "failed media preflight must precede Telegraph page creation"
 
@@ -1070,3 +1070,113 @@ def test_telegraph_workflow_fail_closed_release_gate_precedes_provider_send() ->
     assert 'article["git_blob_sha"] != approved_sha' in preflight
     assert "hashlib.sha1" in preflight
     assert "article_path.is_relative_to(root)" in preflight
+
+
+def test_telegraph_transport_channel_post_and_queue_validation_guards(tmp_path: Path) -> None:
+    import httpx
+    import video_channel_manager.lordchrist_telegraph_publisher as pub
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/non-dict"):
+            return httpx.Response(200, json=[1, 2, 3])
+        if request.method == "GET":
+            return httpx.Response(200, content=b"jpeg-bytes")
+        return httpx.Response(200, json={"ok": True, "result": {}})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        live = pub.HttpxLiveTransport(http_client=client)
+        assert live.post_multipart("https://api.telegra.ph/createPage", {"title": b"T"})["ok"] is True
+        assert live.read_json("https://api.telegram.org/botX/getMe", {})["ok"] is True
+        assert live.post_json("https://api.telegram.org/botX/sendMessage", {"chat_id": 1})["ok"] is True
+        assert live.get_status("https://example.com/cover.jpg") == (200, b"jpeg-bytes")
+        for fn in (
+            lambda: live.post_multipart("https://api.telegra.ph/non-dict", {"a": b"1"}),
+            lambda: live.read_json("https://api.telegram.org/non-dict", {}),
+            lambda: live.post_json("https://api.telegram.org/non-dict", {}),
+        ):
+            with pytest.raises(RuntimeError, match="Expected JSON object"):
+                fn()
+
+    base_cp = {
+        "headline": "Valid Headline",
+        "lead_paragraphs": ["Lead one"],
+        "quote_text": "Quote",
+        "quote_attribution": "Author",
+        "expandable_header": "Header",
+        "expandable_points": [
+            {"lead": "L1", "body": "B1"},
+            {"lead": "L2", "body": "B2"},
+            {"lead": "L3", "body": "B3"},
+        ],
+        "cta_prefix": "Read:",
+        "cta_link_label": "Link",
+    }
+    for patch, msg in (
+        ({"headline": ""}, "headline must be 1..140"),
+        ({"lead_paragraphs": []}, "lead_paragraphs must have 1..4"),
+        ({"lead_paragraphs": ["Lead", "  "]}, "empty paragraph"),
+        ({"quote_text": ""}, "requires quote_text and quote_attribution"),
+        ({"expandable_header": ""}, "requires expandable_header"),
+        ({"expandable_points": [{"lead": "L", "body": "B"}]}, "expandable_points must have 3..6"),
+        ({"expandable_points": ["bad", "bad", "bad"]}, r"expandable_points\[0\] must be an object"),
+        (
+            {
+                "expandable_points": [
+                    {"lead": "", "body": "B"},
+                    {"lead": "L2", "body": "B2"},
+                    {"lead": "L3", "body": "B3"},
+                ]
+            },
+            r"expandable_points\[0\] requires non-empty",
+        ),
+        ({"cta_prefix": ""}, "requires cta_prefix and cta_link_label"),
+    ):
+        with pytest.raises(ValueError, match=msg):
+            pub._parse_channel_post({**base_cp, **patch}, "test")
+
+    for q_doc, msg in (
+        ({"schema_name": "other", "schema_version": 1}, "unsupported Telegraph queue schema"),
+        (
+            {
+                "schema_name": pub.TELEGRAPH_QUEUE_SCHEMA,
+                "schema_version": 1,
+                "project_key": "other",
+                "channel_username": "x",
+            },
+            "project/channel mismatch",
+        ),
+        (
+            {
+                "schema_name": pub.TELEGRAPH_QUEUE_SCHEMA,
+                "schema_version": 1,
+                "project_key": pub.PROJECT_KEY,
+                "channel_username": pub.CHANNEL_USERNAME,
+                "items": [],
+            },
+            "queue items must be non-empty",
+        ),
+        (
+            {
+                "schema_name": pub.TELEGRAPH_QUEUE_SCHEMA,
+                "schema_version": 1,
+                "project_key": pub.PROJECT_KEY,
+                "channel_username": pub.CHANNEL_USERNAME,
+                "items": [{"publication_id": "bad-id"}],
+            },
+            "invalid or duplicate publication_id",
+        ),
+        (
+            {
+                "schema_name": pub.TELEGRAPH_QUEUE_SCHEMA,
+                "schema_version": 1,
+                "project_key": pub.PROJECT_KEY,
+                "channel_username": pub.CHANNEL_USERNAME,
+                "items": [{"publication_id": "lordchrist-1", "status": "bogus"}],
+            },
+            "unknown status",
+        ),
+    ):
+        qp = tmp_path / "q.json"
+        qp.write_text(json.dumps(q_doc), encoding="utf-8")
+        with pytest.raises(ValueError, match=msg):
+            load_telegraph_queue(qp, tmp_path)

@@ -133,7 +133,7 @@ def test_wrong_account_cannot_pass(monitor):
 @pytest.mark.parametrize("paging", [None, [], False, "", {"next": ""}, {"next": None}])
 def test_invalid_paging_blocks_readback(monitor, monkeypatch, paging):
     monkeypatch.setattr(monitor, "get", lambda url, token: {"data": [], "paging": paging})
-    with pytest.raises(RuntimeError, match="malformed|invalid"):
+    with pytest.raises(RuntimeError, match=r"malformed|invalid"):
         monitor.list_meta_media("fake-token")
 
 

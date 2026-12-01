@@ -66,11 +66,14 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 # Start with correctness-oriented blocking rules. Formatting and broader style
 # families are reported separately until the first provider adapters stabilize.
-select = ["E4", "E7", "E9", "F", "B", "PLE", "PLW", "DTZ", "S506", "ISC001", "ISC002", "T10", "LOG", "RSE", "G", "PGH", "RUF006", "RUF013", "RUF015", "RUF018", "RUF019", "RUF021", "YTT", "FA", "ICN", "TID", "PYI025"]
+select = ["E4", "E7", "E9", "F", "B", "PLE", "PLW", "DTZ", "S506", "ISC001", "ISC002", "T10", "LOG", "RSE", "G", "PGH", "RUF006", "RUF012", "RUF013", "RUF015", "RUF018", "RUF019", "RUF021", "RUF043", "RUF100", "SIM222", "SIM223", "YTT", "FA", "ICN", "TID", "PYI025"]
 ignore = ["B008", "E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["DTZ"]
+"docs/history/operational-attempts/**" = ["RUF100"]
+"scripts/complete_vk_longform_tail.py" = ["RUF100"]
+"scripts/schedule_lord_god_article_wave_v3.py" = ["RUF100"]
 
 [tool.ruff.format]
 quote-style = "double"

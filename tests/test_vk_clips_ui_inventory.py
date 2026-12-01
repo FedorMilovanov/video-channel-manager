@@ -43,7 +43,7 @@ def test_network_short_video_extraction_keeps_exact_owner_and_counts_foreign_noi
         }
     }
 
-    observed = clips_ui_inventory._merge_network_payload(  # noqa: SLF001
+    observed = clips_ui_inventory._merge_network_payload(
         payload,
         owner_id=MILOVI_OWNER_ID,
         target_records=records,
@@ -72,7 +72,7 @@ def test_dom_clip_links_are_deduplicated_and_query_strings_are_not_persisted() -
         },
     ]
 
-    clips_ui_inventory._merge_dom_rows(  # noqa: SLF001
+    clips_ui_inventory._merge_dom_rows(
         rows,
         owner_id=MILOVI_OWNER_ID,
         target_records=records,
@@ -189,7 +189,7 @@ def test_reader_rejects_cross_project_or_wrong_route_before_browser_probe(monkey
 
 
 def test_browser_probe_source_contains_no_click_fill_or_submit_primitives() -> None:
-    source = inspect.getsource(clips_ui_inventory._run_playwright_probe)  # noqa: SLF001
+    source = inspect.getsource(clips_ui_inventory._run_playwright_probe)
     forbidden = (
         ".click(",
         ".dblclick(",
@@ -209,7 +209,7 @@ def test_browser_probe_source_contains_no_click_fill_or_submit_primitives() -> N
 def test_browser_autodiscovery_accepts_explicit_existing_executable(tmp_path: Path) -> None:
     executable = tmp_path / "browser.exe"
     executable.write_bytes(b"placeholder")
-    assert clips_ui_inventory._resolve_browser_executable(executable) == executable.resolve()  # noqa: SLF001
+    assert clips_ui_inventory._resolve_browser_executable(executable) == executable.resolve()
 
 
 def test_playwright_probe_scroll_loop_and_cli_roundtrip(tmp_path: Path, monkeypatch, capsys) -> None:

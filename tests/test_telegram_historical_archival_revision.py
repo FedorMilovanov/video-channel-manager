@@ -17,7 +17,7 @@ from video_channel_manager.telegram_historical_revision import HistoricalRevisio
 
 
 def _git_blob(data: bytes) -> str:
-    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()  # noqa: S324
+    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
 
 
 def _png(width: int = 640, height: int = 480) -> bytes:

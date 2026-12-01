@@ -59,7 +59,7 @@ def test_identity_observation_requires_distinct_account_and_scope_evidence() -> 
 
 
 def test_instagram_login_rejects_wrong_host_or_missing_basic_scope() -> None:
-    with pytest.raises(ValidationError, match="graph.instagram.com"):
+    with pytest.raises(ValidationError, match=r"graph\.instagram\.com"):
         InstagramAccountObservation(
             login_mode="instagram_login",
             provider_host="graph.facebook.com",

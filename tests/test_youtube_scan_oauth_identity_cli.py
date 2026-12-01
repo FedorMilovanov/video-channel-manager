@@ -84,9 +84,9 @@ def test_exact_channel_on_multi_channel_alias_still_exports_readonly_package(tmp
     inspected: list[str] = []
 
     class Package:
-        videos: list = []
-        collections: list = []
-        memberships: list = []
+        videos: tuple[object, ...] = ()
+        collections: tuple[object, ...] = ()
+        memberships: tuple[object, ...] = ()
 
         def model_dump_json(self, *, indent: int) -> str:
             return json.dumps({"schema_name": "test-audit-package", "channel_id": inspected[-1]}, indent=indent)
@@ -119,9 +119,9 @@ def test_scan_receipt_survives_legacy_cp1252_terminal_after_durable_export(tmp_p
     _install(monkeypatch, tmp_path, _client([LORD_GOD]))
 
     class Package:
-        videos: list = []
-        collections: list = []
-        memberships: list = []
+        videos: tuple[object, ...] = ()
+        collections: tuple[object, ...] = ()
+        memberships: tuple[object, ...] = ()
 
         def model_dump_json(self, *, indent: int) -> str:
             return json.dumps({"channel_id": LORD_GOD}, indent=indent)

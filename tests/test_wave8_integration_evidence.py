@@ -581,7 +581,7 @@ def test_scope_digest_and_project_tampering_fail_closed() -> None:
     )
     payload = evidence.model_dump(mode="json")
     payload["totals"]["verified"] = 0
-    with pytest.raises(ValidationError, match="totals|self_digest"):
+    with pytest.raises(ValidationError, match=r"totals|self_digest"):
         type(evidence).model_validate(payload)
 
 
@@ -677,3 +677,98 @@ def test_wave8_integration_item_and_record_validation_guards() -> None:
     )
     with pytest.raises(IntegrationEvidenceError, match="must be YouTube"):
         wi._validate_comparison_project(bad_src, PROJECT)
+
+    # Missing-item, totals, thumbnail, and upload-journal validation branches
+    with pytest.raises(ValidationError, match="uploaded count cannot exceed planned"):
+        wi.IntegrationTotals(planned=1, uploaded=2, verified=1, duplicate=0, failed=0, requires_attention=0)
+
+    op_upload = wi.IntegrationOperationBinding(
+        operation_id="a" * 64,
+        sequence=0,
+        stage_kind=wi.IntegrationStageKind.UPLOAD,
+        result_status=OperationStatus.SUCCEEDED,
+        attempt_count=1,
+        unknown_requires_reconciliation=False,
+    )
+    op_thumb = wi.IntegrationOperationBinding(
+        operation_id="b" * 64,
+        sequence=1,
+        stage_kind=wi.IntegrationStageKind.THUMBNAIL,
+        result_status=OperationStatus.SUCCEEDED,
+        attempt_count=1,
+        unknown_requires_reconciliation=False,
+    )
+    base_missing = {
+        "source_video_id": "s1",
+        "comparison_state": "missing",
+        "operations": (op_upload,),
+        "media_manifest_sha256": "sha256:" + "1" * 64,
+        "uploaded": False,
+        "outcome": IntegrationOutcome.FAILED,
+    }
+    for m_patch, msg in (
+        ({"operations": (op_thumb,)}, "requires exactly one upload operation"),
+        ({"media_manifest_sha256": None}, "requires media manifest evidence"),
+        ({"thumbnail_operation_id": "c" * 64}, "requires a verified upload target"),
+        (
+            {"upload_stage": wi.UploadStage.VERIFIED, "thumbnail_status": ThumbnailStatus.VERIFIED},
+            "requires thumbnail operation identity",
+        ),
+        ({"outcome": IntegrationOutcome.VERIFIED}, "requires verified uploaded target evidence"),
+        (
+            {
+                "operations": (op_upload, op_thumb),
+                "upload_stage": wi.UploadStage.VERIFIED,
+                "uploaded": True,
+                "target_video_id": "t1",
+                "outcome": IntegrationOutcome.VERIFIED,
+            },
+            "requires verified thumbnail evidence",
+        ),
+        ({"uploaded": True, "outcome": IntegrationOutcome.FAILED}, "must be requires_attention"),
+    ):
+        with pytest.raises(ValidationError, match=msg):
+            wi.IntegrationItemEvidence(**{**base_missing, **m_patch})  # type: ignore[arg-type]
+
+    # _validate_thumbnail_record remaining branches
+    def _rehash_thumb(**overrides: object) -> ThumbnailOperationRecord:
+        d = {**asdict(thumb), **overrides}
+        d.pop("evidence_digest")
+        digest = hashlib.sha256(
+            json.dumps(d, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        return ThumbnailOperationRecord(**{**d, "evidence_digest": digest})
+
+    for t_patch, msg in (
+        ({"local_thumbnail": {"sha256": ""}}, "no local image SHA-256"),
+        ({"operation_id": "f" * 64}, "operation_id does not match"),
+        ({"status": "bogus"}, "unknown status"),
+        ({"saved_receipt": None}, "lacks terminal receipt"),
+        (
+            {"status": ThumbnailStatus.UNKNOWN_REQUIRES_RECONCILIATION.value, "failure": "  "},
+            "lacks reconciliation reason",
+        ),
+    ):
+        with pytest.raises(IntegrationEvidenceError, match=msg):
+            wi._validate_thumbnail_record(_rehash_thumb(**t_patch))
+
+    # _validate_upload_record branches
+    media_s1 = _media("s1")
+    up_rec = _upload_record("s1", media_s1)
+    for u_patch, msg in (
+        ({"schema_name": "other"}, "unexpected schema"),
+        ({"schema_version": 1, "source_snapshot_id": "other"}, "source snapshot differs"),
+        ({"source_video_id": "other"}, "source video differs"),
+        ({"operation_id": "bad"}, "operation_id does not match"),
+        ({"stage": "bogus"}, "unknown stage"),
+        ({"media": {}}, "media manifest differs"),
+        ({"media": {"manifest_sha256": media_s1.manifest_sha256, "artifact": {}}}, "nested media artifact differs"),
+    ):
+        with pytest.raises(IntegrationEvidenceError, match=msg):
+            wi._validate_upload_record(
+                {**up_rec, **u_patch},
+                project=PROJECT,
+                source_snapshot_id="snap-1",
+                source_video_id="s1",
+                media_manifest_sha256=media_s1.manifest_sha256,
+            )

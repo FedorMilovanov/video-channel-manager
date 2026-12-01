@@ -340,7 +340,7 @@ def test_strict_inventory_rejects_malformed_success_response(payload: dict[str, 
         def _request(self, method: str, resource: str, *, params: dict[str, object]) -> dict[str, object]:
             return payload
 
-    with pytest.raises(YouTubeCommentError, match="malformed moderation inventory|invalid moderation page token"):
+    with pytest.raises(YouTubeCommentError, match=r"malformed moderation inventory|invalid moderation page token"):
         StubCommentsAPI().list_top_level_comments(VIDEO_ID, strict_moderation=True)
 
 
@@ -728,7 +728,7 @@ def test_source_binding_rejects_resealed_or_drifted_copy(tmp_path: Path, defect:
     adapter = LordGodYouTubeCommentAdapter(
         writer=fake, data_dir=tmp_path, review_source=source, repository_root=tmp_path
     )
-    with pytest.raises(OperationRejectedError, match="[Rr]eviewed.comment"):
+    with pytest.raises(OperationRejectedError, match=r"[Rr]eviewed.comment"):
         adapter.execute(operation)
     assert fake.reads == fake.creates == 0
     assert not (tmp_path / "youtube").exists()

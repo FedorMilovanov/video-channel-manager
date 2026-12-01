@@ -497,3 +497,51 @@ def test_wall_plan_validation_and_upload_head_guards(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="head_limit"):
         writer._read_upload_wall_head(community_id=0, surface=VkWallSurface.PUBLISHED, head_limit=10)
+
+    # Helper, render, plan-builder, and upload-guard validation branches
+    import video_channel_manager.platforms.vk.wall as wm
+
+    with pytest.raises(ValueError, match=r"absolute http\(s\) URL"):
+        wm._absolute_http_url("ftp://example.com", "site_url")
+    for bad_rid in ("no-sep", "abc_123", "0_123", "-1_0"):
+        with pytest.raises(ValueError, match="Invalid VK video remote ID"):
+            wm._parse_video_remote_id(bad_rid)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        wm._aware_utc(datetime(2026, 8, 1, 12, 0), field="publish_at")
+    with pytest.raises(ValueError, match="cannot be negative"):
+        wm._future_publish_date(PUBLISH_AT, now=NOW, minimum_future_seconds=-1)
+    with pytest.raises(ValueError, match="not safely in the future"):
+        wm._future_publish_date(NOW, now=NOW, minimum_future_seconds=300)
+
+    rendered = wm.render_vk_wall_post(
+        project_key="legendary-poet",
+        headline="Заголовок",
+        lead="Подзаголовок",
+        paragraphs=["Абзац первый."],
+        source_links=[("Источник", "https://example.org/a"), ("Дубликат", "https://example.org/a")],
+        hashtags=["#поэзия", "поэзия"],
+    )
+    assert "Первоисточники:" in rendered
+    assert "#поэзия" in rendered
+    with pytest.raises(ValueError, match="headline and lead cannot be blank"):
+        wm.render_vk_wall_post(
+            project_key="legendary-poet",
+            headline="  ",
+            lead="Подзаголовок",
+            paragraphs=[],
+            source_links=[],
+        )
+
+    for bad_resp, msg in (
+        ({"response": "bad"}, "invalid upload-guard response"),
+        ({"response": {"count": -1, "items": []}}, "invalid upload-guard total count"),
+        ({"response": {"count": 1, "items": ["bad"]}}, "non-object upload-guard item"),
+        (
+            {"response": {"count": 2, "items": [{"owner_id": OWNER_ID}, {"owner_id": OWNER_ID}]}},
+            "too many upload-guard",
+        ),
+        ({"response": {"count": 1, "items": [{"owner_id": -999}]}}, "from another owner"),
+    ):
+        w_bad = _writer(tmp_path, httpx.MockTransport(lambda _r, p=bad_resp: httpx.Response(200, json=p)))
+        with pytest.raises(VkWriteError, match=msg):
+            w_bad._read_upload_wall_head(community_id=COMMUNITY_ID, surface=VkWallSurface.PUBLISHED, head_limit=1)

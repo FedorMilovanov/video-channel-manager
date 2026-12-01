@@ -967,3 +967,112 @@ def test_http_200_with_non_json_body_is_not_upload_success() -> None:
     with _client(_config(), httpx.MockTransport(handler)) as client:
         with pytest.raises(InstagramProviderError, match="no explicit boolean success=true"):
             client.upload_local_video(UPLOAD_URI, io.BytesIO(VIDEO_BYTES), file_size=len(VIDEO_BYTES))
+
+
+def test_local_resumable_validation_ledger_and_provider_error_guards(tmp_path: Path) -> None:
+    import video_channel_manager.instagram.local_resumable as lr_module
+    from video_channel_manager.instagram.mp4_structure import InstagramMp4StructureError
+    from video_channel_manager.instagram.production import (
+        InstagramMediaVerificationError,
+        InstagramProductionError,
+    )
+
+    # inspect_local_reel error paths
+    txt_file = tmp_path / "bad.mov"
+    txt_file.write_bytes(b"abc")
+    with pytest.raises(InstagramMediaVerificationError, match=r"\.mp4 files only"):
+        lr_module.inspect_local_reel(txt_file)
+    with pytest.raises(InstagramMediaVerificationError, match="not a readable file"):
+        lr_module.inspect_local_reel(tmp_path / "missing.mp4")
+    empty_mp4 = tmp_path / "empty.mp4"
+    empty_mp4.write_bytes(b"")
+    with pytest.raises(InstagramMediaVerificationError, match="empty"):
+        lr_module.inspect_local_reel(empty_mp4)
+
+    # _validated_upload_uri guards
+    with pytest.raises(InstagramProviderError, match="forbidden authority/fragment"):
+        lr_module._validated_upload_uri("https://user:pass@rupload.facebook.com/ig-api-upload/1")
+    with pytest.raises(InstagramProviderError, match="no provider path"):
+        lr_module._validated_upload_uri("https://rupload.facebook.com/")
+
+    # _verify_local_reel_stream error guards
+    with pytest.raises(InstagramMediaVerificationError, match=r"\.mp4 files only"):
+        lr_module._verify_local_reel_stream(txt_file, io.BytesIO(b"abc"))
+    with pytest.raises(InstagramMediaVerificationError, match="empty"):
+        lr_module._verify_local_reel_stream(empty_mp4, io.BytesIO(b""))
+
+    valid_video = tmp_path / "valid.mp4"
+    _write_video(valid_video)
+    with pytest.raises(InstagramMediaVerificationError, match="size mismatch"):
+        lr_module._verify_local_reel_stream(valid_video, io.BytesIO(VIDEO_BYTES), expected_size_bytes=999999)
+    with pytest.raises(InstagramMediaVerificationError, match="SHA-256 mismatch"):
+        lr_module._verify_local_reel_stream(valid_video, io.BytesIO(VIDEO_BYTES), expected_sha256="sha256:" + "0" * 64)
+
+    bad_mp4 = tmp_path / "corrupt.mp4"
+    bad_mp4.write_bytes(b"not-an-mp4")
+    with pytest.raises(InstagramMediaVerificationError, match="MP4 structure"):
+        lr_module._verify_local_reel_stream(bad_mp4, io.BytesIO(b"not-an-mp4"))
+    assert isinstance(InstagramMp4StructureError(("x",)), Exception)
+
+    # Resumable ledger transitions & duplicate/conflict guards
+    manifest = build_local_publish_manifest(
+        valid_video,
+        publication_key="local.ledger.guards",
+        account_id=ACCOUNT_ID,
+        thumb_offset_ms=200,
+    )
+    with _ledgers() as (ledger, upload_ledger, _db):
+        with pytest.raises(InstagramProductionError, match="Missing resumable upload child"):
+            upload_ledger.mark_provider_observed("missing-child")
+        with pytest.raises(InstagramProductionError, match="Missing resumable upload child"):
+            upload_ledger.mark_provider_failed("missing-child", error_code="e", error_message="m")
+
+        ledger.ensure_planned(manifest)  # type: ignore[arg-type]
+        first_bind = upload_ledger.bind_container_response(
+            manifest.publication_key,
+            provider_container_id="c-1",
+            upload_uri=UPLOAD_URI,
+        )
+        # Idempotent re-bind with identical values returns snapshot
+        second_bind = upload_ledger.bind_container_response(
+            manifest.publication_key,
+            provider_container_id="c-1",
+            upload_uri=UPLOAD_URI,
+        )
+        assert second_bind.provider_container_id == first_bind.provider_container_id
+        # Conflicting re-bind raises reconciliation required
+        with pytest.raises(InstagramReconciliationRequired):
+            upload_ledger.bind_container_response(
+                manifest.publication_key,
+                provider_container_id="c-different",
+                upload_uri=UPLOAD_URI,
+            )
+
+        # Claim upload, then mark_provider_observed (and idempotent second call), then mark_provider_failed (and idempotent second call)
+        upload_ledger.claim_upload(manifest.publication_key, "c-1")
+        obs1 = upload_ledger.mark_provider_observed(manifest.publication_key)
+        obs2 = upload_ledger.mark_provider_observed(manifest.publication_key)
+        assert obs1.state == ResumableUploadState.PROVIDER_OBSERVED
+        assert obs2.state == ResumableUploadState.PROVIDER_OBSERVED
+        fail1 = upload_ledger.mark_provider_failed(manifest.publication_key, error_code="err", error_message="failed")
+        fail2 = upload_ledger.mark_provider_failed(manifest.publication_key, error_code="err", error_message="failed")
+        assert fail1.state == ResumableUploadState.PROVIDER_FAILED
+        assert fail2.state == ResumableUploadState.PROVIDER_FAILED
+
+    # Client malformed container / HTTP upload error responses
+    def bad_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "rupload.facebook.com":
+            return _response(req, 400, {"debug_info": {"message": "bad upload stream"}})
+        if req.url.path.endswith(f"/{ACCOUNT_ID}/media"):
+            return _response(req, 200, {})
+        if req.url.path.endswith("/c-no-code"):
+            return _response(req, 200, {"id": "c-no-code"})
+        raise AssertionError(req.url)
+
+    with _client(_config(), httpx.MockTransport(bad_handler)) as client:
+        with pytest.raises(InstagramProviderError, match="did not include an id"):
+            client.create_resumable_reel_container(manifest)
+        with pytest.raises(InstagramProviderError, match="did not include status_code"):
+            client.get_container_status("c-no-code")
+        with pytest.raises(InstagramProviderError):
+            client.upload_local_video(UPLOAD_URI, io.BytesIO(VIDEO_BYTES), file_size=len(VIDEO_BYTES))

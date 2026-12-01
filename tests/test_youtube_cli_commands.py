@@ -44,7 +44,7 @@ def test_youtube_cli_helpers_and_lord_god_confirmation(tmp_path: Path, monkeypat
         yt_cli._load_copy_fix_plan(missing)
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"schema_name": "wrong"}), encoding="utf-8")
-    with pytest.raises(ValueError, match="Expected a video-manager.youtube-copy-fix-plan"):
+    with pytest.raises(ValueError, match=r"Expected a video-manager\.youtube-copy-fix-plan"):
         yt_cli._load_copy_fix_plan(bad)
     bad.write_text(
         json.dumps({"schema_name": "video-manager.youtube-copy-fix-plan", "operations": ["not-dict"]}),
@@ -355,4 +355,141 @@ def test_youtube_cli_release_subcommands_fail_closed_on_relative_or_missing_inpu
     assert (
         runner.invoke(youtube_app, ["release-reconcile", "--plan", str(missing), "--data-dir", str(rel_dir)]).exit_code
         == 2
+    )
+
+
+def test_youtube_cli_components_login_accounts_channels_quota_and_recent_guards(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret_file = tmp_path / "client_secret.json"
+    secret_file.write_text(
+        json.dumps(
+            {
+                "installed": {
+                    "client_id": "123456789012-abc.apps.googleusercontent.com",
+                    "client_secret": "GOCSPX-test",
+                    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                    "token_uri": "https://oauth2.googleapis.com/token",
+                    "redirect_uris": ["http://localhost"],
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    monkeypatch.setattr(
+        yt_cli,
+        "get_settings",
+        lambda: SimpleNamespace(
+            data_dir=data_dir,
+            youtube_client_secret_file=secret_file,
+            youtube_oauth_timeout_seconds=10,
+        ),
+    )
+
+    store, cfg, client = yt_cli._components("legendary-poet")
+    assert cfg.client_id.startswith("123456789012-")
+    client.close()
+    _store2, _cfg2, writer = yt_cli._writer_components("legendary-poet")
+    writer.close()
+
+    # login fail-closed config/registry/existing-token guards
+    assert (
+        runner.invoke(youtube_app, ["login", "--account", "bad alias!", "--client-secret", str(secret_file)]).exit_code
+        == 2
+    )
+    # Token without account registry -> untrusted alias guard
+    tok = OAuthToken(
+        access_token="at",
+        refresh_token="rt",
+        token_type="Bearer",
+        scopes=[YOUTUBE_FORCE_SSL_SCOPE],
+        expires_at=datetime(2099, 1, 1, tzinfo=UTC),
+    )
+    store.save_token("legendary-poet", tok)
+    res_untrusted = runner.invoke(youtube_app, ["login", "--account", "legendary-poet"])
+    assert res_untrusted.exit_code == 2
+    assert "no trusted channel identity" in res_untrusted.output
+
+    # Register trusted channel, then login without --force -> already authorized guard
+    store.save_account(
+        YouTubeAccount(
+            alias="legendary-poet",
+            token_file=str(store.token_path("legendary-poet")),
+            channels=[ChannelIdentity(channel_id=POET_CHANNEL, title="Poet", url="https://youtube.com")],
+        )
+    )
+    res_exists = runner.invoke(youtube_app, ["login", "--account", "legendary-poet"])
+    assert res_exists.exit_code == 2
+    assert "already authorized" in res_exists.output
+
+    # accounts command with valid + broken registry
+    assert runner.invoke(youtube_app, ["accounts"]).exit_code == 0
+
+    # channels empty list warning
+    class EmptyClient:
+        def list_my_channels(self):
+            return []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return None
+
+    monkeypatch.setattr(yt_cli, "_components", lambda _a, _c=None: (store, cfg, EmptyClient()))
+    res_ch = runner.invoke(youtube_app, ["channels", "--account", "legendary-poet"])
+    assert res_ch.exit_code == 0
+    assert "No channels returned" in res_ch.output
+
+    # recent mismatch channel -> exit 2
+    res_rec_bad = runner.invoke(youtube_app, ["recent", "--account", "legendary-poet", "--channel", POET_CHANNEL])
+    assert res_rec_bad.exit_code == 2
+
+    # quota-status & quota-configure mismatch + valid configure
+    assert runner.invoke(youtube_app, ["quota-status", "--client-secret", str(tmp_path / "nope.json")]).exit_code == 2
+    assert runner.invoke(youtube_app, ["quota-status"]).exit_code == 0
+    assert (
+        runner.invoke(
+            youtube_app,
+            [
+                "quota-configure",
+                "--confirm-project-number",
+                "999",
+                "--pacific-day",
+                "2026-11-30",
+                "--shared",
+                "1000",
+                "--search",
+                "100",
+                "--uploads",
+                "100",
+                "--evidence",
+                "reviewed-console",
+            ],
+        ).exit_code
+        == 2
+    )
+    assert (
+        runner.invoke(
+            youtube_app,
+            [
+                "quota-configure",
+                "--confirm-project-number",
+                "123456789012",
+                "--pacific-day",
+                "2026-11-30",
+                "--shared",
+                "1000",
+                "--search",
+                "100",
+                "--uploads",
+                "100",
+                "--evidence",
+                "reviewed-console",
+            ],
+        ).exit_code
+        == 0
     )

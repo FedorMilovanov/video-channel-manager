@@ -913,3 +913,54 @@ def test_rich_provider_block_tree_table_map_media_and_multipart_guards() -> None
             timeout=TelegramRichRequestTimeout(),
         )
         assert resp.status_code == 200
+
+    # Provider-assigned file normalization, expected rich message, and remaining media/block guards
+    assert rp._provider_assigned_file_evidence("photo", []) == {"invalid_provider_media": True}
+    assert rp._provider_assigned_file_evidence("unknown", {}) == {"invalid_provider_media": True}
+    assert rp._provider_assigned_file_evidence("audio", "bad") == {"invalid_provider_media": True}
+    assert rp._provider_assigned_file_evidence("audio", {"duration": 12})["duration"] == 12
+
+    with pytest.raises(ValueError, match="has no items"):
+        rp._validate_block_tree([{"type": "list", "items": []}], outgoing=True)
+    with pytest.raises(ValueError, match="invalid InputMedia"):
+        rp._validate_block_tree([{"type": "photo", "photo": "bad"}], outgoing=True)
+    with pytest.raises(ValueError, match="no media identity"):
+        rp._validate_block_tree([{"type": "photo", "photo": {"type": "photo", "media": ""}}], outgoing=True)
+    with pytest.raises(ValueError, match="no PhotoSize objects"):
+        rp._validate_block_tree([{"type": "photo", "photo": []}], outgoing=False)
+    with pytest.raises(ValueError, match="500-block limit"):
+        rp._validate_block_tree([{"type": "paragraph", "text": "x"}] * 501, outgoing=True)
+
+    for bad_media_in, match in (
+        ({"html": "x", "media": ["bad"]}, "contain exactly id and media"),
+        ({"html": "x", "media": [{"id": "m1", "media": "bad"}]}, "must be an InputMedia object"),
+        ({"html": "x", "media": [{"id": "m1", "media": {"type": "doc"}}]}, "unsupported media type"),
+        ({"html": "x", "media": [{"id": "m1", "media": {"type": "photo", "media": ""}}]}, "no reusable file id"),
+        (
+            {
+                "html": "x",
+                "media": [
+                    {"id": "m1", "media": {"type": "photo", "media": "attach://m1"}},
+                    {"id": "m1", "media": {"type": "photo", "media": "attach://m1"}},
+                ],
+            },
+            "ids must be unique",
+        ),
+        (
+            {
+                "blocks": [{"type": "paragraph", "text": "x"}],
+                "media": [{"id": "m1", "media": {"type": "photo", "media": "attach://m1"}}],
+            },
+            "embed media in blocks",
+        ),
+    ):
+        with pytest.raises(ValueError, match=match):
+            rp._validate_input_rich_message(bad_media_in)
+
+    for bad_exp, match in (
+        ({"blocks": [{"type": "paragraph", "text": "x"}], "extra": 1}, "unsupported fields"),
+        ({"blocks": []}, "non-empty blocks list"),
+        ({"blocks": [{"type": "paragraph", "text": "x"}], "is_rtl": "no"}, "is_rtl must be a boolean"),
+    ):
+        with pytest.raises(ValueError, match=match):
+            rp._validate_expected_rich_message(bad_exp)

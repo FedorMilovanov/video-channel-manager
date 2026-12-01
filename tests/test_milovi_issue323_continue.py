@@ -486,3 +486,111 @@ def test_tampered_status_observation_digest_stops_before_journal_use(
     assert result["promotion_preflight"] is None
     assert result["preflight_digest_confirmed"] is False
     assert "digest mismatch" in result["blockers"][0]
+
+
+def test_continue_preview_fail_closed_blocker_branches(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from video_channel_manager.platforms.vk.milovi_issue323_continue import (
+        PromotionDispatchBlockedBeforeProvider,
+        PromotionRecoveryRequired,
+        run_issue_323_continue,
+    )
+    from video_channel_manager.platforms.vk.milovi_issue323_promotion_journal import (
+        PromotionDispatchStatus,
+    )
+
+    # _single_unresolved_dispatch & _single_unstarted_intent recovery-required guards
+    op_started = SimpleNamespace(status=PromotionDispatchStatus.EDIT_DISPATCH_STARTED)
+    op_unknown = SimpleNamespace(status=PromotionDispatchStatus.UNKNOWN_REQUIRES_RECONCILIATION)
+    op_intent = SimpleNamespace(status=PromotionDispatchStatus.EDIT_INTENT)
+
+    with pytest.raises(PromotionRecoveryRequired, match="multiple unresolved"):
+        continue_module._single_unresolved_dispatch(SimpleNamespace(operations=(op_started, op_unknown)))  # type: ignore[arg-type]
+    with pytest.raises(PromotionRecoveryRequired, match="both unresolved dispatch and unstarted intent"):
+        continue_module._single_unresolved_dispatch(SimpleNamespace(operations=(op_started, op_intent)))  # type: ignore[arg-type]
+    with pytest.raises(PromotionRecoveryRequired, match="multiple unstarted edit intents"):
+        continue_module._single_unstarted_intent(SimpleNamespace(operations=(op_intent, op_intent)))  # type: ignore[arg-type]
+
+    # _dispatch_existing_intent account & community validation guards
+    dummy_journal = initialize_promotion_journal(
+        spec=_spec(),
+        observation=_observation(),
+        created_at="2026-08-16T10:05:00+00:00",
+    )
+    with pytest.raises(PromotionDispatchBlockedBeforeProvider, match="lost the exact VK account alias"):
+        continue_module._dispatch_existing_intent(
+            status_payload={"account_alias": ""},
+            promotion_journal_path=tmp_path / "j.json",
+            journal=dummy_journal,
+            envelope=SimpleNamespace(),  # type: ignore[arg-type]
+        )
+    with pytest.raises(PromotionDispatchBlockedBeforeProvider, match="unexpected VK community"):
+        continue_module._dispatch_existing_intent(
+            status_payload={"account_alias": "milovi-vk", "community_id": 999},
+            promotion_journal_path=tmp_path / "j.json",
+            journal=dummy_journal,
+            envelope=SimpleNamespace(),  # type: ignore[arg-type]
+        )
+
+    # Status probe missing promotion_observation
+    paths = _paths(tmp_path / "no-obs")
+    paths["output_path"].parent.mkdir(parents=True)
+    monkeypatch.setattr(continue_module, "run_issue_323_status_probe", lambda **_kw: {"status": "blocked"})
+    res_no_obs = run_issue_323_continue_preview(**paths)
+    assert res_no_obs["continuation_status"] == "blocked"
+    assert "lost typed promotion_observation" in res_no_obs["blockers"][0]
+
+    # Both preflight_digest_confirmation and provider_dispatch_confirmation supplied simultaneously
+    observation = _observation()
+    monkeypatch.setattr(continue_module, "run_issue_323_status_probe", lambda **_kw: _status_payload(observation))
+    paths2 = _paths(tmp_path / "both-conf")
+    paths2["output_path"].parent.mkdir(parents=True)
+    _write_spec(paths2["promotion_spec_path"], _spec())
+    res_both = run_issue_323_continue(
+        **paths2,
+        preflight_digest_confirmation="sha256:a",
+        provider_dispatch_confirmation="sha256:b",
+    )
+    assert res_both["continuation_status"] == "blocked"
+    assert "must be separate invocations" in res_both["blockers"][0]
+
+    # Provider dispatch confirmation without existing journal
+    res_no_j_disp = run_issue_323_continue(
+        **paths2,
+        provider_dispatch_confirmation="sha256:b",
+    )
+    assert res_no_j_disp["continuation_status"] == "blocked"
+    assert "requires an existing durable promotion journal" in res_no_j_disp["blockers"][0]
+
+    # Existing journal + journal_init_confirmation rejected, and invalid journal JSON rejected
+    paths2["promotion_journal_path"].write_text("{corrupt", encoding="utf-8")
+    res_reinit = run_issue_323_continue_preview(
+        **paths2,
+        journal_init_confirmation=PROMOTION_JOURNAL_INIT_CONFIRMATION,
+    )
+    assert res_reinit["continuation_status"] == "blocked"
+    assert "already exists" in res_reinit["blockers"][0]
+
+    res_corrupt = run_issue_323_continue_preview(**paths2)
+    assert res_corrupt["continuation_status"] == "blocked"
+    assert "Promotion journal is invalid" in res_corrupt["blockers"][0]
+
+    # Valid initialized journal with all ADOPT_REVIEWED_EXACT -> no_promotion_mutations_required,
+    # and provider_dispatch_confirmation when no unstarted EDIT_INTENT exists -> blocked
+    paths2["promotion_journal_path"].write_text(
+        json.dumps(dummy_journal.as_dict(), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    res_noop = run_issue_323_continue_preview(**paths2)
+    assert res_noop["continuation_status"] == "no_promotion_mutations_required"
+
+    res_disp_no_intent = run_issue_323_continue(
+        **paths2,
+        provider_dispatch_confirmation="sha256:unused",
+    )
+    assert res_disp_no_intent["continuation_status"] == "blocked"
+    assert "no durable unstarted EDIT_INTENT" in res_disp_no_intent["blockers"][0]

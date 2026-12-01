@@ -103,7 +103,7 @@ def test_muted_video_fails_closed_on_binding_drift(
     mocked_video = video.model_copy(update={"candidate_path": str(candidate_copy)})
     old_loader = feed._load_video
     monkeypatch.setattr(feed, "_load_video", lambda p: mocked_video if p == old_video_path else old_loader(p))
-    with pytest.raises(ValueError, match="caption digest differs|lacks exact audio-free source binding"):
+    with pytest.raises(ValueError, match=r"caption digest differs|lacks exact audio-free source binding"):
         feed.validate_bundle(ID)
 
 
