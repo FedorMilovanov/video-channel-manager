@@ -64,12 +64,7 @@ def _record_synthetic_verified(checkout: Path, row: dict, *, changes: dict[str, 
 def two_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[dict]:
     # This fixture tests the receipt/state audit only. Its synthetic pending
     # ledger is intentionally built below the separate muted15 release gate.
-    def structural_only_validation(
-        publication_id: str,
-        *,
-        require_release_authorized: bool = False,
-        require_execution_authorized: bool = False,
-    ) -> dict[str, object]:
+    def structural_only_validation(publication_id: str, **_kwargs: object) -> dict[str, object]:
         return {"valid": True, "publication_id": publication_id}
 
     monkeypatch.setattr(feed, "validate_bundle", structural_only_validation)
