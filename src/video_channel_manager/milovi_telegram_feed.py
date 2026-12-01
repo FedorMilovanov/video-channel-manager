@@ -554,6 +554,7 @@ def validate_bundle(
 
     payload_kind: Literal["photo", "message", "video"]
     muted_variant_rights_approved: bool | None = None
+    muted_variant_editorial_blockers: list[str] = []
     if isinstance(item.payload, GenericPhotoPayload):
         _require_only_binding(paths, "media")
         media = _load_media(paths["media"])
@@ -643,11 +644,21 @@ def validate_bundle(
                 or candidate.get("accepted_video", {}).get("artifact_git_blob_sha1") != video.artifact_git_blob_sha1
             ):
                 raise ValueError("Milovi muted candidate lacks exact audio-free source binding")
-            if isinstance(video, MiloviFeedAdditionalMutedVideoBinding) and (
-                candidate.get("source", {}).get("parent_sha256") != accepted.get("source_sha256")
-                or accepted.get("source_video_stream_sha256") != accepted.get("muted_video_stream_sha256")
-            ):
-                raise ValueError("Milovi muted15 candidate lacks exact parent video-stream identity")
+            if isinstance(video, MiloviFeedAdditionalMutedVideoBinding):
+                if (
+                    candidate.get("source", {}).get("parent_sha256") != accepted.get("source_sha256")
+                    or accepted.get("source_video_stream_sha256") != accepted.get("muted_video_stream_sha256")
+                ):
+                    raise ValueError("Milovi muted15 candidate lacks exact parent video-stream identity")
+                editorial_guards = candidate.get("editorial_guards")
+                if not isinstance(editorial_guards, dict) or editorial_guards.get("source_visual_rights_verified") is not True:
+                    muted_variant_editorial_blockers.append("source_visual_rights_not_verified")
+                if (
+                    accepted.get("historical_duplicates_reconciled") is not True
+                    or not isinstance(editorial_guards, dict)
+                    or editorial_guards.get("historical_duplicate_reconciliation_required") is not False
+                ):
+                    muted_variant_editorial_blockers.append("historical_duplicate_reconciliation_pending")
         elif (
             video.artifact_repository != VIDEO_ARTIFACT_REPOSITORY
             or video.artifact_ref != VIDEO_ARTIFACT_REF
@@ -676,6 +687,11 @@ def validate_bundle(
             raise ValueError("Milovi release review provenance does not bind exact publication_id")
         if muted_variant_rights_approved is False:
             raise ValueError("Milovi muted video still lacks exact content and visual-rights approval")
+        if muted_variant_editorial_blockers:
+            raise ValueError(
+                "Milovi muted video still requires exact source visual-rights and historical duplicate clearance: "
+                + ", ".join(muted_variant_editorial_blockers)
+            )
     if require_execution_authorized:
         if not authority.execution_authorized or not authority.provider_mutation_allowed:
             raise ValueError("fresh exact Milovi execution authority is missing")
@@ -684,7 +700,7 @@ def validate_bundle(
         if authority.release_digest != release.digest:
             raise ValueError("Milovi execution authority does not bind exact authorized release digest")
 
-    blockers: list[str] = []
+    blockers: list[str] = list(muted_variant_editorial_blockers)
     if not release.release_authorized:
         blockers.append("release_authorized=false")
     if not authority.execution_authorized:
@@ -693,6 +709,7 @@ def validate_bundle(
         blockers.append("provider_mutation_allowed=false")
     return {
         "valid": True,
+        "publishable": not blockers,
         "publication_id": publication_id,
         "payload_kind": payload_kind,
         "release_digest": release.digest,
