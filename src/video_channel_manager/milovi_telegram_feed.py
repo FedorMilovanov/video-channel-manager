@@ -42,23 +42,23 @@ VIDEO_ARTIFACT_REF = "agent/milovi-video-accepted-73c578eff825"
 VIDEO_EVIDENCE_SHA256 = "sha256:73c578eff82563300c463361bd3998caeba8a083ce0de4ed29cc271617dfd6ae"
 MUTED_VIDEO_VARIANTS_PATH = Path("content/telegram/milovi-cake/accepted-video-variants-2026-11.json")
 MUTED15_EDITORIAL_PLAN_PATH = Path("content/telegram/milovi-cake/november-muted15-editorial-plan-20261106.json")
-MUTED15_MEDIA_IDS = frozenset(
+MUTED15_PUBLICATION_IDS = frozenset(
     {
-        "v01-muted",
-        "v02-muted",
-        "v03-muted",
-        "v04-muted",
-        "v05-muted",
-        "v06-muted",
-        "v07-muted",
-        "v08-muted",
-        "v09-muted",
-        "v10-muted",
-        "v11-muted",
-        "v13-muted",
-        "v14-muted",
-        "v15-muted",
-        "v16-muted",
+        "milovi-feed-20261108-001",
+        "milovi-feed-20261109-001",
+        "milovi-feed-20261110-001",
+        "milovi-feed-20261111-001",
+        "milovi-feed-20261112-001",
+        "milovi-feed-20261113-001",
+        "milovi-feed-20261114-001",
+        "milovi-feed-20261115-001",
+        "milovi-feed-20261116-001",
+        "milovi-feed-20261117-001",
+        "milovi-feed-20261118-001",
+        "milovi-feed-20261119-001",
+        "milovi-feed-20261120-001",
+        "milovi-feed-20261121-001",
+        "milovi-feed-20261122-001",
     }
 )
 RETIRED_PUBLICATIONS_PATH = Path("content/telegram/milovi-cake/retired-publications-2026-11.json")
@@ -669,7 +669,7 @@ def validate_bundle(
                     "source_video_stream_sha256"
                 ) != accepted.get("muted_video_stream_sha256"):
                     raise ValueError("Milovi muted candidate lacks exact parent video-stream identity")
-                if video.media_id in MUTED15_MEDIA_IDS:
+                if publication_id in MUTED15_PUBLICATION_IDS:
                     editorial_guards = candidate.get("editorial_guards")
                     editorial_plan = _read_json(MUTED15_EDITORIAL_PLAN_PATH)
                     plan_rows = editorial_plan.get("items")
