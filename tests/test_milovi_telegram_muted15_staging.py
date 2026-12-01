@@ -81,9 +81,15 @@ def test_fifteen_muted_edits_are_exact_but_editorially_blocked_until_clearance()
         assert result["publishable"] is False
         assert result["execution_authorized"] is True
         assert result["provider_mutation_allowed"] is True
-        with pytest.raises(ValueError, match="still requires exact source visual-rights and historical duplicate clearance"):
+        with pytest.raises(
+            ValueError,
+            match="still requires exact source visual-rights and historical duplicate clearance",
+        ):
             validate_bundle(pid, require_release_authorized=True)
-        with pytest.raises(ValueError, match="still requires exact source visual-rights and historical duplicate clearance"):
+        with pytest.raises(
+            ValueError,
+            match="still requires exact source visual-rights and historical duplicate clearance",
+        ):
             validate_bundle(pid, require_execution_authorized=True)
     assert len(ids) == len(hashes) == len(dates) == 15
     assert min(dates).startswith("2026-11-08T19:00")
