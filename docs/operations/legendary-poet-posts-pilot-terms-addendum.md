@@ -10,7 +10,7 @@ This text is proposed language for a future update to the public [Video Channel 
 
 If Google expressly approves the VCM Google Cloud project for the YouTube Posts API pilot, and the channel owner separately enables the feature after reviewing the updated Privacy Policy, VCM may use the official `posts.list` method to retrieve Community posts belonging only to the owner's exact The Legendary Poet channel (`UC-78ys2S3cQ3lpqgXfo-SvQ`).
 
-The proposed feature is strictly read-only. It is intended to inventory the owner's own posts and reconcile their IDs, text, publication times, and publication/archive status with the owner's local editorial records.
+The proposed feature is strictly read-only. It is intended to display the owner's own Community posts and the source-returned IDs, text, publication times, and publication/archive status in a local owner-only view. It will not compare API Data with local editorial records or create new or derived data or metrics.
 
 The feature does not authorize VCM to:
 - create or publish a Community post;
@@ -29,7 +29,7 @@ The existing VCM ordinary YouTube Data API quota approval does not imply Posts A
 
 ## No change to YouTube content
 
-The read-only pilot does not modify content or visibility settings on YouTube. The owner remains responsible for all editorial, rights, and publication decisions. Local inventory and audit reports do not constitute a publication instruction.
+The read-only pilot does not modify content or visibility settings on YouTube. The owner remains responsible for all editorial, rights, and publication decisions. Displaying the source-returned fields does not constitute a publication instruction.
 
 ## Publication gate
 
