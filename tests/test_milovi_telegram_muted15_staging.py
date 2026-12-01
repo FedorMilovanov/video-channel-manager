@@ -127,6 +127,14 @@ def test_one_new_video_refuses_tampered_source_bytes(tmp_path: Path) -> None:
         materialize_video(pid, source_path=tampered)
 
 
+def test_24nov_v01_reuse_is_not_retroactively_muted15_blocked() -> None:
+    publication_id = "milovi-feed-20261124-001"
+    assert publication_id not in MUTED15_PUBLICATION_IDS
+    result = validate_bundle(publication_id)
+    assert "source_visual_rights_not_verified" not in result["blockers"]
+    assert "historical_duplicate_reconciliation_pending" not in result["blockers"]
+
+
 def test_existing_v12_is_not_overwritten_by_fifteen_new_variants() -> None:
     variants = json.loads(MUTED_VIDEO_VARIANTS_PATH.read_text(encoding="utf-8"))["variants"]
     original = variants["v12-muted"]
