@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from scripts import milovi_school_reading_due as school
+from video_channel_manager import milovi_telegram_feed as feed
 from video_channel_manager.milovi_telegram_feed import state_init
 from video_channel_manager.telegram_multichannel_release import load_release
 
@@ -19,6 +20,16 @@ ORIGINAL = school.ORIGINAL_PARIS_BREST
 CROISSANT = "milovi-feed-20261121-002"
 STOHRER = "milovi-feed-20261125-001"
 FEED = Path("content/telegram/milovi-cake/feed")
+
+
+def _state_init_synthetic(pid: str, checkout: Path) -> None:
+    """Create receipt-test state below the separate muted15 editorial gate."""
+    def structural_only_validation(publication_id: str, **_kwargs: object) -> dict[str, object]:
+        return {"valid": True, "publication_id": publication_id}
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(feed, "validate_bundle", structural_only_validation)
+        state_init(pid, state_checkout=checkout)
 
 
 def _initialized(checkout: Path, *, early: bool = True) -> None:
@@ -415,7 +426,7 @@ def test_full_school_first_ten_proof_can_pass_without_provider_access(
 ) -> None:
     _initialized(tmp_path, early=False)
     for number, pid in enumerate(school.FIRST_TEN, start=31):
-        state_init(pid, state_checkout=tmp_path)
+        _state_init_synthetic(pid, tmp_path)
         _set_state(tmp_path, pid, state="published", message_id=number)
     before = _snapshot(tmp_path)
 
@@ -440,7 +451,7 @@ def test_first_ten_and_predecessors_require_exact_protected_receipts(
 ) -> None:
     _initialized(tmp_path)
     video = school.FIRST_TEN[0]
-    state_init(video, state_checkout=tmp_path)
+    _state_init_synthetic(video, tmp_path)
     _set_state(tmp_path, video, state="published", message_id=30)
     ledger_path = tmp_path / FEED / f"{video}.json"
     index_path = tmp_path / FEED / "index.json"
