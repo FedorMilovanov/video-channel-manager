@@ -10,7 +10,7 @@ This text is proposed language for a future update to the public [Video Channel 
 
 If Google approves the YouTube Posts API pilot and the owner explicitly enables the feature, Video Channel Manager will use only the documented read-only `posts.list` method to retrieve Community posts belonging to the exact owner-managed channel **The Legendary Poet** (`UC-78ys2S3cQ3lpqgXfo-SvQ`).
 
-The feature is intended to reconcile the owner's current YouTube Community post inventory with the owner's local editorial records. It may retrieve:
+The feature is intended to display the owner's current YouTube Community post inventory in a local owner-only view. It does not compare API Data with local editorial records or create derived reports. It may retrieve:
 - YouTube post IDs;
 - the channel ID associated with each post;
 - post text;
@@ -19,7 +19,7 @@ The feature is intended to reconcile the owner's current YouTube Community post 
 
 The initial implementation will request only the `id`, `snippet`, and `status` parts. It will not request post statistics or image attachment metadata. It will not download, copy, cache, or redistribute post images, videos, or other audiovisual content.
 
-The owner-authorized request may return scheduled or archived posts that are visible only to the channel owner. Such information is Authorized Data. It is processed locally for the owner's inventory and editorial reconciliation, and is not made public or shared with unrelated third parties. Access is limited to the authorizing owner and agents expressly approved by that owner.
+The owner-authorized request may return scheduled or archived posts that are visible only to the channel owner. Such information is Authorized Data. It is processed locally solely to display the source-returned fields to the authorizing owner; it is not compared with other sources, converted into derived data, made public, or shared with unrelated third parties. Access is limited to the authorizing owner and agents expressly approved by that owner.
 
 The Posts pilot feature will not:
 - create, publish, schedule, edit, archive, or delete posts;
@@ -30,7 +30,7 @@ The Posts pilot feature will not:
 
 ## Storage and retention
 
-Post text, identifiers, timestamps, and status returned by `posts.list` will be stored only as needed for the owner's current reconciliation task. The VCM implementation must refresh or delete this non-statistical API Data within 30 calendar days. It must not preserve a permanent copy of the YouTube API response or treat the response as a substitute for an independently maintained editorial source.
+Post text, identifiers, timestamps, and status returned by `posts.list` will be stored only as needed for the owner's current viewing task. The VCM implementation must refresh or delete this non-statistical API Data within 30 calendar days. It must not preserve a permanent copy of the YouTube API response, compare it with local editorial records, or create derived data from it.
 
 No API Data from this feature will be sent to a third-party analytics, advertising, or data-broker service. The initial proposed implementation is local-only, apart from requests to and responses from Google's official YouTube API infrastructure.
 
