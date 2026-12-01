@@ -53,7 +53,7 @@ jobs:
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow milovi-telegram-feed-quality.yml --sha "$GITHUB_SHA"
 
-      - name: Validate all fifteen exact released videos without provider access
+      - name: Validate frozen muted15 bundles and report editorial blockers without provider access
         run: python -m scripts.milovi_muted15_due validate
 
       - name: Check out shared protected state branch
