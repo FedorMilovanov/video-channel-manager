@@ -11,7 +11,7 @@ from scripts import milovi_muted15_due as due
 from video_channel_manager.milovi_telegram_feed import PENDING_NULL_ATTEMPT_FIELDS
 
 
-def test_every_approved_muted_release_has_exact_date_source_and_owner_scope() -> None:
+def test_fifteen_muted_release_rows_are_exact_but_editorially_blocked() -> None:
     rows = due.reviewed_items()
     assert len(rows) == 15
     assert rows[0]["publication_id"] == due.EXACT_FIRST
