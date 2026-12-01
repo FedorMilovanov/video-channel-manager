@@ -443,3 +443,424 @@ def test_svodka_outcome_artifact_http_json_and_validation_guards(monkeypatch: py
     monkeypatch.setattr(outcome_artifact.urllib.request, "urlopen", _boom)
     with pytest.raises(RuntimeError, match="proof unavailable"):
         outcome_artifact._safe_github_json("https://api.github.test/x", token="t")
+
+
+def _valid_proof_request() -> dict[str, Any]:
+    return {
+        "run_payload": _run(".github/workflows/svodka-canary.yml", "workflow_dispatch"),
+        "jobs_payload": _jobs(".github/workflows/svodka-canary.yml"),
+        "artifacts_payload": _artifacts(),
+        "dispatch": _dispatch(),
+        "source_run_id": RUN_ID,
+        "source_run_attempt": ATTEMPT,
+        "requested_publication_id": PUBLICATION_ID,
+        "now": NOW,
+    }
+
+
+def _prove_with_overrides(**overrides: Any) -> object:
+    request = _valid_proof_request()
+    request.update(overrides)
+    return prove_provider_outcome_artifact(**request)
+
+
+@pytest.mark.parametrize("value", ["", "0", "00", "01", "-1", "+1", "1.0", " 1"])
+def test_artifact_identifiers_must_be_canonical_positive_integers(value: str) -> None:
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        outcome_artifact._positive_integer(value, field_name="run_id")
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        artifact_name(value, ATTEMPT)
+
+
+def test_proof_step_lookup_rejects_missing_ambiguous_and_malformed_job_shapes() -> None:
+    with pytest.raises(ValueError, match="has no jobs list"):
+        outcome_artifact._single_named_step({}, "Persist")
+
+    assert (
+        outcome_artifact._single_named_step(
+            {"jobs": [None, {"steps": None}, {"steps": [{"name": "Persist", "conclusion": "success"}]}]},
+            "Persist",
+        )["conclusion"]
+        == "success"
+    )
+
+    with pytest.raises(ValueError, match="cannot prove unique source step"):
+        outcome_artifact._single_named_step(
+            {"jobs": [{"steps": [{"name": "Persist"}, {"name": "Persist"}]}]}, "Persist"
+        )
+
+
+def test_proof_rejects_each_run_and_dispatch_identity_mismatch() -> None:
+    cases: list[tuple[dict[str, Any], dict[str, Any], str]] = []
+    run = _run(".github/workflows/svodka-canary.yml", "workflow_dispatch")
+    run["run_attempt"] = "invalid"
+    cases.append(({"run_payload": run}, {}, "run attempt differs"))
+
+    for field, value, message in (
+        ("head_branch", "feature", "not executed from main"),
+        ("status", "in_progress", "not completed"),
+        ("path", ".github/workflows/unknown.yml@main", "not a recognized"),
+        ("event", "push", "event does not match"),
+    ):
+        payload = _run(".github/workflows/svodka-canary.yml", "workflow_dispatch")
+        payload[field] = value
+        cases.append(({"run_payload": payload}, {}, message))
+
+    dispatch_changes = (
+        ({"workflow_run_id": "31260000002"}, "run id differs"),
+        ({"workflow_run_attempt": "2"}, "run attempt differs"),
+        ({"publication_id": "svodka-other-publication"}, "publication differs"),
+        ({"github_sha": "9" * 40}, "head SHA differs"),
+    )
+    for update, message in dispatch_changes:
+        cases.append(({}, {"dispatch": _dispatch().model_copy(update=update)}, message))
+
+    for request_changes, replacements, message in cases:
+        kwargs = _valid_proof_request()
+        kwargs.update(request_changes)
+        kwargs.update(replacements)
+        with pytest.raises(ValueError, match=message):
+            prove_provider_outcome_artifact(**kwargs)
+
+
+def test_proof_requires_successful_persist_send_and_archive_steps() -> None:
+    path = ".github/workflows/svodka-canary.yml"
+    contract = PROVIDER_WORKFLOWS[path]
+    for step_name, message in (
+        (contract.persist_step, "durable intent step was not successful"),
+        (contract.send_step, "provider send step was not executed"),
+        (contract.archive_step, "artifact was not archived successfully"),
+    ):
+        jobs = _jobs(path)
+        jobs["jobs"][0]["steps"] = [
+            {**step, "conclusion": "failure" if step["name"] == step_name else step["conclusion"]}
+            for step in jobs["jobs"][0]["steps"]
+        ]
+        with pytest.raises(ValueError, match=message):
+            _prove_with_overrides(jobs_payload=jobs)
+
+    with pytest.raises(ValueError, match="final state-persistence step already succeeded"):
+        _prove_with_overrides(jobs_payload=_jobs(path, final_conclusion="success"))
+
+
+def test_proof_rejects_malformed_or_unbound_artifact_metadata() -> None:
+    cases: list[tuple[dict[str, Any], str]] = [
+        ({"artifacts_payload": {}}, "no artifacts list"),
+        ({"artifacts_payload": {"artifacts": [None]}}, "exactly one archived"),
+    ]
+    for field, value, message in (
+        ("id", "not-an-id", "metadata is invalid"),
+        ("size_in_bytes", "not-a-size", "metadata is invalid"),
+        ("id", 0, "metadata is invalid"),
+        ("size_in_bytes", 0, "metadata is invalid"),
+        ("size_in_bytes", outcome_artifact.MAX_OUTCOME_ARCHIVE_BYTES + 1, "unexpectedly large"),
+        ("digest", "sha256:bad", "no exact sha256 digest"),
+        ("workflow_run", None, "no workflow-run provenance"),
+    ):
+        artifact = _artifacts()["artifacts"][0]
+        artifact[field] = value
+        cases.append(({"artifacts_payload": {"artifacts": [artifact]}}, message))
+
+    for field, value, message in (
+        ("id", 31260000002, "run id differs"),
+        ("head_sha", "9" * 40, "head SHA differs"),
+    ):
+        artifact = _artifacts()["artifacts"][0]
+        artifact["workflow_run"][field] = value
+        cases.append(({"artifacts_payload": {"artifacts": [artifact]}}, message))
+
+    for overrides, message in cases:
+        with pytest.raises(ValueError, match=message):
+            _prove_with_overrides(**overrides)
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        _prove_with_overrides(now=datetime(2026, 8, 8, 12, 0))
+
+
+def test_artifact_byte_transport_fails_closed_on_http_errors_redirects_and_oversize(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import urllib.error
+    import urllib.request
+
+    class _Response:
+        def __init__(self, payload: bytes) -> None:
+            self.payload = payload
+
+        def __enter__(self) -> _Response:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def read(self, size: int = -1) -> bytes:
+            return self.payload if size < 0 else self.payload[:size]
+
+    assert outcome_artifact._bounded_read(_Response(b"abc"), max_bytes=3) == b"abc"
+    with pytest.raises(ValueError, match="exceeds the allowed size"):
+        outcome_artifact._bounded_read(_Response(b"abcd"), max_bytes=3)
+
+    class _Opener:
+        def __init__(self, failure: BaseException) -> None:
+            self.failure = failure
+
+        def open(self, request: urllib.request.Request, timeout: int) -> _Response:
+            assert timeout == 30
+            raise self.failure
+
+    def run_with(failure: BaseException, *, storage_failure: BaseException | None = None) -> None:
+        monkeypatch.setattr(
+            outcome_artifact.urllib.request,
+            "build_opener",
+            lambda *_handlers: _Opener(failure),
+        )
+        if storage_failure is None:
+            monkeypatch.setattr(
+                outcome_artifact.urllib.request,
+                "urlopen",
+                lambda *_args, **_kwargs: _Response(b"ok"),
+            )
+        else:
+
+            def fail_storage(*_args: object, **_kwargs: object) -> _Response:
+                raise storage_failure
+
+            monkeypatch.setattr(outcome_artifact.urllib.request, "urlopen", fail_storage)
+
+    failure = urllib.error.HTTPError("https://api.github.test/a", 403, "Forbidden", {}, io.BytesIO())
+    run_with(failure)
+    with pytest.raises(RuntimeError, match="HTTP 403"):
+        outcome_artifact._safe_github_bytes("https://api.github.test/a", token="t", max_bytes=10)
+
+    failure = urllib.error.HTTPError("https://api.github.test/a", 302, "Found", {}, io.BytesIO())
+    run_with(failure)
+    with pytest.raises(RuntimeError, match="redirect has no location"):
+        outcome_artifact._safe_github_bytes("https://api.github.test/a", token="t", max_bytes=10)
+
+    failure = urllib.error.HTTPError(
+        "https://api.github.test/a", 302, "Found", {"Location": "http://evil.test/file"}, io.BytesIO()
+    )
+    run_with(failure)
+    with pytest.raises(ValueError, match="redirect is not a safe HTTPS URL"):
+        outcome_artifact._safe_github_bytes("https://api.github.test/a", token="t", max_bytes=10)
+
+    run_with(OSError("API transport failed"))
+    with pytest.raises(RuntimeError, match="OSError"):
+        outcome_artifact._safe_github_bytes("https://api.github.test/a", token="t", max_bytes=10)
+
+    failure = urllib.error.HTTPError(
+        "https://api.github.test/a",
+        302,
+        "Found",
+        {"Location": "https://storage.test/file"},
+        io.BytesIO(),
+    )
+    run_with(failure, storage_failure=OSError("storage unavailable"))
+    with pytest.raises(RuntimeError, match="artifact unavailable: OSError"):
+        outcome_artifact._safe_github_bytes("https://api.github.test/a", token="t", max_bytes=10)
+
+
+def _test_archive(payload: bytes = b"{}", *, filename: str = "svodka-outcome.json") -> bytes:
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(filename, payload)
+    return buffer.getvalue()
+
+
+def _proof_for_test_archive(archive: bytes) -> Any:
+    import hashlib
+
+    proof = _prove_with_overrides()
+    return proof.model_copy(
+        update={
+            "artifact_size_in_bytes": len(archive),
+            "artifact_digest": "sha256:" + hashlib.sha256(archive).hexdigest(),
+        }
+    )
+
+
+def test_archive_verification_rejects_bad_zip_empty_or_oversized_payloads() -> None:
+    import io
+    import zipfile
+
+    bad_zip = b"not a zip"
+    with pytest.raises(ValueError, match="not a valid ZIP"):
+        outcome_artifact.verify_provider_outcome_archive(bad_zip, _proof_for_test_archive(bad_zip))
+
+    empty = _test_archive(b"")
+    with pytest.raises(ValueError, match="invalid size"):
+        outcome_artifact.verify_provider_outcome_archive(empty, _proof_for_test_archive(empty))
+
+    oversized_payload = b"x" * (outcome_artifact.MAX_OUTCOME_JSON_BYTES + 1)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("svodka-outcome.json", oversized_payload)
+    oversized = buffer.getvalue()
+    with pytest.raises(ValueError, match="invalid size"):
+        outcome_artifact.verify_provider_outcome_archive(oversized, _proof_for_test_archive(oversized))
+
+    invalid_utf8 = _test_archive(b"\xff")
+    with pytest.raises(ValueError, match="valid outcome JSON"):
+        outcome_artifact.verify_provider_outcome_archive(invalid_utf8, _proof_for_test_archive(invalid_utf8))
+
+
+def test_download_rejects_oversized_proofs_before_contacting_github(tmp_path: Path) -> None:
+    archive = _test_archive()
+    oversized_proof = _proof_for_test_archive(archive).model_copy(
+        update={"artifact_size_in_bytes": outcome_artifact.MAX_OUTCOME_ARCHIVE_BYTES + 1}
+    )
+    with pytest.raises(ValueError, match="unexpectedly large"):
+        outcome_artifact.download_verified_provider_outcome(
+            api_url="https://api.github.test",
+            repository="owner/repository",
+            token="token",
+            proof=oversized_proof,
+            output=tmp_path / "outcome.json",
+        )
+
+
+def test_byte_transport_accepts_direct_download_and_no_redirect_handler_blocks_redirects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import urllib.request
+
+    class _Response:
+        def __enter__(self) -> _Response:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def read(self, size: int = -1) -> bytes:
+            return b"direct" if size < 0 else b"direct"[:size]
+
+    class _Opener:
+        def open(self, _request: urllib.request.Request, *, timeout: int) -> _Response:
+            assert timeout == 30
+            return _Response()
+
+    monkeypatch.setattr(outcome_artifact.urllib.request, "build_opener", lambda *_handlers: _Opener())
+    assert outcome_artifact._safe_github_bytes("https://api.github.test/a", token="t", max_bytes=20) == b"direct"
+    assert (
+        outcome_artifact._NoRedirect().redirect_request(
+            urllib.request.Request("https://api.github.test/a"),
+            None,
+            302,
+            "Found",
+            {},
+            "https://storage.test/file",
+        )
+        is None
+    )
+
+
+def test_download_requires_nonblank_token_before_transport(tmp_path: Path) -> None:
+    archive = _test_archive()
+    with pytest.raises(ValueError, match="read credentials"):
+        outcome_artifact.download_verified_provider_outcome(
+            api_url="https://api.github.test",
+            repository="owner/repository",
+            token="  ",
+            proof=_proof_for_test_archive(archive),
+            output=tmp_path / "outcome.json",
+        )
+
+
+def test_archive_rejects_json_size_disagreement_with_zip_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import hashlib
+    import zipfile
+
+    class _Member:
+        filename = "svodka-outcome.json"
+        file_size = 3
+
+        @staticmethod
+        def is_dir() -> bool:
+            return False
+
+    class _Archive:
+        def __enter__(self) -> _Archive:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        @staticmethod
+        def infolist() -> list[_Member]:
+            return [_Member()]
+
+        @staticmethod
+        def read(_member: _Member) -> bytes:
+            return b"{}"
+
+    payload = b"archive"
+    proof = _prove_with_overrides().model_copy(
+        update={
+            "artifact_size_in_bytes": len(payload),
+            "artifact_digest": "sha256:" + hashlib.sha256(payload).hexdigest(),
+        }
+    )
+    monkeypatch.setattr(outcome_artifact.zipfile, "ZipFile", lambda *_args, **_kwargs: _Archive())
+    with pytest.raises(ValueError, match="JSON size differs"):
+        outcome_artifact.verify_provider_outcome_archive(payload, proof)
+    assert zipfile is outcome_artifact.zipfile
+
+
+def test_main_rejects_an_unhandled_parser_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    dispatch_path = tmp_path / "dispatch.json"
+    dispatch_path.write_text(_dispatch().model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(
+        outcome_artifact,
+        "parser",
+        lambda: SimpleNamespace(parse_args=lambda: SimpleNamespace(command="unknown", dispatch=dispatch_path)),
+    )
+    with pytest.raises(AssertionError, match="unhandled command: unknown"):
+        outcome_artifact.main()
+
+
+def test_module_entrypoint_exits_with_cli_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    import runpy
+    import sys
+
+    dispatch_path = tmp_path / "dispatch.json"
+    dispatch_path.write_text(_dispatch().model_dump_json(), encoding="utf-8")
+    outcome = GenericProviderOutcome(
+        schema_name="video-channel-manager.telegram-generic-provider-outcome",
+        schema_version=1,
+        publication_id=PUBLICATION_ID,
+        provider_payload_sha256=PAYLOAD_SHA,
+        provider_effect="may_exist",
+        retryable=False,
+        error="ambiguous response",
+        receipt=None,
+    )
+    outcome_path = tmp_path / "outcome.json"
+    outcome_path.write_text(outcome.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_github_outcome_artifact",
+            "validate",
+            "--dispatch",
+            str(dispatch_path),
+            "--outcome",
+            str(outcome_path),
+            "--publication-id",
+            PUBLICATION_ID,
+        ],
+    )
+
+    with pytest.raises(SystemExit) as raised:
+        runpy.run_path(outcome_artifact.__file__, run_name="__main__")
+
+    assert raised.value.code == 0
+    assert '"valid": true' in capsys.readouterr().out
