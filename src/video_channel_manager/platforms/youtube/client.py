@@ -46,6 +46,10 @@ class YouTubeApiError(RuntimeError):
 
 
 def _revision(payload: object) -> str:
+    # YouTube may return a different top-level ETag for identical videos.list
+    # content. Bind every actual resource field, but not that volatile token.
+    if isinstance(payload, dict) and payload.get("kind") == "youtube#video":
+        payload = {key: value for key, value in payload.items() if key != "etag"}
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return f"sha256:{hashlib.sha256(encoded).hexdigest()}"
 

@@ -5,10 +5,25 @@ from pathlib import Path
 
 import httpx
 
-from video_channel_manager.platforms.youtube.client import YouTubeApiClient
+from video_channel_manager.platforms.youtube.client import YouTubeApiClient, _revision
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.service import YouTubeInventoryService
 from video_channel_manager.platforms.youtube.store import TokenStore
+
+
+def test_video_revision_ignores_only_volatile_etag() -> None:
+    original = {
+        "kind": "youtube#video",
+        "etag": "first-etag",
+        "id": "VID1",
+        "snippet": {"title": "Original", "description": "Body"},
+        "status": {"privacyStatus": "public"},
+    }
+    changed_etag = {**original, "etag": "second-etag"}
+    changed_content = {**original, "snippet": {"title": "Changed", "description": "Body"}}
+
+    assert _revision(changed_etag) == _revision(original)
+    assert _revision(changed_content) != _revision(original)
 
 
 def _client(tmp_path: Path) -> YouTubeApiClient:
