@@ -854,6 +854,8 @@ def state_init(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
 
 
 def state_check(publication_id: str, *, state_checkout: Path, require_publishable: bool = False) -> dict[str, Any]:
+    if require_publishable:
+        validate_bundle(publication_id, require_execution_authorized=True)
     paths = exact_paths(publication_id)
     release = load_release(paths["release"])
     ledger = load_ledger(state_checkout / paths["ledger"], release)
