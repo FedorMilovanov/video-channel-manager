@@ -53,11 +53,11 @@ Legend:
 | Primary business category | OWNER INPUT | Select the truthful category matching the applicant's actual activity |
 | Organization size/type | Independent Developer / Sole Proprietor | Candidate; confirm |
 | Primary contact name | Fedor Milovanov | OWNER INPUT: confirm |
-| Primary contact email | `viktorcoy2012@gmail.com` | Candidate only: this mailbox received the 24 Nov approval; confirm it is also the Google Cloud Console account/contact address |
+| Primary contact email | `viktorcoy2012@gmail.com` | Candidate only: this mailbox received the 24 Nov approval; confirm it is the Google Cloud Console account/contact address |
 | Technical contact | Same as primary contact | Candidate; confirm |
 | Business contact | Same as primary contact | Candidate; confirm |
 
-Do not publish a personal contact email in the Privacy Policy unless the owner explicitly approves it.
+The current Privacy Policy already provides a GitHub issue/contact route for privacy questions and requests a private contact method. Confirm Google accepts that route. Do not publish a personal contact email unless the owner explicitly approves it.
 
 ### Section 3 — Business Model and Google Contacts
 
