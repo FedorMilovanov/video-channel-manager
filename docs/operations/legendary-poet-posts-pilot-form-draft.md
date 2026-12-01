@@ -67,7 +67,7 @@ The current Privacy Policy already provides a GitHub issue/contact route for pri
 
 Draft (under the form's 5,000-character limit):
 
-> Video Channel Manager is a privately operated, locally installed command-line application used by its owner for authorized YouTube channel administration, editorial verification, and media organization. The proposed new capability is limited to read-only retrieval of Community posts from one exact owner-managed channel, The Legendary Poet (channel ID UC-78ys2S3cQ3lpqgXfo-SvQ). It will use the documented posts.list method to reconcile post IDs, text, publication times, and publication/archive status with the owner's local editorial records. It will not publish, edit, delete, schedule, or upload posts or images. It does not monitor third-party channels, sell data, serve advertisements, or provide public access to authorized post data.
+> Video Channel Manager is a privately operated, locally installed command-line application used by its owner for authorized YouTube channel administration and media organization. The proposed new capability is limited to read-only retrieval and display of Community posts from one exact owner-managed channel, The Legendary Poet (channel ID UC-78ys2S3cQ3lpqgXfo-SvQ). It will use the documented posts.list method to display only the source-returned post IDs, text, publication times, and publication/archive status in a local owner-only view. It will not compare API Data with local editorial records, calculate derived data, or generate discrepancy reports. It will not publish, edit, delete, schedule, or upload posts or images. It does not monitor third-party channels, sell data, serve advertisements, or provide public access to authorized post data.
 
 #### Target audience
 
@@ -121,11 +121,11 @@ The form says that an internal-only tool without a demo account should provide a
 | Number of project numbers | 1 | CONFIRMED |
 | Project number | `1067074369047` | CONFIRMED from Google approval email |
 | Project ID | `video-channel-manager` | Recorded in repository evidence; verify in Cloud Console |
-| Use case category | “Other” — read-only creator-owned Community Posts inventory and editorial reconciliation | Candidate; ask Google which category they expect |
+| Use case category | “Other” — read-only creator-owned Community Posts inventory and source-data display | Candidate; ask Google which category they expect |
 | Tools for Creators | Possible closest standard category | Candidate; not a perfect description of the current private CLI |
 | Internal Company Tool | Do not select automatically | The tool is owner-operated; the form describes this category as proprietary tools for an organization's employees |
 | OAuth 2.0 | Yes | CONFIRMED: VCM uses owner OAuth |
-| Derived metrics / extended statistical storage | No | Not requested; initial `part` excludes `statistics` |
+| Derived data / metrics / extended statistical storage | No | Not requested; no comparisons or derived outputs; initial `part` excludes `statistics` |
 | Expected API volume | One unit per `posts.list` page; `maxResults=50`; total daily page count unknown until inventory | Do not invent a daily count |
 | Existing ordinary quota | 110,000 shared units/day, approved for six months for the previous use case | CONFIRMED historical approval |
 | Requested ordinary quota increase | None | Do not ask for a larger default shared quota in this proposal |
@@ -135,7 +135,7 @@ The form says that an internal-only tool without a demo account should provide a
 
 Use only after Google confirms the correct intake route:
 
-> This is a new, narrowly scoped use case for the existing Video Channel Manager API Client and Google Cloud project 1067074369047. We request pilot allowlisting for the documented read-only YouTube Data API method posts.list, limited to the owner-managed channel UC-78ys2S3cQ3lpqgXfo-SvQ (The Legendary Poet). The purpose is to inventory the owner's own Community posts, including scheduled and archived posts visible to the owner, and reconcile post IDs, text, publication times, and status with local editorial records. The client will not call posts.insert, posts.update, posts.delete, or posts.imageUpload. It will not request statistics, download audiovisual content, access third-party channels, or expose authorized data publicly. The method is documented as costing one unit per request against the separate Post List Queries quota. We are not requesting an increase to the project's existing ordinary 110,000-unit daily quota. Please confirm the pilot allowlisting procedure and the appropriate separate Post List Queries allocation for this use case.
+> This is a new, narrowly scoped use case for the existing Video Channel Manager API Client and Google Cloud project 1067074369047. We request pilot allowlisting for the documented read-only YouTube Data API method posts.list, limited to the owner-managed channel UC-78ys2S3cQ3lpqgXfo-SvQ (The Legendary Poet). The purpose is to retrieve and display the owner's own Community posts, including scheduled and archived posts visible to the owner, using only the source-returned post IDs, text, publication times, and status. The client will not compare API Data with local editorial records, create derived data or metrics, or generate discrepancy reports. It will not call posts.insert, posts.update, posts.delete, or posts.imageUpload. It will not request statistics, download audiovisual content, access third-party channels, or expose authorized data publicly. The method is documented as costing one unit per request against the separate Post List Queries quota. We are not requesting an increase to the project's existing ordinary 110,000-unit daily quota. Please confirm the pilot allowlisting procedure and the appropriate separate Post List Queries allocation for this use case.
 
 ### Section 6 — Evidence and Documentation
 
