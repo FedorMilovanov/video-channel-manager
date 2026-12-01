@@ -30,6 +30,8 @@ Legend:
 
 ### Section 1 — Request Type
 
+The 24 November approval email says **do not reply** and points to the applicable forms. Of those links, only the API Quota Request Form appears relevant to a changed API use case; the Researcher Program, Appeals, and Change of Control forms do not fit this request.
+
 | Form field | Proposed value | Status |
 |---|---|---|
 | Reason for request | BLOCKED pending Google's instruction | The public form has no Posts pilot / new-use-case-only option |
@@ -185,4 +187,4 @@ If Google directs us to a support/contact route rather than the generic quota fo
 - [ ] Owner personally accepts all legal attestations.
 - [ ] Owner explicitly authorizes final submission.
 
-**Current disposition:** do not submit yet. The missing pilot route and legal owner inputs are genuine blockers, not clerical omissions.
+**Current disposition:** do not reply to the approval email and do not submit the form yet. First confirm how the API Quota Request Form should represent the new Posts pilot and separate quota. The missing legal owner inputs are genuine blockers, not clerical omissions.
