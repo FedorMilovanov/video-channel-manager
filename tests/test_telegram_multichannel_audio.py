@@ -29,7 +29,11 @@ from video_channel_manager.telegram_multichannel_cli import (
     main,
 )
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
-from video_channel_manager.telegram_multichannel_transport import GenericTargetProof, TelegramApiError
+from video_channel_manager.telegram_multichannel_transport import (
+    GenericSendReceipt,
+    GenericTargetProof,
+    TelegramApiError,
+)
 from video_channel_manager.telegram_multichannel_release import GenericReleaseItem, GenericReleaseQueue, save_release
 from video_channel_manager.telegram_multichannel_state import (
     AudioHistoryBaseline,
@@ -38,6 +42,7 @@ from video_channel_manager.telegram_multichannel_state import (
     audio_history_baseline_path,
     initialize_ledger,
     load_ledger,
+    mark_published,
     prepare_next,
     require_audio_channel_admission,
     save_ledger,
@@ -75,7 +80,14 @@ def _target(profile, checked_at=NOW):
     )
 
 
-def _payload(profile, audio: bytes, *, caption=CAPTION, thumb: bytes | None = None):
+def _payload(
+    profile,
+    audio: bytes,
+    *,
+    publication_id: str = "milovi-test-audio-20261118",
+    caption=CAPTION,
+    thumb: bytes | None = None,
+):
     props: dict[str, Any] = {}
     if thumb is not None:
         props = {
@@ -86,7 +98,7 @@ def _payload(profile, audio: bytes, *, caption=CAPTION, thumb: bytes | None = No
         }
     return render_audio_payload(
         profile,
-        publication_id="milovi-test-audio-20261118",
+        publication_id=publication_id,
         caption_html=caption,
         media_path=".runtime/test-song.mp3",
         media_sha256="sha256:" + hashlib.sha256(audio).hexdigest(),
@@ -345,7 +357,7 @@ def test_send_audio_once_read_timeout_is_one_ambiguous_attempt(tmp_path, monkeyp
     assert len(dispatched) == 1
 
 
-def _history_release(profile, payload, release_id):
+def _history_release(profile, payload, release_id, *, scheduled_at=NOW):
     candidate = GenericReleaseQueue(
         schema_name="video-channel-manager.telegram-release-queue",
         schema_version=1,
@@ -363,7 +375,7 @@ def _history_release(profile, payload, release_id):
             GenericReleaseItem(
                 sequence=1,
                 publication_id=payload.publication_id,
-                scheduled_at=NOW,
+                scheduled_at=scheduled_at,
                 source_sha256="sha256:" + "1" * 64,
                 payload=payload,
             ),
@@ -378,6 +390,85 @@ def _history_release(profile, payload, release_id):
             "reviewed_at": NOW,
         }
     )
+
+
+def _history_message_release(profile):
+    from video_channel_manager.telegram_multichannel_transport import render_message_payload
+
+    message_payload = render_message_payload(
+        profile,
+        publication_id="milovi-message-20261118",
+        html_text="A provider-inert message in the canonical audio history fixture.",
+    )
+    candidate = GenericReleaseQueue(
+        schema_name="video-channel-manager.telegram-release-queue",
+        schema_version=1,
+        release_id="milovi-message-history",
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        timezone=profile.timezone,
+        daily_verified_limit=profile.daily_verified_limit,
+        target_binding_sha256="sha256:" + "2" * 64,
+        chat_id=CHAT_ID,
+        bot_id=8716602202,
+        bot_username="fixture_test_bot",
+        items=(
+            GenericReleaseItem(
+                sequence=1,
+                publication_id=message_payload.publication_id,
+                scheduled_at=NOW,
+                source_sha256="sha256:" + "1" * 64,
+                payload=message_payload,
+            ),
+        ),
+    )
+    return GenericReleaseQueue.model_validate(
+        {
+            **candidate.model_dump(),
+            "release_authorized": True,
+            "reviewed_candidate_sha256": candidate.candidate_digest(),
+            "reviewed_by": "offline fixture",
+            "reviewed_at": NOW,
+        }
+    )
+
+
+def _published_audio_ledger(profile, release, *, message_id: int, published_at=NOW):
+    ledger = initialize_ledger(release)
+    item = release.items[0]
+    target = _target(profile, published_at)
+    prepared = prepare_next(
+        profile,
+        release,
+        ledger,
+        run_id=str(message_id),
+        run_attempt="1",
+        github_sha="1" * 40,
+        github_workflow_sha="2" * 40,
+        mode="manual",
+        target=target,
+        expected_publication_id=item.publication_id,
+        now=published_at,
+    )
+    assert prepared.envelope is not None
+    mark_published(
+        ledger,
+        prepared.envelope,
+        GenericSendReceipt(
+            schema_name="video-channel-manager.telegram-generic-send-receipt",
+            schema_version=1,
+            project_key=release.project_key,
+            publication_id=item.publication_id,
+            provider_payload_sha256=item.payload.provider_payload_sha256,
+            chat_id=target.chat_id,
+            chat_username=target.chat_username,
+            message_id=message_id,
+            message_url=f"https://t.me/{target.chat_username}/{message_id}",
+            verified_at_utc=published_at,
+        ),
+    )
+    return ledger
 
 
 def test_audio_history_matches_bytes_despite_different_release_and_caption(tmp_path, monkeypatch):
@@ -427,6 +518,58 @@ def test_audio_history_rejects_wrong_ledger_channel_and_repeated_release(tmp_pat
         audit_audio_history(foreign, payload.publication_id, ((historical, ledger),))
     with pytest.raises(ValueError, match="repeated release identity"):
         audit_audio_history(candidate, payload.publication_id, ((historical, ledger), (historical, ledger)))
+
+
+def test_audio_history_requires_exact_candidate_and_authorized_history():
+    profile = _profile()
+    payload = _payload(profile, b"ID3 offline history fixture")
+    historical = _history_release(profile, payload, "milovi-audio-history-authority")
+    candidate = _history_release(profile, payload, "milovi-audio-history-candidate")
+    ledger = initialize_ledger(historical)
+
+    with pytest.raises(ValueError, match="exact audio publication"):
+        audit_audio_history(candidate, "milovi-unknown-publication", ((historical, ledger),))
+    unbound = candidate.model_copy(update={"target_binding_sha256": None})
+    with pytest.raises(ValueError, match="exact bound Telegram channel"):
+        audit_audio_history(unbound, payload.publication_id, ((historical, ledger),))
+    unreviewed = historical.model_copy(update={"release_authorized": False})
+    with pytest.raises(ValueError, match="authorized immutable releases"):
+        audit_audio_history(candidate, payload.publication_id, ((unreviewed, ledger),))
+
+
+def test_audio_history_rejects_wrong_effect_channel_and_ignores_other_media_kinds():
+    profile = _profile()
+    payload = _payload(profile, b"ID3 offline history fixture")
+    historical = _history_release(profile, payload, "milovi-audio-history-routing")
+    candidate = _history_release(profile, payload, "milovi-audio-history-routing-candidate")
+    ledger = initialize_ledger(historical)
+    prepared = prepare_next(
+        profile,
+        historical,
+        ledger,
+        run_id="123",
+        run_attempt="1",
+        github_sha="1" * 40,
+        github_workflow_sha="2" * 40,
+        mode="manual",
+        target=_target(profile),
+        expected_publication_id=payload.publication_id,
+        now=NOW,
+    )
+    assert prepared.envelope is not None
+    ledger.entries[payload.publication_id].actual_chat_id = CHAT_ID - 1
+    with pytest.raises(ValueError, match="ledger effect differs from the exact channel"):
+        audit_audio_history(candidate, payload.publication_id, ((historical, ledger),))
+
+    other_kind = _history_message_release(profile)
+    assert (
+        audit_audio_history(
+            candidate,
+            payload.publication_id,
+            ((other_kind, initialize_ledger(other_kind)),),
+        )
+        == ()
+    )
 
 
 def _save_audio_state(root, release, ledger):
@@ -502,11 +645,76 @@ def test_audio_admission_rejects_incomplete_state_checkout(tmp_path, monkeypatch
     release = _history_release(profile, payload, "milovi-new-audio")
     root = tmp_path / profile.project_key / "audio-releases"
     ledger_path = _save_audio_state(root, release, initialize_ledger(release))
+    with pytest.raises(ValueError, match="exact audio publication"):
+        require_audio_channel_admission(release, ledger_path, "milovi-missing-audio", now=NOW)
     (root / "missing-release").mkdir()
     with pytest.raises(ValueError, match="invalid Telegram release"):
         require_audio_channel_admission(release, ledger_path, payload.publication_id, now=NOW)
     with pytest.raises(ValueError, match="canonical channel"):
         require_audio_channel_admission(release, tmp_path / "ledger.json", payload.publication_id, now=NOW)
+
+
+def test_audio_history_baseline_loader_rejects_symlink_and_future_review(tmp_path, monkeypatch):
+    audio, _ = _files(tmp_path, monkeypatch, thumbnail=False)
+    profile = _profile()
+    payload = _payload(profile, audio)
+    release = _history_release(profile, payload, "milovi-baseline-guards")
+    path = _save_audio_state(tmp_path / profile.project_key / "audio-releases", release, initialize_ledger(release))
+    baseline_path = audio_history_baseline_path(path)
+    baseline = AudioHistoryBaseline.model_validate_json(baseline_path.read_text(encoding="utf-8"))
+    external = tmp_path / "reviewed-baseline.json"
+    external.write_text(baseline.model_dump_json(), encoding="utf-8")
+    baseline_path.unlink()
+    baseline_path.symlink_to(external)
+    with pytest.raises(ValueError, match="must not be a symlink"):
+        require_audio_channel_admission(release, path, payload.publication_id, now=NOW)
+
+    baseline_path.unlink()
+    future_review = baseline.model_copy(update={"reviewed_at_utc": NOW + timedelta(minutes=1)})
+    baseline_path.write_text(future_review.model_dump_json(), encoding="utf-8")
+    with pytest.raises(ValueError, match="baseline differs from exact channel or review time"):
+        require_audio_channel_admission(release, path, payload.publication_id, now=NOW)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "message"),
+    [
+        ("unexpected_file", "unexpected entry"),
+        ("symlink", "unexpected entry"),
+        ("release_identity", "directory differs from immutable release identity"),
+        ("non_audio", "cannot contain a non-audio release"),
+        ("missing_current", "does not contain the exact current release"),
+    ],
+)
+def test_audio_admission_requires_exact_canonical_release_tree(tmp_path, monkeypatch, scenario, message):
+    audio, _ = _files(tmp_path, monkeypatch, thumbnail=False)
+    profile = _profile()
+    payload = _payload(profile, audio)
+    release = _history_release(profile, payload, "milovi-tree-current")
+    root = tmp_path / profile.project_key / "audio-releases"
+    current_path = _save_audio_state(root, release, initialize_ledger(release))
+
+    if scenario == "unexpected_file":
+        (root / "stray.txt").write_text("not a release directory", encoding="utf-8")
+    elif scenario == "symlink":
+        (root / "linked-release").symlink_to(current_path.parent, target_is_directory=True)
+    elif scenario == "release_identity":
+        wrong_release = _history_release(profile, _payload(profile, audio + b"x"), "declared-release")
+        wrong_dir = root / "directory-name"
+        wrong_dir.mkdir()
+        save_release(wrong_dir / "release.json", wrong_release)
+        save_ledger(wrong_dir / "ledger.json", initialize_ledger(wrong_release))
+    elif scenario == "non_audio":
+        message_release = _history_message_release(profile)
+        message_dir = root / message_release.release_id
+        message_dir.mkdir()
+        save_release(message_dir / "release.json", message_release)
+        save_ledger(message_dir / "ledger.json", initialize_ledger(message_release))
+    else:
+        current_path.parent.rename(tmp_path / "removed-current-release")
+
+    with pytest.raises(ValueError, match=message):
+        require_audio_channel_admission(release, current_path, payload.publication_id, now=NOW)
 
 
 def _git(directory: Path, *args: str) -> str:
@@ -904,6 +1112,79 @@ def test_partial_history_is_exact_candidate_scoped(tmp_path, monkeypatch, scenar
         require_audio_channel_admission(release, path, payload.publication_id, now=NOW)
 
 
+@pytest.mark.parametrize(
+    ("scenario", "expected_error"),
+    [
+        ("wrong_channel", "canonical channel"),
+        ("duplicate_publication_id", "already verified in audio history"),
+        ("baseline_overlap", "baseline and release ledgers overlap"),
+        ("before_cutover", "predates history cutover"),
+        ("daily_limit", "daily verified limit"),
+        ("one_verified_today", None),
+    ],
+)
+def test_audio_admission_accounts_for_managed_verified_history(
+    tmp_path,
+    monkeypatch,
+    scenario,
+    expected_error,
+):
+    audio, _ = _files(tmp_path, monkeypatch, thumbnail=False)
+    profile = _profile()
+    current_payload = _payload(profile, audio, publication_id="milovi-test-audio-current")
+    current_release = _history_release(profile, current_payload, "milovi-current-managed-audio")
+    root = tmp_path / profile.project_key / "audio-releases"
+    current_path = _save_audio_state(root, current_release, initialize_ledger(current_release))
+    baseline_path = audio_history_baseline_path(current_path)
+    if scenario == "baseline_overlap":
+        baseline = AudioHistoryBaseline.model_validate_json(baseline_path.read_text(encoding="utf-8"))
+        baseline = baseline.model_copy(
+            update={
+                "posts": (
+                    HistoricalAudioPost(
+                        message_id=901,
+                        media_sha256="sha256:" + "c" * 64,
+                        published_at_utc=NOW - timedelta(days=2),
+                    ),
+                )
+            }
+        )
+        baseline_path.write_text(baseline.model_dump_json(), encoding="utf-8")
+
+    historical_count = 2 if scenario == "daily_limit" else 1
+    for index in range(historical_count):
+        same_publication = scenario == "duplicate_publication_id"
+        history_payload = _payload(
+            profile,
+            audio + bytes([index + 1]),
+            publication_id=(
+                current_payload.publication_id if same_publication else f"milovi-test-audio-history-{scenario}-{index}"
+            ),
+        )
+        published_at = NOW - timedelta(days=2) if scenario == "before_cutover" else NOW
+        history_release = _history_release(
+            profile,
+            history_payload,
+            f"milovi-history-{scenario}-{index}",
+            scheduled_at=published_at,
+        )
+        history_ledger = _published_audio_ledger(
+            profile,
+            history_release,
+            message_id=901 + index,
+            published_at=published_at,
+        )
+        if scenario == "wrong_channel":
+            history_ledger.entries[history_payload.publication_id].actual_chat_id = CHAT_ID - 1
+        _save_audio_state(root, history_release, history_ledger)
+
+    if expected_error is None:
+        require_audio_channel_admission(current_release, current_path, current_payload.publication_id, now=NOW)
+    else:
+        with pytest.raises(ValueError, match=expected_error):
+            require_audio_channel_admission(current_release, current_path, current_payload.publication_id, now=NOW)
+
+
 def test_partial_history_cannot_claim_coverage_without_explanation(tmp_path, monkeypatch):
     audio, _ = _files(tmp_path, monkeypatch, thumbnail=False)
     profile = _profile()
@@ -912,3 +1193,91 @@ def test_partial_history_cannot_claim_coverage_without_explanation(tmp_path, mon
     original = AudioHistoryBaseline.model_validate_json(audio_history_baseline_path(path).read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match="coverage explanation"):
         AudioHistoryBaseline.model_validate({**original.model_dump(), "coverage": "candidate_specific"})
+
+
+@pytest.mark.parametrize(
+    ("patch", "message"),
+    [
+        ({"cutover_utc": datetime(2026, 11, 17, 12, 0)}, "timezone-aware timestamps"),
+        ({"reviewed_at_utc": NOW - timedelta(days=2)}, "review after cutover"),
+        ({"reviewed_by": "   "}, "review after cutover"),
+        (
+            {
+                "posts": (
+                    HistoricalAudioPost(
+                        message_id=300,
+                        media_sha256="sha256:" + "a" * 64,
+                        published_at_utc=NOW - timedelta(days=2),
+                    ),
+                    HistoricalAudioPost(
+                        message_id=300,
+                        media_sha256="sha256:" + "b" * 64,
+                        published_at_utc=NOW - timedelta(days=2),
+                    ),
+                )
+            },
+            "repeated message identities",
+        ),
+        (
+            {
+                "posts": (
+                    HistoricalAudioPost(
+                        message_id=301,
+                        media_sha256="sha256:" + "a" * 64,
+                        published_at_utc=NOW,
+                    ),
+                )
+            },
+            "at or before cutover",
+        ),
+        ({"assessed_media_sha256": ("sha256:" + "a" * 64,)}, "partial-coverage fields"),
+        (
+            {
+                "coverage": "candidate_specific",
+                "coverage_note": "Reviewed exact-candidate evidence.",
+                "assessed_media_sha256": ("sha256:" + "a" * 64, "sha256:" + "a" * 64),
+            },
+            "unique exact media digests",
+        ),
+        (
+            {
+                "coverage": "candidate_specific",
+                "coverage_note": "Reviewed exact-candidate evidence.",
+                "assessed_media_sha256": ("not-a-digest",),
+            },
+            "unique exact media digests",
+        ),
+        (
+            {
+                "coverage": "candidate_specific",
+                "coverage_note": "Reviewed exact-candidate evidence.",
+                "complete_since_utc": NOW,
+            },
+            "at or before cutover",
+        ),
+        (
+            {
+                "coverage": "candidate_specific",
+                "coverage_note": "Reviewed exact-candidate evidence.",
+                "complete_since_utc": datetime(2026, 11, 17, 12, 0),
+            },
+            "at or before cutover",
+        ),
+    ],
+)
+def test_audio_history_baseline_rejects_inconsistent_inventory(patch, message):
+    baseline = AudioHistoryBaseline(
+        schema_name="video-channel-manager.telegram-audio-history-baseline",
+        schema_version=1,
+        project_key="milovi-cake",
+        channel_username="@MiloviCake",
+        profile_sha256="sha256:" + "a" * 64,
+        chat_id=CHAT_ID,
+        cutover_utc=NOW - timedelta(days=1),
+        reviewed_at_utc=NOW,
+        reviewed_by="offline fixture",
+        source_evidence_sha256="sha256:" + "b" * 64,
+        posts=(),
+    )
+    with pytest.raises(ValueError, match=message):
+        AudioHistoryBaseline.model_validate({**baseline.model_dump(), **patch})

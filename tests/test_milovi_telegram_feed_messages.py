@@ -462,3 +462,179 @@ def test_milovi_feed_cli_materialize_state_and_sync_lifecycle(
 
     with pytest.raises(ValueError, match="video bytes differ"):
         feed.materialize_video(video_pub, source_path=bad_webp, output_path=video_rel)
+
+
+def test_feed_json_publication_and_binding_loader_guards(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="publication_id must match"):
+        feed.exact_paths("not-a-milovi-publication")
+
+    invalid_json = tmp_path / "invalid.json"
+    invalid_json.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid Milovi feed JSON"):
+        feed._read_json(invalid_json)
+    invalid_json.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="must contain an object"):
+        feed._read_json(invalid_json)
+
+    with pytest.raises(ValueError, match="provider-inert"):
+        feed._require_provider_inert_candidate(
+            {
+                "publication_id": "milovi-feed-20990101-001",
+                "project_key": "milovi-cake",
+                "publication_authorized": False,
+                "execution_authorized": True,
+                "provider_mutation_allowed": False,
+            },
+            "milovi-feed-20990101-001",
+        )
+
+    loaders = (
+        (feed._load_authority, "execution authority"),
+        (feed._load_media, "feed media binding"),
+        (feed._load_message, "feed message binding"),
+        (feed._load_video, "feed video binding"),
+        (feed._load_index, "feed index"),
+    )
+    invalid_json.write_text("{}", encoding="utf-8")
+    for index, (loader, label) in enumerate(loaders):
+        path = tmp_path / f"bad-binding-{index}.json"
+        path.write_text("{}", encoding="utf-8")
+        with pytest.raises(ValueError, match=f"invalid Milovi {label}"):
+            loader(path)
+    with pytest.raises(ValueError, match="invalid Milovi execution authority"):
+        feed._load_authority(tmp_path / "missing-authority.json")
+
+
+def test_retired_milovi_bundle_is_proven_terminal_and_never_replayed() -> None:
+    publication_id = "milovi-feed-20261107-001"
+    assert publication_id in feed.retired_publication_ids()
+    result = feed.validate_retired_bundle(publication_id)
+    assert result["status"] == "retired_proven_never_send"
+    assert result["provider_access_performed"] is False
+    assert result["provider_write_performed"] is False
+    with pytest.raises(ValueError, match="permanently retired"):
+        feed.validate_bundle(publication_id)
+
+
+def test_retired_milovi_registry_fails_closed_on_shape_replay_or_candidate_drift(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    registry_path = tmp_path / "retired.json"
+    monkeypatch.setattr(feed, "RETIRED_PUBLICATIONS_PATH", registry_path)
+    registry_path.write_text(json.dumps({"schema_name": "wrong", "retired_publication_ids": {}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="unexpected Milovi retired-publications contract"):
+        feed.retired_publication_ids()
+
+    registry_path.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.milovi-feed-retired-publications",
+                "retired_publication_ids": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="must be a dictionary"):
+        feed.retired_publication_ids()
+
+    candidate = tmp_path / "candidate.json"
+    candidate.write_text(
+        json.dumps(
+            {
+                "publication_id": "milovi-feed-20990101-001",
+                "project_key": "milovi-cake",
+                "caption": "????????????????",
+                "publication_authorized": False,
+                "execution_authorized": False,
+                "provider_mutation_allowed": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    registry_path.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.milovi-feed-retired-publications",
+                "retired_publication_ids": {
+                    "milovi-feed-20990101-001": {
+                        "candidate_path": str(candidate),
+                        "candidate_file_sha256": feed._sha256_bytes(candidate.read_bytes()),
+                        "restore_or_retry_allowed": True,
+                        "provider_write_performed": False,
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="not in the exact retired registry"):
+        feed.validate_retired_bundle("milovi-feed-20990101-002")
+    with pytest.raises(ValueError, match="forbid replay"):
+        feed.validate_retired_bundle("milovi-feed-20990101-001")
+
+
+def test_message_validation_requires_fresh_release_and_execution_authority(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import UTC
+
+    from video_channel_manager.telegram_multichannel_release import load_release, save_release
+
+    publication_id, _, releases = _write_message_bundle(
+        tmp_path,
+        monkeypatch,
+        text="A frozen provider-inert message for authorization coverage.",
+    )
+    with pytest.raises(ValueError, match="not freshly authorized"):
+        feed.validate_bundle(publication_id, require_release_authorized=True)
+
+    release_path = releases / f"{publication_id}-runtime.json"
+    base = load_release(release_path)
+    authorized = base.model_copy(
+        update={
+            "release_authorized": True,
+            "reviewed_publication_id": publication_id,
+            "reviewed_candidate_sha256": base.candidate_digest(),
+            "reviewed_by": "Fedor Milovanov",
+            "reviewed_at": datetime(2099, 1, 1, 8, 0, tzinfo=UTC),
+        }
+    )
+    save_release(release_path, authorized)
+    authority_path = releases / f"{publication_id}-execution-authority.json"
+    authority = json.loads(authority_path.read_text(encoding="utf-8"))
+    with pytest.raises(ValueError, match="fresh exact Milovi execution authority is missing"):
+        feed.validate_bundle(
+            publication_id,
+            require_release_authorized=True,
+            require_execution_authorized=True,
+        )
+
+    authority.update(
+        {
+            "execution_authorized": True,
+            "provider_mutation_allowed": True,
+            "release_digest": authorized.digest,
+            "authorized_by": "Fedor Milovanov",
+            "authorized_publication_id": "milovi-feed-20990101-999",
+            "authorized_at": "2099-01-01T08:05:00+00:00",
+        }
+    )
+    authority_path.write_text(json.dumps(authority, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="does not bind exact publication_id"):
+        feed.validate_bundle(
+            publication_id,
+            require_release_authorized=True,
+            require_execution_authorized=True,
+        )
+
+    authority["authorized_publication_id"] = publication_id
+    authority["release_digest"] = "sha256:" + "0" * 64
+    authority_path.write_text(json.dumps(authority, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="does not bind exact authorized release digest"):
+        feed.validate_bundle(
+            publication_id,
+            require_release_authorized=True,
+            require_execution_authorized=True,
+        )
