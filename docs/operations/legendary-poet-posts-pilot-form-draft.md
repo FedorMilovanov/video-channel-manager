@@ -149,6 +149,7 @@ Use only after Google confirms the correct intake route:
 | Architecture diagram | Mermaid flow in the application dossier | Export to an accepted image/PDF format if Google confirms the route |
 | User-flow diagram | Same read-only flow | Export to an accepted image/PDF format if required |
 | Other supporting materials | Existing VCM screencast and public source repository | A Posts-specific real end-to-end recording is pending pilot access and implementation |
+| Installed-client remote update path | Not yet evidenced in the reviewed README | Verify/document a supported remote-update mechanism for this non-website CLI, or ask Google whether maintainer-driven GitHub updates satisfy the policy |
 
 The public form currently describes file uploads as simulated and states that multiple uploads / files over 10 MB can cause submission errors. Verify the actual upload behavior before the final submission; do not assume that all evidence files were received.
 
@@ -170,12 +171,13 @@ The form requires every attestation to be selected, including:
 
 If Google directs us to a support/contact route rather than the generic quota form, use this concise request:
 
-> We have an existing YouTube API Services-approved project, 1067074369047 (Video Channel Manager), with a 110,000-unit daily ordinary quota grant for its previously approved use case. We now want to request evaluation for the limited Posts API pilot, strictly read-only posts.list, for one exact owner-managed channel: The Legendary Poet, UC-78ys2S3cQ3lpqgXfo-SvQ. The official reference says Posts methods are limited to selected launch partners and posts.list uses a separate Post List Queries quota. The current public Audit and Quota Extension Form does not list posts.list or this separate bucket. Please advise the correct pilot enrollment / compliance route, eligibility criteria for a privately operated creator-owner tool, and how the separate Post List Queries allocation is requested. We are not asking to increase the existing ordinary quota.
+> We have an existing YouTube API Services-approved project, 1067074369047 (Video Channel Manager), with a 110,000-unit daily ordinary quota grant for its previously approved use case. We now want to request evaluation for the limited Posts API pilot, strictly read-only posts.list, for one exact owner-managed channel: The Legendary Poet, UC-78ys2S3cQ3lpqgXfo-SvQ. The official reference says Posts methods are limited to selected launch partners and posts.list uses a separate Post List Queries quota. The current public Audit and Quota Extension Form does not list posts.list or this separate bucket. Please advise the correct pilot enrollment / compliance route, eligibility criteria for a privately operated creator-owner tool, and how the separate Post List Queries allocation is requested. Please also advise whether a locally installed owner-operated CLI maintained through its GitHub repository satisfies the Developer Policy requirement that non-website API Clients be capable of remote updates. We are not asking to increase the existing ordinary quota.
 
 ## D. Final pre-submit checklist
 
 - [ ] Google confirms the correct pilot intake route.
 - [ ] Google confirms whether a private owner-only CLI is eligible.
+- [ ] A supported remote-update mechanism for the installed CLI is documented and verified, or Google confirms that the actual maintainer-driven update path is sufficient.
 - [ ] Exact legal applicant name confirmed.
 - [ ] Legal address supplied by the owner.
 - [ ] Console account and primary contact email confirmed.
