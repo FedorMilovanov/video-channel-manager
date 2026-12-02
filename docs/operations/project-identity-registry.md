@@ -139,6 +139,15 @@ Read-only provider evidence on 2026-09-09 resolved the Facebook Page's `instagra
 
 Every Instagram write must bind exact account ID `17841435926122104`; username is an additional assertion, not a replacement for the numeric ID. The Facebook Page ID and token authenticate/bridge the compatibility route but do not change the Instagram mutation target.
 
+### RUTUBE
+
+- Public channel: https://rutube.ru/channel/74579453/
+- Exact registered channel ID: `74579453`
+- Preferred YouTube source: `UC-78ys2S3cQ3lpqgXfo-SvQ`
+- Preferred migration path: owner-operated first-party YouTube transfer in RUTUBE Studio; see [native transfer runbook](windows-isolated-headless-browser.md#rutube-migration-route-legendary-poet).
+
+The retained Studio snapshot contains 69 video cards and 53 Shorts cards, but does not establish a complete, exact-owner catalog. Treat those counts as historical evidence only. Reconcile existing target content before the first bulk transfer; never assume the native importer deduplicates older manual uploads. Custom scripts, crawlers, or automated Studio interaction require the separate special permission described in Appendix D, clause 22 of the RUTUBE agreement.
+
 ### Other registered links
 
 - Website: https://thelegendarypoet.ru/
