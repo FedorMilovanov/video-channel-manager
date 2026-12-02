@@ -411,3 +411,61 @@ def test_early_scheduled_cron_before_1000_moscow_is_clean_noop(
     assert result["reason"] == "scheduled_slot_not_open_yet"
     assert "10:00 Europe/Moscow" in result["detail"]
     assert ledger == untouched
+
+
+def test_quote_only_gate_checks_active_queue_without_rewriting_history():
+    queue = publisher.release_and_queue(ROOT)
+    for post in queue.posts:
+        if post.presentation_style == "editorial_l1_v3":
+            with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
+                publisher.require_quote_only(post)
+        else:
+            publisher.require_quote_only(post)
+
+
+@pytest.mark.parametrize("position", ["intro", "conclusion"])
+def test_quote_only_gate_rejects_prose_even_under_short_style(position):
+    post = publisher.release_and_queue(ROOT).posts[8]
+    text = "Редакторское пояснение.\n\n" + post.text if position == "intro" else post.text + "\n\nРедакторский вывод."
+    with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
+        publisher.require_quote_only(post.model_copy(update={"text": text}))
+
+
+def test_quote_only_prepare_stops_before_semantic_grant_or_provider(monkeypatch, capsys):
+    queue = publisher.release_and_queue(ROOT)
+    ledger = initialize_ledger(queue)
+    original = ledger.model_copy(deep=True)
+    post = queue.posts[8].model_copy(update={"presentation_style": "editorial_l1_v3"})
+    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
+    monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
+    monkeypatch.setattr(publisher, "strict_next_post", lambda *_args: (post, None))
+    monkeypatch.setattr(
+        publisher, "require_semantic_approval", lambda *_args: pytest.fail("grant cannot override quote-only HOLD")
+    )
+    monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("provider preflight after HOLD"))
+    monkeypatch.setattr(publisher, "prepare_next", lambda *_args, **_kwargs: pytest.fail("intent after HOLD"))
+    monkeypatch.setattr(publisher, "save_ledger", lambda *_args: pytest.fail("state write after HOLD"))
+    assert publisher.prepare(ROOT, mode="manual", expected_id=post.publication_id) == 3
+    output = json.loads(capsys.readouterr().out)
+    assert output["reason"] == "editorial_hold"
+    assert "quote-only lane" in output["detail"]
+    assert ledger == original
+
+
+def test_quote_only_send_rechecks_before_provider_even_with_prepared_intent(monkeypatch, tmp_path):
+    import test_lordchrist_quote_v6_live_publisher as original_tests
+
+    owner, queue, ledger_path, envelope = original_tests._prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    before = ledger_path.read_bytes()
+    posts = tuple(
+        p.model_copy(update={"presentation_style": "editorial_l1_v3"})
+        if p.publication_id == envelope.publication_id
+        else p
+        for p in queue.posts
+    )
+    monkeypatch.setattr(owner, "release_and_queue", lambda _root: queue.model_copy(update={"posts": posts}))
+    monkeypatch.setattr(owner, "_api_call", lambda *_args, **_kwargs: pytest.fail("Telegram POST after quote-only HOLD"))
+    with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
+        owner.send(tmp_path)
+    assert ledger_path.read_bytes() == before
