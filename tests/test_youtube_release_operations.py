@@ -449,6 +449,142 @@ def test_record_manual_pin_evidence_is_provider_free_and_terminal(tmp_path: Path
     assert child["evidence_sha256"] == canonical_sha256(evidence)
 
 
+def _unresolved_metadata_release(plan: dict) -> dict:
+    release = mark_existing_target_adopted(
+        build_release_state(
+            upload_key_sha256=plan["upload_key_sha256"],
+            release_plan_sha256=plan["release_plan_sha256"],
+        ),
+        video_id=VIDEO_ID,
+        remote_revision=REMOTE_REVISION,
+        evidence={"adopted": True},
+    )
+    release = prepare_child(
+        release,
+        child_id="processing-private",
+        payload={"video_id": VIDEO_ID, "fixture": "processing succeeded"},
+    )
+    release = transition_child(
+        release,
+        child_id="processing-private",
+        provider_effect="verified",
+        remote_id=VIDEO_ID,
+        evidence={"processing_status": "succeeded", "fixture": True},
+    )
+    release = prepare_child(
+        release,
+        child_id="metadata-status",
+        payload={"video_id": VIDEO_ID, "status": plan["initial_status"]},
+    )
+    return transition_child(
+        release,
+        child_id="metadata-status",
+        provider_effect="may_exist",
+        remote_id=VIDEO_ID,
+        evidence={"contains_synthetic_media_write_response_actual": True},
+    )
+
+
+def _manual_metadata_evidence(plan: dict) -> dict:
+    return {
+        "release_plan_sha256": plan["release_plan_sha256"],
+        "child_id": "metadata-status",
+        "provider_effect": "verified",
+        "remote_id": VIDEO_ID,
+        "reviewed_by": "FedorMilovanov",
+        "reviewed_at": "2026-08-10T12:30:00+00:00",
+        "evidence_type": "youtube_studio_ai_use",
+        "surface": "YouTube Studio",
+        "field": "AI use",
+        "observed_value": True,
+        "manual_observation": "Exact adopted video opened in Studio; Attributes shows AI use = Yes.",
+    }
+
+
+def test_record_manual_metadata_evidence_requires_exact_studio_binding(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    evidence = _manual_metadata_evidence(plan)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+
+    assert (
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+        == 0
+    )
+    child = child_by_id(read_json(stable)["release"], "metadata-status")
+    assert child["provider_effect"] == "verified"
+    assert child["remote_id"] == VIDEO_ID
+    assert child["evidence_sha256"] == canonical_sha256(evidence)
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value", "message"),
+    [
+        ("remote_id", "wrong-video", "exact adopted video ID"),
+        ("remote_id", None, "exact adopted video ID"),
+        ("evidence_type", "freeform", "evidence_type"),
+        ("surface", "browser", "YouTube Studio"),
+        ("field", "containsSyntheticMedia", "AI use field"),
+        ("observed_value", False, "boolean AI use value Yes"),
+        ("manual_observation", "", "manual_observation"),
+    ],
+)
+def test_record_manual_metadata_evidence_rejects_unbound_or_incomplete_proof(
+    tmp_path: Path,
+    field: str,
+    invalid_value: object,
+    message: str,
+) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    before = stable.read_bytes()
+    evidence = _manual_metadata_evidence(plan)
+    evidence[field] = invalid_value
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+
+    with pytest.raises(UploadPlanError, match=message):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
 def test_record_manual_evidence_rejects_unreviewed_or_wrong_child(tmp_path: Path) -> None:
     plan = _plan(tmp_path)
     plan_path = tmp_path / "plan.json"

@@ -316,8 +316,29 @@ def record_manual_evidence(args: argparse.Namespace) -> int:
         journal = read_json(stable_journal)
         release = release_from_journal(journal, plan=plan)
         child = child_by_id(release, child_id)
+        video_id = video_id_from_release(journal, release)
+        if child_id == "metadata-status":
+            if (
+                not isinstance(plan.get("initial_status"), dict)
+                or plan["initial_status"].get("containsSyntheticMedia") is not True
+            ):
+                raise UploadPlanError(
+                    "Manual metadata-status evidence requires a plan with containsSyntheticMedia=true."
+                )
+            if not isinstance(video_id, str) or not video_id.strip() or evidence.get("remote_id") != video_id:
+                raise UploadPlanError("Manual metadata-status evidence must bind the exact adopted video ID.")
+            if evidence.get("evidence_type") != "youtube_studio_ai_use":
+                raise UploadPlanError("Manual metadata-status evidence requires evidence_type=youtube_studio_ai_use.")
+            if evidence.get("surface") != "YouTube Studio" or evidence.get("field") != "AI use":
+                raise UploadPlanError(
+                    "Manual metadata-status evidence must identify YouTube Studio and the AI use field."
+                )
+            if evidence.get("observed_value") is not True:
+                raise UploadPlanError("Manual metadata-status evidence must record the boolean AI use value Yes.")
+            observation = evidence.get("manual_observation")
+            if not isinstance(observation, str) or not observation.strip():
+                raise UploadPlanError("Manual metadata-status evidence requires a non-empty manual_observation.")
         if child.get("payload_sha256") is None:
-            video_id = video_id_from_release(journal, release)
             release = prepare_child(
                 release,
                 child_id=child_id,
