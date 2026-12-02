@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: Publisher action (legacy 11/19 initialize/migrate actions remain retired)
+        description: Publisher action (migrate-editorial-v5 rebinds six pending cards without sending; legacy state mutations remain retired)
         required: true
         type: choice
         options:
@@ -12,7 +12,7 @@ on:
           - migrate-restyle
           - migrate-editorial-v2
           - migrate-editorial-v3
-          - migrate-editorial-v4
+          - migrate-editorial-v5
           - skip-blocked
           - publish
       publication_id:
@@ -20,7 +20,7 @@ on:
         required: false
         type: string
       confirm:
-        description: Confirm with PUBLISH:<publication_id> or SKIP:<publication_id>
+        description: Confirm with MIGRATE:editorial-v5, PUBLISH:<publication_id>, or SKIP:<publication_id>
         required: false
         type: string
       reason:
@@ -114,8 +114,8 @@ jobs:
             exit 0
           fi
           # Fail closed before legacy initialize/migrate commands can write protected state.
-          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v4" && "$V6_ACTION" != "skip-blocked" ]]; then
-            echo "::error::Retired v6 state mutation cannot run on the advanced 13/17+ ledger" >&2
+          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v5" && "$V6_ACTION" != "skip-blocked" ]]; then
+            echo "::error::Retired v6 state mutation cannot run on the advanced 14/16 ledger" >&2
             exit 2
           fi
           if [[ "$V6_ACTION" == "initialize" ]]; then
@@ -150,13 +150,13 @@ jobs:
             echo "mode=none" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [[ "$V6_ACTION" == "migrate-editorial-v4" ]]; then
+          if [[ "$V6_ACTION" == "migrate-editorial-v5" ]]; then
             [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
-            [[ "$V6_CONFIRM" == "MIGRATE:editorial-v4" ]] || exit 2
+            [[ "$V6_CONFIRM" == "MIGRATE:editorial-v5" ]] || exit 2
             echo "initialize=false" >> "$GITHUB_OUTPUT"
             echo "migrate=true" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
-            echo "migration_command=migrate-editorial-v4" >> "$GITHUB_OUTPUT"
+            echo "migration_command=migrate-editorial-v5" >> "$GITHUB_OUTPUT"
             echo "mode=none" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -204,7 +204,7 @@ jobs:
           remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
           [[ "$local_sha" == "$remote_sha" ]] || exit 3
 
-      - name: Guarded migration of exact 19 pending quote presentations (no send)
+      - name: Guarded migration of exactly six pending quote-only v5 payloads (no send)
         if: steps.invocation.outputs.migrate == 'true'
         shell: bash
         run: |

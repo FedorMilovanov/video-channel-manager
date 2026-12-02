@@ -106,7 +106,7 @@ def test_v5_candidate_replaces_only_six_l1_payloads_and_preserves_history() -> N
     assert candidate.release_state == "provider_inert_candidate"
     assert candidate.provider_writes_authorized is False
     assert len(candidate.posts) == 30
-    assert release_and_queue(ROOT) == previous
+    assert release_and_queue(ROOT) == candidate
     changed = set()
     for old, new in zip(previous.posts, candidate.posts, strict=True):
         assert old.publication_id == new.publication_id

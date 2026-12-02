@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture
 def example(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     queue = publisher.release_and_queue(ROOT)
-    # A pending card, not one of the 12 historically verified publications.
+    # A pending card, not one of the 14 currently verified publications.
     post = queue.posts[8]
     assert post.publication_id == "lordchrist-calvin-prayer-opens-treasures"
     for p in (REVIEW_PATH, ACTIVATION_PATH):
@@ -71,14 +71,14 @@ def test_inert_context_repair_candidates_preserve_exact_original_russian_spans()
         assert quote[begin:finish].endswith(end)
 
 
-def test_review_register_and_activation_bind_30_v4_cards_with_all_18_post_v2_cleared_and_zero_blocked():
+def test_review_register_and_activation_bind_30_v5_cards_with_14_published_16_pending_and_zero_blocked():
     queue = publisher.release_and_queue(ROOT)
     register = json.loads((ROOT / REVIEW_PATH).read_text(encoding="utf-8"))
     activation = json.loads((ROOT / ACTIVATION_PATH).read_text(encoding="utf-8"))
     assert register["queue_digest"] == activation["queue_digest"] == queue.digest
     assert register["publication_count"] == len(queue.posts) == 30
-    assert register["published_snapshot"] == 12
-    assert register["pending_snapshot"] == 18
+    assert register["published_snapshot"] == 14
+    assert register["pending_snapshot"] == 16
     assert len(activation["entries"]) == 18
     assert activation["blocked_rights_publication_ids"] == []
     by_id = {card["publication_id"]: card for card in register["entries"]}
@@ -91,7 +91,13 @@ def test_review_register_and_activation_bind_30_v4_cards_with_all_18_post_v2_cle
         assert card["source_russian_sha256"] == post.source.original_ru_quote_sha256
         assert card["original_english_span_sha256"] == post.source.original_english_span_sha256
         assert card["source_url"] == post.source.url
-        if card["published_history"]:
+        if card["published_history"] and post.publication_id in {
+            entry["publication_id"] for entry in activation["entries"]
+        }:
+            assert card["semantic_verdict"] == "PASS_MEANING"
+            assert card["rights_clearance"] == "documented_cleared"
+            assert card["observed_telegram_message_id"] is not None
+        elif card["published_history"]:
             assert card["semantic_verdict"] != "PASS_MEANING"
             assert card["rights_clearance"] == "not_cleared"
         else:
@@ -100,8 +106,10 @@ def test_review_register_and_activation_bind_30_v4_cards_with_all_18_post_v2_cle
             assert card["original_collation"] == "source_collated_pre_publication"
             assert card["russian_translation_review"] == "post_publication_human_review_pending"
             cleared_pending += 1
-    assert sum(card["published_history"] for card in register["entries"]) == 12
-    assert cleared_pending == 18
+    assert sum(card["published_history"] for card in register["entries"]) == 14
+    assert cleared_pending == 16
+    assert by_id["lordchrist-matthew-henry-heart-work"]["observed_telegram_message_id"] == 1634
+    assert by_id["lordchrist-watson-divine-contentment"]["observed_telegram_message_id"] == 1635
 
 
 def _activate(tmp_path: Path, post):
@@ -232,7 +240,7 @@ def test_historical_mutating_cli_commands_cannot_reinitialize_or_rebind_live_led
 
 def test_workflow_refuses_deprecated_manual_state_writes() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
-    guard = 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v4" && "$V6_ACTION" != "skip-blocked" ]]; then'
+    guard = 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v5" && "$V6_ACTION" != "skip-blocked" ]]; then'
     assert workflow.index(guard) < workflow.index('if [[ "$V6_ACTION" == "initialize" ]]; then')
     assert "pull-requests: read" in workflow
     assert workflow.count("GITHUB_TOKEN: ${{ github.token }}") == 2
