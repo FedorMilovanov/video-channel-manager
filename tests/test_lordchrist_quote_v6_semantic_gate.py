@@ -465,7 +465,7 @@ def test_quote_only_send_rechecks_before_provider_even_with_prepared_intent(monk
         for p in queue.posts
     )
     monkeypatch.setattr(owner, "release_and_queue", lambda _root: queue.model_copy(update={"posts": posts}))
-    monkeypatch.setattr(owner, "_api_call", lambda *_args, **_kwargs: pytest.fail("Telegram POST after quote-only HOLD"))
+    monkeypatch.setattr(owner, "_api_call", lambda *_args, **_kwargs: pytest.fail("POST after quote-only HOLD"))
     with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
         owner.send(tmp_path)
     assert ledger_path.read_bytes() == before
