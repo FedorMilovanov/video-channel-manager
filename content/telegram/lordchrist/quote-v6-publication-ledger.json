@@ -3,7 +3,7 @@
   "schema_version": 3,
   "project_key": "lord-god-strength",
   "channel_username": "@lordchrist",
-  "queue_digest": "sha256:d51f51e467b554c83f69da245a35b7ad08f78f41e734de7c656b2030f9fe1c3f",
+  "queue_digest": "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61",
   "entries": {
     "lordchrist-ryle-religion-cost": {
       "publication_id": "lordchrist-ryle-religion-cost",
@@ -382,7 +382,7 @@
     },
     "lordchrist-ryle-sanctification-three-necessaries": {
       "publication_id": "lordchrist-ryle-sanctification-three-necessaries",
-      "payload_sha256": "sha256:7444f26d979b736cc5f9f52ea84258882f54cefb70556ef735296e42df6a7508",
+      "payload_sha256": "sha256:3aa5a1b0018a085a340752c4990682b49c8098a744f99e953cecdcfdd17d6e13",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -432,7 +432,7 @@
     },
     "lordchrist-ryle-christian-is-a-soldier": {
       "publication_id": "lordchrist-ryle-christian-is-a-soldier",
-      "payload_sha256": "sha256:0fe8419faa7388b2e28ece1a5852d9808e3ed46250fca850f470fe5267b89f94",
+      "payload_sha256": "sha256:4b698645bd1f1b67697c8f9505dca57b9d9053c69a39534cdd81817efd5fdb49",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -457,7 +457,7 @@
     },
     "lordchrist-ryle-assurance": {
       "publication_id": "lordchrist-ryle-assurance",
-      "payload_sha256": "sha256:d8d89e05585e22fa901d33f18051b51d5656eac1132ea9079c1c8de8fbfd1f1c",
+      "payload_sha256": "sha256:cd0f3375d5c9dc1ce862e5ca2ee65b342024586ce74df01e5d0bf72aa050cfb3",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -532,7 +532,7 @@
     },
     "lordchrist-watson-contentment-nature": {
       "publication_id": "lordchrist-watson-contentment-nature",
-      "payload_sha256": "sha256:68483e146bd97799cabef00e6a80f3588ea3779d67f253f502056cca2681e0c2",
+      "payload_sha256": "sha256:440093ed80c5d4288c33f111f0bd9f3eb75131f7c11277f57921ec55b3dfbf62",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -557,7 +557,7 @@
     },
     "lordchrist-flavel-keeping-the-heart": {
       "publication_id": "lordchrist-flavel-keeping-the-heart",
-      "payload_sha256": "sha256:c14d216471af6b0b3283ed602bdfe3a1f15de745f9b7e77b31d1bcfa99dea1cb",
+      "payload_sha256": "sha256:4ed5ddd35aabaef5034efdd9d44e5ef1735e09728cc73b330097cd4f379996cf",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -657,7 +657,7 @@
     },
     "lordchrist-bunyan-pilgrim-celestial-city": {
       "publication_id": "lordchrist-bunyan-pilgrim-celestial-city",
-      "payload_sha256": "sha256:0b3f4cf7ceb0c40a83ea4be0bfb2c2764686d38c5815afd57814f31d67c6a889",
+      "payload_sha256": "sha256:b76238b995bd61891b698aa7d196afc9d2258cf6dc27026e2f2d59d58a0e5fcf",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
