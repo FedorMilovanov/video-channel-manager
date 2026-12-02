@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -121,6 +123,12 @@ def test_exact_channel_and_full_write_scope_replace_only_selected_alias(monkeypa
     assert [ch.channel_id for ch in store.get_account("legendary-poet").channels] == [POET]
     assert store.token_path(other_alias).read_bytes() == other_bytes
     assert "google-get" in steps
+    receipt = json.loads(youtube_cli._privacy_receipt_path(store, "legendary-poet").read_text(encoding="utf-8"))
+    assert receipt["channel_ids"] == [POET]
+    assert receipt["policy_git_blob"] == youtube_cli._PRIVACY_POLICY_BLOB
+    assert receipt["policy_url"] == youtube_cli._PRIVACY_POLICY_URL
+    assert datetime.fromisoformat(receipt["accepted_at"]).tzinfo is not None
+    assert not youtube_cli._privacy_receipt_path(store, other_alias).exists()
 
 
 def test_google_partial_scope_grant_never_replaces_existing_token(monkeypatch, tmp_path: Path):
@@ -182,5 +190,36 @@ def test_privacy_decline_and_default_do_not_start_oauth(monkeypatch, tmp_path: P
         assert "Privacy Policy" in result.stdout
         assert "authorization was not started" in " ".join(result.stdout.split())
         assert steps == []
+        assert not youtube_cli._privacy_receipt_path(store, "legendary-poet").exists()
         assert store.token_path("legendary-poet").read_bytes() == original
         assert store.registry_path.read_bytes() == registry
+
+
+def test_policy_blob_matches_current_repository_policy():
+    # A policy change must update the immutable link and receipt identity.
+    policy = (Path(__file__).resolve().parents[1] / "PRIVACY.md").read_bytes().replace(b"\r\n", b"\n")
+    blob = b"blob " + str(len(policy)).encode("ascii") + b"\0" + policy
+    assert hashlib.sha1(blob, usedforsecurity=False).hexdigest() == youtube_cli._PRIVACY_POLICY_BLOB
+
+
+def test_existing_account_consent_is_local_and_exact(monkeypatch, tmp_path: Path):
+    store, original, registry, steps = _setup(
+        monkeypatch, tmp_path, claimed_id=POET, grant_scopes=[YOUTUBE_FORCE_SSL_SCOPE]
+    )
+    command = ["youtube", "privacy-accept", "--account", "legendary-poet", "--channel"]
+    path = youtube_cli._privacy_receipt_path(store, "legendary-poet")
+    wrong = RUNNER.invoke(app, [*command, LORD_GOD], input="y\n")
+    assert wrong.exit_code == 2
+    assert not path.exists()
+    declined = RUNNER.invoke(app, [*command, POET], input="n\n")
+    assert declined.exit_code == 2
+    assert not path.exists()
+    accepted = RUNNER.invoke(app, [*command, POET], input="y\n")
+    assert accepted.exit_code == 0, (accepted.stdout, accepted.exception)
+    receipt = json.loads(path.read_text(encoding="utf-8"))
+    assert receipt["account_alias"] == "legendary-poet"
+    assert receipt["channel_ids"] == [POET]
+    assert receipt["policy_git_blob"] == youtube_cli._PRIVACY_POLICY_BLOB
+    assert steps == []
+    assert store.token_path("legendary-poet").read_bytes() == original
+    assert store.registry_path.read_bytes() == registry

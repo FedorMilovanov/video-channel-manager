@@ -231,6 +231,71 @@ def _read_candidate_oauth_channels(
         client.close()
 
 
+# Pin the policy shown to the user to immutable repository content, not moving main.
+_PRIVACY_POLICY_BLOB = "45fa3560e4f728690ad98310a77b902aff248438"
+_PRIVACY_POLICY_URL = (
+    "https://github.com/FedorMilovanov/video-channel-manager/blob/"
+    "6e15cd37ddbfa9d9bdf63c7b994caee4a718aeb9/PRIVACY.md"
+)
+
+
+def _prompt_privacy_acceptance() -> str:
+    """Explicit application consent, separate from Google's OAuth grant."""
+    console.print("Video Channel Manager Privacy Policy:")
+    console.print(_PRIVACY_POLICY_URL)
+    try:
+        accepted = typer.confirm("I have read and accept the Video Channel Manager Privacy Policy", default=False)
+    except typer.Abort:
+        accepted = False
+    if not accepted:
+        console.print("[yellow]Privacy policy not accepted. Google authorization was not started.[/yellow]")
+        raise typer.Exit(code=2)
+    return datetime.now(UTC).isoformat()
+
+
+def _privacy_receipt_path(store: TokenStore, account: str) -> Path:
+    return store.data_dir / "youtube" / "privacy-consent" / f"{store.validate_alias(account)}.json"
+
+
+def _record_privacy_acceptance(
+    store: TokenStore, account: str, channel_ids: set[str], accepted_at: str
+) -> None:
+    if not channel_ids or any(not channel_id for channel_id in channel_ids):
+        raise ValueError("Cannot record privacy consent without exact channel identity")
+    _write_json(
+        _privacy_receipt_path(store, account),
+        {
+            "schema_version": 1,
+            "account_alias": account,
+            "channel_ids": sorted(channel_ids),
+            "policy_git_blob": _PRIVACY_POLICY_BLOB,
+            "policy_url": _PRIVACY_POLICY_URL,
+            "accepted_at": accepted_at,
+        },
+    )
+
+
+@youtube_app.command("privacy-accept")
+def privacy_accept(
+    account: Annotated[str, typer.Option("--account", "-a")],
+    channel: Annotated[str, typer.Option("--channel", help="Exact existing registered channel ID")],
+) -> None:
+    """Record consent for an existing single-channel alias without Google calls or token changes."""
+    store = TokenStore(get_settings().data_dir)
+    try:
+        account = store.validate_alias(account)
+        registered = store.get_account(account)
+        channel_ids = {item.channel_id for item in registered.channels}
+        if channel_ids != {channel} or not channel or not store.token_exists(account):
+            raise ValueError("Existing account, token and exact single-channel registry binding are required")
+        accepted_at = _prompt_privacy_acceptance()
+        _record_privacy_acceptance(store, account, channel_ids, accepted_at)
+    except (AccountNotFoundError, OSError, ValueError) as exc:
+        console.print(f"[red]Privacy consent not recorded:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+    console.print("[green]Privacy consent recorded locally. No Google API request was made.[/green]")
+
+
 @youtube_app.command("login")
 def login(
     account: Annotated[str, typer.Option("--account", "-a", help="Local alias, e.g. legendary-poet")] = "default",
@@ -276,17 +341,7 @@ def login(
         )
         raise typer.Exit(code=2)
 
-    # Obtain affirmative application-policy consent before starting Google OAuth.
-    # This is deliberately separate from Google's own OAuth consent screen.
-    console.print("Video Channel Manager Privacy Policy:")
-    console.print("https://github.com/FedorMilovanov/video-channel-manager/blob/main/PRIVACY.md")
-    try:
-        accepted = typer.confirm("I have read and accept the Video Channel Manager Privacy Policy", default=False)
-    except typer.Abort:
-        accepted = False
-    if not accepted:
-        console.print("[yellow]Privacy policy not accepted. Google authorization was not started.[/yellow]")
-        raise typer.Exit(code=2)
+    accepted_at = _prompt_privacy_acceptance()
 
     # force-ssl already permits owner reads and writes; requesting a second
     # optional read-only consent can silently produce an unusable partial grant.
@@ -345,6 +400,8 @@ def login(
         )
         # Only an exact provider-confirmed channel and complete scope grant can replace
         # a trusted alias. The previous token stays untouched on every failed preflight.
+        # Record the explicit consent for the exact identity before replacing the grant.
+        _record_privacy_acceptance(store, account, actual_channel_ids, accepted_at)
         store.save_token(account, token)
         store.save_account(account_record)
     except (OAuthFlowError, YouTubeApiError, ValueError, OSError) as exc:
