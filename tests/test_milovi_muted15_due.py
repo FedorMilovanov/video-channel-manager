@@ -11,22 +11,35 @@ from scripts import milovi_muted15_due as due
 from video_channel_manager.milovi_telegram_feed import PENDING_NULL_ATTEMPT_FIELDS
 
 
-def test_every_approved_muted_release_has_exact_date_source_and_owner_scope() -> None:
+def test_fifteen_muted_release_rows_are_exact_but_editorially_blocked() -> None:
     rows = due.reviewed_items()
     assert len(rows) == 15
     assert rows[0]["publication_id"] == due.EXACT_FIRST
     assert rows[-1]["publication_id"] == due.EXACT_LAST
     assert len({row["sha256"] for row in rows}) == 15
+    assert all(row["publishable"] is False for row in rows)
+    assert all(
+        row["editorial_blockers"]
+        == [
+            "historical_duplicate_reconciliation_pending",
+            "source_visual_rights_not_verified",
+        ]
+        for row in rows
+    )
 
 
 def test_due_dates_one_each_day_and_absolute_year_gate() -> None:
     rows = due.reviewed_items()
     tz = ZoneInfo("Europe/Moscow")
+    dispatchable_rows = [{**row, "publishable": True, "editorial_blockers": []} for row in rows]
     for day in range(8, 23):
         start = datetime(2026, 11, day, 19, 0, tzinfo=tz)
-        assert due.due_row(start + timedelta(minutes=7), rows)["publication_id"] == (f"milovi-feed-202611{day:02d}-001")
-        assert due.due_row(start - timedelta(seconds=1), rows) is None
-        assert due.due_row(start + timedelta(hours=2), rows) is None
+        assert due.due_row(start + timedelta(minutes=7), dispatchable_rows)["publication_id"] == (
+            f"milovi-feed-202611{day:02d}-001"
+        )
+        assert due.due_row(start + timedelta(minutes=7), rows) is None
+        assert due.due_row(start - timedelta(seconds=1), dispatchable_rows) is None
+        assert due.due_row(start + timedelta(hours=2), dispatchable_rows) is None
     for wrong in (
         datetime(2026, 11, 7, 19, 7, tzinfo=tz),
         datetime(2026, 11, 23, 19, 7, tzinfo=tz),
@@ -40,10 +53,28 @@ def test_refuses_clock_without_timezone() -> None:
         due.due_row(datetime(2026, 11, 8, 19, 7), due.reviewed_items())
 
 
-def test_provider_inert_schedule_requires_actual_publishable_protected_state(
+def test_unresolved_editorial_gates_never_dispatch_even_with_clean_pending_state(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     row = due.reviewed_items()[0]
+    assert row["publishable"] is False
+    checked: list[str] = []
+
+    def unexpected_state_check(
+        name: str, *, state_checkout: Path, require_publishable: bool = False
+    ) -> dict[str, object]:
+        checked.append(name)
+        return {}
+
+    monkeypatch.setattr(due, "state_check", unexpected_state_check)
+    assert due.exact_state_decision(row, checkout=tmp_path) is False
+    assert checked == []
+
+
+def test_provider_inert_schedule_requires_actual_publishable_protected_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    row = {**due.reviewed_items()[0], "publishable": True, "editorial_blockers": []}
     pid = row["publication_id"]
     state_file = tmp_path / "content/telegram/milovi-cake/feed" / (pid + ".json")
     state_file.parent.mkdir(parents=True)
@@ -74,7 +105,7 @@ def test_provider_inert_schedule_requires_actual_publishable_protected_state(
 
 
 def test_terminal_receipt_is_never_dispatched_twice(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    row = due.reviewed_items()[0]
+    row = {**due.reviewed_items()[0], "publishable": True, "editorial_blockers": []}
     pid = row["publication_id"]
     state_file = tmp_path / "content/telegram/milovi-cake/feed" / (pid + ".json")
     state_file.parent.mkdir(parents=True)
@@ -114,7 +145,7 @@ def test_terminal_receipt_is_never_dispatched_twice(tmp_path: Path, monkeypatch:
 
 
 def test_unknown_result_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    row = due.reviewed_items()[0]
+    row = {**due.reviewed_items()[0], "publishable": True, "editorial_blockers": []}
     pid = row["publication_id"]
     file = tmp_path / "content/telegram/milovi-cake/feed" / (pid + ".json")
     file.parent.mkdir(parents=True)

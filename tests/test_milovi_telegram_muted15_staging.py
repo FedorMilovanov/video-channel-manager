@@ -6,10 +6,13 @@ from pathlib import Path
 import pytest
 
 from video_channel_manager.milovi_telegram_feed import (
+    MUTED15_PUBLICATION_IDS,
     MUTED_VIDEO_VARIANTS_PATH,
     MiloviFeedAdditionalMutedVideoBinding,
     _load_video,
     materialize_video,
+    state_check,
+    state_init,
     validate_bundle,
 )
 from video_channel_manager.telegram_multichannel_release import load_release
@@ -19,16 +22,19 @@ PLAN = ROOT / "november-muted15-editorial-plan-20261106.json"
 SHA_PREFIX = "sha256:"
 
 
-def test_fifteen_muted_edits_are_exact_and_owner_approved() -> None:
+def test_fifteen_muted_edits_are_exact_but_editorially_blocked_until_clearance() -> None:
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     variants = json.loads(MUTED_VIDEO_VARIANTS_PATH.read_text(encoding="utf-8"))["variants"]
     assert plan["files_count"] == len(plan["items"]) == 15
+    assert {row["publication_id"] for row in plan["items"]} == MUTED15_PUBLICATION_IDS
     assert len(variants) == 16
     assert plan["artifact_commit"] == "9331af0c6015404bfda0cd2c6392066b78dc68b3"
     assert plan["release_authorized"] is True
     assert plan["schedule_activated"] is False
     assert plan["owner_publication_approved"] is True
     assert plan["execution_authorized"] is True
+    assert plan["media_ownership_and_edit_review_required"] is True
+    assert plan["historical_native_duplicate_reconciliation_required"] is True
     ids, hashes, dates = set(), set(), set()
     for row in plan["items"]:
         pid, media_id = row["publication_id"], row["media_id"]
@@ -45,6 +51,8 @@ def test_fifteen_muted_edits_are_exact_and_owner_approved() -> None:
         assert accepted["content_approved"] is True
         assert accepted["rights_verified"] is True
         assert Path(accepted["rights_evidence_path"]).is_file()
+        assert row["rights_verified"] is True
+        assert row["duplicate_clearance_verified"] is False
         assert accepted["historical_duplicates_reconciled"] is False
         candidate = json.loads(Path(row["candidate_path"]).read_text(encoding="utf-8"))
         caption = candidate["caption"]
@@ -53,11 +61,14 @@ def test_fifteen_muted_edits_are_exact_and_owner_approved() -> None:
         assert candidate["caption_sha256"] == row["caption_sha256"]
         assert candidate["publication_authorized"] is False
         assert candidate["provider_mutation_allowed"] is False
+        assert candidate["editorial_guards"]["source_visual_rights_verified"] is False
+        assert candidate["editorial_guards"]["historical_duplicate_reconciliation_required"] is True
         assert candidate["accepted_video"]["artifact_sha256"] == accepted["sha256"]
         assert candidate["accepted_video"]["artifact_commit"] == accepted["artifact_commit"]
         video = _load_video(ROOT / "releases" / f"{pid}-video.json")
         assert isinstance(video, MiloviFeedAdditionalMutedVideoBinding)
         assert video.media_id == media_id
+        assert str(video.candidate_path) == row["candidate_path"]
         assert video.artifact_git_blob_sha1 == accepted["git_blob_sha1"]
         release = load_release(ROOT / "releases" / f"{pid}-runtime.json")
         auth = json.loads((ROOT / "releases" / f"{pid}-execution-authority.json").read_text(encoding="utf-8"))
@@ -70,13 +81,42 @@ def test_fifteen_muted_edits_are_exact_and_owner_approved() -> None:
         result = validate_bundle(pid)
         assert result["valid"] and result["payload_kind"] == "video"
         assert result["provider_access_performed"] is False
-        assert result["blockers"] == []
+        assert result["blockers"] == [
+            "source_visual_rights_not_verified",
+            "historical_duplicate_reconciliation_pending",
+        ]
+        assert result["publishable"] is False
         assert result["execution_authorized"] is True
         assert result["provider_mutation_allowed"] is True
-        assert validate_bundle(pid, require_execution_authorized=True)["valid"] is True
+        with pytest.raises(
+            ValueError,
+            match="still requires exact source visual-rights and historical duplicate clearance",
+        ):
+            validate_bundle(pid, require_release_authorized=True)
+        with pytest.raises(
+            ValueError,
+            match="still requires exact source visual-rights and historical duplicate clearance",
+        ):
+            validate_bundle(pid, require_execution_authorized=True)
     assert len(ids) == len(hashes) == len(dates) == 15
     assert min(dates).startswith("2026-11-08T19:00")
     assert max(dates).startswith("2026-11-22T19:00")
+
+
+def test_muted15_state_and_initialization_gates_fail_before_creating_state(tmp_path: Path) -> None:
+    plan = json.loads(PLAN.read_text(encoding="utf-8"))
+    for row in plan["items"]:
+        with pytest.raises(
+            ValueError,
+            match="still requires exact source visual-rights and historical duplicate clearance",
+        ):
+            state_init(row["publication_id"], state_checkout=tmp_path)
+        with pytest.raises(
+            ValueError,
+            match="still requires exact source visual-rights and historical duplicate clearance",
+        ):
+            state_check(row["publication_id"], state_checkout=tmp_path, require_publishable=True)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_one_new_video_refuses_tampered_source_bytes(tmp_path: Path) -> None:
@@ -85,6 +125,14 @@ def test_one_new_video_refuses_tampered_source_bytes(tmp_path: Path) -> None:
     tampered.write_bytes(b"not an accepted media artifact")
     with pytest.raises(ValueError, match="accepted video bytes differ"):
         materialize_video(pid, source_path=tampered)
+
+
+def test_24nov_v01_reuse_is_not_retroactively_muted15_blocked() -> None:
+    publication_id = "milovi-feed-20261124-001"
+    assert publication_id not in MUTED15_PUBLICATION_IDS
+    result = validate_bundle(publication_id)
+    assert "source_visual_rights_not_verified" not in result["blockers"]
+    assert "historical_duplicate_reconciliation_pending" not in result["blockers"]
 
 
 def test_existing_v12_is_not_overwritten_by_fifteen_new_variants() -> None:
@@ -97,6 +145,7 @@ def test_existing_v12_is_not_overwritten_by_fifteen_new_variants() -> None:
     signed = validate_bundle("milovi-feed-20261107-002", require_execution_authorized=True)
     assert signed["valid"]
     assert signed["provider_mutation_allowed"] is True
+    assert signed["publishable"] is True
 
 
 def test_fifteen_release_owner_attestation_exact_scope() -> None:

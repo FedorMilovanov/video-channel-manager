@@ -41,6 +41,26 @@ VIDEO_ARTIFACT_REPOSITORY = "FedorMilovanov/video-channel-manager"
 VIDEO_ARTIFACT_REF = "agent/milovi-video-accepted-73c578eff825"
 VIDEO_EVIDENCE_SHA256 = "sha256:73c578eff82563300c463361bd3998caeba8a083ce0de4ed29cc271617dfd6ae"
 MUTED_VIDEO_VARIANTS_PATH = Path("content/telegram/milovi-cake/accepted-video-variants-2026-11.json")
+MUTED15_EDITORIAL_PLAN_PATH = Path("content/telegram/milovi-cake/november-muted15-editorial-plan-20261106.json")
+MUTED15_PUBLICATION_IDS = frozenset(
+    {
+        "milovi-feed-20261108-001",
+        "milovi-feed-20261109-001",
+        "milovi-feed-20261110-001",
+        "milovi-feed-20261111-001",
+        "milovi-feed-20261112-001",
+        "milovi-feed-20261113-001",
+        "milovi-feed-20261114-001",
+        "milovi-feed-20261115-001",
+        "milovi-feed-20261116-001",
+        "milovi-feed-20261117-001",
+        "milovi-feed-20261118-001",
+        "milovi-feed-20261119-001",
+        "milovi-feed-20261120-001",
+        "milovi-feed-20261121-001",
+        "milovi-feed-20261122-001",
+    }
+)
 RETIRED_PUBLICATIONS_PATH = Path("content/telegram/milovi-cake/retired-publications-2026-11.json")
 MUTED_PROVENANCE_SHA256 = "sha256:9657c47381b923394cee72d7dd832174f69de8293e648b0ae68876a58f8309be"
 PENDING_NULL_ATTEMPT_FIELDS = (
@@ -554,6 +574,7 @@ def validate_bundle(
 
     payload_kind: Literal["photo", "message", "video"]
     muted_variant_rights_approved: bool | None = None
+    muted_variant_editorial_blockers: list[str] = []
     if isinstance(item.payload, GenericPhotoPayload):
         _require_only_binding(paths, "media")
         media = _load_media(paths["media"])
@@ -606,6 +627,8 @@ def validate_bundle(
     elif isinstance(item.payload, GenericVideoPayload):
         _require_only_binding(paths, "video")
         video = _load_video(paths["video"])
+        if publication_id in MUTED15_PUBLICATION_IDS and not isinstance(video, MiloviFeedAdditionalMutedVideoBinding):
+            raise ValueError("Milovi muted15 publication requires the exact additional-muted video binding")
         if video.publication_id != publication_id:
             raise ValueError("Milovi video binding publication_id differs from release")
         candidate = _read_json(Path(video.candidate_path))
@@ -643,11 +666,49 @@ def validate_bundle(
                 or candidate.get("accepted_video", {}).get("artifact_git_blob_sha1") != video.artifact_git_blob_sha1
             ):
                 raise ValueError("Milovi muted candidate lacks exact audio-free source binding")
-            if isinstance(video, MiloviFeedAdditionalMutedVideoBinding) and (
-                candidate.get("source", {}).get("parent_sha256") != accepted.get("source_sha256")
-                or accepted.get("source_video_stream_sha256") != accepted.get("muted_video_stream_sha256")
-            ):
-                raise ValueError("Milovi muted15 candidate lacks exact parent video-stream identity")
+            if isinstance(video, MiloviFeedAdditionalMutedVideoBinding):
+                if candidate.get("source", {}).get("parent_sha256") != accepted.get("source_sha256") or accepted.get(
+                    "source_video_stream_sha256"
+                ) != accepted.get("muted_video_stream_sha256"):
+                    raise ValueError("Milovi muted candidate lacks exact parent video-stream identity")
+                if publication_id in MUTED15_PUBLICATION_IDS:
+                    editorial_guards = candidate.get("editorial_guards")
+                    editorial_plan = _read_json(MUTED15_EDITORIAL_PLAN_PATH)
+                    plan_rows = editorial_plan.get("items")
+                    if not isinstance(plan_rows, list):
+                        raise ValueError("Milovi muted15 editorial plan has no exact item list")
+                    plan_matches = [
+                        row
+                        for row in plan_rows
+                        if isinstance(row, dict) and row.get("publication_id") == publication_id
+                    ]
+                    if len(plan_matches) != 1:
+                        raise ValueError("Milovi muted15 candidate lacks one exact editorial plan row")
+                    plan_item = plan_matches[0]
+                    if (
+                        editorial_plan.get("schema_name")
+                        != "video-channel-manager.milovi-telegram-muted15-editorial-plan"
+                        or editorial_plan.get("target") != CHANNEL_USERNAME
+                        or editorial_plan.get("artifact_commit") != accepted.get("artifact_commit")
+                        or editorial_plan.get("artifact_ref") != accepted.get("artifact_ref")
+                        or plan_item.get("media_id") != video.media_id
+                        or plan_item.get("candidate_path") != str(video.candidate_path)
+                        or plan_item.get("sha256") != accepted.get("sha256")
+                    ):
+                        raise ValueError("Milovi muted15 candidate differs from its exact editorial plan binding")
+                    if (
+                        not isinstance(editorial_guards, dict)
+                        or editorial_guards.get("source_visual_rights_verified") is not True
+                        or plan_item.get("rights_verified") is not True
+                    ):
+                        muted_variant_editorial_blockers.append("source_visual_rights_not_verified")
+                    if (
+                        accepted.get("historical_duplicates_reconciled") is not True
+                        or not isinstance(editorial_guards, dict)
+                        or editorial_guards.get("historical_duplicate_reconciliation_required") is not False
+                        or plan_item.get("duplicate_clearance_verified") is not True
+                    ):
+                        muted_variant_editorial_blockers.append("historical_duplicate_reconciliation_pending")
         elif (
             video.artifact_repository != VIDEO_ARTIFACT_REPOSITORY
             or video.artifact_ref != VIDEO_ARTIFACT_REF
@@ -676,6 +737,11 @@ def validate_bundle(
             raise ValueError("Milovi release review provenance does not bind exact publication_id")
         if muted_variant_rights_approved is False:
             raise ValueError("Milovi muted video still lacks exact content and visual-rights approval")
+        if muted_variant_editorial_blockers:
+            raise ValueError(
+                "Milovi muted video still requires exact source visual-rights and historical duplicate clearance: "
+                + ", ".join(muted_variant_editorial_blockers)
+            )
     if require_execution_authorized:
         if not authority.execution_authorized or not authority.provider_mutation_allowed:
             raise ValueError("fresh exact Milovi execution authority is missing")
@@ -684,7 +750,9 @@ def validate_bundle(
         if authority.release_digest != release.digest:
             raise ValueError("Milovi execution authority does not bind exact authorized release digest")
 
-    blockers: list[str] = []
+    blockers: list[str] = list(muted_variant_editorial_blockers)
+    if muted_variant_rights_approved is False:
+        blockers.append("muted_variant_rights_not_approved")
     if not release.release_authorized:
         blockers.append("release_authorized=false")
     if not authority.execution_authorized:
@@ -693,6 +761,7 @@ def validate_bundle(
         blockers.append("provider_mutation_allowed=false")
     return {
         "valid": True,
+        "publishable": not blockers,
         "publication_id": publication_id,
         "payload_kind": payload_kind,
         "release_digest": release.digest,
@@ -833,6 +902,8 @@ def state_init(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
 
 
 def state_check(publication_id: str, *, state_checkout: Path, require_publishable: bool = False) -> dict[str, Any]:
+    if require_publishable:
+        validate_bundle(publication_id, require_execution_authorized=True)
     paths = exact_paths(publication_id)
     release = load_release(paths["release"])
     ledger = load_ledger(state_checkout / paths["ledger"], release)
