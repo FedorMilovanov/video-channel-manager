@@ -37,6 +37,7 @@ from video_channel_manager.platforms.youtube.store import (
 )
 from video_channel_manager.youtube_provider_semantics import (
     canonical_srt_sha256,
+    classify_boolean_readback,
     exact_caption_inventory,
     manual_caption_ids,
     playlist_item_video_id,
@@ -816,12 +817,29 @@ class YouTubeReleaseProvider(HttpClientOwner):
                     "reason": "videos.update returned unexpected ID",
                 },
             )
+        response_status = (payload or {}).get("status")
+        if not isinstance(response_status, dict):
+            response_status = {}
+        synthetic_response_evidence: dict[str, Any] = {}
+        requested_synthetic = status.get("containsSyntheticMedia")
+        if isinstance(requested_synthetic, bool):
+            synthetic_response = classify_boolean_readback(
+                payload=response_status,
+                key="containsSyntheticMedia",
+                expected=requested_synthetic,
+            )
+            synthetic_response_evidence = {
+                "contains_synthetic_media_write_response_expected": synthetic_response.expected,
+                "contains_synthetic_media_write_response_actual": synthetic_response.actual,
+                "contains_synthetic_media_write_response_verdict": synthetic_response.verdict,
+            }
         return ReleaseProviderResult(
             provider_effect="may_exist",
             remote_id=video_id,
             evidence={
                 "http_status": response.status_code,
                 "provider_payload_sha256": _json_digest(payload),
+                **synthetic_response_evidence,
             },
             runtime={"accepted_response": True},
         )

@@ -416,6 +416,46 @@ def test_youtube_release_write_requires_force_ssl_scope_before_dispatch(tmp_path
         provider.close()
 
 
+@pytest.mark.parametrize(
+    ("response_status", "expected_verdict", "expected_actual"),
+    [
+        ({"containsSyntheticMedia": True}, "verified", True),
+        ({"containsSyntheticMedia": False}, "mismatch", False),
+        ({}, "unobserved", None),
+    ],
+)
+def test_youtube_metadata_status_preserves_write_response_boolean_without_verifying_effect(
+    tmp_path: Path,
+    response_status: dict[str, Any],
+    expected_verdict: str,
+    expected_actual: bool | None,
+) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(
+            200,
+            json={"id": "video-1", "status": response_status},
+            request=request,
+        ),
+    )
+    try:
+        result = provider.update_metadata_status(
+            video_id="video-1",
+            snippet={"title": "Balmont", "categoryId": "10"},
+            status={"privacyStatus": "public", "containsSyntheticMedia": True},
+        )
+        assert result.provider_effect == "may_exist"
+        assert result.runtime["accepted_response"] is True
+        assert result.evidence["contains_synthetic_media_write_response_expected"] is True
+        assert result.evidence["contains_synthetic_media_write_response_actual"] is expected_actual
+        assert result.evidence["contains_synthetic_media_write_response_verdict"] == expected_verdict
+        assert len(requests) == 1
+        assert requests[0].method == "PUT"
+        assert requests[0].url.params["part"] == "snippet,status"
+    finally:
+        provider.close()
+
+
 @pytest.mark.parametrize("resource", YOUTUBE_RESOURCES)
 def test_youtube_release_lost_response_is_may_exist_and_one_attempt(tmp_path: Path, resource: str) -> None:
     def handler(request: httpx.Request) -> httpx.Response:

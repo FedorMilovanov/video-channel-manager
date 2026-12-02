@@ -125,7 +125,7 @@ Provider postconditions must compare values in their actual semantic domain rath
 
 ### Optional boolean readback
 
-For fields such as `status.containsSyntheticMedia`, an omitted key is `unobserved`, not `false`. Exact false/true values remain comparable when returned. A field-specific proof policy may require separate UI/operator evidence when the provider API does not expose the expected value.
+For fields such as `status.containsSyntheticMedia`, an omitted key is `unobserved`, not `false`. Exact false/true values remain comparable when returned. The guarded `videos.update` provider preserves an exact boolean returned in its own response as write-response evidence, but the operation remains `may_exist` until the independent postcondition required by the field-specific proof policy is established. This write-response value does not prove that the viewer-facing altered/synthetic-content badge is visible. When owner `videos.list` omits the field, retain the unresolved state and require separate owner-reviewed UI/operator evidence for the badge; never promote an accepted write alone to badge verification.
 
 ### Accepted mutation followed by empty readback
 
