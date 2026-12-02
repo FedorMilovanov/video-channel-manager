@@ -671,8 +671,8 @@ def validate_bundle(
                     "source_video_stream_sha256"
                 ) != accepted.get("muted_video_stream_sha256"):
                     raise ValueError("Milovi muted candidate lacks exact parent video-stream identity")
+                plan_item: dict[str, Any] | None = None
                 if publication_id in MUTED15_PUBLICATION_IDS:
-                    editorial_guards = candidate.get("editorial_guards")
                     editorial_plan = _read_json(MUTED15_EDITORIAL_PLAN_PATH)
                     plan_rows = editorial_plan.get("items")
                     if not isinstance(plan_rows, list):
@@ -696,17 +696,27 @@ def validate_bundle(
                         or plan_item.get("sha256") != accepted.get("sha256")
                     ):
                         raise ValueError("Milovi muted15 candidate differs from its exact editorial plan binding")
+                # Preserve structural validation of the exact historical Books
+                # release (message 30), not a reusable exemption for its media.
+                historical_books_release = (
+                    publication_id == "milovi-feed-20261124-001"
+                    and video.media_id == "v01-muted"
+                    and release.digest
+                    == "sha256:67b45480a5a583e2dd4210ff955cd1f117a583d582e2e4f9da2c359356e63050"
+                )
+                if not historical_books_release:
+                    editorial_guards = candidate.get("editorial_guards")
                     if (
                         not isinstance(editorial_guards, dict)
                         or editorial_guards.get("source_visual_rights_verified") is not True
-                        or plan_item.get("rights_verified") is not True
+                        or (plan_item is not None and plan_item.get("rights_verified") is not True)
                     ):
                         muted_variant_editorial_blockers.append("source_visual_rights_not_verified")
                     if (
                         accepted.get("historical_duplicates_reconciled") is not True
                         or not isinstance(editorial_guards, dict)
                         or editorial_guards.get("historical_duplicate_reconciliation_required") is not False
-                        or plan_item.get("duplicate_clearance_verified") is not True
+                        or (plan_item is not None and plan_item.get("duplicate_clearance_verified") is not True)
                     ):
                         muted_variant_editorial_blockers.append("historical_duplicate_reconciliation_pending")
         elif (
