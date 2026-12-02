@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import uuid
+from datetime import UTC, datetime
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
@@ -133,16 +134,84 @@ def _dict_field(payload: dict[str, Any], key: str) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def status_for_update(
+    plan_status: dict[str, Any],
+    current_status: dict[str, Any],
+    *,
+    final_privacy_status: str | None = None,
+) -> dict[str, Any]:
+    """Build a complete status-part update without resetting omitted mutable fields."""
+    status = dict(plan_status)
+    if "publicStatsViewable" not in status:
+        current_public_stats = current_status.get("publicStatsViewable")
+        if type(current_public_stats) is not bool:
+            raise UploadPlanError(
+                "Refusing videos.update part=status because current status.publicStatsViewable is unobserved."
+            )
+        status["publicStatsViewable"] = current_public_stats
+    elif type(status["publicStatsViewable"]) is not bool:
+        raise UploadPlanError("Release status.publicStatsViewable must be an explicit boolean.")
+
+    if final_privacy_status is not None:
+        status["privacyStatus"] = final_privacy_status
+
+    privacy_status = status.get("privacyStatus")
+    if privacy_status == "private":
+        if "publishAt" not in status and current_status.get("publishAt") is not None:
+            if current_status.get("privacyStatus") != "private":
+                raise UploadPlanError(
+                    "Refusing to carry current status.publishAt forward because the current video is not private."
+                )
+            publish_at = current_status.get("publishAt")
+            if not isinstance(publish_at, str) or not publish_at.strip():
+                raise UploadPlanError("Current status.publishAt is present but is not a usable ISO 8601 value.")
+            status["publishAt"] = publish_at
+    else:
+        # A scheduled publish is intentionally cleared when the video becomes public/unlisted.
+        status.pop("publishAt", None)
+
+    if "publishAt" in status:
+        try:
+            scheduled_at = datetime.fromisoformat(status["publishAt"].replace("Z", "+00:00"))
+        except (AttributeError, ValueError) as exc:
+            raise UploadPlanError("Release status.publishAt must be a valid ISO 8601 timestamp.") from exc
+        if scheduled_at.tzinfo is None or scheduled_at <= datetime.now(UTC):
+            raise UploadPlanError(
+                "Refusing status update because status.publishAt is not a future timestamp with a timezone."
+            )
+    return status
+
+
+def status_fields_verdict(
+    expected_status: dict[str, Any],
+    actual_status: dict[str, Any],
+) -> tuple[bool, dict[str, bool]]:
+    matches: dict[str, bool] = {}
+    for field in ("privacyStatus", "license", "embeddable", "publicStatsViewable", "publishAt"):
+        if field not in expected_status:
+            continue
+        expected = expected_status[field]
+        actual = actual_status.get(field)
+        if field in {"embeddable", "publicStatsViewable"}:
+            matches[field] = type(actual) is bool and actual is expected
+        else:
+            matches[field] = actual == expected
+    return all(matches.values()), matches
+
+
 def metadata_verdict(
     plan: dict[str, Any],
     raw: dict[str, Any],
+    *,
+    expected_status: dict[str, Any] | None = None,
 ) -> tuple[bool, dict[str, Any]]:
     snippet = _dict_field(raw, "snippet")
     status = _dict_field(raw, "status")
     expected_snippet = _dict_field(plan, "snippet")
-    expected_status = _dict_field(plan, "initial_status")
+    expected_status = expected_status or _dict_field(plan, "initial_status")
+    status_matches, status_field_matches = status_fields_verdict(expected_status, status)
     raw_tags = snippet.get("tags")
-    fields_match = (
+    snippet_fields_match = (
         snippet.get("title") == expected_snippet.get("title")
         and snippet.get("description", "") == expected_snippet.get("description", "")
         and str(snippet.get("categoryId") or "") == str(expected_snippet.get("categoryId") or "")
@@ -150,8 +219,8 @@ def metadata_verdict(
             [str(item) for item in expected_snippet.get("tags", [])],
             [str(item) for item in raw_tags] if isinstance(raw_tags, list) else [],
         )
-        and status.get("privacyStatus") == expected_status.get("privacyStatus")
     )
+    fields_match = snippet_fields_match and status_matches
     synthetic = classify_boolean_readback(
         payload=status,
         key="containsSyntheticMedia",
@@ -163,6 +232,9 @@ def metadata_verdict(
     exact = fields_match and kids_match and synthetic.verdict == "verified"
     return exact, {
         "fields_match": fields_match,
+        "snippet_fields_match": snippet_fields_match,
+        "status_fields_match": status_matches,
+        "status_field_matches": status_field_matches,
         "self_declared_made_for_kids_match": kids_match,
         "contains_synthetic_media_verdict": synthetic.verdict,
         "contains_synthetic_media_actual": synthetic.actual,
@@ -349,7 +421,8 @@ def _run_readback_child(
             "status": plan["initial_status"],
         }
         release = prepare_child(release, child_id=child_id, payload=payload)
-        already, evidence = metadata_verdict(plan, provider.read_video(video_id))
+        before = provider.read_video(video_id)
+        already, evidence = metadata_verdict(plan, before)
         if already:
             release = transition_child(
                 release,
@@ -360,17 +433,22 @@ def _run_readback_child(
             )
             persist_release(stable_journal, journal, release)
             return release
+        status = status_for_update(plan["initial_status"], _dict_field(before, "status"))
         release = transition_child(release, child_id=child_id, provider_effect="may_exist")
         persist_release(stable_journal, journal, release)
         result = provider.update_metadata_status(
             video_id=video_id,
             snippet=dict(plan["snippet"]),
-            status=dict(plan["initial_status"]),
+            status=status,
         )
         release = _apply_result(release, child_id=child_id, result=result)
         persist_release(stable_journal, journal, release)
         if result.provider_effect == "may_exist" and result.runtime.get("accepted_response") is True:
-            verified, readback = metadata_verdict(plan, provider.read_video(video_id))
+            verified, readback = metadata_verdict(
+                plan,
+                provider.read_video(video_id),
+                expected_status=status,
+            )
             if verified:
                 release = transition_child(
                     release,
@@ -403,8 +481,11 @@ def _run_readback_child(
             )
             persist_release(stable_journal, journal, release)
             return release
-        status = dict(plan["initial_status"])
-        status["privacyStatus"] = final_privacy
+        status = status_for_update(
+            plan["initial_status"],
+            _dict_field(before, "status"),
+            final_privacy_status=final_privacy,
+        )
         release = transition_child(release, child_id=child_id, provider_effect="may_exist")
         persist_release(stable_journal, journal, release)
         result = provider.update_visibility(video_id=video_id, status=status)
@@ -412,18 +493,22 @@ def _run_readback_child(
         persist_release(stable_journal, journal, release)
         if result.provider_effect == "may_exist" and result.evidence.get("accepted_response") is True:
             after = provider.read_video(video_id)
-            if _dict_field(after, "status").get("privacyStatus") == final_privacy:
-                release = transition_child(
-                    release,
-                    child_id=child_id,
-                    provider_effect="verified",
-                    remote_id=video_id,
-                    evidence={
-                        "mutation": result.evidence,
-                        "provider_readback_sha256": canonical_sha256(after),
-                    },
-                )
-                persist_release(stable_journal, journal, release)
+            status_matches, status_field_matches = status_fields_verdict(
+                status,
+                _dict_field(after, "status"),
+            )
+            release = transition_child(
+                release,
+                child_id=child_id,
+                provider_effect="verified" if status_matches else "may_exist",
+                remote_id=video_id if status_matches else None,
+                evidence={
+                    "mutation": result.evidence,
+                    "status_field_matches": status_field_matches,
+                    "provider_readback_sha256": canonical_sha256(after),
+                },
+            )
+            persist_release(stable_journal, journal, release)
         return release
     return None
 

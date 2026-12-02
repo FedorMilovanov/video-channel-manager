@@ -191,6 +191,8 @@ class FakeProvider:
             provider_effect="verified", remote_id="comment-1", evidence={"comment": True}
         )
         self.calls: list[str] = []
+        self.metadata_status_payload: dict[str, Any] | None = None
+        self.visibility_status_payload: dict[str, Any] | None = None
 
     def close(self) -> None:
         self.closed = True
@@ -222,6 +224,7 @@ class FakeProvider:
 
     def update_metadata_status(self, **kwargs) -> ReleaseProviderResult:
         self.calls.append("update_metadata_status")
+        self.metadata_status_payload = dict(kwargs["status"])
         return self.metadata_result
 
     def set_thumbnail(self, **kwargs) -> ReleaseProviderResult:
@@ -234,6 +237,7 @@ class FakeProvider:
 
     def update_visibility(self, **kwargs) -> ReleaseProviderResult:
         self.calls.append("update_visibility")
+        self.visibility_status_payload = dict(kwargs["status"])
         return self.visibility_result
 
     def create_top_level_comment(self, **kwargs) -> ReleaseProviderResult:
@@ -250,11 +254,7 @@ def test_metadata_verdict_accepts_tag_reordering_but_requires_observed_boolean(t
             "categoryId": plan["snippet"]["categoryId"],
             "tags": list(reversed(plan["snippet"]["tags"])),
         },
-        "status": {
-            "privacyStatus": "private",
-            "selfDeclaredMadeForKids": False,
-            "containsSyntheticMedia": True,
-        },
+        "status": {**plan["initial_status"]},
     }
     verified, evidence = metadata_verdict(plan, raw)
     assert verified is True
@@ -274,11 +274,7 @@ def test_metadata_verdict_preserves_tag_multiplicity(tmp_path: Path) -> None:
             "categoryId": plan["snippet"]["categoryId"],
             "tags": [plan["snippet"]["tags"][0], plan["snippet"]["tags"][0]],
         },
-        "status": {
-            "privacyStatus": "private",
-            "selfDeclaredMadeForKids": False,
-            "containsSyntheticMedia": True,
-        },
+        "status": {**plan["initial_status"]},
     }
     assert metadata_verdict(plan, raw)[0] is False
 
@@ -476,7 +472,11 @@ def test_metadata_accepted_but_unobserved_synthetic_stays_may_exist(tmp_path: Pa
     journal["release"] = release
     readback = {
         "snippet": dict(plan["snippet"]),
-        "status": {**plan["initial_status"]},
+        "status": {
+            **plan["initial_status"],
+            "publicStatsViewable": False,
+            "publishAt": "2099-12-10T12:00:00Z",
+        },
     }
     del readback["status"]["containsSyntheticMedia"]
     fake = FakeProvider()
@@ -491,6 +491,80 @@ def test_metadata_accepted_but_unobserved_synthetic_stays_may_exist(tmp_path: Pa
     )
     assert child_by_id(release, "metadata-status")["provider_effect"] == "may_exist"
     assert fake.calls == ["read_video", "update_metadata_status", "read_video"]
+    assert fake.metadata_status_payload is not None
+    assert fake.metadata_status_payload["publicStatsViewable"] is False
+    assert fake.metadata_status_payload["publishAt"] == "2099-12-10T12:00:00Z"
+
+
+def test_metadata_status_refuses_to_reapply_expired_publish_at_before_mutation(
+    tmp_path: Path,
+) -> None:
+    plan, _, stable, _ = _fixture(tmp_path)
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    release = _advance(release, "upload", remote_id="video123")
+    release = _advance(release, "processing-private", remote_id="video123")
+    journal["release"] = release
+    readback = {
+        "snippet": dict(plan["snippet"]),
+        "status": {
+            **plan["initial_status"],
+            "publicStatsViewable": True,
+            "publishAt": "2020-01-01T00:00:00Z",
+        },
+    }
+    del readback["status"]["containsSyntheticMedia"]
+    before = stable.read_bytes()
+    fake = FakeProvider()
+    fake.readbacks = [readback]
+
+    with pytest.raises(UploadPlanError, match="not a future timestamp"):
+        execute_child(
+            child_id="metadata-status",
+            plan=plan,
+            journal=journal,
+            release=release,
+            stable_journal=stable,
+            provider=fake,
+        )
+    assert fake.calls == ["read_video"]
+    assert stable.read_bytes() == before
+
+
+def test_metadata_status_refuses_to_mutate_when_public_stats_readback_is_unobserved(
+    tmp_path: Path,
+) -> None:
+    plan, _, stable, _ = _fixture(tmp_path)
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    release = _advance(release, "upload", remote_id="video123")
+    release = _advance(release, "processing-private", remote_id="video123")
+    journal["release"] = release
+    readback = {"snippet": dict(plan["snippet"]), "status": {**plan["initial_status"]}}
+    del readback["status"]["containsSyntheticMedia"]
+    before = stable.read_bytes()
+    fake = FakeProvider()
+    fake.readbacks = [readback]
+
+    with pytest.raises(UploadPlanError, match="publicStatsViewable is unobserved"):
+        execute_child(
+            child_id="metadata-status",
+            plan=plan,
+            journal=journal,
+            release=release,
+            stable_journal=stable,
+            provider=fake,
+        )
+    assert fake.calls == ["read_video"]
+    assert stable.read_bytes() == before
 
 
 def test_playlist_insert_is_verified_only_after_readback(tmp_path: Path) -> None:
@@ -585,8 +659,21 @@ def test_visibility_update_requires_converged_readback(tmp_path: Path) -> None:
     journal["release"] = release
     fake = FakeProvider()
     fake.readbacks = [
-        {"status": {"privacyStatus": "private"}},
-        {"status": {"privacyStatus": "public"}},
+        {
+            "status": {
+                **plan["initial_status"],
+                "privacyStatus": "private",
+                "publicStatsViewable": False,
+                "publishAt": "2099-12-10T12:00:00Z",
+            }
+        },
+        {
+            "status": {
+                **plan["initial_status"],
+                "privacyStatus": "public",
+                "publicStatsViewable": False,
+            }
+        },
     ]
     release = execute_child(
         child_id="visibility-publication",
@@ -598,6 +685,9 @@ def test_visibility_update_requires_converged_readback(tmp_path: Path) -> None:
     )
     assert child_by_id(release, "visibility-publication")["provider_effect"] == "verified"
     assert fake.calls == ["read_video", "update_visibility", "read_video"]
+    assert fake.visibility_status_payload is not None
+    assert fake.visibility_status_payload["publicStatsViewable"] is False
+    assert "publishAt" not in fake.visibility_status_payload
 
 
 def test_optional_thumbnail_and_comment_are_verified_without_provider_write(tmp_path: Path) -> None:

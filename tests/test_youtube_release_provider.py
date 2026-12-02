@@ -389,7 +389,13 @@ def test_metadata_update_accepted_response_stays_may_exist_until_readback(tmp_pa
         result = provider.update_metadata_status(
             video_id="video123",
             snippet={"title": "Black Man"},
-            status={"privacyStatus": "private"},
+            status={
+                "privacyStatus": "private",
+                "license": "youtube",
+                "embeddable": True,
+                "publicStatsViewable": True,
+                "containsSyntheticMedia": True,
+            },
         )
     finally:
         provider.close()
@@ -405,7 +411,13 @@ def test_visibility_update_accepted_response_stays_may_exist_until_readback(tmp_
     try:
         result = provider.update_visibility(
             video_id="video123",
-            status={"privacyStatus": "public"},
+            status={
+                "privacyStatus": "public",
+                "license": "youtube",
+                "embeddable": True,
+                "publicStatsViewable": True,
+                "containsSyntheticMedia": True,
+            },
         )
     finally:
         provider.close()
