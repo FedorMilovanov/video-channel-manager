@@ -48,6 +48,8 @@ from scripts.lordchrist_quote_v6_native_readonly import (
     QuoteV6NativePost,
     build_editorial_v3_quote_v6_native_queue,
     build_editorial_v4_quote_v6_native_queue,
+    build_editorial_v5_quote_v6_native_queue,
+    QUOTE_ONLY_V5_REPLACEMENTS,
     build_quote_v6_native_queue,
     build_restyled_quote_v6_native_queue,
 )
@@ -60,7 +62,44 @@ LEGACY_QUEUE = Path("content/telegram/lordchrist/verified-30-posts.json")
 LEGACY_LEDGER = Path("content/telegram/lordchrist/publication-ledger.json")
 PREVIOUS_V2_DIGEST = "sha256:13cac1b9630072b7929d8d96244153284779dc41961469d3f106e289df94eb0d"
 PREVIOUS_V3_DIGEST = "sha256:04080166ae8d63e3ff09cc9a5b5f1ec3aa7824ed60df37b20cc9f0329627680f"
-EXPECTED_DIGEST = "sha256:d51f51e467b554c83f69da245a35b7ad08f78f41e734de7c656b2030f9fe1c3f"
+PREVIOUS_V4_DIGEST = "sha256:d51f51e467b554c83f69da245a35b7ad08f78f41e734de7c656b2030f9fe1c3f"
+EXPECTED_DIGEST = "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61"
+PUBLISHED_MESSAGE_IDS = {
+    "lordchrist-ryle-religion-cost": 1604,
+    "lordchrist-spurgeon-salvation-all-of-grace": 1605,
+    "lordchrist-spurgeon-divine-sovereignty": 1606,
+    "lordchrist-owen-mortification-daily": 1607,
+    "lordchrist-calvin-knowledge-of-god-and-self": 1609,
+    "lordchrist-augustine-restless-heart": 1612,
+    "lordchrist-gurnall-cold-prayer": 1615,
+    "lordchrist-baxter-dying-men-and-immortal-souls": 1618,
+    "lordchrist-charnock-god-is-light": 1622,
+    "lordchrist-murray-kept-by-power": 1624,
+    "lordchrist-bunyan-grace-abounding": 1627,
+    "lordchrist-edwards-sinners-in-hands": 1629,
+    "lordchrist-matthew-henry-heart-work": 1634,
+    "lordchrist-watson-divine-contentment": 1635,
+}
+EXPECTED_PENDING_IDS = frozenset(
+    {
+        "lordchrist-calvin-prayer-opens-treasures",
+        "lordchrist-spurgeon-resurrection-of-the-dead",
+        "lordchrist-ryle-sanctification-three-necessaries",
+        "lordchrist-ryle-nature-of-sin",
+        "lordchrist-ryle-christian-is-a-soldier",
+        "lordchrist-ryle-assurance",
+        "lordchrist-ryle-practical-holiness",
+        "lordchrist-watson-contentment-nature",
+        "lordchrist-flavel-keeping-the-heart",
+        "lordchrist-whitefield-almost-christian",
+        "lordchrist-whitefield-method-of-grace-peace",
+        "lordchrist-bunyan-preaching-call",
+        "lordchrist-bunyan-pilgrim-celestial-city",
+        "lordchrist-kuyper-near-unto-god",
+        "lordchrist-bavinck-revelation",
+        "lordchrist-whitefield-self-denial",
+    }
+)
 EXPECTED_CHAT_ID = -1001295216957
 EXPECTED_BOT_ID = 8716602202
 EXPECTED_BOT_USERNAME = "preaching_mp3_bot"
@@ -70,7 +109,7 @@ MOSCOW = ZoneInfo("Europe/Moscow")
 
 def release_and_queue(root: Path) -> QuoteV6NativeQueue:
     release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"))
-    queue = build_editorial_v4_quote_v6_native_queue(root)
+    queue = build_editorial_v5_quote_v6_native_queue(root)
     required = {
         "schema_name": "video-channel-manager.lordchrist-v6-owner-requested-release",
         "schema_version": 1,
@@ -78,6 +117,10 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
         "project_key": "lord-god-strength",
         "channel_username": "@lordchrist",
         "candidate_digest": EXPECTED_DIGEST,
+        "previous_candidate_digest": PREVIOUS_V4_DIGEST,
+        "preserve_historical_publications": 14,
+        "restyle_pending_publications": 16,
+        "editorial_revision": 5,
         "owner_release_requested_on": "2026-11-06",
         "writes_authorized_by_owner_request": True,
         "quote_v4_replay_authorized": False,
@@ -102,10 +145,10 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
 
 
 def guard_cross_track(root: Path) -> None:
-    # After the failed v4 cutover, the active code queue is v4 but the durable
-    # 30-published ledger still belongs to the exact archived predecessor.
-    # Reuse the existing channel-wide barrier with its verified predecessor
-    # bindings, instead of pretending the retired v4 queue owns that ledger.
+    # The active quote-v6 queue is now v5, while the channel-wide barrier must
+    # still bind the immutable archived predecessor ledger. Reuse the existing
+    # cross-track barrier rather than treating this pending-only migration as
+    # authority to alter any historical or parallel publication state.
     predecessor = root / "content/telegram/lordchrist/archived-old-queues/verified-30-posts.json"
     ledger = root / STATE_PATH / LEGACY_LEDGER
     previous_queue = os.environ.get("LORDCHRIST_PREDECESSOR_QUEUE_PATH")
@@ -613,66 +656,110 @@ def migrate_editorial_v3(root: Path) -> None:
     )
 
 
-def migrate_editorial_v4(root: Path) -> None:
-    """Rebind #28 Kuyper and #29 Bavinck to 1908 Dutch PD retranslations on the 13-published / 17-pending ledger."""
-    previous_queue = build_editorial_v3_quote_v6_native_queue(root)
-    new_queue = release_and_queue(root)
-    if previous_queue.digest != PREVIOUS_V3_DIGEST:
-        raise ValueError("editorial v4 migration lost the exact live v3 baseline")
+def migrate_editorial_v5(root: Path) -> None:
+    """Rebind exactly six pending quote-only payloads; preserve 14 receipts; never call Telegram."""
+    previous_queue = build_editorial_v4_quote_v6_native_queue(root)
+    new_queue = build_editorial_v5_quote_v6_native_queue(root)
+    if previous_queue.digest != PREVIOUS_V4_DIGEST or new_queue.digest != EXPECTED_DIGEST:
+        raise ValueError("editorial v5 migration lost its exact v4 baseline or v5 candidate")
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, previous_queue)
-    before = {p.publication_id: p for p in previous_queue.posts}
-    after = {p.publication_id: p for p in new_queue.posts}
-    if before.keys() != after.keys() or len(before) != 30:
-        raise ValueError("editorial v4 migration must preserve all 30 publication IDs")
+    before = {post.publication_id: post for post in previous_queue.posts}
+    after = {post.publication_id: post for post in new_queue.posts}
+    if before.keys() != after.keys() or len(before) != 30 or set(ledger.entries) != set(before):
+        raise ValueError("editorial v5 migration must preserve exact coverage of all 30 publication IDs")
+
+    published_ids = {publication_id for publication_id, entry in ledger.entries.items() if entry.state == "published"}
+    pending_ids = {publication_id for publication_id, entry in ledger.entries.items() if entry.state == "pending"}
+    if published_ids != set(PUBLISHED_MESSAGE_IDS) or pending_ids != EXPECTED_PENDING_IDS:
+        raise ValueError("editorial v5 migration requires the exact 14-published / 16-pending ledger snapshot")
+
     changed: list[str] = []
-    published = 0
     for publication_id, entry in ledger.entries.items():
         old_post, new_post = before[publication_id], after[publication_id]
-        if entry.state == "published":
+        if entry.payload_sha256 != old_post.payload_sha256:
+            raise ValueError("ledger does not bind the exact previous v4 payload: " + publication_id)
+        if publication_id in PUBLISHED_MESSAGE_IDS:
             if (
                 entry.provider_effect != "verified"
-                or not entry.message_id
+                or entry.message_id != PUBLISHED_MESSAGE_IDS[publication_id]
+                or entry.message_url != f"https://t.me/lordchrist/{PUBLISHED_MESSAGE_IDS[publication_id]}"
                 or entry.published_at_utc is None
                 or new_post.payload_sha256 != old_post.payload_sha256
                 or new_post.html_text != old_post.html_text
+                or new_post.text != old_post.text
             ):
-                raise ValueError("protected published history changed: " + publication_id)
-            published += 1
+                raise ValueError("published Telegram history must remain byte-for-byte immutable: " + publication_id)
             continue
+
         if (
             entry.state != "pending"
             or entry.provider_effect != "impossible"
             or entry.intent_id is not None
             or entry.workflow_run_id is not None
+            or entry.workflow_run_attempt is not None
+            or entry.dispatch_mode is not None
+            or entry.scheduled_slot is not None
+            or entry.github_sha is not None
+            or entry.github_workflow_sha is not None
+            or entry.attempted_at_utc is not None
+            or entry.published_at_utc is not None
+            or entry.resolved_at_utc is not None
+            or entry.resolved_by is not None
+            or entry.reconciliation_note is not None
             or entry.message_id is not None
+            or entry.message_url is not None
+            or entry.actual_chat_id is not None
+            or entry.actual_chat_username is not None
+            or entry.bot_id is not None
+            or entry.bot_username is not None
             or entry.last_error is not None
         ):
-            raise ValueError("pending editorial v4 migration is not safe: " + publication_id)
-        if old_post.payload_sha256 != new_post.payload_sha256:
+            raise ValueError("pending card is not safely rebindable: " + publication_id)
+
+        if publication_id in QUOTE_ONLY_V5_REPLACEMENTS:
+            if (
+                old_post.presentation_style != "editorial_l1_v3"
+                or new_post.presentation_style != "editorial_short_v3"
+                or old_post.payload_sha256 == new_post.payload_sha256
+            ):
+                raise ValueError(
+                    "v5 replacement must convert the exact pending L1 card to quote-only: " + publication_id
+                )
             changed.append(publication_id)
-    if published != 13 or set(changed) != {
-        "lordchrist-kuyper-near-unto-god",
-        "lordchrist-bavinck-revelation",
-    }:
-        raise ValueError("editorial v4 migration requires 13 verified and exact rebind of #28 and #29")
+        elif new_post != old_post:
+            raise ValueError("non-target pending payload changed during v5 migration: " + publication_id)
+
+    if set(changed) != QUOTE_ONLY_V5_REPLACEMENTS or len(changed) != 6:
+        raise ValueError("editorial v5 migration must rebind exactly the six owner-selected pending cards")
+
     guard_cross_track(root)
     for publication_id in changed:
         ledger.entries[publication_id].payload_sha256 = after[publication_id].payload_sha256
     ledger.queue_digest = new_queue.digest
     save_ledger(path, ledger)
     verified = load_ledger(path, new_queue)
-    if sum(e.state == "published" for e in verified.entries.values()) != 13:
-        raise ValueError("editorial v4 migration disturbed published history")
+    if (
+        sum(entry.state == "published" for entry in verified.entries.values()) != 14
+        or sum(entry.state == "pending" for entry in verified.entries.values()) != 16
+        or {publication_id for publication_id, entry in verified.entries.items() if entry.state == "published"}
+        != set(PUBLISHED_MESSAGE_IDS)
+        or any(
+            verified.entries[publication_id].message_id != message_id
+            for publication_id, message_id in PUBLISHED_MESSAGE_IDS.items()
+        )
+    ):
+        raise ValueError("v5 ledger verification failed: published receipts or pending coverage changed")
     print(
         json.dumps(
             {
                 "migrated": True,
-                "kind": "editorial-v4",
-                "published_unchanged": 13,
-                "pending_preserved": 17,
+                "kind": "editorial-v5-pending-only",
+                "published_unchanged": 14,
+                "pending_preserved": 16,
                 "pending_payload_rebound": len(changed),
                 "rebound_publication_ids": sorted(changed),
+                "unchanged_pending": sorted(EXPECTED_PENDING_IDS - QUOTE_ONLY_V5_REPLACEMENTS),
                 "new_digest": new_queue.digest,
                 "provider_send": False,
             },
@@ -729,6 +816,7 @@ def main() -> int:
             "migrate-editorial",
             "migrate-editorial-v3",
             "migrate-editorial-v4",
+            "migrate-editorial-v5",
             "skip-blocked",
             "prepare",
             "send",
@@ -741,10 +829,10 @@ def main() -> int:
     parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
     args = parser.parse_args()
     root = args.root.resolve()
-    if args.command in {"init", "migrate", "migrate-editorial", "migrate-editorial-v3"}:
+    if args.command in {"init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4"}:
         raise ValueError(
-            "Historical v6 ledger initialization/migrations are retired on the live 13/17+ ledger. "
-            "No state mutation: prepare a separately reviewed exact pending-only successor release."
+            "Historical v6 ledger initialization and v2-v4 migrations are retired on the live 14/16 ledger. "
+            "Use only the exact pending-only editorial-v5 migration; no historical state mutation is allowed."
         )
     if args.command == "validate":
         queue = release_and_queue(root)
@@ -752,8 +840,8 @@ def main() -> int:
             make_rendered(post)
         print(json.dumps({"count": len(queue.posts), "digest": queue.digest, "release_requested": True}))
         return 0
-    if args.command == "migrate-editorial-v4":
-        migrate_editorial_v4(root)
+    if args.command == "migrate-editorial-v5":
+        migrate_editorial_v5(root)
         return 0
     if args.command == "skip-blocked":
         if not args.publication_id or not args.reason:

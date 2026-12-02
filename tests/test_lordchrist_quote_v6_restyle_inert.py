@@ -120,7 +120,9 @@ def test_workflow_separates_state_migration_from_sending() -> None:
         in workflow
     )
     assert "steps.invocation.outputs.migrate != 'true'" in workflow
-    assert workflow.index("Guarded migration of exact 19 pending") < workflow.index("Preflight exact Telegram bot")
+    assert workflow.index("Guarded migration of exactly six pending quote-only v5 payloads (no send)") < workflow.index(
+        "Preflight exact Telegram bot"
+    )
 
 
 def test_migration_fails_closed_if_a_new_quote_publishes_before_cutover(monkeypatch) -> None:

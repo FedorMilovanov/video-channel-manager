@@ -209,6 +209,8 @@ def test_shared_writer_lock_and_state_first_send_last() -> None:
     assert 'cron: "13 5 * * *"' in workflow
     assert 'cron: "0 7 * * *"' in workflow
     assert 'cron: "23 7 * * *"' in workflow
+    assert 'cron: "0 10 * * *"' in workflow
+    assert 'cron: "0 12 * * *"' in workflow
     assert "::notice title=lordchrist-quote-v6-prepare::" in workflow
     assert "::warning title=lordchrist-quote-v6-hold::" in workflow
     assert "GITHUB_WORKFLOW_SHA" in workflow
@@ -362,7 +364,13 @@ def test_quote_v6_fault_after_response_before_commit_cannot_replay(
     assert strict_next_post(queue, durable)[0] is None
 
 
-RETIRED_MUTATIONS = ("initialize", "migrate-restyle", "migrate-editorial-v2", "migrate-editorial-v3")
+RETIRED_MUTATIONS = (
+    "initialize",
+    "migrate-restyle",
+    "migrate-editorial-v2",
+    "migrate-editorial-v3",
+    "migrate-editorial-v4",
+)
 
 
 def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
@@ -370,16 +378,24 @@ def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
 
     workflow = WORKFLOW.read_text(encoding="utf-8")
     guard = workflow.index(
-        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v4" && "$V6_ACTION" != "skip-blocked" ]]; then'
+        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v5" && "$V6_ACTION" != "skip-blocked" ]]; then'
     )
     guard_exit = workflow.index("exit 2", guard)
     assert "Retired v6 state mutation cannot run" in workflow
     for action in RETIRED_MUTATIONS:
-        branch = workflow.index(f'if [[ "$V6_ACTION" == "{action}" ]]; then')
-        assert guard < guard_exit < branch, action
+        branch_text = f'if [[ "$V6_ACTION" == "{action}" ]]; then'
+        if action == "migrate-editorial-v4":
+            assert branch_text not in workflow
+        else:
+            branch = workflow.index(branch_text)
+            assert guard < guard_exit < branch, action
+    assert 'if [[ "$V6_ACTION" == "migrate-editorial-v5" ]]; then' in workflow
+    assert "MIGRATE:editorial-v5" in workflow
 
 
-@pytest.mark.parametrize("command", ("init", "migrate", "migrate-editorial", "migrate-editorial-v3"))
+@pytest.mark.parametrize(
+    "command", ("init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4")
+)
 def test_cli_refuses_retired_mutations_without_touching_state(monkeypatch, command: str) -> None:
     import sys
 
