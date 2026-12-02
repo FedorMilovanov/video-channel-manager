@@ -421,7 +421,9 @@ def test_quote_only_gate_checks_dispatchable_queue_without_rewriting_history():
                 publisher.require_quote_only(post)
 
     # The first still-pending short quote is eligible for the quote-only path.
-    next_pending = next(post for post in queue.posts if post.publication_id == "lordchrist-calvin-prayer-opens-treasures")
+    next_pending = next(
+        post for post in queue.posts if post.publication_id == "lordchrist-calvin-prayer-opens-treasures"
+    )
     publisher.require_quote_only(next_pending)
 
     # Edwards #14 is a verified historical publication, not a dispatch candidate.
@@ -431,8 +433,10 @@ def test_quote_only_gate_checks_dispatchable_queue_without_rewriting_history():
     receipt = next(item for item in review["entries"] if item["publication_id"] == historical.publication_id)
     assert receipt["published_history"] is True
     assert receipt["observed_telegram_message_id"] == 1629
-    assert historical.payload_sha256 == receipt["payload_sha256"] == (
-        "sha256:dd1a5b48fd71f91f7f2c17748a24d30f8e9ca30b1ebbeee88a6a89c6ec7d59cd"
+    assert (
+        historical.payload_sha256
+        == receipt["payload_sha256"]
+        == ("sha256:dd1a5b48fd71f91f7f2c17748a24d30f8e9ca30b1ebbeee88a6a89c6ec7d59cd")
     )
 
 
