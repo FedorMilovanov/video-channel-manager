@@ -35,6 +35,10 @@ For any task that researches, drafts, edits, formats, or hands off Telegram cont
 
 For any request to prepare, correct, audit or hand off **YouTube titles, descriptions, Shorts text, pinned comments or tags** for `@TheLegendaryPoet`, first read [`docs/youtube-metadata-package-master-v3.1.md`](docs/youtube-metadata-package-master-v3.1.md). This owner's **five-block manual package** has a different title style and front-loaded playlist/social links from older legacy descriptions. Do not apply older examples to a new package; do not invent playlist IDs or facts. Exact project identities and playlist links continue to come from canonical registries. Drafting copy never authorizes a provider write. For poetry-quote Shorts and full-poem comment repairs, follow §5a, including its exact-plan validator; API readback is not audio, rendering or pin verification.
 
+### @legendary-poet YouTube viewer replies
+
+Before researching, drafting, publishing, auditing or correcting viewer replies for `@TheLegendaryPoet`, read [the owner's editorial and biblical reply contract](docs/operations/legendary-poet-youtube-viewer-replies.md) and [the guarded comment publishing runbook](docs/operations/youtube-comment-publishing-runbook.md). This covers tone, natural humor, careful Gospel connections, the distinction between artistic talent and Christian faith, and repentance addressed to the living. It does not authorize provider writes by itself.
+
 ### Lord God YouTube description source-preservation routing
 
 For any lord-god-strength YouTube Short, longform, title, comment, link, pin, or provider-side copy edit, first read [docs/operations/lord-god-youtube-agent-decision-contract.md](docs/operations/lord-god-youtube-agent-decision-contract.md): two clean first raw lines, verified full-Russian Short URL first among links, native punctuation, longform exceptions, locale/tag preservation; **do not use The Legendary Poet v3.1 playlist-first layout**. For source-preserving descriptions, also read
