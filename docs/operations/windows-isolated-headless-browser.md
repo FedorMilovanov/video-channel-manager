@@ -224,7 +224,7 @@ Official instructions: https://rutube.ru/info/youtube/
 4. Monitor progress in RUTUBE Studio, including the transfer status in channel settings and the Videos area.
 5. After the first transfer finishes, reconcile its result. If some items failed, the official FAQ says a later transfer attempt retries only items that failed in the earlier transfer; do not manually replay successful items.
 
-The first-party feature transfers only videos published on the owner's own YouTube channel, not playlists or videos merely collected from other authors. It transfers one YouTube channel to one RUTUBE channel; it is not continuous synchronization. The FAQ says title, description, thumbnail and publication date are retained; transfer quality follows the YouTube-published quality (up to 1080p). The transfer order is not guaranteed. The owner role is required. More than 2,000 videos requires contacting RUTUBE support.
+The first-party feature transfers only videos published on the owner's own YouTube channel, not playlists or videos merely collected from other authors. It transfers one YouTube channel to one RUTUBE channel; it is not continuous synchronization. The FAQ says title, description, thumbnail and publication date are retained; transfer quality follows the YouTube-published quality (up to 1080p). The transfer order is not guaranteed. One category is selected for the whole transfer, not separately per video; RUTUBE may adjust a category during moderation if it does not fit the content. The owner role is required. More than 2,000 videos requires contacting RUTUBE support.
 
 ### Scope and duplicate protection
 
