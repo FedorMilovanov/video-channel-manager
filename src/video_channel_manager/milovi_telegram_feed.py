@@ -701,8 +701,7 @@ def validate_bundle(
                 historical_books_release = (
                     publication_id == "milovi-feed-20261124-001"
                     and video.media_id == "v01-muted"
-                    and release.digest
-                    == "sha256:67b45480a5a583e2dd4210ff955cd1f117a583d582e2e4f9da2c359356e63050"
+                    and release.digest == "sha256:67b45480a5a583e2dd4210ff955cd1f117a583d582e2e4f9da2c359356e63050"
                 )
                 if not historical_books_release:
                     editorial_guards = candidate.get("editorial_guards")
