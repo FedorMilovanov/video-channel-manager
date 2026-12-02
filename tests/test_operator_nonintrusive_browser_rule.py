@@ -76,7 +76,8 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         )
         self.assertIn("isolated headless provider UI work", rule)
         self.assertIn(
-            "Any stricter project-specific or API-only owner instruction still takes precedence",
+            "Any stricter project-specific or API-only owner instruction "
+            "still takes precedence",
             rule,
         )
         self.assertIn(
