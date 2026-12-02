@@ -223,3 +223,30 @@ def test_existing_account_consent_is_local_and_exact(monkeypatch, tmp_path: Path
     assert steps == []
     assert store.token_path("legendary-poet").read_bytes() == original
     assert store.registry_path.read_bytes() == registry
+
+
+def test_privacy_status_fails_closed_for_missing_stale_or_invalid_receipts(monkeypatch, tmp_path: Path):
+    store, original, registry, steps = _setup(
+        monkeypatch, tmp_path, claimed_id=POET, grant_scopes=[YOUTUBE_FORCE_SSL_SCOPE]
+    )
+    status = ["youtube", "privacy-status", "--account", "legendary-poet"]
+    assert RUNNER.invoke(app, status).exit_code == 2
+    accept = ["youtube", "privacy-accept", "--account", "legendary-poet", "--channel", POET]
+    assert RUNNER.invoke(app, accept, input="y\n").exit_code == 0
+    assert RUNNER.invoke(app, status).exit_code == 0
+    path = youtube_cli._privacy_receipt_path(store, "legendary-poet")
+    receipt = json.loads(path.read_text(encoding="utf-8"))
+    for change in (
+        {"policy_git_blob": "stale"},
+        {"channel_ids": [LORD_GOD]},
+        {"account_alias": "other"},
+        {"accepted_at": "not-a-timestamp"},
+        {"accepted_at": "9999-12-31T00:00:00+00:00"},
+    ):
+        path.write_text(json.dumps({**receipt, **change}), encoding="utf-8")
+        assert RUNNER.invoke(app, status).exit_code == 2
+    path.write_text("{", encoding="utf-8")
+    assert RUNNER.invoke(app, status).exit_code == 2
+    assert steps == []
+    assert store.token_path("legendary-poet").read_bytes() == original
+    assert store.registry_path.read_bytes() == registry

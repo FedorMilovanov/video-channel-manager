@@ -257,9 +257,7 @@ def _privacy_receipt_path(store: TokenStore, account: str) -> Path:
     return store.data_dir / "youtube" / "privacy-consent" / f"{store.validate_alias(account)}.json"
 
 
-def _record_privacy_acceptance(
-    store: TokenStore, account: str, channel_ids: set[str], accepted_at: str
-) -> None:
+def _record_privacy_acceptance(store: TokenStore, account: str, channel_ids: set[str], accepted_at: str) -> None:
     if not channel_ids or any(not channel_id for channel_id in channel_ids):
         raise ValueError("Cannot record privacy consent without exact channel identity")
     _write_json(
@@ -294,6 +292,39 @@ def privacy_accept(
         console.print(f"[red]Privacy consent not recorded:[/red] {exc}")
         raise typer.Exit(code=2) from exc
     console.print("[green]Privacy consent recorded locally. No Google API request was made.[/green]")
+
+
+@youtube_app.command("privacy-status")
+def privacy_status(
+    account: Annotated[str, typer.Option("--account", "-a")],
+) -> None:
+    """Check local consent against the exact registry identity and current policy; no Google calls."""
+    store = TokenStore(get_settings().data_dir)
+    try:
+        account = store.validate_alias(account)
+        registered = store.get_account(account)
+        channel_ids = sorted({item.channel_id for item in registered.channels})
+        if not channel_ids or any(not item for item in channel_ids) or not store.token_exists(account):
+            raise ValueError("Existing account, token and exact registered channels are required")
+        receipt = json.loads(_privacy_receipt_path(store, account).read_text(encoding="utf-8"))
+        if not isinstance(receipt, dict) or (
+            receipt.get("schema_version") != 1
+            or receipt.get("account_alias") != account
+            or receipt.get("channel_ids") != channel_ids
+            or receipt.get("policy_git_blob") != _PRIVACY_POLICY_BLOB
+            or receipt.get("policy_url") != _PRIVACY_POLICY_URL
+        ):
+            raise ValueError("Privacy consent is stale, invalid or bound to a different identity")
+        accepted_at = receipt.get("accepted_at")
+        if not isinstance(accepted_at, str):
+            raise ValueError("Privacy consent has no valid acceptance timestamp")
+        timestamp = datetime.fromisoformat(accepted_at)
+        if timestamp.utcoffset() is None or timestamp > datetime.now(UTC):
+            raise ValueError("Privacy consent has no valid acceptance timestamp")
+    except (AccountNotFoundError, OSError, ValueError) as exc:
+        console.print(f"[red]Current privacy consent not verified:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+    console.print("[green]Current local privacy consent verified.[/green] No Google API request was made.")
 
 
 @youtube_app.command("login")
