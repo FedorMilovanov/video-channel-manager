@@ -202,7 +202,12 @@ class FakeProvider:
         assert video_id == "video123"
         if not self.readbacks:
             raise AssertionError("missing fake readback")
-        return self.readbacks.pop(0)
+        raw = dict(self.readbacks.pop(0))
+        raw.setdefault("id", video_id)
+        snippet = dict(raw.get("snippet") or {})
+        snippet.setdefault("channelId", CHANNEL_ID)
+        raw["snippet"] = snippet
+        return raw
 
     def playlist_contains_video(self, playlist_id: str, video_id: str) -> bool:
         self.calls.append("playlist_contains")
@@ -619,6 +624,55 @@ def test_preexisting_playlist_membership_skips_insert(tmp_path: Path) -> None:
     )
     assert child_by_id(release, "playlist:PL-one")["provider_effect"] == "verified"
     assert fake.calls == ["playlist_contains"]
+
+
+@pytest.mark.parametrize(
+    ("child_id", "wrong_field"),
+    [
+        ("metadata-status", "video_id"),
+        ("metadata-status", "channel_id"),
+        ("visibility-publication", "video_id"),
+        ("visibility-publication", "channel_id"),
+    ],
+)
+def test_status_update_requires_exact_video_and_channel_readback_before_dispatch(
+    tmp_path: Path,
+    child_id: str,
+    wrong_field: str,
+) -> None:
+    plan, _, stable, _ = _fixture(tmp_path)
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    release = _advance(release, "upload", remote_id="video123")
+    release = _advance(release, "processing-private", remote_id="video123")
+    if child_id == "visibility-publication":
+        release = _advance(release, "metadata-status", remote_id="video123")
+        release = _advance(release, "thumbnail", remote_id="video123")
+    journal["release"] = release
+    raw = {"status": dict(plan["initial_status"])}
+    if wrong_field == "video_id":
+        raw["id"] = "different-video"
+    else:
+        raw["snippet"] = {"channelId": "different-channel"}
+    fake = FakeProvider()
+    fake.readbacks = [raw]
+    before = stable.read_bytes()
+
+    with pytest.raises(UploadPlanError, match="exact video ID and target channel"):
+        execute_child(
+            child_id=child_id,
+            plan=plan,
+            journal=journal,
+            release=release,
+            stable_journal=stable,
+            provider=fake,
+        )
+    assert fake.calls == ["read_video"]
+    assert stable.read_bytes() == before
 
 
 def test_visibility_preexisting_target_state_skips_mutation(tmp_path: Path) -> None:

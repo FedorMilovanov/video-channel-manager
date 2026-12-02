@@ -134,6 +134,18 @@ def _dict_field(payload: dict[str, Any], key: str) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _require_exact_video_owner_readback(
+    plan: dict[str, Any],
+    video_id: str,
+    raw: dict[str, Any],
+) -> None:
+    snippet = _dict_field(raw, "snippet")
+    if str(raw.get("id") or "") != video_id or snippet.get("channelId") != plan["target_channel_id"]:
+        raise UploadPlanError(
+            "YouTube owner readback must bind the exact video ID and target channel before status mutation."
+        )
+
+
 def status_for_update(
     plan_status: dict[str, Any],
     current_status: dict[str, Any],
@@ -422,6 +434,7 @@ def _run_readback_child(
         }
         release = prepare_child(release, child_id=child_id, payload=payload)
         before = provider.read_video(video_id)
+        _require_exact_video_owner_readback(plan, video_id, before)
         already, evidence = metadata_verdict(plan, before)
         if already:
             release = transition_child(
@@ -444,9 +457,11 @@ def _run_readback_child(
         release = _apply_result(release, child_id=child_id, result=result)
         persist_release(stable_journal, journal, release)
         if result.provider_effect == "may_exist" and result.runtime.get("accepted_response") is True:
+            after = provider.read_video(video_id)
+            _require_exact_video_owner_readback(plan, video_id, after)
             verified, readback = metadata_verdict(
                 plan,
-                provider.read_video(video_id),
+                after,
                 expected_status=status,
             )
             if verified:
@@ -468,6 +483,7 @@ def _run_readback_child(
             payload={"video_id": video_id, "privacyStatus": final_privacy},
         )
         before = provider.read_video(video_id)
+        _require_exact_video_owner_readback(plan, video_id, before)
         if _dict_field(before, "status").get("privacyStatus") == final_privacy:
             release = transition_child(
                 release,
@@ -493,6 +509,7 @@ def _run_readback_child(
         persist_release(stable_journal, journal, release)
         if result.provider_effect == "may_exist" and result.evidence.get("accepted_response") is True:
             after = provider.read_video(video_id)
+            _require_exact_video_owner_readback(plan, video_id, after)
             status_matches, status_field_matches = status_fields_verdict(
                 status,
                 _dict_field(after, "status"),
@@ -779,6 +796,7 @@ def reconcile(
             }:
                 video_id = video_id_from_release(journal, release)
                 raw = provider.read_video(video_id)
+                _require_exact_video_owner_readback(plan, video_id, raw)
                 if child_id == "processing-private":
                     verdict, evidence = processing_verdict(plan, raw)
                     effect: ProviderEffect = "verified" if verdict == "verified" else "may_exist"
