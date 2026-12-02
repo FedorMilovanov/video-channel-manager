@@ -413,14 +413,21 @@ def test_early_scheduled_cron_before_1000_moscow_is_clean_noop(
     assert ledger == untouched
 
 
-def test_quote_only_gate_checks_active_queue_without_rewriting_history():
+def test_quote_only_gate_checks_dispatchable_queue_without_rewriting_history():
     queue = publisher.release_and_queue(ROOT)
     for post in queue.posts:
         if post.presentation_style == "editorial_l1_v3":
             with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
                 publisher.require_quote_only(post)
-        else:
-            publisher.require_quote_only(post)
+
+    # The first still-pending short quote is eligible for the quote-only path.
+    next_pending = next(post for post in queue.posts if post.publication_id == "lordchrist-calvin-prayer-opens-treasures")
+    publisher.require_quote_only(next_pending)
+
+    # Edwards #14 is a verified historical publication, not a dispatch candidate.
+    # Preserve its exact historical payload; never retroactively rewrite it.
+    historical = next(post for post in queue.posts if post.publication_id == "lordchrist-edwards-sinners-in-hands")
+    assert historical.payload_sha256 == "sha256:dd1a5b48fd71f91f7f2c17748a24d30f8e9ca30b1ebbeee88a6a89c6ec7d59cd"
 
 
 @pytest.mark.parametrize("position", ["intro", "conclusion"])
