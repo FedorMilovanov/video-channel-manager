@@ -327,6 +327,63 @@ def record_manual_evidence(args: argparse.Namespace) -> int:
                 )
             if not isinstance(video_id, str) or not video_id.strip() or evidence.get("remote_id") != video_id:
                 raise UploadPlanError("Manual metadata-status evidence must bind the exact adopted video ID.")
+            existing_target = child_by_id(release, "existing-target")
+            if (
+                journal.get("adopted_existing_target") is not True
+                or journal.get("state") != "verified"
+                or journal.get("provider_effect") != "verified"
+                or journal.get("remote_video_id") != video_id
+                or existing_target.get("provider_effect") != "verified"
+                or existing_target.get("remote_id") != video_id
+            ):
+                raise UploadPlanError(
+                    "Manual metadata-status evidence is allowed only for a verified adopted existing target."
+                )
+            if child.get("provider_effect") != "may_exist" or child.get("remote_id") != video_id:
+                raise UploadPlanError(
+                    "Manual metadata-status evidence requires a prior unresolved provider update for the exact video."
+                )
+            runtime = child.get("runtime")
+            if not isinstance(runtime, dict) or runtime.get("accepted_response") is not True:
+                raise UploadPlanError(
+                    "Manual metadata-status evidence requires a previously accepted provider update response."
+                )
+            metadata_readback = runtime.get("metadata_readback")
+            metadata_write_response = runtime.get("metadata_write_response")
+            if not isinstance(metadata_readback, dict) or not isinstance(metadata_write_response, dict):
+                raise UploadPlanError("Manual metadata-status evidence requires a saved independent metadata readback.")
+            write_response_actual = metadata_write_response.get("actual")
+            write_response_verdict = metadata_write_response.get("verdict")
+            if (
+                metadata_write_response.get("expected") is not True
+                or (write_response_actual is not None and type(write_response_actual) is not bool)
+                or write_response_actual is False
+                or write_response_verdict == "mismatch"
+                or (write_response_actual is True and write_response_verdict != "verified")
+                or (write_response_actual is None and write_response_verdict != "unobserved")
+            ):
+                raise UploadPlanError(
+                    "Manual metadata-status evidence cannot override a contradictory synthetic disclosure write response."
+                )
+            readback_sha256 = metadata_readback.get("provider_readback_sha256")
+            if (
+                metadata_readback.get("video_id") != video_id
+                or metadata_readback.get("fields_match") is not True
+                or metadata_readback.get("self_declared_made_for_kids_match") is not True
+                or metadata_readback.get("contains_synthetic_media_verdict") != "unobserved"
+                or metadata_readback.get("contains_synthetic_media_actual") is not None
+                or not isinstance(readback_sha256, str)
+                or not readback_sha256.startswith("sha256:")
+                or len(readback_sha256) != 71
+                or any(character not in "0123456789abcdef" for character in readback_sha256[7:])
+                or evidence.get("provider_readback_sha256") != readback_sha256
+            ):
+                raise UploadPlanError(
+                    "Manual metadata-status evidence can resolve only an unobserved synthetic field after all other "
+                    "metadata fields match the same exact-video independent readback."
+                )
+            if child.get("payload_sha256") is None:
+                raise UploadPlanError("Manual metadata-status evidence requires a previously prepared metadata update.")
             if evidence.get("evidence_type") != "youtube_studio_ai_use":
                 raise UploadPlanError("Manual metadata-status evidence requires evidence_type=youtube_studio_ai_use.")
             if evidence.get("surface") != "YouTube Studio" or evidence.get("field") != "AI use":
