@@ -123,3 +123,19 @@ def test_v5_migration_fails_closed_if_published_message_1634_is_not_exact(monkey
     with pytest.raises(ValueError, match="published Telegram history must remain byte-for-byte immutable"):
         publisher.migrate_editorial_v5(ROOT)
     assert saved == []
+
+
+def test_workflow_requires_explicit_no_send_v5_migration_confirmation() -> None:
+    workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
+    assert "- migrate-editorial-v5" in workflow
+    assert '[[ "$V6_CONFIRM" == "MIGRATE:editorial-v5" ]]' in workflow
+    assert "Guarded migration of exactly six pending quote-only v5 payloads (no send)" in workflow
+    migration_step = workflow.split(
+        "      - name: Guarded migration of exactly six pending quote-only v5 payloads (no send)", 1
+    )[1].split("      - name: Persist checked queue rebind in shared state before any future send", 1)[0]
+    assert (
+        'python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}"'
+        in migration_step
+    )
+    assert "target_from_provider" not in migration_step
+    assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in migration_step
