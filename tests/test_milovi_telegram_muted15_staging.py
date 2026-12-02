@@ -135,6 +135,29 @@ def test_24nov_v01_reuse_is_not_retroactively_muted15_blocked() -> None:
     assert "historical_duplicate_reconciliation_pending" not in result["blockers"]
 
 
+def test_editorial_gates_are_not_limited_to_the_frozen_november_ids(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import video_channel_manager.milovi_telegram_feed as feed
+
+    # Exercise the new-ID path with real exact bundles rather than creating
+    # a fabricated executable release or changing protected state.
+    monkeypatch.setattr(feed, "MUTED15_PUBLICATION_IDS", frozenset())
+    for publication_id in sorted(MUTED15_PUBLICATION_IDS):
+        result = validate_bundle(publication_id)
+        assert result["valid"]
+        assert result["publishable"] is False
+        assert result["blockers"] == [
+            "source_visual_rights_not_verified",
+            "historical_duplicate_reconciliation_pending",
+        ]
+        with pytest.raises(ValueError, match="still requires exact source visual-rights"):
+            state_init(publication_id, state_checkout=tmp_path)
+        with pytest.raises(ValueError, match="still requires exact source visual-rights"):
+            state_check(publication_id, state_checkout=tmp_path, require_publishable=True)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_existing_v12_is_not_overwritten_by_fifteen_new_variants() -> None:
     variants = json.loads(MUTED_VIDEO_VARIANTS_PATH.read_text(encoding="utf-8"))["variants"]
     original = variants["v12-muted"]

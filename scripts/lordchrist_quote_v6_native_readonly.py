@@ -617,3 +617,154 @@ def build_editorial_v4_quote_v6_native_queue(
         candidate_digest=_sha(_canonical(digest_input)),
         posts=tuple(posts),
     )
+
+
+QUOTE_ONLY_V5_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-v6-quote-only-editorial-v5-candidate.json")
+QUOTE_ONLY_V5_REPLACEMENTS = frozenset(
+    {
+        "lordchrist-ryle-sanctification-three-necessaries",
+        "lordchrist-ryle-christian-is-a-soldier",
+        "lordchrist-ryle-assurance",
+        "lordchrist-watson-contentment-nature",
+        "lordchrist-flavel-keeping-the-heart",
+        "lordchrist-bunyan-pilgrim-celestial-city",
+    }
+)
+
+
+def build_editorial_v5_quote_v6_native_queue(
+    root: Path,
+    *,
+    manifest_path: Path = QUOTE_ONLY_V5_CANDIDATE_PATH,
+) -> QuoteV6NativeQueue:
+    """Build the inert quote-only recovery candidate; do not activate or mutate state."""
+    from video_channel_manager.telegram_presentation import _RenderBuilder
+
+    previous = build_editorial_v4_quote_v6_native_queue(root)
+    manifest = json.loads((root / manifest_path).read_text(encoding="utf-8"))
+    entries = manifest.get("entries")
+    if (
+        manifest.get("schema_name") != "lordchrist-quote-v6-quote-only-editorial-v5-candidate"
+        or manifest.get("schema_version") != 1
+        or manifest.get("editorial_revision") != 5
+        or manifest.get("project_key") != previous.project_key
+        or manifest.get("channel_username") != previous.channel_username
+        or manifest.get("previous_queue_digest") != previous.digest
+        or manifest.get("provider_writes_authorized") is not False
+        or manifest.get("release_authorized") is not False
+        or not isinstance(entries, list)
+        or len(entries) != len(QUOTE_ONLY_V5_REPLACEMENTS)
+    ):
+        raise ValueError("invalid or activated quote-only v5 candidate manifest")
+    by_id = {entry["publication_id"]: entry for entry in entries}
+    if set(by_id) != QUOTE_ONLY_V5_REPLACEMENTS:
+        raise ValueError("v5 candidate must replace exactly the six affected pending publication IDs")
+
+    posts: list[QuoteV6NativePost] = []
+    for old in previous.posts:
+        entry = by_id.get(old.publication_id)
+        if entry is None:
+            posts.append(old)
+            continue
+        if (
+            old.presentation_style != "editorial_l1_v3"
+            or entry.get("sequence") != old.sequence
+            or entry.get("old_payload_sha256") != old.payload_sha256
+            or entry.get("source_url") != old.source.url
+            or not isinstance(entry.get("source_locator"), str)
+            or not entry["source_locator"].strip()
+            or not isinstance(entry.get("translation_provenance"), str)
+            or not entry["translation_provenance"].strip()
+            or not isinstance(entry.get("rights_note"), str)
+            or not entry["rights_note"].strip()
+            or entry.get("review_status") != "source_collated_candidate_not_activated"
+        ):
+            raise ValueError(f"quote-only v5 predecessor, source, or review mismatch: {old.publication_id}")
+        source = entry["source_span_en"]
+        if not isinstance(source, str) or source != source.strip() or len(source) < 200:
+            raise ValueError("v5 source span must be a complete contiguous historical transcription")
+        quote = entry["quote_text_ru"]
+        attribution = entry["attribution_ru"]
+        tags = entry["hashtags_ru"]
+
+        # Build presentation from one authoritative Russian quote, never from
+        # a separately editable HTML article or the reader-review notes.
+        spans = []
+        for style, key in (("bold", "highlight_bold_ru"), ("italic", "highlight_italic_ru")):
+            phrase = entry.get(key)
+            if phrase:
+                if quote.count(phrase) != 1:
+                    raise ValueError(f"v5 emphasis must occur exactly once: {key}")
+                start = quote.index(phrase)
+                spans.append((start, start + len(phrase), style))
+        builder = _RenderBuilder()
+        cursor = 0
+        for start, end, style in sorted(spans):
+            if start < cursor:
+                raise ValueError("v5 emphasis spans overlap")
+            builder.append(quote[cursor:start])
+            builder.append_styled(quote[start:end], style)
+            cursor = end
+        builder.append(quote[cursor:])
+        builder.append("\n")
+        builder.append_styled(attribution, "italic")
+        builder.append("\n\n")
+        builder.append(tags)
+        payload = {
+            "publication_id": old.publication_id,
+            "project_key": previous.project_key,
+            "channel_username": previous.channel_username,
+            "html_text": builder.html_text,
+            "parse_mode": "HTML",
+            "link_preview_disabled": True,
+        }
+        if (
+            _sha(source) != entry.get("source_span_sha256")
+            or _sha(quote) != entry.get("russian_quote_sha256")
+            or _sha(_canonical(payload)) != entry.get("candidate_payload_sha256")
+        ):
+            raise ValueError(f"quote-only v5 source or payload digest changed: {old.publication_id}")
+        posts.append(
+            QuoteV6NativePost(
+                sequence=old.sequence,
+                publication_id=old.publication_id,
+                title=old.title,
+                text=builder.text,
+                quote_text=quote,
+                attribution_line=attribution,
+                hashtags=tags,
+                html_text=builder.html_text,
+                source_payload_sha256=_sha(_canonical(payload)),
+                render_html_sha256=_sha(builder.html_text),
+                presentation_style="editorial_short_v3",
+                source=QuoteV6Source(
+                    author=old.source.author,
+                    work=attribution.removeprefix("— ").partition(", ")[2],
+                    url=entry["source_url"],
+                    original_english_span_sha256=_sha(source),
+                    original_ru_quote_sha256=_sha(quote),
+                ),
+            )
+        )
+
+    digest_input = [
+        {
+            "publication_id": post.publication_id,
+            "candidate_payload_sha256": post.payload_sha256,
+            "quoted_russian_sha256": post.source.original_ru_quote_sha256,
+        }
+        for post in posts
+    ]
+    digest = _sha(_canonical(digest_input))
+    if digest != manifest.get("candidate_digest"):
+        raise ValueError("quote-only v5 candidate queue digest changed")
+    return QuoteV6NativeQueue(
+        schema_name=NATIVE_SCHEMA,
+        schema_version=1,
+        project_key=previous.project_key,
+        channel_username=previous.channel_username,
+        release_state="provider_inert_candidate",
+        provider_writes_authorized=False,
+        candidate_digest=digest,
+        posts=tuple(posts),
+    )

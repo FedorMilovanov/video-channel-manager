@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture
 def example(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     queue = publisher.release_and_queue(ROOT)
-    # A pending card, not one of the 12 historically verified publications.
+    # A pending card, not one of the 14 currently verified publications.
     post = queue.posts[8]
     assert post.publication_id == "lordchrist-calvin-prayer-opens-treasures"
     for p in (REVIEW_PATH, ACTIVATION_PATH):
@@ -71,14 +71,14 @@ def test_inert_context_repair_candidates_preserve_exact_original_russian_spans()
         assert quote[begin:finish].endswith(end)
 
 
-def test_review_register_and_activation_bind_30_v4_cards_with_all_18_post_v2_cleared_and_zero_blocked():
+def test_review_register_and_activation_bind_30_v5_cards_with_14_published_16_pending_and_zero_blocked():
     queue = publisher.release_and_queue(ROOT)
     register = json.loads((ROOT / REVIEW_PATH).read_text(encoding="utf-8"))
     activation = json.loads((ROOT / ACTIVATION_PATH).read_text(encoding="utf-8"))
     assert register["queue_digest"] == activation["queue_digest"] == queue.digest
     assert register["publication_count"] == len(queue.posts) == 30
-    assert register["published_snapshot"] == 12
-    assert register["pending_snapshot"] == 18
+    assert register["published_snapshot"] == 14
+    assert register["pending_snapshot"] == 16
     assert len(activation["entries"]) == 18
     assert activation["blocked_rights_publication_ids"] == []
     by_id = {card["publication_id"]: card for card in register["entries"]}
@@ -91,7 +91,13 @@ def test_review_register_and_activation_bind_30_v4_cards_with_all_18_post_v2_cle
         assert card["source_russian_sha256"] == post.source.original_ru_quote_sha256
         assert card["original_english_span_sha256"] == post.source.original_english_span_sha256
         assert card["source_url"] == post.source.url
-        if card["published_history"]:
+        if card["published_history"] and post.publication_id in {
+            entry["publication_id"] for entry in activation["entries"]
+        }:
+            assert card["semantic_verdict"] == "PASS_MEANING"
+            assert card["rights_clearance"] == "documented_cleared"
+            assert card["observed_telegram_message_id"] is not None
+        elif card["published_history"]:
             assert card["semantic_verdict"] != "PASS_MEANING"
             assert card["rights_clearance"] == "not_cleared"
         else:
@@ -100,8 +106,10 @@ def test_review_register_and_activation_bind_30_v4_cards_with_all_18_post_v2_cle
             assert card["original_collation"] == "source_collated_pre_publication"
             assert card["russian_translation_review"] == "post_publication_human_review_pending"
             cleared_pending += 1
-    assert sum(card["published_history"] for card in register["entries"]) == 12
-    assert cleared_pending == 18
+    assert sum(card["published_history"] for card in register["entries"]) == 14
+    assert cleared_pending == 16
+    assert by_id["lordchrist-matthew-henry-heart-work"]["observed_telegram_message_id"] == 1634
+    assert by_id["lordchrist-watson-divine-contentment"]["observed_telegram_message_id"] == 1635
 
 
 def _activate(tmp_path: Path, post):
@@ -232,7 +240,7 @@ def test_historical_mutating_cli_commands_cannot_reinitialize_or_rebind_live_led
 
 def test_workflow_refuses_deprecated_manual_state_writes() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
-    guard = 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v4" && "$V6_ACTION" != "skip-blocked" ]]; then'
+    guard = 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v5" && "$V6_ACTION" != "skip-blocked" ]]; then'
     assert workflow.index(guard) < workflow.index('if [[ "$V6_ACTION" == "initialize" ]]; then')
     assert "pull-requests: read" in workflow
     assert workflow.count("GITHUB_TOKEN: ${{ github.token }}") == 2
@@ -411,3 +419,78 @@ def test_early_scheduled_cron_before_1000_moscow_is_clean_noop(
     assert result["reason"] == "scheduled_slot_not_open_yet"
     assert "10:00 Europe/Moscow" in result["detail"]
     assert ledger == untouched
+
+
+def test_quote_only_gate_checks_dispatchable_queue_without_rewriting_history():
+    queue = publisher.release_and_queue(ROOT)
+    for post in queue.posts:
+        if post.presentation_style == "editorial_l1_v3":
+            with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
+                publisher.require_quote_only(post)
+
+    # The first still-pending short quote is eligible for the quote-only path.
+    next_pending = next(
+        post for post in queue.posts if post.publication_id == "lordchrist-calvin-prayer-opens-treasures"
+    )
+    publisher.require_quote_only(next_pending)
+
+    # Edwards #14 is a verified historical publication, not a dispatch candidate.
+    # Preserve its exact historical payload; never retroactively rewrite it.
+    historical = next(post for post in queue.posts if post.publication_id == "lordchrist-edwards-sinners-in-hands")
+    review = json.loads((ROOT / REVIEW_PATH).read_text(encoding="utf-8"))
+    receipt = next(item for item in review["entries"] if item["publication_id"] == historical.publication_id)
+    assert receipt["published_history"] is True
+    assert receipt["observed_telegram_message_id"] == 1629
+    assert (
+        historical.payload_sha256
+        == receipt["payload_sha256"]
+        == ("sha256:dd1a5b48fd71f91f7f2c17748a24d30f8e9ca30b1ebbeee88a6a89c6ec7d59cd")
+    )
+
+
+@pytest.mark.parametrize("position", ["intro", "conclusion"])
+def test_quote_only_gate_rejects_prose_even_under_short_style(position):
+    post = publisher.release_and_queue(ROOT).posts[8]
+    text = "Редакторское пояснение.\n\n" + post.text if position == "intro" else post.text + "\n\nРедакторский вывод."
+    with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
+        publisher.require_quote_only(post.model_copy(update={"text": text}))
+
+
+def test_quote_only_prepare_stops_before_semantic_grant_or_provider(monkeypatch, capsys):
+    queue = publisher.release_and_queue(ROOT)
+    ledger = initialize_ledger(queue)
+    original = ledger.model_copy(deep=True)
+    post = queue.posts[8].model_copy(update={"presentation_style": "editorial_l1_v3"})
+    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
+    monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
+    monkeypatch.setattr(publisher, "strict_next_post", lambda *_args: (post, None))
+    monkeypatch.setattr(
+        publisher, "require_semantic_approval", lambda *_args: pytest.fail("grant cannot override quote-only HOLD")
+    )
+    monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("provider preflight after HOLD"))
+    monkeypatch.setattr(publisher, "prepare_next", lambda *_args, **_kwargs: pytest.fail("intent after HOLD"))
+    monkeypatch.setattr(publisher, "save_ledger", lambda *_args: pytest.fail("state write after HOLD"))
+    assert publisher.prepare(ROOT, mode="manual", expected_id=post.publication_id) == 3
+    output = json.loads(capsys.readouterr().out)
+    assert output["reason"] == "editorial_hold"
+    assert "quote-only lane" in output["detail"]
+    assert ledger == original
+
+
+def test_quote_only_send_rechecks_before_provider_even_with_prepared_intent(monkeypatch, tmp_path):
+    import test_lordchrist_quote_v6_live_publisher as original_tests
+
+    owner, queue, ledger_path, envelope = original_tests._prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    before = ledger_path.read_bytes()
+    posts = tuple(
+        p.model_copy(update={"presentation_style": "editorial_l1_v3"})
+        if p.publication_id == envelope.publication_id
+        else p
+        for p in queue.posts
+    )
+    monkeypatch.setattr(owner, "release_and_queue", lambda _root: queue.model_copy(update={"posts": posts}))
+    monkeypatch.setattr(owner, "_api_call", lambda *_args, **_kwargs: pytest.fail("POST after quote-only HOLD"))
+    with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
+        owner.send(tmp_path)
+    assert ledger_path.read_bytes() == before
