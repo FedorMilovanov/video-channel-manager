@@ -47,7 +47,9 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
     def test_windows_runbook_is_linked_and_fail_closed(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
         self.assertIn("windows-isolated-headless-browser.md", rule)
-        runbook = (ROOT / "docs/operations/windows-isolated-headless-browser.md").read_text(encoding="utf-8")
+        runbook = (
+            ROOT / "docs/operations/windows-isolated-headless-browser.md"
+        ).read_text(encoding="utf-8")
         for phrase in (
             "CreateProcessW",
             "OpenInputDesktop",
@@ -65,13 +67,18 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         runbook = (ROOT / "docs/operations/windows-isolated-headless-browser.md").read_text(encoding="utf-8")
         self.assertIn("lack of an API alone is not a blocker", agents)
+        self.assertIn("isolated_headless_provider_write", agents)
+        self.assertNotIn("a provider lacking a safe API is a blocked dependency", agents)
         self.assertIn("isolated headless provider UI work", rule)
-        self.assertIn("RUTUBE PartnerAPI denial does not establish that Studio UI is unavailable", runbook)
+        self.assertIn(
+            "RUTUBE PartnerAPI refusal does not establish that Studio UI is unavailable",
+            runbook,
+        )
         self.assertIn("provider-visible verification", runbook)
 
     def test_noninteractive_ci_remains_permitted(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
-        self.assertIn("Headless browser tests", rule)
+        self.assertIn("Isolated headless browser tests", rule)
         self.assertIn("truly isolated CI runner", rule)
         self.assertIn("not by itself", rule)
 
