@@ -46,9 +46,7 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
     def test_windows_runbook_is_linked_and_fail_closed(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
         self.assertIn("windows-isolated-headless-browser.md", rule)
-        runbook = (ROOT / "docs/operations/windows-isolated-headless-browser.md").read_text(
-            encoding="utf-8"
-        )
+        runbook = (ROOT / "docs/operations/windows-isolated-headless-browser.md").read_text(encoding="utf-8")
         for phrase in (
             "CreateProcessW",
             "OpenInputDesktop",

@@ -31,9 +31,7 @@ from pathlib import Path
 
 u = c.WinDLL("user32", use_last_error=True)
 k = c.WinDLL("kernel32", use_last_error=True)
-u.CreateDesktopW.argtypes = [
-    w.LPCWSTR, w.LPCWSTR, c.c_void_p, w.DWORD, w.DWORD, c.c_void_p
-]
+u.CreateDesktopW.argtypes = [w.LPCWSTR, w.LPCWSTR, c.c_void_p, w.DWORD, w.DWORD, c.c_void_p]
 u.CreateDesktopW.restype = w.HANDLE
 u.CloseDesktop.argtypes = [w.HANDLE]
 u.CloseDesktop.restype = w.BOOL
@@ -41,28 +39,47 @@ u.CloseDesktop.restype = w.BOOL
 
 class SI(c.Structure):
     _fields_ = [
-        ("cb", w.DWORD), ("lpReserved", w.LPWSTR),
-        ("lpDesktop", w.LPWSTR), ("lpTitle", w.LPWSTR),
-        ("dwX", w.DWORD), ("dwY", w.DWORD),
-        ("dwXSize", w.DWORD), ("dwYSize", w.DWORD),
-        ("dwXCountChars", w.DWORD), ("dwYCountChars", w.DWORD),
-        ("dwFillAttribute", w.DWORD), ("dwFlags", w.DWORD),
-        ("wShowWindow", w.WORD), ("cbReserved2", w.WORD),
-        ("lpReserved2", c.c_void_p), ("hStdInput", w.HANDLE),
-        ("hStdOutput", w.HANDLE), ("hStdError", w.HANDLE),
+        ("cb", w.DWORD),
+        ("lpReserved", w.LPWSTR),
+        ("lpDesktop", w.LPWSTR),
+        ("lpTitle", w.LPWSTR),
+        ("dwX", w.DWORD),
+        ("dwY", w.DWORD),
+        ("dwXSize", w.DWORD),
+        ("dwYSize", w.DWORD),
+        ("dwXCountChars", w.DWORD),
+        ("dwYCountChars", w.DWORD),
+        ("dwFillAttribute", w.DWORD),
+        ("dwFlags", w.DWORD),
+        ("wShowWindow", w.WORD),
+        ("cbReserved2", w.WORD),
+        ("lpReserved2", c.c_void_p),
+        ("hStdInput", w.HANDLE),
+        ("hStdOutput", w.HANDLE),
+        ("hStdError", w.HANDLE),
     ]
 
 
 class PI(c.Structure):
     _fields_ = [
-        ("hProcess", w.HANDLE), ("hThread", w.HANDLE),
-        ("dwProcessId", w.DWORD), ("dwThreadId", w.DWORD),
+        ("hProcess", w.HANDLE),
+        ("hThread", w.HANDLE),
+        ("dwProcessId", w.DWORD),
+        ("dwThreadId", w.DWORD),
     ]
 
 
 k.CreateProcessW.argtypes = [
-    w.LPCWSTR, w.LPWSTR, c.c_void_p, c.c_void_p, w.BOOL, w.DWORD,
-    c.c_void_p, w.LPCWSTR, c.POINTER(SI), c.POINTER(PI),
+    w.LPCWSTR,
+    w.LPWSTR,
+    c.c_void_p,
+    c.c_void_p,
+    w.BOOL,
+    w.DWORD,
+    c.c_void_p,
+    w.LPCWSTR,
+    c.POINTER(SI),
+    c.POINTER(PI),
 ]
 k.CreateProcessW.restype = w.BOOL
 k.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
@@ -152,12 +169,11 @@ try:
         si, pi = SI(), PI()
         si.cb = c.sizeof(SI)
         si.lpDesktop = "WinSta0\\" + name
-        cmd = c.create_unicode_buffer(s.list2cmdline([
-            sys.executable, str(script), name, str(receipt), str(root / "profile")
-        ]))
+        cmd = c.create_unicode_buffer(
+            s.list2cmdline([sys.executable, str(script), name, str(receipt), str(root / "profile")])
+        )
         if not k.CreateProcessW(
-            sys.executable, cmd, None, None, False, 0x08000000,
-            None, None, c.byref(si), c.byref(pi)
+            sys.executable, cmd, None, None, False, 0x08000000, None, None, c.byref(si), c.byref(pi)
         ):
             raise c.WinError(c.get_last_error())
         try:
@@ -165,9 +181,13 @@ try:
             if status == 258:
                 # The handle proves the exact child still exists.
                 # Never kill a process by browser name or an unrelated PID.
-                s.run(["taskkill", "/PID", str(pi.dwProcessId), "/T", "/F"],
-                      creationflags=s.CREATE_NO_WINDOW, capture_output=True,
-                      timeout=5, check=True)
+                s.run(
+                    ["taskkill", "/PID", str(pi.dwProcessId), "/T", "/F"],
+                    creationflags=s.CREATE_NO_WINDOW,
+                    capture_output=True,
+                    timeout=5,
+                    check=True,
+                )
                 k.WaitForSingleObject(pi.hProcess, 5000)
                 raise RuntimeError("ISOLATED_PROBE_TIMEOUT")
             if status != 0:
