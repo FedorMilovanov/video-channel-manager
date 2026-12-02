@@ -71,11 +71,17 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         self.assertIn("lack of an API alone is not a blocker", agents)
         self.assertIn("stricter project-specific or API-only instruction", agents)
         self.assertIn("isolated_headless_provider_write", agents)
-        self.assertNotIn("a provider lacking a safe API is a blocked dependency", agents)
+        self.assertNotIn(
+            "a provider lacking a safe API is a blocked dependency", agents
+        )
         self.assertIn("isolated headless provider UI work", rule)
-        self.assertIn("Any stricter project-specific or API-only owner instruction still takes precedence", rule)
         self.assertIn(
-            "RUTUBE PartnerAPI refusal does not establish that Studio UI is unavailable",
+            "Any stricter project-specific or API-only owner instruction still takes precedence",
+            rule,
+        )
+        self.assertIn(
+            "RUTUBE PartnerAPI refusal does not establish that "
+            "Studio UI is unavailable",
             runbook,
         )
         self.assertIn("provider-visible verification", runbook)
