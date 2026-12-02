@@ -85,7 +85,7 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         self.assertIn("whether unlisted videos qualify is not explicit", runbook)
         self.assertIn("current UI state has not been independently verified", runbook)
         self.assertIn("does not document deduplication against older manual RUTUBE uploads", runbook)
-        self.assertIn("A full-archive run cannot exclude it by ID", runbook)
+        self.assertIn("cannot be excluded from a full-archive run by ID", runbook)
         self.assertIn("only videos that failed in the earlier transfer are retried", runbook)
         self.assertIn("1fPBwddsYvQ", runbook)
         self.assertIn("Do not create a separate documentary rights dossier", runbook)
