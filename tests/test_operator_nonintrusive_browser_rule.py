@@ -43,6 +43,24 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
                 self.assertNotIn("Start-Process explorer.exe", text)
                 self.assertIn('Write-Host "OPEN/SEND THIS FILE: $Result"', text)
 
+    def test_windows_runbook_is_linked_and_fail_closed(self):
+        rule = (ROOT / CANON).read_text(encoding="utf-8")
+        self.assertIn("windows-isolated-headless-browser.md", rule)
+        runbook = (ROOT / "docs/operations/windows-isolated-headless-browser.md").read_text(
+            encoding="utf-8"
+        )
+        for phrase in (
+            "CreateProcessW",
+            "OpenInputDesktop",
+            "DESKTOP_MISMATCH",
+            'headless=True, channel="chromium"',
+            "ISOLATED_PROBE_TIMEOUT",
+            "never copy cookies",
+            "no provider-write authority",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, runbook)
+
     def test_noninteractive_ci_remains_permitted(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
         self.assertIn("Headless browser tests", rule)

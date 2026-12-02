@@ -18,6 +18,10 @@ This is the default operating contract for agents, operator scripts, local tools
 3. Headless browser tests **only in a truly isolated CI runner, container, or dedicated noninteractive desktop/session** with a new throwaway profile, no owner cookies, no foreground window, no focus changes, and bounded CPU/memory. An invisible/headless flag on the owner's interactive session is **not by itself** proof of isolation.
 4. If a provider has no supported safe API, classify that operation as **blocked / owner-interaction-required**. Do not silently downgrade to interactive UI automation.
 
+### Windows reproducible isolation
+
+For justified local Windows browser work, follow the [Windows isolated Chromium runbook](windows-isolated-headless-browser.md). Require a native CreateProcessW desktop assignment, independent actual/input desktop proof before launch, bundled Chromium headless, a dedicated profile, bounded cleanup and fail-closed behavior. A successful local smoke grants neither authenticated access nor publication authority. Never switch to the owner's visible browser on failure.
+
 ## Shared workstation and Remote Commander resource policy
 
 Follow the shared [local execution resource protocol](https://github.com/FedorMilovanov/AuditRepo/blob/main/LOCAL_EXECUTION_RESOURCE_PROTOCOL.md) (canonical path in AuditRepo; use integrated current authority when available). These minimum rules are mandatory independently of link availability:
