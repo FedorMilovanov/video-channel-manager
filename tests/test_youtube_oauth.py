@@ -317,3 +317,62 @@ def test_oauth_payload_and_refresh_validation_errors(tmp_path: Path) -> None:
         flow_bad.exchange_code(code="c", redirect_uri="http://127.0.0.1/cb", code_verifier="v")
     with pytest.raises(OAuthFlowError, match="non-object payload"):
         flow_bad.exchange_code(code="c", redirect_uri="http://127.0.0.1/cb", code_verifier="v")
+
+
+def test_revocation_posts_refresh_token_once_to_fixed_google_endpoint(tmp_path: Path) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200)
+
+    token = OAuthToken(
+        access_token="test-access",
+        refresh_token="test-refresh",
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
+    assert len(requests) == 1
+    request = requests[0]
+    assert request.method == "POST"
+    assert str(request.url) == "https://oauth2.googleapis.com/revoke"
+    assert parse_qs(request.content.decode()) == {"token": ["test-refresh"]}
+    assert "authorization" not in request.headers
+
+
+@pytest.mark.parametrize("status", [302, 400, 429, 503])
+def test_revocation_rejects_non_success_without_replay_or_redirect(tmp_path: Path, status: int) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(
+            status,
+            text="test-access-sensitive",
+            headers={"Location": "https://other.invalid/revoke"},
+        )
+
+    token = OAuthToken(access_token="test-access-sensitive", expires_at=datetime.now(UTC))
+    with httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
+        with pytest.raises(OAuthFlowError, match="revocation not confirmed") as captured:
+            InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
+    assert len(requests) == 1
+    assert "test-access-sensitive" not in str(captured.value)
+    assert parse_qs(requests[0].content.decode()) == {"token": ["test-access-sensitive"]}
+
+
+def test_revocation_timeout_is_ambiguous_and_not_replayed(tmp_path: Path) -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        raise httpx.ReadTimeout("test-sensitive-token", request=request)
+
+    token = OAuthToken(access_token="test-sensitive-token", expires_at=datetime.now(UTC))
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(OAuthFlowError, match="outcome unknown") as captured:
+            InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
+    assert calls == 1
+    assert "test-sensitive-token" not in str(captured.value)

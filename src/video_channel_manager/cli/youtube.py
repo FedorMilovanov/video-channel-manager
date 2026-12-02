@@ -63,6 +63,12 @@ from video_channel_manager.platforms.youtube.copy_output_safety import (
     prepare_windows_youtube_console,
     reserve_youtube_copy_journals,
 )
+from video_channel_manager.platforms.youtube.privacy import (
+    PRIVACY_POLICY_BLOB as _PRIVACY_POLICY_BLOB,
+    PRIVACY_POLICY_URL as _PRIVACY_POLICY_URL,
+    privacy_receipt_path as _privacy_receipt_path,
+    require_current_privacy_consent,
+)
 from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, YouTubeQuotaBlocked
 from video_channel_manager.platforms.youtube.write_lock import local_youtube_write_lock
 from video_channel_manager.youtube_release_provider import (
@@ -231,14 +237,6 @@ def _read_candidate_oauth_channels(
         client.close()
 
 
-# Pin the policy shown to the user to immutable repository content, not moving main.
-_PRIVACY_POLICY_BLOB = "45fa3560e4f728690ad98310a77b902aff248438"
-_PRIVACY_POLICY_URL = (
-    "https://github.com/FedorMilovanov/video-channel-manager/blob/"
-    "6e15cd37ddbfa9d9bdf63c7b994caee4a718aeb9/PRIVACY.md"
-)
-
-
 def _prompt_privacy_acceptance() -> str:
     """Explicit application consent, separate from Google's OAuth grant."""
     console.print("Video Channel Manager Privacy Policy:")
@@ -251,10 +249,6 @@ def _prompt_privacy_acceptance() -> str:
         console.print("[yellow]Privacy policy not accepted. Google authorization was not started.[/yellow]")
         raise typer.Exit(code=2)
     return datetime.now(UTC).isoformat()
-
-
-def _privacy_receipt_path(store: TokenStore, account: str) -> Path:
-    return store.data_dir / "youtube" / "privacy-consent" / f"{store.validate_alias(account)}.json"
 
 
 def _record_privacy_acceptance(store: TokenStore, account: str, channel_ids: set[str], accepted_at: str) -> None:
@@ -301,26 +295,7 @@ def privacy_status(
     """Check local consent against the exact registry identity and current policy; no Google calls."""
     store = TokenStore(get_settings().data_dir)
     try:
-        account = store.validate_alias(account)
-        registered = store.get_account(account)
-        channel_ids = sorted({item.channel_id for item in registered.channels})
-        if not channel_ids or any(not item for item in channel_ids) or not store.token_exists(account):
-            raise ValueError("Existing account, token and exact registered channels are required")
-        receipt = json.loads(_privacy_receipt_path(store, account).read_text(encoding="utf-8"))
-        if not isinstance(receipt, dict) or (
-            receipt.get("schema_version") != 1
-            or receipt.get("account_alias") != account
-            or receipt.get("channel_ids") != channel_ids
-            or receipt.get("policy_git_blob") != _PRIVACY_POLICY_BLOB
-            or receipt.get("policy_url") != _PRIVACY_POLICY_URL
-        ):
-            raise ValueError("Privacy consent is stale, invalid or bound to a different identity")
-        accepted_at = receipt.get("accepted_at")
-        if not isinstance(accepted_at, str):
-            raise ValueError("Privacy consent has no valid acceptance timestamp")
-        timestamp = datetime.fromisoformat(accepted_at)
-        if timestamp.utcoffset() is None or timestamp > datetime.now(UTC):
-            raise ValueError("Privacy consent has no valid acceptance timestamp")
+        require_current_privacy_consent(store, account)
     except (AccountNotFoundError, OSError, ValueError) as exc:
         console.print(f"[red]Current privacy consent not verified:[/red] {exc}")
         raise typer.Exit(code=2) from exc
