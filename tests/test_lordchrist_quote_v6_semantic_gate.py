@@ -427,7 +427,13 @@ def test_quote_only_gate_checks_dispatchable_queue_without_rewriting_history():
     # Edwards #14 is a verified historical publication, not a dispatch candidate.
     # Preserve its exact historical payload; never retroactively rewrite it.
     historical = next(post for post in queue.posts if post.publication_id == "lordchrist-edwards-sinners-in-hands")
-    assert historical.payload_sha256 == "sha256:dd1a5b48fd71f91f7f2c17748a24d30f8e9ca30b1ebbeee88a6a89c6ec7d59cd"
+    review = json.loads((ROOT / REVIEW_PATH).read_text(encoding="utf-8"))
+    receipt = next(item for item in review["entries"] if item["publication_id"] == historical.publication_id)
+    assert receipt["published_history"] is True
+    assert receipt["observed_telegram_message_id"] == 1629
+    assert historical.payload_sha256 == receipt["payload_sha256"] == (
+        "sha256:dd1a5b48fd71f91f7f2c17748a24d30f8e9ca30b1ebbeee88a6a89c6ec7d59cd"
+    )
 
 
 @pytest.mark.parametrize("position", ["intro", "conclusion"])
