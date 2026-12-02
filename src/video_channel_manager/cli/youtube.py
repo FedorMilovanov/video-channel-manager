@@ -69,6 +69,7 @@ from video_channel_manager.platforms.youtube.privacy import (
     privacy_receipt_path as _privacy_receipt_path,
     require_current_privacy_consent,
 )
+from video_channel_manager.platforms.youtube.retention import inspect_owner_audit_export
 from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, YouTubeQuotaBlocked
 from video_channel_manager.platforms.youtube.write_lock import local_youtube_write_lock
 from video_channel_manager.youtube_release_provider import (
@@ -300,6 +301,32 @@ def privacy_status(
         console.print(f"[red]Current privacy consent not verified:[/red] {exc}")
         raise typer.Exit(code=2) from exc
     console.print("[green]Current local privacy consent verified.[/green] No Google API request was made.")
+
+
+@youtube_app.command("privacy-audit-export")
+def privacy_audit_export(
+    account: Annotated[str, typer.Option("--account", "-a")],
+    channel: Annotated[str, typer.Option("--channel")],
+    file: Annotated[Path, typer.Option("--file", help="Exact existing owner AuditPackage JSON")],
+) -> None:
+    """Inspect one export's retention evidence locally; never refresh or delete it."""
+    store = TokenStore(get_settings().data_dir)
+    try:
+        account = store.validate_alias(account)
+        registered = store.get_account(account)
+        if channel not in {item.channel_id for item in registered.channels}:
+            raise ValueError("Exact registered YouTube channel is required")
+        result = inspect_owner_audit_export(file, account=account, channel=channel, now=datetime.now(UTC))
+    except (AccountNotFoundError, OSError, ValueError) as exc:
+        # Never echo an input payload or its Pydantic validation details.
+        console.print("[red]Cannot verify export retention evidence.[/red]")
+        raise typer.Exit(code=2) from exc
+    console.print(f"Retention evidence: {result.status}")
+    if result.deadline is not None:
+        console.print(f"Conservative refresh/delete deadline (UTC): {result.deadline.isoformat()}")
+    console.print("Local evidence only; current Google authorization and actual data refresh are not verified.")
+    if result.status != "within_recorded_window":
+        raise typer.Exit(code=2)
 
 
 @youtube_app.command("login")
