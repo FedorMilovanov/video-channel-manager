@@ -208,16 +208,42 @@ finally:
 
 Expected evidence: distinct actual/input desktop names, isolated=true, headless_requested=true, DOM PASS, completed=true and child_exit=0. Record the actual browser version and verify that no owned probe process/profile remains. The child desktop check demonstrates desktop separation, not a privilege/security sandbox or proof about every browser child. A failed launch, timeout, lost receipt or cleanup uncertainty is not PASS. Do not rerun repeatedly or change to a visible fallback.
 
-## RUTUBE-specific next gate (Legendary Poet)
+## RUTUBE migration route (Legendary Poet)
 
-The registered destination is channel 74579453, project `legendary-poet`. The current RUTUBE General User Agreement incorporates Appendix D; clause 22 prohibits automated scripts, programs, bots and crawlers for collecting information on or interacting with RUTUBE and its services without special permission from Administration (official text: https://rutube.ru/info/taboo_agreement/). Treat Playwright/Headless Chromium against Studio, scripted catalog reads, and scripted uploads or metadata edits as covered by this prohibition. Desktop isolation, owner account access, and lack of PartnerAPI do not create the required special permission.
+The registered destination is RUTUBE channel `74579453`, project `legendary-poet`; the source is YouTube channel `UC-78ys2S3cQ3lpqgXfo-SvQ`.
 
-The 1 December 2026 reply to support ticket #OSA-4173438 denied PartnerAPI access only; it did not address or grant special permission for Studio automation. No separate automation permission is evidenced in the correspondence reviewed here. Therefore:
+### Preferred route: RUTUBE's first-party YouTube transfer
 
-- **HOLD all automated RUTUBE reads**, inventory collection, uploads, metadata/thumbnail edits and publication until explicit special permission from RUTUBE Administration is received and retained as evidence.
-- Do not use headless/Playwright or scripted HTTP against RUTUBE; do not scrape public catalog pages. Do not treat an existing profile, previous test upload, or public snapshot as permission.
-- Manual operator-driven use of the official Studio UI is a separate path. Agents may prepare local files, metadata, source-to-target reconciliation from already retained evidence, rights dossiers, and operator instructions without interacting with RUTUBE.
+Use the owner-operated transfer feature in the official RUTUBE Studio. This is the platform's own supported workflow, not a custom bot or scripted Studio integration, and does not require the separate clause-22 permission needed for user-built automation.
 
-If special permission is later granted, record its exact scope (channel/account, read/write operations, permitted tools, rate limits, duration/expiry) and confirm that the specific operation is covered before implementing or using the repository-owned executor. PartnerAPI denial is not permission for another form of automation.
+Official instructions: https://rutube.ru/info/youtube/
 
-The 2 December source preparation and local provider-free smoke are not proof of missing target videos, authenticated Studio access, upload or publication. The `1fPBwddsYvQ` object was created in moderation and is under no-replay; never upload it again. Keep other projects, normal browser windows and existing sessions untouched.
+1. The **owner** opens RUTUBE Studio → Channel settings → Content → **Transfer from YouTube** (the “Перенести” control).
+2. Copy the verification code shown by RUTUBE and place it in the description of the source YouTube channel.
+3. Enter the exact YouTube channel ID, choose the number of the latest videos to transfer (maximum 2,000), category and access settings, then start the transfer.
+4. Monitor progress in RUTUBE Studio, including the transfer status in channel settings and the Videos area.
+5. After the first transfer finishes, reconcile its result. If some items failed, the official FAQ says a later transfer attempt retries only items that failed in the earlier transfer; do not manually replay successful items.
+
+The first-party feature transfers only videos published on the owner's own YouTube channel, not playlists or videos merely collected from other authors. It transfers one YouTube channel to one RUTUBE channel; it is not continuous synchronization. The FAQ says title, description, thumbnail and publication date are retained; transfer quality follows the YouTube-published quality (up to 1080p). The transfer order is not guaranteed. The owner role is required. More than 2,000 videos requires contacting RUTUBE support.
+
+### Scope and duplicate protection
+
+The 30 November 2026 retained target snapshot contains 69 video cards and 53 Shorts cards, but `exact_owner_id_verified=false` and `owner_catalog_complete=false`. The 3 December 48-Shorts cross-check has 45 title/duration candidates and 3 unresolved candidates; **none has a verified content fingerprint**. These are leads for reconciliation, not confirmed duplicates or proof of missing content.
+
+The current local 195-record reconciliation snapshot classifies 145 records as having no local target candidate, 27 by filename ID, 21 by exact title and 2 as similar-title candidates. Its target snapshot is incomplete, so the 145 are not proven missing and the candidate classes are not proof of same media.
+
+Before the first bulk transfer, the owner must check whether the existing target items were previously transferred through RUTUBE's native import or uploaded manually. The official FAQ guarantees retry filtering for failed items from a previous native transfer; it does **not** document deduplication against older manual uploads. Do not assume such deduplication. The previous object for YouTube ID `1fPBwddsYvQ` is already in moderation and is immutable no-replay evidence; never submit it again. If it is within the selected latest-N range, reconcile its target status with the owner before starting the first bulk transfer.
+
+### Content policy: keep the gate proportionate
+
+Do not create a separate documentary rights dossier for every clearly original channel-created work. Use the channel owner's normal first-party migration path for original works. Keep only a narrow exception review for known third-party compositions, covers, samples, borrowed recordings or other material whose rights are not controlled by the channel owner. Presence on YouTube is not a blanket copyright licence for third-party material. RUTUBE moderation still applies to every transferred item.
+
+Do not reject an ordinary vertical video merely because its source resolution is 480x854; that is a quality consideration, not a prohibition on native transfer. RUTUBE Shorts are vertical videos from 2 seconds to 3 minutes; longer videos and horizontal videos can transfer as regular videos. Official upload FAQ: https://rutube.ru/info/upload/ and Shorts FAQ: https://rutube.ru/info/shorts/.
+
+### Automation boundary
+
+Appendix D, clause 22 of the RUTUBE General User Agreement prohibits user-built automated scripts, programs, bots and crawlers for collecting information on or interacting with RUTUBE and its services without special permission from Administration (official text: https://rutube.ru/info/taboo_agreement/). Do not use Playwright/Headless Chromium, scripted HTTP, crawlers or repository-owned executors against RUTUBE Studio or its catalog unless the exact special permission has been received and retained. The official owner-operated YouTube transfer feature above is the preferred alternative.
+
+The 1 December 2026 reply to support ticket #OSA-4173438 denied PartnerAPI access only; it did not grant permission for custom Studio automation. A separate permission request draft exists but has not been sent. Do not send it or any other email without owner instruction.
+
+Agents may continue provider-inert work: local archive inventory, source metadata preparation, technical validation, known-exception classification and reconciliation of already-retained evidence. Do not claim a transfer, upload, processing or publication until the owner-triggered Studio workflow returns a provider-visible result. Keep other projects, normal browser windows and existing sessions untouched.
