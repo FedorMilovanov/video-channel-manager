@@ -63,16 +63,19 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
     def test_api_absence_does_not_block_authorized_isolated_provider_ui(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        runbook = (
-            ROOT / "docs/operations/windows-isolated-headless-browser.md"
-        ).read_text(encoding="utf-8")
+        runbook = (ROOT / "docs/operations/windows-isolated-headless-browser.md").read_text(encoding="utf-8")
         self.assertIn("lack of an API alone is not a blocker", agents)
         self.assertIn("stricter project-specific or API-only instruction", agents)
         self.assertIn("isolated_headless_provider_write", agents)
         self.assertNotIn("a provider lacking a safe API is a blocked dependency", agents)
         self.assertIn("isolated headless provider UI work", rule)
         self.assertIn("Any stricter project-specific or API-only owner instruction still takes precedence", rule)
-        self.assertIn("RUTUBE PartnerAPI refusal does not establish that Studio UI is unavailable", runbook)
+        self.assertIn("Appendix D; clause 22 prohibits automated scripts", runbook)
+        self.assertIn("special permission from RUTUBE Administration", runbook)
+        self.assertIn("PartnerAPI denial is not permission for another form of automation", runbook)
+        self.assertIn("Manual operator-driven use of the official Studio UI", runbook)
+        self.assertIn("HOLD all automated RUTUBE reads", runbook)
+        self.assertNotIn("RUTUBE PartnerAPI refusal does not establish that Studio UI is unavailable", runbook)
         self.assertIn("provider-visible verification", runbook)
 
     def test_noninteractive_ci_remains_permitted(self):
