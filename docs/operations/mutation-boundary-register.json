@@ -15,6 +15,32 @@
   "baseline_commit": "0f3062212745def6775b80b59085fede3ce68d48",
   "boundaries": [
     {
+      "boundary_id": "google.oauth.token.revoke",
+      "risk": "P0",
+      "provider": "Google OAuth",
+      "language": "python",
+      "source_file": "src/video_channel_manager/platforms/youtube/oauth.py",
+      "module": "video_channel_manager.platforms.youtube.oauth",
+      "callable": "InstalledOAuthFlow.revoke",
+      "scanner_marker": "http:token.revoke",
+      "mutation_class": "ambiguous_mutation",
+      "intent_evidence": "caller-owned explicit user/project grant scope and cleanup coordination required before invocation; blank credential rejected",
+      "dispatch_evidence": "one POST to fixed Google HTTPS revocation endpoint with no redirects or automatic replay",
+      "response_evidence": "HTTP 200 only; other status or transport failure is not confirmed",
+      "postflight_evidence": "none in transport; caller-owned grant and data deletion reconciliation required before full completion",
+      "reconciliation_identity": "exact affected user/project and credential held by caller; never log token",
+      "retry_policy": "never_replay",
+      "unknown_status": "unknown_requires_reconciliation",
+      "attempt_limit": 1,
+      "required_fault_stages": [
+        "before_dispatch",
+        "after_dispatch_before_response"
+      ],
+      "owning_tests": [
+        "tests/test_youtube_oauth.py"
+      ]
+    },
+    {
       "boundary_id": "operator.native.child",
       "risk": "P0",
       "provider": "local_process",

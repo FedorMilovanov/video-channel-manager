@@ -376,3 +376,18 @@ def test_revocation_timeout_is_ambiguous_and_not_replayed(tmp_path: Path) -> Non
             InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
     assert calls == 1
     assert "test-sensitive-token" not in str(captured.value)
+
+
+def test_revocation_blank_credential_never_dispatches(tmp_path: Path) -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200)
+
+    token = OAuthToken(access_token=" ", expires_at=datetime.now(UTC))
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(OAuthFlowError, match="No usable credential"):
+            InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
+    assert calls == 0
