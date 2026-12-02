@@ -91,6 +91,15 @@ No blind POST retries, no alternate top-level comment, no implicit pinning.
 If the response remains uncertain, use the original frozen plan to reconcile
 an exact positive match without sending another POST.
 
+## Exact-text transport from Windows PowerShell
+
+`PYTHONIOENCODING` and `PYTHONUTF8` control Python's standard streams; they do **not** guarantee the encoding of command source text transported through PowerShell/Desktop Commander. A Cyrillic literal embedded directly in a PowerShell command can arrive in Python as `????`, even when Python output is UTF-8.
+
+- Never pass a Russian parent text, expected text, search fragment or reply body as a raw Cyrillic literal embedded in a PowerShell command.
+- Load exact text from a UTF-8 JSON/source snapshot, or pass an ASCII-safe JSON string with Unicode escapes/Base64. Prefer the same frozen UTF-8 plan/snapshot as the guarded executor.
+- Before diagnosing a parent-text conflict, compare the actual API value with the UTF-8 plan value and their normalized hashes. A command-transport encoding mismatch is a local input defect, not evidence that YouTube changed the comment.
+- Do not weaken `comments_equivalent`, `read_reply_context`, pagination or exact-text guards to work around encoding corruption.
+
 ## API references
 
 - https://developers.google.com/youtube/v3/docs/commentThreads/list
