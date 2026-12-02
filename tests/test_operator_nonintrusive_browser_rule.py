@@ -65,7 +65,9 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
     def test_api_absence_does_not_block_authorized_isolated_provider_ui(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        runbook = (ROOT / "docs/operations/windows-isolated-headless-browser.md").read_text(encoding="utf-8")
+        runbook = (
+            ROOT / "docs/operations/windows-isolated-headless-browser.md"
+        ).read_text(encoding="utf-8")
         self.assertIn("lack of an API alone is not a blocker", agents)
         self.assertIn("isolated_headless_provider_write", agents)
         self.assertNotIn("a provider lacking a safe API is a blocked dependency", agents)
