@@ -97,7 +97,7 @@ def test_wrong_google_identity_preserves_existing_poet_token_and_registry(monkey
     store, original, registry, steps = _setup(
         monkeypatch, tmp_path, claimed_id=LORD_GOD, grant_scopes=[YOUTUBE_FORCE_SSL_SCOPE]
     )
-    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"])
+    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"], input="y\n")
     assert result.exit_code == 2
     assert "different YouTube channel" in result.stdout
     assert "Neither the original token" in result.stdout
@@ -113,7 +113,7 @@ def test_exact_channel_and_full_write_scope_replace_only_selected_alias(monkeypa
     other_alias = "fedor-milovanov"
     store.save_token(other_alias, _token("other-original", [YOUTUBE_FORCE_SSL_SCOPE]))
     other_bytes = store.token_path(other_alias).read_bytes()
-    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"])
+    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"], input="y\n")
     assert result.exit_code == 0, (result.stdout, result.exception)
     assert store.token_path("legendary-poet").read_bytes() != original
     assert store.load_token("legendary-poet").access_token == "candidate"
@@ -127,7 +127,7 @@ def test_google_partial_scope_grant_never_replaces_existing_token(monkeypatch, t
     store, original, registry, steps = _setup(
         monkeypatch, tmp_path, claimed_id=POET, grant_scopes=[YOUTUBE_READONLY_SCOPE]
     )
-    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"])
+    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"], input="y\n")
     assert result.exit_code == 2
     assert "did not grant" in result.stdout
     assert store.token_path("legendary-poet").read_bytes() == original
@@ -140,7 +140,7 @@ def test_unregistered_existing_token_refuses_authorization(monkeypatch, tmp_path
         monkeypatch, tmp_path, claimed_id=POET, grant_scopes=[YOUTUBE_FORCE_SSL_SCOPE]
     )
     store.registry_path.unlink()
-    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"])
+    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"], input="y\n")
     assert result.exit_code == 2
     assert "no trusted channel identity" in result.stdout
     assert store.token_path("legendary-poet").read_bytes() == original
@@ -162,9 +162,25 @@ def test_missing_offline_refresh_token_refuses_persist(monkeypatch, tmp_path: Pa
             return token
 
     monkeypatch.setattr(youtube_cli, "InstalledOAuthFlow", FlowWithoutRefresh)
-    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"])
+    result = RUNNER.invoke(app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"], input="y\n")
     assert result.exit_code == 2
     assert "did not issue an offline refresh token" in result.stdout
     assert store.token_path("legendary-poet").read_bytes() == original
     assert store.registry_path.read_bytes() == registry
     assert "google-get" not in steps
+
+
+def test_privacy_decline_and_default_do_not_start_oauth(monkeypatch, tmp_path: Path):
+    store, original, registry, steps = _setup(
+        monkeypatch, tmp_path, claimed_id=POET, grant_scopes=[YOUTUBE_FORCE_SSL_SCOPE]
+    )
+    for answer in ("n\n", "\n", ""):
+        result = RUNNER.invoke(
+            app, ["youtube", "login", "--account", "legendary-poet", "--force", "--write"], input=answer
+        )
+        assert result.exit_code == 2, (result.stdout, result.exception)
+        assert "Privacy Policy" in result.stdout
+        assert "authorization was not started" in " ".join(result.stdout.split())
+        assert steps == []
+        assert store.token_path("legendary-poet").read_bytes() == original
+        assert store.registry_path.read_bytes() == registry

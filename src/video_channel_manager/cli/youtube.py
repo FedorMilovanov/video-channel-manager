@@ -276,6 +276,18 @@ def login(
         )
         raise typer.Exit(code=2)
 
+    # Obtain affirmative application-policy consent before starting Google OAuth.
+    # This is deliberately separate from Google's own OAuth consent screen.
+    console.print("Video Channel Manager Privacy Policy:")
+    console.print("https://github.com/FedorMilovanov/video-channel-manager/blob/main/PRIVACY.md")
+    try:
+        accepted = typer.confirm("I have read and accept the Video Channel Manager Privacy Policy", default=False)
+    except typer.Abort:
+        accepted = False
+    if not accepted:
+        console.print("[yellow]Privacy policy not accepted. Google authorization was not started.[/yellow]")
+        raise typer.Exit(code=2)
+
     # force-ssl already permits owner reads and writes; requesting a second
     # optional read-only consent can silently produce an unusable partial grant.
     scopes = (YOUTUBE_FORCE_SSL_SCOPE,) if write else (YOUTUBE_READONLY_SCOPE,)
