@@ -160,6 +160,15 @@ def validate_schedule(mode: str, current: datetime) -> None:
         raise ValueError("scheduled re-run forbidden")
 
 
+def require_quote_only(post: QuoteV6NativePost) -> None:
+    """Reject editorial prose at the dispatch boundary, not when reading historical receipts."""
+    expected = f"{post.quote_text}\n{post.attribution_line}\n\n{post.hashtags}"
+    if post.presentation_style == "editorial_l1_v3" or post.text != expected:
+        raise SemanticApprovalHold(
+            f"quote-only lane forbids editor introductions or explanations: {post.publication_id}"
+        )
+
+
 def make_rendered(post: QuoteV6NativePost) -> tuple[str, str, tuple]:
     """Re-derive Telegram entities from reviewed HTML, never from guessed prose."""
     import html
@@ -283,6 +292,7 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     # Expected editorial HOLD is a safe no-op, not a failed provider attempt.
     # No target lookup, intent or protected-state write occurs on this path.
     try:
+        require_quote_only(post)
         require_semantic_approval(root, queue, post)
     except SemanticApprovalHold as exc:
         print(json.dumps({"prepared": False, "reason": "editorial_hold", "detail": str(exc)}, ensure_ascii=False))
@@ -323,6 +333,7 @@ def send(root: Path) -> int:
     entry = verify_persisted_intent(queue, ledger, envelope)
     guard_cross_track(root)
     post = next(p for p in queue.posts if p.publication_id == envelope.publication_id)
+    require_quote_only(post)
     rich, plain, entities = make_rendered(post)
     if envelope.text != plain or envelope.payload_sha256 != post.payload_sha256:
         raise ValueError("persisted dispatch does not bind exact native v6 content")
