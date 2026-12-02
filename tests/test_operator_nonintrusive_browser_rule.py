@@ -25,7 +25,7 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
             "attach DevTools/CDP",
             "focus changes",
             "No safe API is not, by itself, a blocker.",
-            "isolated headless browser tests and provider UI automation",
+            "Isolated headless browser tests and provider UI automation",
             "fresh, explicit, task-specific request",
             "one existing approved profile and one window",
             "Do not open it remotely",
@@ -90,7 +90,7 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
     def test_noninteractive_ci_remains_permitted(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
         self.assertIn("Isolated headless browser tests", rule)
-        self.assertIn("truly isolated CI runner", rule)
+        self.assertIn("genuinely separate CI runner", rule)
         self.assertIn("not by itself", rule)
 
 
