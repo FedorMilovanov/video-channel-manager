@@ -24,7 +24,8 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
             "Do **not** open Chrome/Edge/Firefox windows",
             "attach DevTools/CDP",
             "focus changes",
-            "blocked / owner-interaction-required",
+            "No safe API is not, by itself, a blocker.",
+            "isolated headless browser tests and provider UI automation",
             "fresh, explicit, task-specific request",
             "one existing approved profile and one window",
             "Do not open it remotely",
@@ -43,9 +44,52 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
                 self.assertNotIn("Start-Process explorer.exe", text)
                 self.assertIn('Write-Host "OPEN/SEND THIS FILE: $Result"', text)
 
+    def test_windows_runbook_is_linked_and_fail_closed(self):
+        rule = (ROOT / CANON).read_text(encoding="utf-8")
+        self.assertIn("windows-isolated-headless-browser.md", rule)
+        runbook = (
+            ROOT / "docs/operations/windows-isolated-headless-browser.md"
+        ).read_text(encoding="utf-8")
+        for phrase in (
+            "CreateProcessW",
+            "OpenInputDesktop",
+            "DESKTOP_MISMATCH",
+            'headless=True, channel="chromium"',
+            "ISOLATED_PROBE_TIMEOUT",
+            "never copy cookies",
+            "no provider-write authority",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, runbook)
+
+    def test_api_absence_does_not_block_authorized_isolated_provider_ui(self):
+        rule = (ROOT / CANON).read_text(encoding="utf-8")
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        runbook = (
+            ROOT / "docs/operations/windows-isolated-headless-browser.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("lack of an API alone is not a blocker", agents)
+        self.assertIn("stricter project-specific or API-only instruction", agents)
+        self.assertIn("isolated_headless_provider_write", agents)
+        self.assertNotIn(
+            "a provider lacking a safe API is a blocked dependency", agents
+        )
+        self.assertIn("isolated headless provider UI work", rule)
+        self.assertIn(
+            "Any stricter project-specific or API-only owner instruction "
+            "still takes precedence",
+            rule,
+        )
+        self.assertIn(
+            "RUTUBE PartnerAPI refusal does not establish that "
+            "Studio UI is unavailable",
+            runbook,
+        )
+        self.assertIn("provider-visible verification", runbook)
+
     def test_noninteractive_ci_remains_permitted(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
-        self.assertIn("Headless browser tests", rule)
+        self.assertIn("Isolated headless browser tests", rule)
         self.assertIn("truly isolated CI runner", rule)
         self.assertIn("not by itself", rule)
 
