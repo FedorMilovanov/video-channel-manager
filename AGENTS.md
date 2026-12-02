@@ -49,7 +49,7 @@ Before implementation or provider-capable handoff, establish:
 
 - requested outcome independent of the old mechanism;
 - exact `project_key`, provider surface, target/object type, and existing owning issue when relevant (no new issue for an ordinary owner-requested edit);
-- one transport per phase: `local_only`, `official_api_read`, `official_api_write`, `internal_web_read`, `browser_ui_read`, or `browser_ui_write`;
+- one transport per phase: `local_only`, `official_api_read`, `official_api_write`, `internal_web_read`, `browser_ui_read`, `browser_ui_write`, `isolated_headless_provider_read`, or `isolated_headless_provider_write`;
 - allowed and forbidden side effects;
 - current phase and provider-effect state: `impossible`, `not_dispatched`, `confirmed_absent`, `may_exist`, or `verified`;
 - exact completion postcondition;
@@ -101,6 +101,7 @@ Upload, processing/visibility, metadata, thumbnail, playlist creation, membershi
 - One provider account/browser profile/state branch/concurrency namespace has one write owner at a time.
 - A single already-authorized VK browser profile/session may be reused across multiple registered project communities when the same VK user manages them; a browser profile is authentication context, not project identity.
 - Do not create a new per-project VK browser profile merely for isolation when a known-working authorized profile already exists. Before every `browser_ui_write`, prove the exact `project_key`, `community_id`, and `owner_id` on the active target surface before file selection or mutation.
+- For `isolated_headless_provider_write`, use one dedicated provider automation profile/session, never the owner's interactive profile; prove exact project, provider, owner/channel and target before file selection or mutation.
 - Parallel agents may work read-only or in disjoint scopes; do not open competing mutation/hardening branches against the same shared runtime.
 - Every state writer sharing a durable ledger namespace must share compatible serialization/concurrency rules and be covered by discovery-based regressions where possible.
 - A timeout or failed final state push after a provider response is an incident to reconcile, not permission to send again.
@@ -122,7 +123,7 @@ For class 3: after its PR/scope closes, delete the ref where supported; if ref d
 
 ## Browser and wrapper rules
 
-**Non-disruptive desktop is the default.** Shared HEAVY-job admission and local WebKit/CUDA restrictions are mandatory; choose the most effective authorized transport, including RDC when it improves total cost, speed or quality. LIGHT/bounded MEDIUM need no per-call approval. Read and enforce [`docs/operations/nonintrusive-desktop-and-browser-rule.md`](docs/operations/nonintrusive-desktop-and-browser-rule.md) before any browser/remote desktop work. Without fresh, narrowly scoped owner permission, agents must not open or control visible browser windows/tabs, steal window focus, attach to the owner's interactive browser session, inject mouse/keyboard actions, harvest browser cookies, or create new login/profile workflows. Prefer official APIs/CLI and isolated noninteractive test runners; a provider lacking a safe API is a blocked dependency, not justification to interrupt the owner.
+**Non-disruptive desktop is the default.** Shared HEAVY-job admission and local WebKit/CUDA restrictions are mandatory; choose the most effective authorized transport, including RDC when it improves total cost, speed or quality. LIGHT/bounded MEDIUM need no per-call approval. Read and enforce [`docs/operations/nonintrusive-desktop-and-browser-rule.md`](docs/operations/nonintrusive-desktop-and-browser-rule.md) before any browser/remote desktop work. Without fresh, narrowly scoped owner permission, agents must not open or control visible browser windows/tabs, steal window focus, attach to the owner's interactive browser session, inject mouse/keyboard actions, harvest browser cookies, or create new login/profile workflows. Prefer official APIs/CLI. When the provider UI supports the exact operation and automation is permitted, use an owner-authorized isolated headless session through a reviewed repository-owned executor; lack of an API alone is not a blocker. Never use the owner's interactive browser/session, copy its cookies, or silently fall back to visible UI.
 
 For browser UI work, bind the active page/modal root, prove visibility/hit testing and ownership of the control, capture before-state, perform one action, then verify the exact transition/postcondition. Playback, selection, modal closure, or matching visible text are not substitutes for separate-field readback.
 
