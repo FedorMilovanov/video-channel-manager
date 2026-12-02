@@ -27,9 +27,7 @@ def _utc_timestamp(value: object, *, now: datetime) -> datetime:
     return timestamp.astimezone(UTC)
 
 
-def inspect_owner_audit_export(
-    path: Path, *, account: str, channel: str, now: datetime
-) -> ExportRetentionEvidence:
+def inspect_owner_audit_export(path: Path, *, account: str, channel: str, now: datetime) -> ExportRetentionEvidence:
     """Check declared capture provenance; never infer refresh from file mtime.
 
     Applies the conservative 30-day window to mixed metadata exports, without
@@ -42,8 +40,7 @@ def inspect_owner_audit_export(
         raise ValueError("An exact existing JSON file is required")
     payload = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(payload, dict) or (
-        payload.get("schema_name") != "video-manager.audit-package"
-        or payload.get("schema_version") != "1.0"
+        payload.get("schema_name") != "video-manager.audit-package" or payload.get("schema_version") != "1.0"
     ):
         raise ValueError("Expected explicit AuditPackage schema")
     # AuditPackage defaults generated_at to now, so check the raw field first.

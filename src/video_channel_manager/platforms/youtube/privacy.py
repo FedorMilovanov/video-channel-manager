@@ -11,8 +11,7 @@ from video_channel_manager.platforms.youtube.store import TokenStore
 # Pin the policy shown to the user to immutable repository content, not moving main.
 PRIVACY_POLICY_BLOB = "45fa3560e4f728690ad98310a77b902aff248438"
 PRIVACY_POLICY_URL = (
-    "https://github.com/FedorMilovanov/video-channel-manager/blob/"
-    "6e15cd37ddbfa9d9bdf63c7b994caee4a718aeb9/PRIVACY.md"
+    "https://github.com/FedorMilovanov/video-channel-manager/blob/6e15cd37ddbfa9d9bdf63c7b994caee4a718aeb9/PRIVACY.md"
 )
 
 
