@@ -164,9 +164,7 @@ def require_quote_only(post: QuoteV6NativePost) -> None:
     """Reject editorial prose at the dispatch boundary, not when reading historical receipts."""
     expected = f"{post.quote_text}\n{post.attribution_line}\n\n{post.hashtags}"
     if post.presentation_style == "editorial_l1_v3" or post.text != expected:
-        raise SemanticApprovalHold(
-            f"quote-only lane forbids editor introductions or explanations: {post.publication_id}"
-        )
+        raise SemanticApprovalHold(f"quote-only lane forbids editorial prose: {post.publication_id}")
 
 
 def make_rendered(post: QuoteV6NativePost) -> tuple[str, str, tuple]:
