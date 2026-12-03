@@ -903,6 +903,7 @@ def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Pat
         "changed-before",
         "parent-changed",
         "owner-parent",
+        "related-owner-parent",
         "count",
         "unknown",
         "cannot-reply",
@@ -932,7 +933,13 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
     requests_seen: list[tuple[str, str]] = []
     listing_calls = 0
     parent_author = (
-        "channel-1" if case == "owner-parent" else "other-viewer" if case == "wrong-parent-author" else "viewer"
+        "channel-1"
+        if case == "owner-parent"
+        else "UCMDnxfGZiBqcDzgUV1zjFpw"
+        if case == "related-owner-parent"
+        else "other-viewer"
+        if case == "wrong-parent-author"
+        else "viewer"
     )
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -1008,7 +1015,13 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         video_id="video-1",
         expected_channel_id="channel-1",
         expected_video_title="Title",
-        expected_parent_author="channel-1" if case == "owner-parent" else "viewer",
+        expected_parent_author=(
+            "channel-1"
+            if case == "owner-parent"
+            else "UCMDnxfGZiBqcDzgUV1zjFpw"
+            if case == "related-owner-parent"
+            else "viewer"
+        ),
         expected_parent_text="Viewer text",
         expected_reply_text="Old owner reply ❤️",
         expected_owned_replies=expected,
@@ -1029,6 +1042,6 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         with pytest.raises(YouTubeCommentError):
             writer.update_reply(**args)
         assert len(posts) == len(intents) == (1 if case == "unknown" else 0)
-        if case == "owner-parent":
+        if case in {"owner-parent", "related-owner-parent"}:
             assert requests_seen == []
 
