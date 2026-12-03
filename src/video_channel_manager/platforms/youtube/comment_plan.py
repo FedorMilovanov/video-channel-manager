@@ -378,7 +378,6 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
                 or mode != "reviewed-comment-reply"
                 or not isinstance(parent_author, str)
                 or not parent_author.strip()
-                or parent_author == channel_id
                 or not expected_id
                 or not expected_text
                 or not _valid_owner_comment_map(owned_map, allow_empty=True)
@@ -396,6 +395,7 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
                 or mode != "reviewed-comment-reply-update"
                 or not isinstance(parent_author, str)
                 or not parent_author.strip()
+                or parent_author == channel_id
                 or not expected_id
                 or not expected_text
                 or not expected_reply_id
