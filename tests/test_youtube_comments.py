@@ -886,3 +886,103 @@ def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Pat
     writer.token_store.save_token(writer.account_alias, ro_token)
     with pytest.raises(YouTubeWriteScopeError, match="read-only"):
         writer._token(require_write=True)
+
+@pytest.mark.parametrize(
+    "case",
+    ["ok", "delay", "stale-map", "wrong-parent", "wrong-author", "changed-before", "count", "unknown", "cannot-reply"],
+)
+def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: Path, case: str) -> None:
+    from video_channel_manager.platforms.youtube.comments import comment_text_sha256
+    from video_channel_manager.platforms.youtube.store import quota_cost
+
+    assert quota_cost("PUT", "comments") == ("shared", 50)
+    original = [
+        _reply_record("reply-1", "Old owner reply ❤️", parent="other-parent" if case == "wrong-parent" else "parent-1"),
+        _reply_record("reply-2", "Another owner reply"),
+    ]
+    if case == "wrong-author":
+        original[0]["snippet"]["authorChannelId"]["value"] = "viewer"
+    if case == "changed-before":
+        original[0]["snippet"]["textOriginal"] = "Changed by someone else"
+    replies = [json.loads(json.dumps(item)) for item in original]
+    initial = [json.loads(json.dumps(item)) for item in original]
+    posts: list[dict[str, Any]] = []
+    intents: list[str] = []
+    listing_calls = 0
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal listing_calls
+        params = request.url.params
+        path = request.url.path
+        if request.method == "PUT":
+            assert path == "/comments"
+            assert intents == ["intent"]
+            body = json.loads(request.content)
+            assert body == {"id": "reply-1", "snippet": {"textOriginal": "Corrected owner reply ❤️"}}
+            posts.append(body)
+            if case == "unknown":
+                raise httpx.ReadTimeout("unknown", request=request)
+            updated = _reply_record("reply-1", "Corrected owner reply ❤️")
+            replies[0] = updated
+            return httpx.Response(200, json=updated)
+        if path == "/videos":
+            return httpx.Response(200, json={"items": [_video()]})
+        if path == "/commentThreads":
+            if params["moderationStatus"] != "published":
+                return httpx.Response(200, json={"items": []})
+            parent = _thread("parent-1", "Viewer text", author_channel_id="viewer")
+            parent["snippet"].update(
+                {
+                    "canReply": case != "cannot-reply",
+                    "totalReplyCount": len(replies) + (1 if case == "count" else 0),
+                }
+            )
+            return httpx.Response(200, json={"items": [parent]})
+        assert path == "/comments"
+        if params.get("id") == "parent-1":
+            return httpx.Response(
+                200, json={"items": [_comment("parent-1", "Viewer text", author_channel_id="viewer")]}
+            )
+        if params.get("id") == "reply-1":
+            return httpx.Response(200, json={"items": [replies[0]]})
+        assert params["parentId"] == "parent-1"
+        listing_calls += 1
+        if case == "delay" and len(posts) == 1 and listing_calls == 2:
+            return httpx.Response(200, json={"items": initial})
+        return httpx.Response(200, json={"items": replies})
+
+    writer = _writer(tmp_path, httpx.MockTransport(handle), verify_delays_seconds=(0.0, 0.0))
+    expected = {
+        "reply-1": comment_text_sha256("Old owner reply ❤️"),
+        "reply-2": comment_text_sha256("Another owner reply"),
+    }
+    if case == "stale-map":
+        expected["reply-2"] = comment_text_sha256("Stale reviewed text")
+    args = dict(
+        parent_id="parent-1",
+        reply_id="reply-1",
+        video_id="video-1",
+        expected_channel_id="channel-1",
+        expected_video_title="Title",
+        expected_parent_author="viewer",
+        expected_parent_text="Viewer text",
+        expected_reply_text="Old owner reply ❤️",
+        expected_owned_replies=expected,
+        new_text="Corrected owner reply ❤️",
+        max_pages=2,
+        before_dispatch=lambda: intents.append("intent"),
+    )
+    if case in {"ok", "delay", "cannot-reply"}:
+        result = writer.update_reply(**args)
+        assert result.comment_id == "reply-1"
+        assert result.thread_id == "parent-1"
+        assert result.text == "Corrected owner reply ❤️"
+        assert len(posts) == len(intents) == 1
+        assert replies[1]["id"] == "reply-2"
+        if case == "delay":
+            assert listing_calls == 3
+    else:
+        with pytest.raises(YouTubeCommentError):
+            writer.update_reply(**args)
+        assert len(posts) == len(intents) == (1 if case == "unknown" else 0)
+

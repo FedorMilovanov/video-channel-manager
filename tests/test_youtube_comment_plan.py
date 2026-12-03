@@ -244,3 +244,87 @@ def test_reply_plan_binds_exact_parent_author_text_and_reply_inventory() -> None
         "reviewed-missing-only",
     ):
         assert validate_comment_plan(seal_comment_plan({**plan, "mode": mode}))
+
+def test_reply_update_plan_binds_exact_parent_reply_before_digest_and_complete_owner_map() -> None:
+    from video_channel_manager.platforms.youtube.comments import comment_text_sha256
+
+    before_text = "Old owner reply ❤️"
+    owner_map = {
+        "reply-1": comment_text_sha256(before_text),
+        "reply-2": comment_text_sha256("Another owner reply"),
+    }
+    operation = make_comment_operation(
+        action="reply_update",
+        channel_id="channel-1",
+        video_id="video-1",
+        video_title="Title",
+        comment_text="Corrected owner reply ❤️",
+        source_ids=["owner-correction-request"],
+        reviewed_at="2026-12-03T00:00:00+00:00",
+        expected_comment_id="parent-1",
+        expected_comment_text="Viewer text",
+        expected_parent_author_channel_id="viewer",
+        expected_owned_comments=owner_map,
+        expected_reply_id="reply-1",
+        expected_reply_text=before_text,
+    )
+    plan = build_comment_plan(
+        account_alias="legendary-poet",
+        channel_id="channel-1",
+        source_snapshot="strict-reply-inventory",
+        source_snapshot_generated_at="2026-12-02T23:59:00+00:00",
+        inventory_video_ids=["video-1"],
+        operations=[operation],
+        mode="reviewed-comment-reply-update",
+    )
+    assert validate_comment_plan(plan) == []
+
+    for field, value in (
+        ("expected_comment_id", "other-parent"),
+        ("expected_comment_text", "Changed parent"),
+        ("expected_parent_author_channel_id", "other-viewer"),
+        ("expected_reply_id", "reply-2"),
+        ("expected_reply_text", "Changed before-text"),
+        ("expected_owned_comments", {"reply-2": owner_map["reply-2"]}),
+    ):
+        changed = deepcopy(plan)
+        changed["operations"][0][field] = value
+        assert validate_comment_plan(seal_comment_plan(changed))
+
+    for field in (
+        "expected_comment_id",
+        "expected_comment_text",
+        "expected_parent_author_channel_id",
+        "expected_reply_id",
+        "expected_reply_text",
+        "expected_owned_comments",
+    ):
+        changed = deepcopy(plan)
+        del changed["operations"][0][field]
+        assert validate_comment_plan(seal_comment_plan(changed))
+
+    for wrong_mode in (
+        "reviewed-comment-reply",
+        "reviewed-comment-update",
+        "reviewed-first-comment",
+        "reviewed-additional-comment",
+    ):
+        assert validate_comment_plan(seal_comment_plan({**plan, "mode": wrong_mode}))
+
+    with pytest.raises(ValueError, match="exact target reply before digest"):
+        make_comment_operation(
+            action="reply_update",
+            channel_id="channel-1",
+            video_id="video-1",
+            video_title="Title",
+            comment_text="Corrected owner reply",
+            source_ids=["owner-correction-request"],
+            reviewed_at="2026-12-03T00:00:00+00:00",
+            expected_comment_id="parent-1",
+            expected_comment_text="Viewer text",
+            expected_parent_author_channel_id="viewer",
+            expected_owned_comments={"reply-2": owner_map["reply-2"]},
+            expected_reply_id="reply-1",
+            expected_reply_text=before_text,
+        )
+

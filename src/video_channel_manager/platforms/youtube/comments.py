@@ -262,6 +262,19 @@ class YouTubeCommentWriter(HttpClientOwner):
         except YouTubeQuotaBlocked as exc:
             raise YouTubeCommentError(str(exc)) from exc
 
+    @contextmanager
+    def reserve_guarded_reply_update_wave(self, *, max_pages: int) -> Iterator[None]:
+        """Reserve exact parent/reply inventories, one PUT and independent readback."""
+        if type(max_pages) is not int or max_pages <= 0 or self._quota_guard is None:
+            raise YouTubeCommentError("Reviewed shared quota and positive reply page bound required.")
+        # comments.update costs 50 units; each context includes strict parent and full reply pagination.
+        units = 50 + (3 + (3 + len(self.verify_delays_seconds)) * (4 * max_pages + 2)) * self.retry_policy.max_attempts
+        try:
+            with self._quota_guard.reserve(units, require_reviewed=True):
+                yield
+        except YouTubeQuotaBlocked as exc:
+            raise YouTubeCommentError(str(exc)) from exc
+
     def _token(self, *, require_write: bool) -> OAuthToken:
         token = self.token_store.load_token(self.account_alias)
         if token.needs_refresh():
@@ -660,6 +673,7 @@ class YouTubeCommentWriter(HttpClientOwner):
         expected_parent_author: str,
         expected_parent_text: str,
         max_pages: int,
+        require_can_reply: bool = True,
     ) -> list[TopLevelCommentSnapshot]:
         """Bind the parent to this video before trusting a reply that omits videoId."""
         parents = self.list_top_level_comments(video_id, strict_moderation=True, max_pages_per_status=max_pages)
@@ -670,7 +684,7 @@ class YouTubeCommentWriter(HttpClientOwner):
             or parent.author_channel_id != expected_parent_author
             or not comments_equivalent(parent.text, expected_parent_text)
             or parent.moderation_status in {"heldForReview", "likelySpam", "rejected"}
-            or _dict_field(parent.raw, "snippet").get("canReply") is not True
+            or (require_can_reply and _dict_field(parent.raw, "snippet").get("canReply") is not True)
         ):
             raise YouTubeCommentConflictError("Reviewed top-level parent changed or cannot receive replies.")
         direct = self.read_comment(parent_id, video_id=video_id, channel_id=channel_id)
@@ -792,6 +806,143 @@ class YouTubeCommentWriter(HttpClientOwner):
                         raise
             raise YouTubeCommentError(
                 f"Reply {created.comment_id} not independently verified; reconcile without replay."
+            )
+
+    def update_reply(
+        self,
+        *,
+        parent_id: str,
+        reply_id: str,
+        video_id: str,
+        expected_channel_id: str,
+        expected_video_title: str,
+        expected_parent_author: str,
+        expected_parent_text: str,
+        expected_reply_text: str,
+        expected_owned_replies: dict[str, str],
+        new_text: str,
+        max_pages: int,
+        before_dispatch: Callable[[], None],
+    ) -> TopLevelCommentSnapshot:
+        """Update one exact owner-authored reply in place; never create a replacement."""
+        normalized_new = validate_comment_text(new_text)
+        if not all(
+            (
+                parent_id,
+                reply_id,
+                video_id,
+                expected_channel_id,
+                expected_video_title,
+                expected_parent_author,
+                expected_parent_text,
+                expected_reply_text,
+            )
+        ) or parent_id == reply_id:
+            raise ValueError("Exact reviewed parent and reply identity required.")
+        if not callable(before_dispatch) or type(max_pages) is not int or max_pages <= 0:
+            raise ValueError("Durable reply-update intent and positive inventory bound required.")
+        if not isinstance(expected_owned_replies, dict) or any(
+            not isinstance(cid, str)
+            or not cid
+            or cid == parent_id
+            or not isinstance(digest, str)
+            or re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is None
+            for cid, digest in expected_owned_replies.items()
+        ):
+            raise ValueError("Exact reviewed owner reply map required.")
+        before_digest = comment_text_sha256(expected_reply_text)
+        new_digest = comment_text_sha256(normalized_new)
+        if (
+            expected_owned_replies.get(reply_id) != before_digest
+            or new_digest == before_digest
+            or any(digest == new_digest for cid, digest in expected_owned_replies.items() if cid != reply_id)
+        ):
+            raise ValueError("Reply update requires the exact target before digest and distinct new text.")
+
+        identity = self.read_video_identity(video_id)
+        if (
+            identity.video_id != video_id
+            or identity.channel_id != expected_channel_id
+            or identity.title != expected_video_title
+            or identity.privacy_status != "public"
+        ):
+            raise YouTubeCommentConflictError("Video identity drifted during reply update preflight; no PUT sent.")
+
+        def context() -> list[TopLevelCommentSnapshot]:
+            return self.read_reply_context(
+                parent_id=parent_id,
+                video_id=video_id,
+                channel_id=expected_channel_id,
+                expected_parent_author=expected_parent_author,
+                expected_parent_text=expected_parent_text,
+                max_pages=max_pages,
+                require_can_reply=False,
+            )
+
+        replies = context()
+        current = next((item for item in replies if item.comment_id == reply_id), None)
+        owner_before = {
+            item.comment_id: item.text_sha256 for item in replies if item.author_channel_id == expected_channel_id
+        }
+        if current is None or current.thread_id != parent_id or current.author_channel_id != expected_channel_id:
+            raise YouTubeCommentConflictError("Exact target reply is missing, moved or not authored by the owner.")
+        expected_after = {**expected_owned_replies, reply_id: new_digest}
+        if owner_before == expected_after and comments_equivalent(current.text, normalized_new):
+            return current
+        if owner_before != expected_owned_replies:
+            raise YouTubeCommentConflictError("Reviewed owner reply set changed; no PUT sent.")
+        if current.text_sha256 != before_digest or not comments_equivalent(current.text, expected_reply_text):
+            raise YouTubeCommentConflictError("Exact reply before-text changed after review; no PUT sent.")
+
+        units = 50 + len(self.verify_delays_seconds) * (4 * max_pages + 2) * self.retry_policy.max_attempts
+        with reserve_shared_quota(self._quota_guard, units, YouTubeCommentError):
+            before_dispatch()
+            payload = self._request(
+                "PUT",
+                "comments",
+                params={"part": "snippet"},
+                json_body={"id": reply_id, "snippet": {"textOriginal": normalized_new}},
+                require_write=True,
+            )
+            updated = self._parse_reply(
+                payload, parent_id=parent_id, video_id=video_id, channel_id=expected_channel_id
+            )
+            if (
+                updated.comment_id != reply_id
+                or updated.author_channel_id != expected_channel_id
+                or updated.text_sha256 != new_digest
+            ):
+                raise YouTubeCommentError("Unexpected reply update response; reconcile without replay.")
+            for delay in self.verify_delays_seconds:
+                if delay:
+                    self._sleep(delay)
+                try:
+                    direct = self.read_comment(reply_id, video_id=video_id, channel_id=expected_channel_id)
+                    verified = self._parse_reply(
+                        direct.raw, parent_id=parent_id, video_id=video_id, channel_id=expected_channel_id
+                    )
+                    if (
+                        verified.comment_id != reply_id
+                        or verified.author_channel_id != expected_channel_id
+                        or verified.text_sha256 != new_digest
+                    ):
+                        raise YouTubeCommentConflictError("Exact reply readback differs; reconcile without replay.")
+                    after = {
+                        item.comment_id: item.text_sha256
+                        for item in context()
+                        if item.author_channel_id == expected_channel_id
+                    }
+                    if after == expected_after:
+                        return verified
+                    if after != expected_owned_replies:
+                        raise YouTubeCommentConflictError("Owner reply set changed; reconcile without replay.")
+                except YouTubeCommentConflictError:
+                    raise
+                except YouTubeCommentError as exc:
+                    if isinstance(exc.__cause__, YouTubeQuotaBlocked):
+                        raise
+            raise YouTubeCommentError(
+                f"Reply {reply_id} update not independently verified; reconcile without replay."
             )
 
     def create_top_level_comment(

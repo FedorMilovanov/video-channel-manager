@@ -614,3 +614,156 @@ def test_concurrent_owner_edit_positive_reconciliation(
     writer.create_top_level_comment.assert_called_once()
     writer.update_top_level_comment.assert_not_called()
     writer.create_reply.assert_not_called()
+
+def _reply_update_plan(path: Path, *, text: str = "Corrected reply ❤️") -> dict[str, Any]:
+    before = {
+        "reply-1": comment_text_sha256("Old owner reply ❤️"),
+        "reply-2": comment_text_sha256("Another owner reply"),
+    }
+    operation = make_comment_operation(
+        action="reply_update",
+        channel_id=CHANNEL,
+        video_id="video-1",
+        video_title="Title",
+        comment_text=text,
+        source_ids=["owner-correction-request"],
+        reviewed_at="2026-12-03T00:00:00+00:00",
+        expected_comment_id="parent-1",
+        expected_comment_text="Viewer text",
+        expected_parent_author_channel_id="viewer",
+        expected_owned_comments=before,
+        expected_reply_id="reply-1",
+        expected_reply_text="Old owner reply ❤️",
+    )
+    plan = build_comment_plan(
+        account_alias=ACCOUNT,
+        channel_id=CHANNEL,
+        source_snapshot="strict-reply-inventory",
+        source_snapshot_generated_at="2026-12-02T23:59:00+00:00",
+        inventory_video_ids=["video-1"],
+        operations=[operation],
+        mode="reviewed-comment-reply-update",
+    )
+    path.write_text(json.dumps(plan), encoding="utf-8")
+    return plan
+
+
+def _run_reply_update(path: Path, plan: dict[str, Any], *, execute: bool = False) -> None:
+    youtube_cli.apply_comment_reply_update(
+        path,
+        account=ACCOUNT,
+        confirm_channel=CHANNEL,
+        execute=execute,
+        confirm_plan_sha256=plan["plan_sha256"] if execute else "",
+        client_secret=None,
+    )
+
+
+def _reply_snapshot(comment_id: str, text: str, *, parent: str = "parent-1") -> SimpleNamespace:
+    return SimpleNamespace(
+        comment_id=comment_id,
+        video_id="video-1",
+        channel_id=CHANNEL,
+        author_channel_id=CHANNEL,
+        text=text,
+        text_sha256=comment_text_sha256(text),
+        thread_id=parent,
+        raw={"snippet": {"parentId": parent, "textOriginal": text}},
+    )
+
+
+def _reply_inventory() -> list[SimpleNamespace]:
+    return [
+        _reply_snapshot("reply-1", "Old owner reply ❤️"),
+        _reply_snapshot("reply-2", "Another owner reply"),
+    ]
+
+
+def test_reply_update_cli_uses_same_lock_intent_and_preserves_reply_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, _, writer, _ = _setup(tmp_path, monkeypatch)
+    inventory = _reply_inventory()
+    writer.reserve_guarded_reply_update_wave.side_effect = lambda **_: nullcontext()
+    writer.read_reply_context.side_effect = lambda **_: list(inventory)
+    plan = _reply_update_plan(path)
+    _run_reply_update(path, plan)
+    writer.update_reply.assert_not_called()
+    assert not list((tmp_path / "reports").glob("*.json"))
+
+    updated = _reply_snapshot("reply-1", "Corrected reply ❤️")
+
+    def update(**kwargs: Any) -> Any:
+        assert kwargs["parent_id"] == "parent-1"
+        assert kwargs["reply_id"] == "reply-1"
+        assert kwargs["expected_parent_author"] == "viewer"
+        assert kwargs["expected_parent_text"] == "Viewer text"
+        assert kwargs["expected_reply_text"] == "Old owner reply ❤️"
+        assert kwargs["expected_owned_replies"] == plan["operations"][0]["expected_owned_comments"]
+        kwargs["before_dispatch"]()
+        assert len(list((tmp_path / "reports").glob("*-intent.json"))) == 1
+        inventory[0] = updated
+        return updated
+
+    writer.update_reply.side_effect = update
+    writer.read_comment.return_value = updated
+    _run_reply_update(path, plan, execute=True)
+    writer.update_reply.assert_called_once()
+    writer.create_reply.assert_not_called()
+    writer.update_top_level_comment.assert_not_called()
+    receipt = next((tmp_path / "reports").glob("*-result.json"))
+    result = json.loads(receipt.read_text(encoding="utf-8"))
+    assert result["status"] == "verified"
+    assert result["comment_id"] == "reply-1"
+    assert result["parent_comment_id"] == "parent-1"
+    assert result["existing_preserved"] == ["reply-2"]
+
+
+def test_reply_update_cli_reconciles_ambiguous_put_without_second_mutation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, _, writer, _ = _setup(tmp_path, monkeypatch)
+    inventory = _reply_inventory()
+    writer.reserve_guarded_reply_update_wave.side_effect = lambda **_: nullcontext()
+    writer.read_reply_context.side_effect = lambda **_: list(inventory)
+    plan = _reply_update_plan(path)
+    updated = _reply_snapshot("reply-1", "Corrected reply ❤️")
+
+    def ambiguous(**kwargs: Any) -> None:
+        kwargs["before_dispatch"]()
+        raise ValueError("Ambiguous PUT outcome")
+
+    writer.update_reply.side_effect = ambiguous
+    with pytest.raises(typer.Exit):
+        _run_reply_update(path, plan, execute=True)
+    with pytest.raises(typer.Exit):
+        _run_reply_update(path, plan, execute=True)
+    writer.update_reply.assert_called_once()
+    assert not list((tmp_path / "reports").glob("*-result.json"))
+
+    inventory[0] = updated
+    writer.read_comment.return_value = updated
+    _run_reply_update(path, plan, execute=True)
+    writer.update_reply.assert_called_once()
+    receipt = next((tmp_path / "reports").glob("*-result.json"))
+    result = json.loads(receipt.read_text(encoding="utf-8"))
+    assert result["status"] == "verified"
+    assert result["comment_id"] == "reply-1"
+    assert result["comment_sha256"] == plan["operations"][0]["comment_sha256"]
+
+
+def test_reply_update_cli_quota_refusal_blocks_before_intent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager.platforms.youtube.comments import YouTubeCommentError
+
+    path, _, writer, _ = _setup(tmp_path, monkeypatch)
+    inventory = _reply_inventory()
+    writer.read_reply_context.side_effect = lambda **_: list(inventory)
+    writer.reserve_guarded_reply_update_wave.side_effect = YouTubeCommentError("Quota unavailable")
+    plan = _reply_update_plan(path)
+    with pytest.raises(typer.Exit):
+        _run_reply_update(path, plan, execute=True)
+    writer.update_reply.assert_not_called()
+    assert not list((tmp_path / "reports").glob("*.json"))
+
