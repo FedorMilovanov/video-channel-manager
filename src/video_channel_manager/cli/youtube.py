@@ -1537,6 +1537,13 @@ def _require_safe_comment_history(reports: Path, *, channel_id: str, video_id: s
                 operation.get("action") == "reply"
                 and result.get("parent_comment_id") != operation.get("expected_comment_id")
             )
+            or (
+                operation.get("action") == "reply_update"
+                and (
+                    result.get("comment_id") != operation.get("expected_reply_id")
+                    or result.get("parent_comment_id") != operation.get("expected_comment_id")
+                )
+            )
             or result.get("plan_sha256") != prior_plan.get("plan_sha256")
         ):
             raise ValueError("Earlier unresolved comment intent for this video requires reconciliation; no POST sent.")
@@ -1751,6 +1758,30 @@ def apply_comment_reply(
     )
 
 
+@youtube_app.command("apply-comment-reply-update")
+def apply_comment_reply_update(
+    plan: Annotated[
+        Path, typer.Argument(help="Reviewed exact parent, existing owner reply and complete reply inventory")
+    ],
+    account: Annotated[str, typer.Option("--account", "-a")],
+    confirm_channel: Annotated[str, typer.Option("--confirm-channel")],
+    confirm_plan_sha256: Annotated[str, typer.Option("--confirm-plan-sha256")] = "",
+    execute: Annotated[bool, typer.Option("--execute")] = False,
+    client_secret: Annotated[Path | None, typer.Option("--client-secret")] = None,
+) -> None:
+    """Update one exact owner-authored reply in place; never create a replacement reply."""
+    _apply_reviewed_comment(
+        plan,
+        account=account,
+        confirm_channel=confirm_channel,
+        confirm_plan_sha256=confirm_plan_sha256,
+        execute=execute,
+        client_secret=client_secret,
+        update_only=False,
+        reply_update_only=True,
+    )
+
+
 def _apply_reviewed_comment(
     plan: Path,
     *,
@@ -1761,6 +1792,7 @@ def _apply_reviewed_comment(
     client_secret: Path | None,
     update_only: bool,
     reply_only: bool = False,
+    reply_update_only: bool = False,
 ) -> None:
     prepare_windows_youtube_console()
     try:
@@ -1772,7 +1804,9 @@ def _apply_reviewed_comment(
             raise ValueError("; ".join(errors))
         mode = payload.get("mode")
         allowed_modes = (
-            ("reviewed-comment-reply",)
+            ("reviewed-comment-reply-update",)
+            if reply_update_only
+            else ("reviewed-comment-reply",)
             if reply_only
             else ("reviewed-comment-update",)
             if update_only
@@ -1800,6 +1834,7 @@ def _apply_reviewed_comment(
         first = mode == "reviewed-first-comment"
         update = mode == "reviewed-comment-update"
         reply = mode == "reviewed-comment-reply"
+        reply_update = mode == "reviewed-comment-reply-update"
         # First creation is a single channel/video effect, regardless of edited text.
         # All mutations share the same journal namespace and unresolved-video guard.
         effect_subject: str | list[str] = "first-comment" if first else operation["comment_sha256"]
@@ -1812,13 +1847,21 @@ def _apply_reviewed_comment(
             ]
         if reply:
             effect_subject = ["reply", operation["expected_comment_id"], operation["comment_sha256"]]
+        if reply_update:
+            effect_subject = [
+                "reply-update",
+                operation["expected_comment_id"],
+                operation["expected_reply_id"],
+                operation["expected_reply_sha256"],
+                operation["comment_sha256"],
+            ]
         effect_key = hashlib.sha256(json.dumps([confirm_channel, video_id, effect_subject]).encode("utf-8")).hexdigest()
         reports = root / "reports"
         intent = reports / f"youtube-comment-add-{effect_key}-intent.json"
         receipt = reports / f"youtube-comment-add-{effect_key}-result.json"
         legacy_key = (
             effect_key
-            if update or reply
+            if update or reply or reply_update
             else hashlib.sha256(
                 json.dumps([confirm_channel, video_id, operation["comment_sha256"]]).encode("utf-8")
             ).hexdigest()
@@ -1830,7 +1873,7 @@ def _apply_reviewed_comment(
         writer = YouTubeCommentWriter(client_config=config, token_store=store, account_alias=account)
 
         def owned() -> list[Any]:
-            if reply:
+            if reply or reply_update:
                 return [
                     item
                     for item in writer.read_reply_context(
@@ -1840,6 +1883,7 @@ def _apply_reviewed_comment(
                         expected_parent_author=operation["expected_parent_author_channel_id"],
                         expected_parent_text=operation["expected_comment_text"],
                         max_pages=inventory_pages,
+                        require_can_reply=not reply_update,
                     )
                     if item.author_channel_id == confirm_channel
                 ]
@@ -1867,11 +1911,12 @@ def _apply_reviewed_comment(
                 or not comments_equivalent(verified.text, text)
                 or verified.text_sha256 != operation["comment_sha256"]
                 or (
-                    reply
+                    (reply or reply_update)
                     and (
                         verified.raw.get("snippet", {}).get("parentId") != operation["expected_comment_id"]
                         or not isinstance(verified.raw.get("snippet", {}).get("textOriginal"), str)
-                        or verified.comment_id in expected
+                        or (reply and verified.comment_id in expected)
+                        or (reply_update and verified.comment_id != operation["expected_reply_id"])
                     )
                 )
             ):
@@ -1887,9 +1932,20 @@ def _apply_reviewed_comment(
                     "channel_id": confirm_channel,
                     "comment_id": verified.comment_id,
                     "comment_sha256": verified.text_sha256,
-                    "existing_preserved": sorted(cid for cid in expected if not update or cid != comment_id),
+                    "existing_preserved": sorted(
+                        cid
+                        for cid in expected
+                        if cid
+                        != (
+                            operation["expected_comment_id"]
+                            if update
+                            else operation["expected_reply_id"]
+                            if reply_update
+                            else ""
+                        )
+                    ),
                     "plan_sha256": payload["plan_sha256"],
-                    **({"parent_comment_id": operation["expected_comment_id"]} if reply else {}),
+                    **({"parent_comment_id": operation["expected_comment_id"]} if reply or reply_update else {}),
                 },
             )
 
@@ -1900,7 +1956,9 @@ def _apply_reviewed_comment(
                     raise ValueError("OAuth owner does not match reviewed channel.")
                 reservation = (
                     (
-                        writer.reserve_guarded_reply_wave(max_pages=inventory_pages)
+                        writer.reserve_guarded_reply_update_wave(max_pages=inventory_pages)
+                        if reply_update
+                        else writer.reserve_guarded_reply_wave(max_pages=inventory_pages)
                         if reply
                         else writer.reserve_guarded_comment_wave(max_pages_per_status=inventory_pages)
                     )
@@ -1924,6 +1982,8 @@ def _apply_reviewed_comment(
                         match = matches[0]
                         if update and match.comment_id != operation["expected_comment_id"]:
                             raise ValueError("Matching text belongs to a different comment; no PUT sent.")
+                        if reply_update and match.comment_id != operation["expected_reply_id"]:
+                            raise ValueError("Matching text belongs to a different reply; no PUT sent.")
                         if {item.comment_id: item.text_sha256 for item in before} != {
                             **expected,
                             match.comment_id: match.text_sha256,
@@ -1954,7 +2014,7 @@ def _apply_reviewed_comment(
                                     raise ValueError("Use the original frozen comment intent for reconciliation.")
                                 verify_and_record(match.comment_id, result_path)
                                 console.print(f"Reconciled: {match.comment_id}. Result: {result_path}")
-                        console.print(f"Already present: {match.comment_id}. No POST sent.")
+                        console.print(f"Already present: {match.comment_id}. No new mutation sent.")
                         return
                     if intent.exists() or receipt.exists() or (first and legacy_receipt.exists()):
                         raise ValueError(
@@ -1986,6 +2046,23 @@ def _apply_reviewed_comment(
                         )
                         if result.comment_id != operation["expected_comment_id"]:
                             raise ValueError("Unexpected update comment ID; reconcile without replay.")
+                    elif reply_update:
+                        result = writer.update_reply(
+                            parent_id=operation["expected_comment_id"],
+                            reply_id=operation["expected_reply_id"],
+                            video_id=video_id,
+                            expected_channel_id=confirm_channel,
+                            expected_video_title=operation["video_title"],
+                            expected_parent_author=operation["expected_parent_author_channel_id"],
+                            expected_parent_text=operation["expected_comment_text"],
+                            expected_reply_text=operation["expected_reply_text"],
+                            expected_owned_replies=expected,
+                            new_text=text,
+                            max_pages=inventory_pages,
+                            before_dispatch=reserve_intent,
+                        )
+                        if result.comment_id != operation["expected_reply_id"]:
+                            raise ValueError("Unexpected updated reply ID; reconcile without replay.")
                     elif reply:
                         result = writer.create_reply(
                             parent_id=operation["expected_comment_id"],

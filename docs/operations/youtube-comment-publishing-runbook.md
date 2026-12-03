@@ -91,6 +91,34 @@ No blind POST retries, no alternate top-level comment, no implicit pinning.
 If the response remains uncertain, use the original frozen plan to reconcile
 an exact positive match without sending another POST.
 
+## 8. Correct an existing owner-authored reply in place
+
+For an explicitly authorized correction under an independent viewer's top-level
+comment, use `action="reply_update"` and `mode="reviewed-comment-reply-update"`.
+The parent fields and complete owner-reply inventory are the same as in § 7.
+Additionally bind `expected_reply_id`, `expected_reply_text` and its canonical
+`expected_reply_sha256` through the plan builder. The target must belong to the
+managed channel and be present in the complete reviewed owner-reply map. The
+new text must differ from the target's before-text and all other owner replies.
+Reject owner-managed parent channels using the canonical project identity registry.
+This route is not a discovery queue and does not authorize corrections by itself.
+
+```text
+video-manager youtube apply-comment-reply-update PLAN --account ALIAS --confirm-channel CHANNEL_ID
+video-manager youtube apply-comment-reply-update PLAN --account ALIAS --confirm-channel CHANNEL_ID --execute --confirm-plan-sha256 SHA
+```
+
+Use only the admitted current main runtime containing this command. Under the
+existing channel lock, re-read exact public video identity, the unchanged parent
+and all reply pages; compare the complete reviewed owner-reply map. An existing
+reply can be inspected even if new replies are disabled. The guarded executor
+reserves quota for one 50-unit `comments.update(part=snippet)` PUT and bounded
+verification, records durable intent before dispatch, and preserves the exact
+reply ID. Direct readback and the full after-map must agree; the receipt records
+the parent ID and all other preserved owner reply IDs. Public rendering remains
+a separate observation. For an ambiguous PUT use only the original frozen plan
+to reconcile; never send a second mutation or create a replacement reply.
+
 ## Exact-text transport from Windows PowerShell
 
 `PYTHONIOENCODING` and `PYTHONUTF8` control Python's standard streams; they do **not** guarantee the encoding of command source text transported through PowerShell/Desktop Commander. A Cyrillic literal embedded directly in a PowerShell command can arrive in Python as `????`, even when Python output is UTF-8.
