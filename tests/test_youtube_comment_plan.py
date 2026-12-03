@@ -281,6 +281,13 @@ def test_reply_update_plan_binds_exact_parent_reply_before_digest_and_complete_o
     )
     assert validate_comment_plan(plan) == []
 
+    owner_parent = deepcopy(plan)
+    owner_parent["operations"][0]["expected_parent_author_channel_id"] = "channel-1"
+    assert any(
+        "viewer-authored parent" in error
+        for error in validate_comment_plan(seal_comment_plan(owner_parent))
+    )
+
     for field, value in (
         ("expected_comment_id", "other-parent"),
         ("expected_comment_text", "Changed parent"),
@@ -312,6 +319,23 @@ def test_reply_update_plan_binds_exact_parent_reply_before_digest_and_complete_o
         "reviewed-additional-comment",
     ):
         assert validate_comment_plan(seal_comment_plan({**plan, "mode": wrong_mode}))
+
+    with pytest.raises(ValueError, match="viewer-authored parent"):
+        make_comment_operation(
+            action="reply_update",
+            channel_id="channel-1",
+            video_id="video-1",
+            video_title="Title",
+            comment_text="Corrected owner reply",
+            source_ids=["owner-correction-request"],
+            reviewed_at="2026-12-03T00:00:00+00:00",
+            expected_comment_id="parent-1",
+            expected_comment_text="Viewer text",
+            expected_parent_author_channel_id="channel-1",
+            expected_owned_comments=owner_map,
+            expected_reply_id="reply-1",
+            expected_reply_text=before_text,
+        )
 
     with pytest.raises(ValueError, match="exact target reply before digest"):
         make_comment_operation(
