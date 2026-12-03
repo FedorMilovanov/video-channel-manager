@@ -931,6 +931,9 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
     intents: list[str] = []
     requests_seen: list[tuple[str, str]] = []
     listing_calls = 0
+    parent_author = (
+        "channel-1" if case == "owner-parent" else "other-viewer" if case == "wrong-parent-author" else "viewer"
+    )
 
     def handle(request: httpx.Request) -> httpx.Response:
         nonlocal listing_calls
@@ -961,9 +964,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
             parent = _thread(
                 "parent-1",
                 "Changed parent" if case == "parent-changed" else "Viewer text",
-                author_channel_id=(
-                    "channel-1" if case == "owner-parent" else "other-viewer" if case == "wrong-parent-author" else "viewer"
-                ),
+                author_channel_id=parent_author,
             )
             parent["snippet"].update(
                 {
@@ -981,9 +982,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
                         _comment(
                             "parent-1",
                             "Changed parent" if case == "parent-changed" else "Viewer text",
-                            author_channel_id=(
-                                "channel-1" if case == "owner-parent" else "other-viewer" if case == "wrong-parent-author" else "viewer"
-                            ),
+                            author_channel_id=parent_author,
                         )
                     ]
                 },
