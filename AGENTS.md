@@ -175,7 +175,6 @@ Do not keep repository implementation issues permanently open merely because a f
 
 Unless `docs/operations/current-state.md` and an exact reviewed operation prove otherwise:
 
-- provider mutations are unauthorized;
-- unknown external settings (for example effective GitHub rulesets/branch protection or Dependency Graph) remain `UNVERIFIED`;
+- provider mutations are unauthorized; unknown external settings (for example effective GitHub rulesets/branch protection or Dependency Graph) remain `UNVERIFIED`;
 - local/read-only work may proceed only within the owning issue/contract;
 - credentials are never printed, committed, packaged, logged, requested for command-line entry, or used as target selectors.

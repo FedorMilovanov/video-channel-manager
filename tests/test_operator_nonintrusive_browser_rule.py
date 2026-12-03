@@ -96,7 +96,13 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         self.assertIn("It does not authorize automated Studio UI, scripted HTTP, crawlers", runbook)
         self.assertIn("prohibited without separate special permission under Appendix D, clause 22", runbook)
         self.assertNotIn("does not by itself block Studio UI operations", runbook)
-        self.assertIn("request for special permission under Appendix D, clause 22 was sent", runbook)
+        self.assertIn(
+            "request for special permission under Appendix D, clause 22 was prepared and saved as a Gmail draft",
+            runbook,
+        )
+        self.assertIn("it has not been sent", runbook)
+        self.assertIn("No matching sent message was found in the connected mailbox", runbook)
+        self.assertNotIn("request for special permission under Appendix D, clause 22 was sent", runbook)
         self.assertIn("remains an unsent Gmail draft", runbook)
         self.assertNotIn("HOLD all automated RUTUBE reads", runbook)
         self.assertIn("provider-visible result", runbook)
