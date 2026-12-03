@@ -982,7 +982,9 @@ class YouTubeReleaseProvider(HttpClientOwner):
         if preserve_synthetic is not None and (
             type(preserve_synthetic) is not bool or "containsSyntheticMedia" in status
         ):
-            raise YouTubeReleaseProviderError("Synthetic-media preservation requires omission from the visibility payload.")
+            raise YouTubeReleaseProviderError(
+                "Synthetic-media preservation requires omission from the visibility payload."
+            )
         _validate_status_update(status, allow_synthetic_omission=preserve_synthetic is not None)
         response, failure = self._mutation_request(
             "PUT",
