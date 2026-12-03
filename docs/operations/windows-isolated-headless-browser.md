@@ -4,7 +4,7 @@
 
 Use this runbook with [the canonical nonintrusive desktop contract](nonintrusive-desktop-and-browser-rule.md), not instead of it. API-first remains the default. Do not launch a browser for information available through an authorized API. For genuine browser-only work on Windows, use an independently verified noninteractive desktop and headless browser, never the owner's ordinary browser. Minimized, off-screen or hidden windows on the input desktop are not an equivalent substitute.
 
-**Measured witness, 2 December 2026:** the Remote Desktop Commander process on the authorized Windows workstation returned child exit 0, desktop name VCM_Probe_36adf96fbeb3, input desktop Default, isolated=true, Chromium 151.0.7922.34, headless requested=true, local DOM PASS, completed=true, runtime 5.92 s. A follow-up process/directory check found no remaining temporary probe process or profile. This is a local provider-free smoke test, not proof of authenticated Studio access, persistent browser lifetime, media upload, or an OS security boundary. The Yandex executable failed with Playwright's persistent-context launch, and an earlier Python subprocess STARTUPINFO attempt incorrectly remained on Default. The successful variant used the native CreateProcessW lpDesktop field and Playwright's bundled Chromium channel. Do not silently fall back to either failed mechanism.
+**Latest measured witness, 3 December 2026:** the Remote Desktop Commander process on the authorized Windows workstation returned child exit 0, desktop name `VCM_Probe_23b569a6e601`, input desktop `Default`, `isolated=true`, Chromium `151.0.7922.34`, `headless_requested=true`, local DOM PASS and `completed=true`. Post-run inspection found zero matching probe processes and zero `vcm-isolation-probe-*` temporary directories; the prior 2 December run took 5.92 s. This is a local provider-free smoke test, not proof of authenticated Studio access, persistent browser lifetime, media upload, or an OS security boundary. The Yandex executable failed with Playwright's persistent-context launch, and an earlier Python subprocess STARTUPINFO attempt incorrectly remained on Default. The successful variant used the native CreateProcessW lpDesktop field and Playwright's bundled Chromium channel. Do not silently fall back to either failed mechanism.
 
 ## Operating procedure
 
@@ -178,20 +178,24 @@ try:
             raise c.WinError(c.get_last_error())
         try:
             status = k.WaitForSingleObject(pi.hProcess, 35000)
-            if status == 258:
-                # The handle proves the exact child still exists.
-                # Never kill a process by browser name or an unrelated PID.
-                s.run(
-                    ["taskkill", "/PID", str(pi.dwProcessId), "/T", "/F"],
-                    creationflags=s.CREATE_NO_WINDOW,
-                    capture_output=True,
-                    timeout=5,
-                    check=True,
-                )
-                k.WaitForSingleObject(pi.hProcess, 5000)
-                raise RuntimeError("ISOLATED_PROBE_TIMEOUT")
             if status != 0:
-                raise RuntimeError("WAIT_FAILED")
+                # The PID belongs to this exact CreateProcessW child. Never kill
+                # by browser name or an unrelated process identifier.
+                reason = "ISOLATED_PROBE_TIMEOUT" if status == 258 else "WAIT_FAILED"
+                try:
+                    s.run(
+                        ["taskkill", "/PID", str(pi.dwProcessId), "/T", "/F"],
+                        creationflags=s.CREATE_NO_WINDOW,
+                        capture_output=True,
+                        timeout=5,
+                        check=False,
+                    )
+                except (s.TimeoutExpired, OSError):
+                    pass
+                cleanup_status = k.WaitForSingleObject(pi.hProcess, 5000)
+                if cleanup_status != 0:
+                    raise RuntimeError("ISOLATED_PROBE_CLEANUP_UNCONFIRMED")
+                raise RuntimeError(reason)
             code = w.DWORD()
             if not k.GetExitCodeProcess(pi.hProcess, c.byref(code)):
                 raise c.WinError(c.get_last_error())
@@ -230,7 +234,7 @@ The first-party feature transfers only videos published on the owner's own YouTu
 
 The retained RUTUBE Studio snapshot from 2 December 2026 contains 69 video cards and 53 Shorts cards; the newest visible dates are 22 July 2026 (videos) and 21 July 2026 (Shorts). The snapshot does not establish a complete, exact-owner catalog. Treat those counts as historical evidence only.
 
-The 3 December owner-authorized YouTube AuditPackage is complete: two pagination validation passes reconciled the uploads playlist ID set, 200 playlist entries collapse to 199 unique video IDs because `M5hNecL_MsQ` appears twice (positions 98 and 100), and all 199 unique IDs have metadata. The YouTube channel statistics counter says 198; the uploads-playlist audit is the complete source inventory and records 197 public plus 2 unlisted videos. Do not silently equate the statistics counter with the playlist count.
+The 3 December owner-authorized YouTube AuditPackage is complete: two pagination validation passes reconciled the uploads playlist ID set, 200 playlist entries collapse to 199 unique video IDs because `M5hNecL_MsQ` appears twice (zero-based playlist indexes 98 and 100; the tracker CSV records the corresponding one-based source positions as 99 and 101), and all 199 unique IDs have metadata. The YouTube channel statistics counter says 198; the uploads-playlist audit is the complete source inventory and records 197 public plus 2 unlisted videos. Do not silently equate the statistics counter with the playlist count.
 
 The older 195-record local filename reconciliation was incomplete: it omitted five current owner-upload IDs (`5wzMidunrGA`, `LwJSzH9CBBE`, `Zaa4v9uCFZo`, `bgfJ6eChwac`, `foWkABg0Suc`) and included one local-only ID (`V_64WsowBZc`) not present in the current owner uploads playlist. Use the complete AuditPackage and local file `operator-output/legendary-poet-rutube-199-source-audit-tracker-20261203.csv` as the source-ID baseline; the 195-row file is historical only.
 

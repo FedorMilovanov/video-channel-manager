@@ -54,6 +54,12 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
             "DESKTOP_MISMATCH",
             'headless=True, channel="chromium"',
             "ISOLATED_PROBE_TIMEOUT",
+            "ISOLATED_PROBE_CLEANUP_UNCONFIRMED",
+            "cleanup_status = k.WaitForSingleObject(pi.hProcess, 5000)",
+            "if cleanup_status != 0:",
+            "check=False",
+            "zero-based playlist indexes 98 and 100",
+            "one-based source positions as 99 and 101",
             "never copy cookies",
             "no provider-write authority",
         ):
