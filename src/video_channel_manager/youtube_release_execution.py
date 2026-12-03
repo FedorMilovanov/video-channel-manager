@@ -207,9 +207,6 @@ def status_for_update(
 def status_fields_verdict(
     expected_status: dict[str, Any],
     actual_status: dict[str, Any],
-    *,
-    allow_missing_creator_fields: bool = False,
-    write_response_evidence: dict[str, Any] | None = None,
 ) -> tuple[bool, dict[str, bool]]:
     matches: dict[str, bool] = {}
     for field in ("privacyStatus", "license", "embeddable", "publicStatsViewable"):
@@ -222,34 +219,13 @@ def status_fields_verdict(
         else:
             matches[field] = actual == expected
     for field in ("containsSyntheticMedia", "selfDeclaredMadeForKids"):
-        if field not in expected_status:
-            continue
-        if field not in actual_status:
-            matches[field] = allow_missing_creator_fields
-        else:
-            actual = actual_status[field]
+        if field in expected_status:
+            actual = actual_status.get(field)
             matches[field] = type(actual) is bool and actual is expected_status[field]
     if "publishAt" in expected_status:
         matches["publishAt"] = actual_status.get("publishAt") == expected_status["publishAt"]
     else:
         matches["publishAt_absent"] = "publishAt" not in actual_status
-    if write_response_evidence is not None:
-        for field, prefix in (
-            ("containsSyntheticMedia", "contains_synthetic_media"),
-            ("selfDeclaredMadeForKids", "self_declared_made_for_kids"),
-            ("publicStatsViewable", "public_stats_viewable"),
-            ("embeddable", "embeddable"),
-        ):
-            if field not in expected_status:
-                continue
-            actual = write_response_evidence.get(f"{prefix}_write_response_actual")
-            verdict = write_response_evidence.get(f"{prefix}_write_response_verdict")
-            if actual is None:
-                matches[f"{field}_write_response"] = verdict in {None, "unobserved"}
-            else:
-                matches[f"{field}_write_response"] = (
-                    type(actual) is bool and actual is expected_status[field] and verdict == "verified"
-                )
     return all(matches.values()), matches
 
 
@@ -572,7 +548,6 @@ def _run_readback_child(
         before_matches, before_field_matches = status_fields_verdict(
             status,
             _dict_field(before, "status"),
-            allow_missing_creator_fields=True,
         )
         if before_matches:
             release = transition_child(
@@ -603,8 +578,6 @@ def _run_readback_child(
             status_matches, status_field_matches = status_fields_verdict(
                 status,
                 _dict_field(after, "status"),
-                allow_missing_creator_fields=True,
-                write_response_evidence=result.evidence,
             )
             release = transition_child(
                 release,
@@ -928,8 +901,6 @@ def reconcile(
                         verified, status_field_matches = status_fields_verdict(
                             expected_status,
                             _dict_field(raw, "status"),
-                            allow_missing_creator_fields=True,
-                            write_response_evidence=_dict_field(child, "evidence"),
                         )
                         effect = "verified" if verified else "may_exist"
                         evidence = {"status_field_matches": status_field_matches}

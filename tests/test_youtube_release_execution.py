@@ -48,7 +48,12 @@ SHA_X = "sha256:" + "f" * 64
 SESSION = "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=fixture"
 
 
-def _fixture(tmp_path: Path, *, playlists: list[str] | None = None) -> tuple[dict, Path, Path, str]:
+def _fixture(
+    tmp_path: Path,
+    *,
+    playlists: list[str] | None = None,
+    final_privacy_status: str = "public",
+) -> tuple[dict, Path, Path, str]:
     media = tmp_path / "release.mp4"
     media.write_bytes(b"guarded-release-fixture")
     media_sha = "sha256:" + hashlib.sha256(media.read_bytes()).hexdigest()
@@ -67,7 +72,11 @@ def _fixture(tmp_path: Path, *, playlists: list[str] | None = None) -> tuple[dic
         "self_declared_made_for_kids": False,
     }
     intent = build_intent(spec, media, created_at="2026-08-10T12:00:00+00:00")
-    plan = build_release_plan(intent, playlist_ids=playlists or [], final_privacy_status="public")
+    plan = build_release_plan(
+        intent,
+        playlist_ids=playlists or [],
+        final_privacy_status=final_privacy_status,
+    )
     plan_path = tmp_path / "plan.json"
     plan_path.write_text(json.dumps(plan), encoding="utf-8")
     data_dir = tmp_path / "state"
@@ -689,7 +698,7 @@ def test_status_update_requires_exact_video_and_channel_readback_before_dispatch
     assert stable.read_bytes() == before
 
 
-def test_status_fields_verdict_checks_creator_fields_and_allows_only_inherited_omission() -> None:
+def test_status_fields_verdict_requires_exact_creator_field_readback() -> None:
     expected = {
         "privacyStatus": "public",
         "license": "youtube",
@@ -709,59 +718,21 @@ def test_status_fields_verdict_checks_creator_fields_and_allows_only_inherited_o
     assert strict_matches["containsSyntheticMedia"] is False
     assert strict_matches["selfDeclaredMadeForKids"] is False
 
-    inherited, inherited_matches = status_fields_verdict(
-        expected,
-        omitted,
-        allow_missing_creator_fields=True,
-    )
-    assert inherited is True
-    assert inherited_matches["containsSyntheticMedia"] is True
-    assert inherited_matches["selfDeclaredMadeForKids"] is True
-
-    contradictory = {**omitted, "containsSyntheticMedia": False, "selfDeclaredMadeForKids": True}
-    accepted, contradictory_matches = status_fields_verdict(
-        expected,
-        contradictory,
-        allow_missing_creator_fields=True,
-    )
-    assert accepted is False
-    assert contradictory_matches["containsSyntheticMedia"] is False
-    assert contradictory_matches["selfDeclaredMadeForKids"] is False
-
-
-def test_status_fields_verdict_rejects_contradictory_write_response_even_when_readback_omits_creator_fields() -> None:
-    expected = {
-        "privacyStatus": "public",
-        "license": "youtube",
-        "embeddable": True,
-        "publicStatsViewable": False,
+    exact = {
+        **omitted,
         "containsSyntheticMedia": True,
         "selfDeclaredMadeForKids": False,
     }
-    actual = {
-        "privacyStatus": "public",
-        "license": "youtube",
-        "embeddable": True,
-        "publicStatsViewable": False,
-    }
-    write_response = {
-        "contains_synthetic_media_write_response_actual": False,
-        "contains_synthetic_media_write_response_verdict": "mismatch",
-        "self_declared_made_for_kids_write_response_actual": False,
-        "self_declared_made_for_kids_write_response_verdict": "verified",
-        "public_stats_viewable_write_response_actual": False,
-        "public_stats_viewable_write_response_verdict": "verified",
-        "embeddable_write_response_actual": True,
-        "embeddable_write_response_verdict": "verified",
-    }
-    accepted, matches = status_fields_verdict(
-        expected,
-        actual,
-        allow_missing_creator_fields=True,
-        write_response_evidence=write_response,
-    )
+    accepted, exact_matches = status_fields_verdict(expected, exact)
+    assert accepted is True
+    assert exact_matches["containsSyntheticMedia"] is True
+    assert exact_matches["selfDeclaredMadeForKids"] is True
+
+    contradictory = {**exact, "containsSyntheticMedia": False, "selfDeclaredMadeForKids": True}
+    accepted, contradictory_matches = status_fields_verdict(expected, contradictory)
     assert accepted is False
-    assert matches["containsSyntheticMedia_write_response"] is False
+    assert contradictory_matches["containsSyntheticMedia"] is False
+    assert contradictory_matches["selfDeclaredMadeForKids"] is False
 
 
 def test_status_fields_verdict_rejects_unexpected_publish_at_on_public_video() -> None:
@@ -903,6 +874,52 @@ def test_status_update_postwrite_readback_requires_exact_video_and_channel(
     ]
     assert child_by_id(_release(stable), child_id)["provider_effect"] == "may_exist"
     assert stable.read_bytes() != before_bytes
+
+
+@pytest.mark.parametrize("missing_field", ["containsSyntheticMedia", "selfDeclaredMadeForKids"])
+@pytest.mark.parametrize("missing_stage", ["prewrite", "postwrite"])
+def test_visibility_update_stays_ambiguous_when_creator_field_is_unobserved(
+    tmp_path: Path,
+    missing_field: str,
+    missing_stage: str,
+) -> None:
+    plan, _, stable, _ = _fixture(tmp_path)
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    release = _advance(release, "upload", remote_id="video123")
+    release = _advance(release, "processing-private", remote_id="video123")
+    release = _advance(release, "metadata-status", remote_id="video123")
+    release = _advance(release, "thumbnail", remote_id="video123")
+    journal["release"] = release
+    before_status = {**plan["initial_status"], "publicStatsViewable": False}
+    after_status = {
+        **before_status,
+        "privacyStatus": "public",
+    }
+    after_status.pop(missing_field)
+    before_status_for_read = dict(before_status)
+    if missing_stage == "prewrite":
+        before_status_for_read.pop(missing_field)
+    fake = FakeProvider()
+    fake.readbacks = [
+        {"status": before_status_for_read},
+        {"status": after_status},
+    ]
+
+    release = execute_child(
+        child_id="visibility-publication",
+        plan=plan,
+        journal=journal,
+        release=release,
+        stable_journal=stable,
+        provider=fake,
+    )
+    assert child_by_id(release, "visibility-publication")["provider_effect"] == "may_exist"
+    assert fake.calls == ["read_video", "update_visibility", "read_video"]
 
 
 def test_visibility_publication_requires_verified_metadata_child_before_provider_read(tmp_path: Path) -> None:
@@ -1200,6 +1217,123 @@ def test_reconcile_verifies_status_mutation_against_exact_persisted_intent(
     assert reconciled["runtime"]["status_update_video_id"] == "video123"
     assert reconciled["runtime"]["status_update_target_channel_id"] == CHANNEL_ID
     assert reconciled["evidence_sha256"] is not None
+    assert fake.calls == ["read_video"]
+
+
+@pytest.mark.parametrize("child_id", ["metadata-status", "visibility-publication"])
+def test_reconcile_keeps_existing_publish_at_mismatch_ambiguous(
+    tmp_path: Path,
+    child_id: str,
+) -> None:
+    plan, plan_path, stable, _ = _fixture(tmp_path, final_privacy_status="private")
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    release = _advance(release, "upload", remote_id="video123")
+    release = _advance(release, "processing-private", remote_id="video123")
+    if child_id == "visibility-publication":
+        release = _advance(release, "metadata-status", remote_id="video123")
+        release = _advance(release, "thumbnail", remote_id="video123")
+    expected_status = {
+        **plan["initial_status"],
+        "publicStatsViewable": False,
+        "publishAt": "2099-12-10T12:00:00Z",
+    }
+    child_payload = {
+        "video_id": "video123",
+        "target_channel_id": CHANNEL_ID,
+        "status": expected_status,
+    }
+    if child_id == "metadata-status":
+        child_payload["snippet"] = plan["snippet"]
+    release = prepare_child(
+        release,
+        child_id=child_id,
+        payload=child_payload,
+        runtime_updates=_status_intent_runtime(child_payload),
+    )
+    release = transition_child(
+        release,
+        child_id=child_id,
+        provider_effect="may_exist",
+        remote_id="video123",
+    )
+    journal["release"] = release
+    write_json_atomic(stable, journal)
+    actual_status = {**expected_status, "publishAt": "2099-12-11T12:00:00Z"}
+    readback = {"status": actual_status}
+    if child_id == "metadata-status":
+        readback["snippet"] = dict(plan["snippet"])
+    fake = FakeProvider()
+    fake.readbacks = [readback]
+
+    assert (
+        reconcile(
+            argparse.Namespace(plan=plan_path, data_dir=tmp_path / "state"),
+            provider_builder=lambda _alias: fake,
+        )
+        == 0
+    )
+    assert child_by_id(_release(stable), child_id)["provider_effect"] == "may_exist"
+    assert fake.calls == ["read_video"]
+
+
+@pytest.mark.parametrize("missing_field", ["containsSyntheticMedia", "selfDeclaredMadeForKids"])
+def test_visibility_reconcile_does_not_inherit_missing_creator_fields_from_metadata_child(
+    tmp_path: Path,
+    missing_field: str,
+) -> None:
+    plan, plan_path, stable, _ = _fixture(tmp_path)
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    release = _advance(release, "upload", remote_id="video123")
+    release = _advance(release, "processing-private", remote_id="video123")
+    release = _advance(release, "metadata-status", remote_id="video123")
+    release = _advance(release, "thumbnail", remote_id="video123")
+    expected_status = {
+        **plan["initial_status"],
+        "privacyStatus": "public",
+        "publicStatsViewable": False,
+    }
+    child_payload = {
+        "video_id": "video123",
+        "target_channel_id": CHANNEL_ID,
+        "status": expected_status,
+    }
+    release = prepare_child(
+        release,
+        child_id="visibility-publication",
+        payload=child_payload,
+        runtime_updates=_status_intent_runtime(child_payload),
+    )
+    release = transition_child(
+        release,
+        child_id="visibility-publication",
+        provider_effect="may_exist",
+        remote_id="video123",
+    )
+    journal["release"] = release
+    write_json_atomic(stable, journal)
+    actual_status = dict(expected_status)
+    actual_status.pop(missing_field)
+    fake = FakeProvider()
+    fake.readbacks = [{"status": actual_status}]
+
+    assert (
+        reconcile(
+            argparse.Namespace(plan=plan_path, data_dir=tmp_path / "state"),
+            provider_builder=lambda _alias: fake,
+        )
+        == 0
+    )
+    assert child_by_id(_release(stable), "visibility-publication")["provider_effect"] == "may_exist"
     assert fake.calls == ["read_video"]
 
 
