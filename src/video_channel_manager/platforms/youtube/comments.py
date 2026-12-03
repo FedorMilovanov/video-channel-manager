@@ -839,6 +839,10 @@ class YouTubeCommentWriter(HttpClientOwner):
             )
         ) or parent_id == reply_id:
             raise ValueError("Exact reviewed parent and reply identity required.")
+        if expected_parent_author == expected_channel_id:
+            raise YouTubeCommentConflictError(
+                "Reply update requires a viewer-authored parent, not the owner channel; no PUT sent."
+            )
         if not callable(before_dispatch) or type(max_pages) is not int or max_pages <= 0:
             raise ValueError("Durable reply-update intent and positive inventory bound required.")
         if not isinstance(expected_owned_replies, dict) or any(
