@@ -887,6 +887,7 @@ def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Pat
     with pytest.raises(YouTubeWriteScopeError, match="read-only"):
         writer._token(require_write=True)
 
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -1044,4 +1045,3 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         assert len(posts) == len(intents) == (1 if case == "unknown" else 0)
         if case in {"owner-parent", "related-owner-parent"}:
             assert requests_seen == []
-
