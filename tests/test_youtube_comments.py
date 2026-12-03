@@ -745,7 +745,7 @@ def test_guarded_reply_writes_exact_parent_and_verifies_complete_inventory(tmp_p
         video_id="video-1",
         expected_channel_id="channel-1",
         expected_video_title="Title",
-        expected_parent_author="viewer",
+        expected_parent_author="channel-1" if case == "owner-parent" else "viewer",
         expected_parent_text="Viewer text",
         expected_owned_replies=expected,
         text="Спасибо! ❤️",
@@ -765,6 +765,8 @@ def test_guarded_reply_writes_exact_parent_and_verifies_complete_inventory(tmp_p
         with pytest.raises(YouTubeCommentError):
             writer.create_reply(**args)
         assert len(posts) == len(intents) == (1 if case == "unknown" else 0)
+        if case == "owner-parent":
+            assert requests_seen == []
 
 
 @pytest.mark.parametrize("case", ["complete", "cap", "repeated-token", "wrong-parent", "duplicate-id", "malformed"])
@@ -902,6 +904,7 @@ def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Pat
         "wrong-author",
         "changed-before",
         "parent-changed",
+        "owner-parent",
         "count",
         "unknown",
         "cannot-reply",
@@ -928,10 +931,12 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
     initial = [json.loads(json.dumps(item)) for item in original]
     posts: list[dict[str, Any]] = []
     intents: list[str] = []
+    requests_seen: list[tuple[str, str]] = []
     listing_calls = 0
 
     def handle(request: httpx.Request) -> httpx.Response:
         nonlocal listing_calls
+        requests_seen.append((request.method, request.url.path))
         params = request.url.params
         path = request.url.path
         if request.method == "PUT":
@@ -958,7 +963,9 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
             parent = _thread(
                 "parent-1",
                 "Changed parent" if case == "parent-changed" else "Viewer text",
-                author_channel_id="other-viewer" if case == "wrong-parent-author" else "viewer",
+                author_channel_id=(
+                    "channel-1" if case == "owner-parent" else "other-viewer" if case == "wrong-parent-author" else "viewer"
+                ),
             )
             parent["snippet"].update(
                 {
