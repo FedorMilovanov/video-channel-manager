@@ -281,7 +281,11 @@ def test_reply_update_plan_binds_exact_parent_reply_before_digest_and_complete_o
     )
     assert validate_comment_plan(plan) == []
 
-    for owner_parent_id in ("channel-1", "UCMDnxfGZiBqcDzgUV1zjFpw"):
+    for owner_parent_id in (
+        "channel-1",
+        "UCeSJsC6go2c9pdJCuUI1BYA",
+        "UCMDnxfGZiBqcDzgUV1zjFpw",
+    ):
         owner_parent = deepcopy(plan)
         owner_parent["operations"][0]["expected_parent_author_channel_id"] = owner_parent_id
         assert any(
