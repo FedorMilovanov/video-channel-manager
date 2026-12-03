@@ -335,7 +335,10 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
         if raw.get("expected_reply_sha256") != expected_reply_sha:
             errors.append(f"{prefix}.expected_reply_sha256 mismatch")
         if action == "create" and (
-            expected_id is not None or expected_text is not None or expected_reply_id is not None or expected_reply_text is not None
+            expected_id is not None
+            or expected_text is not None
+            or expected_reply_id is not None
+            or expected_reply_text is not None
         ):
             errors.append(f"{prefix}: create cannot include expected existing comment or reply data")
         if action in {"update", "reply", "reply_update"} and (expected_id is None or expected_text is None):
