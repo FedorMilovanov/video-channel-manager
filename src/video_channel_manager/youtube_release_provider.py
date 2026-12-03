@@ -72,7 +72,7 @@ def _json_digest(payload: object) -> str:
 def _validate_status_update(status: dict[str, Any], *, allow_synthetic_omission: bool = False) -> None:
     if not isinstance(status, dict):
         raise YouTubeReleaseProviderError("YouTube status update must be an object.")
-    required = (
+    required: tuple[str, ...] = (
         "privacyStatus",
         "license",
         "embeddable",
