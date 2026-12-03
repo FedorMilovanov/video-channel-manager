@@ -913,6 +913,8 @@ def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Pat
         "bad-readback",
         "extra-after",
         "never-visible",
+        "readback-missing",
+        "readback-quota",
     ],
 )
 def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: Path, case: str) -> None:
@@ -1007,6 +1009,10 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
                 },
             )
         if params.get("id") == "reply-1":
+            if case == "readback-missing":
+                return httpx.Response(200, json={"items": []})
+            if case == "readback-quota":
+                return httpx.Response(403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}})
             direct = json.loads(json.dumps(replies[0]))
             if case == "bad-readback":
                 direct["snippet"]["textOriginal"] = "Readback has not converged"
@@ -1063,7 +1069,16 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
     else:
         with pytest.raises(YouTubeCommentError):
             writer.update_reply(**args)
-        assert len(posts) == len(intents) == (1 if case == "unknown" else 0)
+        after_dispatch = {
+            "unknown",
+            "bad-response",
+            "bad-readback",
+            "extra-after",
+            "never-visible",
+            "readback-missing",
+            "readback-quota",
+        }
+        assert len(posts) == len(intents) == (1 if case in after_dispatch else 0)
         if case in {"owner-parent", "related-owner-parent"}:
             assert requests_seen == []
 
@@ -1124,7 +1139,9 @@ def test_guarded_reply_update_rejects_invalid_reviewed_inputs_before_http(tmp_pa
     assert requests_seen == []
 
 
-def test_guarded_reply_quota_reservations_cover_reply_post_and_update_put(tmp_path: Path) -> None:
+def test_guarded_reply_quota_reservations_cover_reply_post_and_update_put(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from contextlib import contextmanager
 
     writer = _writer(
@@ -1140,7 +1157,7 @@ def test_guarded_reply_quota_reservations_cover_reply_post_and_update_put(tmp_pa
             reservations.append((units, require_reviewed))
             yield
 
-    writer._quota_guard = Guard()
+    monkeypatch.setattr(writer, "_quota_guard", Guard())
     with writer.reserve_guarded_reply_wave(max_pages=2):
         pass
     with writer.reserve_guarded_reply_update_wave(max_pages=2):
@@ -1148,17 +1165,17 @@ def test_guarded_reply_quota_reservations_cover_reply_post_and_update_put(tmp_pa
 
     attempts = writer.retry_policy.max_attempts
     delays = len(writer.verify_delays_seconds)
-    assert reservations == [
-        (50 + delays * (4 * 2 + 2) * attempts, True),
-        (50 + (3 + (3 + delays) * (4 * 2 + 2)) * attempts, True),
-    ]
+    expected_units = 50 + (3 + (3 + delays) * (4 * 2 + 2)) * attempts
+    assert reservations == [(expected_units, True), (expected_units, True)]
 
 
 @pytest.mark.parametrize(
     "method_name",
     ["reserve_guarded_reply_wave", "reserve_guarded_reply_update_wave"],
 )
-def test_guarded_reply_quota_reservations_translate_shared_quota_refusal(tmp_path: Path, method_name: str) -> None:
+def test_guarded_reply_quota_reservations_translate_shared_quota_refusal(
+    tmp_path: Path, method_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from contextlib import contextmanager
 
     from video_channel_manager.platforms.youtube.store import YouTubeQuotaBlocked
@@ -1171,12 +1188,14 @@ def test_guarded_reply_quota_reservations_translate_shared_quota_refusal(tmp_pat
     class Guard:
         @contextmanager
         def reserve(self, units: int, *, require_reviewed: bool) -> Any:
-            raise YouTubeQuotaBlocked("shared quota unavailable")
+            if require_reviewed:
+                raise YouTubeQuotaBlocked("shared quota unavailable")
             yield
 
-    writer._quota_guard = Guard()
+    monkeypatch.setattr(writer, "_quota_guard", Guard())
     with pytest.raises(YouTubeCommentError, match="shared quota unavailable"):
-        getattr(writer, method_name)(max_pages=2)
+        with getattr(writer, method_name)(max_pages=2):
+            pytest.fail("Quota refusal must prevent entry.")
 
 
 def test_guarded_reply_update_quota_requires_positive_page_bound_and_guard(tmp_path: Path) -> None:
@@ -1185,7 +1204,9 @@ def test_guarded_reply_update_quota_requires_positive_page_bound_and_guard(tmp_p
         httpx.MockTransport(lambda request: pytest.fail("Invalid quota admission must not call the provider.")),
     )
     with pytest.raises(YouTubeCommentError, match="positive reply page bound"):
-        writer.reserve_guarded_reply_update_wave(max_pages=0)
+        with writer.reserve_guarded_reply_update_wave(max_pages=0):
+            pytest.fail("Invalid page bound must prevent entry.")
     writer._quota_guard = None
     with pytest.raises(YouTubeCommentError, match="positive reply page bound"):
-        writer.reserve_guarded_reply_update_wave(max_pages=2)
+        with writer.reserve_guarded_reply_update_wave(max_pages=2):
+            pytest.fail("Missing quota guard must prevent entry.")
