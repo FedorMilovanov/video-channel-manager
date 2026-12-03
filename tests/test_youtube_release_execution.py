@@ -150,6 +150,17 @@ def _release(stable: Path) -> dict:
     return read_json(stable)["release"]
 
 
+def _status_intent_runtime(payload: dict[str, Any]) -> dict[str, Any]:
+    status = payload["status"]
+    return {
+        "status_update_payload": status,
+        "status_update_payload_sha256": canonical_sha256(status),
+        "status_update_video_id": payload["video_id"],
+        "status_update_target_channel_id": payload["target_channel_id"],
+        "status_update_intent_sha256": canonical_sha256(payload),
+    }
+
+
 class FakeProvider:
     def __init__(self) -> None:
         self.closed = False
@@ -769,6 +780,49 @@ def test_status_fields_verdict_rejects_unexpected_publish_at_on_public_video() -
     assert matches["publishAt_absent"] is False
 
 
+def test_status_fields_verdict_requires_exact_preserved_publish_at() -> None:
+    expected = {
+        "privacyStatus": "private",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": False,
+        "containsSyntheticMedia": True,
+        "selfDeclaredMadeForKids": False,
+        "publishAt": "2099-12-10T12:00:00Z",
+    }
+    exact, exact_fields = status_fields_verdict(expected, dict(expected))
+    assert exact is True
+    assert exact_fields["publishAt"] is True
+
+    different = {**expected, "publishAt": "2099-12-11T12:00:00Z"}
+    accepted, fields = status_fields_verdict(expected, different)
+    assert accepted is False
+    assert fields["publishAt"] is False
+
+
+def test_status_for_update_clears_existing_publish_at_for_public_and_unlisted() -> None:
+    plan_status = {
+        "privacyStatus": "private",
+        "license": "youtube",
+        "embeddable": True,
+        "selfDeclaredMadeForKids": False,
+        "containsSyntheticMedia": True,
+    }
+    current_status = {
+        **plan_status,
+        "publicStatsViewable": False,
+        "publishAt": "2099-12-10T12:00:00Z",
+    }
+    for final_privacy in ("public", "unlisted"):
+        updated = status_for_update(
+            plan_status,
+            current_status,
+            final_privacy_status=final_privacy,
+        )
+        assert updated["privacyStatus"] == final_privacy
+        assert "publishAt" not in updated
+
+
 def test_status_for_update_refuses_to_create_unproven_publish_at() -> None:
     plan_status = {
         "privacyStatus": "private",
@@ -786,6 +840,69 @@ def test_status_for_update_refuses_to_create_unproven_publish_at() -> None:
     }
     with pytest.raises(UploadPlanError, match="cannot prove the video has never been published"):
         status_for_update(plan_status, current_status)
+
+
+@pytest.mark.parametrize(
+    ("child_id", "wrong_field"),
+    [
+        ("metadata-status", "video_id"),
+        ("metadata-status", "channel_id"),
+        ("visibility-publication", "video_id"),
+        ("visibility-publication", "channel_id"),
+    ],
+)
+def test_status_update_postwrite_readback_requires_exact_video_and_channel(
+    tmp_path: Path,
+    child_id: str,
+    wrong_field: str,
+) -> None:
+    plan, _, stable, _ = _fixture(tmp_path)
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    release = _advance(release, "upload", remote_id="video123")
+    release = _advance(release, "processing-private", remote_id="video123")
+    if child_id == "visibility-publication":
+        release = _advance(release, "metadata-status", remote_id="video123")
+        release = _advance(release, "thumbnail", remote_id="video123")
+        before = {
+            "snippet": dict(plan["snippet"]),
+            "status": {**plan["initial_status"], "publicStatsViewable": False},
+        }
+    else:
+        before = {
+            "snippet": {**plan["snippet"], "title": "stale title"},
+            "status": {**plan["initial_status"], "publicStatsViewable": False},
+        }
+    journal["release"] = release
+    wrong = {"status": {**plan["initial_status"], "publicStatsViewable": False}}
+    if wrong_field == "video_id":
+        wrong["id"] = "different-video"
+    else:
+        wrong["snippet"] = {"channelId": "different-channel"}
+    fake = FakeProvider()
+    fake.readbacks = [before, wrong]
+    before_bytes = stable.read_bytes()
+
+    with pytest.raises(UploadPlanError, match="exact video ID and target channel"):
+        execute_child(
+            child_id=child_id,
+            plan=plan,
+            journal=journal,
+            release=release,
+            stable_journal=stable,
+            provider=fake,
+        )
+    assert fake.calls == [
+        "read_video",
+        "update_metadata_status" if child_id == "metadata-status" else "update_visibility",
+        "read_video",
+    ]
+    assert child_by_id(_release(stable), child_id)["provider_effect"] == "may_exist"
+    assert stable.read_bytes() != before_bytes
 
 
 def test_visibility_publication_requires_verified_metadata_child_before_provider_read(tmp_path: Path) -> None:
@@ -952,7 +1069,75 @@ def test_manual_pin_required_never_calls_provider(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("child_id", ["metadata-status", "visibility-publication"])
+@pytest.mark.parametrize("mismatch_field", ["publicStatsViewable", "publishAt"])
 def test_reconcile_keeps_status_mutation_ambiguous_when_any_persisted_status_field_mismatches(
+    tmp_path: Path,
+    child_id: str,
+    mismatch_field: str,
+) -> None:
+    plan, plan_path, stable, _ = _fixture(tmp_path)
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    release = _advance(release, "upload", remote_id="video123")
+    release = _advance(release, "processing-private", remote_id="video123")
+    if child_id == "visibility-publication":
+        release = _advance(release, "metadata-status", remote_id="video123")
+        release = _advance(release, "thumbnail", remote_id="video123")
+    expected_status = {
+        **plan["initial_status"],
+        "publicStatsViewable": False,
+    }
+    if child_id == "visibility-publication":
+        expected_status["privacyStatus"] = "public"
+    child_payload = {
+        "video_id": "video123",
+        "target_channel_id": CHANNEL_ID,
+        "status": expected_status,
+    }
+    if child_id == "metadata-status":
+        child_payload["snippet"] = plan["snippet"]
+    release = prepare_child(
+        release,
+        child_id=child_id,
+        payload=child_payload,
+        runtime_updates=_status_intent_runtime(child_payload),
+    )
+    release = transition_child(
+        release,
+        child_id=child_id,
+        provider_effect="may_exist",
+        remote_id="video123",
+    )
+    journal["release"] = release
+    write_json_atomic(stable, journal)
+    actual_status = {**expected_status}
+    if mismatch_field == "publicStatsViewable":
+        actual_status["publicStatsViewable"] = True
+    else:
+        actual_status["publishAt"] = "2099-12-10T12:00:00Z"
+    readback = {"status": actual_status}
+    if child_id == "metadata-status":
+        readback["snippet"] = dict(plan["snippet"])
+    fake = FakeProvider()
+    fake.readbacks = [readback]
+
+    assert (
+        reconcile(
+            argparse.Namespace(plan=plan_path, data_dir=tmp_path / "state"),
+            provider_builder=lambda _alias: fake,
+        )
+        == 0
+    )
+    assert child_by_id(_release(stable), child_id)["provider_effect"] == "may_exist"
+    assert fake.calls == ["read_video"]
+
+
+@pytest.mark.parametrize("child_id", ["metadata-status", "visibility-publication"])
+def test_reconcile_verifies_status_mutation_against_exact_persisted_intent(
     tmp_path: Path,
     child_id: str,
 ) -> None:
@@ -974,26 +1159,32 @@ def test_reconcile_keeps_status_mutation_ambiguous_when_any_persisted_status_fie
     }
     if child_id == "visibility-publication":
         expected_status["privacyStatus"] = "public"
+    child_payload = {
+        "video_id": "video123",
+        "target_channel_id": CHANNEL_ID,
+        "status": expected_status,
+    }
+    if child_id == "metadata-status":
+        child_payload["snippet"] = plan["snippet"]
     release = prepare_child(
         release,
         child_id=child_id,
-        payload={"video_id": "video123", "status": expected_status},
+        payload=child_payload,
+        runtime_updates=_status_intent_runtime(child_payload),
     )
     release = transition_child(
         release,
         child_id=child_id,
         provider_effect="may_exist",
         remote_id="video123",
-        runtime_updates={
-            "status_update_payload": expected_status,
-            "status_update_payload_sha256": canonical_sha256(expected_status),
-        },
     )
     journal["release"] = release
     write_json_atomic(stable, journal)
-    actual_status = {**expected_status, "publicStatsViewable": True}
+    readback = {"status": dict(expected_status)}
+    if child_id == "metadata-status":
+        readback["snippet"] = dict(plan["snippet"])
     fake = FakeProvider()
-    fake.readbacks = [{"status": actual_status}]
+    fake.readbacks = [readback]
 
     assert (
         reconcile(
@@ -1002,7 +1193,13 @@ def test_reconcile_keeps_status_mutation_ambiguous_when_any_persisted_status_fie
         )
         == 0
     )
-    assert child_by_id(_release(stable), child_id)["provider_effect"] == "may_exist"
+    reconciled = child_by_id(_release(stable), child_id)
+    assert reconciled["provider_effect"] == "verified"
+    assert reconciled["remote_id"] == "video123"
+    assert reconciled["runtime"]["status_update_intent_sha256"] == reconciled["payload_sha256"]
+    assert reconciled["runtime"]["status_update_video_id"] == "video123"
+    assert reconciled["runtime"]["status_update_target_channel_id"] == CHANNEL_ID
+    assert reconciled["evidence_sha256"] is not None
     assert fake.calls == ["read_video"]
 
 

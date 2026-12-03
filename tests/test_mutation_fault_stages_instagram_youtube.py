@@ -526,6 +526,27 @@ def test_youtube_metadata_status_update_does_not_bind_unexpected_response_video_
         provider.close()
 
 
+def test_youtube_status_update_rejects_timezone_less_publish_at_before_dispatch(tmp_path: Path) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(200, json={"id": "video-1"}, request=request),
+    )
+    status = {
+        "privacyStatus": "private",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "containsSyntheticMedia": True,
+        "publishAt": "2099-12-10T12:00:00",
+    }
+    try:
+        with pytest.raises(YouTubeReleaseProviderError, match="future timestamp"):
+            provider.update_visibility(video_id="video-1", status=status)
+        assert requests == [], "timezone-less scheduled publication must be rejected before HTTP dispatch"
+    finally:
+        provider.close()
+
+
 def test_youtube_status_update_rejects_past_publish_at_before_dispatch(tmp_path: Path) -> None:
     provider, requests = _youtube_provider(
         tmp_path,

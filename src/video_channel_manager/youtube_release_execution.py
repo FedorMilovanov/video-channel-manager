@@ -482,10 +482,22 @@ def _run_readback_child(
         status = status_for_update(plan["initial_status"], _dict_field(before, "status"))
         payload = {
             "video_id": video_id,
+            "target_channel_id": plan["target_channel_id"],
             "snippet": plan["snippet"],
             "status": status,
         }
-        release = prepare_child(release, child_id=child_id, payload=payload)
+        release = prepare_child(
+            release,
+            child_id=child_id,
+            payload=payload,
+            runtime_updates={
+                "status_update_payload": status,
+                "status_update_payload_sha256": canonical_sha256(status),
+                "status_update_video_id": video_id,
+                "status_update_target_channel_id": plan["target_channel_id"],
+                "status_update_intent_sha256": canonical_sha256(payload),
+            },
+        )
         already, evidence = metadata_verdict(plan, before, expected_status=status)
         if already:
             release = transition_child(
@@ -501,11 +513,7 @@ def _run_readback_child(
             release,
             child_id=child_id,
             provider_effect="may_exist",
-            runtime_updates={
-                "status_update_payload": status,
-                "status_update_payload_sha256": canonical_sha256(status),
-                "prewrite_readback_sha256": canonical_sha256(before),
-            },
+            runtime_updates={"prewrite_readback_sha256": canonical_sha256(before)},
         )
         persist_release(stable_journal, journal, release)
         result = provider.update_metadata_status(
@@ -536,11 +544,6 @@ def _run_readback_child(
 
     if child_id == "visibility-publication":
         final_privacy = str(plan["final_privacy_status"])
-        release = prepare_child(
-            release,
-            child_id=child_id,
-            payload={"video_id": video_id, "privacyStatus": final_privacy},
-        )
         _require_verified_metadata_child(release, video_id)
         before = provider.read_video(video_id)
         _require_exact_video_owner_readback(plan, video_id, before)
@@ -548,6 +551,23 @@ def _run_readback_child(
             plan["initial_status"],
             _dict_field(before, "status"),
             final_privacy_status=final_privacy,
+        )
+        payload = {
+            "video_id": video_id,
+            "target_channel_id": plan["target_channel_id"],
+            "status": status,
+        }
+        release = prepare_child(
+            release,
+            child_id=child_id,
+            payload=payload,
+            runtime_updates={
+                "status_update_payload": status,
+                "status_update_payload_sha256": canonical_sha256(status),
+                "status_update_video_id": video_id,
+                "status_update_target_channel_id": plan["target_channel_id"],
+                "status_update_intent_sha256": canonical_sha256(payload),
+            },
         )
         before_matches, before_field_matches = status_fields_verdict(
             status,
@@ -571,11 +591,7 @@ def _run_readback_child(
             release,
             child_id=child_id,
             provider_effect="may_exist",
-            runtime_updates={
-                "status_update_payload": status,
-                "status_update_payload_sha256": canonical_sha256(status),
-                "prewrite_readback_sha256": canonical_sha256(before),
-            },
+            runtime_updates={"prewrite_readback_sha256": canonical_sha256(before)},
         )
         persist_release(stable_journal, journal, release)
         result = provider.update_visibility(video_id=video_id, status=status)
@@ -883,9 +899,27 @@ def reconcile(
                     runtime = _dict_field(child, "runtime")
                     expected_status = _dict_field(runtime, "status_update_payload")
                     expected_status_sha256 = runtime.get("status_update_payload_sha256")
-                    if not expected_status or expected_status_sha256 != canonical_sha256(expected_status):
+                    intent_video_id = runtime.get("status_update_video_id")
+                    intent_channel_id = runtime.get("status_update_target_channel_id")
+                    intent_sha256 = runtime.get("status_update_intent_sha256")
+                    intent_payload = {
+                        "video_id": intent_video_id,
+                        "target_channel_id": intent_channel_id,
+                        "status": expected_status,
+                    }
+                    if child_id == "metadata-status":
+                        intent_payload["snippet"] = plan["snippet"]
+                    if (
+                        not expected_status
+                        or expected_status_sha256 != canonical_sha256(expected_status)
+                        or intent_video_id != video_id
+                        or intent_channel_id != plan["target_channel_id"]
+                        or intent_sha256 != canonical_sha256(intent_payload)
+                        or child.get("payload_sha256") != intent_sha256
+                    ):
                         raise UploadPlanError(
-                            f"Cannot reconcile {child_id} without the exact persisted complete status-part payload."
+                            f"Cannot reconcile {child_id} without the exact persisted video/channel-bound "
+                            "complete status-part intent."
                         )
                     if child_id == "metadata-status":
                         verified, evidence = metadata_verdict(plan, raw, expected_status=expected_status)
@@ -900,6 +934,7 @@ def reconcile(
                         effect = "verified" if verified else "may_exist"
                         evidence = {"status_field_matches": status_field_matches}
                     evidence["expected_status_sha256"] = expected_status_sha256
+                    evidence["expected_child_payload_sha256"] = child["payload_sha256"]
                     evidence["provider_readback_sha256"] = canonical_sha256(raw)
                 release = transition_child(
                     release,
