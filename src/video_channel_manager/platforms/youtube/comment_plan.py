@@ -8,6 +8,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any, Literal, NotRequired, TypedDict
 
+from video_channel_manager.editorial._project_profiles import CHANNEL_ID_TO_PROJECT_KEY
 from video_channel_manager.platforms.youtube.comments import (
     canonicalize_comment_text,
     comment_text_sha256,
@@ -142,8 +143,10 @@ def make_comment_operation(
     elif expected_parent_author_channel_id is not None:
         raise ValueError("Parent author belongs only to a reply operation.")
     if action == "reply_update":
-        if expected_parent_author_channel_id == channel_id:
-            raise ValueError("Reply update requires a viewer-authored parent, not the owner channel.")
+        if expected_parent_author_channel_id in CHANNEL_ID_TO_PROJECT_KEY:
+            raise ValueError(
+                "Reply update requires an independent viewer-authored parent; owner-managed channels are excluded."
+            )
         if not expected_reply_id or not expected_reply_normalized or expected_reply_id == expected_comment_id:
             raise ValueError(
                 "Reply update requires an exact existing reply ID and before-text distinct from its parent."
@@ -395,7 +398,7 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
                 or mode != "reviewed-comment-reply-update"
                 or not isinstance(parent_author, str)
                 or not parent_author.strip()
-                or parent_author == channel_id
+                or parent_author in CHANNEL_ID_TO_PROJECT_KEY
                 or not expected_id
                 or not expected_text
                 or not expected_reply_id
@@ -409,8 +412,8 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
                 or len(operations) != 1
             ):
                 errors.append(
-                    f"{prefix}: reviewed reply update requires an exact viewer-authored parent, "
-                    "owner reply ID/before-text and complete reply map"
+                    f"{prefix}: reviewed reply update requires an independent viewer-authored parent "
+                    "(owner-managed channels are excluded), owner reply ID/before-text and complete reply map"
                 )
         elif "expected_parent_author_channel_id" in raw:
             errors.append(f"{prefix}: parent author is only valid for a reply operation")
