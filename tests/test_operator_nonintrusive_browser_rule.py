@@ -113,6 +113,16 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         self.assertNotIn("HOLD all automated RUTUBE reads", runbook)
         self.assertIn("provider-visible result", runbook)
 
+    def test_current_state_surfaces_rutube_migration_hold(self):
+        current_state = (ROOT / "docs/operations/current-state.md").read_text(encoding="utf-8")
+        self.assertIn("## RUTUBE / Legendary Poet YouTube transfer", current_state)
+        self.assertIn("no transfer has started", current_state)
+        self.assertIn("199 unique owner-upload IDs (197 public, 2 unlisted)", current_state)
+        self.assertIn("not an approved transfer batch", current_state)
+        self.assertIn("Appendix D, clause 22", current_state)
+        self.assertIn("permission request remains an unsent Gmail draft", current_state)
+        self.assertIn("windows-isolated-headless-browser.md#rutube-migration-route-legendary-poet", current_state)
+
     def test_noninteractive_ci_remains_permitted(self):
         rule = (ROOT / CANON).read_text(encoding="utf-8")
         self.assertIn("Isolated headless browser tests", rule)
