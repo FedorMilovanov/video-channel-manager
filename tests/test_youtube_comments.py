@@ -1032,8 +1032,6 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
     }
     if case == "stale-map":
         expected["reply-2"] = comment_text_sha256("Stale reviewed text")
-    if case == "already-updated":
-        expected["reply-1"] = comment_text_sha256("Corrected owner reply ❤️")
     args = dict(
         parent_id="parent-1",
         reply_id="reply-1",
