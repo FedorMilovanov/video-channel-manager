@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import pytest
+
 from video_channel_manager.platforms.youtube.comment_plan import (
     build_comment_plan,
     make_comment_operation,
