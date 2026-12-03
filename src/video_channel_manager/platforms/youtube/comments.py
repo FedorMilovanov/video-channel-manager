@@ -840,7 +840,10 @@ class YouTubeCommentWriter(HttpClientOwner):
             )
         ) or parent_id == reply_id:
             raise ValueError("Exact reviewed parent and reply identity required.")
-        if expected_parent_author in CHANNEL_ID_TO_PROJECT_KEY:
+        if (
+            expected_parent_author == expected_channel_id
+            or expected_parent_author in CHANNEL_ID_TO_PROJECT_KEY
+        ):
             raise YouTubeCommentConflictError(
                 "Reply update requires an independent viewer-authored parent; owner-managed channels are excluded; "
                 "no PUT sent."
