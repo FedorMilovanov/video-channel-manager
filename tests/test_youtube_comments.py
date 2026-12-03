@@ -1067,6 +1067,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         if case in {"owner-parent", "related-owner-parent"}:
             assert requests_seen == []
 
+
 @pytest.mark.parametrize(
     "case",
     [
