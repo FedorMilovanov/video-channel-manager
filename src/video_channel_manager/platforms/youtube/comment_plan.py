@@ -142,6 +142,8 @@ def make_comment_operation(
     elif expected_parent_author_channel_id is not None:
         raise ValueError("Parent author belongs only to a reply operation.")
     if action == "reply_update":
+        if expected_parent_author_channel_id == channel_id:
+            raise ValueError("Reply update requires a viewer-authored parent, not the owner channel.")
         if not expected_reply_id or not expected_reply_normalized or expected_reply_id == expected_comment_id:
             raise ValueError(
                 "Reply update requires an exact existing reply ID and before-text distinct from its parent."
@@ -376,6 +378,7 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
                 or mode != "reviewed-comment-reply"
                 or not isinstance(parent_author, str)
                 or not parent_author.strip()
+                or parent_author == channel_id
                 or not expected_id
                 or not expected_text
                 or not _valid_owner_comment_map(owned_map, allow_empty=True)
@@ -406,8 +409,8 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
                 or len(operations) != 1
             ):
                 errors.append(
-                    f"{prefix}: reviewed reply update requires exact parent, owner reply ID/before-text "
-                    "and complete reply map"
+                    f"{prefix}: reviewed reply update requires an exact viewer-authored parent, "
+                    "owner reply ID/before-text and complete reply map"
                 )
         elif "expected_parent_author_channel_id" in raw:
             errors.append(f"{prefix}: parent author is only valid for a reply operation")
