@@ -159,7 +159,11 @@ def metadata_verdict(
     )
     made_for_kids = status.get("selfDeclaredMadeForKids")
     expected_kids = bool(expected_status.get("selfDeclaredMadeForKids", False))
-    kids_match = made_for_kids is None or made_for_kids is expected_kids
+    kids_match = (
+        type(made_for_kids) is bool and made_for_kids is expected_kids
+        if "selfDeclaredMadeForKids" in expected_status
+        else True
+    )
     exact = fields_match and kids_match and synthetic.verdict == "verified"
     return exact, {
         "fields_match": fields_match,
@@ -371,15 +375,24 @@ def _run_readback_child(
         persist_release(stable_journal, journal, release)
         if result.provider_effect == "may_exist" and result.runtime.get("accepted_response") is True:
             verified, readback = metadata_verdict(plan, provider.read_video(video_id))
-            if verified:
-                release = transition_child(
-                    release,
-                    child_id=child_id,
-                    provider_effect="verified",
-                    remote_id=video_id,
-                    evidence={"mutation": result.evidence, "readback": readback},
-                )
-                persist_release(stable_journal, journal, release)
+            readback = {"video_id": video_id, **readback}
+            write_response = {
+                "expected": result.evidence.get("contains_synthetic_media_write_response_expected"),
+                "actual": result.evidence.get("contains_synthetic_media_write_response_actual"),
+                "verdict": result.evidence.get("contains_synthetic_media_write_response_verdict"),
+            }
+            release = transition_child(
+                release,
+                child_id=child_id,
+                provider_effect="verified" if verified else "may_exist",
+                remote_id=video_id if verified else None,
+                evidence={"mutation": result.evidence, "readback": readback},
+                runtime_updates={
+                    "metadata_readback": readback,
+                    "metadata_write_response": write_response,
+                },
+            )
+            persist_release(stable_journal, journal, release)
         return release
 
     if child_id == "visibility-publication":

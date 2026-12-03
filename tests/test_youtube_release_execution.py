@@ -265,6 +265,23 @@ def test_metadata_verdict_accepts_tag_reordering_but_requires_observed_boolean(t
     assert evidence["contains_synthetic_media_verdict"] == "unobserved"
 
 
+def test_metadata_verdict_requires_observed_self_declared_made_for_kids(tmp_path: Path) -> None:
+    plan, _, _, _ = _fixture(tmp_path)
+    raw = {
+        "snippet": {
+            "title": plan["snippet"]["title"],
+            "description": plan["snippet"]["description"],
+            "categoryId": plan["snippet"]["categoryId"],
+            "tags": list(plan["snippet"]["tags"]),
+        },
+        "status": {**plan["initial_status"]},
+    }
+    del raw["status"]["selfDeclaredMadeForKids"]
+    verified, evidence = metadata_verdict(plan, raw)
+    assert verified is False
+    assert evidence["self_declared_made_for_kids_match"] is False
+
+
 def test_metadata_verdict_preserves_tag_multiplicity(tmp_path: Path) -> None:
     plan, _, _, _ = _fixture(tmp_path)
     raw = {
@@ -489,7 +506,11 @@ def test_metadata_accepted_but_unobserved_synthetic_stays_may_exist(tmp_path: Pa
         stable_journal=stable,
         provider=fake,
     )
-    assert child_by_id(release, "metadata-status")["provider_effect"] == "may_exist"
+    metadata_child = child_by_id(release, "metadata-status")
+    assert metadata_child["provider_effect"] == "may_exist"
+    assert metadata_child["runtime"]["metadata_readback"]["video_id"] == "video123"
+    assert metadata_child["runtime"]["metadata_readback"]["fields_match"] is True
+    assert metadata_child["runtime"]["metadata_readback"]["contains_synthetic_media_verdict"] == "unobserved"
     assert fake.calls == ["read_video", "update_metadata_status", "read_video"]
 
 
