@@ -964,9 +964,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
             if case == "unknown":
                 raise httpx.ReadTimeout("unknown", request=request)
             if case == "bad-response":
-                return httpx.Response(
-                    200, json=_reply_record("unexpected-reply", "Corrected owner reply ❤️")
-                )
+                return httpx.Response(200, json=_reply_record("unexpected-reply", "Corrected owner reply ❤️"))
             updated = _reply_record("reply-1", "Corrected owner reply ❤️")
             replies[0] = updated
             if case == "extra-after":
@@ -1080,9 +1078,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         "same-new-text",
     ],
 )
-def test_guarded_reply_update_rejects_invalid_reviewed_inputs_before_http(
-    tmp_path: Path, case: str
-) -> None:
+def test_guarded_reply_update_rejects_invalid_reviewed_inputs_before_http(tmp_path: Path, case: str) -> None:
     from video_channel_manager.platforms.youtube.comments import comment_text_sha256
 
     requests_seen: list[httpx.Request] = []
@@ -1161,9 +1157,7 @@ def test_guarded_reply_quota_reservations_cover_reply_post_and_update_put(tmp_pa
     "method_name",
     ["reserve_guarded_reply_wave", "reserve_guarded_reply_update_wave"],
 )
-def test_guarded_reply_quota_reservations_translate_shared_quota_refusal(
-    tmp_path: Path, method_name: str
-) -> None:
+def test_guarded_reply_quota_reservations_translate_shared_quota_refusal(tmp_path: Path, method_name: str) -> None:
     from contextlib import contextmanager
 
     from video_channel_manager.platforms.youtube.store import YouTubeQuotaBlocked
@@ -1194,4 +1188,3 @@ def test_guarded_reply_update_quota_requires_positive_page_bound_and_guard(tmp_p
     writer._quota_guard = None
     with pytest.raises(YouTubeCommentError, match="positive reply page bound"):
         writer.reserve_guarded_reply_update_wave(max_pages=2)
-
