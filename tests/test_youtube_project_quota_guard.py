@@ -154,7 +154,17 @@ def test_real_client_path_stops_other_canonical_adapters_without_provider_calls(
         )
         with pytest.raises(YouTubeReleaseProviderError, match="no dispatch"):
             release.read_video("example-id")
-        result = release.update_metadata_status(video_id="example-id", snippet={}, status={})
+        result = release.update_metadata_status(
+            video_id="example-id",
+            snippet={},
+            status={
+                "privacyStatus": "private",
+                "license": "youtube",
+                "embeddable": True,
+                "publicStatsViewable": True,
+                "containsSyntheticMedia": False,
+            },
+        )
         assert result.provider_effect == "confirmed_absent"
         assert "quota_blocked" in result.evidence
         status = release.query_upload_status(

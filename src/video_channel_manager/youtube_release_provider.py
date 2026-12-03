@@ -6,6 +6,7 @@ import json
 import random
 import re
 import time
+from datetime import UTC, datetime
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -66,6 +67,70 @@ class ReleaseProviderResult:
 
 def _json_digest(payload: object) -> str:
     return canonical_sha256(payload)
+
+
+def _validate_status_update(status: dict[str, Any], *, allow_synthetic_omission: bool = False) -> None:
+    if not isinstance(status, dict):
+        raise YouTubeReleaseProviderError("YouTube status update must be an object.")
+    required: tuple[str, ...] = (
+        "privacyStatus",
+        "license",
+        "embeddable",
+        "publicStatsViewable",
+    )
+    if not allow_synthetic_omission:
+        required += ("containsSyntheticMedia",)
+    missing = [field for field in required if field not in status]
+    if missing:
+        raise YouTubeReleaseProviderError(
+            "Refusing destructive videos.update part=status with incomplete status fields: " + ", ".join(missing)
+        )
+    if status.get("privacyStatus") not in {"private", "unlisted", "public"}:
+        raise YouTubeReleaseProviderError("Status update privacyStatus is invalid.")
+    if status.get("license") not in {"youtube", "creativeCommon"}:
+        raise YouTubeReleaseProviderError("Status update license is invalid.")
+    for property_name in ("embeddable", "publicStatsViewable", "containsSyntheticMedia"):
+        if property_name == "containsSyntheticMedia" and allow_synthetic_omission and property_name not in status:
+            continue
+        if type(status.get(property_name)) is not bool:
+            raise YouTubeReleaseProviderError(f"Status update {property_name} must be an explicit boolean.")
+    if "selfDeclaredMadeForKids" in status and type(status["selfDeclaredMadeForKids"]) is not bool:
+        raise YouTubeReleaseProviderError("Status update selfDeclaredMadeForKids must be an explicit boolean.")
+    if "publishAt" in status:
+        if status["privacyStatus"] != "private":
+            raise YouTubeReleaseProviderError("Status update publishAt requires privacyStatus=private.")
+        if not isinstance(status["publishAt"], str) or not status["publishAt"].strip():
+            raise YouTubeReleaseProviderError("Status update publishAt must be a non-empty ISO 8601 string.")
+        try:
+            scheduled_at = datetime.fromisoformat(status["publishAt"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise YouTubeReleaseProviderError("Status update publishAt must be a valid ISO 8601 timestamp.") from exc
+        if scheduled_at.tzinfo is None or scheduled_at <= datetime.now(UTC):
+            raise YouTubeReleaseProviderError("Status update publishAt must be a future timestamp with a timezone.")
+
+
+def _status_write_response_evidence(
+    expected_status: dict[str, Any],
+    actual_status: dict[str, Any],
+) -> dict[str, Any]:
+    evidence: dict[str, Any] = {"status_update_payload_sha256": _json_digest(expected_status)}
+    for property_name, prefix in (
+        ("containsSyntheticMedia", "contains_synthetic_media"),
+        ("selfDeclaredMadeForKids", "self_declared_made_for_kids"),
+        ("publicStatsViewable", "public_stats_viewable"),
+        ("embeddable", "embeddable"),
+    ):
+        if property_name not in expected_status:
+            continue
+        readback = classify_boolean_readback(
+            payload=actual_status,
+            key=property_name,
+            expected=expected_status[property_name],
+        )
+        evidence[f"{prefix}_write_response_expected"] = readback.expected
+        evidence[f"{prefix}_write_response_actual"] = readback.actual
+        evidence[f"{prefix}_write_response_verdict"] = readback.verdict
+    return evidence
 
 
 def _dict_items(payload: dict[str, Any], key: str = "items") -> list[dict[str, Any]]:
@@ -795,6 +860,7 @@ class YouTubeReleaseProvider(HttpClientOwner):
         snippet: dict[str, Any],
         status: dict[str, Any],
     ) -> ReleaseProviderResult:
+        _validate_status_update(status)
         response, failure = self._mutation_request(
             "PUT",
             f"{self.api_base_url}/videos",
@@ -811,35 +877,23 @@ class YouTubeReleaseProvider(HttpClientOwner):
         if actual_id != video_id:
             return ReleaseProviderResult(
                 provider_effect="may_exist",
-                remote_id=actual_id or None,
+                remote_id=None,
                 evidence={
                     "http_status": response.status_code,
                     "reason": "videos.update returned unexpected ID",
+                    "unexpected_response_video_id": actual_id or None,
                 },
             )
         response_status = (payload or {}).get("status")
         if not isinstance(response_status, dict):
             response_status = {}
-        synthetic_response_evidence: dict[str, Any] = {}
-        requested_synthetic = status.get("containsSyntheticMedia")
-        if isinstance(requested_synthetic, bool):
-            synthetic_response = classify_boolean_readback(
-                payload=response_status,
-                key="containsSyntheticMedia",
-                expected=requested_synthetic,
-            )
-            synthetic_response_evidence = {
-                "contains_synthetic_media_write_response_expected": synthetic_response.expected,
-                "contains_synthetic_media_write_response_actual": synthetic_response.actual,
-                "contains_synthetic_media_write_response_verdict": synthetic_response.verdict,
-            }
         return ReleaseProviderResult(
             provider_effect="may_exist",
             remote_id=video_id,
             evidence={
                 "http_status": response.status_code,
                 "provider_payload_sha256": _json_digest(payload),
-                **synthetic_response_evidence,
+                **_status_write_response_evidence(status, response_status),
             },
             runtime={"accepted_response": True},
         )
@@ -923,7 +977,15 @@ class YouTubeReleaseProvider(HttpClientOwner):
         *,
         video_id: str,
         status: dict[str, Any],
+        preserve_synthetic: bool | None = None,
     ) -> ReleaseProviderResult:
+        if preserve_synthetic is not None and (
+            type(preserve_synthetic) is not bool or "containsSyntheticMedia" in status
+        ):
+            raise YouTubeReleaseProviderError(
+                "Synthetic-media preservation requires omission from the visibility payload."
+            )
+        _validate_status_update(status, allow_synthetic_omission=preserve_synthetic is not None)
         response, failure = self._mutation_request(
             "PUT",
             f"{self.api_base_url}/videos",
@@ -937,14 +999,37 @@ class YouTubeReleaseProvider(HttpClientOwner):
             raise AssertionError("mutation request returned neither response nor failure")
         payload = self._json_object(response)
         actual_id = str((payload or {}).get("id") or "").strip()
+        if actual_id != video_id:
+            return ReleaseProviderResult(
+                provider_effect="may_exist",
+                remote_id=None,
+                evidence={
+                    "http_status": response.status_code,
+                    "reason": "videos.update returned unexpected ID",
+                    "unexpected_response_video_id": actual_id or None,
+                },
+            )
+        response_status = (payload or {}).get("status")
+        if not isinstance(response_status, dict):
+            response_status = {}
+        runtime: dict[str, Any] = {}
+        if preserve_synthetic is not None:
+            if "containsSyntheticMedia" not in response_status:
+                verdict = "unobserved"
+            else:
+                verdict = "verified" if response_status["containsSyntheticMedia"] is preserve_synthetic else "mismatch"
+            runtime["visibility_synthetic_preserve_write_response_verdict"] = verdict
         return ReleaseProviderResult(
             provider_effect="may_exist",
-            remote_id=actual_id or video_id,
+            remote_id=video_id,
             evidence={
                 "http_status": response.status_code,
                 "provider_payload_sha256": _json_digest(payload) if payload is not None else None,
                 "accepted_response": True,
+                **_status_write_response_evidence(status, response_status),
+                **runtime,
             },
+            runtime=runtime,
         )
 
     def create_top_level_comment(
