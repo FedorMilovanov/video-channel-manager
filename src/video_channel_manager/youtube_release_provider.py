@@ -113,9 +113,12 @@ def _status_write_response_evidence(
     evidence: dict[str, Any] = {"status_update_payload_sha256": _json_digest(expected_status)}
     for property_name, prefix in (
         ("containsSyntheticMedia", "contains_synthetic_media"),
+        ("selfDeclaredMadeForKids", "self_declared_made_for_kids"),
         ("publicStatsViewable", "public_stats_viewable"),
         ("embeddable", "embeddable"),
     ):
+        if property_name not in expected_status:
+            continue
         readback = classify_boolean_readback(
             payload=actual_status,
             key=property_name,
@@ -871,10 +874,11 @@ class YouTubeReleaseProvider(HttpClientOwner):
         if actual_id != video_id:
             return ReleaseProviderResult(
                 provider_effect="may_exist",
-                remote_id=actual_id or None,
+                remote_id=None,
                 evidence={
                     "http_status": response.status_code,
                     "reason": "videos.update returned unexpected ID",
+                    "unexpected_response_video_id": actual_id or None,
                 },
             )
         response_status = (payload or {}).get("status")
@@ -985,12 +989,22 @@ class YouTubeReleaseProvider(HttpClientOwner):
             raise AssertionError("mutation request returned neither response nor failure")
         payload = self._json_object(response)
         actual_id = str((payload or {}).get("id") or "").strip()
+        if actual_id != video_id:
+            return ReleaseProviderResult(
+                provider_effect="may_exist",
+                remote_id=None,
+                evidence={
+                    "http_status": response.status_code,
+                    "reason": "videos.update returned unexpected ID",
+                    "unexpected_response_video_id": actual_id or None,
+                },
+            )
         response_status = (payload or {}).get("status")
         if not isinstance(response_status, dict):
             response_status = {}
         return ReleaseProviderResult(
             provider_effect="may_exist",
-            remote_id=actual_id or video_id,
+            remote_id=video_id,
             evidence={
                 "http_status": response.status_code,
                 "provider_payload_sha256": _json_digest(payload) if payload is not None else None,

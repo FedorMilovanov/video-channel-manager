@@ -465,6 +465,67 @@ def test_youtube_status_update_rejects_partial_status_before_dispatch(
         provider.close()
 
 
+def test_youtube_visibility_update_does_not_accept_unexpected_response_video_id(tmp_path: Path) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(
+            200,
+            json={"id": "different-video", "status": {"privacyStatus": "public"}},
+            request=request,
+        ),
+    )
+    status = {
+        "privacyStatus": "public",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "containsSyntheticMedia": True,
+    }
+    try:
+        result = provider.update_visibility(video_id="video-1", status=status)
+        assert result.provider_effect == "may_exist"
+        assert result.remote_id is None
+        assert result.evidence["reason"] == "videos.update returned unexpected ID"
+        assert result.evidence["unexpected_response_video_id"] == "different-video"
+        assert "accepted_response" not in result.evidence
+        assert len(requests) == 1
+    finally:
+        provider.close()
+
+
+def test_youtube_metadata_status_update_does_not_bind_unexpected_response_video_id(tmp_path: Path) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(
+            200,
+            json={"id": "different-video", "status": {"privacyStatus": "private"}},
+            request=request,
+        ),
+    )
+    status = {
+        "privacyStatus": "private",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "selfDeclaredMadeForKids": False,
+        "containsSyntheticMedia": True,
+    }
+    try:
+        result = provider.update_metadata_status(
+            video_id="video-1",
+            snippet={"title": "Balmont", "categoryId": "10"},
+            status=status,
+        )
+        assert result.provider_effect == "may_exist"
+        assert result.remote_id is None
+        assert result.evidence["reason"] == "videos.update returned unexpected ID"
+        assert result.evidence["unexpected_response_video_id"] == "different-video"
+        assert result.runtime.get("accepted_response") is not True
+        assert len(requests) == 1
+    finally:
+        provider.close()
+
+
 def test_youtube_status_update_rejects_past_publish_at_before_dispatch(tmp_path: Path) -> None:
     provider, requests = _youtube_provider(
         tmp_path,
