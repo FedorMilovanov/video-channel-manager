@@ -827,23 +827,23 @@ class YouTubeCommentWriter(HttpClientOwner):
     ) -> TopLevelCommentSnapshot:
         """Update one exact owner-authored reply in place; never create a replacement."""
         normalized_new = validate_comment_text(new_text)
-        if not all(
-            (
-                parent_id,
-                reply_id,
-                video_id,
-                expected_channel_id,
-                expected_video_title,
-                expected_parent_author,
-                expected_parent_text,
-                expected_reply_text,
-            )
-        ) or parent_id == reply_id:
-            raise ValueError("Exact reviewed parent and reply identity required.")
         if (
-            expected_parent_author == expected_channel_id
-            or expected_parent_author in CHANNEL_ID_TO_PROJECT_KEY
+            not all(
+                (
+                    parent_id,
+                    reply_id,
+                    video_id,
+                    expected_channel_id,
+                    expected_video_title,
+                    expected_parent_author,
+                    expected_parent_text,
+                    expected_reply_text,
+                )
+            )
+            or parent_id == reply_id
         ):
+            raise ValueError("Exact reviewed parent and reply identity required.")
+        if expected_parent_author == expected_channel_id or expected_parent_author in CHANNEL_ID_TO_PROJECT_KEY:
             raise YouTubeCommentConflictError(
                 "Reply update requires an independent viewer-authored parent; owner-managed channels are excluded; "
                 "no PUT sent."
@@ -913,9 +913,7 @@ class YouTubeCommentWriter(HttpClientOwner):
                 json_body={"id": reply_id, "snippet": {"textOriginal": normalized_new}},
                 require_write=True,
             )
-            updated = self._parse_reply(
-                payload, parent_id=parent_id, video_id=video_id, channel_id=expected_channel_id
-            )
+            updated = self._parse_reply(payload, parent_id=parent_id, video_id=video_id, channel_id=expected_channel_id)
             if (
                 updated.comment_id != reply_id
                 or updated.author_channel_id != expected_channel_id
@@ -950,9 +948,7 @@ class YouTubeCommentWriter(HttpClientOwner):
                 except YouTubeCommentError as exc:
                     if isinstance(exc.__cause__, YouTubeQuotaBlocked):
                         raise
-            raise YouTubeCommentError(
-                f"Reply {reply_id} update not independently verified; reconcile without replay."
-            )
+            raise YouTubeCommentError(f"Reply {reply_id} update not independently verified; reconcile without replay.")
 
     def create_top_level_comment(
         self,
