@@ -889,7 +889,23 @@ def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Pat
 
 @pytest.mark.parametrize(
     "case",
-    ["ok", "delay", "stale-map", "wrong-parent", "wrong-author", "changed-before", "count", "unknown", "cannot-reply"],
+    [
+        "ok",
+        "delay",
+        "stale-map",
+        "wrong-parent",
+        "wrong-parent-author",
+        "wrong-video",
+        "wrong-channel",
+        "missing-target",
+        "duplicate-target",
+        "wrong-author",
+        "changed-before",
+        "parent-changed",
+        "count",
+        "unknown",
+        "cannot-reply",
+    ],
 )
 def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: Path, case: str) -> None:
     from video_channel_manager.platforms.youtube.comments import comment_text_sha256
@@ -900,6 +916,10 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         _reply_record("reply-1", "Old owner reply ❤️", parent="other-parent" if case == "wrong-parent" else "parent-1"),
         _reply_record("reply-2", "Another owner reply"),
     ]
+    if case == "missing-target":
+        original = original[1:]
+    if case == "duplicate-target":
+        original.append(json.loads(json.dumps(original[0])))
     if case == "wrong-author":
         original[0]["snippet"]["authorChannelId"]["value"] = "viewer"
     if case == "changed-before":
@@ -926,11 +946,20 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
             replies[0] = updated
             return httpx.Response(200, json=updated)
         if path == "/videos":
-            return httpx.Response(200, json={"items": [_video()]})
+            video = _video()
+            if case == "wrong-video":
+                video["id"] = "other-video"
+            if case == "wrong-channel":
+                video["snippet"]["channelId"] = "other-channel"
+            return httpx.Response(200, json={"items": [video]})
         if path == "/commentThreads":
             if params["moderationStatus"] != "published":
                 return httpx.Response(200, json={"items": []})
-            parent = _thread("parent-1", "Viewer text", author_channel_id="viewer")
+            parent = _thread(
+                "parent-1",
+                "Changed parent" if case == "parent-changed" else "Viewer text",
+                author_channel_id="other-viewer" if case == "wrong-parent-author" else "viewer",
+            )
             parent["snippet"].update(
                 {
                     "canReply": case != "cannot-reply",
@@ -941,7 +970,16 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         assert path == "/comments"
         if params.get("id") == "parent-1":
             return httpx.Response(
-                200, json={"items": [_comment("parent-1", "Viewer text", author_channel_id="viewer")]}
+                200,
+                json={
+                    "items": [
+                        _comment(
+                            "parent-1",
+                            "Changed parent" if case == "parent-changed" else "Viewer text",
+                            author_channel_id="other-viewer" if case == "wrong-parent-author" else "viewer",
+                        )
+                    ]
+                },
             )
         if params.get("id") == "reply-1":
             return httpx.Response(200, json={"items": [replies[0]]})
