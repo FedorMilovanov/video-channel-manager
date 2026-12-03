@@ -767,3 +767,32 @@ def test_reply_update_cli_quota_refusal_blocks_before_intent(
     writer.update_reply.assert_not_called()
     assert not list((tmp_path / "reports").glob("*.json"))
 
+def test_reply_update_cli_rejects_stale_before_inventory_before_intent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, _, writer, _ = _setup(tmp_path, monkeypatch)
+    inventory = _reply_inventory()
+    inventory[0] = _reply_snapshot("reply-1", "Changed by another editor")
+    writer.reserve_guarded_reply_update_wave.side_effect = lambda **_: nullcontext()
+    writer.read_reply_context.side_effect = lambda **_: list(inventory)
+    plan = _reply_update_plan(path)
+    with pytest.raises(typer.Exit):
+        _run_reply_update(path, plan, execute=True)
+    writer.update_reply.assert_not_called()
+    assert not list((tmp_path / "reports").glob("*.json"))
+
+
+def test_reply_update_cli_never_targets_another_reply_with_matching_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, _, writer, _ = _setup(tmp_path, monkeypatch)
+    inventory = _reply_inventory()
+    inventory[1] = _reply_snapshot("reply-2", "Corrected reply ❤️")
+    writer.reserve_guarded_reply_update_wave.side_effect = lambda **_: nullcontext()
+    writer.read_reply_context.side_effect = lambda **_: list(inventory)
+    plan = _reply_update_plan(path)
+    with pytest.raises(typer.Exit):
+        _run_reply_update(path, plan, execute=True)
+    writer.update_reply.assert_not_called()
+    assert not list((tmp_path / "reports").glob("*.json"))
+
