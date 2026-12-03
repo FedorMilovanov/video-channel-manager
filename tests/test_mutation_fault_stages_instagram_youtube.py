@@ -353,6 +353,14 @@ def _thumbnail_file(tmp_path: Path) -> Path:
 def _invoke(provider: YouTubeReleaseProvider, name: str, tmp_path: Path) -> Any:
     media = tmp_path / "media.bin"
     media.write_bytes(b"x" * 10)
+    status = {
+        "privacyStatus": "private",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "selfDeclaredMadeForKids": False,
+        "containsSyntheticMedia": True,
+    }
     calls: dict[str, Callable[[], Any]] = {
         "videos.insert.resumable-session": lambda: provider.start_upload_session(
             snippet={"title": "Black Man"},
@@ -370,7 +378,7 @@ def _invoke(provider: YouTubeReleaseProvider, name: str, tmp_path: Path) -> Any:
         "videos.update.metadata-status": lambda: provider.update_metadata_status(
             video_id="video-1",
             snippet={"title": "Black Man"},
-            status={"privacyStatus": "private"},
+            status=status,
         ),
         "thumbnails.set": lambda: provider.set_thumbnail(
             video_id="video-1",
@@ -383,7 +391,7 @@ def _invoke(provider: YouTubeReleaseProvider, name: str, tmp_path: Path) -> Any:
         ),
         "videos.update.visibility": lambda: provider.update_visibility(
             video_id="video-1",
-            status={"privacyStatus": "public"},
+            status={**status, "privacyStatus": "public"},
         ),
     }
     return calls[name]()
@@ -412,6 +420,218 @@ def test_youtube_release_write_requires_force_ssl_scope_before_dispatch(tmp_path
         with pytest.raises(YouTubeReleaseProviderError, match="read-only"):
             _invoke(provider, resource, tmp_path)
         assert requests == []
+    finally:
+        provider.close()
+
+
+@pytest.mark.parametrize("operation", ["metadata-status", "visibility"])
+@pytest.mark.parametrize(
+    "missing_field",
+    ["privacyStatus", "license", "embeddable", "publicStatsViewable", "containsSyntheticMedia"],
+)
+def test_youtube_status_update_rejects_partial_status_before_dispatch(
+    tmp_path: Path,
+    operation: str,
+    missing_field: str,
+) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(200, json={"id": "video-1"}, request=request),
+    )
+    status = {
+        "privacyStatus": "private" if operation == "metadata-status" else "public",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "selfDeclaredMadeForKids": False,
+        "containsSyntheticMedia": True,
+    }
+    status.pop(missing_field)
+
+    def update() -> Any:
+        if operation == "metadata-status":
+            return provider.update_metadata_status(
+                video_id="video-1",
+                snippet={"title": "Balmont", "categoryId": "10"},
+                status=status,
+            )
+        return provider.update_visibility(video_id="video-1", status=status)
+
+    try:
+        with pytest.raises(YouTubeReleaseProviderError, match=missing_field):
+            update()
+        assert requests == [], "an incomplete status-part update must be refused before HTTP dispatch"
+    finally:
+        provider.close()
+
+
+def test_youtube_visibility_update_does_not_accept_unexpected_response_video_id(tmp_path: Path) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(
+            200,
+            json={"id": "different-video", "status": {"privacyStatus": "public"}},
+            request=request,
+        ),
+    )
+    status = {
+        "privacyStatus": "public",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "containsSyntheticMedia": True,
+    }
+    try:
+        result = provider.update_visibility(video_id="video-1", status=status)
+        assert result.provider_effect == "may_exist"
+        assert result.remote_id is None
+        assert result.evidence["reason"] == "videos.update returned unexpected ID"
+        assert result.evidence["unexpected_response_video_id"] == "different-video"
+        assert "accepted_response" not in result.evidence
+        assert len(requests) == 1
+    finally:
+        provider.close()
+
+
+def test_youtube_metadata_status_update_does_not_bind_unexpected_response_video_id(tmp_path: Path) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(
+            200,
+            json={"id": "different-video", "status": {"privacyStatus": "private"}},
+            request=request,
+        ),
+    )
+    status = {
+        "privacyStatus": "private",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "selfDeclaredMadeForKids": False,
+        "containsSyntheticMedia": True,
+    }
+    try:
+        result = provider.update_metadata_status(
+            video_id="video-1",
+            snippet={"title": "Balmont", "categoryId": "10"},
+            status=status,
+        )
+        assert result.provider_effect == "may_exist"
+        assert result.remote_id is None
+        assert result.evidence["reason"] == "videos.update returned unexpected ID"
+        assert result.evidence["unexpected_response_video_id"] == "different-video"
+        assert result.runtime.get("accepted_response") is not True
+        assert len(requests) == 1
+    finally:
+        provider.close()
+
+
+def test_youtube_status_update_rejects_timezone_less_publish_at_before_dispatch(tmp_path: Path) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(200, json={"id": "video-1"}, request=request),
+    )
+    status = {
+        "privacyStatus": "private",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "containsSyntheticMedia": True,
+        "publishAt": "2099-12-10T12:00:00",
+    }
+    try:
+        with pytest.raises(YouTubeReleaseProviderError, match="future timestamp"):
+            provider.update_visibility(video_id="video-1", status=status)
+        assert requests == [], "timezone-less scheduled publication must be rejected before HTTP dispatch"
+    finally:
+        provider.close()
+
+
+def test_youtube_status_update_rejects_past_publish_at_before_dispatch(tmp_path: Path) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(200, json={"id": "video-1"}, request=request),
+    )
+    status = {
+        "privacyStatus": "private",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "containsSyntheticMedia": True,
+        "publishAt": "2020-01-01T00:00:00Z",
+    }
+    try:
+        with pytest.raises(YouTubeReleaseProviderError, match="future timestamp"):
+            provider.update_visibility(video_id="video-1", status=status)
+        assert requests == []
+    finally:
+        provider.close()
+
+
+def test_youtube_status_update_rejects_publish_at_for_public_video_before_dispatch(tmp_path: Path) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(200, json={"id": "video-1"}, request=request),
+    )
+    status = {
+        "privacyStatus": "public",
+        "license": "youtube",
+        "embeddable": True,
+        "publicStatsViewable": True,
+        "containsSyntheticMedia": True,
+        "publishAt": "2026-12-10T12:00:00Z",
+    }
+    try:
+        with pytest.raises(YouTubeReleaseProviderError, match="privacyStatus=private"):
+            provider.update_visibility(video_id="video-1", status=status)
+        assert requests == []
+    finally:
+        provider.close()
+
+
+@pytest.mark.parametrize(
+    ("response_status", "expected_verdict", "expected_actual"),
+    [
+        ({"containsSyntheticMedia": True}, "verified", True),
+        ({"containsSyntheticMedia": False}, "mismatch", False),
+        ({}, "unobserved", None),
+    ],
+)
+def test_youtube_metadata_status_preserves_write_response_boolean_without_verifying_effect(
+    tmp_path: Path,
+    response_status: dict[str, Any],
+    expected_verdict: str,
+    expected_actual: bool | None,
+) -> None:
+    provider, requests = _youtube_provider(
+        tmp_path,
+        lambda request: httpx.Response(
+            200,
+            json={"id": "video-1", "status": response_status},
+            request=request,
+        ),
+    )
+    try:
+        result = provider.update_metadata_status(
+            video_id="video-1",
+            snippet={"title": "Balmont", "categoryId": "10"},
+            status={
+                "privacyStatus": "public",
+                "license": "youtube",
+                "embeddable": True,
+                "publicStatsViewable": True,
+                "selfDeclaredMadeForKids": False,
+                "containsSyntheticMedia": True,
+            },
+        )
+        assert result.provider_effect == "may_exist"
+        assert result.runtime["accepted_response"] is True
+        assert result.evidence["contains_synthetic_media_write_response_expected"] is True
+        assert result.evidence["contains_synthetic_media_write_response_actual"] is expected_actual
+        assert result.evidence["contains_synthetic_media_write_response_verdict"] == expected_verdict
+        assert len(requests) == 1
+        assert requests[0].method == "PUT"
+        assert requests[0].url.params["part"] == "snippet,status"
     finally:
         provider.close()
 
