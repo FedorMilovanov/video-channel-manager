@@ -249,10 +249,14 @@ def _visibility_status_verdict(
     if "containsSyntheticMedia" not in expected_status:
         # The verified metadata child is the declaration evidence. Visibility
         # deliberately does not write this field; omission is not fresh API proof.
+        response_consistent = write_response_verdict in (None, "unobserved", "verified")
         if "containsSyntheticMedia" in actual_status:
-            unchanged = actual_status["containsSyntheticMedia"] is plan["initial_status"]["containsSyntheticMedia"]
+            unchanged = (
+                response_consistent
+                and actual_status["containsSyntheticMedia"] is plan["initial_status"]["containsSyntheticMedia"]
+            )
         else:
-            unchanged = write_response_verdict in (None, "unobserved", "verified")
+            unchanged = response_consistent
         matches["containsSyntheticMedia_preserved_by_omission"] = unchanged
     return all(matches.values()), matches
 

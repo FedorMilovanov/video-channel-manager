@@ -1044,7 +1044,7 @@ def test_visibility_update_requires_converged_readback(tmp_path: Path) -> None:
     assert "publishAt" not in fake.visibility_status_payload
 
 
-@pytest.mark.parametrize("contradiction", ["prewrite", "postwrite", "write-response"])
+@pytest.mark.parametrize("contradiction", ["prewrite", "postwrite", "write-response", "write-response-conflict"])
 def test_visibility_preservation_never_ignores_explicit_synthetic_contradiction(
     tmp_path: Path, contradiction: str
 ) -> None:
@@ -1067,6 +1067,8 @@ def test_visibility_preservation_never_ignores_explicit_synthetic_contradiction(
     elif contradiction == "postwrite":
         after_status["containsSyntheticMedia"] = False
     else:
+        if contradiction == "write-response-conflict":
+            after_status["containsSyntheticMedia"] = True
         fake.visibility_result = ReleaseProviderResult(
             provider_effect="may_exist",
             remote_id="video123",
