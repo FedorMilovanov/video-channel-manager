@@ -745,7 +745,7 @@ def test_guarded_reply_writes_exact_parent_and_verifies_complete_inventory(tmp_p
         video_id="video-1",
         expected_channel_id="channel-1",
         expected_video_title="Title",
-        expected_parent_author="channel-1" if case == "owner-parent" else "viewer",
+        expected_parent_author="viewer",
         expected_parent_text="Viewer text",
         expected_owned_replies=expected,
         text="Спасибо! ❤️",
@@ -983,7 +983,9 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
                         _comment(
                             "parent-1",
                             "Changed parent" if case == "parent-changed" else "Viewer text",
-                            author_channel_id="other-viewer" if case == "wrong-parent-author" else "viewer",
+                            author_channel_id=(
+                                "channel-1" if case == "owner-parent" else "other-viewer" if case == "wrong-parent-author" else "viewer"
+                            ),
                         )
                     ]
                 },
@@ -1009,7 +1011,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         video_id="video-1",
         expected_channel_id="channel-1",
         expected_video_title="Title",
-        expected_parent_author="viewer",
+        expected_parent_author="channel-1" if case == "owner-parent" else "viewer",
         expected_parent_text="Viewer text",
         expected_reply_text="Old owner reply ❤️",
         expected_owned_replies=expected,
