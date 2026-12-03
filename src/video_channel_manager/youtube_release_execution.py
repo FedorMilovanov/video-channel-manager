@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import uuid
+from datetime import UTC, datetime
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
@@ -100,6 +101,7 @@ class ReleaseProvider(Protocol):
         *,
         video_id: str,
         status: dict[str, Any],
+        preserve_synthetic: bool | None = None,
     ) -> ReleaseProviderResult: ...
 
     def create_top_level_comment(
@@ -133,16 +135,145 @@ def _dict_field(payload: dict[str, Any], key: str) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _require_exact_video_owner_readback(
+    plan: dict[str, Any],
+    video_id: str,
+    raw: dict[str, Any],
+) -> None:
+    snippet = _dict_field(raw, "snippet")
+    if str(raw.get("id") or "") != video_id or snippet.get("channelId") != plan["target_channel_id"]:
+        raise UploadPlanError(
+            "YouTube owner readback must bind the exact video ID and target channel before status mutation."
+        )
+
+
+def status_for_update(
+    plan_status: dict[str, Any],
+    current_status: dict[str, Any],
+    *,
+    final_privacy_status: str | None = None,
+) -> dict[str, Any]:
+    """Build a complete status-part update without resetting omitted mutable fields."""
+    status = dict(plan_status)
+    if "publicStatsViewable" not in status:
+        current_public_stats = current_status.get("publicStatsViewable")
+        if type(current_public_stats) is not bool:
+            raise UploadPlanError(
+                "Refusing videos.update part=status because current status.publicStatsViewable is unobserved."
+            )
+        status["publicStatsViewable"] = current_public_stats
+    elif type(status["publicStatsViewable"]) is not bool:
+        raise UploadPlanError("Release status.publicStatsViewable must be an explicit boolean.")
+
+    if final_privacy_status is not None:
+        status["privacyStatus"] = final_privacy_status
+
+    privacy_status = status.get("privacyStatus")
+    if privacy_status == "private":
+        current_publish_at = current_status.get("publishAt")
+        planned_publish_at = status.get("publishAt")
+        if current_publish_at is not None:
+            if current_status.get("privacyStatus") != "private":
+                raise UploadPlanError(
+                    "Refusing to carry current status.publishAt forward because the current video is not private."
+                )
+            if not isinstance(current_publish_at, str) or not current_publish_at.strip():
+                raise UploadPlanError("Current status.publishAt is present but is not a usable ISO 8601 value.")
+            if planned_publish_at is not None and planned_publish_at != current_publish_at:
+                raise UploadPlanError(
+                    "Refusing to replace an existing scheduled publishAt without a separately reviewed schedule change."
+                )
+            status["publishAt"] = current_publish_at
+        elif planned_publish_at is not None:
+            raise UploadPlanError(
+                "Refusing to introduce publishAt because the exact current readback has no existing schedule; "
+                "the API cannot prove the video has never been published."
+            )
+    else:
+        # A scheduled publish is intentionally cleared only by this explicit final-privacy transition.
+        status.pop("publishAt", None)
+
+    if "publishAt" in status:
+        try:
+            scheduled_at = datetime.fromisoformat(status["publishAt"].replace("Z", "+00:00"))
+        except (AttributeError, ValueError) as exc:
+            raise UploadPlanError("Release status.publishAt must be a valid ISO 8601 timestamp.") from exc
+        if scheduled_at.tzinfo is None or scheduled_at <= datetime.now(UTC):
+            raise UploadPlanError(
+                "Refusing status update because status.publishAt is not a future timestamp with a timezone."
+            )
+    return status
+
+
+def status_fields_verdict(
+    expected_status: dict[str, Any],
+    actual_status: dict[str, Any],
+) -> tuple[bool, dict[str, bool]]:
+    matches: dict[str, bool] = {}
+    for field in ("privacyStatus", "license", "embeddable", "publicStatsViewable"):
+        if field not in expected_status:
+            continue
+        expected = expected_status[field]
+        actual = actual_status.get(field)
+        if field in {"embeddable", "publicStatsViewable"}:
+            matches[field] = type(actual) is bool and actual is expected
+        else:
+            matches[field] = actual == expected
+    for field in ("containsSyntheticMedia", "selfDeclaredMadeForKids"):
+        if field in expected_status:
+            actual = actual_status.get(field)
+            matches[field] = type(actual) is bool and actual is expected_status[field]
+    if "publishAt" in expected_status:
+        matches["publishAt"] = actual_status.get("publishAt") == expected_status["publishAt"]
+    else:
+        matches["publishAt_absent"] = "publishAt" not in actual_status
+    return all(matches.values()), matches
+
+
+def _require_verified_metadata_child(release: dict[str, Any], video_id: str) -> None:
+    metadata_child = child_by_id(release, "metadata-status")
+    if metadata_child.get("provider_effect") != "verified" or metadata_child.get("remote_id") != video_id:
+        raise UploadPlanError(
+            "Visibility publication requires a verified metadata-status child for the exact target video."
+        )
+
+
+def _visibility_status_verdict(
+    plan: dict[str, Any],
+    expected_status: dict[str, Any],
+    actual_status: dict[str, Any],
+    *,
+    write_response_verdict: Any = None,
+) -> tuple[bool, dict[str, bool]]:
+    _, matches = status_fields_verdict(expected_status, actual_status)
+    if "containsSyntheticMedia" not in expected_status:
+        # The verified metadata child is the declaration evidence. Visibility
+        # deliberately does not write this field; omission is not fresh API proof.
+        response_consistent = write_response_verdict in (None, "unobserved", "verified")
+        if "containsSyntheticMedia" in actual_status:
+            unchanged = (
+                response_consistent
+                and actual_status["containsSyntheticMedia"] is plan["initial_status"]["containsSyntheticMedia"]
+            )
+        else:
+            unchanged = response_consistent
+        matches["containsSyntheticMedia_preserved_by_omission"] = unchanged
+    return all(matches.values()), matches
+
+
 def metadata_verdict(
     plan: dict[str, Any],
     raw: dict[str, Any],
+    *,
+    expected_status: dict[str, Any] | None = None,
 ) -> tuple[bool, dict[str, Any]]:
     snippet = _dict_field(raw, "snippet")
     status = _dict_field(raw, "status")
     expected_snippet = _dict_field(plan, "snippet")
-    expected_status = _dict_field(plan, "initial_status")
+    expected_status = expected_status or _dict_field(plan, "initial_status")
+    status_matches, status_field_matches = status_fields_verdict(expected_status, status)
     raw_tags = snippet.get("tags")
-    fields_match = (
+    snippet_fields_match = (
         snippet.get("title") == expected_snippet.get("title")
         and snippet.get("description", "") == expected_snippet.get("description", "")
         and str(snippet.get("categoryId") or "") == str(expected_snippet.get("categoryId") or "")
@@ -150,7 +281,11 @@ def metadata_verdict(
             [str(item) for item in expected_snippet.get("tags", [])],
             [str(item) for item in raw_tags] if isinstance(raw_tags, list) else [],
         )
-        and status.get("privacyStatus") == expected_status.get("privacyStatus")
+    )
+    # The manual fallback is field-specific; omission of the synthetic field
+    # must not turn independently matching metadata into a mismatch.
+    fields_match = snippet_fields_match and all(
+        match for field, match in status_field_matches.items() if field != "containsSyntheticMedia"
     )
     synthetic = classify_boolean_readback(
         payload=status,
@@ -159,10 +294,17 @@ def metadata_verdict(
     )
     made_for_kids = status.get("selfDeclaredMadeForKids")
     expected_kids = bool(expected_status.get("selfDeclaredMadeForKids", False))
-    kids_match = made_for_kids is None or made_for_kids is expected_kids
+    kids_match = (
+        type(made_for_kids) is bool and made_for_kids is expected_kids
+        if "selfDeclaredMadeForKids" in expected_status
+        else True
+    )
     exact = fields_match and kids_match and synthetic.verdict == "verified"
     return exact, {
         "fields_match": fields_match,
+        "snippet_fields_match": snippet_fields_match,
+        "status_fields_match": status_matches,
+        "status_field_matches": status_field_matches,
         "self_declared_made_for_kids_match": kids_match,
         "contains_synthetic_media_verdict": synthetic.verdict,
         "contains_synthetic_media_actual": synthetic.actual,
@@ -343,13 +485,28 @@ def _run_readback_child(
         return release
 
     if child_id == "metadata-status":
+        before = provider.read_video(video_id)
+        _require_exact_video_owner_readback(plan, video_id, before)
+        status = status_for_update(plan["initial_status"], _dict_field(before, "status"))
         payload = {
             "video_id": video_id,
+            "target_channel_id": plan["target_channel_id"],
             "snippet": plan["snippet"],
-            "status": plan["initial_status"],
+            "status": status,
         }
-        release = prepare_child(release, child_id=child_id, payload=payload)
-        already, evidence = metadata_verdict(plan, provider.read_video(video_id))
+        release = prepare_child(
+            release,
+            child_id=child_id,
+            payload=payload,
+            runtime_updates={
+                "status_update_payload": status,
+                "status_update_payload_sha256": canonical_sha256(status),
+                "status_update_video_id": video_id,
+                "status_update_target_channel_id": plan["target_channel_id"],
+                "status_update_intent_sha256": canonical_sha256(payload),
+            },
+        )
+        already, evidence = metadata_verdict(plan, before, expected_status=status)
         if already:
             release = transition_child(
                 release,
@@ -360,70 +517,136 @@ def _run_readback_child(
             )
             persist_release(stable_journal, journal, release)
             return release
-        release = transition_child(release, child_id=child_id, provider_effect="may_exist")
+        release = transition_child(
+            release,
+            child_id=child_id,
+            provider_effect="may_exist",
+            runtime_updates={"prewrite_readback_sha256": canonical_sha256(before)},
+        )
         persist_release(stable_journal, journal, release)
         result = provider.update_metadata_status(
             video_id=video_id,
             snippet=dict(plan["snippet"]),
-            status=dict(plan["initial_status"]),
+            status=status,
         )
         release = _apply_result(release, child_id=child_id, result=result)
+        if result.provider_effect == "may_exist" and result.runtime.get("accepted_response") is True:
+            write_response = {
+                "expected": result.evidence.get("contains_synthetic_media_write_response_expected"),
+                "actual": result.evidence.get("contains_synthetic_media_write_response_actual"),
+                "verdict": result.evidence.get("contains_synthetic_media_write_response_verdict"),
+            }
+            release = transition_child(
+                release,
+                child_id=child_id,
+                provider_effect="may_exist",
+                runtime_updates={"metadata_write_response": write_response},
+            )
         persist_release(stable_journal, journal, release)
         if result.provider_effect == "may_exist" and result.runtime.get("accepted_response") is True:
-            verified, readback = metadata_verdict(plan, provider.read_video(video_id))
-            if verified:
-                release = transition_child(
-                    release,
-                    child_id=child_id,
-                    provider_effect="verified",
-                    remote_id=video_id,
-                    evidence={"mutation": result.evidence, "readback": readback},
-                )
-                persist_release(stable_journal, journal, release)
+            after = provider.read_video(video_id)
+            _require_exact_video_owner_readback(plan, video_id, after)
+            verified, readback = metadata_verdict(
+                plan,
+                after,
+                expected_status=status,
+            )
+            readback = {"video_id": video_id, **readback}
+            release = transition_child(
+                release,
+                child_id=child_id,
+                provider_effect="verified" if verified else "may_exist",
+                remote_id=video_id if verified else None,
+                evidence={"mutation": result.evidence, "readback": readback},
+                runtime_updates={"metadata_readback": readback},
+            )
+            persist_release(stable_journal, journal, release)
         return release
 
     if child_id == "visibility-publication":
         final_privacy = str(plan["final_privacy_status"])
+        _require_verified_metadata_child(release, video_id)
+        before = provider.read_video(video_id)
+        _require_exact_video_owner_readback(plan, video_id, before)
+        before_status = _dict_field(before, "status")
+        expected_synthetic = plan["initial_status"]["containsSyntheticMedia"]
+        if (
+            "containsSyntheticMedia" in before_status
+            and before_status["containsSyntheticMedia"] is not expected_synthetic
+        ):
+            raise UploadPlanError("Visibility readback contradicts the verified synthetic-media declaration.")
+        status = status_for_update(
+            plan["initial_status"],
+            before_status,
+            final_privacy_status=final_privacy,
+        )
+        # YouTube preserves this creator-only field when omitted from videos.update.
+        # It was already verified by metadata-status; visibility must not set it again.
+        status.pop("containsSyntheticMedia", None)
+        payload = {
+            "video_id": video_id,
+            "target_channel_id": plan["target_channel_id"],
+            "status": status,
+        }
         release = prepare_child(
             release,
             child_id=child_id,
-            payload={"video_id": video_id, "privacyStatus": final_privacy},
+            payload=payload,
+            runtime_updates={
+                "status_update_payload": status,
+                "status_update_payload_sha256": canonical_sha256(status),
+                "status_update_video_id": video_id,
+                "status_update_target_channel_id": plan["target_channel_id"],
+                "status_update_intent_sha256": canonical_sha256(payload),
+            },
         )
-        before = provider.read_video(video_id)
-        if _dict_field(before, "status").get("privacyStatus") == final_privacy:
+        before_matches, before_field_matches = _visibility_status_verdict(plan, status, before_status)
+        if before_matches:
             release = transition_child(
                 release,
                 child_id=child_id,
                 provider_effect="verified",
                 remote_id=video_id,
                 evidence={
-                    "privacy_status": final_privacy,
+                    "status_field_matches": before_field_matches,
                     "provider_readback_sha256": canonical_sha256(before),
                 },
             )
             persist_release(stable_journal, journal, release)
             return release
-        status = dict(plan["initial_status"])
-        status["privacyStatus"] = final_privacy
-        release = transition_child(release, child_id=child_id, provider_effect="may_exist")
+        release = transition_child(
+            release,
+            child_id=child_id,
+            provider_effect="may_exist",
+            runtime_updates={"prewrite_readback_sha256": canonical_sha256(before)},
+        )
         persist_release(stable_journal, journal, release)
-        result = provider.update_visibility(video_id=video_id, status=status)
+        result = provider.update_visibility(video_id=video_id, status=status, preserve_synthetic=expected_synthetic)
         release = _apply_result(release, child_id=child_id, result=result)
         persist_release(stable_journal, journal, release)
         if result.provider_effect == "may_exist" and result.evidence.get("accepted_response") is True:
             after = provider.read_video(video_id)
-            if _dict_field(after, "status").get("privacyStatus") == final_privacy:
-                release = transition_child(
-                    release,
-                    child_id=child_id,
-                    provider_effect="verified",
-                    remote_id=video_id,
-                    evidence={
-                        "mutation": result.evidence,
-                        "provider_readback_sha256": canonical_sha256(after),
-                    },
-                )
-                persist_release(stable_journal, journal, release)
+            _require_exact_video_owner_readback(plan, video_id, after)
+            status_matches, status_field_matches = _visibility_status_verdict(
+                plan,
+                status,
+                _dict_field(after, "status"),
+                write_response_verdict=_dict_field(child_by_id(release, child_id), "runtime").get(
+                    "visibility_synthetic_preserve_write_response_verdict"
+                ),
+            )
+            release = transition_child(
+                release,
+                child_id=child_id,
+                provider_effect="verified" if status_matches else "may_exist",
+                remote_id=video_id if status_matches else None,
+                evidence={
+                    "mutation": result.evidence,
+                    "status_field_matches": status_field_matches,
+                    "provider_readback_sha256": canonical_sha256(after),
+                },
+            )
+            persist_release(stable_journal, journal, release)
         return release
     return None
 
@@ -693,27 +916,65 @@ def reconcile(
                 "visibility-publication",
             }:
                 video_id = video_id_from_release(journal, release)
+                if child_id == "visibility-publication":
+                    _require_verified_metadata_child(release, video_id)
                 raw = provider.read_video(video_id)
+                _require_exact_video_owner_readback(plan, video_id, raw)
+                runtime_updates: dict[str, Any] | None = None
                 if child_id == "processing-private":
                     verdict, evidence = processing_verdict(plan, raw)
                     effect: ProviderEffect = "verified" if verdict == "verified" else "may_exist"
-                elif child_id == "metadata-status":
-                    verified, evidence = metadata_verdict(plan, raw)
-                    effect = "verified" if verified else "may_exist"
-                else:
-                    status = _dict_field(raw, "status")
-                    verified = status.get("privacyStatus") == plan["final_privacy_status"]
-                    effect = "verified" if verified else "may_exist"
-                    evidence = {
-                        "privacy_status": status.get("privacyStatus"),
-                        "provider_readback_sha256": canonical_sha256(raw),
+                elif child_id in {"metadata-status", "visibility-publication"}:
+                    child = child_by_id(release, child_id)
+                    runtime = _dict_field(child, "runtime")
+                    expected_status = _dict_field(runtime, "status_update_payload")
+                    expected_status_sha256 = runtime.get("status_update_payload_sha256")
+                    intent_video_id = runtime.get("status_update_video_id")
+                    intent_channel_id = runtime.get("status_update_target_channel_id")
+                    intent_sha256 = runtime.get("status_update_intent_sha256")
+                    intent_payload = {
+                        "video_id": intent_video_id,
+                        "target_channel_id": intent_channel_id,
+                        "status": expected_status,
                     }
+                    if child_id == "metadata-status":
+                        intent_payload["snippet"] = plan["snippet"]
+                    if (
+                        not expected_status
+                        or expected_status_sha256 != canonical_sha256(expected_status)
+                        or intent_video_id != video_id
+                        or intent_channel_id != plan["target_channel_id"]
+                        or intent_sha256 != canonical_sha256(intent_payload)
+                        or child.get("payload_sha256") != intent_sha256
+                    ):
+                        raise UploadPlanError(
+                            f"Cannot reconcile {child_id} without the exact persisted video/channel-bound "
+                            "complete status-part intent."
+                        )
+                    if child_id == "metadata-status":
+                        verified, evidence = metadata_verdict(plan, raw, expected_status=expected_status)
+                        effect = "verified" if verified else "may_exist"
+                    else:
+                        verified, status_field_matches = _visibility_status_verdict(
+                            plan,
+                            expected_status,
+                            _dict_field(raw, "status"),
+                            write_response_verdict=runtime.get("visibility_synthetic_preserve_write_response_verdict"),
+                        )
+                        effect = "verified" if verified else "may_exist"
+                        evidence = {"status_field_matches": status_field_matches}
+                    evidence["expected_status_sha256"] = expected_status_sha256
+                    evidence["expected_child_payload_sha256"] = child["payload_sha256"]
+                    evidence["provider_readback_sha256"] = canonical_sha256(raw)
+                    if child_id == "metadata-status":
+                        runtime_updates = {"metadata_readback": {"video_id": video_id, **evidence}}
                 release = transition_child(
                     release,
                     child_id=child_id,
                     provider_effect=effect,
                     remote_id=video_id if effect == "verified" else None,
                     evidence=evidence,
+                    runtime_updates=runtime_updates,
                 )
             elif child_id.startswith("playlist:"):
                 video_id = video_id_from_release(journal, release)
