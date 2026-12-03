@@ -765,8 +765,6 @@ def test_guarded_reply_writes_exact_parent_and_verifies_complete_inventory(tmp_p
         with pytest.raises(YouTubeCommentError):
             writer.create_reply(**args)
         assert len(posts) == len(intents) == (1 if case == "unknown" else 0)
-        if case == "owner-parent":
-            assert requests_seen == []
 
 
 @pytest.mark.parametrize("case", ["complete", "cap", "repeated-token", "wrong-parent", "duplicate-id", "malformed"])
@@ -1032,4 +1030,6 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         with pytest.raises(YouTubeCommentError):
             writer.update_reply(**args)
         assert len(posts) == len(intents) == (1 if case == "unknown" else 0)
+        if case == "owner-parent":
+            assert requests_seen == []
 
