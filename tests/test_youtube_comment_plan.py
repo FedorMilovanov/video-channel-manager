@@ -247,6 +247,7 @@ def test_reply_plan_binds_exact_parent_author_text_and_reply_inventory() -> None
     ):
         assert validate_comment_plan(seal_comment_plan({**plan, "mode": mode}))
 
+
 def test_reply_update_plan_binds_exact_parent_reply_before_digest_and_complete_owner_map() -> None:
     from video_channel_manager.editorial._project_profiles import CHANNEL_ID_TO_PROJECT_KEY
     from video_channel_manager.platforms.youtube.comments import comment_text_sha256
@@ -356,4 +357,3 @@ def test_reply_update_plan_binds_exact_parent_reply_before_digest_and_complete_o
             expected_reply_id="reply-1",
             expected_reply_text=before_text,
         )
-
