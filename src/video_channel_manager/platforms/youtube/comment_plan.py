@@ -124,7 +124,10 @@ def make_comment_operation(
         canonicalize_comment_text(expected_reply_text) if expected_reply_text is not None else None
     )
     if action == "create" and (
-        expected_comment_id is not None or expected_normalized is not None or expected_reply_id is not None or expected_reply_normalized is not None
+        expected_comment_id is not None
+        or expected_normalized is not None
+        or expected_reply_id is not None
+        or expected_reply_normalized is not None
     ):
         raise ValueError("Create operations cannot declare an expected existing comment or reply.")
     if action in {"update", "reply", "reply_update"} and (not expected_comment_id or not expected_normalized):
@@ -140,7 +143,9 @@ def make_comment_operation(
         raise ValueError("Parent author belongs only to a reply operation.")
     if action == "reply_update":
         if not expected_reply_id or not expected_reply_normalized or expected_reply_id == expected_comment_id:
-            raise ValueError("Reply update requires an exact existing reply ID and before-text distinct from its parent.")
+            raise ValueError(
+                "Reply update requires an exact existing reply ID and before-text distinct from its parent."
+            )
     elif expected_reply_id is not None or expected_reply_normalized is not None:
         raise ValueError("Expected reply identity belongs only to a reply-update operation.")
     if expected_owned_comments is not None and not _valid_owner_comment_map(
@@ -152,7 +157,9 @@ def make_comment_operation(
         raise ValueError("Approved comment operations require at least one source_id or editorial-rule ID.")
     comment_sha = comment_text_sha256(normalized)
     expected_sha = comment_text_sha256(expected_normalized) if expected_normalized is not None else None
-    expected_reply_sha = comment_text_sha256(expected_reply_normalized) if expected_reply_normalized is not None else None
+    expected_reply_sha = (
+        comment_text_sha256(expected_reply_normalized) if expected_reply_normalized is not None else None
+    )
     if (
         action == "update"
         and expected_owned_comments is not None
@@ -172,7 +179,9 @@ def make_comment_operation(
         or comment_sha == expected_reply_sha
         or any(digest == comment_sha for cid, digest in expected_owned_comments.items() if cid != expected_reply_id)
     ):
-        raise ValueError("Reply update must bind the exact target reply before digest and preserve a distinct owner reply map.")
+        raise ValueError(
+            "Reply update must bind the exact target reply before digest and preserve a distinct owner reply map."
+        )
     operation_id = operation_id_for(
         action=action,
         channel_id=channel_id,
@@ -325,7 +334,9 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
         expected_reply_sha = comment_text_sha256(expected_reply_text) if expected_reply_text is not None else None
         if raw.get("expected_reply_sha256") != expected_reply_sha:
             errors.append(f"{prefix}.expected_reply_sha256 mismatch")
-        if action == "create" and (expected_id is not None or expected_text is not None or expected_reply_id is not None or expected_reply_text is not None):
+        if action == "create" and (
+            expected_id is not None or expected_text is not None or expected_reply_id is not None or expected_reply_text is not None
+        ):
             errors.append(f"{prefix}: create cannot include expected existing comment or reply data")
         if action in {"update", "reply", "reply_update"} and (expected_id is None or expected_text is None):
             errors.append(f"{prefix}: update/reply requires exact existing comment ID and text")
@@ -392,7 +403,8 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
                 or len(operations) != 1
             ):
                 errors.append(
-                    f"{prefix}: reviewed reply update requires exact parent, owner reply ID/before-text and complete reply map"
+                    f"{prefix}: reviewed reply update requires exact parent, owner reply ID/before-text "
+                    "and complete reply map"
                 )
         elif "expected_parent_author_channel_id" in raw:
             errors.append(f"{prefix}: parent author is only valid for a reply operation")
