@@ -143,7 +143,10 @@ def make_comment_operation(
     elif expected_parent_author_channel_id is not None:
         raise ValueError("Parent author belongs only to a reply operation.")
     if action == "reply_update":
-        if expected_parent_author_channel_id in CHANNEL_ID_TO_PROJECT_KEY:
+        if (
+            expected_parent_author_channel_id == channel_id
+            or expected_parent_author_channel_id in CHANNEL_ID_TO_PROJECT_KEY
+        ):
             raise ValueError(
                 "Reply update requires an independent viewer-authored parent; owner-managed channels are excluded."
             )
@@ -398,6 +401,7 @@ def validate_comment_plan(payload: dict[str, Any]) -> list[str]:
                 or mode != "reviewed-comment-reply-update"
                 or not isinstance(parent_author, str)
                 or not parent_author.strip()
+                or parent_author == channel_id
                 or parent_author in CHANNEL_ID_TO_PROJECT_KEY
                 or not expected_id
                 or not expected_text
