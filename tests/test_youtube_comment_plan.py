@@ -248,6 +248,7 @@ def test_reply_plan_binds_exact_parent_author_text_and_reply_inventory() -> None
         assert validate_comment_plan(seal_comment_plan({**plan, "mode": mode}))
 
 def test_reply_update_plan_binds_exact_parent_reply_before_digest_and_complete_owner_map() -> None:
+    from video_channel_manager.editorial._project_profiles import CHANNEL_ID_TO_PROJECT_KEY
     from video_channel_manager.platforms.youtube.comments import comment_text_sha256
 
     before_text = "Old owner reply ❤️"
@@ -281,11 +282,7 @@ def test_reply_update_plan_binds_exact_parent_reply_before_digest_and_complete_o
     )
     assert validate_comment_plan(plan) == []
 
-    for owner_parent_id in (
-        "channel-1",
-        "UCeSJsC6go2c9pdJCuUI1BYA",
-        "UCMDnxfGZiBqcDzgUV1zjFpw",
-    ):
+    for owner_parent_id in ("channel-1", *CHANNEL_ID_TO_PROJECT_KEY):
         owner_parent = deepcopy(plan)
         owner_parent["operations"][0]["expected_parent_author_channel_id"] = owner_parent_id
         assert any(
