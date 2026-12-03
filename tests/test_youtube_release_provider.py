@@ -425,6 +425,31 @@ def test_visibility_update_accepted_response_stays_may_exist_until_readback(tmp_
     assert result.evidence["accepted_response"] is True
 
 
+def test_visibility_preserves_synthetic_field_and_records_contradictory_response(tmp_path: Path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "containsSyntheticMedia" not in json.loads(request.content)["status"]
+        return httpx.Response(
+            200, json={"id": "video123", "status": {"containsSyntheticMedia": False}}, request=request
+        )
+
+    provider = _provider(tmp_path, handler)
+    try:
+        result = provider.update_visibility(
+            video_id="video123",
+            status={
+                "privacyStatus": "public",
+                "license": "youtube",
+                "embeddable": True,
+                "publicStatsViewable": True,
+            },
+            preserve_synthetic=True,
+        )
+    finally:
+        provider.close()
+    assert result.provider_effect == "may_exist"
+    assert result.runtime["visibility_synthetic_preserve_write_response_verdict"] == "mismatch"
+
+
 def test_thumbnail_valid_json_receipt_is_verified(tmp_path: Path) -> None:
     image = tmp_path / "cover.jpg"
     image.write_bytes(b"image")

@@ -293,6 +293,23 @@ def test_metadata_verdict_accepts_tag_reordering_but_requires_observed_boolean(t
     assert evidence["contains_synthetic_media_verdict"] == "unobserved"
 
 
+def test_metadata_verdict_requires_observed_self_declared_made_for_kids(tmp_path: Path) -> None:
+    plan, _, _, _ = _fixture(tmp_path)
+    raw = {
+        "snippet": {
+            "title": plan["snippet"]["title"],
+            "description": plan["snippet"]["description"],
+            "categoryId": plan["snippet"]["categoryId"],
+            "tags": list(plan["snippet"]["tags"]),
+        },
+        "status": {**plan["initial_status"]},
+    }
+    del raw["status"]["selfDeclaredMadeForKids"]
+    verified, evidence = metadata_verdict(plan, raw)
+    assert verified is False
+    assert evidence["self_declared_made_for_kids_match"] is False
+
+
 def test_metadata_verdict_preserves_tag_multiplicity(tmp_path: Path) -> None:
     plan, _, _, _ = _fixture(tmp_path)
     raw = {
@@ -517,7 +534,11 @@ def test_metadata_accepted_but_unobserved_synthetic_stays_may_exist(tmp_path: Pa
         stable_journal=stable,
         provider=fake,
     )
-    assert child_by_id(release, "metadata-status")["provider_effect"] == "may_exist"
+    metadata_child = child_by_id(release, "metadata-status")
+    assert metadata_child["provider_effect"] == "may_exist"
+    assert metadata_child["runtime"]["metadata_readback"]["video_id"] == "video123"
+    assert metadata_child["runtime"]["metadata_readback"]["fields_match"] is True
+    assert metadata_child["runtime"]["metadata_readback"]["contains_synthetic_media_verdict"] == "unobserved"
     assert fake.calls == ["read_video", "update_metadata_status", "read_video"]
     assert fake.metadata_status_payload is not None
     assert fake.metadata_status_payload["publicStatsViewable"] is False
@@ -878,7 +899,7 @@ def test_status_update_postwrite_readback_requires_exact_video_and_channel(
 
 @pytest.mark.parametrize("missing_field", ["containsSyntheticMedia", "selfDeclaredMadeForKids"])
 @pytest.mark.parametrize("missing_stage", ["prewrite", "postwrite"])
-def test_visibility_update_stays_ambiguous_when_creator_field_is_unobserved(
+def test_visibility_update_preserves_synthetic_but_requires_kids_readback(
     tmp_path: Path,
     missing_field: str,
     missing_stage: str,
@@ -918,8 +939,11 @@ def test_visibility_update_stays_ambiguous_when_creator_field_is_unobserved(
         stable_journal=stable,
         provider=fake,
     )
-    assert child_by_id(release, "visibility-publication")["provider_effect"] == "may_exist"
+    expected = "verified" if missing_field == "containsSyntheticMedia" else "may_exist"
+    assert child_by_id(release, "visibility-publication")["provider_effect"] == expected
     assert fake.calls == ["read_video", "update_visibility", "read_video"]
+    assert fake.visibility_status_payload is not None
+    assert "containsSyntheticMedia" not in fake.visibility_status_payload
 
 
 def test_visibility_publication_requires_verified_metadata_child_before_provider_read(tmp_path: Path) -> None:
@@ -1018,6 +1042,59 @@ def test_visibility_update_requires_converged_readback(tmp_path: Path) -> None:
     assert fake.visibility_status_payload is not None
     assert fake.visibility_status_payload["publicStatsViewable"] is False
     assert "publishAt" not in fake.visibility_status_payload
+
+
+@pytest.mark.parametrize("contradiction", ["prewrite", "postwrite", "write-response"])
+def test_visibility_preservation_never_ignores_explicit_synthetic_contradiction(
+    tmp_path: Path, contradiction: str
+) -> None:
+    plan, _, stable, _ = _fixture(tmp_path)
+    journal = read_json(stable)
+    release = _advance(
+        journal["release"],
+        "upload-session",
+        runtime={"session_url": SESSION, "session_url_sha256": SHA_X},
+    )
+    for child in ("upload", "processing-private", "metadata-status", "thumbnail"):
+        release = _advance(release, child, remote_id="video123")
+    journal["release"] = release
+    before_status = {**plan["initial_status"], "publicStatsViewable": False}
+    after_status = {**before_status, "privacyStatus": "public"}
+    after_status.pop("containsSyntheticMedia")
+    fake = FakeProvider()
+    if contradiction == "prewrite":
+        before_status["containsSyntheticMedia"] = False
+    elif contradiction == "postwrite":
+        after_status["containsSyntheticMedia"] = False
+    else:
+        fake.visibility_result = ReleaseProviderResult(
+            provider_effect="may_exist",
+            remote_id="video123",
+            evidence={"accepted_response": True},
+            runtime={"visibility_synthetic_preserve_write_response_verdict": "mismatch"},
+        )
+    fake.readbacks = [{"status": before_status}, {"status": after_status}]
+    if contradiction == "prewrite":
+        with pytest.raises(UploadPlanError, match="contradicts"):
+            execute_child(
+                child_id="visibility-publication",
+                plan=plan,
+                journal=journal,
+                release=release,
+                stable_journal=stable,
+                provider=fake,
+            )
+        assert fake.calls == ["read_video"]
+    else:
+        release = execute_child(
+            child_id="visibility-publication",
+            plan=plan,
+            journal=journal,
+            release=release,
+            stable_journal=stable,
+            provider=fake,
+        )
+        assert child_by_id(release, "visibility-publication")["provider_effect"] == "may_exist"
 
 
 def test_optional_thumbnail_and_comment_are_verified_without_provider_write(tmp_path: Path) -> None:
@@ -1282,9 +1359,11 @@ def test_reconcile_keeps_existing_publish_at_mismatch_ambiguous(
 
 
 @pytest.mark.parametrize("missing_field", ["containsSyntheticMedia", "selfDeclaredMadeForKids"])
-def test_visibility_reconcile_does_not_inherit_missing_creator_fields_from_metadata_child(
+@pytest.mark.parametrize("synthetic_in_intent", [True, False])
+def test_visibility_reconcile_distinguishes_preservation_from_explicit_update(
     tmp_path: Path,
     missing_field: str,
+    synthetic_in_intent: bool,
 ) -> None:
     plan, plan_path, stable, _ = _fixture(tmp_path)
     journal = read_json(stable)
@@ -1302,6 +1381,8 @@ def test_visibility_reconcile_does_not_inherit_missing_creator_fields_from_metad
         "privacyStatus": "public",
         "publicStatsViewable": False,
     }
+    if not synthetic_in_intent:
+        expected_status.pop("containsSyntheticMedia")
     child_payload = {
         "video_id": "video123",
         "target_channel_id": CHANNEL_ID,
@@ -1322,7 +1403,7 @@ def test_visibility_reconcile_does_not_inherit_missing_creator_fields_from_metad
     journal["release"] = release
     write_json_atomic(stable, journal)
     actual_status = dict(expected_status)
-    actual_status.pop(missing_field)
+    actual_status.pop(missing_field, None)
     fake = FakeProvider()
     fake.readbacks = [{"status": actual_status}]
 
@@ -1333,7 +1414,8 @@ def test_visibility_reconcile_does_not_inherit_missing_creator_fields_from_metad
         )
         == 0
     )
-    assert child_by_id(_release(stable), "visibility-publication")["provider_effect"] == "may_exist"
+    expected = "verified" if not synthetic_in_intent and missing_field == "containsSyntheticMedia" else "may_exist"
+    assert child_by_id(_release(stable), "visibility-publication")["provider_effect"] == expected
     assert fake.calls == ["read_video"]
 
 

@@ -69,7 +69,7 @@ def _json_digest(payload: object) -> str:
     return canonical_sha256(payload)
 
 
-def _validate_status_update(status: dict[str, Any]) -> None:
+def _validate_status_update(status: dict[str, Any], *, allow_synthetic_omission: bool = False) -> None:
     if not isinstance(status, dict):
         raise YouTubeReleaseProviderError("YouTube status update must be an object.")
     required = (
@@ -77,8 +77,9 @@ def _validate_status_update(status: dict[str, Any]) -> None:
         "license",
         "embeddable",
         "publicStatsViewable",
-        "containsSyntheticMedia",
     )
+    if not allow_synthetic_omission:
+        required += ("containsSyntheticMedia",)
     missing = [field for field in required if field not in status]
     if missing:
         raise YouTubeReleaseProviderError(
@@ -89,6 +90,8 @@ def _validate_status_update(status: dict[str, Any]) -> None:
     if status.get("license") not in {"youtube", "creativeCommon"}:
         raise YouTubeReleaseProviderError("Status update license is invalid.")
     for property_name in ("embeddable", "publicStatsViewable", "containsSyntheticMedia"):
+        if property_name == "containsSyntheticMedia" and allow_synthetic_omission and property_name not in status:
+            continue
         if type(status.get(property_name)) is not bool:
             raise YouTubeReleaseProviderError(f"Status update {property_name} must be an explicit boolean.")
     if "selfDeclaredMadeForKids" in status and type(status["selfDeclaredMadeForKids"]) is not bool:
@@ -974,8 +977,13 @@ class YouTubeReleaseProvider(HttpClientOwner):
         *,
         video_id: str,
         status: dict[str, Any],
+        preserve_synthetic: bool | None = None,
     ) -> ReleaseProviderResult:
-        _validate_status_update(status)
+        if preserve_synthetic is not None and (
+            type(preserve_synthetic) is not bool or "containsSyntheticMedia" in status
+        ):
+            raise YouTubeReleaseProviderError("Synthetic-media preservation requires omission from the visibility payload.")
+        _validate_status_update(status, allow_synthetic_omission=preserve_synthetic is not None)
         response, failure = self._mutation_request(
             "PUT",
             f"{self.api_base_url}/videos",
@@ -1002,6 +1010,13 @@ class YouTubeReleaseProvider(HttpClientOwner):
         response_status = (payload or {}).get("status")
         if not isinstance(response_status, dict):
             response_status = {}
+        runtime: dict[str, Any] = {}
+        if preserve_synthetic is not None:
+            if "containsSyntheticMedia" not in response_status:
+                verdict = "unobserved"
+            else:
+                verdict = "verified" if response_status["containsSyntheticMedia"] is preserve_synthetic else "mismatch"
+            runtime["visibility_synthetic_preserve_write_response_verdict"] = verdict
         return ReleaseProviderResult(
             provider_effect="may_exist",
             remote_id=video_id,
@@ -1010,7 +1025,9 @@ class YouTubeReleaseProvider(HttpClientOwner):
                 "provider_payload_sha256": _json_digest(payload) if payload is not None else None,
                 "accepted_response": True,
                 **_status_write_response_evidence(status, response_status),
+                **runtime,
             },
+            runtime=runtime,
         )
 
     def create_top_level_comment(

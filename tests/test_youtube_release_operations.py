@@ -48,6 +48,7 @@ from video_channel_manager.youtube_upload_plan import (
 CHANNEL_ID = "UC-78ys2S3cQ3lpqgXfo-SvQ"
 VIDEO_ID = "x-puy27S2qs"
 REMOTE_REVISION = "sha256:" + "d" * 64
+METADATA_READBACK_SHA256 = "sha256:" + "a" * 64
 
 
 def _intent(tmp_path: Path) -> dict:
@@ -449,16 +450,52 @@ def test_record_manual_pin_evidence_is_provider_free_and_terminal(tmp_path: Path
     assert child["evidence_sha256"] == canonical_sha256(evidence)
 
 
-def _unresolved_metadata_release(plan: dict) -> dict:
-    release = mark_existing_target_adopted(
-        build_release_state(
-            upload_key_sha256=plan["upload_key_sha256"],
-            release_plan_sha256=plan["release_plan_sha256"],
-        ),
-        video_id=VIDEO_ID,
-        remote_revision=REMOTE_REVISION,
-        evidence={"adopted": True},
+def _unresolved_metadata_release(
+    plan: dict,
+    *,
+    adopted: bool = True,
+    include_readback: bool = True,
+    fields_match: bool = True,
+    write_response_actual: bool | None = True,
+    synthetic_verdict: str = "unobserved",
+    synthetic_actual: bool | None = None,
+) -> dict:
+    release = build_release_state(
+        upload_key_sha256=plan["upload_key_sha256"],
+        release_plan_sha256=plan["release_plan_sha256"],
     )
+    if adopted:
+        release = mark_existing_target_adopted(
+            release,
+            video_id=VIDEO_ID,
+            remote_revision=REMOTE_REVISION,
+            evidence={"adopted": True},
+        )
+    else:
+        release = mark_existing_target_absent(release, evidence={"reviewed_absent": True})
+        release = prepare_child(
+            release,
+            child_id="upload-session",
+            payload={"video_id": VIDEO_ID, "fixture": "new upload session"},
+        )
+        release = transition_child(
+            release,
+            child_id="upload-session",
+            provider_effect="verified",
+            evidence={"session_created": True},
+        )
+        release = prepare_child(
+            release,
+            child_id="upload",
+            payload={"video_id": VIDEO_ID, "fixture": "new upload"},
+        )
+        release = transition_child(
+            release,
+            child_id="upload",
+            provider_effect="verified",
+            remote_id=VIDEO_ID,
+            evidence={"upload_completed": True},
+        )
     release = prepare_child(
         release,
         child_id="processing-private",
@@ -474,14 +511,35 @@ def _unresolved_metadata_release(plan: dict) -> dict:
     release = prepare_child(
         release,
         child_id="metadata-status",
-        payload={"video_id": VIDEO_ID, "status": plan["initial_status"]},
+        payload={"video_id": VIDEO_ID, "status": plan["initial_status"], "snippet": plan["snippet"]},
     )
+    metadata_readback = {
+        "video_id": VIDEO_ID,
+        "fields_match": fields_match,
+        "self_declared_made_for_kids_match": fields_match,
+        "contains_synthetic_media_verdict": synthetic_verdict,
+        "contains_synthetic_media_actual": synthetic_actual,
+        "provider_readback_sha256": METADATA_READBACK_SHA256,
+    }
+    write_response_verdict = (
+        "verified" if write_response_actual is True else "mismatch" if write_response_actual is False else "unobserved"
+    )
+    runtime_updates = {
+        "accepted_response": True,
+        "metadata_readback": metadata_readback,
+        "metadata_write_response": {
+            "expected": True,
+            "actual": write_response_actual,
+            "verdict": write_response_verdict,
+        },
+    }
     return transition_child(
         release,
         child_id="metadata-status",
         provider_effect="may_exist",
         remote_id=VIDEO_ID,
-        evidence={"contains_synthetic_media_write_response_actual": True},
+        evidence={"write_response": runtime_updates["metadata_write_response"], "readback": metadata_readback},
+        runtime_updates=runtime_updates if include_readback else {"accepted_response": True},
     )
 
 
@@ -498,6 +556,7 @@ def _manual_metadata_evidence(plan: dict) -> dict:
         "field": "AI use",
         "observed_value": True,
         "manual_observation": "Exact adopted video opened in Studio; Attributes shows AI use = Yes.",
+        "provider_readback_sha256": METADATA_READBACK_SHA256,
     }
 
 
@@ -546,6 +605,7 @@ def test_record_manual_metadata_evidence_requires_exact_studio_binding(tmp_path:
         ("field", "containsSyntheticMedia", "AI use field"),
         ("observed_value", False, "boolean AI use value Yes"),
         ("manual_observation", "", "manual_observation"),
+        ("provider_readback_sha256", "sha256:" + "b" * 64, "same exact-video independent readback"),
     ],
 )
 def test_record_manual_metadata_evidence_rejects_unbound_or_incomplete_proof(
@@ -574,6 +634,228 @@ def test_record_manual_metadata_evidence_rejects_unbound_or_incomplete_proof(
     evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
 
     with pytest.raises(UploadPlanError, match=message):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_rejects_non_adopted_new_upload(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = planned_journal(_intent(tmp_path))
+    journal.update(
+        {
+            "state": "verified",
+            "provider_effect": "verified",
+            "remote_video_id": VIDEO_ID,
+            "remote_revision": REMOTE_REVISION,
+            "release_plan_sha256": plan["release_plan_sha256"],
+            "release": _unresolved_metadata_release(plan, adopted=False),
+        }
+    )
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="verified adopted existing target"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_requires_verified_existing_target_child(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    existing_target = next(child for child in journal["release"]["children"] if child["child_id"] == "existing-target")
+    existing_target["provider_effect"] = "confirmed_absent"
+    existing_target["remote_id"] = None
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="verified adopted existing target"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_rejects_readback_for_another_video(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    metadata_child = next(child for child in journal["release"]["children"] if child["child_id"] == "metadata-status")
+    metadata_child["runtime"]["metadata_readback"]["video_id"] = "different-video"
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="exact-video independent readback"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_rejects_false_synthetic_readback(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(
+        plan,
+        synthetic_verdict="mismatch",
+        synthetic_actual=False,
+    )
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="unobserved synthetic field"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_rejects_missing_independent_readback(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan, include_readback=False)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="saved independent metadata readback"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_rejects_other_metadata_mismatch(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan, fields_match=False)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="unobserved synthetic field"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_rejects_false_write_response(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan, write_response_actual=False)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="cannot override a contradictory synthetic disclosure write response"):
         record_manual_evidence(
             argparse.Namespace(
                 plan=plan_path,
