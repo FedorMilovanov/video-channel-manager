@@ -615,6 +615,7 @@ def test_concurrent_owner_edit_positive_reconciliation(
     writer.update_top_level_comment.assert_not_called()
     writer.create_reply.assert_not_called()
 
+
 def _reply_update_plan(path: Path, *, text: str = "Corrected reply ❤️") -> dict[str, Any]:
     before = {
         "reply-1": comment_text_sha256("Old owner reply ❤️"),
@@ -752,9 +753,7 @@ def test_reply_update_cli_reconciles_ambiguous_put_without_second_mutation(
     assert result["comment_sha256"] == plan["operations"][0]["comment_sha256"]
 
 
-def test_reply_update_cli_quota_refusal_blocks_before_intent(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_reply_update_cli_quota_refusal_blocks_before_intent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from video_channel_manager.platforms.youtube.comments import YouTubeCommentError
 
     path, _, writer, _ = _setup(tmp_path, monkeypatch)
@@ -766,6 +765,7 @@ def test_reply_update_cli_quota_refusal_blocks_before_intent(
         _run_reply_update(path, plan, execute=True)
     writer.update_reply.assert_not_called()
     assert not list((tmp_path / "reports").glob("*.json"))
+
 
 def test_reply_update_cli_rejects_stale_before_inventory_before_intent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
