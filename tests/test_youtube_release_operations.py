@@ -777,6 +777,96 @@ def test_record_manual_metadata_evidence_rejects_false_synthetic_readback(tmp_pa
     assert stable.read_bytes() == before
 
 
+def test_record_manual_metadata_evidence_rejects_missing_independent_readback(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan, include_readback=False)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="saved independent metadata readback"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_rejects_other_metadata_mismatch(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan, fields_match=False)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="unobserved synthetic field"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
+def test_record_manual_metadata_evidence_rejects_false_write_response(tmp_path: Path) -> None:
+    plan = _plan(tmp_path)
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    stable = journal_path(tmp_path / "state", plan["upload_key_sha256"])
+    journal = adopted_journal(
+        _live_evidence(plan),
+        remote_video_id=VIDEO_ID,
+        remote_channel_id=CHANNEL_ID,
+        remote_revision=REMOTE_REVISION,
+    )
+    journal["release"] = _unresolved_metadata_release(plan, write_response_actual=False)
+    journal["release_plan_sha256"] = plan["release_plan_sha256"]
+    write_json_atomic(stable, journal)
+    evidence_path = tmp_path / "manual-metadata.json"
+    evidence_path.write_text(json.dumps(_manual_metadata_evidence(plan)), encoding="utf-8")
+
+    before = stable.read_bytes()
+    with pytest.raises(UploadPlanError, match="cannot override a contradictory synthetic disclosure write response"):
+        record_manual_evidence(
+            argparse.Namespace(
+                plan=plan_path,
+                data_dir=tmp_path / "state",
+                child="metadata-status",
+                evidence=evidence_path,
+            )
+        )
+    assert stable.read_bytes() == before
+
+
 def test_record_manual_evidence_rejects_unreviewed_or_wrong_child(tmp_path: Path) -> None:
     plan = _plan(tmp_path)
     plan_path = tmp_path / "plan.json"
