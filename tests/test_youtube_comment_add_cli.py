@@ -795,4 +795,3 @@ def test_reply_update_cli_never_targets_another_reply_with_matching_text(
         _run_reply_update(path, plan, execute=True)
     writer.update_reply.assert_not_called()
     assert not list((tmp_path / "reports").glob("*.json"))
-
