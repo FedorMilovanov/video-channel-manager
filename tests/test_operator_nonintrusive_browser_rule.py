@@ -128,7 +128,7 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
     def test_current_state_surfaces_rutube_migration_hold(self):
         current_state = (ROOT / "docs/operations/current-state.md").read_text(encoding="utf-8")
         self.assertIn("## RUTUBE / Legendary Poet YouTube transfer", current_state)
-        self.assertIn("no native bulk transfer has started", current_state)
+        self.assertIn("No native bulk transfer has started", current_state)
         self.assertIn("199 unique owner-upload IDs (197 public, 2 unlisted)", current_state)
         self.assertIn("unresolved one-public-video discrepancy", current_state)
         self.assertIn("studio_object_created", current_state)
