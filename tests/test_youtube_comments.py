@@ -1011,7 +1011,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         if params.get("id") == "reply-1":
             direct = json.loads(json.dumps(replies[0]))
             if case == "bad-readback":
-                direct["id"] = "unexpected-readback"
+                direct["snippet"]["textOriginal"] = "Readback has not converged"
             return httpx.Response(200, json={"items": [direct]})
         assert params["parentId"] == "parent-1"
         listing_calls += 1
@@ -1021,7 +1021,11 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
             return httpx.Response(200, json={"items": initial})
         return httpx.Response(200, json={"items": replies})
 
-    writer = _writer(tmp_path, httpx.MockTransport(handle), verify_delays_seconds=(0.0, 0.0))
+    writer = _writer(
+        tmp_path,
+        httpx.MockTransport(handle),
+        verify_delays_seconds=(0.01, 0.01) if case == "delay" else (0.0, 0.0),
+    )
     expected = {
         "reply-1": comment_text_sha256("Old owner reply ❤️"),
         "reply-2": comment_text_sha256("Another owner reply"),
