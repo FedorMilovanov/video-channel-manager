@@ -886,3 +886,327 @@ def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Pat
     writer.token_store.save_token(writer.account_alias, ro_token)
     with pytest.raises(YouTubeWriteScopeError, match="read-only"):
         writer._token(require_write=True)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "ok",
+        "delay",
+        "stale-map",
+        "wrong-parent",
+        "wrong-parent-author",
+        "wrong-video",
+        "wrong-channel",
+        "missing-target",
+        "duplicate-target",
+        "wrong-author",
+        "changed-before",
+        "parent-changed",
+        "owner-parent",
+        "related-owner-parent",
+        "count",
+        "unknown",
+        "cannot-reply",
+        "already-updated",
+        "bad-response",
+        "bad-readback",
+        "extra-after",
+        "never-visible",
+        "readback-missing",
+        "readback-quota",
+    ],
+)
+def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: Path, case: str) -> None:
+    from video_channel_manager.platforms.youtube.comments import comment_text_sha256
+    from video_channel_manager.platforms.youtube.store import quota_cost
+
+    assert quota_cost("PUT", "comments") == ("shared", 50)
+    original = [
+        _reply_record("reply-1", "Old owner reply ❤️", parent="other-parent" if case == "wrong-parent" else "parent-1"),
+        _reply_record("reply-2", "Another owner reply"),
+    ]
+    if case == "already-updated":
+        original[0]["snippet"]["textOriginal"] = "Corrected owner reply ❤️"
+    if case == "missing-target":
+        original = original[1:]
+    if case == "duplicate-target":
+        original.append(json.loads(json.dumps(original[0])))
+    if case == "wrong-author":
+        original[0]["snippet"]["authorChannelId"]["value"] = "viewer"
+    if case == "changed-before":
+        original[0]["snippet"]["textOriginal"] = "Changed by someone else"
+    replies = [json.loads(json.dumps(item)) for item in original]
+    initial = [json.loads(json.dumps(item)) for item in original]
+    posts: list[dict[str, Any]] = []
+    intents: list[str] = []
+    requests_seen: list[tuple[str, str]] = []
+    listing_calls = 0
+    parent_author = (
+        "channel-1"
+        if case == "owner-parent"
+        else "UCMDnxfGZiBqcDzgUV1zjFpw"
+        if case == "related-owner-parent"
+        else "other-viewer"
+        if case == "wrong-parent-author"
+        else "viewer"
+    )
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal listing_calls
+        requests_seen.append((request.method, request.url.path))
+        params = request.url.params
+        path = request.url.path
+        if request.method == "PUT":
+            assert path == "/comments"
+            assert intents == ["intent"]
+            body = json.loads(request.content)
+            assert body == {"id": "reply-1", "snippet": {"textOriginal": "Corrected owner reply ❤️"}}
+            posts.append(body)
+            if case == "unknown":
+                raise httpx.ReadTimeout("unknown", request=request)
+            if case == "bad-response":
+                return httpx.Response(200, json=_reply_record("unexpected-reply", "Corrected owner reply ❤️"))
+            updated = _reply_record("reply-1", "Corrected owner reply ❤️")
+            replies[0] = updated
+            if case == "extra-after":
+                replies.append(_reply_record("reply-3", "Additional owner reply"))
+            return httpx.Response(200, json=updated)
+        if path == "/videos":
+            video = _video()
+            if case == "wrong-video":
+                video["id"] = "other-video"
+            if case == "wrong-channel":
+                video["snippet"]["channelId"] = "other-channel"
+            return httpx.Response(200, json={"items": [video]})
+        if path == "/commentThreads":
+            if params["moderationStatus"] != "published":
+                return httpx.Response(200, json={"items": []})
+            parent = _thread(
+                "parent-1",
+                "Changed parent" if case == "parent-changed" else "Viewer text",
+                author_channel_id=parent_author,
+            )
+            parent["snippet"].update(
+                {
+                    "canReply": case != "cannot-reply",
+                    "totalReplyCount": len(replies) + (1 if case == "count" else 0),
+                }
+            )
+            return httpx.Response(200, json={"items": [parent]})
+        assert path == "/comments"
+        if params.get("id") == "parent-1":
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        _comment(
+                            "parent-1",
+                            "Changed parent" if case == "parent-changed" else "Viewer text",
+                            author_channel_id=parent_author,
+                        )
+                    ]
+                },
+            )
+        if params.get("id") == "reply-1":
+            if case == "readback-missing":
+                return httpx.Response(200, json={"items": []})
+            if case == "readback-quota":
+                return httpx.Response(403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}})
+            direct = json.loads(json.dumps(replies[0]))
+            if case == "bad-readback":
+                direct["snippet"]["textOriginal"] = "Readback has not converged"
+            return httpx.Response(200, json={"items": [direct]})
+        assert params["parentId"] == "parent-1"
+        listing_calls += 1
+        if case == "never-visible" and posts:
+            return httpx.Response(200, json={"items": initial})
+        if case == "delay" and len(posts) == 1 and listing_calls == 2:
+            return httpx.Response(200, json={"items": initial})
+        return httpx.Response(200, json={"items": replies})
+
+    writer = _writer(
+        tmp_path,
+        httpx.MockTransport(handle),
+        verify_delays_seconds=(0.01, 0.01) if case == "delay" else (0.0, 0.0),
+    )
+    expected = {
+        "reply-1": comment_text_sha256("Old owner reply ❤️"),
+        "reply-2": comment_text_sha256("Another owner reply"),
+    }
+    if case == "stale-map":
+        expected["reply-2"] = comment_text_sha256("Stale reviewed text")
+    args = dict(
+        parent_id="parent-1",
+        reply_id="reply-1",
+        video_id="video-1",
+        expected_channel_id="channel-1",
+        expected_video_title="Title",
+        expected_parent_author=(
+            "channel-1"
+            if case == "owner-parent"
+            else "UCMDnxfGZiBqcDzgUV1zjFpw"
+            if case == "related-owner-parent"
+            else "viewer"
+        ),
+        expected_parent_text="Viewer text",
+        expected_reply_text="Old owner reply ❤️",
+        expected_owned_replies=expected,
+        new_text="Corrected owner reply ❤️",
+        max_pages=2,
+        before_dispatch=lambda: intents.append("intent"),
+    )
+    if case in {"ok", "delay", "cannot-reply", "already-updated"}:
+        result = writer.update_reply(**args)
+        assert result.comment_id == "reply-1"
+        assert result.thread_id == "parent-1"
+        assert result.text == "Corrected owner reply ❤️"
+        expected_mutations = 0 if case == "already-updated" else 1
+        assert len(posts) == len(intents) == expected_mutations
+        assert replies[1]["id"] == "reply-2"
+        if case == "delay":
+            assert listing_calls == 3
+    else:
+        with pytest.raises(YouTubeCommentError):
+            writer.update_reply(**args)
+        after_dispatch = {
+            "unknown",
+            "bad-response",
+            "bad-readback",
+            "extra-after",
+            "never-visible",
+            "readback-missing",
+            "readback-quota",
+        }
+        assert len(posts) == len(intents) == (1 if case in after_dispatch else 0)
+        if case in {"owner-parent", "related-owner-parent"}:
+            assert requests_seen == []
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "missing-parent",
+        "missing-intent",
+        "invalid-owner-map",
+        "wrong-before-digest",
+        "duplicate-new-digest",
+        "same-new-text",
+    ],
+)
+def test_guarded_reply_update_rejects_invalid_reviewed_inputs_before_http(tmp_path: Path, case: str) -> None:
+    from video_channel_manager.platforms.youtube.comments import comment_text_sha256
+
+    requests_seen: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests_seen.append(request)
+        raise AssertionError("Invalid reviewed input must fail before provider access.")
+
+    writer = _writer(tmp_path, httpx.MockTransport(handle))
+    args: dict[str, Any] = {
+        "parent_id": "parent-1",
+        "reply_id": "reply-1",
+        "video_id": "video-1",
+        "expected_channel_id": "channel-1",
+        "expected_video_title": "Title",
+        "expected_parent_author": "viewer",
+        "expected_parent_text": "Viewer text",
+        "expected_reply_text": "Old owner reply ❤️",
+        "expected_owned_replies": {
+            "reply-1": comment_text_sha256("Old owner reply ❤️"),
+            "reply-2": comment_text_sha256("Another owner reply"),
+        },
+        "new_text": "Corrected owner reply ❤️",
+        "max_pages": 2,
+        "before_dispatch": lambda: pytest.fail("Invalid reviewed input must not persist intent."),
+    }
+    if case == "missing-parent":
+        args["parent_id"] = ""
+    elif case == "missing-intent":
+        args["before_dispatch"] = None
+    elif case == "invalid-owner-map":
+        args["expected_owned_replies"] = {"reply-1": "not-a-sha256-digest"}
+    elif case == "wrong-before-digest":
+        args["expected_owned_replies"]["reply-1"] = comment_text_sha256("Different before text")
+    elif case == "duplicate-new-digest":
+        args["expected_owned_replies"]["reply-2"] = comment_text_sha256("Corrected owner reply ❤️")
+    else:
+        args["new_text"] = "Old owner reply ❤️"
+
+    with pytest.raises(ValueError):
+        writer.update_reply(**args)
+    assert requests_seen == []
+
+
+def test_guarded_reply_quota_reservations_cover_reply_post_and_update_put(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    writer = _writer(
+        tmp_path,
+        httpx.MockTransport(lambda request: pytest.fail("Quota reservation must not call the provider.")),
+        verify_delays_seconds=(0.0, 0.0),
+    )
+    reservations: list[tuple[int, bool]] = []
+
+    class Guard:
+        @contextmanager
+        def reserve(self, units: int, *, require_reviewed: bool) -> Any:
+            reservations.append((units, require_reviewed))
+            yield
+
+    monkeypatch.setattr(writer, "_quota_guard", Guard())
+    with writer.reserve_guarded_reply_wave(max_pages=2):
+        pass
+    with writer.reserve_guarded_reply_update_wave(max_pages=2):
+        pass
+
+    attempts = writer.retry_policy.max_attempts
+    delays = len(writer.verify_delays_seconds)
+    expected_units = 50 + (3 + (3 + delays) * (4 * 2 + 2)) * attempts
+    assert reservations == [(expected_units, True), (expected_units, True)]
+
+
+@pytest.mark.parametrize(
+    "method_name",
+    ["reserve_guarded_reply_wave", "reserve_guarded_reply_update_wave"],
+)
+def test_guarded_reply_quota_reservations_translate_shared_quota_refusal(
+    tmp_path: Path, method_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import contextmanager
+
+    from video_channel_manager.platforms.youtube.store import YouTubeQuotaBlocked
+
+    writer = _writer(
+        tmp_path,
+        httpx.MockTransport(lambda request: pytest.fail("Quota refusal must happen before provider access.")),
+    )
+
+    class Guard:
+        @contextmanager
+        def reserve(self, units: int, *, require_reviewed: bool) -> Any:
+            if require_reviewed:
+                raise YouTubeQuotaBlocked("shared quota unavailable")
+            yield
+
+    monkeypatch.setattr(writer, "_quota_guard", Guard())
+    with pytest.raises(YouTubeCommentError, match="shared quota unavailable"):
+        with getattr(writer, method_name)(max_pages=2):
+            pytest.fail("Quota refusal must prevent entry.")
+
+
+def test_guarded_reply_update_quota_requires_positive_page_bound_and_guard(tmp_path: Path) -> None:
+    writer = _writer(
+        tmp_path,
+        httpx.MockTransport(lambda request: pytest.fail("Invalid quota admission must not call the provider.")),
+    )
+    with pytest.raises(YouTubeCommentError, match="positive reply page bound"):
+        with writer.reserve_guarded_reply_update_wave(max_pages=0):
+            pytest.fail("Invalid page bound must prevent entry.")
+    writer._quota_guard = None
+    with pytest.raises(YouTubeCommentError, match="positive reply page bound"):
+        with writer.reserve_guarded_reply_update_wave(max_pages=2):
+            pytest.fail("Missing quota guard must prevent entry.")

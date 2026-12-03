@@ -298,6 +298,53 @@
       ]
     },
     {
+      "boundary_id": "youtube.comment.reply.update",
+      "proofs": [
+        {
+          "stages": [
+            "before_dispatch"
+          ],
+          "test_id": "tests/test_youtube_comments.py::test_guarded_reply_update_changes_only_exact_owner_reply_in_place[owner-parent]",
+          "claim": "A TLP-owned parent is refused before any provider request, intent or PUT."
+        },
+        {
+          "stages": [
+            "before_dispatch"
+          ],
+          "test_id": "tests/test_youtube_comments.py::test_guarded_reply_update_changes_only_exact_owner_reply_in_place[related-owner-parent]",
+          "claim": "A registered related-channel parent is refused before any provider request, intent or PUT."
+        },
+        {
+          "stages": [
+            "after_dispatch_before_response"
+          ],
+          "test_id": "tests/test_youtube_comments.py::test_guarded_reply_update_changes_only_exact_owner_reply_in_place[unknown]",
+          "claim": "A lost comments.update response causes one PUT and one durable intent; no replay."
+        },
+        {
+          "stages": [
+            "during_postflight"
+          ],
+          "test_id": "tests/test_youtube_comments.py::test_guarded_reply_update_changes_only_exact_owner_reply_in_place[readback-quota]",
+          "claim": "A quota refusal during direct readback leaves the single PUT unresolved and is never replayed."
+        },
+        {
+          "stages": [
+            "during_postflight"
+          ],
+          "test_id": "tests/test_youtube_comments.py::test_guarded_reply_update_changes_only_exact_owner_reply_in_place[delay]",
+          "claim": "Lagging reply inventory is polled within the bounded schedule and preserves all other owner replies."
+        },
+        {
+          "stages": [
+            "during_postflight"
+          ],
+          "test_id": "tests/test_youtube_comments.py::test_guarded_reply_update_changes_only_exact_owner_reply_in_place[never-visible]",
+          "claim": "A reply that never appears in the complete inventory remains unresolved after one PUT; no replay."
+        }
+      ]
+    },
+    {
       "boundary_id": "youtube.comment.update",
       "proofs": [
         {
