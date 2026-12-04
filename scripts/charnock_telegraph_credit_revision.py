@@ -133,9 +133,7 @@ def load_pair(key: str, repo_root: Path = ROOT) -> tuple[dict[str, Any], Any, An
     return contract, old, new
 
 
-def prepare_editorial_nodes(
-    live: list[Any], old: list[Any], new: list[Any]
-) -> tuple[str, list[Any], list[int]]:
+def prepare_editorial_nodes(live: list[Any], old: list[Any], new: list[Any]) -> tuple[str, list[Any], list[int]]:
     if len(old) != 57 or len(new) != len(old):
         raise UnsafeRevision("Unexpected editorial v2 node count")
     changed = [i for i, (a, b) in enumerate(zip(old, new, strict=True)) if a != b]
