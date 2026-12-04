@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       page:
-        description: Existing Telegraph page (no new page or Telegram post)
+        description: Existing Telegraph page or exact editorial revision (no new page or Telegram post)
         required: true
         type: choice
-        options: ["11", "12", "13"]
+        options: ["11", "12", "13", "13-editorial-v2"]
       mode:
         description: Plan publicly; apply only the reviewed exact digests
         type: choice
