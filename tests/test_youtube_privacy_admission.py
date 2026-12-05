@@ -185,6 +185,7 @@ def test_all_four_stored_token_boundaries_block_missing_consent_before_refresh_o
 
 def test_receipt_is_rechecked_for_each_request_on_a_long_lived_client(tmp_path: Path) -> None:
     store = _store(tmp_path)
+    store.save_token("account", _token(expired=False))
     receipt = _write_receipt(store)
     calls = 0
 
