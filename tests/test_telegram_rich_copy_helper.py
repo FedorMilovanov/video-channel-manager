@@ -124,7 +124,7 @@ class _Links(HTMLParser):
 def test_renderer_builds_safe_dom_and_preserves_story_transports() -> None:
     helper = _helper()
     assert "innerHTML" not in helper
-    renderer = helper[helper.index("  function escapeHtml(value)"):helper.index("  function environmentReport()")]
+    renderer = helper[helper.index("  function escapeHtml(value)") : helper.index("  function environmentReport()")]
     inputs = [
         {"text": "**[Тест](https://example.com/a_b?x=1&y=2)** #история_горельефа_метро", "story": True},
         {"text": '[x](https://example.com"data-extra="bad)', "story": False},
@@ -202,7 +202,7 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'
     assert "error" in results[1] and "error" in results[2]
     assert results[3]["html"] == (
         "<b>Заголовок</b><br><br>Первый абзац: <i>курсив 😀</i>, ё.<br>Вторая строка."
-        "<br><br>⠀<br><br><a href=\"https://telegram.org/tour/stories\">Ссылка</a>"
+        '<br><br>⠀<br><br><a href="https://telegram.org/tour/stories">Ссылка</a>'
         "<br><br>#история_метро"
     )
     assert results[3]["visible"].endswith("Ссылка\n\n#история_метро")
@@ -220,8 +220,7 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'
     assert "error" in results[7]
     assert results[8]["html"] == "<b>жирный 😀 текст</b> и <i>курсив 😀</i>"
     assert results[9]["html"] == (
-        "<b>Жирный</b> и <i>курсив</i>.<br><br>"
-        "<blockquote>«Цитата»<br><i>Источник</i></blockquote>"
+        "<b>Жирный</b> и <i>курсив</i>.<br><br><blockquote>«Цитата»<br><i>Источник</i></blockquote>"
     )
     assert results[9]["plain"] == "Жирный и курсив.\n\n«Цитата»\nИсточник"
     assert results[10]["html"] == "A<br>\u2060<br>⠀<br>B"

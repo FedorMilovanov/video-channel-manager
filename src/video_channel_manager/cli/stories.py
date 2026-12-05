@@ -25,9 +25,7 @@ def caption_metrics(text: str, limit: int) -> dict[str, object]:
     count = len(final)
     watched = Counter(f"U+{ord(char):04X}" for char in final if char in WATCH_CHARACTERS)
     controls = Counter(
-        f"U+{ord(char):04X}"
-        for char in final
-        if char != "\n" and unicodedata.category(char) in {"Cc", "Cf", "Cs"}
+        f"U+{ord(char):04X}" for char in final if char != "\n" and unicodedata.category(char) in {"Cc", "Cf", "Cs"}
     )
     pairs = (("«", "»"), ("“", "”"), ("(", ")"), ("[", "]"))
     unbalanced_pairs: list[str] = []
@@ -43,11 +41,7 @@ def caption_metrics(text: str, limit: int) -> dict[str, object]:
                     break
         if depth > 0:
             unbalanced_pairs.append(f"unclosed {opening}")
-    suspicious_punctuation = bool(
-        re.search(r"\s+[,.!?;:]", final)
-        or re.search(r"[!?]{2,}", final)
-        or unbalanced_pairs
-    )
+    suspicious_punctuation = bool(re.search(r"\s+[,.!?;:]", final) or re.search(r"[!?]{2,}", final) or unbalanced_pairs)
     return {
         "sha256": hashlib.sha256(encoded).hexdigest(),
         "code_points": count,
@@ -65,12 +59,8 @@ def caption_metrics(text: str, limit: int) -> dict[str, object]:
         "control_characters": dict(sorted(controls.items())),
         "unbalanced_pairs": unbalanced_pairs,
         "review_controls": bool(controls),
-        "review_whitespace": any(
-            line != line.strip() or "  " in line for line in final.split("\n")
-        ) or "\t" in final,
-        "review_markup": any(
-            marker in final for marker in ("*", "__", "<b>", "<i>", "</b>", "</i>", "<a ")
-        ),
+        "review_whitespace": any(line != line.strip() or "  " in line for line in final.split("\n")) or "\t" in final,
+        "review_markup": any(marker in final for marker in ("*", "__", "<b>", "<i>", "</b>", "</i>", "<a ")),
         "review_punctuation": suspicious_punctuation,
         "line_endings_normalized": final != text,
     }
@@ -127,9 +117,7 @@ def check_story(
     """Report exact local artifact identity and caption metrics; never post anything."""
     try:
         raw = caption.read_bytes()
-        caption_report = caption_metrics(
-            raw.decode("utf-8"), limit if limit is not None else BASELINE_LIMIT
-        )
+        caption_report = caption_metrics(raw.decode("utf-8"), limit if limit is not None else BASELINE_LIMIT)
         caption_report["file_sha256"] = hashlib.sha256(raw).hexdigest()
         image_report = image_metrics(image.read_bytes(), width, height)
     except (OSError, UnicodeError) as exc:
