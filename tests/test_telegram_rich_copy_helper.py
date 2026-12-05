@@ -49,9 +49,13 @@ def test_helper_refuses_an_unverified_environment_instead_of_silent_fallback() -
     assert "window.top === window.self" in helper
     assert "ClipboardItem.supports" in helper
     assert "text/html" in helper
-    # Every path either succeeds with a rich write or reports a hard failure.
+    # Rich paths fail closed; plain-only is an explicit, separately labelled canary.
     assert "✗ " in helper
     assert "✓ Clipboard API подтвердил HTML + plain" in helper
+    assert "await copyPlain(transportPlain)" in helper
+    assert "variant === 'plain'" in helper
+    assert "variant === 'markers'" in helper
+    assert "это НЕ rich copy" in helper
     for forbidden in (
         "execCommand",
         "document.designMode",
