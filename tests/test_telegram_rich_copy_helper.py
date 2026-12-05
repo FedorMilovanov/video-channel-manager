@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import json
 import re
+import shutil
+import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / "tools" / "telegram-rich-copy" / "index.html"
@@ -93,3 +99,61 @@ def test_helper_rejects_code_fences_and_renders_supported_constructs() -> None:
     # The operator gets a known-good payload to isolate clipboard regressions.
     assert "Жирный текст" in helper
     assert "Настоящий блок цитаты" in helper
+
+
+class _Links(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.tags: list[tuple[str, list[tuple[str, str | None]]]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.tags.append((tag, attrs))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required for executable renderer regression tests")
+def test_renderer_preserves_safe_links_and_rejects_attribute_injection() -> None:
+    helper = _helper()
+    start = helper.index("  function escapeHtml(value)")
+    end = helper.index("  function environmentReport()")
+    renderer = helper[start:end]
+    inputs = [
+        {"text": "**[Тест](https://example.com/a_b?x=1&y=2)** #история_горельефа_метро", "story": False},
+        {"text": '[x](https://example.com"data-extra="bad)', "story": False},
+        {"text": "[x](javascript:bad)", "story": True},
+        {"text": "**Заголовок**\r\n\r\n*Курсив*\n\n⠀\n\n#история_метро", "story": True},
+        {"text": '<img src=x onerror=bad> & "цитата"', "story": False},
+        {"text": "https://example.com/_path_/page #история_метро", "story": True},
+    ]
+    script = renderer + """
+const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const results = input.map(item => {
+  try {
+    return {html: item.story ? storyMarkdownToHtml(item.text) : markdownToTelegramHtml(item.text)};
+  } catch (error) {
+    return {error: error.message};
+  }
+});
+console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301')}));
+"""
+    completed = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps(inputs, ensure_ascii=False),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=15,
+    )
+    output = json.loads(completed.stdout)
+    results = output["results"]
+    parsed = _Links()
+    parsed.feed(results[0]["html"])
+    assert parsed.tags == [("b", []), ("a", [("href", "https://example.com/a_b?x=1&y=2")])]
+    assert "#история_горельефа_метро" in results[0]["html"]
+    assert "error" in results[1] and "error" in results[2]
+    assert results[3]["html"] == "<b>Заголовок</b><br><br><i>Курсив</i><br><br>⠀<br><br>#история_метро"
+    parsed = _Links()
+    parsed.feed(results[4]["html"])
+    assert parsed.tags == []
+    assert results[5]["html"] == inputs[5]["text"]
+    assert output["counts"] == {"codePoints": 4, "utf8Bytes": 9, "utf16Units": 5}

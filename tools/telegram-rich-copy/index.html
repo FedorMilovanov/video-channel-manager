@@ -24,6 +24,15 @@
 
   <textarea id="source" spellcheck="false" placeholder="**Заголовок**&#10;&#10;> «Цитата»&#10;> *Источник*&#10;&#10;Обычный абзац..."></textarea>
 
+  <p><label>Назначение:
+    <select id="lane">
+      <option value="message">Обычная публикация (L1)</option>
+      <option value="story">Личная Telegram Premium Story</option>
+    </select>
+  </label></p>
+  <p id="story-settings" hidden><label>Лимит Story (базовый 2048, уточните в клиенте):
+    <input id="story-limit" type="number" min="1" step="1" value="2048">
+  </label></p>
   <button id="copy">Преобразовать и скопировать для Telegram</button>
   <button id="test" class="secondary">Скопировать тест: жирный + курсив + цитата</button>
   <div id="status">Проверка окружения…</div>
@@ -35,19 +44,55 @@
   const source = document.getElementById('source');
   const preview = document.getElementById('preview');
   const status = document.getElementById('status');
+  const lane = document.getElementById('lane');
+  const storySettings = document.getElementById('story-settings');
+  const storyLimit = document.getElementById('story-limit');
+  lane.addEventListener('change', () => {
+    storySettings.hidden = lane.value !== 'story';
+    preview.replaceChildren();
+    status.textContent = 'Выбрано назначение; проверьте готовую подпись при вставке.';
+  });
 
   function escapeHtml(value) {
-    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function inlineEmphasis(value) {
+    let s = escapeHtml(value);
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+    s = s.replace(/(?<![\p{L}\p{N}_])__([^_\n]+)__(?![\p{L}\p{N}_])/gu, '<b>$1</b>');
+    s = s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<i>$1</i>');
+    s = s.replace(/(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu, '<i>$1</i>');
+    return s;
+  }
+
+  function safeLink(destination) {
+    if (!/^https?:\/\//i.test(destination) || /["'<>\u0060\\\u0000-\u0020\u007f]/u.test(destination)) {
+      throw new Error('Недопустимый адрес Markdown-ссылки.');
+    }
+    const url = new URL(destination);
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
+      throw new Error('Недопустимый адрес Markdown-ссылки.');
+    }
+    return escapeHtml(destination);
   }
 
   function inlineMarkdown(value) {
-    let s = escapeHtml(value);
-    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
-    s = s.replace(/__([^_\n]+)__/g, '<b>$1</b>');
-    s = s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<i>$1</i>');
-    s = s.replace(/(?<!_)_([^_\n]+)_(?!_)/g, '<i>$1</i>');
-    s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
-    return s;
+    if (value.includes('\u0000')) throw new Error('Недопустимый нулевой символ.');
+    // Protect link destinations, literal URLs and hashtags from the emphasis parser.
+    // The internal token delimiter cannot occur in user input.
+    const fragments = [];
+    function token(html) {
+      const index = fragments.push(html) - 1;
+      return '\u0000' + index + '\u0000';
+    }
+    const protectedText = value
+      .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_, label, destination) =>
+        token('<a href="' + safeLink(destination) + '">' + inlineEmphasis(label) + '</a>'))
+      .replace(/https?:\/\/[^\s\u0000*]+/gi, url => token(escapeHtml(url)))
+      .replace(/#[\p{L}\p{N}_]+/gu, hashtag => token(escapeHtml(hashtag)));
+    return inlineEmphasis(protectedText).replace(/\u0000(\d+)\u0000/g, (_, index) => fragments[Number(index)]);
   }
 
   function markdownToTelegramHtml(markdown) {
@@ -90,13 +135,28 @@
     return blocks.join('<br><br>');
   }
 
-  function htmlToPlain(html) {
+  function storyMarkdownToHtml(markdown) {
+    const normalized = markdown.replace(/\r\n?/g, '\n');
+    if (/^\x60{3}/m.test(normalized)) throw new Error('Кодовые блоки не поддерживаются в Story.');
+    return normalized.split('\n').map(line => {
+      if (/^#{1,6}\s+/.test(line)) line = '**' + line.replace(/^#{1,6}\s+/, '') + '**';
+      return inlineMarkdown(line);
+    }).join('<br>');
+  }
+
+  function captionDiagnostics(plain) {
+    return { codePoints: Array.from(plain).length, utf8Bytes: new TextEncoder().encode(plain).length,
+      utf16Units: plain.length };
+  }
+
+  function htmlToPlain(html, preserve = false) {
     const holder = document.createElement('div');
     holder.innerHTML = html
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/blockquote>/gi, '\n\n')
       .replace(/<blockquote[^>]*>/gi, '');
-    return (holder.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    const plain = holder.textContent || '';
+    return preserve ? plain : plain.replace(/\n{3,}/g, '\n\n').trim();
   }
 
   function environmentReport() {
@@ -115,23 +175,41 @@
     if (!e.clipboard || !e.clipboardItem || !e.supportsHtml) throw new Error('Этот браузер не подтвердил запись text/html через Clipboard API.');
   }
 
-  async function copyRich(html) {
+  async function copyRich(html, plain) {
     assertEnvironment();
-    const plain = htmlToPlain(html);
     const item = new ClipboardItem({
       'text/plain': new Blob([plain], { type: 'text/plain' }),
       'text/html': new Blob([html], { type: 'text/html' })
     });
     await navigator.clipboard.write([item]);
-    return plain.length;
   }
 
   async function renderAndCopy(markdown) {
-    const html = markdownToTelegramHtml(markdown);
-    if (!html) throw new Error('Нет текста для копирования.');
+    const story = lane.value === 'story';
+    const html = story ? storyMarkdownToHtml(markdown) : markdownToTelegramHtml(markdown);
+    const plain = htmlToPlain(html, story);
+    if (!plain.trim()) throw new Error('Нет текста для копирования.');
+    const counts = captionDiagnostics(plain);
     preview.innerHTML = html;
-    const count = await copyRich(html);
-    status.textContent = `✓ Clipboard API подтвердил rich write. Видимый текст: ${count} символов.\nТеперь вставьте в Saved Messages обычной системной командой «Вставить» и визуально проверьте bold + italic + quote.`;
+    if (story) {
+      const limit = Number(storyLimit.value);
+      if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Укажите положительный целый лимит Story.');
+      if (counts.codePoints > limit) {
+        throw new Error('Story: превышение на ' + (counts.codePoints - limit) + ' символов (Unicode code points).');
+      }
+      if (/\*\*|__|<\/?[bi]>/u.test(plain)) throw new Error('В подписи осталась неразобранная разметка.');
+    }
+    await copyRich(html, plain);
+    const countText = 'Unicode code points: ' + counts.codePoints + '; UTF-8 bytes: ' + counts.utf8Bytes
+      + '; UTF-16 units: ' + counts.utf16Units + '.';
+    if (story) {
+      status.textContent = '✓ Clipboard API подтвердил rich write. ' + countText
+        + '\nВставьте в поле подписи Story; проверьте абзацы, жирный, курсив и ссылки. '
+        + 'Копирование в буфер не подтверждает приём Telegram.';
+    } else {
+      status.textContent = '✓ Clipboard API подтвердил rich write. ' + countText
+        + '\nТеперь вставьте в Saved Messages обычной системной командой «Вставить» и визуально проверьте bold + italic + quote.';
+    }
   }
 
   document.getElementById('copy').addEventListener('click', async () => {
@@ -140,7 +218,9 @@
   });
 
   document.getElementById('test').addEventListener('click', async () => {
-    const test = '**Жирный текст** и *курсив*.\n\n> «Настоящий блок цитаты»\n> *Тестовый источник*';
+    const test = lane.value === 'story'
+      ? '**Жирный заголовок**\n\nПервый абзац: *курсив*, ё, 😀.\nВторая строка.\n\n[Ссылка](https://telegram.org/tour/stories)\n\n#история'
+      : '**Жирный текст** и *курсив*.\n\n> «Настоящий блок цитаты»\n> *Тестовый источник*';
     source.value = test;
     try { await renderAndCopy(test); }
     catch (error) { status.textContent = '✗ ' + error.message; }
