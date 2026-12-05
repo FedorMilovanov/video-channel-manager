@@ -211,6 +211,7 @@ def execute_http_request(
     limiter: RequestRateLimiter | None = None,
     response_classifier: Callable[[httpx.Response], HttpFailureKind | None] | None = None,
     attempt_guard: Callable[[Callable[[], httpx.Response], str, str], httpx.Response] | None = None,
+    before_dispatch: Callable[[], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
     jitter: Callable[[], float] = random.random,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -220,6 +221,8 @@ def execute_http_request(
     HTTP status responses are returned to the provider adapter so it can retain
     provider-specific error types and codes. Transport failures have no response
     to inspect and therefore raise the shared redaction-safe failure directly.
+    An optional admission callback runs after the limiter and before each
+    quota admission or HTTP attempt; its failure is not a transport retry.
     """
 
     policy = retry_policy or RetryPolicy()
@@ -228,6 +231,8 @@ def execute_http_request(
 
     for attempt in range(1, max_attempts + 1):
         active_limiter.wait()
+        if before_dispatch is not None:
+            before_dispatch()
         try:
             response = request() if attempt_guard is None else attempt_guard(request, method, resource)
         except httpx.HTTPError as exc:

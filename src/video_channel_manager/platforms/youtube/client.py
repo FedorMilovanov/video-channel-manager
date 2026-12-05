@@ -139,7 +139,7 @@ class YouTubeApiClient(HttpClientOwner):
             self.token_store.save_token(self.account_alias, token)
         return token.access_token
 
-    def _get(self, resource: str, *, params: QueryParams) -> dict[str, Any]:
+    def _require_privacy_consent(self, resource: str, *, params: QueryParams) -> None:
         try:
             if isinstance(self.token_store, CandidateOAuthTokenStore):
                 allowed_params = {"part", "mine", "maxResults", "pageToken"}
@@ -161,6 +161,9 @@ class YouTubeApiClient(HttpClientOwner):
             raise YouTubeApiError(
                 f"Current privacy policy consent is required before YouTube API access: {exc}"
             ) from exc
+
+    def _get(self, resource: str, *, params: QueryParams) -> dict[str, Any]:
+        self._require_privacy_consent(resource, params=params)
         access_token = self._get_access_token()
         try:
             result = execute_http_request(
@@ -171,6 +174,7 @@ class YouTubeApiClient(HttpClientOwner):
                 ),
                 provider="YouTube",
                 attempt_guard=self._quota_guard,
+                before_dispatch=lambda: self._require_privacy_consent(resource, params=params),
                 operation=HttpOperationClass.SAFE_READ,
                 method="GET",
                 resource=resource,

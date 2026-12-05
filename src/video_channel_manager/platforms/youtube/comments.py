@@ -277,13 +277,16 @@ class YouTubeCommentWriter(HttpClientOwner):
         except YouTubeQuotaBlocked as exc:
             raise YouTubeCommentError(str(exc)) from exc
 
-    def _token(self, *, require_write: bool) -> OAuthToken:
+    def _require_privacy_consent(self) -> None:
         try:
             require_current_privacy_consent(self.token_store, self.account_alias)
         except (OSError, ValueError) as exc:
             raise YouTubeCommentError(
                 f"Current privacy policy consent is required before YouTube API access: {exc}"
             ) from exc
+
+    def _token(self, *, require_write: bool) -> OAuthToken:
+        self._require_privacy_consent()
         token = self.token_store.load_token(self.account_alias)
         if token.needs_refresh():
             token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(token)
@@ -317,6 +320,7 @@ class YouTubeCommentWriter(HttpClientOwner):
                 ),
                 provider="YouTube",
                 attempt_guard=self._quota_guard,
+                before_dispatch=self._require_privacy_consent,
                 operation=operation,
                 method=method,
                 resource=resource,

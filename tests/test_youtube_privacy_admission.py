@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from video_channel_manager.platforms.http import RetryPolicy
 from video_channel_manager.platforms.youtube.client import YouTubeApiClient, YouTubeApiError
 from video_channel_manager.platforms.youtube.comments import YouTubeCommentError, YouTubeCommentWriter
 from video_channel_manager.platforms.youtube.models import (
@@ -288,3 +289,120 @@ def test_persisted_receipt_must_match_exact_identity_policy_and_time(tmp_path: P
     path.write_text(json.dumps(receipt), encoding="utf-8")
     with pytest.raises(ValueError):
         require_current_privacy_consent(store, "account")
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    ["api", "description", "comment", "release-read", "release-status", "release-mutation"],
+)
+@pytest.mark.parametrize("case", ["first-revoked", "retry-revoked", "retry-intact", "second-request"])
+def test_consent_rechecked_before_actual_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, boundary: str, case: str
+) -> None:
+    store = _store(tmp_path)
+    store.save_token("account", _token(expired=False))
+    receipt = _write_receipt(store)
+    calls = 0
+    quota_attempts = 0
+    sleeps = 0
+
+    def forbidden_refresh(*args, **kwargs):
+        pytest.fail("A dispatch admission check must not refresh OAuth")
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1 and case in {"retry-revoked", "retry-intact"}:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"items": []})
+
+    def sleep(_: float) -> None:
+        nonlocal sleeps
+        sleeps += 1
+        if case == "retry-revoked":
+            receipt.unlink()
+
+    def quota_guard(request, method, resource):
+        nonlocal quota_attempts
+        quota_attempts += 1
+        return request()
+
+    def revoke_during_wait() -> float:
+        receipt.unlink()
+        return 0.0
+
+    monkeypatch.setattr(InstalledOAuthFlow, "refresh", forbidden_refresh)
+    with httpx.Client(transport=httpx.MockTransport(handler)) as transport:
+        kwargs = {
+            "client_config": _CONFIG,
+            "token_store": store,
+            "account_alias": "account",
+            "http_client": transport,
+            "api_base_url": "https://youtube.test",
+            "retry_policy": RetryPolicy(max_attempts=2),
+            "sleep": sleep,
+        }
+        if boundary == "api":
+            adapter = YouTubeApiClient(**kwargs)
+            error = YouTubeApiError
+
+            def request():
+                return adapter._get("channels", params={"part": "snippet", "mine": "true"})
+
+        elif boundary == "description":
+            adapter = YouTubeDescriptionWriter(**kwargs)
+            error = YouTubeWriteError
+
+            def request():
+                return adapter._request("GET", "videos", params={"part": "snippet", "id": "test"})
+
+        elif boundary == "comment":
+            adapter = YouTubeCommentWriter(**kwargs)
+            error = YouTubeCommentError
+
+            def request():
+                return adapter._request("GET", "comments", params={"part": "snippet", "id": "test"})
+
+        else:
+            adapter = YouTubeReleaseProvider(**kwargs)
+            error = YouTubeReleaseProviderError
+
+            def request():
+                if boundary == "release-status":
+                    return adapter.query_upload_status(
+                        session_url="https://www.googleapis.com/upload/youtube/v3/videos?upload_id=test",
+                        media_size_bytes=100,
+                    )
+                if boundary == "release-mutation":
+                    return adapter._mutation_request("POST", "https://youtube.test/videos", resource="videos")
+                return adapter._safe_request("GET", "https://youtube.test/videos", resource="videos")
+
+        monkeypatch.setattr(adapter, "_quota_guard", quota_guard)
+        try:
+            if case == "first-revoked":
+                monkeypatch.setattr(adapter.request_limiter, "wait", revoke_during_wait)
+                with pytest.raises(error, match="privacy policy consent"):
+                    request()
+                assert calls == quota_attempts == sleeps == 0
+            elif case == "second-request":
+                request()
+                receipt.unlink()
+                with pytest.raises(error, match="privacy policy consent"):
+                    request()
+                assert calls == quota_attempts == 1
+                assert sleeps == 0
+            elif boundary == "release-mutation":
+                # A 503 mutation response must not be blindly retried, even with valid consent.
+                request()
+                assert calls == quota_attempts == 1
+                assert sleeps == 0
+            elif case == "retry-revoked":
+                with pytest.raises(error, match="privacy policy consent"):
+                    request()
+                assert calls == quota_attempts == sleeps == 1
+            else:
+                request()
+                assert calls == quota_attempts == 2
+                assert sleeps == 1
+        finally:
+            adapter.close()
