@@ -51,7 +51,7 @@ def test_helper_refuses_an_unverified_environment_instead_of_silent_fallback() -
     assert "text/html" in helper
     # Every path either succeeds with a rich write or reports a hard failure.
     assert "✗ " in helper
-    assert "✓ Clipboard API подтвердил rich write" in helper
+    assert "✓ Clipboard API подтвердил HTML + plain" in helper
     for forbidden in (
         "execCommand",
         "document.designMode",
@@ -95,9 +95,9 @@ def test_helper_rejects_code_fences_and_renders_supported_constructs() -> None:
     helper = _helper()
 
     assert "Кодовые блоки" in helper
-    assert "<blockquote>" in helper
-    assert "<b>$1</b>" in helper
-    assert "<i>$1</i>" in helper
+    assert "type: 'blockquote'" in helper
+    assert "type: 'b'" in helper
+    assert "type: 'i'" in helper
     # The operator gets a known-good payload to isolate clipboard regressions.
     assert "Жирный текст" in helper
     assert "Настоящий блок цитаты" in helper
@@ -168,7 +168,7 @@ global.document = {
   createElement(tag) { return fakeElement(tag); }
 };
 const dom = nodesToDom(storyMarkdownToNodes('[Ссылка](https://example.com/safe)'));
-console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\\\u0301'), dom}));
+console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'), dom}));
 """
     )
     completed = subprocess.run(
@@ -191,10 +191,10 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\\\u030
     assert "error" in results[1] and "error" in results[2]
     assert results[3]["html"] == (
         "<b>Заголовок</b><br><br>Первый абзац: <i>курсив 😀</i>, ё.<br>Вторая строка."
-        "<br><br>⠀<br><br><a href=\\"https://telegram.org/tour/stories\\">Ссылка</a>"
+        "<br><br>⠀<br><br><a href=\"https://telegram.org/tour/stories\">Ссылка</a>"
         "<br><br>#история_метро"
     )
-    assert results[3]["plain"].endswith("Ссылка (https://telegram.org/tour/stories)\\n\\n#история_метро")
+    assert results[3]["plain"].endswith("Ссылка (https://telegram.org/tour/stories)\n\n#история_метро")
     assert results[3]["marked"].startswith("**Заголовок**")
     assert "*курсив 😀*" not in results[3]["marked"]
     parsed = _Links()
@@ -208,7 +208,7 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\\\u030
     assert "error" in results[7]
     assert results[8]["html"] == "<b>жирный 😀 текст</b> и <i>курсив 😀</i>"
     assert results[9]["html"] == "<b>Жирный</b> и <i>курсив</i>.<br><br><blockquote>«Цитата»<br><i>Источник</i></blockquote>"
-    assert results[9]["plain"] == "Жирный и курсив.\\n\\n«Цитата»\\nИсточник"
+    assert results[9]["plain"] == "Жирный и курсив.\n\n«Цитата»\nИсточник"
     assert output["counts"] == {"codePoints": 4, "utf8Bytes": 9, "utf16Units": 5}
     assert output["dom"]["children"][0]["tag"] == "a"
     assert output["dom"]["children"][0]["attrs"] == {"href": "https://example.com/safe"}
