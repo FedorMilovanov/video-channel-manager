@@ -130,7 +130,11 @@ def test_renderer_builds_safe_dom_and_preserves_story_transports() -> None:
         {"text": '[x](https://example.com"data-extra="bad)', "story": False},
         {"text": "[x](javascript:bad)", "story": True},
         {
-            "text": "**Заголовок**\r\n\r\nПервый абзац: *курсив 😀*, ё.\nВторая строка.\n\n⠀\n\n[Ссылка](https://telegram.org/tour/stories)\n\n#история_метро",
+            "text": (
+                "**Заголовок**\r\n\r\nПервый абзац: *курсив 😀*, ё.\n"
+                "Вторая строка.\n\n⠀\n\n[Ссылка](https://telegram.org/tour/stories)\n\n"
+                "#история_метро"
+            ),
             "story": True,
         },
         {"text": '<img src=x onerror=bad> & "цитата"', "story": False},
@@ -215,7 +219,10 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'
     assert parsed.tags == [("a", [("href", "https://example.com/a_(b)")])]
     assert "error" in results[7]
     assert results[8]["html"] == "<b>жирный 😀 текст</b> и <i>курсив 😀</i>"
-    assert results[9]["html"] == "<b>Жирный</b> и <i>курсив</i>.<br><br><blockquote>«Цитата»<br><i>Источник</i></blockquote>"
+    assert results[9]["html"] == (
+        "<b>Жирный</b> и <i>курсив</i>.<br><br>"
+        "<blockquote>«Цитата»<br><i>Источник</i></blockquote>"
+    )
     assert results[9]["plain"] == "Жирный и курсив.\n\n«Цитата»\nИсточник"
     assert results[10]["html"] == "A<br>\u2060<br>⠀<br>B"
     assert results[10]["plain"] == "A\n\u2060\n⠀\nB"
