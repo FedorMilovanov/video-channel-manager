@@ -272,9 +272,7 @@ def test_missing_or_mismatched_candidate_acceptance_is_rejected(tmp_path: Path) 
 
 
 @pytest.mark.parametrize("defect", ["wrong-channel-set", "old-policy", "future-timestamp"])
-def test_persisted_receipt_must_match_exact_identity_policy_and_time(
-    tmp_path: Path, defect: str
-) -> None:
+def test_persisted_receipt_must_match_exact_identity_policy_and_time(tmp_path: Path, defect: str) -> None:
     store = _store(tmp_path)
     path = _write_receipt(store)
     receipt = json.loads(path.read_text(encoding="utf-8"))
