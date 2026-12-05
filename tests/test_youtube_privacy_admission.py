@@ -241,6 +241,8 @@ def test_candidate_oauth_proof_allows_only_minimal_owner_channel_identity_read(t
         assert client.list_my_channels()[0].ref.remote_id == "UC-new"
         with pytest.raises(ValueError, match="already been consumed"):
             client.list_my_channels()
+        with pytest.raises(YouTubeApiError, match="fresh interactive privacy acceptance"):
+            client._get("channels", params={"part": "snippet", "mine": "true"})
         with pytest.raises(YouTubeApiError, match="minimal owner-channel identity read"):
             client._get("videos", params={"part": "snippet", "id": "video-1"})
         with pytest.raises(YouTubeWriteError, match="Candidate OAuth consent"):

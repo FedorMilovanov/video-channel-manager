@@ -42,6 +42,7 @@ class CandidateOAuthTokenStore(TokenStore):
         self.account_alias = self.validate_alias(account_alias)
         self._candidate_token = token
         self._identity_read_claimed = False
+        self._identity_read_active = False
         self.pending_acceptance = (
             PendingPrivacyAcceptance(
                 account_alias=self.account_alias,
@@ -57,6 +58,12 @@ class CandidateOAuthTokenStore(TokenStore):
         if self._identity_read_claimed:
             raise ValueError("Candidate OAuth identity read has already been consumed")
         self._identity_read_claimed = True
+        self._identity_read_active = True
+
+    def finish_identity_read(self) -> None:
+        if not self._identity_read_active:
+            raise ValueError("Candidate OAuth identity read is not active")
+        self._identity_read_active = False
 
     def load_token(self, alias: str) -> OAuthToken:
         if self.validate_alias(alias) != self.account_alias:
@@ -91,7 +98,7 @@ def _require_pending_candidate_acceptance(
 ) -> None:
     proof = store.pending_acceptance
     if (
-        not store._identity_read_claimed
+        not store._identity_read_active
         or proof is None
         or proof.account_alias != account
         or proof.policy_git_blob != PRIVACY_POLICY_BLOB

@@ -227,21 +227,28 @@ class YouTubeApiClient(HttpClientOwner):
             page_token = str(next_token)
 
     def list_my_channels(self) -> list[ChannelRecord]:
-        if isinstance(self.token_store, CandidateOAuthTokenStore):
-            self.token_store.claim_identity_read()
-        part = (
-            "snippet"
-            if isinstance(self.token_store, CandidateOAuthTokenStore)
-            else "snippet,contentDetails,statistics,status"
+        candidate_store = (
+            self.token_store if isinstance(self.token_store, CandidateOAuthTokenStore) else None
         )
-        items = self._list_all(
-            "channels",
-            params={
-                "part": part,
-                "mine": "true",
-                "maxResults": 50,
-            },
-        )
+        if candidate_store is not None:
+            candidate_store.claim_identity_read()
+        try:
+            part = (
+                "snippet"
+                if candidate_store is not None
+                else "snippet,contentDetails,statistics,status"
+            )
+            items = self._list_all(
+                "channels",
+                params={
+                    "part": part,
+                    "mine": "true",
+                    "maxResults": 50,
+                },
+            )
+        finally:
+            if candidate_store is not None:
+                candidate_store.finish_identity_read()
         records: list[ChannelRecord] = []
         for item in items:
             channel_id = str(item.get("id") or "").strip()
