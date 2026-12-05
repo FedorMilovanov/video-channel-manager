@@ -397,6 +397,7 @@ main().catch(error => { console.error(error); process.exitCode = 1; });
         capture_output=True,
         text=True,
         encoding="utf-8",
+        check=False,
         timeout=15,
     )
     assert completed.returncode == 0, completed.stderr
