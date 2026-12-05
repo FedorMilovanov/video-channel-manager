@@ -112,8 +112,16 @@ def test_apply_requires_durable_claim_before_single_provider_call(monkeypatch: p
     assert calls == ["ownership"]
 
 
-def test_article_13_editorial_v2_preserves_existing_page_and_footer() -> None:
-    key = revision.EDITORIAL_V2
+@pytest.mark.parametrize(
+    "key,expected_indices,expected_count",
+    [
+        (revision.EDITORIAL_V2, [15, 18, 25, 32, 35, 38, 39], 57),
+        (revision.EDITORIAL_06, [35, 45, 49, 62, 72, 95, 111], 137),
+    ],
+)
+def test_editorial_revision_preserves_existing_page_and_footer(
+    key: str, expected_indices: list[int], expected_count: int
+) -> None:
     _, old, new = load_pair(key)
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
@@ -121,8 +129,8 @@ def test_article_13_editorial_v2_preserves_existing_page_and_footer() -> None:
     before = copy.deepcopy(live)
     effect, proposed, indices = prepare_nodes(key, live, old.nodes, new.nodes)
     assert effect == "READY_FOR_REVIEW_NO_POST"
-    assert indices == [15, 18, 25, 32, 35, 38, 39]
-    assert len(proposed) == len(before) == 57
+    assert indices == expected_indices
+    assert len(proposed) == len(before) == expected_count
     assert live == before
     assert all(proposed[i] == node for i, node in enumerate(before) if i not in indices)
     assert proposed[0] == before[0] and proposed[-1] == before[-1]
@@ -132,3 +140,12 @@ def test_article_13_editorial_v2_preserves_existing_page_and_footer() -> None:
     drift[0]["children"][0]["attrs"]["src"] = "https://example.invalid/other.jpg"
     with pytest.raises(UnsafeRevision, match="Live page differs"):
         prepare_nodes(key, drift, old.nodes, new.nodes)
+
+
+def test_article_06_apply_is_plan_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected_dispatch(*args: object) -> None:
+        pytest.fail("Plan-only correction must stop before owner dispatch")
+
+    monkeypatch.setattr(revision, "require_owner_dispatch", unexpected_dispatch)
+    with pytest.raises(UnsafeRevision, match="plan-only"):
+        revision.apply(revision.EDITORIAL_06)
