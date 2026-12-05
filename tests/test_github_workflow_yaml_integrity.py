@@ -29,6 +29,7 @@ def test_unquoted_pip_binary_selector_reproduces_the_original_yaml_error() -> No
     with pytest.raises(yaml.YAMLError):
         yaml.compose(invalid)
 
+
 def test_charnock_editorial_plan_has_no_write_token_or_gh_token() -> None:
     workflow_path = REPO_ROOT / ".github" / "workflows" / "lordchrist-charnock-editorial-correction.yml"
     workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
@@ -50,4 +51,3 @@ def test_charnock_editorial_plan_has_no_write_token_or_gh_token() -> None:
     ]
     assert jobs["reject"]["permissions"] == {}
     assert "GH_TOKEN" not in jobs["reject"].get("env", {})
-
