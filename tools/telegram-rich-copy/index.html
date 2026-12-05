@@ -201,33 +201,60 @@
     await navigator.clipboard.write([item]);
   }
 
+  async function copyPlain(plain) {
+    const e = environmentReport();
+    if (!e.secure) throw new Error('Нужен HTTPS secure context для Clipboard API.');
+    if (!e.topLevel) throw new Error('Откройте helper как отдельную top-level HTTPS страницу.');
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+      throw new Error('Браузер не поддерживает запись plain text через Clipboard API.');
+    }
+    await navigator.clipboard.writeText(plain);
+  }
+
   async function renderAndCopy(markdown) {
     preview.replaceChildren();
     status.textContent = 'Проверка подписи…';
     const story = lane.value === 'story';
-    const html = story ? storyMarkdownToHtml(markdown) : markdownToTelegramHtml(markdown);
-    const plain = htmlToPlain(html, story);
-    if (!plain.trim()) throw new Error('Нет текста для копирования.');
-    const counts = captionDiagnostics(plain);
-    preview.innerHTML = html;
+    const variant = story ? storyTransport.value : 'rich';
+    const nodes = story ? storyMarkdownToNodes(markdown) : markdownToTelegramNodes(markdown);
+    const html = serializeNodes(nodes);
+    const visiblePlain = plainFromNodes(nodes, story, false);
+    const transportPlain = story && variant === 'markers'
+      ? plainFromNodes(nodes, true, true)
+      : visiblePlain;
+    const counts = captionDiagnostics(visiblePlain);
+    const transportCounts = captionDiagnostics(transportPlain);
+    if (!visiblePlain.trim()) throw new Error('Нет текста для копирования.');
+    preview.replaceChildren(nodesToDom(nodes));
     if (story) {
       const limit = Number(storyLimit.value);
       if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Укажите положительный целый лимит Story.');
       if (counts.codePoints > limit) {
         throw new Error('Story: превышение на ' + (counts.codePoints - limit) + ' символов (Unicode code points).');
       }
-      if (/\*\*|__|<\/?[bi]>/u.test(plain)) throw new Error('В подписи осталась неразобранная разметка.');
     }
-    await copyRich(html, plain);
+    if (story && variant === 'plain') {
+      await copyPlain(transportPlain);
+      status.textContent = '✓ Clipboard API подтвердил plain-text-only (вариант A; это НЕ rich copy). '
+        + 'Проверьте поле подписи Story. ' + 'Unicode code points: ' + counts.codePoints
+        + '; UTF-8 bytes: ' + counts.utf8Bytes + '; UTF-16 units: ' + counts.utf16Units + '.';
+      return;
+    }
+    await copyRich(html, transportPlain);
     const countText = 'Unicode code points: ' + counts.codePoints + '; UTF-8 bytes: ' + counts.utf8Bytes
       + '; UTF-16 units: ' + counts.utf16Units + '.';
-    if (story) {
-      status.textContent = '✓ Clipboard API подтвердил rich write. ' + countText
-        + '\nВставьте в поле подписи Story; проверьте абзацы, жирный, курсив и ссылки. '
-        + 'Копирование в буфер не подтверждает приём Telegram.';
+    if (story && variant === 'markers') {
+      status.textContent = '✓ Clipboard API подтвердил HTML + plain (вариант C, ЭКСПЕРИМЕНТ). '
+        + 'В plain добавлены ** вокруг жирного; проверьте, не видны ли маркеры буквально. '
+        + 'Plain transport CP: ' + transportCounts.codePoints + '. ' + countText
+        + ' Не использовать для публикации до прохождения device canary.';
+    } else if (story) {
+      status.textContent = '✓ Clipboard API подтвердил HTML + plain без маркеров (вариант B). '
+        + 'Проверьте абзацы, жирный, курсив и ссылку именно в поле подписи Story. '
+        + 'Это ещё не подтверждение приёма Telegram. ' + countText;
     } else {
-      status.textContent = '✓ Clipboard API подтвердил rich write. ' + countText
-        + '\nТеперь вставьте в Saved Messages обычной системной командой «Вставить» и визуально проверьте bold + italic + quote.';
+      status.textContent = '✓ Clipboard API подтвердил HTML + plain. '
+        + 'Теперь проверьте вставку в Saved Messages: bold + italic + quote. ' + countText;
     }
   }
 
@@ -238,7 +265,7 @@
 
   document.getElementById('test').addEventListener('click', async () => {
     const test = lane.value === 'story'
-      ? '**Жирный заголовок**\n\nПервый абзац: *курсив*, ё, 😀.\nВторая строка.\n\n[Ссылка](https://telegram.org/tour/stories)\n\n#история'
+      ? '**Жирный заголовок**\n\nПервый абзац: *курсив 😀*, ё.\nВторая строка.\n\n[Ссылка](https://telegram.org/tour/stories)\n\n#история'
       : '**Жирный текст** и *курсив*.\n\n> «Настоящий блок цитаты»\n> *Тестовый источник*';
     source.value = test;
     try { await renderAndCopy(test); }
