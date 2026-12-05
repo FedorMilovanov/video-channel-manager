@@ -185,6 +185,40 @@ class InstalledOAuthFlow(HttpClientOwner):
         except (KeyError, TypeError, ValueError) as exc:
             raise OAuthFlowError("Google token response did not contain a usable access token.") from exc
 
+    def revoke(self, token: OAuthToken) -> None:
+        """Send one explicit revocation; success is not a local data-deletion receipt.
+
+        The caller must first resolve the affected user/project and coordinate
+        all related grants, writers and cleanup. Never retry an ambiguous result.
+        """
+        credential = token.refresh_token or token.access_token
+        if not credential.strip():
+            raise OAuthFlowError("No usable credential for revocation.")
+        try:
+            result = execute_http_request(
+                lambda: self._http_client.post(
+                    "https://oauth2.googleapis.com/revoke",
+                    data={"token": credential},
+                    follow_redirects=False,
+                ),
+                provider="Google OAuth",
+                operation=HttpOperationClass.AMBIGUOUS_MUTATION,
+                method="POST",
+                resource="token.revoke",
+                retry_policy=self.retry_policy,
+                limiter=self.request_limiter,
+                sleep=self._sleep,
+                jitter=self._jitter,
+            )
+        except HttpTransportFailure as exc:
+            raise OAuthFlowError("Google OAuth revocation outcome unknown; do not blindly retry.") from exc
+        if result.response.status_code != 200:
+            # Do not log provider response content: it may echo a credential.
+            raise OAuthFlowError(
+                f"Google OAuth revocation not confirmed (HTTP {result.response.status_code}); "
+                "reconcile before retrying."
+            )
+
     def authorize(
         self,
         *,

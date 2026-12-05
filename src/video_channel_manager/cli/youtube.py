@@ -63,6 +63,13 @@ from video_channel_manager.platforms.youtube.copy_output_safety import (
     prepare_windows_youtube_console,
     reserve_youtube_copy_journals,
 )
+from video_channel_manager.platforms.youtube.privacy import (
+    PRIVACY_POLICY_BLOB as _PRIVACY_POLICY_BLOB,
+    PRIVACY_POLICY_URL as _PRIVACY_POLICY_URL,
+    privacy_receipt_path as _privacy_receipt_path,
+    require_current_privacy_consent,
+)
+from video_channel_manager.platforms.youtube.retention import inspect_owner_audit_export
 from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, YouTubeQuotaBlocked
 from video_channel_manager.platforms.youtube.write_lock import local_youtube_write_lock
 from video_channel_manager.youtube_release_provider import (
@@ -231,6 +238,97 @@ def _read_candidate_oauth_channels(
         client.close()
 
 
+def _prompt_privacy_acceptance() -> str:
+    """Explicit application consent, separate from Google's OAuth grant."""
+    console.print("Video Channel Manager Privacy Policy:")
+    console.print(_PRIVACY_POLICY_URL)
+    try:
+        accepted = typer.confirm("I have read and accept the Video Channel Manager Privacy Policy", default=False)
+    except typer.Abort:
+        accepted = False
+    if not accepted:
+        console.print("[yellow]Privacy policy not accepted. Google authorization was not started.[/yellow]")
+        raise typer.Exit(code=2)
+    return datetime.now(UTC).isoformat()
+
+
+def _record_privacy_acceptance(store: TokenStore, account: str, channel_ids: set[str], accepted_at: str) -> None:
+    if not channel_ids or any(not channel_id for channel_id in channel_ids):
+        raise ValueError("Cannot record privacy consent without exact channel identity")
+    _write_json(
+        _privacy_receipt_path(store, account),
+        {
+            "schema_version": 1,
+            "account_alias": account,
+            "channel_ids": sorted(channel_ids),
+            "policy_git_blob": _PRIVACY_POLICY_BLOB,
+            "policy_url": _PRIVACY_POLICY_URL,
+            "accepted_at": accepted_at,
+        },
+    )
+
+
+@youtube_app.command("privacy-accept")
+def privacy_accept(
+    account: Annotated[str, typer.Option("--account", "-a")],
+    channel: Annotated[str, typer.Option("--channel", help="Exact existing registered channel ID")],
+) -> None:
+    """Record consent for an existing single-channel alias without Google calls or token changes."""
+    store = TokenStore(get_settings().data_dir)
+    try:
+        account = store.validate_alias(account)
+        registered = store.get_account(account)
+        channel_ids = {item.channel_id for item in registered.channels}
+        if channel_ids != {channel} or not channel or not store.token_exists(account):
+            raise ValueError("Existing account, token and exact single-channel registry binding are required")
+        accepted_at = _prompt_privacy_acceptance()
+        _record_privacy_acceptance(store, account, channel_ids, accepted_at)
+    except (AccountNotFoundError, OSError, ValueError) as exc:
+        console.print(f"[red]Privacy consent not recorded:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+    console.print("[green]Privacy consent recorded locally. No Google API request was made.[/green]")
+
+
+@youtube_app.command("privacy-status")
+def privacy_status(
+    account: Annotated[str, typer.Option("--account", "-a")],
+) -> None:
+    """Check local consent against the exact registry identity and current policy; no Google calls."""
+    store = TokenStore(get_settings().data_dir)
+    try:
+        require_current_privacy_consent(store, account)
+    except (AccountNotFoundError, OSError, ValueError) as exc:
+        console.print(f"[red]Current privacy consent not verified:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+    console.print("[green]Current local privacy consent verified.[/green] No Google API request was made.")
+
+
+@youtube_app.command("privacy-audit-export")
+def privacy_audit_export(
+    account: Annotated[str, typer.Option("--account", "-a")],
+    channel: Annotated[str, typer.Option("--channel")],
+    file: Annotated[Path, typer.Option("--file", help="Exact existing owner AuditPackage JSON")],
+) -> None:
+    """Inspect one export's retention evidence locally; never refresh or delete it."""
+    store = TokenStore(get_settings().data_dir)
+    try:
+        account = store.validate_alias(account)
+        registered = store.get_account(account)
+        if channel not in {item.channel_id for item in registered.channels}:
+            raise ValueError("Exact registered YouTube channel is required")
+        result = inspect_owner_audit_export(file, account=account, channel=channel, now=datetime.now(UTC))
+    except (AccountNotFoundError, OSError, ValueError) as exc:
+        # Never echo an input payload or its Pydantic validation details.
+        console.print("[red]Cannot verify export retention evidence.[/red]")
+        raise typer.Exit(code=2) from exc
+    console.print(f"Retention evidence: {result.status}")
+    if result.deadline is not None:
+        console.print(f"Conservative refresh/delete deadline (UTC): {result.deadline.isoformat()}")
+    console.print("Local evidence only; current Google authorization and actual data refresh are not verified.")
+    if result.status != "within_recorded_window":
+        raise typer.Exit(code=2)
+
+
 @youtube_app.command("login")
 def login(
     account: Annotated[str, typer.Option("--account", "-a", help="Local alias, e.g. legendary-poet")] = "default",
@@ -275,6 +373,8 @@ def login(
             "Use --force only when you intentionally want to replace its token."
         )
         raise typer.Exit(code=2)
+
+    accepted_at = _prompt_privacy_acceptance()
 
     # force-ssl already permits owner reads and writes; requesting a second
     # optional read-only consent can silently produce an unusable partial grant.
@@ -333,6 +433,8 @@ def login(
         )
         # Only an exact provider-confirmed channel and complete scope grant can replace
         # a trusted alias. The previous token stays untouched on every failed preflight.
+        # Record the explicit consent for the exact identity before replacing the grant.
+        _record_privacy_acceptance(store, account, actual_channel_ids, accepted_at)
         store.save_token(account, token)
         store.save_account(account_record)
     except (OAuthFlowError, YouTubeApiError, ValueError, OSError) as exc:

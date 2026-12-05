@@ -6,6 +6,25 @@
   "provider_writes_in_tests": false,
   "boundaries": [
     {
+      "boundary_id": "google.oauth.token.revoke",
+      "proofs": [
+        {
+          "stages": [
+            "before_dispatch"
+          ],
+          "test_id": "tests/test_youtube_oauth.py::test_revocation_blank_credential_never_dispatches",
+          "claim": "blank access credential without refresh token reaches zero provider calls"
+        },
+        {
+          "stages": [
+            "after_dispatch_before_response"
+          ],
+          "test_id": "tests/test_youtube_oauth.py::test_revocation_timeout_is_ambiguous_and_not_replayed",
+          "claim": "timeout is unknown and one attempt only, no credential in error"
+        }
+      ]
+    },
+    {
       "boundary_id": "vk.video.album.create",
       "proofs": [
         {
