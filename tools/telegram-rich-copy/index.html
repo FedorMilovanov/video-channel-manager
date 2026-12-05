@@ -72,108 +72,225 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function inlineEmphasis(value) {
-    let s = escapeHtml(value);
-    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
-    s = s.replace(/(?<![\p{L}\p{N}_])__([^_\n]+)__(?![\p{L}\p{N}_])/gu, '<b>$1</b>');
-    s = s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<i>$1</i>');
-    s = s.replace(/(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu, '<i>$1</i>');
-    return s;
-  }
-
   function safeLink(destination) {
-    if (!/^https?:\/\//i.test(destination) || /["'<>\u0060\\\u0000-\u0020\u007f]/u.test(destination)) {
+    if (!/^https?:\/\//i.test(destination) || /["'<>\x60\\\x00-\x20\x7f]/u.test(destination)) {
       throw new Error('Недопустимый адрес Markdown-ссылки.');
     }
-    const url = new URL(destination);
+    let url;
+    try {
+      url = new URL(destination);
+    } catch {
+      throw new Error('Недопустимый адрес Markdown-ссылки.');
+    }
     if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
       throw new Error('Недопустимый адрес Markdown-ссылки.');
     }
-    return escapeHtml(destination);
+    return url.href;
   }
 
-  function inlineMarkdown(value) {
-    if (value.includes('\u0000')) throw new Error('Недопустимый нулевой символ.');
-    // Protect link destinations, literal URLs and hashtags from the emphasis parser.
-    // The internal token delimiter cannot occur in user input.
-    const fragments = [];
-    function token(html) {
-      const index = fragments.push(html) - 1;
-      return '\u0000' + index + '\u0000';
-    }
-    const linked = value.replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_, label, destination) =>
-      token('<a href="' + safeLink(destination) + '">' + inlineEmphasis(label) + '</a>'));
-    if (/\[[^\]\n]+\]\(/u.test(linked)) {
-      throw new Error('Неразобранная Markdown-ссылка; проверьте адрес и скобки.');
-    }
-    const protectedText = linked
-      .replace(/https?:\/\/[^\s\u0000*]+/gi, url => token(escapeHtml(url)))
-      .replace(/#[\p{L}\p{N}_]+/gu, hashtag => token(escapeHtml(hashtag)));
-    return inlineEmphasis(protectedText).replace(/\u0000(\d+)\u0000/g, (_, index) => fragments[Number(index)]);
+  function isWordCharacter(value) {
+    return Boolean(value && /[\p{L}\p{N}_]/u.test(value));
   }
 
-  function markdownToTelegramHtml(markdown) {
+  function parseInline(value, allowLinks = true) {
+    const nodes = [];
+    let text = '';
+    function flush() {
+      if (text) {
+        nodes.push({ type: 'text', text });
+        text = '';
+      }
+    }
+    for (let i = 0; i < value.length;) {
+      const remaining = value.slice(i);
+      if (/^https?:\/\//i.test(remaining)) {
+        const match = remaining.match(/^https?:\/\/[^\s]+/i);
+        if (match) {
+          text += match[0];
+          i += match[0].length;
+          continue;
+        }
+      }
+      if (allowLinks && value[i] === '[') {
+        const labelEnd = value.indexOf('](', i + 1);
+        if (labelEnd >= 0) {
+          let depth = 1;
+          let linkEnd = -1;
+          for (let cursor = labelEnd + 2; cursor < value.length; cursor += 1) {
+            const character = value[cursor];
+            if (/\s/u.test(character)) throw new Error('Пробел в адресе ссылки; используйте URL-кодирование.');
+            if (character === '(') depth += 1;
+            if (character === ')') {
+              depth -= 1;
+              if (depth === 0) {
+                linkEnd = cursor;
+                break;
+              }
+            }
+          }
+          if (linkEnd < 0) throw new Error('Незакрытая Markdown-ссылка.');
+          const label = value.slice(i + 1, labelEnd);
+          const destination = value.slice(labelEnd + 2, linkEnd);
+          if (!label) throw new Error('Пустая подпись Markdown-ссылки.');
+          flush();
+          nodes.push({ type: 'a', href: safeLink(destination), children: parseInline(label, false) });
+          i = linkEnd + 1;
+          continue;
+        }
+      }
+      const marker = value.startsWith('**', i) ? '**' : value.startsWith('__', i) ? '__' : '';
+      if (marker) {
+        const close = value.indexOf(marker, i + 2);
+        const boundaries = marker === '**'
+          || ((i === 0 || !isWordCharacter(value[i - 1])) && (close < 0 || !isWordCharacter(value[close + 2] || '')));
+        if (close > i + 2 && boundaries) {
+          flush();
+          nodes.push({ type: 'b', children: parseInline(value.slice(i + 2, close), allowLinks) });
+          i = close + 2;
+          continue;
+        }
+        text += marker;
+        i += 2;
+        continue;
+      }
+      if (value[i] === '*' && value[i + 1] !== '*') {
+        let close = value.indexOf('*', i + 1);
+        while (close >= 0 && (value[close - 1] === '*' || value[close + 1] === '*')) {
+          close = value.indexOf('*', close + 1);
+        }
+        if (close > i + 1) {
+          flush();
+          nodes.push({ type: 'i', children: parseInline(value.slice(i + 1, close), allowLinks) });
+          i = close + 1;
+          continue;
+        }
+      }
+      if (value[i] === '_' && value[i + 1] !== '_') {
+        const before = i === 0 ? '' : value[i - 1];
+        const close = value.indexOf('_', i + 1);
+        const after = close < 0 ? '' : value[close + 1] || '';
+        if (close > i + 1 && !isWordCharacter(before) && !isWordCharacter(after)) {
+          flush();
+          nodes.push({ type: 'i', children: parseInline(value.slice(i + 1, close), allowLinks) });
+          i = close + 1;
+          continue;
+        }
+      }
+      text += value[i];
+      i += 1;
+    }
+    flush();
+    return nodes;
+  }
+
+  function markdownToTelegramNodes(markdown) {
     const normalized = markdown.replace(/\r\n?/g, '\n').trim();
-    if (!normalized) return '';
-
-    if (/^```/m.test(normalized)) {
-      throw new Error('Кодовые блоки в ручном Telegram article handoff запрещены. Уберите ``` перед копированием.');
-    }
-
+    if (!normalized) return [];
+    if (/^\x60{3}/m.test(normalized)) throw new Error('Кодовые блоки запрещены в ручном Telegram handoff.');
     const lines = normalized.split('\n');
     const blocks = [];
     let i = 0;
-
     while (i < lines.length) {
-      if (!lines[i].trim()) { i += 1; continue; }
-
-      if (/^\s*>/.test(lines[i])) {
-        const quote = [];
-        while (i < lines.length && /^\s*>/.test(lines[i])) {
-          quote.push(lines[i].replace(/^\s*>\s?/, ''));
-          i += 1;
-        }
-        blocks.push('<blockquote>' + quote.map(inlineMarkdown).join('<br>') + '</blockquote>');
+      if (!lines[i].trim()) {
+        i += 1;
         continue;
       }
-
-      const paragraph = [];
-      while (i < lines.length && lines[i].trim() && !/^\s*>/.test(lines[i])) {
-        let line = lines[i];
-        if (/^#{1,6}\s+/.test(line)) {
-          line = '**' + line.replace(/^#{1,6}\s+/, '') + '**';
+      if (/^\s*>/.test(lines[i])) {
+        const quoteLines = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) {
+          quoteLines.push(lines[i].replace(/^\s*>\s?/, ''));
+          i += 1;
         }
-        paragraph.push(line);
+        const children = [];
+        quoteLines.forEach((line, index) => {
+          if (index) children.push({ type: 'br' });
+          children.push(...parseInline(line));
+        });
+        blocks.push([{ type: 'blockquote', children }]);
+        continue;
+      }
+      const children = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*>/.test(lines[i])) {
+        if (children.length) children.push({ type: 'br' });
+        let line = lines[i];
+        if (/^#{1,6}\s+/.test(line)) line = '**' + line.replace(/^#{1,6}\s+/, '') + '**';
+        children.push(...parseInline(line));
         i += 1;
       }
-      blocks.push(paragraph.map(inlineMarkdown).join('<br>'));
+      blocks.push(children);
     }
-
-    return blocks.join('<br><br>');
+    const nodes = [];
+    blocks.forEach((block, index) => {
+      if (index) nodes.push({ type: 'br' }, { type: 'br' });
+      nodes.push(...block);
+    });
+    return nodes;
   }
 
-  function storyMarkdownToHtml(markdown) {
+  function storyMarkdownToNodes(markdown) {
     const normalized = markdown.replace(/\r\n?/g, '\n');
     if (/^\x60{3}/m.test(normalized)) throw new Error('Кодовые блоки не поддерживаются в Story.');
-    return normalized.split('\n').map(line => {
-      if (/^#{1,6}\s+/.test(line)) line = '**' + line.replace(/^#{1,6}\s+/, '') + '**';
-      return inlineMarkdown(line);
-    }).join('<br>');
+    const nodes = [];
+    normalized.split('\n').forEach((line, index) => {
+      if (index) nodes.push({ type: 'br' });
+      const heading = line.match(/^#{1,6}\s+(.*)$/);
+      if (heading) nodes.push({ type: 'b', children: parseInline(heading[1]) });
+      else nodes.push(...parseInline(line));
+    });
+    return nodes;
+  }
+
+  function serializeNodes(nodes) {
+    const tags = { b: 'b', i: 'i', a: 'a', blockquote: 'blockquote' };
+    return nodes.map(node => {
+      if (node.type === 'text') return escapeHtml(node.text);
+      if (node.type === 'br') return '<br>';
+      const tag = tags[node.type];
+      if (!tag) throw new Error('Недопустимый тип Markdown-узла.');
+      const attributes = node.type === 'a' ? ' href="' + escapeHtml(node.href) + '"' : '';
+      return '<' + tag + attributes + '>' + serializeNodes(node.children) + '</' + tag + '>';
+    }).join('');
+  }
+
+  function plainFromNodes(nodes, includeLinkTargets = false, markBold = false) {
+    return nodes.map(node => {
+      if (node.type === 'text') return node.text;
+      if (node.type === 'br') return '\n';
+      const content = plainFromNodes(node.children, includeLinkTargets, markBold);
+      if (node.type === 'a' && includeLinkTargets) {
+        return content === node.href ? content : content + ' (' + node.href + ')';
+      }
+      if (node.type === 'b' && markBold) return '**' + content + '**';
+      return content;
+    }).join('');
+  }
+
+  function nodesToDom(nodes) {
+    const fragment = document.createDocumentFragment();
+    for (const node of nodes) {
+      if (node.type === 'text') {
+        fragment.appendChild(document.createTextNode(node.text));
+      } else if (node.type === 'br') {
+        fragment.appendChild(document.createElement('br'));
+      } else {
+        if (!['b', 'i', 'a', 'blockquote'].includes(node.type)) {
+          throw new Error('Недопустимый тип DOM-узла.');
+        }
+        const element = document.createElement(node.type);
+        if (node.type === 'a') element.setAttribute('href', node.href);
+        element.appendChild(nodesToDom(node.children));
+        fragment.appendChild(element);
+      }
+    }
+    return fragment;
   }
 
   function captionDiagnostics(plain) {
-    return { codePoints: Array.from(plain).length, utf8Bytes: new TextEncoder().encode(plain).length,
-      utf16Units: plain.length };
-  }
-
-  function htmlToPlain(html, preserve = false) {
-    const holder = document.createElement('div');
-    holder.innerHTML = html
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/blockquote>/gi, '\n\n')
-      .replace(/<blockquote[^>]*>/gi, '');
-    const plain = holder.textContent || '';
-    return preserve ? plain : plain.replace(/\n{3,}/g, '\n\n').trim();
+    return {
+      codePoints: Array.from(plain).length,
+      utf8Bytes: new TextEncoder().encode(plain).length,
+      utf16Units: plain.length
+    };
   }
 
   function environmentReport() {
