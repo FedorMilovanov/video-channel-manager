@@ -149,6 +149,7 @@ const results = input.map(item => {
     const nodes = item.story ? storyMarkdownToNodes(item.text) : markdownToTelegramNodes(item.text);
     return {
       html: serializeNodes(nodes),
+      visible: plainFromNodes(nodes, false, false),
       plain: plainFromNodes(nodes, item.story, false),
       marked: plainFromNodes(nodes, item.story, true)
     };
@@ -191,6 +192,7 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'
     parsed.feed(results[0]["html"])
     assert parsed.tags == [("b", []), ("a", [("href", "https://example.com/a_b?x=1&y=2")])]
     assert parsed.data == ["Тест", " #история_горельефа_метро"]
+    assert results[0]["visible"] == "Тест #история_горельефа_метро"
     assert results[0]["plain"] == "Тест (https://example.com/a_b?x=1&y=2) #история_горельефа_метро"
     assert "error" in results[1] and "error" in results[2]
     assert results[3]["html"] == (
@@ -198,6 +200,7 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'
         "<br><br>⠀<br><br><a href=\"https://telegram.org/tour/stories\">Ссылка</a>"
         "<br><br>#история_метро"
     )
+    assert results[3]["visible"].endswith("Ссылка\n\n#история_метро")
     assert results[3]["plain"].endswith("Ссылка (https://telegram.org/tour/stories)\n\n#история_метро")
     assert results[3]["marked"].startswith("**Заголовок**")
     assert "*курсив 😀*" not in results[3]["marked"]
