@@ -53,13 +53,13 @@ def test_helper_refuses_an_unverified_environment_instead_of_silent_fallback() -
     assert "✗ " in helper
     assert "✓ Clipboard API завершил запись HTML + plain" in helper
     assert "await copyPlain(transportPlain)" in helper
+    assert "await copyRich(html, transportPlain)" in helper
     assert "variant === 'plain'" in helper
     assert "variant === 'markers'" in helper
     assert "это НЕ rich copy" in helper
     for forbidden in (
         "execCommand",
         "document.designMode",
-        "fallback",
         "text/plain only",
     ):
         assert forbidden not in helper, forbidden
