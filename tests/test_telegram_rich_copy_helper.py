@@ -139,6 +139,7 @@ def test_renderer_builds_safe_dom_and_preserves_story_transports() -> None:
         {"text": "[История](https://example.com/a_(b)", "story": True},
         {"text": "**жирный 😀 текст** и *курсив 😀*", "story": True},
         {"text": "**Жирный** и *курсив*.\n\n> «Цитата»\n> *Источник*", "story": False},
+        {"text": "A\n\u2060\n⠀\nB", "story": True},
     ]
     script = (
         renderer
@@ -216,6 +217,8 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'
     assert results[8]["html"] == "<b>жирный 😀 текст</b> и <i>курсив 😀</i>"
     assert results[9]["html"] == "<b>Жирный</b> и <i>курсив</i>.<br><br><blockquote>«Цитата»<br><i>Источник</i></blockquote>"
     assert results[9]["plain"] == "Жирный и курсив.\n\n«Цитата»\nИсточник"
+    assert results[10]["html"] == "A<br>\u2060<br>⠀<br>B"
+    assert results[10]["plain"] == "A\n\u2060\n⠀\nB"
     assert output["counts"] == {"codePoints": 4, "utf8Bytes": 9, "utf16Units": 5}
     assert output["dom"]["children"][0]["tag"] == "a"
     assert output["dom"]["children"][0]["attrs"] == {"href": "https://example.com/safe"}

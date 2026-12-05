@@ -97,6 +97,7 @@ def test_cli_never_certifies_device_or_provider(tmp_path: Path) -> None:
     assert report["manifest_status"] == "HOLD"
     assert report["ready_for_manual_story"] is False
     assert report["caption"]["utf8_bytes"] == 4096
+    assert report["caption"]["file_sha256"] == hashlib.sha256(caption.read_bytes()).hexdigest()
     assert report["device_copy_qa"] == "HOLD" and report["provider_writes_authorized"] is False
     assert report["effective_limit_qa"] == "HOLD"
     assert report["limit_source"] == "documented_baseline"
