@@ -24,6 +24,26 @@
 
   <textarea id="source" spellcheck="false" placeholder="**Заголовок**&#10;&#10;> «Цитата»&#10;> *Источник*&#10;&#10;Обычный абзац..."></textarea>
 
+  <p><label>Назначение:
+    <select id="lane">
+      <option value="message">Обычная публикация (L1)</option>
+      <option value="story">Личная Telegram Premium Story</option>
+    </select>
+  </label></p>
+  <fieldset id="story-settings" hidden>
+    <legend>Параметры проверки Story</legend>
+    <label>Лимит (базовый 2048; подтвердите в клиенте):
+      <input id="story-limit" type="number" min="1" step="1" value="2048">
+    </label>
+    <label>Вариант канарейки:
+      <select id="story-transport">
+        <option value="rich">B — HTML + plain, без маркеров</option>
+        <option value="plain">A — только plain text</option>
+        <option value="markers">C — HTML + plain с ** в plain (эксперимент)</option>
+      </select>
+    </label>
+    <p class="small">A/B/C — только тест переноса. В plain-представлении Story адрес ссылки добавляется после её видимого текста. Вариант C не использовать для публикации, пока реальный Story composer не подтвердит отсутствие видимых маркеров.</p>
+  </fieldset>
   <button id="copy">Преобразовать и скопировать для Telegram</button>
   <button id="test" class="secondary">Скопировать тест: жирный + курсив + цитата</button>
   <div id="status">Проверка окружения…</div>
@@ -35,68 +55,273 @@
   const source = document.getElementById('source');
   const preview = document.getElementById('preview');
   const status = document.getElementById('status');
+  const lane = document.getElementById('lane');
+  const storySettings = document.getElementById('story-settings');
+  const storyLimit = document.getElementById('story-limit');
+  const storyTransport = document.getElementById('story-transport');
+  const testButton = document.getElementById('test');
+  lane.addEventListener('change', () => {
+    storySettings.hidden = lane.value !== 'story';
+    testButton.textContent = lane.value === 'story' ? 'Скопировать тест Story' : 'Скопировать тест: жирный + курсив + цитата';
+    preview.replaceChildren();
+    status.textContent = 'Выбрано назначение; проверьте готовую подпись при вставке.';
+  });
 
   function escapeHtml(value) {
-    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function inlineMarkdown(value) {
-    let s = escapeHtml(value);
-    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
-    s = s.replace(/__([^_\n]+)__/g, '<b>$1</b>');
-    s = s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<i>$1</i>');
-    s = s.replace(/(?<!_)_([^_\n]+)_(?!_)/g, '<i>$1</i>');
-    s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
-    return s;
-  }
-
-  function markdownToTelegramHtml(markdown) {
-    const normalized = markdown.replace(/\r\n?/g, '\n').trim();
-    if (!normalized) return '';
-
-    if (/^```/m.test(normalized)) {
-      throw new Error('Кодовые блоки в ручном Telegram article handoff запрещены. Уберите ``` перед копированием.');
+  function safeLink(destination) {
+    if (!/^https?:\/\//i.test(destination) || /["'<>\x60\\\x00-\x20\x7f]/u.test(destination)) {
+      throw new Error('Недопустимый адрес Markdown-ссылки.');
     }
+    let url;
+    try {
+      url = new URL(destination);
+    } catch {
+      throw new Error('Недопустимый адрес Markdown-ссылки.');
+    }
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
+      throw new Error('Недопустимый адрес Markdown-ссылки.');
+    }
+    return url.href;
+  }
 
+  function isWordCharacter(value) {
+    return Boolean(value && /[\p{L}\p{N}_]/u.test(value));
+  }
+
+  function normalizeMarkdown(markdown) {
+    if (markdown.includes('\x00')) throw new Error('В тексте обнаружен недопустимый NUL (U+0000).');
+    return markdown.replace(/\r\n?/g, '\n');
+  }
+
+  function parseInline(value, allowLinks = true, strict = false) {
+    const nodes = [];
+    let text = '';
+    function flush() {
+      if (text) {
+        nodes.push({ type: 'text', text });
+        text = '';
+      }
+    }
+    for (let i = 0; i < value.length;) {
+      const remaining = value.slice(i);
+      if (/^https?:\/\//i.test(remaining)) {
+        const match = remaining.match(/^https?:\/\/[^\s]+/i);
+        if (match) {
+          text += match[0];
+          i += match[0].length;
+          continue;
+        }
+      }
+      const hashtag = remaining.match(/^#[\p{L}\p{N}\p{M}_]+/u);
+      if (hashtag) {
+        text += hashtag[0];
+        i += hashtag[0].length;
+        continue;
+      }
+      if (value[i] === '_') {
+        const run = remaining.match(/^_+/)[0];
+        if (isWordCharacter(value[i - 1]) && isWordCharacter(value[i + run.length])) {
+          text += run;
+          i += run.length;
+          continue;
+        }
+      }
+      if (strict && /^(?:\*{3,}|_{3,}|<\/?[A-Za-z][^>\n]*>)/u.test(remaining)) {
+        throw new Error('Неподдерживаемая вложенная разметка или HTML в подписи Story.');
+      }
+      if (allowLinks && value[i] === '[') {
+        const labelEnd = value.indexOf(']', i + 1);
+        if (labelEnd >= 0 && value[labelEnd + 1] === '(') {
+          let depth = 1;
+          let linkEnd = -1;
+          for (let cursor = labelEnd + 2; cursor < value.length; cursor += 1) {
+            const character = value[cursor];
+            if (/\s/u.test(character)) throw new Error('Пробел в адресе ссылки; используйте URL-кодирование.');
+            if (character === '(') depth += 1;
+            if (character === ')') {
+              depth -= 1;
+              if (depth === 0) {
+                linkEnd = cursor;
+                break;
+              }
+            }
+          }
+          if (linkEnd < 0) throw new Error('Незакрытая Markdown-ссылка.');
+          const label = value.slice(i + 1, labelEnd);
+          const destination = value.slice(labelEnd + 2, linkEnd);
+          if (!label) throw new Error('Пустая подпись Markdown-ссылки.');
+          flush();
+          nodes.push({ type: 'a', href: safeLink(destination), children: parseInline(label, false, strict) });
+          i = linkEnd + 1;
+          continue;
+        }
+      }
+      const marker = value.startsWith('**', i) ? '**' : value.startsWith('__', i) ? '__' : '';
+      if (marker) {
+        const close = value.indexOf(marker, i + 2);
+        const boundaries = marker === '**'
+          || ((i === 0 || !isWordCharacter(value[i - 1])) && (close < 0 || !isWordCharacter(value[close + 2] || '')));
+        if (close > i + 2 && boundaries) {
+          flush();
+          nodes.push({ type: 'b', children: parseInline(value.slice(i + 2, close), allowLinks, strict) });
+          i = close + 2;
+          continue;
+        }
+        if (strict) throw new Error('Незакрытая жирная разметка в подписи Story.');
+        text += marker;
+        i += 2;
+        continue;
+      }
+      if (value[i] === '*' && value[i + 1] !== '*') {
+        let close = value.indexOf('*', i + 1);
+        while (close >= 0 && (value[close - 1] === '*' || value[close + 1] === '*')) {
+          close = value.indexOf('*', close + 1);
+        }
+        if (close > i + 1) {
+          flush();
+          nodes.push({ type: 'i', children: parseInline(value.slice(i + 1, close), allowLinks, strict) });
+          i = close + 1;
+          continue;
+        }
+      }
+      if (value[i] === '_' && value[i + 1] !== '_') {
+        const before = i === 0 ? '' : value[i - 1];
+        const close = value.indexOf('_', i + 1);
+        const after = close < 0 ? '' : value[close + 1] || '';
+        if (close > i + 1 && !isWordCharacter(before) && !isWordCharacter(after)) {
+          flush();
+          nodes.push({ type: 'i', children: parseInline(value.slice(i + 1, close), allowLinks, strict) });
+          i = close + 1;
+          continue;
+        }
+      }
+      if (strict && (value[i] === '*' || value[i] === '_')) {
+        throw new Error('Незакрытая или неподдерживаемая разметка в подписи Story.');
+      }
+      text += value[i];
+      i += 1;
+    }
+    flush();
+    return nodes;
+  }
+
+  function markdownToTelegramNodes(markdown) {
+    const normalized = normalizeMarkdown(markdown).trim();
+    if (!normalized) return [];
+    if (/^\x60{3}/m.test(normalized)) throw new Error('Кодовые блоки запрещены в ручном Telegram handoff.');
     const lines = normalized.split('\n');
     const blocks = [];
     let i = 0;
-
     while (i < lines.length) {
-      if (!lines[i].trim()) { i += 1; continue; }
-
-      if (/^\s*>/.test(lines[i])) {
-        const quote = [];
-        while (i < lines.length && /^\s*>/.test(lines[i])) {
-          quote.push(lines[i].replace(/^\s*>\s?/, ''));
-          i += 1;
-        }
-        blocks.push('<blockquote>' + quote.map(inlineMarkdown).join('<br>') + '</blockquote>');
+      if (!lines[i].trim()) {
+        i += 1;
         continue;
       }
-
-      const paragraph = [];
-      while (i < lines.length && lines[i].trim() && !/^\s*>/.test(lines[i])) {
-        let line = lines[i];
-        if (/^#{1,6}\s+/.test(line)) {
-          line = '**' + line.replace(/^#{1,6}\s+/, '') + '**';
+      if (/^\s*>/.test(lines[i])) {
+        const quoteLines = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) {
+          quoteLines.push(lines[i].replace(/^\s*>\s?/, ''));
+          i += 1;
         }
-        paragraph.push(line);
+        const children = [];
+        quoteLines.forEach((line, index) => {
+          if (index) children.push({ type: 'br' });
+          children.push(...parseInline(line));
+        });
+        blocks.push([{ type: 'blockquote', children }]);
+        continue;
+      }
+      const children = [];
+      while (i < lines.length && lines[i].trim() && !/^\s*>/.test(lines[i])) {
+        if (children.length) children.push({ type: 'br' });
+        let line = lines[i];
+        if (/^#{1,6}\s+/.test(line)) line = '**' + line.replace(/^#{1,6}\s+/, '') + '**';
+        children.push(...parseInline(line));
         i += 1;
       }
-      blocks.push(paragraph.map(inlineMarkdown).join('<br>'));
+      blocks.push(children);
     }
-
-    return blocks.join('<br><br>');
+    const nodes = [];
+    blocks.forEach((block, index) => {
+      if (index) nodes.push({ type: 'br' }, { type: 'br' });
+      nodes.push(...block);
+    });
+    return nodes;
   }
 
-  function htmlToPlain(html) {
-    const holder = document.createElement('div');
-    holder.innerHTML = html
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/blockquote>/gi, '\n\n')
-      .replace(/<blockquote[^>]*>/gi, '');
-    return (holder.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  function storyMarkdownToNodes(markdown) {
+    const normalized = normalizeMarkdown(markdown);
+    if (/^\x60{3}/m.test(normalized)) throw new Error('Кодовые блоки не поддерживаются в Story.');
+    const nodes = [];
+    normalized.split('\n').forEach((line, index) => {
+      if (index) nodes.push({ type: 'br' });
+      const heading = line.match(/^#{1,6}\s+(.*)$/);
+      if (heading) nodes.push({ type: 'b', children: parseInline(heading[1], true, true) });
+      else nodes.push(...parseInline(line, true, true));
+    });
+    return nodes;
+  }
+
+  function serializeNodes(nodes) {
+    const tags = { b: 'b', i: 'i', a: 'a', blockquote: 'blockquote' };
+    return nodes.map(node => {
+      if (node.type === 'text') return escapeHtml(node.text);
+      if (node.type === 'br') return '<br>';
+      const tag = tags[node.type];
+      if (!tag) throw new Error('Недопустимый тип Markdown-узла.');
+      const attributes = node.type === 'a' ? ' href="' + escapeHtml(node.href) + '"' : '';
+      return '<' + tag + attributes + '>' + serializeNodes(node.children) + '</' + tag + '>';
+    }).join('');
+  }
+
+  function plainFromNodes(nodes, includeLinkTargets = false, markBold = false) {
+    return nodes.map(node => {
+      if (node.type === 'text') return node.text;
+      if (node.type === 'br') return '\n';
+      const content = plainFromNodes(node.children, includeLinkTargets, markBold);
+      if (node.type === 'a' && includeLinkTargets) {
+        return content === node.href ? content : content + ' (' + node.href + ')';
+      }
+      if (node.type === 'b' && markBold) return '**' + content + '**';
+      return content;
+    }).join('');
+  }
+
+  function nodesToDom(nodes) {
+    const fragment = document.createDocumentFragment();
+    for (const node of nodes) {
+      if (node.type === 'text') {
+        fragment.appendChild(document.createTextNode(node.text));
+      } else if (node.type === 'br') {
+        fragment.appendChild(document.createElement('br'));
+      } else {
+        if (!['b', 'i', 'a', 'blockquote'].includes(node.type)) {
+          throw new Error('Недопустимый тип DOM-узла.');
+        }
+        const element = document.createElement(node.type);
+        if (node.type === 'a') element.setAttribute('href', node.href);
+        element.appendChild(nodesToDom(node.children));
+        fragment.appendChild(element);
+      }
+    }
+    return fragment;
+  }
+
+  function captionDiagnostics(plain) {
+    return {
+      codePoints: Array.from(plain).length,
+      utf8Bytes: new TextEncoder().encode(plain).length,
+      utf16Units: plain.length
+    };
+  }
+
+  function describeCaptionCounts(label, counts) {
+    return label + ': CP ' + counts.codePoints + ', UTF-8 ' + counts.utf8Bytes
+      + ', UTF-16 ' + counts.utf16Units;
   }
 
   function environmentReport() {
@@ -115,35 +340,98 @@
     if (!e.clipboard || !e.clipboardItem || !e.supportsHtml) throw new Error('Этот браузер не подтвердил запись text/html через Clipboard API.');
   }
 
-  async function copyRich(html) {
+  async function copyRich(html, plain) {
     assertEnvironment();
-    const plain = htmlToPlain(html);
     const item = new ClipboardItem({
       'text/plain': new Blob([plain], { type: 'text/plain' }),
       'text/html': new Blob([html], { type: 'text/html' })
     });
     await navigator.clipboard.write([item]);
-    return plain.length;
+  }
+
+  async function copyPlain(plain) {
+    const e = environmentReport();
+    if (!e.secure) throw new Error('Нужен HTTPS secure context для Clipboard API.');
+    if (!e.topLevel) throw new Error('Откройте helper как отдельную top-level HTTPS страницу.');
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+      throw new Error('Браузер не поддерживает запись plain text через Clipboard API.');
+    }
+    await navigator.clipboard.writeText(plain);
   }
 
   async function renderAndCopy(markdown) {
-    const html = markdownToTelegramHtml(markdown);
-    if (!html) throw new Error('Нет текста для копирования.');
-    preview.innerHTML = html;
-    const count = await copyRich(html);
-    status.textContent = `✓ Clipboard API подтвердил rich write. Видимый текст: ${count} символов.\nТеперь вставьте в Saved Messages обычной системной командой «Вставить» и визуально проверьте bold + italic + quote.`;
+    preview.replaceChildren();
+    status.textContent = 'Проверка подписи…';
+    const story = lane.value === 'story';
+    const variant = story ? storyTransport.value : 'rich';
+    const nodes = story ? storyMarkdownToNodes(markdown) : markdownToTelegramNodes(markdown);
+    const html = serializeNodes(nodes);
+    const visibleCaption = plainFromNodes(nodes, false, false);
+    const plainFallback = plainFromNodes(nodes, story, false);
+    const transportPlain = story && variant === 'markers'
+      ? plainFromNodes(nodes, true, true)
+      : plainFallback;
+    const visibleCounts = captionDiagnostics(visibleCaption);
+    const fallbackCounts = captionDiagnostics(plainFallback);
+    const transportCounts = captionDiagnostics(transportPlain);
+    if (!visibleCaption.trim()) throw new Error('Нет текста для копирования.');
+    preview.replaceChildren(nodesToDom(nodes));
+    let limit = null;
+    if (story) {
+      limit = Number(storyLimit.value);
+      if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Укажите положительный целый лимит Story.');
+      const preflightCounts = variant === 'plain' ? fallbackCounts : visibleCounts;
+      if (preflightCounts.codePoints > limit) {
+        throw new Error('Story: превышение на ' + (preflightCounts.codePoints - limit) + ' символов (Unicode code points).');
+      }
+    }
+    const fallbackNote = story && fallbackCounts.codePoints > limit
+      ? ' Внимание: plain fallback превышает выбранный лимит; фактический выбор HTML/plain не подтверждён.'
+      : '';
+    const markerNote = story && variant === 'markers' && transportCounts.codePoints > limit
+      ? ' Экспериментальный plain payload превышает лимит.'
+      : '';
+    if (story && variant === 'plain') {
+      await copyPlain(transportPlain);
+      status.textContent = '✓ Clipboard API завершил запись plain-text-only (вариант A; это НЕ rich copy). '
+        + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
+        + describeCaptionCounts('text/plain', fallbackCounts) + '.';
+      return;
+    }
+    await copyRich(html, transportPlain);
+    if (story && variant === 'markers') {
+      status.textContent = '✓ Clipboard API завершил запись HTML + plain (вариант C, ЭКСПЕРИМЕНТ). '
+        + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
+        + describeCaptionCounts('plain fallback', fallbackCounts) + '; '
+        + describeCaptionCounts('plain transport C', transportCounts) + '.'
+        + fallbackNote + markerNote
+        + ' Проверьте, не видны ли маркеры буквально; не использовать для публикации до device canary.';
+    } else if (story) {
+      status.textContent = '✓ Clipboard API завершил запись HTML + plain без маркеров (вариант B). '
+        + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
+        + describeCaptionCounts('plain fallback', fallbackCounts) + '.'
+        + fallbackNote
+        + ' Проверьте абзацы, жирный, курсив и ссылку именно в поле подписи Story. '
+        + 'Это ещё не подтверждение приёма Telegram.';
+    } else {
+      status.textContent = '✓ Clipboard API завершил запись HTML + plain. '
+        + 'Теперь проверьте вставку в Saved Messages: bold + italic + quote. '
+        + describeCaptionCounts('text/plain', visibleCounts) + '.';
+    }
   }
 
   document.getElementById('copy').addEventListener('click', async () => {
     try { await renderAndCopy(source.value); }
-    catch (error) { status.textContent = '✗ ' + error.message; }
+    catch (error) { status.textContent = '✗ ' + error.message + '\nКопирование не подтверждено; не вставляйте старый буфер.'; }
   });
 
   document.getElementById('test').addEventListener('click', async () => {
-    const test = '**Жирный текст** и *курсив*.\n\n> «Настоящий блок цитаты»\n> *Тестовый источник*';
+    const test = lane.value === 'story'
+      ? '**Жирный заголовок**\n\nПервый абзац: *курсив 😀*, ё.\nВторая строка.\n\n[Ссылка](https://telegram.org/tour/stories)\n\n#история'
+      : '**Жирный текст** и *курсив*.\n\n> «Настоящий блок цитаты»\n> *Тестовый источник*';
     source.value = test;
     try { await renderAndCopy(test); }
-    catch (error) { status.textContent = '✗ ' + error.message; }
+    catch (error) { status.textContent = '✗ ' + error.message + '\nКопирование не подтверждено; не вставляйте старый буфер.'; }
   });
 
   const env = environmentReport();
