@@ -42,7 +42,7 @@
         <option value="markers">C — HTML + plain с ** в plain (эксперимент)</option>
       </select>
     </label>
-    <p class="small">A/B/C — только тест переноса. Вариант C не использовать для публикации, пока реальный Story composer не подтвердит отсутствие видимых маркеров.</p>
+    <p class="small">A/B/C — только тест переноса. В plain-представлении Story адрес ссылки добавляется после её видимого текста. Вариант C не использовать для публикации, пока реальный Story composer не подтвердит отсутствие видимых маркеров.</p>
   </fieldset>
   <button id="copy">Преобразовать и скопировать для Telegram</button>
   <button id="test" class="secondary">Скопировать тест: жирный + курсив + цитата</button>
@@ -92,7 +92,12 @@
     return Boolean(value && /[\p{L}\p{N}_]/u.test(value));
   }
 
-  function parseInline(value, allowLinks = true) {
+  function normalizeMarkdown(markdown) {
+    if (markdown.includes('\x00')) throw new Error('В тексте обнаружен недопустимый NUL (U+0000).');
+    return markdown.replace(/\r\n?/g, '\n');
+  }
+
+  function parseInline(value, allowLinks = true, strict = false) {
     const nodes = [];
     let text = '';
     function flush() {
@@ -111,9 +116,26 @@
           continue;
         }
       }
+      const hashtag = remaining.match(/^#[\p{L}\p{N}\p{M}_]+/u);
+      if (hashtag) {
+        text += hashtag[0];
+        i += hashtag[0].length;
+        continue;
+      }
+      if (value[i] === '_') {
+        const run = remaining.match(/^_+/)[0];
+        if (isWordCharacter(value[i - 1]) && isWordCharacter(value[i + run.length])) {
+          text += run;
+          i += run.length;
+          continue;
+        }
+      }
+      if (strict && /^(?:\*{3,}|_{3,}|<\/?[A-Za-z][^>\n]*>)/u.test(remaining)) {
+        throw new Error('Неподдерживаемая вложенная разметка или HTML в подписи Story.');
+      }
       if (allowLinks && value[i] === '[') {
-        const labelEnd = value.indexOf('](', i + 1);
-        if (labelEnd >= 0) {
+        const labelEnd = value.indexOf(']', i + 1);
+        if (labelEnd >= 0 && value[labelEnd + 1] === '(') {
           let depth = 1;
           let linkEnd = -1;
           for (let cursor = labelEnd + 2; cursor < value.length; cursor += 1) {
@@ -133,7 +155,7 @@
           const destination = value.slice(labelEnd + 2, linkEnd);
           if (!label) throw new Error('Пустая подпись Markdown-ссылки.');
           flush();
-          nodes.push({ type: 'a', href: safeLink(destination), children: parseInline(label, false) });
+          nodes.push({ type: 'a', href: safeLink(destination), children: parseInline(label, false, strict) });
           i = linkEnd + 1;
           continue;
         }
@@ -145,10 +167,11 @@
           || ((i === 0 || !isWordCharacter(value[i - 1])) && (close < 0 || !isWordCharacter(value[close + 2] || '')));
         if (close > i + 2 && boundaries) {
           flush();
-          nodes.push({ type: 'b', children: parseInline(value.slice(i + 2, close), allowLinks) });
+          nodes.push({ type: 'b', children: parseInline(value.slice(i + 2, close), allowLinks, strict) });
           i = close + 2;
           continue;
         }
+        if (strict) throw new Error('Незакрытая жирная разметка в подписи Story.');
         text += marker;
         i += 2;
         continue;
@@ -160,7 +183,7 @@
         }
         if (close > i + 1) {
           flush();
-          nodes.push({ type: 'i', children: parseInline(value.slice(i + 1, close), allowLinks) });
+          nodes.push({ type: 'i', children: parseInline(value.slice(i + 1, close), allowLinks, strict) });
           i = close + 1;
           continue;
         }
@@ -171,10 +194,13 @@
         const after = close < 0 ? '' : value[close + 1] || '';
         if (close > i + 1 && !isWordCharacter(before) && !isWordCharacter(after)) {
           flush();
-          nodes.push({ type: 'i', children: parseInline(value.slice(i + 1, close), allowLinks) });
+          nodes.push({ type: 'i', children: parseInline(value.slice(i + 1, close), allowLinks, strict) });
           i = close + 1;
           continue;
         }
+      }
+      if (strict && (value[i] === '*' || value[i] === '_')) {
+        throw new Error('Незакрытая или неподдерживаемая разметка в подписи Story.');
       }
       text += value[i];
       i += 1;
@@ -184,7 +210,7 @@
   }
 
   function markdownToTelegramNodes(markdown) {
-    const normalized = markdown.replace(/\r\n?/g, '\n').trim();
+    const normalized = normalizeMarkdown(markdown).trim();
     if (!normalized) return [];
     if (/^\x60{3}/m.test(normalized)) throw new Error('Кодовые блоки запрещены в ручном Telegram handoff.');
     const lines = normalized.split('\n');
@@ -228,14 +254,14 @@
   }
 
   function storyMarkdownToNodes(markdown) {
-    const normalized = markdown.replace(/\r\n?/g, '\n');
+    const normalized = normalizeMarkdown(markdown);
     if (/^\x60{3}/m.test(normalized)) throw new Error('Кодовые блоки не поддерживаются в Story.');
     const nodes = [];
     normalized.split('\n').forEach((line, index) => {
       if (index) nodes.push({ type: 'br' });
       const heading = line.match(/^#{1,6}\s+(.*)$/);
-      if (heading) nodes.push({ type: 'b', children: parseInline(heading[1]) });
-      else nodes.push(...parseInline(line));
+      if (heading) nodes.push({ type: 'b', children: parseInline(heading[1], true, true) });
+      else nodes.push(...parseInline(line, true, true));
     });
     return nodes;
   }
