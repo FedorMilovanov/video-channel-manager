@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from video_channel_manager.platforms.youtube.models import OAuthToken
-from video_channel_manager.platforms.youtube.store import TokenStore
+from video_channel_manager.platforms.youtube.store import AccountNotFoundError, TokenStore
 
 # Pin the policy shown to the user to immutable repository content, not moving main.
 PRIVACY_POLICY_BLOB = "45fa3560e4f728690ad98310a77b902aff248438"
@@ -121,7 +121,11 @@ def require_current_privacy_consent(
         _require_pending_candidate_acceptance(store, account)
         return
 
-    channel_ids = sorted({item.channel_id for item in store.get_account(account).channels})
+    try:
+        registered = store.get_account(account)
+    except AccountNotFoundError as exc:
+        raise ValueError("Existing account, token and exact registered channels are required") from exc
+    channel_ids = sorted({item.channel_id for item in registered.channels})
     if not channel_ids or any(not item for item in channel_ids) or not store.token_exists(account):
         raise ValueError("Existing account, token and exact registered channels are required")
     try:
