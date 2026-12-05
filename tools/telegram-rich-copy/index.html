@@ -293,6 +293,11 @@
     };
   }
 
+  function describeCaptionCounts(label, counts) {
+    return label + ': CP ' + counts.codePoints + ', UTF-8 ' + counts.utf8Bytes
+      + ', UTF-16 ' + counts.utf16Units;
+  }
+
   function environmentReport() {
     const secure = window.isSecureContext;
     const topLevel = window.top === window.self;
@@ -345,37 +350,47 @@
     const transportCounts = captionDiagnostics(transportPlain);
     if (!visibleCaption.trim()) throw new Error('Нет текста для копирования.');
     preview.replaceChildren(nodesToDom(nodes));
+    let limit = null;
     if (story) {
-      const limit = Number(storyLimit.value);
+      limit = Number(storyLimit.value);
       if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Укажите положительный целый лимит Story.');
       const preflightCounts = variant === 'plain' ? fallbackCounts : visibleCounts;
       if (preflightCounts.codePoints > limit) {
         throw new Error('Story: превышение на ' + (preflightCounts.codePoints - limit) + ' символов (Unicode code points).');
       }
     }
+    const fallbackNote = story && fallbackCounts.codePoints > limit
+      ? ' Внимание: plain fallback превышает выбранный лимит; фактический выбор HTML/plain не подтверждён.'
+      : '';
+    const markerNote = story && variant === 'markers' && transportCounts.codePoints > limit
+      ? ' Экспериментальный plain payload превышает лимит.'
+      : '';
     if (story && variant === 'plain') {
       await copyPlain(transportPlain);
       status.textContent = '✓ Clipboard API подтвердил plain-text-only (вариант A; это НЕ rich copy). '
-        + 'HTML-visible CP: ' + visibleCounts.codePoints + '; text/plain CP: ' + fallbackCounts.codePoints
-        + '; UTF-8 bytes: ' + fallbackCounts.utf8Bytes + '; UTF-16 units: ' + fallbackCounts.utf16Units + '.';
+        + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
+        + describeCaptionCounts('text/plain', fallbackCounts) + '.';
       return;
     }
     await copyRich(html, transportPlain);
     if (story && variant === 'markers') {
       status.textContent = '✓ Clipboard API подтвердил HTML + plain (вариант C, ЭКСПЕРИМЕНТ). '
-        + 'HTML-visible CP: ' + visibleCounts.codePoints + '; plain-with-markers CP: ' + transportCounts.codePoints
-        + '; plain-without-markers CP: ' + fallbackCounts.codePoints
-        + '. Проверьте, не видны ли маркеры буквально; не использовать для публикации до device canary.';
+        + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
+        + describeCaptionCounts('plain fallback', fallbackCounts) + '; '
+        + describeCaptionCounts('plain transport C', transportCounts) + '.'
+        + fallbackNote + markerNote
+        + ' Проверьте, не видны ли маркеры буквально; не использовать для публикации до device canary.';
     } else if (story) {
       status.textContent = '✓ Clipboard API подтвердил HTML + plain без маркеров (вариант B). '
-        + 'HTML-visible CP: ' + visibleCounts.codePoints + '; plain fallback CP: ' + fallbackCounts.codePoints
-        + '. Проверьте абзацы, жирный, курсив и ссылку именно в поле подписи Story. '
+        + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
+        + describeCaptionCounts('plain fallback', fallbackCounts) + '.'
+        + fallbackNote
+        + ' Проверьте абзацы, жирный, курсив и ссылку именно в поле подписи Story. '
         + 'Это ещё не подтверждение приёма Telegram.';
     } else {
       status.textContent = '✓ Clipboard API подтвердил HTML + plain. '
         + 'Теперь проверьте вставку в Saved Messages: bold + italic + quote. '
-        + 'Unicode code points: ' + visibleCounts.codePoints + '; UTF-8 bytes: ' + visibleCounts.utf8Bytes
-        + '; UTF-16 units: ' + visibleCounts.utf16Units + '.';
+        + describeCaptionCounts('text/plain', visibleCounts) + '.';
     }
   }
 
