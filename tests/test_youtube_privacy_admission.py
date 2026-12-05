@@ -236,6 +236,7 @@ def test_missing_or_mismatched_candidate_acceptance_is_rejected(tmp_path: Path) 
     with pytest.raises(ValueError, match="another account"):
         accepted.load_token("other-account")
 
+
 @pytest.mark.parametrize("defect", ["wrong-channel-set", "old-policy", "future-timestamp"])
 def test_persisted_receipt_must_match_exact_identity_policy_and_time(
     tmp_path: Path, defect: str
@@ -252,4 +253,3 @@ def test_persisted_receipt_must_match_exact_identity_policy_and_time(
     path.write_text(json.dumps(receipt), encoding="utf-8")
     with pytest.raises(ValueError):
         require_current_privacy_consent(store, "account")
-
