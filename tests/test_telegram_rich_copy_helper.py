@@ -360,7 +360,7 @@ async function main() {
   // The same handler must fail closed even after a successful previous copy.
   for (const bad of ['**незакрытый', '_незакрытый', '*незакрытый',
                      '***слово***', '**слово *курсив***', '<b>текст</b>',
-                     'строка\x00текст', '[x](javascript:bad)',
+                     'строка\x00текст', '2 * 3', '[x](javascript:bad)',
                      '[x](https://example.com"data-extra="bad)']) {
     await reject(rich, bad);
   }
