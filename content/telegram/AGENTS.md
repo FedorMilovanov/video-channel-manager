@@ -13,6 +13,10 @@ For historical Svodka provenance, read before changing content or activation art
 
 Do not use this overlay to reopen completed Svodka publications or to ignore `docs/operations/current-state.md`. Historical material remains evidence only.
 
+## Personal Telegram Premium Stories
+
+Read [the personal Stories contract](../../docs/operations/telegram-premium-stories.md) for historical research, documentary images, Story captions and manual handoff. This lane is provider-inert and independent of all channel targets, queues and writers.
+
 ## Shared Telegram bot is intentional
 
 One Telegram bot intentionally manages multiple channels. The current shared bot is:

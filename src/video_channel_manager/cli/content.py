@@ -12,6 +12,7 @@ from video_channel_manager.cli._content_plan_cli import (
     plan_build_command,
     plan_preflight_command,
 )
+from video_channel_manager.cli.stories import stories_app
 
 content_app = typer.Typer(
     no_args_is_help=True,
@@ -22,6 +23,7 @@ content_plan_app = typer.Typer(
     help="Build and preflight signed editorial content plans.",
 )
 content_app.add_typer(content_plan_app, name="plan")
+content_app.add_typer(stories_app, name="stories")
 content_app.command("validate")(validate_command)
 content_app.command("preview")(preview_command)
 content_plan_app.command("build")(plan_build_command)
