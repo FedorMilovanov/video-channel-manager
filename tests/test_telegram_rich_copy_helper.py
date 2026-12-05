@@ -51,7 +51,7 @@ def test_helper_refuses_an_unverified_environment_instead_of_silent_fallback() -
     assert "text/html" in helper
     # Rich paths fail closed; plain-only is an explicit, separately labelled canary.
     assert "✗ " in helper
-    assert "✓ Clipboard API подтвердил HTML + plain" in helper
+    assert "✓ Clipboard API завершил запись HTML + plain" in helper
     assert "await copyPlain(transportPlain)" in helper
     assert "variant === 'plain'" in helper
     assert "variant === 'markers'" in helper

@@ -367,28 +367,28 @@
       : '';
     if (story && variant === 'plain') {
       await copyPlain(transportPlain);
-      status.textContent = '✓ Clipboard API подтвердил plain-text-only (вариант A; это НЕ rich copy). '
+      status.textContent = '✓ Clipboard API завершил запись plain-text-only (вариант A; это НЕ rich copy). '
         + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
         + describeCaptionCounts('text/plain', fallbackCounts) + '.';
       return;
     }
     await copyRich(html, transportPlain);
     if (story && variant === 'markers') {
-      status.textContent = '✓ Clipboard API подтвердил HTML + plain (вариант C, ЭКСПЕРИМЕНТ). '
+      status.textContent = '✓ Clipboard API завершил запись HTML + plain (вариант C, ЭКСПЕРИМЕНТ). '
         + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
         + describeCaptionCounts('plain fallback', fallbackCounts) + '; '
         + describeCaptionCounts('plain transport C', transportCounts) + '.'
         + fallbackNote + markerNote
         + ' Проверьте, не видны ли маркеры буквально; не использовать для публикации до device canary.';
     } else if (story) {
-      status.textContent = '✓ Clipboard API подтвердил HTML + plain без маркеров (вариант B). '
+      status.textContent = '✓ Clipboard API завершил запись HTML + plain без маркеров (вариант B). '
         + describeCaptionCounts('HTML-visible', visibleCounts) + '; '
         + describeCaptionCounts('plain fallback', fallbackCounts) + '.'
         + fallbackNote
         + ' Проверьте абзацы, жирный, курсив и ссылку именно в поле подписи Story. '
         + 'Это ещё не подтверждение приёма Telegram.';
     } else {
-      status.textContent = '✓ Clipboard API подтвердил HTML + plain. '
+      status.textContent = '✓ Clipboard API завершил запись HTML + plain. '
         + 'Теперь проверьте вставку в Saved Messages: bold + italic + quote. '
         + describeCaptionCounts('text/plain', visibleCounts) + '.';
     }
