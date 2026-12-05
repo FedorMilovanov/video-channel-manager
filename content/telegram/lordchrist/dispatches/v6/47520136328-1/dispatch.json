@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61",
+  "publication_id": "lordchrist-kuyper-near-unto-god",
+  "sequence": 28,
+  "intent_id": "ec7261a079cd804bd9c04b80a54d4ce4",
+  "workflow_run_id": "47520136328",
+  "workflow_run_attempt": "1",
+  "github_sha": "1f84e96b083bb21def9e0029d39b30a6856866e3",
+  "github_workflow_sha": "1f84e96b083bb21def9e0029d39b30a6856866e3",
+  "payload_sha256": "sha256:55badb9caae039bfe4e2769b445f4254f9caa6bc0192faad2926b043663051bb",
+  "text": "И всё же эта любовь к Богу может быть возвышенной, серьёзной, даже способной зажечь святое воодушевление — и при этом душа ещё не обрела общения с Вечным, ещё нет и речи о сокровенном хождении перед Богом, вышний Бог ещё не стал её Богом, и душа ещё не воскликнула в горячем порыве: «Я люблю Бога».\n\nЛюбовь к Богу вообще во многом остаётся ещё любовью к самой идее Бога — к Источнику жизни, к Началу всякого блага, к Стражу Израиля, Который не дремлет, к Тому, Кто при любых переменах пребывает вовеки.\n\nНо когда из самой души звучит: «Я люблю Бога!» — тогда эта идея, это понятие, сама сущность Вечного обретает для нас живое лицо. Тогда этот Бог становится Пастырем, Который нас ведёт, Отцом, духовно нас родившим, Богом завета, с Которым мы состоим в завете, Другом, предлагающим нам Свою дружбу, Господом, на службе у Которого мы стоим, Богом нашего упования — уже не только Богом вообще, но нашим Богом.\n— Абрахам Кёйпер, «Быть вблизи Бога» (размышление I, изд. 1908)\n\n#АбрахамКёйпер #ОбщениеСБогом #Вера",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-05T12:32:05.192104Z"
+  },
+  "prepared_at_utc": "2026-12-05T12:32:03.518416Z"
+}
