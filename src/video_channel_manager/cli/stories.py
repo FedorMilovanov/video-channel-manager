@@ -69,7 +69,7 @@ def image_metrics(data: bytes, width: int, height: int) -> dict[str, object]:
 def check_story(
     caption: Path,
     image: Path,
-    limit: Annotated[int | None, typer.Option(min=1, help="Observed client limit; omit for documented baseline.")] = None,
+    limit: Annotated[int | None, typer.Option(min=1, help="Observed Story limit; omit for baseline.")] = None,
     width: Annotated[int, typer.Option(min=1)] = 1080,
     height: Annotated[int, typer.Option(min=1)] = 1920,
 ) -> None:

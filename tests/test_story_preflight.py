@@ -70,7 +70,10 @@ def test_cli_never_certifies_device_or_provider(tmp_path: Path) -> None:
     assert report["device_copy_qa"] == "HOLD" and report["provider_writes_authorized"] is False
     assert report["effective_limit_qa"] == "HOLD"
     assert report["limit_source"] == "documented_baseline"
-    result = runner.invoke(stories_app, [str(caption), str(image), "--limit", "2047", "--width", "12", "--height", "16"])
+    result = runner.invoke(
+        stories_app,
+        [str(caption), str(image), "--limit", "2047", "--width", "12", "--height", "16"],
+    )
     assert result.exit_code == 2
     assert json.loads(result.output)["limit_source"] == "operator_supplied"
 

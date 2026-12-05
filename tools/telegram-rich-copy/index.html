@@ -47,8 +47,10 @@
   const lane = document.getElementById('lane');
   const storySettings = document.getElementById('story-settings');
   const storyLimit = document.getElementById('story-limit');
+  const testButton = document.getElementById('test');
   lane.addEventListener('change', () => {
     storySettings.hidden = lane.value !== 'story';
+    testButton.textContent = lane.value === 'story' ? 'Скопировать тест Story' : 'Скопировать тест: жирный + курсив + цитата';
     preview.replaceChildren();
     status.textContent = 'Выбрано назначение; проверьте готовую подпись при вставке.';
   });
@@ -87,9 +89,12 @@
       const index = fragments.push(html) - 1;
       return '\u0000' + index + '\u0000';
     }
-    const protectedText = value
-      .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (_, label, destination) =>
-        token('<a href="' + safeLink(destination) + '">' + inlineEmphasis(label) + '</a>'))
+    const linked = value.replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (_, label, destination) =>
+      token('<a href="' + safeLink(destination) + '">' + inlineEmphasis(label) + '</a>'));
+    if (/\[[^\]\n]+\]\(/u.test(linked)) {
+      throw new Error('Неразобранная Markdown-ссылка; проверьте адрес и скобки.');
+    }
+    const protectedText = linked
       .replace(/https?:\/\/[^\s\u0000*]+/gi, url => token(escapeHtml(url)))
       .replace(/#[\p{L}\p{N}_]+/gu, hashtag => token(escapeHtml(hashtag)));
     return inlineEmphasis(protectedText).replace(/\u0000(\d+)\u0000/g, (_, index) => fragments[Number(index)]);
@@ -185,6 +190,8 @@
   }
 
   async function renderAndCopy(markdown) {
+    preview.replaceChildren();
+    status.textContent = 'Проверка подписи…';
     const story = lane.value === 'story';
     const html = story ? storyMarkdownToHtml(markdown) : markdownToTelegramHtml(markdown);
     const plain = htmlToPlain(html, story);
@@ -214,7 +221,7 @@
 
   document.getElementById('copy').addEventListener('click', async () => {
     try { await renderAndCopy(source.value); }
-    catch (error) { status.textContent = '✗ ' + error.message; }
+    catch (error) { status.textContent = '✗ ' + error.message + '\nКопирование не подтверждено; не вставляйте старый буфер.'; }
   });
 
   document.getElementById('test').addEventListener('click', async () => {
@@ -223,7 +230,7 @@
       : '**Жирный текст** и *курсив*.\n\n> «Настоящий блок цитаты»\n> *Тестовый источник*';
     source.value = test;
     try { await renderAndCopy(test); }
-    catch (error) { status.textContent = '✗ ' + error.message; }
+    catch (error) { status.textContent = '✗ ' + error.message + '\nКопирование не подтверждено; не вставляйте старый буфер.'; }
   });
 
   const env = environmentReport();

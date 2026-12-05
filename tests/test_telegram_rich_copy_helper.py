@@ -123,6 +123,8 @@ def test_renderer_preserves_safe_links_and_rejects_attribute_injection() -> None
         {"text": "**Заголовок**\r\n\r\n*Курсив*\n\n⠀\n\n#история_метро", "story": True},
         {"text": '<img src=x onerror=bad> & "цитата"', "story": False},
         {"text": "https://example.com/_path_/page #история_метро", "story": True},
+        {"text": "[История](https://example.com/a_(b))", "story": True},
+        {"text": "[История](https://example.com/a_(b)", "story": True},
     ]
     script = renderer + """
 const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
@@ -156,4 +158,8 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'
     parsed.feed(results[4]["html"])
     assert parsed.tags == []
     assert results[5]["html"] == inputs[5]["text"]
+    parsed = _Links()
+    parsed.feed(results[6]["html"])
+    assert parsed.tags == [("a", [("href", "https://example.com/a_(b)")])]
+    assert "error" in results[7]
     assert output["counts"] == {"codePoints": 4, "utf8Bytes": 9, "utf16Units": 5}
