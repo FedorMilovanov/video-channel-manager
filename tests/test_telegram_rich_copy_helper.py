@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ast
+import html as html_module
 import json
 import re
 import shutil
@@ -105,26 +107,34 @@ class _Links(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.tags: list[tuple[str, list[tuple[str, str | None]]]] = []
+        self.data: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.tags.append((tag, attrs))
 
+    def handle_data(self, data: str) -> None:
+        self.data.append(data)
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required for executable renderer regression tests")
-def test_renderer_preserves_safe_links_and_rejects_attribute_injection() -> None:
+def test_renderer_builds_safe_dom_and_preserves_story_transports() -> None:
     helper = _helper()
-    start = helper.index("  function escapeHtml(value)")
-    end = helper.index("  function environmentReport()")
-    renderer = helper[start:end]
+    assert "innerHTML" not in helper
+    renderer = helper[helper.index("  function escapeHtml(value)"):helper.index("  function environmentReport()")]
     inputs = [
-        {"text": "**[Тест](https://example.com/a_b?x=1&y=2)** #история_горельефа_метро", "story": False},
+        {"text": "**[Тест](https://example.com/a_b?x=1&y=2)** #история_горельефа_метро", "story": True},
         {"text": '[x](https://example.com"data-extra="bad)', "story": False},
         {"text": "[x](javascript:bad)", "story": True},
-        {"text": "**Заголовок**\r\n\r\n*Курсив*\n\n⠀\n\n#история_метро", "story": True},
+        {
+            "text": "**Заголовок**\r\n\r\nПервый абзац: *курсив 😀*, ё.\nВторая строка.\n\n⠀\n\n[Ссылка](https://telegram.org/tour/stories)\n\n#история_метро",
+            "story": True,
+        },
         {"text": '<img src=x onerror=bad> & "цитата"', "story": False},
-        {"text": "https://example.com/_path_/page #история_метро", "story": True},
+        {"text": "https://example.com/_path_/*not-emphasis* #история_метро", "story": True},
         {"text": "[История](https://example.com/a_(b))", "story": True},
         {"text": "[История](https://example.com/a_(b)", "story": True},
+        {"text": "**жирный 😀 текст** и *курсив 😀*", "story": True},
+        {"text": "**Жирный** и *курсив*.\n\n> «Цитата»\n> *Источник*", "story": False},
     ]
     script = (
         renderer
@@ -132,12 +142,33 @@ def test_renderer_preserves_safe_links_and_rejects_attribute_injection() -> None
 const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 const results = input.map(item => {
   try {
-    return {html: item.story ? storyMarkdownToHtml(item.text) : markdownToTelegramHtml(item.text)};
+    const nodes = item.story ? storyMarkdownToNodes(item.text) : markdownToTelegramNodes(item.text);
+    return {
+      html: serializeNodes(nodes),
+      plain: plainFromNodes(nodes, item.story, false),
+      marked: plainFromNodes(nodes, item.story, true)
+    };
   } catch (error) {
     return {error: error.message};
   }
 });
-console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301')}));
+function fakeElement(tag) {
+  return {
+    tag, attrs: {}, children: [],
+    setAttribute(name, value) { this.attrs[name] = value; },
+    appendChild(child) {
+      if (child.tag === '#fragment') this.children.push(...child.children);
+      else this.children.push(child);
+    }
+  };
+}
+global.document = {
+  createDocumentFragment() { return fakeElement('#fragment'); },
+  createTextNode(text) { return {tag: '#text', text}; },
+  createElement(tag) { return fakeElement(tag); }
+};
+const dom = nodesToDom(storyMarkdownToNodes('[Ссылка](https://example.com/safe)'));
+console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\\\u0301'), dom}));
 """
     )
     completed = subprocess.run(
@@ -151,18 +182,52 @@ console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301'
     )
     output = json.loads(completed.stdout)
     results = output["results"]
+
     parsed = _Links()
     parsed.feed(results[0]["html"])
     assert parsed.tags == [("b", []), ("a", [("href", "https://example.com/a_b?x=1&y=2")])]
-    assert "#история_горельефа_метро" in results[0]["html"]
+    assert parsed.data == ["Тест", " #история_горельефа_метро"]
+    assert results[0]["plain"] == "Тест (https://example.com/a_b?x=1&y=2) #история_горельефа_метро"
     assert "error" in results[1] and "error" in results[2]
-    assert results[3]["html"] == "<b>Заголовок</b><br><br><i>Курсив</i><br><br>⠀<br><br>#история_метро"
+    assert results[3]["html"] == (
+        "<b>Заголовок</b><br><br>Первый абзац: <i>курсив 😀</i>, ё.<br>Вторая строка."
+        "<br><br>⠀<br><br><a href=\\"https://telegram.org/tour/stories\\">Ссылка</a>"
+        "<br><br>#история_метро"
+    )
+    assert results[3]["plain"].endswith("Ссылка (https://telegram.org/tour/stories)\\n\\n#история_метро")
+    assert results[3]["marked"].startswith("**Заголовок**")
+    assert "*курсив 😀*" not in results[3]["marked"]
     parsed = _Links()
     parsed.feed(results[4]["html"])
     assert parsed.tags == []
+    assert results[4]["plain"] == '<img src=x onerror=bad> & "цитата"'
     assert results[5]["html"] == inputs[5]["text"]
     parsed = _Links()
     parsed.feed(results[6]["html"])
     assert parsed.tags == [("a", [("href", "https://example.com/a_(b)")])]
     assert "error" in results[7]
+    assert results[8]["html"] == "<b>жирный 😀 текст</b> и <i>курсив 😀</i>"
+    assert results[9]["html"] == "<b>Жирный</b> и <i>курсив</i>.<br><br><blockquote>«Цитата»<br><i>Источник</i></blockquote>"
+    assert results[9]["plain"] == "Жирный и курсив.\\n\\n«Цитата»\\nИсточник"
     assert output["counts"] == {"codePoints": 4, "utf8Bytes": 9, "utf16Units": 5}
+    assert output["dom"]["children"][0]["tag"] == "a"
+    assert output["dom"]["children"][0]["attrs"] == {"href": "https://example.com/safe"}
+    assert output["dom"]["children"][0]["children"][0]["text"] == "Ссылка"
+
+
+def test_l2_copy_page_docstring_matches_actual_air_constant() -> None:
+    renderer_path = ROOT / "scripts" / "render_l2_copy_page.py"
+    source = renderer_path.read_text(encoding="utf-8")
+    module = ast.parse(source)
+    docstring = ast.get_docstring(module)
+    assert docstring is not None
+    match = re.search(r"воздух — один пустой блок \x60([^\x60]+)\x60", docstring)
+    assert match is not None
+    air_assignment = next(
+        node
+        for node in module.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "AIR" for target in node.targets)
+    )
+    assert html_module.unescape(match.group(1)) == ast.literal_eval(air_assignment.value)
+    assert "U+00A0" in source and "U+200B" in source
