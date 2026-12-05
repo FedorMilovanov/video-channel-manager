@@ -126,7 +126,9 @@ def test_renderer_preserves_safe_links_and_rejects_attribute_injection() -> None
         {"text": "[История](https://example.com/a_(b))", "story": True},
         {"text": "[История](https://example.com/a_(b)", "story": True},
     ]
-    script = renderer + """
+    script = (
+        renderer
+        + """
 const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 const results = input.map(item => {
   try {
@@ -137,6 +139,7 @@ const results = input.map(item => {
 });
 console.log(JSON.stringify({results, counts: captionDiagnostics('ё😀e\\u0301')}));
 """
+    )
     completed = subprocess.run(
         ["node", "-e", script],
         input=json.dumps(inputs, ensure_ascii=False),
