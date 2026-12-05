@@ -91,20 +91,22 @@ def same_tree(live: Any, reviewed: Any) -> bool:
 def _render_candidate(key: str, item: Any, repo_root: Path) -> Any:
     path, expected = CANDIDATES[key]
     candidate_path = Path(path)
-    if blob_sha((repo_root / candidate_path).read_bytes()) != expected:
+    raw = (repo_root / candidate_path).read_bytes()
+    if blob_sha(raw) != expected:
         raise UnsafeRevision("Accepted correction source bytes changed")
-    # Keep the original evidence bytes pinned; only render a transient projection.
-    candidate = json.loads((repo_root / candidate_path).read_bytes())
+    # Only historical revisions need a transient projection. Article 06 retains exact reviewed bytes.
     if key != EDITORIAL_06:
+        candidate = json.loads(raw)
         candidate["revision"] = (
             "charnock-13-editorial-20261204" if key == EDITORIAL_V2 else f"charnock-{key}-credit-20261124"
         )
+        raw = json.dumps(candidate, ensure_ascii=False).encode("utf-8")
     assert item.cover_path is not None
     with tempfile.TemporaryDirectory(prefix="charnock-credit-preview-") as directory:
         root = Path(directory)
         projected = root / candidate_path
         projected.parent.mkdir(parents=True)
-        projected.write_text(json.dumps(candidate, ensure_ascii=False), encoding="utf-8")
+        projected.write_bytes(raw)
         cover = root / item.cover_path
         cover.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(repo_root / item.cover_path, cover)
