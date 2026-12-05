@@ -64,6 +64,7 @@ from video_channel_manager.platforms.youtube.copy_output_safety import (
     reserve_youtube_copy_journals,
 )
 from video_channel_manager.platforms.youtube.privacy import (
+    CandidateOAuthTokenStore,
     PRIVACY_POLICY_BLOB as _PRIVACY_POLICY_BLOB,
     PRIVACY_POLICY_URL as _PRIVACY_POLICY_URL,
     privacy_receipt_path as _privacy_receipt_path,
@@ -206,21 +207,22 @@ def _show_oauth_storage(store: TokenStore) -> None:
         )
 
 
-class _CandidateOAuthTokenStore(TokenStore):
+class _CandidateOAuthTokenStore(CandidateOAuthTokenStore):
     """In-memory candidate grant: do not replace a real alias until identity matches."""
 
-    def __init__(self, token: OAuthToken) -> None:
-        super().__init__(get_settings().data_dir)
-        self._token = token
-
-    def load_token(self, alias: str) -> OAuthToken:
-        self.validate_alias(alias)
-        return self._token
-
-    def save_token(self, alias: str, token: OAuthToken) -> Path:
-        self.validate_alias(alias)
-        self._token = token
-        return Path(":not-persisted:")
+    def __init__(
+        self,
+        token: OAuthToken,
+        *,
+        account_alias: str = "default",
+        accepted_at: str | None = None,
+    ) -> None:
+        super().__init__(
+            get_settings().data_dir,
+            token,
+            account_alias=account_alias,
+            accepted_at=accepted_at,
+        )
 
 
 def _read_candidate_oauth_channels(
@@ -228,9 +230,10 @@ def _read_candidate_oauth_channels(
     config: InstalledClientConfig,
     account: str,
     token: OAuthToken,
+    accepted_at: str,
 ) -> list[ChannelRecord]:
-    """Owner GET before touching the durable token or account registry."""
-    ephemeral = _CandidateOAuthTokenStore(token)
+    """Read only the owner-channel identity after explicit consent, before persistence."""
+    ephemeral = _CandidateOAuthTokenStore(token, account_alias=account, accepted_at=accepted_at)
     client = YouTubeApiClient(client_config=config, token_store=ephemeral, account_alias=account)
     try:
         return client.list_my_channels()
@@ -410,7 +413,12 @@ def login(
             raise OAuthFlowError(
                 "Google did not issue an offline refresh token. The existing YouTube account token was not replaced."
             )
-        channels = _read_candidate_oauth_channels(config=config, account=account, token=token)
+        channels = _read_candidate_oauth_channels(
+            config=config,
+            account=account,
+            token=token,
+            accepted_at=accepted_at,
+        )
         actual_channel_ids = {item.ref.remote_id for item in channels}
         if expected_channel_ids and actual_channel_ids != expected_channel_ids:
             raise OAuthFlowError(

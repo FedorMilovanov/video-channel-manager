@@ -20,6 +20,7 @@ from video_channel_manager.platforms.http import RetryPolicy
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.oauth import YOUTUBE_FORCE_SSL_SCOPE, YOUTUBE_READONLY_SCOPE
 from video_channel_manager.platforms.youtube.store import TokenStore
+from youtube_privacy_fixtures import record_test_privacy_consent
 
 
 def _token(*scopes: str) -> OAuthToken:
@@ -41,6 +42,7 @@ def _writer(
 ) -> YouTubeCommentWriter:
     store = TokenStore(tmp_path)
     store.save_token("account", _token(YOUTUBE_READONLY_SCOPE, YOUTUBE_FORCE_SSL_SCOPE))
+    record_test_privacy_consent(store, "account", "channel-1")
     return YouTubeCommentWriter(
         client_config=InstalledClientConfig(client_id="client", client_secret="secret"),
         token_store=store,

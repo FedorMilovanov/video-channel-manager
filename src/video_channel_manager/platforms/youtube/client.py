@@ -31,6 +31,7 @@ from video_channel_manager.platforms.http import (
 )
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig
 from video_channel_manager.platforms.youtube.oauth import InstalledOAuthFlow
+from video_channel_manager.platforms.youtube.privacy import CandidateOAuthTokenStore, require_current_privacy_consent
 from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, TokenStore, YouTubeQuotaBlocked
 
 _API_BASE_URL = "https://www.googleapis.com/youtube/v3"
@@ -139,6 +140,27 @@ class YouTubeApiClient(HttpClientOwner):
         return token.access_token
 
     def _get(self, resource: str, *, params: QueryParams) -> dict[str, Any]:
+        try:
+            if isinstance(self.token_store, CandidateOAuthTokenStore):
+                allowed_params = {"part", "mine", "maxResults", "pageToken"}
+                if (
+                    resource.lstrip("/") != "channels"
+                    or params.get("mine") != "true"
+                    or params.get("part") != "snippet"
+                    or not set(params).issubset(allowed_params)
+                ):
+                    raise ValueError("Pending OAuth consent permits only the minimal owner-channel identity read")
+                require_current_privacy_consent(
+                    self.token_store,
+                    self.account_alias,
+                    allow_candidate_oauth=True,
+                )
+            else:
+                require_current_privacy_consent(self.token_store, self.account_alias)
+        except (OSError, ValueError) as exc:
+            raise YouTubeApiError(
+                f"Current privacy policy consent is required before YouTube API access: {exc}"
+            ) from exc
         access_token = self._get_access_token()
         try:
             result = execute_http_request(
@@ -205,10 +227,17 @@ class YouTubeApiClient(HttpClientOwner):
             page_token = str(next_token)
 
     def list_my_channels(self) -> list[ChannelRecord]:
+        if isinstance(self.token_store, CandidateOAuthTokenStore):
+            self.token_store.claim_identity_read()
+        part = (
+            "snippet"
+            if isinstance(self.token_store, CandidateOAuthTokenStore)
+            else "snippet,contentDetails,statistics,status"
+        )
         items = self._list_all(
             "channels",
             params={
-                "part": "snippet,contentDetails,statistics,status",
+                "part": part,
                 "mine": "true",
                 "maxResults": 50,
             },
