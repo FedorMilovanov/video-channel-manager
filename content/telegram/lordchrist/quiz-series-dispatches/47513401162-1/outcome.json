@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "lordchrist-quiz-s04-bronze-serpent",
+  "provider_payload_sha256": "sha256:02983c4214092b90d20280a3228d2597f490f44a744826c9a1974dced342dc39",
+  "intent_id": "c39464f68922cabd5123cbb469d9fd84",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "lordchrist-quiz-s04-bronze-serpent",
+    "provider_payload_sha256": "sha256:02983c4214092b90d20280a3228d2597f490f44a744826c9a1974dced342dc39",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "message_id": 1641,
+    "message_url": "https://t.me/lordchrist/1641",
+    "verified_at_utc": "2026-12-05T11:14:29.806502Z",
+    "provider_effect": "verified"
+  }
+}
