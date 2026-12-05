@@ -110,3 +110,25 @@ def test_apply_requires_durable_claim_before_single_provider_call(monkeypatch: p
     with pytest.raises(UnsafeRevision, match="Existing claim"):
         revision.apply("11")
     assert calls == ["ownership"]
+
+
+def test_article_13_editorial_v2_preserves_existing_page_and_footer() -> None:
+    key = revision.EDITORIAL_V2
+    _, old, new = load_pair(key)
+    live = copy.deepcopy(old.nodes)
+    heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
+    heading["attrs"] = {"id": "existing-live-heading"}
+    before = copy.deepcopy(live)
+    effect, proposed, indices = prepare_nodes(key, live, old.nodes, new.nodes)
+    assert effect == "READY_FOR_REVIEW_NO_POST"
+    assert indices == [15, 18, 25, 32, 35, 38, 39]
+    assert len(proposed) == len(before) == 57
+    assert live == before
+    assert all(proposed[i] == node for i, node in enumerate(before) if i not in indices)
+    assert proposed[0] == before[0] and proposed[-1] == before[-1]
+    assert same_tree(proposed, new.nodes)
+    assert prepare_nodes(key, proposed, old.nodes, new.nodes) == ("ALREADY_CORRECT_NO_POST", proposed, [])
+    drift = copy.deepcopy(before)
+    drift[0]["children"][0]["attrs"]["src"] = "https://example.invalid/other.jpg"
+    with pytest.raises(UnsafeRevision, match="Live page differs"):
+        prepare_nodes(key, drift, old.nodes, new.nodes)
