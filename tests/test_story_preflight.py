@@ -94,6 +94,7 @@ def test_cli_never_certifies_device_or_provider(tmp_path: Path) -> None:
     report = json.loads(result.output)
     assert report["status"] == "HOLD" and report["technical_status"] == "PASS"
     assert report["length_preflight"] == "PASS" and report["server_acceptance"] == "not_tested"
+    assert report["manifest_status"] == "HOLD"
     assert report["ready_for_manual_story"] is False
     assert report["caption"]["utf8_bytes"] == 4096
     assert report["device_copy_qa"] == "HOLD" and report["provider_writes_authorized"] is False

@@ -142,6 +142,7 @@ def check_story(
         "technical_status": status,
         "length_preflight": caption_report["status"],
         "server_acceptance": "not_tested",
+        "manifest_status": "HOLD",
         "ready_for_manual_story": False,
         "caption_path": str(caption.resolve()),
         "image_path": str(image.resolve()),
