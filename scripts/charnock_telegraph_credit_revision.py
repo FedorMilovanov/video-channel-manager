@@ -186,9 +186,7 @@ def prepare_nodes(key: str, live: list[Any], old: list[Any], new: list[Any]) -> 
     if key == EDITORIAL_V2:
         return prepare_editorial_nodes(live, old, new)
     if key == EDITORIAL_06:
-        return prepare_editorial_nodes(
-            live, old, new, expected_count=137, expected_indices=EDITORIAL_06_INDICES
-        )
+        return prepare_editorial_nodes(live, old, new, expected_count=137, expected_indices=EDITORIAL_06_INDICES)
     if key not in CANDIDATES or len(new) != len(old) + 1:
         raise UnsafeRevision("Unexpected candidate node count")
     footer = new[-1]
@@ -242,11 +240,7 @@ def build_plan(key: str) -> tuple[dict[str, Any], dict[str, Any], list[Any]]:
         EDITORIAL_V2: EDITORIAL_V2_PREDECESSOR_CONTENT_SHA256,
         EDITORIAL_06: EDITORIAL_06_PREDECESSOR_CONTENT_SHA256,
     }.get(key)
-    if (
-        predecessor is not None
-        and effect != "ALREADY_CORRECT_NO_POST"
-        and sha_content(live["content"]) != predecessor
-    ):
+    if predecessor is not None and effect != "ALREADY_CORRECT_NO_POST" and sha_content(live["content"]) != predecessor:
         raise UnsafeRevision("Live page differs from verified editorial predecessor receipt")
     result = {
         "article": key,
