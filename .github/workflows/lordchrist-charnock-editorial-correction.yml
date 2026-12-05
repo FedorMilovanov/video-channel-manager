@@ -7,7 +7,7 @@ on:
         description: Existing Telegraph page or exact editorial revision (no new page or Telegram post)
         required: true
         type: choice
-        options: ["11", "12", "13", "13-editorial-v2"]
+        options: ["11", "12", "13", "13-editorial-v2", "06-editorial-v1"]
       mode:
         description: Plan publicly; apply only the reviewed exact digests
         type: choice
@@ -59,15 +59,15 @@ jobs:
         if: inputs.mode == 'plan'
         run: python -m scripts.charnock_telegraph_credit_revision --page "$PAGE"
       - name: Exact current main quality gate
-        if: inputs.mode == 'apply'
+        if: inputs.mode == 'apply' && inputs.page != '06-editorial-v1'
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
       - name: Apply one exact correction after durable claim
-        if: inputs.mode == 'apply' && inputs.confirm == 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE'
+        if: inputs.mode == 'apply' && inputs.page != '06-editorial-v1' && inputs.confirm == 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE'
         env:
           LORDCHRIST_TELEGRAPH_ACCESS_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAPH_ACCESS_TOKEN }}
         run: python -m scripts.charnock_telegraph_credit_revision --page "$PAGE" --apply
-      - name: Reject absent confirmation
-        if: inputs.mode == 'apply' && inputs.confirm != 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE'
+      - name: Reject plan-only revision or absent confirmation
+        if: inputs.mode == 'apply' && (inputs.page == '06-editorial-v1' || inputs.confirm != 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE')
         run: exit 3
