@@ -129,8 +129,8 @@
       "public_raw_sha256": "3f2c94c479a0b67e9cb3396c4a2eca9db542df54c1c7fae2f2b39bd9f3fcbd90",
       "reviewed_node_count": 99,
       "reviewed_cover_git_blob_sha": "c250cc904fee51fe00471620a638973543980936",
-      "announcement_sha256": "sha256:50d4469a95def1f4ddb0df28c6a40e81fd70316d62d2766786196cf47c314790",
-      "announcement_chars": 1419,
+      "announcement_sha256": "sha256:8ff26a0558708f12c6c5a6d50271948d659794ebb42e6f81bc8dcb9622e501a3",
+      "announcement_chars": 1520,
       "release_approval": null
     },
     {
