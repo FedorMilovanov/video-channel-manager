@@ -335,43 +335,47 @@
     const variant = story ? storyTransport.value : 'rich';
     const nodes = story ? storyMarkdownToNodes(markdown) : markdownToTelegramNodes(markdown);
     const html = serializeNodes(nodes);
-    const visiblePlain = plainFromNodes(nodes, story, false);
+    const visibleCaption = plainFromNodes(nodes, false, false);
+    const plainFallback = plainFromNodes(nodes, story, false);
     const transportPlain = story && variant === 'markers'
       ? plainFromNodes(nodes, true, true)
-      : visiblePlain;
-    const counts = captionDiagnostics(visiblePlain);
+      : plainFallback;
+    const visibleCounts = captionDiagnostics(visibleCaption);
+    const fallbackCounts = captionDiagnostics(plainFallback);
     const transportCounts = captionDiagnostics(transportPlain);
-    if (!visiblePlain.trim()) throw new Error('Нет текста для копирования.');
+    if (!visibleCaption.trim()) throw new Error('Нет текста для копирования.');
     preview.replaceChildren(nodesToDom(nodes));
     if (story) {
       const limit = Number(storyLimit.value);
       if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Укажите положительный целый лимит Story.');
-      if (counts.codePoints > limit) {
-        throw new Error('Story: превышение на ' + (counts.codePoints - limit) + ' символов (Unicode code points).');
+      const preflightCounts = variant === 'plain' ? fallbackCounts : visibleCounts;
+      if (preflightCounts.codePoints > limit) {
+        throw new Error('Story: превышение на ' + (preflightCounts.codePoints - limit) + ' символов (Unicode code points).');
       }
     }
     if (story && variant === 'plain') {
       await copyPlain(transportPlain);
       status.textContent = '✓ Clipboard API подтвердил plain-text-only (вариант A; это НЕ rich copy). '
-        + 'Проверьте поле подписи Story. ' + 'Unicode code points: ' + counts.codePoints
-        + '; UTF-8 bytes: ' + counts.utf8Bytes + '; UTF-16 units: ' + counts.utf16Units + '.';
+        + 'HTML-visible CP: ' + visibleCounts.codePoints + '; text/plain CP: ' + fallbackCounts.codePoints
+        + '; UTF-8 bytes: ' + fallbackCounts.utf8Bytes + '; UTF-16 units: ' + fallbackCounts.utf16Units + '.';
       return;
     }
     await copyRich(html, transportPlain);
-    const countText = 'Unicode code points: ' + counts.codePoints + '; UTF-8 bytes: ' + counts.utf8Bytes
-      + '; UTF-16 units: ' + counts.utf16Units + '.';
     if (story && variant === 'markers') {
       status.textContent = '✓ Clipboard API подтвердил HTML + plain (вариант C, ЭКСПЕРИМЕНТ). '
-        + 'В plain добавлены ** вокруг жирного; проверьте, не видны ли маркеры буквально. '
-        + 'Plain transport CP: ' + transportCounts.codePoints + '. ' + countText
-        + ' Не использовать для публикации до прохождения device canary.';
+        + 'HTML-visible CP: ' + visibleCounts.codePoints + '; plain-with-markers CP: ' + transportCounts.codePoints
+        + '; plain-without-markers CP: ' + fallbackCounts.codePoints
+        + '. Проверьте, не видны ли маркеры буквально; не использовать для публикации до device canary.';
     } else if (story) {
       status.textContent = '✓ Clipboard API подтвердил HTML + plain без маркеров (вариант B). '
-        + 'Проверьте абзацы, жирный, курсив и ссылку именно в поле подписи Story. '
-        + 'Это ещё не подтверждение приёма Telegram. ' + countText;
+        + 'HTML-visible CP: ' + visibleCounts.codePoints + '; plain fallback CP: ' + fallbackCounts.codePoints
+        + '. Проверьте абзацы, жирный, курсив и ссылку именно в поле подписи Story. '
+        + 'Это ещё не подтверждение приёма Telegram.';
     } else {
       status.textContent = '✓ Clipboard API подтвердил HTML + plain. '
-        + 'Теперь проверьте вставку в Saved Messages: bold + italic + quote. ' + countText;
+        + 'Теперь проверьте вставку в Saved Messages: bold + italic + quote. '
+        + 'Unicode code points: ' + visibleCounts.codePoints + '; UTF-8 bytes: ' + visibleCounts.utf8Bytes
+        + '; UTF-16 units: ' + visibleCounts.utf16Units + '.';
     }
   }
 
