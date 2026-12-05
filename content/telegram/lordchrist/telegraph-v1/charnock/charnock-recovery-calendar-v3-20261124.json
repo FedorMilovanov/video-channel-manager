@@ -153,8 +153,8 @@
       "public_raw_sha256": "e2c17f8c4cc21df625f1e05d9fec76b87cdb358f24ed4e74a15d95ff1f45efa4",
       "reviewed_node_count": 85,
       "reviewed_cover_git_blob_sha": "78cc4f0ae69a37829cba14483a7585b7e1e2ee00",
-      "announcement_sha256": "sha256:03b017a7670954cebdbd39d326bc8d2695e36747c44878ed8d0ded927a6ac423",
-      "announcement_chars": 1517,
+      "announcement_sha256": "sha256:46b1d35cf5cef0ae4db68f1f2402d2897440205989d0b3accc4634c4f0ef4b04",
+      "announcement_chars": 1518,
       "release_approval": null
     },
     {
@@ -177,8 +177,8 @@
       "public_raw_sha256": "d4c2285847a1bf59a3eca7b79f10f71dc59c4b624a1600914e7d2b8ee9d89905",
       "reviewed_node_count": 97,
       "reviewed_cover_git_blob_sha": "c64a4582311e408f5734cdb66a35ee0f929ad5ce",
-      "announcement_sha256": "sha256:5f6676dbac24310e9c5e99ee17bc4b07a5a4e7fd0ecb4315a43266a628342aae",
-      "announcement_chars": 1392,
+      "announcement_sha256": "sha256:c55bb0f61938d92f8a4d2e517bafe6a29a68ca0eb66f671fb17ee4dec855f95a",
+      "announcement_chars": 1389,
       "release_approval": null
     }
   ]
