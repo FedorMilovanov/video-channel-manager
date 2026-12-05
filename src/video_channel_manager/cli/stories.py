@@ -5,6 +5,9 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
+import unicodedata
+import warnings
 from collections import Counter
 from pathlib import Path
 from typing import Annotated
@@ -13,7 +16,7 @@ import typer
 
 stories_app = typer.Typer(no_args_is_help=True, help="Prepare and check personal Telegram Stories offline.")
 BASELINE_LIMIT = 2048
-WATCH_CHARACTERS = "\u00a0\u200b\u200d\u2060\u2800\ufeff\ufe0f"
+WATCH_CHARACTERS = "\u00a0\u200b\u200c\u200d\u2060\u2800\ufeff\ufe0f"
 
 
 def caption_metrics(text: str, limit: int) -> dict[str, object]:
@@ -21,6 +24,30 @@ def caption_metrics(text: str, limit: int) -> dict[str, object]:
     encoded = final.encode("utf-8")
     count = len(final)
     watched = Counter(f"U+{ord(char):04X}" for char in final if char in WATCH_CHARACTERS)
+    controls = Counter(
+        f"U+{ord(char):04X}"
+        for char in final
+        if char != "\n" and unicodedata.category(char) in {"Cc", "Cf", "Cs"}
+    )
+    pairs = (("«", "»"), ("“", "”"), ("(", ")"), ("[", "]"))
+    unbalanced_pairs: list[str] = []
+    for opening, closing in pairs:
+        depth = 0
+        for char in final:
+            if char == opening:
+                depth += 1
+            elif char == closing:
+                depth -= 1
+                if depth < 0:
+                    unbalanced_pairs.append(f"unexpected {closing}")
+                    break
+        if depth > 0:
+            unbalanced_pairs.append(f"unclosed {opening}")
+    suspicious_punctuation = bool(
+        re.search(r"\s+[,.!?;:]", final)
+        or re.search(r"[!?]{2,}", final)
+        or unbalanced_pairs
+    )
     return {
         "sha256": hashlib.sha256(encoded).hexdigest(),
         "code_points": count,
@@ -35,8 +62,16 @@ def caption_metrics(text: str, limit: int) -> dict[str, object]:
             else "FAIL"
         ),
         "watched_characters": dict(sorted(watched.items())),
-        "review_whitespace": any(line != line.strip() or "  " in line for line in final.split("\n")),
-        "review_markup": any(marker in final for marker in ("*", "__", "<b>", "<i>", "</b>", "</i>")),
+        "control_characters": dict(sorted(controls.items())),
+        "unbalanced_pairs": unbalanced_pairs,
+        "review_controls": bool(controls),
+        "review_whitespace": any(
+            line != line.strip() or "  " in line for line in final.split("\n")
+        ) or "\t" in final,
+        "review_markup": any(
+            marker in final for marker in ("*", "__", "<b>", "<i>", "</b>", "</i>", "<a ")
+        ),
+        "review_punctuation": suspicious_punctuation,
         "line_endings_normalized": final != text,
     }
 
@@ -48,20 +83,36 @@ def image_metrics(data: bytes, width: int, height: int) -> dict[str, object]:
     except ImportError:
         return {**result, "status": "HOLD", "reason": "Pillow is required to decode and verify the PNG."}
     try:
-        with Image.open(io.BytesIO(data)) as image:
-            actual_format = image.format
-            size = image.size
-            image.verify()
-        with Image.open(io.BytesIO(data)) as image:
-            image.load()
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(data)) as image:
+                actual_format = image.format
+                size = image.size
+                if actual_format != "PNG" or size != (width, height):
+                    return {
+                        **result,
+                        "format": actual_format,
+                        "width": size[0],
+                        "height": size[1],
+                        "status": "FAIL",
+                    }
+                image.verify()
+            with Image.open(io.BytesIO(data)) as image:
+                image.load()
+    except (
+        OSError,
+        ValueError,
+        SyntaxError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+    ):
         return {**result, "status": "FAIL", "reason": "Image could not be decoded and verified."}
     return {
         **result,
         "format": actual_format,
         "width": size[0],
         "height": size[1],
-        "status": "PASS" if actual_format == "PNG" and size == (width, height) else "FAIL",
+        "status": "PASS",
     }
 
 
@@ -76,7 +127,9 @@ def check_story(
     """Report exact local artifact identity and caption metrics; never post anything."""
     try:
         raw = caption.read_bytes()
-        caption_report = caption_metrics(raw.decode("utf-8"), limit or BASELINE_LIMIT)
+        caption_report = caption_metrics(
+            raw.decode("utf-8"), limit if limit is not None else BASELINE_LIMIT
+        )
         caption_report["file_sha256"] = hashlib.sha256(raw).hexdigest()
         image_report = image_metrics(image.read_bytes(), width, height)
     except (OSError, UnicodeError) as exc:
@@ -87,6 +140,8 @@ def check_story(
     report = {
         "status": "FAIL" if status == "FAIL" else "HOLD",
         "technical_status": status,
+        "length_preflight": caption_report["status"],
+        "server_acceptance": "not_tested",
         "ready_for_manual_story": False,
         "caption_path": str(caption.resolve()),
         "image_path": str(image.resolve()),
