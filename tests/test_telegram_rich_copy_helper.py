@@ -249,7 +249,9 @@ def test_l2_copy_page_docstring_matches_actual_air_constant() -> None:
     assert "U+00A0" in source and "U+200B" in source
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required for executable clipboard regression tests")
+@pytest.mark.skipif(
+    shutil.which("node") is None, reason="Node.js is required for executable clipboard regression tests"
+)
 def test_actual_copy_handlers_and_fail_closed_story_markup() -> None:
     inline_script = _helper().split("<script>", 1)[1].split("</script>", 1)[0]
     script = r"""
