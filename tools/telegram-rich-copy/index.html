@@ -30,9 +30,20 @@
       <option value="story">Личная Telegram Premium Story</option>
     </select>
   </label></p>
-  <p id="story-settings" hidden><label>Лимит Story (базовый 2048, уточните в клиенте):
-    <input id="story-limit" type="number" min="1" step="1" value="2048">
-  </label></p>
+  <fieldset id="story-settings" hidden>
+    <legend>Параметры проверки Story</legend>
+    <label>Лимит (базовый 2048; подтвердите в клиенте):
+      <input id="story-limit" type="number" min="1" step="1" value="2048">
+    </label>
+    <label>Вариант канарейки:
+      <select id="story-transport">
+        <option value="rich">B — HTML + plain, без маркеров</option>
+        <option value="plain">A — только plain text</option>
+        <option value="markers">C — HTML + plain с ** в plain (эксперимент)</option>
+      </select>
+    </label>
+    <p class="small">A/B/C — только тест переноса. Вариант C не использовать для публикации, пока реальный Story composer не подтвердит отсутствие видимых маркеров.</p>
+  </fieldset>
   <button id="copy">Преобразовать и скопировать для Telegram</button>
   <button id="test" class="secondary">Скопировать тест: жирный + курсив + цитата</button>
   <div id="status">Проверка окружения…</div>
@@ -47,6 +58,7 @@
   const lane = document.getElementById('lane');
   const storySettings = document.getElementById('story-settings');
   const storyLimit = document.getElementById('story-limit');
+  const storyTransport = document.getElementById('story-transport');
   const testButton = document.getElementById('test');
   lane.addEventListener('change', () => {
     storySettings.hidden = lane.value !== 'story';
