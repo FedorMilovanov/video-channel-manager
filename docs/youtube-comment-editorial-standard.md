@@ -8,6 +8,10 @@ It is not a second description, an advertising dump, a generic engagement prompt
 
 Questions belong only where they are the actual subject (a quiz, a documented interpretive dispute) or the owner expressly requests one; never generate a question merely to finish a public comment.
 
+## Direct replies to viewers: respectful address
+
+Although this document primarily governs channel-authored top-level comments, the same respect standard applies to every public reply to a viewer. Read the visible nickname/handle and the full parent comment before drafting; never assume that the addressee is male by default or infer gender from an ambiguous nickname, avatar, image, voice, or writing style. If the person's own wording does not make their preferred address clear, use a neutral greeting or no greeting. Avoid familiar, diminutive, patronizing, or gendered joking forms of address. For the detailed TLP reply voice and mandatory pre-publication check, follow [the viewer-reply contract](operations/legendary-poet-youtube-viewer-replies.md), § 1.
+
 **Маршрутизация Lord God:** перед составлением или редакцией авторских комментариев канала `UCeSJsC6go2c9pdJCuUI1BYA` прочитать [матрицу YouTube-поверхностей](operations/lord-god-youtube-agent-decision-contract.md). Для комментариев **нет** правила двух чистых строк SHARE (оно относится к Description), зато для каждой подписи URL действует `*Подпись:* URL` на **одной строке**; конечный знак выделенной фразы — **до** закрывающего `*` / `_`, если входит в выделяемую фразу. Не переносить пунктуацию без смысловой проверки. Прежде чем создавать новый комментарий, читать текущие авторские top-level comments и pin-state.
 
 ## Exact upload identity and pin state for historical interviews
