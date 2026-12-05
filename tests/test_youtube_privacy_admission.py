@@ -116,6 +116,40 @@ def _write_receipt(store: TokenStore, alias: str = "account", channel_id: str = 
     return path
 
 
+def test_unregistered_alias_is_rejected_before_refresh_or_provider_http(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = TokenStore(tmp_path)
+    store.save_token("account", _token())
+    refresh_calls = 0
+
+    def forbidden_refresh(*args, **kwargs):
+        nonlocal refresh_calls
+        refresh_calls += 1
+        pytest.fail("An unregistered alias must block OAuth refresh")
+
+    monkeypatch.setattr(InstalledOAuthFlow, "refresh", forbidden_refresh)
+    api = _client(store)
+    writer = _writer(store)
+    comments = _comments(store)
+    release = _release(store)
+    try:
+        with pytest.raises(YouTubeApiError, match="privacy policy consent"):
+            api._get("channels", params={"part": "snippet", "mine": "true"})
+        with pytest.raises(YouTubeWriteError, match="privacy policy consent"):
+            writer._token(require_write=False)
+        with pytest.raises(YouTubeCommentError, match="privacy policy consent"):
+            comments._token(require_write=False)
+        with pytest.raises(YouTubeReleaseProviderError, match="privacy policy consent"):
+            release._token(require_write=False)
+        assert refresh_calls == 0
+    finally:
+        api.close()
+        writer.close()
+        comments.close()
+        release.close()
+
+
 def test_all_four_stored_token_boundaries_block_missing_consent_before_refresh_or_http(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
