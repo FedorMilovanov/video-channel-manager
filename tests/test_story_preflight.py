@@ -5,6 +5,8 @@ import io
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 from typer.testing import CliRunner
@@ -59,11 +61,48 @@ def test_caption_warns_on_whitespace_markup_quotes_and_punctuation() -> None:
     assert report["unbalanced_pairs"] == ["unclosed «"]
     assert report["review_punctuation"] is True
     assert caption_metrics(" \n", 2048)["status"] == "FAIL"
+    assert caption_metrics("»лишняя", 2048)["unbalanced_pairs"] == ["unexpected »"]
 
 
 def test_image_hold_without_pillow(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "PIL", None)
     assert image_metrics(b"image", 1080, 1920)["status"] == "HOLD"
+
+
+def test_image_decoder_contract_without_optional_pillow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise the adapter boundary, not real PNG decoding; the Pillow test covers actual bytes."""
+    first = MagicMock()
+    first.__enter__.return_value = first
+    first.format = "PNG"
+    first.size = (12, 16)
+    second = MagicMock()
+    second.__enter__.return_value = second
+    decoder = SimpleNamespace(
+        open=MagicMock(side_effect=[first, second]),
+        DecompressionBombWarning=RuntimeWarning,
+        DecompressionBombError=RuntimeError,
+    )
+    monkeypatch.setitem(sys.modules, "PIL", SimpleNamespace(Image=decoder))
+
+    payload = b"decoder test fixture"
+    report = image_metrics(payload, 12, 16)
+    assert report["status"] == "PASS"
+    assert (report["format"], report["width"], report["height"]) == ("PNG", 12, 16)
+    assert report["sha256"] == hashlib.sha256(payload).hexdigest()
+    assert report["bytes"] == len(payload)
+    first.verify.assert_called_once_with()
+    second.load.assert_called_once_with()
+    assert decoder.open.call_count == 2
+
+    decoder.open.reset_mock(side_effect=True)
+    decoder.open.return_value = first
+    first.verify.reset_mock()
+    assert image_metrics(payload, 16, 12)["status"] == "FAIL"
+    assert decoder.open.call_count == 1
+    first.verify.assert_not_called()
+
+    decoder.open.side_effect = OSError("broken image")
+    assert image_metrics(payload, 12, 16)["status"] == "FAIL"
 
 
 def test_image_exact_decode_and_format() -> None:
