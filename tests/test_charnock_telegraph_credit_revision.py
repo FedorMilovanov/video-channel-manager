@@ -129,7 +129,7 @@ def test_editorial_revision_preserves_existing_page_and_footer(
 ) -> None:
     _, old, new = load_pair(key)
     if key == revision.EDITORIAL_06:
-        assert new.article_sha256 == "sha256:f3b68f1980a7d8bb607e51539046ebbdc54fb77418cff17eb0e7fd1a69ec15f0"
+        assert new.article_sha256 == "sha256:15a20a9e57e9c9af640120f0465cc2df89e384a465f769c5cf096789b3749f8f"
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
     heading["attrs"] = {"id": "existing-live-heading"}
@@ -192,7 +192,7 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
     assert "перекрёстная ссылка автора статьи" in content(blocks["p-24"])
     assert "современная метафора" in content(blocks["p-25"])
     p26_text = content(blocks["p-26"])
-    assert "Сноска 77 на Моиза Амиро стоит уже после следующего утверждения" in p26_text
+    assert "Сноска 77 на Моиза Амиро стоит после следующего тезиса" in p26_text
     assert "не подтверждает сравнение с кровообращением" in p26_text
     assert "священник" not in content(blocks["p-28"])
     assert "наши иллюстрации" in content(blocks["p-29"])
@@ -201,8 +201,8 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
     assert "священническое служение" not in content(blocks["p-42"])
     p45_text = content(blocks["p-45"])
     assert "§38" in p45_text and "патристическая параллель" in p45_text
-    assert "примечание 67 следует за предшествующим тезисом" in p45_text
-    assert "примечание 68 следует за аналогией города и правителя" in p45_text
+    assert "сноска 67 (Филон и Петавий) относится к тезису" in p45_text
+    assert "сноска 68 (Афанасий через Петавий) — к аналогии города и правителя" in p45_text
     source_ids = {source["source_id"] for source in document["sources"]}
     assert {"src-36-charnock-1864", "src-37-athanasius-cg38"} <= source_ids
 
