@@ -49,7 +49,7 @@ MEDIA_BASE = (
     "https://raw.githubusercontent.com/FedorMilovanov/video-channel-manager/c1bafa972e91d536fc56d86e53b4ce6f3502f37d"
 )
 EDITORIAL_06 = "06-editorial-v1"
-EDITORIAL_06_INDICES = [35, 45, 49, 62, 72, 95, 111]
+EDITORIAL_06_INDICES = [10, 14, 21, 30, 31, 35, 37, 42, 48, 51, 54, 58, 61, 65, 71, 75, 78, 81, 84, 87, 94, 97, 113, 133, 134]
 EDITORIAL_06_PREDECESSOR_CONTENT_SHA256 = "d4634d84ddf402059e30672b9f5efeb028f918328d42d7058c61e3bb44028aa3"
 EDITORIAL_V2 = "13-editorial-v2"
 EDITORIAL_V2_INDICES = [15, 18, 25, 32, 35, 38, 39]
@@ -58,7 +58,7 @@ EDITORIAL_V2_PREDECESSOR_CONTENT_SHA256 = "5b7049c5f06d4e35a6be692a1f507ee62c267
 CANDIDATES = {
     EDITORIAL_06: (
         "content/research/charnock-06-editorial-correction-20261205/charnock-06.json",
-        "269683c9e09d29a76e86e6fa636eef2e57b203b1",
+        "44a9c12333af1e5b530644eb12b42bcf603d4d20",
     ),
     "11": (
         "content/research/charnock-q10-translation-review-20261123/charnock-11-q10-proposed.json",

@@ -117,7 +117,7 @@ def test_apply_requires_durable_claim_before_single_provider_call(monkeypatch: p
     "key,expected_indices,expected_count",
     [
         (revision.EDITORIAL_V2, [15, 18, 25, 32, 35, 38, 39], 57),
-        (revision.EDITORIAL_06, [35, 45, 49, 62, 72, 95, 111], 137),
+        (revision.EDITORIAL_06, [10, 14, 21, 30, 31, 35, 37, 42, 48, 51, 54, 58, 61, 65, 71, 75, 78, 81, 84, 87, 94, 97, 113, 133, 134], 137),
     ],
 )
 def test_editorial_revision_preserves_existing_page_and_footer(
@@ -125,7 +125,7 @@ def test_editorial_revision_preserves_existing_page_and_footer(
 ) -> None:
     _, old, new = load_pair(key)
     if key == revision.EDITORIAL_06:
-        assert new.article_sha256 == "sha256:1f43486ec05233b2fd8956a24095a2ee2c1c3b9bee46b1b6eaae80d6f7e269f3"
+        assert new.article_sha256 == "sha256:12ff6a51cc7b0e77dd3bfb67f529d6ee8b9c2a561dc61bce68c7fb31495495ba"
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
     heading["attrs"] = {"id": "existing-live-heading"}
@@ -169,6 +169,8 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
     assert "кленовую деку" not in content(blocks["p-3"])
     assert "противоположные качества" in content(blocks["p-6"])
     assert "честный торг" not in content(blocks["p-9"])
+    assert "не вторгаясь в чужие пределы" in content(blocks["q-10"])
+    assert "грабя соседей" not in content(blocks["q-10"])
     assert "глаз приспособлен к солнцу" in content(blocks["p-11"])
     assert "более удивительно, чем" in content(blocks["q-11"])
     assert "Лессий" in content(blocks["p-12"]) and "Гассенди" in content(blocks["p-12"])
