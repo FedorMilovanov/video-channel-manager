@@ -145,7 +145,6 @@ def test_editorial_revision_preserves_existing_page_and_footer(
         prepare_nodes(key, drift, old.nodes, new.nodes)
 
 
-
 def test_article_06_candidate_resolves_source_audit_findings() -> None:
     candidate_path = revision.ROOT / revision.CANDIDATES[revision.EDITORIAL_06][0]
     document = json.loads(candidate_path.read_text(encoding="utf-8"))
