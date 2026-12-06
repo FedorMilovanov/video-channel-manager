@@ -129,7 +129,7 @@ def test_editorial_revision_preserves_existing_page_and_footer(
 ) -> None:
     _, old, new = load_pair(key)
     if key == revision.EDITORIAL_06:
-        assert new.article_sha256 == "sha256:12ff6a51cc7b0e77dd3bfb67f529d6ee8b9c2a561dc61bce68c7fb31495495ba"
+        assert new.article_sha256 == "sha256:4630a602c61bd76da7a739743e4fd70fb244cf5988ac630e9ba1545fc8bd529b"
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
     heading["attrs"] = {"id": "existing-live-heading"}
@@ -169,7 +169,10 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
             parts.append(content(child))
         return "".join(parts)
 
-    assert "Петавия" in content(blocks["p-3"])
+    p3_text = content(blocks["p-3"])
+    assert "Филона Иудея" in p3_text and "«Догматическое богословие» Петавия" in p3_text
+    assert "Примечание 67, стоящее после этого тезиса" in p3_text
+    assert "Затем Чарнок переходит к аналогии с лютней" in p3_text
     assert "кленовую деку" not in content(blocks["p-3"])
     assert "противоположные качества" in content(blocks["p-6"])
     assert "честный торг" not in content(blocks["p-9"])
