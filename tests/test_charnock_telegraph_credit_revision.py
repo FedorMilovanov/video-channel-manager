@@ -119,7 +119,7 @@ def test_apply_requires_durable_claim_before_single_provider_call(monkeypatch: p
         (revision.EDITORIAL_V2, [15, 18, 25, 32, 35, 38, 39], 57),
         (
             revision.EDITORIAL_06,
-            [10, 14, 21, 30, 31, 35, 37, 42, 48, 51, 54, 58, 61, 65, 71, 75, 78, 81, 84, 87, 94, 97, 113, 133, 134],
+            [10, 14, 21, 30, 31, 35, 37, 42, 45, 48, 49, 51, 54, 58, 61, 62, 65, 71, 72, 75, 78, 81, 84, 87, 94, 95, 97, 111, 113, 133, 134],
             137,
         ),
     ],
@@ -182,7 +182,9 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
     assert "более удивительно, чем" in content(blocks["q-11"])
     assert "Лессий" in content(blocks["p-12"]) and "Гассенди" in content(blocks["p-12"])
     assert "раннемодерной космологической картины" in content(blocks["p-14"])
-    assert "морской навигации" not in content(blocks["p-15"])
+    p15_text = content(blocks["p-15"])
+    assert "мореходной навигации" not in p15_text
+    assert "а не о морской навигации или календарном счёте" in p15_text
     assert "в следующем подразделе" in content(blocks["p-16"])
     assert "водный путь" in content(blocks["p-17"])
     assert "нашими иллюстрациями" in content(blocks["p-18"])
