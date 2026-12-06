@@ -8,6 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from youtube_privacy_fixtures import record_test_privacy_consent
 from video_channel_manager.platforms.youtube.client import YouTubeApiClient, YouTubeApiError
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.store import TokenStore
@@ -39,6 +40,7 @@ def _setup(tmp_path: Path, pages: dict[str, dict], returned_ids: set[str]) -> tu
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
+    record_test_privacy_consent(store, "default", "UC1")
     video_requests = []
 
     def handler(request: httpx.Request) -> httpx.Response:

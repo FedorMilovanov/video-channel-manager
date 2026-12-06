@@ -9,6 +9,8 @@ from typing import Any
 import httpx
 import pytest
 
+from youtube_privacy_fixtures import record_test_privacy_consent
+
 from video_channel_manager.platforms.youtube import (
     InstalledClientConfig,
     OAuthToken,
@@ -64,6 +66,7 @@ def _writer(
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
+    record_test_privacy_consent(store, account, "channel-test")
     return YouTubeDescriptionWriter(
         client_config=InstalledClientConfig(client_id="fake", client_secret="fake"),
         token_store=store,

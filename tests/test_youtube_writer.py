@@ -22,6 +22,7 @@ from video_channel_manager.platforms.youtube import (
     YouTubeWriteScopeError,
 )
 from video_channel_manager.platforms.youtube.writer import descriptions_equivalent
+from youtube_privacy_fixtures import record_test_privacy_consent
 
 
 def _token(*scopes: str) -> OAuthToken:
@@ -65,6 +66,7 @@ def _writer(
 ) -> YouTubeDescriptionWriter:
     store = TokenStore(tmp_path)
     store.save_token("account", _token(*scopes))
+    record_test_privacy_consent(store, "account", "channel-1")
     client = httpx.Client(transport=handler)
     return YouTubeDescriptionWriter(
         client_config=_config(),

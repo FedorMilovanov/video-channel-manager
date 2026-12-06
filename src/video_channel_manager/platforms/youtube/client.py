@@ -31,6 +31,7 @@ from video_channel_manager.platforms.http import (
 )
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig
 from video_channel_manager.platforms.youtube.oauth import InstalledOAuthFlow
+from video_channel_manager.platforms.youtube.privacy import CandidateOAuthTokenStore, require_current_privacy_consent
 from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, TokenStore, YouTubeQuotaBlocked
 
 _API_BASE_URL = "https://www.googleapis.com/youtube/v3"
@@ -131,15 +132,41 @@ class YouTubeApiClient(HttpClientOwner):
         self._jitter = jitter
         self._uploads_playlist_cache: dict[str, str] = {}
 
-    def _get_access_token(self) -> str:
+    def _get_access_token(self, resource: str, *, params: QueryParams) -> str:
         token = self.token_store.load_token(self.account_alias)
         if token.needs_refresh():
-            token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(token)
+            token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(
+                token, before_dispatch=lambda: self._require_privacy_consent(resource, params=params)
+            )
             self.token_store.save_token(self.account_alias, token)
         return token.access_token
 
+    def _require_privacy_consent(self, resource: str, *, params: QueryParams) -> None:
+        try:
+            if isinstance(self.token_store, CandidateOAuthTokenStore):
+                allowed_params = {"part", "mine", "maxResults", "pageToken"}
+                if (
+                    resource.lstrip("/") != "channels"
+                    or params.get("mine") != "true"
+                    or params.get("part") != "snippet"
+                    or not set(params).issubset(allowed_params)
+                ):
+                    raise ValueError("Pending OAuth consent permits only the minimal owner-channel identity read")
+                require_current_privacy_consent(
+                    self.token_store,
+                    self.account_alias,
+                    allow_candidate_oauth=True,
+                )
+            else:
+                require_current_privacy_consent(self.token_store, self.account_alias)
+        except (OSError, ValueError) as exc:
+            raise YouTubeApiError(
+                f"Current privacy policy consent is required before YouTube API access: {exc}"
+            ) from exc
+
     def _get(self, resource: str, *, params: QueryParams) -> dict[str, Any]:
-        access_token = self._get_access_token()
+        self._require_privacy_consent(resource, params=params)
+        access_token = self._get_access_token(resource, params=params)
         try:
             result = execute_http_request(
                 lambda: self._http_client.get(
@@ -149,6 +176,7 @@ class YouTubeApiClient(HttpClientOwner):
                 ),
                 provider="YouTube",
                 attempt_guard=self._quota_guard,
+                before_dispatch=lambda: self._require_privacy_consent(resource, params=params),
                 operation=HttpOperationClass.SAFE_READ,
                 method="GET",
                 resource=resource,
@@ -205,14 +233,22 @@ class YouTubeApiClient(HttpClientOwner):
             page_token = str(next_token)
 
     def list_my_channels(self) -> list[ChannelRecord]:
-        items = self._list_all(
-            "channels",
-            params={
-                "part": "snippet,contentDetails,statistics,status",
-                "mine": "true",
-                "maxResults": 50,
-            },
-        )
+        candidate_store = self.token_store if isinstance(self.token_store, CandidateOAuthTokenStore) else None
+        if candidate_store is not None:
+            candidate_store.claim_identity_read()
+        try:
+            part = "snippet" if candidate_store is not None else "snippet,contentDetails,statistics,status"
+            items = self._list_all(
+                "channels",
+                params={
+                    "part": part,
+                    "mine": "true",
+                    "maxResults": 50,
+                },
+            )
+        finally:
+            if candidate_store is not None:
+                candidate_store.finish_identity_read()
         records: list[ChannelRecord] = []
         for item in items:
             channel_id = str(item.get("id") or "").strip()
