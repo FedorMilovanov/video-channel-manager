@@ -7,7 +7,7 @@ on:
         description: Existing Telegraph page or exact editorial revision (no new page or Telegram post)
         required: true
         type: choice
-        options: ["11", "12", "13", "13-editorial-v2"]
+        options: ["11", "12", "13", "13-editorial-v2", "06-editorial-v1"]
       mode:
         description: Plan publicly; apply only the reviewed exact digests
         type: choice
@@ -27,9 +27,9 @@ on:
         type: string
         required: false
 
-permissions:
-  actions: read
-  contents: write
+# Each job opts into only the permissions it needs. In particular, the public
+# plan never receives a write-capable token or GH_TOKEN environment variable.
+permissions: {}
 
 concurrency:
   group: lordchrist-telegram-publisher
@@ -37,14 +37,15 @@ concurrency:
   queue: max
 
 jobs:
-  correction:
-    if: github.actor == 'FedorMilovanov' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+  plan:
+    if: github.actor == 'FedorMilovanov' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode == 'plan'
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       PYTHONPATH: src
       PAGE: ${{ inputs.page }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,18 +57,57 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
       - name: Public GET and exact plan (no Telegraph credential)
-        if: inputs.mode == 'plan'
         run: python -m scripts.charnock_telegraph_credit_revision --page "$PAGE"
-      - name: Exact current main quality gate
-        if: inputs.mode == 'apply'
+
+  apply:
+    if: github.actor == 'FedorMilovanov' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode == 'apply' && inputs.page != '06-editorial-v1' && inputs.confirm == 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE' && inputs.expected_before != '' && inputs.expected_after != ''
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONPATH: src
+      PAGE: ${{ inputs.page }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
         run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
+      - name: Validate exact owner-supplied digests
+        shell: bash
+        env:
+          EXPECTED_BEFORE: ${{ inputs.expected_before }}
+          EXPECTED_AFTER: ${{ inputs.expected_after }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_BEFORE" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_AFTER" =~ ^[a-f0-9]{64}$ ]]
+      - name: Exact current main quality gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
       - name: Apply one exact correction after durable claim
-        if: inputs.mode == 'apply' && inputs.confirm == 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE'
         env:
+          GH_TOKEN: ${{ github.token }}
           LORDCHRIST_TELEGRAPH_ACCESS_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAPH_ACCESS_TOKEN }}
         run: python -m scripts.charnock_telegraph_credit_revision --page "$PAGE" --apply
-      - name: Reject absent confirmation
-        if: inputs.mode == 'apply' && inputs.confirm != 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE'
-        run: exit 3
+
+  reject:
+    if: github.actor == 'FedorMilovanov' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode == 'apply' && (inputs.page == '06-editorial-v1' || inputs.confirm != 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE' || inputs.expected_before == '' || inputs.expected_after == '')
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Reject plan-only revision or incomplete apply authorization
+        run: |
+          echo "STOP: Article 06 is plan-only; apply also requires exact confirmation and both before/after SHA-256 digests."
+          exit 3

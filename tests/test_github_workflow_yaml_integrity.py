@@ -28,3 +28,26 @@ def test_unquoted_pip_binary_selector_reproduces_the_original_yaml_error() -> No
     invalid = "run: python -m pip install --only-binary=:all: -r requirements/telegram-publisher.txt\n"
     with pytest.raises(yaml.YAMLError):
         yaml.compose(invalid)
+
+
+def test_charnock_editorial_plan_has_no_write_token_or_gh_token() -> None:
+    workflow_path = REPO_ROOT / ".github" / "workflows" / "lordchrist-charnock-editorial-correction.yml"
+    workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
+    assert workflow["permissions"] == {}
+    jobs = workflow["jobs"]
+    assert jobs["plan"]["permissions"] == {"contents": "read"}
+    assert "GH_TOKEN" not in jobs["plan"].get("env", {})
+    assert jobs["apply"]["permissions"] == {"actions": "read", "contents": "write"}
+    assert "GH_TOKEN" not in jobs["apply"].get("env", {})
+    assert "inputs.page != '06-editorial-v1'" in jobs["apply"]["if"]
+    assert "inputs.confirm == 'APPLY_EXACT_CHARNOCK_TEXT_CORRECTION_ONCE'" in jobs["apply"]["if"]
+    assert "inputs.expected_before != ''" in jobs["apply"]["if"]
+    assert "inputs.expected_after != ''" in jobs["apply"]["if"]
+    apply_steps = jobs["apply"]["steps"]
+    token_steps = [step["name"] for step in apply_steps if "GH_TOKEN" in step.get("env", {})]
+    assert token_steps == [
+        "Exact current main quality gate",
+        "Apply one exact correction after durable claim",
+    ]
+    assert jobs["reject"]["permissions"] == {}
+    assert "GH_TOKEN" not in jobs["reject"].get("env", {})
