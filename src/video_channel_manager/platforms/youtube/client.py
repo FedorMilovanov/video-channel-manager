@@ -132,10 +132,12 @@ class YouTubeApiClient(HttpClientOwner):
         self._jitter = jitter
         self._uploads_playlist_cache: dict[str, str] = {}
 
-    def _get_access_token(self) -> str:
+    def _get_access_token(self, resource: str, *, params: QueryParams) -> str:
         token = self.token_store.load_token(self.account_alias)
         if token.needs_refresh():
-            token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(token)
+            token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(
+                token, before_dispatch=lambda: self._require_privacy_consent(resource, params=params)
+            )
             self.token_store.save_token(self.account_alias, token)
         return token.access_token
 
@@ -164,7 +166,7 @@ class YouTubeApiClient(HttpClientOwner):
 
     def _get(self, resource: str, *, params: QueryParams) -> dict[str, Any]:
         self._require_privacy_consent(resource, params=params)
-        access_token = self._get_access_token()
+        access_token = self._get_access_token(resource, params=params)
         try:
             result = execute_http_request(
                 lambda: self._http_client.get(

@@ -248,7 +248,9 @@ class YouTubeDescriptionWriter(HttpClientOwner):
         self._require_privacy_consent()
         token = self.token_store.load_token(self.account_alias)
         if token.needs_refresh():
-            token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(token)
+            token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(
+                token, before_dispatch=self._require_privacy_consent
+            )
             self.token_store.save_token(self.account_alias, token)
         if require_write and YOUTUBE_FORCE_SSL_SCOPE not in token.scopes:
             raise YouTubeWriteScopeError(

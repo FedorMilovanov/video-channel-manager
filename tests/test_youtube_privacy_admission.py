@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from video_channel_manager.platforms.http import RetryPolicy
+from video_channel_manager.platforms.http import RequestRateLimiter, RetryPolicy
 from video_channel_manager.platforms.youtube.client import YouTubeApiClient, YouTubeApiError
 from video_channel_manager.platforms.youtube.comments import YouTubeCommentError, YouTubeCommentWriter
 from video_channel_manager.platforms.youtube.models import (
@@ -406,3 +406,59 @@ def test_consent_rechecked_before_actual_dispatch(
                 assert sleeps == 1
         finally:
             adapter.close()
+
+
+@pytest.mark.parametrize("boundary", ["api", "description", "comment", "release"])
+def test_consent_rechecked_before_oauth_refresh_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, boundary: str
+) -> None:
+    store = _store(tmp_path)
+    receipt = _write_receipt(store)
+    before = store.token_path("account").read_bytes()
+    waits = 0
+
+    def revoke_during_refresh_wait(self: RequestRateLimiter) -> float:
+        nonlocal waits
+        waits += 1
+        receipt.unlink()
+        return 0.0
+
+    monkeypatch.setattr(RequestRateLimiter, "wait", revoke_during_refresh_wait)
+    if boundary == "api":
+        adapter = _client(store)
+        error = YouTubeApiError
+
+        def request():
+            return adapter._get("channels", params={"part": "snippet", "mine": "true"})
+
+    elif boundary == "description":
+        adapter = _writer(store)
+        error = YouTubeWriteError
+
+        def request():
+            return adapter._token(require_write=False)
+
+    elif boundary == "comment":
+        adapter = _comments(store)
+        error = YouTubeCommentError
+
+        def request():
+            return adapter._token(require_write=False)
+
+    else:
+        adapter = _release(store)
+        error = YouTubeReleaseProviderError
+
+        def request():
+            return adapter._token(require_write=False)
+
+    try:
+        # All four helpers use a forbidden MockTransport: any OAuth or API
+        # HTTP request after the receipt deletion fails the test.
+        with pytest.raises(error, match="privacy policy consent"):
+            request()
+        assert waits == 1
+        assert not receipt.exists()
+        assert store.token_path("account").read_bytes() == before
+    finally:
+        adapter.close()

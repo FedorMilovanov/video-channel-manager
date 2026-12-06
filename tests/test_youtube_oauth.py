@@ -391,3 +391,36 @@ def test_revocation_blank_credential_never_dispatches(tmp_path: Path) -> None:
         with pytest.raises(OAuthFlowError, match="No usable credential"):
             InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
     assert calls == 0
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+@pytest.mark.parametrize("operation", ["exchange", "refresh"])
+def test_oauth_token_redirect_is_rejected_without_forwarding_credentials(
+    tmp_path: Path, status: int, operation: str
+) -> None:
+    config = _config(tmp_path)
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(status, headers={"Location": "https://destination.invalid/token"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
+        flow = InstalledOAuthFlow(config, http_client=client)
+        with pytest.raises(OAuthFlowError, match=f"HTTP {status} redirect") as captured:
+            if operation == "exchange":
+                flow.exchange_code(
+                    code="synthetic-code", redirect_uri="http://127.0.0.1/callback", code_verifier="verifier"
+                )
+            else:
+                flow.refresh(
+                    OAuthToken(
+                        access_token="synthetic-access",
+                        refresh_token="synthetic-refresh",
+                        expires_at=datetime.now(UTC) - timedelta(minutes=5),
+                    )
+                )
+    assert len(requests) == 1
+    assert str(requests[0].url) == config.token_uri
+    assert "destination.invalid" not in str(captured.value)
+    assert "synthetic-refresh" not in str(captured.value)
