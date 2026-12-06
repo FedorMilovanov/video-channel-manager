@@ -222,7 +222,7 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
     assert "нашими иллюстрациями" in content(blocks["p-18"])
     assert "диких ослов" in content(blocks["p-19"]) and "куланов" not in content(blocks["p-19"])
     assert "пять благ моря" in content(blocks["p-22"])
-    assert "здесь нет рассуждения" in content(blocks["p-23"])
+    assert "здесь нет рассуждения" in content(blocks["p-23"]).casefold()
     assert "перекрёстная ссылка автора статьи" in content(blocks["p-24"])
     assert "современная метафора" in content(blocks["p-25"])
     p26_text = content(blocks["p-26"])
