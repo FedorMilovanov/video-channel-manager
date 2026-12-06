@@ -117,7 +117,11 @@ def test_apply_requires_durable_claim_before_single_provider_call(monkeypatch: p
     "key,expected_indices,expected_count",
     [
         (revision.EDITORIAL_V2, [15, 18, 25, 32, 35, 38, 39], 57),
-        (revision.EDITORIAL_06, [10, 14, 21, 30, 31, 35, 37, 42, 48, 51, 54, 58, 61, 65, 71, 75, 78, 81, 84, 87, 94, 97, 113, 133, 134], 137),
+        (
+            revision.EDITORIAL_06,
+            [10, 14, 21, 30, 31, 35, 37, 42, 48, 51, 54, 58, 61, 65, 71, 75, 78, 81, 84, 87, 94, 97, 113, 133, 134],
+            137,
+        ),
     ],
 )
 def test_editorial_revision_preserves_existing_page_and_footer(
