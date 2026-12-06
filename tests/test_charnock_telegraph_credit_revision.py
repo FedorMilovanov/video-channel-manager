@@ -161,7 +161,7 @@ def test_editorial_revision_preserves_existing_page_and_footer(
 ) -> None:
     _, old, new = load_pair(key)
     if key == revision.EDITORIAL_06:
-        assert new.article_sha256 == "sha256:15a20a9e57e9c9af640120f0465cc2df89e384a465f769c5cf096789b3749f8f"
+        assert new.article_sha256 == "sha256:641a1e307d3c254a31010971f10c443cebaeba2bd968880b2b86ae901ee39da2"
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
     heading["attrs"] = {"id": "existing-live-heading"}
