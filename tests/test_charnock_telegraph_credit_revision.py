@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 
 import pytest
 
@@ -124,7 +125,7 @@ def test_editorial_revision_preserves_existing_page_and_footer(
 ) -> None:
     _, old, new = load_pair(key)
     if key == revision.EDITORIAL_06:
-        assert new.article_sha256 == "sha256:NEEDS_CALC"
+        assert new.article_sha256 == "sha256:1f43486ec05233b2fd8956a24095a2ee2c1c3b9bee46b1b6eaae80d6f7e269f3"
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
     heading["attrs"] = {"id": "existing-live-heading"}
@@ -142,6 +143,55 @@ def test_editorial_revision_preserves_existing_page_and_footer(
     drift[0]["children"][0]["attrs"]["src"] = "https://example.invalid/other.jpg"
     with pytest.raises(UnsafeRevision, match="Live page differs"):
         prepare_nodes(key, drift, old.nodes, new.nodes)
+
+
+
+def test_article_06_candidate_resolves_source_audit_findings() -> None:
+    candidate_path = revision.ROOT / revision.CANDIDATES[revision.EDITORIAL_06][0]
+    document = json.loads(candidate_path.read_text(encoding="utf-8"))
+    blocks = {block["block_id"]: block for block in document["blocks"]}
+
+    def content(block: dict) -> str:
+        parts: list[str] = []
+        value = block.get("text")
+        if isinstance(value, str):
+            parts.append(value)
+        elif isinstance(value, list):
+            for item in value:
+                if isinstance(item, str):
+                    parts.append(item)
+                elif isinstance(item, dict):
+                    parts.append(str(item.get("text", "")))
+        for child in block.get("blocks", []):
+            parts.append(content(child))
+        return "".join(parts)
+
+    assert "Петавия" in content(blocks["p-3"])
+    assert "кленовую деку" not in content(blocks["p-3"])
+    assert "противоположные качества" in content(blocks["p-6"])
+    assert "честный торг" not in content(blocks["p-9"])
+    assert "глаз приспособлен к солнцу" in content(blocks["p-11"])
+    assert "более удивительно, чем" in content(blocks["q-11"])
+    assert "Лессий" in content(blocks["p-12"]) and "Гассенди" in content(blocks["p-12"])
+    assert "раннемодерной космологической картины" in content(blocks["p-14"])
+    assert "морской навигации" not in content(blocks["p-15"])
+    assert "в следующем подразделе" in content(blocks["p-16"])
+    assert "водный путь" in content(blocks["p-17"])
+    assert "нашими иллюстрациями" in content(blocks["p-18"])
+    assert "диких ослов" in content(blocks["p-19"]) and "куланов" not in content(blocks["p-19"])
+    assert "пять благ моря" in content(blocks["p-22"])
+    assert "здесь нет рассуждения" in content(blocks["p-23"])
+    assert "перекрёстная ссылка автора статьи" in content(blocks["p-24"])
+    assert "современная метафора" in content(blocks["p-25"])
+    assert "не подтверждает сравнение с кровообращением" in content(blocks["p-26"])
+    assert "священник" not in content(blocks["p-28"])
+    assert "наши иллюстрации" in content(blocks["p-29"])
+    assert "только Морне" in content(blocks["p-34"])
+    assert "Тепло крови" not in content(blocks["p-41"])
+    assert "священническое служение" not in content(blocks["p-42"])
+    assert "§38" in content(blocks["p-45"]) and "патристическая параллель" in content(blocks["p-45"])
+    source_ids = {source["source_id"] for source in document["sources"]}
+    assert {"src-36-charnock-1864", "src-37-athanasius-cg38"} <= source_ids
 
 
 def test_article_06_apply_is_plan_only(monkeypatch: pytest.MonkeyPatch) -> None:
