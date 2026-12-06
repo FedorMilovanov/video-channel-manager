@@ -84,7 +84,7 @@ EDITORIAL_V2_PREDECESSOR_CONTENT_SHA256 = "5b7049c5f06d4e35a6be692a1f507ee62c267
 CANDIDATES = {
     EDITORIAL_06: (
         "content/research/charnock-06-editorial-correction-20261205/charnock-06.json",
-        "797d7c26550e2e48063a05aae3e8d92154a22d4a",
+        "057985f35d7cd17316d33e66d50d55f4fdae6a2e",
     ),
     "11": (
         "content/research/charnock-q10-translation-review-20261123/charnock-11-q10-proposed.json",

@@ -129,7 +129,7 @@ def test_editorial_revision_preserves_existing_page_and_footer(
 ) -> None:
     _, old, new = load_pair(key)
     if key == revision.EDITORIAL_06:
-        assert new.article_sha256 == "sha256:25909c9a9c0b24d90e88e43c45c452eac1bf246372ffde0e3f83ebc69009f304"
+        assert new.article_sha256 == "sha256:f3b68f1980a7d8bb607e51539046ebbdc54fb77418cff17eb0e7fd1a69ec15f0"
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
     heading["attrs"] = {"id": "existing-live-heading"}
@@ -191,7 +191,9 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
     assert "здесь нет рассуждения" in content(blocks["p-23"])
     assert "перекрёстная ссылка автора статьи" in content(blocks["p-24"])
     assert "современная метафора" in content(blocks["p-25"])
-    assert "не подтверждает сравнение с кровообращением" in content(blocks["p-26"])
+    p26_text = content(blocks["p-26"])
+    assert "Сноска 77 на Моиза Амиро стоит уже после следующего утверждения" in p26_text
+    assert "не подтверждает сравнение с кровообращением" in p26_text
     assert "священник" not in content(blocks["p-28"])
     assert "наши иллюстрации" in content(blocks["p-29"])
     assert "только Морне" in content(blocks["p-34"])
