@@ -235,10 +235,10 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
     assert "священническое служение" not in content(blocks["p-42"])
     p45_text = content(blocks["p-45"])
     assert "§38" in p45_text and "самостоятельная патристическая параллель" in p45_text
-    assert "Чарнок же ставит ссылку на Петавия" in p45_text
-    assert "т. I, кн. I, гл. 2, с. 10–11" in p45_text
-    assert "сноска 67 (Филон и Петавий) относится к тезису" in p45_text
-    assert "сноска 68 (Афанасий через Петавий) — к аналогии города и правителя" in p45_text
+    assert "примечание 66 (Петавий, т. I, кн. I, гл. 2, с. 10–11)" in p45_text
+    assert "к предыдущему рассуждению о необходимом бытии Бога, а не к образу лютни" in p45_text
+    assert "Примечание 67 (Филон и Петавий) сопровождает тезис о произведении искусства" in p45_text
+    assert "примечание 68 (Афанасий через Петавия) — аналогию города и правителя" in p45_text
     source_ids = {source["source_id"] for source in document["sources"]}
     assert {"src-36-charnock-1864", "src-37-athanasius-cg38"} <= source_ids
 
