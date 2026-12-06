@@ -407,19 +407,26 @@ def test_oauth_token_redirect_is_rejected_without_forwarding_credentials(
 
     with httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
         flow = InstalledOAuthFlow(config, http_client=client)
-        with pytest.raises(OAuthFlowError, match=f"HTTP {status} redirect") as captured:
-            if operation == "exchange":
-                flow.exchange_code(
+        if operation == "exchange":
+
+            def request():
+                return flow.exchange_code(
                     code="synthetic-code", redirect_uri="http://127.0.0.1/callback", code_verifier="verifier"
                 )
-            else:
-                flow.refresh(
+
+        else:
+
+            def request():
+                return flow.refresh(
                     OAuthToken(
                         access_token="synthetic-access",
                         refresh_token="synthetic-refresh",
                         expires_at=datetime.now(UTC) - timedelta(minutes=5),
                     )
                 )
+
+        with pytest.raises(OAuthFlowError, match=f"HTTP {status} redirect") as captured:
+            request()
     assert len(requests) == 1
     assert str(requests[0].url) == config.token_uri
     assert "destination.invalid" not in str(captured.value)
