@@ -58,7 +58,7 @@ EDITORIAL_V2_PREDECESSOR_CONTENT_SHA256 = "5b7049c5f06d4e35a6be692a1f507ee62c267
 CANDIDATES = {
     EDITORIAL_06: (
         "content/research/charnock-06-editorial-correction-20261205/charnock-06.json",
-        "e060e51e62856e543d72e4fb8280543e04979584",
+        "02e1e84cf3fba1f245e73b6614ee11c9354a4b88",
     ),
     "11": (
         "content/research/charnock-q10-translation-review-20261123/charnock-11-q10-proposed.json",
@@ -159,7 +159,7 @@ def prepare_editorial_nodes(
         raise UnsafeRevision("Unexpected editorial node count")
     changed = [i for i, (a, b) in enumerate(zip(old, new, strict=True)) if a != b]
     if changed != expected_indices:
-        raise UnsafeRevision("Unexpected editorial changed-node set")
+        raise UnsafeRevision(f"Unexpected editorial changed-node set: expected {expected_indices}, got {changed}")
     for i in changed:
         before, after = old[i], new[i]
         if (
