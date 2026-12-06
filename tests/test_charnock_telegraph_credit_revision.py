@@ -129,7 +129,7 @@ def test_editorial_revision_preserves_existing_page_and_footer(
 ) -> None:
     _, old, new = load_pair(key)
     if key == revision.EDITORIAL_06:
-        assert new.article_sha256 == "sha256:4630a602c61bd76da7a739743e4fd70fb244cf5988ac630e9ba1545fc8bd529b"
+        assert new.article_sha256 == "sha256:25909c9a9c0b24d90e88e43c45c452eac1bf246372ffde0e3f83ebc69009f304"
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
     heading["attrs"] = {"id": "existing-live-heading"}
@@ -197,7 +197,10 @@ def test_article_06_candidate_resolves_source_audit_findings() -> None:
     assert "только Морне" in content(blocks["p-34"])
     assert "Тепло крови" not in content(blocks["p-41"])
     assert "священническое служение" not in content(blocks["p-42"])
-    assert "§38" in content(blocks["p-45"]) and "патристическая параллель" in content(blocks["p-45"])
+    p45_text = content(blocks["p-45"])
+    assert "§38" in p45_text and "патристическая параллель" in p45_text
+    assert "примечание 67 следует за предшествующим тезисом" in p45_text
+    assert "примечание 68 следует за аналогией города и правителя" in p45_text
     source_ids = {source["source_id"] for source in document["sources"]}
     assert {"src-36-charnock-1864", "src-37-athanasius-cg38"} <= source_ids
 
