@@ -86,6 +86,8 @@ def image_metrics(data: bytes, width: int, height: int) -> dict[str, object]:
                         "height": size[1],
                         "status": "FAIL",
                     }
+                if getattr(image, "n_frames", 1) != 1:
+                    return {**result, "status": "FAIL", "reason": "A single-frame PNG is required."}
                 image.verify()
             with Image.open(io.BytesIO(data)) as image:
                 image.load()

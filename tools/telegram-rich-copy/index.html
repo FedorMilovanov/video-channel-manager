@@ -374,7 +374,13 @@
     const visibleCounts = captionDiagnostics(visibleCaption);
     const fallbackCounts = captionDiagnostics(plainFallback);
     const transportCounts = captionDiagnostics(transportPlain);
-    if (!visibleCaption.trim()) throw new Error('Нет текста для копирования.');
+    // Match the CLI caption_metrics whitespace and WATCH_CHARACTERS predicate.
+    const hasVisibleContent = story
+      ? Array.from(visibleCaption).some(c =>
+        !/[\p{White_Space}\u001c-\u001f]/u.test(c) &&
+        !/[\u00a0\u200b\u200c\u200d\u2060\u2800\ufeff\ufe0f]/u.test(c))
+      : Boolean(visibleCaption.trim());
+    if (!hasVisibleContent) throw new Error('Нет текста для копирования.');
     preview.replaceChildren(nodesToDom(nodes));
     let limit = null;
     if (story) {

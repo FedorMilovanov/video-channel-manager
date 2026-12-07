@@ -75,6 +75,7 @@ def test_image_decoder_contract_without_optional_pillow(monkeypatch: pytest.Monk
     first.__enter__.return_value = first
     first.format = "PNG"
     first.size = (12, 16)
+    first.n_frames = 1
     second = MagicMock()
     second.__enter__.return_value = second
     decoder = SimpleNamespace(
@@ -101,6 +102,12 @@ def test_image_decoder_contract_without_optional_pillow(monkeypatch: pytest.Monk
     assert decoder.open.call_count == 1
     first.verify.assert_not_called()
 
+    decoder.open.reset_mock()
+    first.n_frames = 2
+    assert image_metrics(payload, 12, 16)["status"] == "FAIL"
+    assert decoder.open.call_count == 1
+    first.verify.assert_not_called()
+
     decoder.open.side_effect = OSError("broken image")
     assert image_metrics(payload, 12, 16)["status"] == "FAIL"
 
@@ -119,6 +126,19 @@ def test_image_exact_decode_and_format() -> None:
     jpeg = io.BytesIO()
     image_module.new("RGB", (12, 16)).save(jpeg, format="JPEG")
     assert image_metrics(jpeg.getvalue(), 12, 16)["status"] == "FAIL"
+
+
+@pytest.mark.parametrize("default_image", [False, True])
+def test_multiframe_png_is_rejected(default_image: bool) -> None:
+    image_module = pytest.importorskip("PIL.Image")
+    buffer = io.BytesIO()
+    first = image_module.new("RGB", (12, 16), "red")
+    second = image_module.new("RGB", (12, 16), "blue")
+    first.save(buffer, format="PNG", save_all=True, default_image=default_image, append_images=[second])
+    with image_module.open(io.BytesIO(buffer.getvalue())) as decoded:
+        assert decoded.format == "PNG"
+        assert decoded.n_frames == 2
+    assert image_metrics(buffer.getvalue(), 12, 16)["status"] == "FAIL"
 
 
 def test_cli_never_certifies_device_or_provider(tmp_path: Path) -> None:

@@ -366,6 +366,30 @@ async function main() {
   }
   await reject(message, 'строка\x00текст');
 
+  // Story-only nonempty check: match Python isspace() and WATCH_CHARACTERS.
+  const blankCodePoints = [
+    0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x85,
+    0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
+    0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
+    0x200b, 0x200c, 0x200d, 0x2060, 0x2800, 0xfeff, 0xfe0f
+  ];
+  for (const variant of ['plain', 'rich', 'markers']) {
+    const story = harness({variant});
+    for (const blank of [...blankCodePoints.map(c => String.fromCodePoint(c)), '\u200b\u2800', '']) {
+      await reject(story, blank);
+    }
+    for (const visible of ['История', '👨‍👩‍👧‍👦', '✈️', 'А\u2060Б']) {
+      const prior = story.writes.length;
+      await story.click(visible);
+      assert.equal(story.writes.length, prior + 1);
+      assert.equal(story.writes.at(-1).plain, visible);
+    }
+  }
+  // Existing L1/message behavior is intentionally unchanged.
+  const legacy = harness({lane: 'message'});
+  await legacy.click('\u200b');
+  assert.equal(legacy.writes.length, 1);
+
   const literals = '#_метро_ https://example.com/_path_/*raw*';
   await rich.click(literals);
   assert.deepEqual(rich.writes.at(-1), {method: 'write', plain: literals, html: literals});
