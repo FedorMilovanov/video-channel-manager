@@ -201,8 +201,9 @@ class ProjectQuotaGuard:
     """Durable same-host, shared-data-root quota stop and dispatch counter.
 
     Each admitted attempt is recorded before HTTP, including retries and
-    failures. The provider's actual balance is NOT inferred from these local
-    counters. When explicitly configured, daily bucket allowances and bounded
+    failures. A consent rejection after commit retains the conservative local
+    admission charge even though no HTTP was sent. The provider's actual
+    balance is NOT inferred from these local counters. When explicitly configured, daily bucket allowances and bounded
     operation reservations enforce local admission ceilings. A rejection with
     an ambiguous quota bucket conservatively stops
     all new admissions for this project for the current Pacific calendar day.
@@ -434,9 +435,13 @@ class ProjectQuotaGuard:
         request: Callable[[], httpx.Response],
         method: str,
         resource: str,
+        *,
+        before_dispatch: Callable[[], None] | None = None,
     ) -> httpx.Response:
         cost = quota_cost(method, resource)
         with self._transaction() as db:
+            if before_dispatch is not None:
+                before_dispatch()
             day = self._day()
             self._check_day(db, day)
             active = self._active.get()
@@ -465,6 +470,10 @@ class ProjectQuotaGuard:
                 "ON CONFLICT(day, account, method, resource) DO UPDATE SET count = count + 1",
                 (day, self.account, method.upper(), resource),
             )
+        # SQLite COMMIT can also wait for a competing reader. Recheck after
+        # commit, without holding the ledger lock across the network call.
+        if before_dispatch is not None:
+            before_dispatch()
         response = request()
         reason = quota_exhaustion_reason(response)
         if reason is not None:

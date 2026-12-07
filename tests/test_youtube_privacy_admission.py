@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Event
 
 import httpx
 import pytest
@@ -24,7 +28,7 @@ from video_channel_manager.platforms.youtube.privacy import (
     privacy_receipt_path,
     require_current_privacy_consent,
 )
-from video_channel_manager.platforms.youtube.store import TokenStore
+from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, TokenStore
 from video_channel_manager.platforms.youtube.writer import YouTubeDescriptionWriter, YouTubeWriteError
 from video_channel_manager.youtube_release_provider import YouTubeReleaseProvider, YouTubeReleaseProviderError
 
@@ -322,9 +326,13 @@ def test_consent_rechecked_before_actual_dispatch(
         if case == "retry-revoked":
             receipt.unlink()
 
-    def quota_guard(request, method, resource):
+    def quota_guard(request, method, resource, *, before_dispatch=None):
         nonlocal quota_attempts
+        if before_dispatch is not None:
+            before_dispatch()
         quota_attempts += 1
+        if before_dispatch is not None:
+            before_dispatch()
         return request()
 
     def revoke_during_wait() -> float:
@@ -406,6 +414,78 @@ def test_consent_rechecked_before_actual_dispatch(
                 assert sleeps == 1
         finally:
             adapter.close()
+
+
+@pytest.mark.parametrize("boundary", ["BEGIN IMMEDIATE", "COMMIT"])
+@pytest.mark.parametrize("revoke", [False, True])
+def test_consent_rechecked_across_real_sqlite_admission_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, boundary: str, revoke: bool
+) -> None:
+    store = _store(tmp_path)
+    store.save_token("account", _token(expired=False))
+    receipt = _write_receipt(store)
+    config = InstalledClientConfig(client_id="123-privacy-test.apps.googleusercontent.com", client_secret="test")
+    calls = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"items": []})
+
+    reached = Event()
+    real_connect = sqlite3.connect
+
+    def trace(statement: str) -> None:
+        if statement == boundary:
+            reached.set()
+
+    def traced_connect(*args, **kwargs):
+        db = real_connect(*args, **kwargs)
+        db.set_trace_callback(trace)
+        return db
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as transport:
+        client = YouTubeApiClient(
+            client_config=config,
+            token_store=store,
+            account_alias="account",
+            http_client=transport,
+            api_base_url="https://youtube.test",
+        )
+        guard = client._quota_guard
+        assert isinstance(guard, ProjectQuotaGuard)
+        guard.budget_status()  # Initialize the real ledger before taking the competing lock.
+        with closing(real_connect(guard.path)) as blocker, ThreadPoolExecutor(max_workers=1) as pool:
+            assert blocker.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+            if boundary == "BEGIN IMMEDIATE":
+                blocker.execute("BEGIN IMMEDIATE")
+            else:
+                blocker.execute("BEGIN")
+                blocker.execute("SELECT COUNT(*) FROM attempts").fetchone()
+            monkeypatch.setattr(sqlite3, "connect", traced_connect)
+            future = pool.submit(client._get, "channels", params={"part": "snippet", "mine": "true"})
+            try:
+                # The trace marks the exact SQL boundary. The held lock prevents
+                # that operation from finishing until the receipt decision.
+                assert reached.wait(timeout=5), f"Did not reach {boundary}"
+                if revoke:
+                    receipt.unlink()
+            finally:
+                blocker.rollback()
+            if revoke:
+                with pytest.raises(YouTubeApiError, match="privacy policy consent"):
+                    future.result(timeout=15)
+            else:
+                assert future.result(timeout=15) == {"items": []}
+        client.close()
+
+    assert calls == int(not revoke)
+    # BEGIN rejection must be free; a post-COMMIT rejection retains the
+    # already committed conservative admission, not a provider request count.
+    expected = int(not revoke or boundary == "COMMIT")
+    with closing(real_connect(guard.path)) as db:
+        assert db.execute("SELECT COALESCE(SUM(count), 0) FROM attempts").fetchone() == (expected,)
+        assert db.execute("SELECT COALESCE(SUM(units), 0) FROM quota_usage").fetchone() == (expected,)
 
 
 @pytest.mark.parametrize("boundary", ["api", "description", "comment", "release"])

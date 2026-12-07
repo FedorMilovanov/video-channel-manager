@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from enum import StrEnum
 from types import TracebackType
-from typing import Self
+from typing import Protocol, Self
 
 import httpx
 
@@ -200,6 +200,20 @@ def _is_retryable(kind: HttpFailureKind | None) -> bool:
     }
 
 
+class HttpAttemptGuard(Protocol):
+    """Admit an attempt, rechecking consent after any admission wait and before HTTP."""
+
+    def __call__(
+        self,
+        request: Callable[[], httpx.Response],
+        method: str,
+        resource: str,
+        /,
+        *,
+        before_dispatch: Callable[[], None] | None = None,
+    ) -> httpx.Response: ...
+
+
 def execute_http_request(
     request: Callable[[], httpx.Response],
     *,
@@ -210,7 +224,7 @@ def execute_http_request(
     retry_policy: RetryPolicy | None = None,
     limiter: RequestRateLimiter | None = None,
     response_classifier: Callable[[httpx.Response], HttpFailureKind | None] | None = None,
-    attempt_guard: Callable[[Callable[[], httpx.Response], str, str], httpx.Response] | None = None,
+    attempt_guard: HttpAttemptGuard | None = None,
     before_dispatch: Callable[[], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
     jitter: Callable[[], float] = random.random,
@@ -222,7 +236,9 @@ def execute_http_request(
     provider-specific error types and codes. Transport failures have no response
     to inspect and therefore raise the shared redaction-safe failure directly.
     An optional admission callback runs after the limiter and before each
-    quota admission or HTTP attempt; its failure is not a transport retry.
+    quota admission or HTTP attempt. A guard also receives this callback to
+    recheck admission after blocking work and before invoking HTTP. Consent
+    rejection is not a transport retry.
     """
 
     policy = retry_policy or RetryPolicy()
@@ -234,7 +250,12 @@ def execute_http_request(
         if before_dispatch is not None:
             before_dispatch()
         try:
-            response = request() if attempt_guard is None else attempt_guard(request, method, resource)
+            if attempt_guard is None:
+                response = request()
+            elif before_dispatch is None:
+                response = attempt_guard(request, method, resource)
+            else:
+                response = attempt_guard(request, method, resource, before_dispatch=before_dispatch)
         except httpx.HTTPError as exc:
             if operation is HttpOperationClass.SAFE_READ and attempt < max_attempts:
                 sleep(
