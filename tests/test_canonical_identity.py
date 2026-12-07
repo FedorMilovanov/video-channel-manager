@@ -186,16 +186,20 @@ def test_public_url_rejects_author_admin_routes(url: str) -> None:
         canonicalize_public_url(url)
 
 
-@pytest.mark.parametrize("playlist_id", ['PLHQLnTt6OO6Q', 'PLITHzzOBdiTc', 'PLKcHOT3kiGT4', 'PLeq1IY89_smM'])
+@pytest.mark.parametrize("playlist_id", ["PLHQLnTt6OO6Q", "PLITHzzOBdiTc", "PLKcHOT3kiGT4", "PLeq1IY89_smM"])
 def test_verified_legendary_poet_playlist_route(playlist_id: str) -> None:
     url = "https://www.youtube.com/playlist?list=" + playlist_id
     assert url in PROJECT_LINK_PROFILES[LEGENDARY_POET]
     evidence = canonicalize_project_url(
-        url, expected_project_key=LEGENDARY_POET, project_profiles=PROJECT_LINK_PROFILES,
+        url,
+        expected_project_key=LEGENDARY_POET,
+        project_profiles=PROJECT_LINK_PROFILES,
     )
     assert evidence.project_key == LEGENDARY_POET
     assert evidence.canonical == url
     with pytest.raises(ValueError, match="another project profile"):
         canonicalize_project_url(
-            url, expected_project_key=LORD_GOD_STRENGTH, project_profiles=PROJECT_LINK_PROFILES,
+            url,
+            expected_project_key=LORD_GOD_STRENGTH,
+            project_profiles=PROJECT_LINK_PROFILES,
         )
