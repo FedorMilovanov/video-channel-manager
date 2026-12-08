@@ -935,7 +935,7 @@ def test_tlp_extended_postflight_refusal(tmp_path: Path, effect: str) -> None:
     assert methods == ["GET", "PUT", "GET", "GET"]
 
 
-def test_tlp_delayed_title_readback_no_second_put(tmp_path: Path) -> None:
+def test_tlp_delayed_title_readback_no_second_put(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     raw = _raw()
     raw["snippet"]["channelId"] = _TLP_CHANNEL
     raw["snippet"].pop("defaultAudioLanguage")
@@ -951,13 +951,30 @@ def test_tlp_delayed_title_readback_no_second_put(tmp_path: Path) -> None:
         raw["localizations"] = json.loads(request.content)["localizations"]
         return httpx.Response(200, json=raw)
 
-    writer = _writer(tmp_path, handle, account="legendary-poet", verification_delays=(0,))
+    writer = _writer(tmp_path, handle, account="legendary-poet", verification_delays=(0.25,))
+    sleeps: list[float] = []
+    monkeypatch.setattr(writer, "_sleep", sleeps.append)
     try:
         after = writer.replace_localized_description(**args)
     finally:
         writer.close()
+    assert sleeps == [0.25]
     assert methods == ["GET", "PUT", "GET", "GET"]
     assert after.raw["localizations"]["en-US"]["title"] == "New English title"
+
+
+def test_tlp_execution_without_quota_guard_refuses_before_http(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        pytest.fail(f"Unexpected provider request: {request.method}")
+
+    writer = _writer(tmp_path, handle, account="legendary-poet")
+    monkeypatch.setattr(writer, "_quota_guard", None)
+    try:
+        with pytest.raises(YouTubeWriteError, match="requires a shared project quota guard"):
+            with writer.reserve_localization_execution():
+                pytest.fail("Execution without quota guard was admitted")
+    finally:
+        writer.close()
 
 
 def test_tlp_ambiguous_put_never_replayed(tmp_path: Path) -> None:
