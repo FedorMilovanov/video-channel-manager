@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from youtube_privacy_fixtures import record_test_privacy_consent
 from video_channel_manager.platforms.http import HttpOperationClass, RetryPolicy, execute_http_request
 from video_channel_manager.platforms.youtube.client import YouTubeApiClient, YouTubeApiError
 from video_channel_manager.platforms.youtube.comments import YouTubeCommentWriter, YouTubeCommentError
@@ -128,6 +129,8 @@ def test_real_client_path_stops_other_canonical_adapters_without_provider_calls(
                 scopes=[YOUTUBE_FORCE_SSL_SCOPE],
             ),
         )
+    for alias in ("poet", "lord-god", "milovi"):
+        record_test_privacy_consent(store, alias, "UC-test-project-quota")
     config = InstalledClientConfig(client_id="123-abc.apps.googleusercontent.com", client_secret="fake")
     requests: list[str] = []
 
@@ -180,6 +183,7 @@ def test_real_client_path_stops_other_canonical_adapters_without_provider_calls(
 def test_recent_candidates_are_bounded_and_channel_bound(tmp_path: Path, mode: str) -> None:
     store = TokenStore(tmp_path)
     store.save_token("poet", OAuthToken(access_token="fake", expires_at=datetime.now(UTC) + timedelta(hours=1)))
+    record_test_privacy_consent(store, "poet", "UC1")
     config = InstalledClientConfig(client_id="fake", client_secret="fake")
     calls: list[str] = []
 
@@ -356,6 +360,7 @@ def test_description_reserves_write_and_read_retry_headroom(tmp_path: Path, allo
             scopes=[YOUTUBE_FORCE_SSL_SCOPE],
         ),
     )
+    record_test_privacy_consent(store, "poet", "channel")
     config = InstalledClientConfig(client_id="123-abc.apps.googleusercontent.com", client_secret="fake")
     guard = ProjectQuotaGuard.for_client(tmp_path, config.client_id, "other-channel")
     assert guard is not None

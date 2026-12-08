@@ -9,6 +9,7 @@ import pytest
 from video_channel_manager.platforms.youtube.client import YouTubeApiClient, YouTubeApiError
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.store import TokenStore
+from youtube_privacy_fixtures import record_test_privacy_consent
 
 
 def test_owner_upload_inventory_fails_closed_when_videos_list_omits_an_upload_id(tmp_path: Path) -> None:
@@ -21,6 +22,7 @@ def test_owner_upload_inventory_fails_closed_when_videos_list_omits_an_upload_id
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
+    record_test_privacy_consent(store, "default", "UC1")
 
     def handler(request: httpx.Request) -> httpx.Response:
         resource = request.url.path.rsplit("/", 1)[-1]
