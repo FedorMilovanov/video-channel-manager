@@ -3,8 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import uuid
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -17,6 +18,7 @@ from video_channel_manager.config import get_settings
 from video_channel_manager.domain.models import ChannelRecord
 from video_channel_manager.editorial._project_profiles import (
     CHANNEL_ID_TO_PROJECT_KEY,
+    PROJECT_LINK_PROFILES,
     require_youtube_project_identity,
 )
 from video_channel_manager.platforms.youtube import (
@@ -71,6 +73,7 @@ from video_channel_manager.platforms.youtube.privacy import (
     require_current_privacy_consent,
 )
 from video_channel_manager.platforms.youtube.retention import inspect_owner_audit_export
+from video_channel_manager.platforms.youtube.tlp_localization_source import require_tlp_source_preservation
 from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, YouTubeQuotaBlocked
 from video_channel_manager.platforms.youtube.write_lock import local_youtube_write_lock
 from video_channel_manager.youtube_release_provider import (
@@ -2122,25 +2125,39 @@ def apply_localization_fix(
     result_output: Annotated[Path | None, typer.Option("--result-output")] = None,
     client_secret: Annotated[Path | None, typer.Option("--client-secret")] = None,
 ) -> None:
-    """Guard a single non-default localized description; never replay or auto-rollback."""
+    """Guard one existing locale correction; never replay or auto-rollback."""
     prepare_windows_youtube_console()
 
     def sha(value: str) -> str:
         return "sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()
 
     try:
-        payload = json.loads(plan.read_text(encoding="utf-8"))
+        plan_bytes = plan.read_bytes()
+        plan_digest = "sha256:" + hashlib.sha256(plan_bytes).hexdigest()
+        payload = json.loads(plan_bytes)
         if not isinstance(payload, dict):
             raise ValueError("Expected localization plan object.")
+        version = payload.get("schema_version")
         if (
             payload.get("schema_name") != "video-manager.youtube-localization-fix-plan"
-            or payload.get("schema_version") != 1
+            or type(version) is not int
+            or version not in (1, 2)
         ):
             raise ValueError("Unsupported localization-fix plan schema.")
-        if payload.get("project_key") != "lord-god-strength":
-            raise ValueError("Incorrect project identity.")
-        if payload.get("channel_id") != LORD_GOD_OWNER_CHANNEL or confirm_channel != LORD_GOD_OWNER_CHANNEL:
-            raise ValueError("Exact Lord God channel confirmation required.")
+        tlp = version == 2
+        if tlp:
+            if payload.get("project_key") != "legendary-poet" or payload.get("channel_id") != confirm_channel:
+                raise ValueError("Exact Legendary Poet project/channel confirmation required.")
+            require_youtube_project_identity(
+                project_key="legendary-poet", account_alias=account, channel_id=confirm_channel
+            )
+            if account != "legendary-poet" or confirm_channel != "UC-78ys2S3cQ3lpqgXfo-SvQ":
+                raise ValueError("Canonical exact identity required.")
+        else:
+            if payload.get("project_key") != "lord-god-strength":
+                raise ValueError("Incorrect project identity.")
+            if payload.get("channel_id") != LORD_GOD_OWNER_CHANNEL or confirm_channel != LORD_GOD_OWNER_CHANNEL:
+                raise ValueError("Exact Lord God channel confirmation required.")
         video_id = payload["video_id"]
         language = payload["language"]
         expected_title = payload["expected_title"]
@@ -2165,14 +2182,18 @@ def apply_localization_fix(
             )
         ):
             raise ValueError("Incomplete localization plan.")
-        if not isinstance(expected_snippet, dict) or set(expected_snippet) != {
-            "title",
-            "categoryId",
-            "tags",
-            "defaultLanguage",
-            "defaultAudioLanguage",
-        }:
+        protected = ("title", "categoryId", "tags", "defaultLanguage", "defaultAudioLanguage")
+        absent = payload.get("absent_snippet_fields", []) if tlp else []
+        if absent not in ([], ["defaultAudioLanguage"]):
+            raise ValueError("Invalid absent snippet field declaration.")
+        if not isinstance(expected_snippet, dict) or set(expected_snippet) != set(protected) - set(absent):
             raise ValueError("Incomplete expected snippet fields.")
+        if tlp and (
+            not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id)
+            or language != "en-US"
+            or expected_snippet.get("defaultLanguage") != "ru"
+        ):
+            raise ValueError("Exact video ID, Russian master and en-US target required.")
         if expected_snippet["title"] != expected_title or language == expected_snippet["defaultLanguage"]:
             raise ValueError("Only an existing non-default locale may be corrected.")
         if not isinstance(expected_locales, dict) or language not in expected_locales:
@@ -2198,19 +2219,104 @@ def apply_localization_fix(
             raise ValueError("Plan text SHA-256 mismatch.")
         if len(after_locale.encode("utf-8")) > 5000:
             raise ValueError("Localized description over 5,000 UTF-8 bytes.")
-        if source_preservation_issues(before_locale, after_locale) or presentation_issues(after_locale):
+        new_title = expected_locales[language]["title"]
+        before_title = new_title
+        if tlp:
+            new_title = payload["after_title"]
+            if not isinstance(new_title, str) or not new_title.strip() or len(new_title.encode("utf-16-le")) // 2 > 100:
+                raise ValueError("Invalid localized title.")
+            if payload.get("before_title_sha256") != sha(before_title) or payload.get("after_title_sha256") != sha(
+                new_title
+            ):
+                raise ValueError("Title SHA-256 mismatch.")
+            fields = payload.get("fields")
+            changed = [
+                k
+                for k, changed in (("title", before_title != new_title), ("description", before_locale != after_locale))
+                if changed
+            ]
+            if not isinstance(fields, list) or fields != changed or not changed:
+                raise ValueError("Exact changed field scope required.")
+            if re.search(r"[\u0400-\u04ff]", new_title + after_locale):
+                raise ValueError("English locale contains Cyrillic.")
+            # Narrow URL evidence is separately checked and bound to review.
+            after_urls = re.findall(r"https?://[^\s]+", after_locale)
+            url_evidence = payload.get("url_removal_evidence", [])
+            require_tlp_source_preservation(
+                video_id=video_id,
+                primary=before_primary,
+                before=before_locale,
+                after=after_locale,
+                evidence=url_evidence,
+            )
+            foreign = {
+                u.rstrip("/").lower()
+                for key, values in PROJECT_LINK_PROFILES.items()
+                if key != "legendary-poet"
+                for u in values
+            }
+            if any(u.rstrip("/").lower() in foreign or "cabinet.vkvideo.ru" in u.lower() for u in after_urls):
+                raise ValueError("Foreign project or private cabinet link.")
+            if expected_locales.get("ru") != {"title": expected_title, "description": before_primary}:
+                raise ValueError("Russian mirror mismatch.")
+            # Review is independently supplied and hash-bound. The file is evidence
+            # of the operator's review, not proof of legal rights by itself.
+            if execute:
+                review_path = Path(payload["review_path"])
+                if not review_path.is_absolute() or not review_path.is_file():
+                    raise ValueError("Absolute review evidence path required.")
+                review_bytes = review_path.read_bytes()
+                if payload.get("review_sha256") != "sha256:" + hashlib.sha256(review_bytes).hexdigest():
+                    raise ValueError("Review evidence digest mismatch.")
+                review = json.loads(review_bytes)
+                expected_review = {
+                    "schema": "tlp-localization-review-v1",
+                    "project_key": "legendary-poet",
+                    "channel_id": confirm_channel,
+                    "video_id": video_id,
+                    "locale": language,
+                    "before_title_sha256": sha(before_title),
+                    "after_title_sha256": sha(new_title),
+                    "before_description_sha256": sha(before_locale),
+                    "after_description_sha256": sha(after_locale),
+                    "editorial_review": "APPROVED",
+                    "rights_review": "APPROVED",
+                }
+                if not isinstance(review, dict) or any(review.get(k) != v for k, v in expected_review.items()):
+                    raise ValueError("Exact editorial and rights review evidence required.")
+                if review.get("url_removal_evidence", []) != url_evidence:
+                    raise ValueError("URL removal evidence is not bound to review.")
+                if not isinstance(review.get("reviewer"), str) or not review["reviewer"].strip():
+                    raise ValueError("Review attribution required.")
+                if datetime.fromisoformat(review["reviewed_at"]).utcoffset() is None:
+                    raise ValueError("Offset-aware review time required.")
+        elif source_preservation_issues(before_locale, after_locale) or presentation_issues(after_locale):
             raise ValueError("Localized editorial/source-preservation gate failed.")
         if execute and payload.get("provider_mutation_authorized") is not True:
             raise ValueError("This frozen plan has no explicit provider-write authorization.")
-        if execute and (confirm_target != f"{video_id}@{language}" or confirm_after_sha256 != sha(after_locale)):
+        confirmation_digest = plan_digest if tlp else sha(after_locale)
+        if execute and (confirm_target != f"{video_id}@{language}" or confirm_after_sha256 != confirmation_digest):
             raise ValueError(
                 "Executing localization requires independent --confirm-target VIDEO_ID@LOCALE "
                 "and --confirm-after-sha256 matching the reviewed new text."
             )
         if expected_locales.get(expected_snippet["defaultLanguage"], {}).get("description") != before_primary:
             raise ValueError("Default-language locale differs from primary text; cannot safely PUT.")
-        store, config, writer = _writer_components(account, client_secret)
         settings = get_settings()
+        intent_path = None
+        if tlp and execute:
+            if not settings.data_dir.is_absolute():
+                raise ValueError("Absolute canonical data directory required.")
+            intent_path = (
+                settings.data_dir / "youtube" / "localization-intents" / confirm_channel / f"{video_id}@{language}.json"
+            )
+            if intent_path.exists() or intent_path.is_symlink():
+                raise ValueError("Existing same-target intent; reconcile independently, do not replay.")
+            if backup_output is None or result_output is None:
+                raise ValueError("Separate backup and result paths required.")
+            if len({x.resolve() for x in (plan, review_path, intent_path, backup_output, result_output)}) != 5:
+                raise ValueError("Plan/review/intent/output paths must be distinct.")
+        store, config, writer = _writer_components(account, client_secret)
     except (OSError, KeyError, TypeError, ValueError, AccountNotFoundError) as exc:
         console.print(f"[red]Localization plan rejected; no provider write:[/red] {exc}")
         raise typer.Exit(code=2) from exc
@@ -2220,24 +2326,36 @@ def apply_localization_fix(
         local_youtube_write_lock(lock_path, account=account, channel_id=confirm_channel) if execute else nullcontext()
     )
     try:
-        with lock:
+        with lock, ExitStack() as stack:
             try:
+                if intent_path is not None and (intent_path.exists() or intent_path.is_symlink()):
+                    raise ValueError("Existing same-target intent; reconcile independently, do not replay.")
                 api = YouTubeApiClient(client_config=config, token_store=store, account_alias=account)
                 channels = api.list_my_channels()
                 if len(channels) != 1 or channels[0].ref.remote_id != confirm_channel:
                     raise ValueError("OAuth owner-channel proof failed.")
+                # Owner proof uses a separate reader; reserve after it so the
+                # writer's own shared reservation covers every following GET.
+                if tlp and execute:
+                    stack.enter_context(writer.reserve_localization_execution())
                 current = writer.read_description(video_id)
                 sn = current.raw.get("snippet") or {}
-                protected = ("title", "categoryId", "tags", "defaultLanguage", "defaultAudioLanguage")
+
+                def snippet_fields(value: dict[str, Any]) -> dict[str, Any]:
+                    return (
+                        {k: value[k] for k in protected if k in value} if tlp else {k: value.get(k) for k in protected}
+                    )
+
                 conditions = {
+                    "video_id": current.video_id == video_id,
                     "owner": current.channel_id == confirm_channel,
                     "title": current.title == expected_title,
                     "primary_description": current.description == before_primary,
-                    "snippet_metadata": {k: sn.get(k) for k in protected} == expected_snippet,
+                    "snippet_metadata": snippet_fields(sn) == expected_snippet,
                     "privacy": (current.raw.get("status") or {}).get("privacyStatus") == expected_privacy,
                     "duration": (current.raw.get("contentDetails") or {}).get("duration") == expected_duration,
                     "localized_map": current.raw.get("localizations") == expected_locales,
-                    "language": sn.get("defaultLanguage") != language and bool(sn.get("defaultAudioLanguage")),
+                    "language": sn.get("defaultLanguage") != language and (tlp or bool(sn.get("defaultAudioLanguage"))),
                 }
                 if not all(conditions.values()):
                     raise ValueError(
@@ -2246,7 +2364,7 @@ def apply_localization_fix(
             except (ValueError, YouTubeWriteError, YouTubeApiError) as exc:
                 console.print(f"[red]Localization preflight failed, no PUT:[/red] {exc}")
                 raise typer.Exit(code=2) from exc
-            if before_locale == after_locale:
+            if before_locale == after_locale and new_title == before_title:
                 console.print("[green]Identical localized text, no provider action required.[/green]")
                 return
             console.print(f"[green]Localization preflight passed.[/green] {video_id} | {language} | {confirm_channel}")
@@ -2283,12 +2401,41 @@ def apply_localization_fix(
                     "before_sha256": sha(before_locale),
                     "after_sha256": sha(after_locale),
                 }
+                if tlp:
+                    record.update(
+                        plan_sha256=plan_digest,
+                        before_title_sha256=sha(before_title),
+                        after_title_sha256=sha(new_title),
+                        review_sha256=payload["review_sha256"],
+                    )
                 _write_json(result_output, record)
+                if intent_path is not None:
+                    intent_path.parent.mkdir(parents=True, exist_ok=True)
+                    with intent_path.open("x", encoding="utf-8") as stream:
+                        json.dump(
+                            {
+                                "schema": "tlp-localization-one-shot-intent-v1",
+                                "status": "dispatch_intent_no_replay",
+                                "channel_id": confirm_channel,
+                                "video_id": video_id,
+                                "locale": language,
+                                "plan_sha256": plan_digest,
+                                "review_sha256": payload["review_sha256"],
+                                "backup": str(backup_output.resolve()),
+                                "result": str(result_output.resolve()),
+                            },
+                            stream,
+                        )
+                        stream.flush()
+                        os.fsync(stream.fileno())
             except (OSError, ValueError) as exc:
                 console.print(f"[red]Localization output safety failed; no PUT:[/red] {exc}")
                 raise typer.Exit(code=2) from exc
             try:
                 writer.replace_localized_description(
+                    project_key="legendary-poet" if tlp else None,
+                    new_title=new_title if tlp and new_title != before_title else None,
+                    absent_snippet_fields=tuple(absent) if tlp else (),
                     video_id=video_id,
                     expected_channel_id=confirm_channel,
                     expected_title=expected_title,
@@ -2303,30 +2450,116 @@ def apply_localization_fix(
                 )
                 independent = writer.read_description(video_id)
                 new_map = dict(expected_locales)
-                new_map[language] = {**expected_locales[language], "description": after_locale}
+                new_map[language] = {"title": new_title, "description": after_locale}
                 if (
-                    independent.channel_id != confirm_channel
+                    independent.video_id != video_id
+                    or independent.channel_id != confirm_channel
+                    or independent.title != expected_title
                     or independent.description != before_primary
+                    or (independent.raw.get("contentDetails") or {}).get("duration") != expected_duration
                     or independent.raw.get("localizations") != new_map
                     or (independent.raw.get("status") or {}).get("privacyStatus") != expected_privacy
-                    or {k: (independent.raw.get("snippet") or {}).get(k) for k in protected} != expected_snippet
+                    or snippet_fields(independent.raw.get("snippet") or {}) != expected_snippet
                 ):
                     raise YouTubeWriteError("Independent localized postflight mismatch; no replay.")
                 record["status"] = "completed"
                 record["provider_dispatch"] = "verified"
                 record["verified_at"] = datetime.now(UTC).isoformat()
                 record["verified_locale_sha256"] = sha(independent.raw["localizations"][language]["description"])
+                if tlp:
+                    record["verified_title_sha256"] = sha(independent.raw["localizations"][language]["title"])
                 _write_json(result_output, record)
                 console.print(f"[green]Localization updated and independently verified:[/green] {video_id} {language}")
             except BaseException as exc:
+                record["status"] = "pending_reconciliation"
+                record["provider_dispatch"] = "may_exist"
+                for key in ("verified_at", "verified_locale_sha256", "verified_title_sha256"):
+                    record.pop(key, None)
                 record["error"] = f"{type(exc).__name__}: {exc}"
-                _write_json(result_output, record)
+                try:
+                    _write_json(result_output, record)
+                except OSError as journal_error:
+                    # The prior durable pending record and immutable intent
+                    # remain authoritative; never retry the provider write.
+                    console.print(
+                        f"[red]Result journal unavailable; retain intent and reconcile by GET: {journal_error}[/red]"
+                    )
                 console.print(
                     f"[red]Localization outcome requires read-only reconciliation; do not replay:[/red] {exc}"
                 )
                 raise typer.Exit(code=2) from exc
     except TimeoutError as exc:
         console.print(f"[red]YouTube writer lock is busy; nothing dispatched:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+    except YouTubeWriteError as exc:
+        console.print(
+            f"[red]Localization quota or cleanup failed; inspect journal and intent before any action:[/red] {exc}"
+        )
+        raise typer.Exit(code=2) from exc
+
+
+@youtube_app.command("reconcile-localization-fix")
+def reconcile_localization_fix(
+    plan: Annotated[Path, typer.Argument(help="Exact frozen v2 plan, read only")],
+    backup: Annotated[Path, typer.Option("--backup")],
+    result: Annotated[Path, typer.Option("--result")],
+    account: Annotated[str, typer.Option("--account", "-a")] = "default",
+    confirm_channel: Annotated[str, typer.Option("--confirm-channel")] = "",
+    report_output: Annotated[Path | None, typer.Option("--report-output")] = None,
+    client_secret: Annotated[Path | None, typer.Option("--client-secret")] = None,
+) -> None:
+    """Observe current owner metadata; never retry, roll back or remove intent."""
+    from video_channel_manager.platforms.youtube.tlp_localization_reconcile import (
+        classify_localization,
+        load_reconciliation,
+    )
+
+    prepare_windows_youtube_console()
+    try:
+        settings = get_settings()
+        frozen, snapshot, receipt, intent = load_reconciliation(
+            plan, backup, result, data_dir=settings.data_dir, account=account, channel=confirm_channel
+        )
+        if report_output is not None and (
+            report_output.exists()
+            or report_output.is_symlink()
+            or report_output.resolve()
+            in {p.resolve() for p in (plan, backup, result, intent, Path(frozen["review_path"]))}
+        ):
+            raise ValueError("Report must be a new separate file.")
+        # Same writer lock prevents a local mutation between evidence read and GET.
+        lock_path = settings.data_dir / "locks" / f"youtube-{account}-{confirm_channel}.lock"
+        with local_youtube_write_lock(lock_path, account=account, channel_id=confirm_channel):
+            frozen, snapshot, receipt, intent = load_reconciliation(
+                plan, backup, result, data_dir=settings.data_dir, account=account, channel=confirm_channel
+            )
+            store, config, writer = _writer_components(account, client_secret)
+            try:
+                api = YouTubeApiClient(client_config=config, token_store=store, account_alias=account)
+                try:
+                    channels = api.list_my_channels()
+                    if len(channels) != 1 or channels[0].ref.remote_id != confirm_channel:
+                        raise ValueError("OAuth owner-channel proof failed.")
+                    live = writer.read_description(frozen["video_id"])
+                    report = classify_localization(frozen, snapshot, live.raw, receipt["state"])
+                finally:
+                    api.close()
+            finally:
+                writer.close()
+            report.update(
+                schema="tlp-localization-readonly-reconciliation-v1",
+                observed_at=datetime.now(UTC).isoformat(),
+                plan_sha256=receipt["plan_sha256"],
+            )
+            if report_output is not None:
+                report_output.parent.mkdir(parents=True, exist_ok=True)
+                with report_output.open("x", encoding="utf-8") as stream:
+                    json.dump(report, stream, indent=2)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+            console.print(f"Read-only localization state: {report['state']}; no replay authority.")
+    except (OSError, KeyError, TypeError, ValueError, TimeoutError, YouTubeWriteError, YouTubeApiError) as exc:
+        console.print(f"[red]Localization reconciliation blocked:[/red] {exc}")
         raise typer.Exit(code=2) from exc
 
 

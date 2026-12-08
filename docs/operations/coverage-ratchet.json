@@ -1,7 +1,7 @@
 {
   "schema_name": "video-channel-manager.coverage-ratchet",
   "schema_version": 1,
-  "updated_at_utc": "2026-12-02T06:11:09Z",
+  "updated_at_utc": "2026-12-07T13:35:32Z",
   "measured_python": "3.11",
   "command": "python -m pytest --cov=video_channel_manager --cov-report=json:coverage.json",
   "total_floor": 90.0,
@@ -240,6 +240,8 @@
     "src/video_channel_manager/platforms/youtube/resilient_writer.py": 98.15,
     "src/video_channel_manager/platforms/youtube/service.py": 94.11,
     "src/video_channel_manager/platforms/youtube/store.py": 92.72,
+    "src/video_channel_manager/platforms/youtube/tlp_localization_reconcile.py": 86.02,
+    "src/video_channel_manager/platforms/youtube/tlp_localization_source.py": 90.0,
     "src/video_channel_manager/platforms/youtube/write_lock.py": 82.0,
     "src/video_channel_manager/platforms/youtube/writer.py": 89.27,
     "src/video_channel_manager/poetry_quote_shorts.py": 91.0,
