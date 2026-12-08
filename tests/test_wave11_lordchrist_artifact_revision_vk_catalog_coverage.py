@@ -1004,6 +1004,7 @@ def test_vk_catalog_builder_flags_unmapped_collection_members(monkeypatch: pytes
     plan = vk_catalog.build_vk_catalog_plan(
         source,
         target,
+        reviewed_mappings={"yt-1": "-235216998_1"},
         approved_collection_creates={"playlist-esenin"},
     )
     assert any(

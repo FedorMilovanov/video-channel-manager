@@ -9,7 +9,10 @@ from typing import Any, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
-from video_channel_manager.application.catalog_identity import validate_catalog_identity_evidence
+from video_channel_manager.application.catalog_identity import (
+    validate_catalog_identity_evidence,
+    validate_catalog_video_mapping,
+)
 from video_channel_manager.application.cross_platform.models import CrossPlatformComparison
 from video_channel_manager.domain.enums import PlatformName
 from video_channel_manager.editorial._project_profiles import PROJECT_CHANNEL_IDS
@@ -334,13 +337,14 @@ def _result_bindings(*, plan: WavePlan, result: WaveResult) -> dict[str, list[Bo
 
 def _comparison_partition(comparison: CrossPlatformComparison) -> tuple[dict[str, str], set[str], set[str]]:
     matched: dict[str, str] = {}
-    for item in comparison.matches:
+    for item in comparison.confirmed_matches:
         source_id = item.source_ref.remote_id
         if source_id in matched:
             raise IntegrationEvidenceError("comparison contains duplicate matched source IDs")
         matched[source_id] = item.target_ref.remote_id
     missing = {item.ref.remote_id for item in comparison.missing_on_target}
     conflicts = {ref.remote_id for conflict in comparison.conflicts for ref in conflict.source_refs}
+    conflicts.update(item.source_ref.remote_id for item in comparison.candidate_matches)
     overlap = (set(matched) & missing) | (set(matched) & conflicts) | (missing & conflicts)
     if overlap:
         raise IntegrationEvidenceError(f"comparison source partition overlaps: {sorted(overlap)}")
@@ -365,6 +369,7 @@ def _validate_catalog(comparison: CrossPlatformComparison, project: ProjectBindi
         raise IntegrationEvidenceError("Wave 8F requires catalog identity evidence")
     try:
         validate_catalog_identity_evidence(catalog)
+        validate_catalog_video_mapping(catalog, comparison.confirmed_video_mapping)
     except ValueError as exc:
         raise IntegrationEvidenceError(str(exc)) from exc
     if catalog.project_key != project.project_key:

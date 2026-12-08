@@ -183,3 +183,16 @@ def test_policy_rejects_unknown_fields() -> None:
                 "unexpected": True,
             }
         )
+
+
+def test_unconfirmed_title_never_keeps_collection_and_retained_members_are_not_lost():
+    source = _source()
+    target = _target()
+    curated, _ = apply_vk_catalog_policy(source, target, reviewed_mappings={}, policy=parse_vk_catalog_policy(None))
+    assert curated.collections == []
+    member = source.memberships[1].model_copy(update={"collection_ref": source.collections[0].ref})
+    source = source.model_copy(update={"memberships": [source.memberships[0], member]})
+    curated, _ = apply_vk_catalog_policy(
+        source, target, reviewed_mappings={"yt-mapped": "-235216998_1"}, policy=parse_vk_catalog_policy(None)
+    )
+    assert {m.video_ref.remote_id for m in curated.memberships} == {"yt-mapped", "yt-unmapped"}

@@ -100,6 +100,7 @@ def _comparison(source: AuditPackage, target: AuditPackage):
     return compare_audit_packages(
         source,
         target,
+        reviewed_video_mapping={"yt-a": "vk-a", "yt-b": "vk-b"},
         reviewed_collection_mapping={"collection-1": "collection-1"},
         approved_collection_creates={"collection-2"},
     )

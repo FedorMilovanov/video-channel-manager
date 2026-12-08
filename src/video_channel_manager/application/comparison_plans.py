@@ -99,7 +99,7 @@ def build_disabled_collection_plan(
     operations: list[ChangeOperation] = []
 
     for gap in comparison.collection_gaps:
-        if gap.target_collection_id is not None:
+        if gap.decision != "create":
             continue
         placeholder = f"pending:create:{gap.source_collection_id}"
         operations.append(
@@ -118,9 +118,14 @@ def build_disabled_collection_plan(
             )
         )
 
+    confirmed_targets = set(comparison.confirmed_video_mapping.values())
     for gap in comparison.collection_gaps:
+        if gap.decision == "conflict":
+            continue
         collection_id = gap.target_collection_id or f"pending:create:{gap.source_collection_id}"
         for target_video_id in gap.missing_target_video_ids:
+            if target_video_id not in confirmed_targets:
+                raise ValueError("Collection plan contains unconfirmed video identity; rebuild comparison")
             target_video = target_videos[target_video_id]
             operations.append(
                 ChangeOperation(
