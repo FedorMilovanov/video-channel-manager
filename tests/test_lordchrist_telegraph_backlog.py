@@ -632,146 +632,153 @@ def test_main_falls_back_to_state_ref_without_claiming_freshness(tmp_path: Path,
     assert "СОСЕДНИЕ ЛЕЙНЫ @lordchrist" in backlog.render(saved)
 
 
-def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(monkeypatch, tmp_path: Path) -> None:
+def _bound_ledger(
+    entries,
+    *,
+    project="lord-god-strength",
+    channel="@lordchrist",
+    schema="video-channel-manager.telegram-generic-publication-ledger",
+    version=1,
+):
+    return {
+        "schema_name": schema,
+        "schema_version": version,
+        "project_key": project,
+        "channel_username": channel,
+        "entries": {pid: {"publication_id": pid, **row} for pid, row in entries.items()},
+    }
+
+
+def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(monkeypatch, tmp_path: Path):
     docs = {
-        backlog.QUOTE_V6_LEDGER_PATH.as_posix(): {
-            "queue_digest": "sha256:quotev6",
-            "entries": {
+        backlog.QUOTE_V6_LEDGER_PATH: _bound_ledger(
+            {
                 "a": {
                     "state": "published",
                     "provider_effect": "verified",
+                    "message_id": 1,
+                    "message_url": "https://t.me/lordchrist/1",
                     "published_at_utc": "2026-11-30T19:50:11Z",
                 },
                 "b": {"state": "pending", "provider_effect": "impossible"},
                 "c": {"state": "skipped_blocked", "provider_effect": "impossible"},
                 "d": {"state": "unknown", "provider_effect": "may_exist"},
-            },
-        },
-        backlog.SHORTS_V1_LEDGER_PATH.as_posix(): {
-            "release_digest": "sha256:shortsv1",
-            "entries": {
-                "s1": {"state": "pending", "provider_effect": "impossible"},
-                "s2": {"state": "pending", "provider_effect": "impossible"},
-            },
-        },
-        backlog.RESEARCH_V2_LEDGER_PATH.as_posix(): {
-            "release_digest": "sha256:researchv2",
-            "entries": {
-                "lordchrist-research-three-preachers-numbers": {
-                    "state": "unknown",
-                    "provider_effect": "may_exist",
+                "false_receipt": {"state": "published", "provider_effect": "verified"},
+                "wrong_channel": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "message_id": 1,
+                    "message_url": "https://t.me/other/1",
+                    "published_at_utc": "2026-11-30T19:50:11Z",
                 },
-                "lordchrist-research-sermons-survive-century": {
-                    "state": "pending",
-                    "provider_effect": "impossible",
-                },
+                "false_pending": {"state": "pending", "provider_effect": "impossible", "message_id": 8},
             },
-        },
-        backlog.RESEARCH_V2_RETIREMENT_PATH.as_posix(): {
+            schema="video-channel-manager.telegram-publication-ledger",
+            version=3,
+        ),
+        backlog.SHORTS_V1_LEDGER_PATH: _bound_ledger({"s1": {"state": "pending", "provider_effect": "impossible"}}),
+        backlog.RESEARCH_V2_LEDGER_PATH: _bound_ledger(
+            {
+                "lordchrist-research-three-preachers-numbers": {"state": "unknown", "provider_effect": "may_exist"},
+                "next": {"state": "pending", "provider_effect": "impossible"},
+            }
+        ),
+        backlog.RESEARCH_V2_RETIREMENT_PATH: {
             "schema_name": "video-channel-manager.lordchrist-research-retirement",
             "disposition": "retired_no_replay",
             "publication_id": "lordchrist-research-three-preachers-numbers",
         },
     }
-    monkeypatch.setattr(
-        backlog,
-        "_read_optional_json_from_ref",
-        lambda _root, _ref, path: docs.get(path.as_posix()),
-    )
-    summary = backlog.summarize_channel_lanes(tmp_path, "refs/remotes/origin/state/lordchrist-telegram")
-    assert summary == {
-        "quote_v6": {
-            "published": 1,
-            "pending": 1,
-            "blocked": 1,
-            "ambiguous": 1,
-            "latest_published_on_moscow": "2026-11-30",
-            "queue_digest": "sha256:quotev6",
-        },
-        "shorts_v1": {
-            "published": 0,
-            "pending": 2,
-            "blocked": 0,
-            "ambiguous": 0,
-            "latest_published_on_moscow": None,
-            "queue_digest": "sha256:shortsv1",
-        },
-        "research_v2": {
-            "published": 0,
-            "pending": 1,
-            "blocked": 0,
-            "ambiguous": 0,
-            "retired": 1,
-            "latest_published_on_moscow": None,
-            "queue_digest": "sha256:researchv2",
-        },
-    }
+    docs[backlog.QUOTE_V6_LEDGER_PATH]["entries"]["corrupt"] = None
+
+    def read(_root, _ref, path):
+        if path == backlog.QUIZ_S04_LEDGER_PATH:
+            raise ValueError("invalid JSON")
+        return docs.get(path)
+
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read)
+    summary = backlog.summarize_channel_lanes(tmp_path, "state")
+    assert len(summary) == 8
+    q = summary["quote_v6"]
+    assert (q["published"], q["pending"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 5)
+    assert q["entry_count"] == 8
+    assert set(q["diagnostics"]) == {"false_receipt", "wrong_channel", "false_pending", "corrupt"}
+    assert q["source_status"] == "invalid_entries"
+    assert q["latest_published_on_moscow"] == "2026-11-30"
+    assert summary["quiz_s03"] == {"source_status": "unavailable"}
+    assert summary["quiz_s04"] == {"source_status": "invalid_json"}
+    assert summary["shorts_v1"]["pending"] == 1
+    assert summary["research_v2"]["retired"] == 1
+    assert summary["research_v2"]["pending"] == 1
+    assert "counts=unknown" in backlog._render_lane("quiz_s03", summary["quiz_s03"])
 
 
-def test_summarize_external_channels_reads_milovi_and_svodka_readonly(monkeypatch, tmp_path: Path) -> None:
+def test_summarize_external_channels_reads_milovi_and_svodka_readonly(monkeypatch, tmp_path: Path):
     docs = {
-        ("milovi-ref", backlog.MILOVI_FEED_INDEX_PATH.as_posix()): {
-            "channel_username": "@MiloviCake",
-            "entries": {
+        ("milovi-ref", backlog.MILOVI_FEED_INDEX_PATH): _bound_ledger(
+            {
                 "m1": {
                     "state": "published",
                     "provider_effect": "verified",
+                    "message_id": 30,
+                    "message_url": "https://t.me/MiloviCake/30",
                     "updated_at_utc": "2026-11-24T12:00:00Z",
                 },
                 "m2": {"state": "pending", "provider_effect": "impossible"},
             },
-        },
-        ("svodka-ref", backlog.SVODKA_PILOT_LEDGER_PATH.as_posix()): {
-            "release_id": "svodka-pilot-2026-08",
-            "entries": {
+            project="milovi-cake",
+            channel="@MiloviCake",
+            schema="video-channel-manager.milovi-telegram-feed-index",
+        ),
+        ("svodka-ref", backlog.SVODKA_PILOT_LEDGER_PATH): _bound_ledger(
+            {
                 "sv1": {"state": "skipped", "provider_effect": "impossible"},
             },
-        },
-        ("svodka-ref", backlog.SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH.as_posix()): {
-            "release_id": "svodka-rich-v4-cdn-finalizer-2026-08",
-            "entries": {
+            project="svodka",
+            channel="@deep_info_life",
+        ),
+        ("svodka-ref", backlog.SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH): _bound_ledger(
+            {
                 "sv4": {
                     "state": "published",
                     "provider_effect": "verified",
+                    "message_id": 29,
+                    "message_url": "https://t.me/deep_info_life/29",
                     "scheduled_at": "2026-08-18T21:10:00+03:00",
                 },
             },
-        },
+            project="svodka",
+            channel="@deep_info_life",
+            schema="video-channel-manager.svodka-rich-production-ledger",
+        ),
     }
-    monkeypatch.setattr(
-        backlog,
-        "_read_optional_json_from_ref",
-        lambda _root, ref, path: docs.get((ref, path.as_posix())),
-    )
-    ext = backlog.summarize_external_channels(
-        tmp_path,
-        milovi_ref="milovi-ref",
-        svodka_ref="svodka-ref",
-    )
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda _root, ref, path: docs.get((ref, path)))
+    ext = backlog.summarize_external_channels(tmp_path, milovi_ref="milovi-ref", svodka_ref="svodka-ref")
     assert ext is not None
-    assert ext["milovi_cake"]["feed_index"] == {
-        "published": 1,
-        "pending": 1,
-        "blocked": 0,
-        "ambiguous": 0,
-        "latest_published_on_moscow": "2026-11-24",
-    }
+    assert ext["milovi_cake"]["feed_index"]["published"] == 1
+    assert ext["milovi_cake"]["feed_index"]["entry_count"] == 2
     assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 1
     assert ext["svodka"]["lanes"]["rich_v4"]["published"] == 1
     assert ext["svodka"]["lanes"]["rich_v4"]["latest_published_on_moscow"] == "2026-08-18"
-
-    queue, ledger, manifest = _fixture(tmp_path)
-    plan = backlog.build_plan(
-        queue_path=queue,
-        ledger_path=ledger,
-        manifest_path=manifest,
-        today=date(2026, 11, 21),
-        start=date(2026, 11, 21),
-        gap_days=2,
-        repo_root=tmp_path,
-        external_channels=ext,
-    )
+    assert ext["svodka"]["lanes"]["rich_v3"] == {"source_status": "unavailable"}
+    plan = _plan(tmp_path, external_channels=ext)
     rendered = backlog.render(plan)
-    assert "ДРУГИЕ TELEGRAM-КАНАЛЫ РЕПОЗИТОРИЯ" in rendered
     assert "@MiloviCake (feed_index): published=1, pending=1" in rendered
     assert "@deep_info_life (rich_v4): published=1, pending=0" in rendered
+    assert "@deep_info_life (rich_v3): source_status=unavailable; counts=unknown" in rendered
+
+
+def test_duplicate_json_keys_and_invalid_bound_ledger_are_not_empty(monkeypatch, tmp_path):
+    monkeypatch.setattr(backlog.subprocess, "check_output", lambda *a, **k: b'{"entries":{"x":{},"x":null}}')
+    with pytest.raises(ValueError, match="invalid ledger JSON"):
+        backlog._read_optional_json_from_ref(tmp_path, "state", backlog.QUOTE_V6_LEDGER_PATH)
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda *a: {"entries": {}})
+    assert backlog.summarize_channel_lanes(tmp_path, "state")["quote_v6"] == {
+        "source_status": "invalid_schema_or_binding",
+    }
+
+
+def test_calendar_expired_is_separate_from_general_overdue_and_hold(tmp_path):
+    plan = _plan(tmp_path)
+    assert plan["calendar_expired_counts"] == {"total": 1, "approval_present": 0, "approval_missing_or_held": 1}
+    assert "calendar_expired=1 (approval_present=0, HOLD=1)" in backlog.render(plan).splitlines()[0]

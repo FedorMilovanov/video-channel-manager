@@ -123,98 +123,175 @@ def load_ledger(path: Path) -> dict[str, Any] | None:
     return _ledger_entries(_read_json(path), source=str(path))
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def _read_optional_json_from_ref(root: Path, ref: str, path: Path) -> dict[str, Any] | None:
     try:
         raw = subprocess.check_output(
             ["git", "-C", str(root), "show", f"{ref}:{path.as_posix()}"], stderr=subprocess.PIPE
         )
-        parsed = json.loads(raw)
-    except (subprocess.CalledProcessError, FileNotFoundError, json.JSONDecodeError):
+    except (subprocess.CalledProcessError, OSError):
         return None
-    return parsed if isinstance(parsed, dict) else None
+    try:
+        parsed = json.loads(raw, object_pairs_hook=_unique_json_object)
+    except (ValueError, UnicodeError) as exc:
+        raise ValueError("invalid ledger JSON") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError("ledger is not an object")
+    return parsed
+
+
+def _unavailable_lane(reason: str) -> dict[str, Any]:
+    return {"source_status": reason}
 
 
 def _summarize_entries_dict(
     entries: dict[str, Any],
     *,
+    channel: str,
     retired_publication_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
-    published = 0
-    pending = 0
-    blocked = 0
-    retired = 0
-    ambiguous = 0
-    latest_utc: str | None = None
+    counts = dict.fromkeys(("published", "pending", "blocked", "ambiguous", "retired"), 0)
+    diagnostics: dict[str, str] = {}
+    latest: datetime | None = None
     for pid, entry in entries.items():
-        if not isinstance(entry, dict):
+        if not isinstance(entry, dict) or not pid or entry.get("publication_id") != pid:
+            counts["ambiguous"] += 1
+            diagnostics[pid] = "invalid_receipt_identity"
             continue
         state = entry.get("state")
         effect = entry.get("provider_effect")
-        if pid in retired_publication_ids:
-            retired += 1
+        if pid in retired_publication_ids and state == "unknown" and effect == "may_exist":
+            counts["retired"] += 1
         elif state == "published" and effect == "verified":
-            published += 1
+            message_id = entry.get("message_id")
+            url = entry.get("message_url")
             ts = entry.get("published_at_utc") or entry.get("updated_at_utc") or entry.get("scheduled_at")
-            if isinstance(ts, str) and (latest_utc is None or ts > latest_utc):
-                latest_utc = ts
+            published_on = _published_date(ts)
+            if (
+                not _positive_int(message_id)
+                or url != f"https://t.me/{channel.lstrip('@')}/{message_id}"
+                or published_on is None
+            ):
+                counts["ambiguous"] += 1
+                diagnostics[pid] = "invalid_published_receipt"
+                continue
+            counts["published"] += 1
+            stamp = datetime.fromisoformat(ts)
+            if latest is None or stamp > latest:
+                latest = stamp
         elif state == "pending" and effect == "impossible":
-            pending += 1
+            if entry.get("message_id") is not None or entry.get("message_url") is not None:
+                counts["ambiguous"] += 1
+                diagnostics[pid] = "pending_receipt_has_provider_identity"
+            else:
+                counts["pending"] += 1
         elif state in {"skipped", "skipped_blocked", "failed", "failed_no_effect"} and effect in {
             "impossible",
             "not_dispatched",
             "confirmed_absent",
         }:
-            blocked += 1
+            counts["blocked"] += 1
         else:
-            ambiguous += 1
-    summary: dict[str, Any] = {
-        "published": published,
-        "pending": pending,
-        "blocked": blocked,
-        "ambiguous": ambiguous,
-        "latest_published_on_moscow": _published_date(latest_utc),
+            counts["ambiguous"] += 1
+    assert sum(counts.values()) == len(entries)
+    if not counts["retired"]:
+        del counts["retired"]
+    return {
+        **counts,
+        "entry_count": len(entries),
+        "source_status": "invalid_entries" if diagnostics else "complete",
+        "diagnostics": diagnostics,
+        "latest_published_on_moscow": latest.astimezone(MOSCOW).date().isoformat() if latest else None,
     }
-    if retired:
-        summary["retired"] = retired
-    return summary
 
 
-def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any] | None:
-    """Read-only summary of adjacent @lordchrist Telegram ledgers on the same state ref."""
-    retirement_doc = _read_optional_json_from_ref(root, ref, RESEARCH_V2_RETIREMENT_PATH)
+def _lane_summary(
+    root: Path,
+    ref: str,
+    path: Path,
+    *,
+    project: str,
+    channel: str,
+    schema: str,
+    version: int = 1,
+    retired_publication_ids: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
+    try:
+        doc = _read_optional_json_from_ref(root, ref, path)
+    except ValueError:
+        return _unavailable_lane("invalid_json")
+    if doc is None:
+        return _unavailable_lane("unavailable")
+    entries = doc.get("entries")
+    if (
+        doc.get("schema_name") != schema
+        or type(doc.get("schema_version")) is not int
+        or doc["schema_version"] != version
+        or doc.get("project_key") != project
+        or doc.get("channel_username") != channel
+        or not isinstance(entries, dict)
+    ):
+        return _unavailable_lane("invalid_schema_or_binding")
+    stats = _summarize_entries_dict(entries, channel=channel, retired_publication_ids=retired_publication_ids)
+    stats["queue_digest"] = doc.get("queue_digest") or doc.get("release_digest") or doc.get("release_sha256")
+    stats["release_id"] = doc.get("release_id")
+    return stats
+
+
+def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any]:
+    """Every expected lane is represented, even if its evidence cannot be read."""
+    retirement_status = "complete"
+    try:
+        retirement_doc = _read_optional_json_from_ref(root, ref, RESEARCH_V2_RETIREMENT_PATH)
+    except ValueError:
+        retirement_doc = None
+        retirement_status = "invalid_json"
     retired_research_ids: frozenset[str] = frozenset()
     if (
         isinstance(retirement_doc, dict)
         and retirement_doc.get("schema_name") == "video-channel-manager.lordchrist-research-retirement"
         and retirement_doc.get("disposition") == "retired_no_replay"
-        and isinstance(retirement_doc.get("publication_id"), str)
+        and retirement_doc.get("publication_id") == "lordchrist-research-three-preachers-numbers"
     ):
         retired_research_ids = frozenset({retirement_doc["publication_id"]})
+    elif retirement_status == "complete":
+        retirement_status = "unavailable" if retirement_doc is None else "invalid_schema_or_binding"
 
+    generic = "video-channel-manager.telegram-generic-publication-ledger"
+    quote = "video-channel-manager.telegram-publication-ledger"
     lanes: dict[str, Any] = {}
-    for lane_name, rel_path in (
-        ("quote_v6", QUOTE_V6_LEDGER_PATH),
-        ("quiz_s03", QUIZ_S03_LEDGER_PATH),
-        ("quiz_s04", QUIZ_S04_LEDGER_PATH),
-        ("historical", HISTORICAL_LEDGER_PATH),
-        ("shorts_v1", SHORTS_V1_LEDGER_PATH),
-        ("shorts_v2", SHORTS_V2_LEDGER_PATH),
-        ("successor_depth_v3", SUCCESSOR_DEPTH_V3_LEDGER_PATH),
-        ("research_v2", RESEARCH_V2_LEDGER_PATH),
+    for lane_name, rel_path, schema, version in (
+        ("quote_v6", QUOTE_V6_LEDGER_PATH, quote, 3),
+        ("quiz_s03", QUIZ_S03_LEDGER_PATH, generic, 1),
+        ("quiz_s04", QUIZ_S04_LEDGER_PATH, generic, 1),
+        ("historical", HISTORICAL_LEDGER_PATH, "video-channel-manager.telegram-historical-production-ledger", 1),
+        ("shorts_v1", SHORTS_V1_LEDGER_PATH, generic, 1),
+        ("shorts_v2", SHORTS_V2_LEDGER_PATH, generic, 1),
+        ("successor_depth_v3", SUCCESSOR_DEPTH_V3_LEDGER_PATH, quote, 3),
+        ("research_v2", RESEARCH_V2_LEDGER_PATH, generic, 1),
     ):
-        doc = _read_optional_json_from_ref(root, ref, rel_path)
-        entries = doc.get("entries") if isinstance(doc, dict) else None
-        if not isinstance(entries, dict):
-            continue
-        retired_ids = retired_research_ids if lane_name == "research_v2" else frozenset()
-        stats = _summarize_entries_dict(entries, retired_publication_ids=retired_ids)
-        stats["queue_digest"] = (
-            (doc.get("queue_digest") or doc.get("release_digest") or doc.get("release_sha256"))
-            if isinstance(doc, dict)
-            else None
+        stats = _lane_summary(
+            root,
+            ref,
+            rel_path,
+            project="lord-god-strength",
+            channel="@lordchrist",
+            schema=schema,
+            version=version,
+            retired_publication_ids=retired_research_ids if lane_name == "research_v2" else frozenset(),
         )
+        if lane_name == "research_v2":
+            stats["retirement_source_status"] = retirement_status
         lanes[lane_name] = stats
-    return lanes or None
+    return lanes
 
 
 def summarize_external_channels(
@@ -223,17 +300,21 @@ def summarize_external_channels(
     milovi_ref: str | None = None,
     svodka_ref: str | None = None,
 ) -> dict[str, Any] | None:
-    """Read-only summary of @MiloviCake and @deep_info_life durable state refs when supplied."""
+    """Summarize independent requested channels without silently dropping evidence."""
     channels: dict[str, Any] = {}
     if milovi_ref:
-        index_doc = _read_optional_json_from_ref(root, milovi_ref, MILOVI_FEED_INDEX_PATH)
-        entries = index_doc.get("entries") if isinstance(index_doc, dict) else None
-        if isinstance(entries, dict):
-            channels["milovi_cake"] = {
-                "channel_username": index_doc.get("channel_username") or "@MiloviCake",
-                "state_ref": milovi_ref,
-                "feed_index": _summarize_entries_dict(entries),
-            }
+        channels["milovi_cake"] = {
+            "channel_username": "@MiloviCake",
+            "state_ref": milovi_ref,
+            "feed_index": _lane_summary(
+                root,
+                milovi_ref,
+                MILOVI_FEED_INDEX_PATH,
+                project="milovi-cake",
+                channel="@MiloviCake",
+                schema="video-channel-manager.milovi-telegram-feed-index",
+            ),
+        }
     if svodka_ref:
         svodka_lanes: dict[str, Any] = {}
         for lane_name, rel_path in (
@@ -243,19 +324,24 @@ def summarize_external_channels(
             ("rich_v3", SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH),
             ("rich_v4", SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH),
         ):
-            doc = _read_optional_json_from_ref(root, svodka_ref, rel_path)
-            entries = doc.get("entries") if isinstance(doc, dict) else None
-            if not isinstance(entries, dict):
-                continue
-            stats = _summarize_entries_dict(entries)
-            stats["release_id"] = doc.get("release_id") if isinstance(doc, dict) else None
-            svodka_lanes[lane_name] = stats
-        if svodka_lanes:
-            channels["svodka"] = {
-                "channel_username": "@deep_info_life",
-                "state_ref": svodka_ref,
-                "lanes": svodka_lanes,
-            }
+            schema = (
+                "video-channel-manager.telegram-generic-publication-ledger"
+                if lane_name == "pilot"
+                else "video-channel-manager.svodka-rich-production-ledger"
+            )
+            svodka_lanes[lane_name] = _lane_summary(
+                root,
+                svodka_ref,
+                rel_path,
+                project="svodka",
+                channel="@deep_info_life",
+                schema=schema,
+            )
+        channels["svodka"] = {
+            "channel_username": "@deep_info_life",
+            "state_ref": svodka_ref,
+            "lanes": svodka_lanes,
+        }
     return channels or None
 
 
@@ -507,6 +593,7 @@ def classify(
         if pid in calendar:
             binding = calendar[pid]
             record["calendar_date"] = binding["scheduled_on_moscow"]
+            record["calendar_release_approval_present"] = bool(binding.get("release_approval"))
             record["deleted_telegram_message_id"] = binding["deleted_telegram_message_id"]
             if binding.get("report_calendar_version") == 3:
                 record["calendar_version"] = 3
@@ -725,11 +812,34 @@ def build_plan(
         "proposal": proposal,
         "editorial_holds": sorted(holds),
     }
+    expired = [record for record in groups["calendar_owned"] if record.get("calendar_overdue_days")]
+    result_plan["calendar_expired_counts"] = {
+        "total": len(expired),
+        "approval_present": sum(bool(r["calendar_release_approval_present"]) and not r["held"] for r in expired),
+        "approval_missing_or_held": sum(not r["calendar_release_approval_present"] or r["held"] for r in expired),
+    }
     if channel_lanes is not None:
         result_plan["channel_lanes"] = channel_lanes
     if external_channels is not None:
         result_plan["external_channels"] = external_channels
     return result_plan
+
+
+def _render_lane(label: str, stats: dict[str, Any]) -> str:
+    status = stats.get("source_status", "complete")
+    if "published" not in stats:
+        return f"  {label}: source_status={status}; counts=unknown"
+    last = stats.get("latest_published_on_moscow") or "-"
+    retired_note = f", retired={stats['retired']}" if stats.get("retired") else ""
+    diagnostics = stats.get("diagnostics", {})
+    detail = f", invalid_ids={','.join(sorted(diagnostics))}" if diagnostics else ""
+    retirement = stats.get("retirement_source_status")
+    retirement_note = f", retirement_source_status={retirement}" if retirement and retirement != "complete" else ""
+    return (
+        f"  {label}: published={stats['published']}, pending={stats['pending']}, "
+        f"blocked={stats['blocked']}, ambiguous={stats['ambiguous']}{retired_note}, "
+        f"last_moscow={last}, source_status={status}{detail}{retirement_note}"
+    )
 
 
 def render(plan: dict[str, Any]) -> str:
@@ -739,6 +849,11 @@ def render(plan: dict[str, Any]) -> str:
         "впереди: {upcoming} | без даты: {undated} | календарь Чарнока: {calendar_owned} | "
         "сверить: {needs_reconciliation}".format(**counts)
     ]
+    expired = plan["calendar_expired_counts"]
+    lines[0] += (
+        f" | calendar_expired={expired['total']}"
+        f" (approval_present={expired['approval_present']}, HOLD={expired['approval_missing_or_held']})"
+    )
     if plan["overdue"]:
         lines.append("\nПРОСРОЧЕНО (не разрешение на выпуск):")
         for r in plan["overdue"]:
@@ -792,32 +907,18 @@ def render(plan: dict[str, Any]) -> str:
     if plan.get("channel_lanes"):
         lines.append("\nСОСЕДНИЕ ЛЕЙНЫ @lordchrist (из того же state ref, только чтение):")
         for lane_key, stats in plan["channel_lanes"].items():
-            last = stats.get("latest_published_on_moscow") or "—"
-            retired_note = f", retired={stats['retired']}" if stats.get("retired") else ""
-            lines.append(
-                f"  {lane_key}: published={stats['published']}, pending={stats['pending']}, "
-                f"blocked={stats['blocked']}, ambiguous={stats['ambiguous']}{retired_note}, last_moscow={last}"
-            )
+            lines.append(_render_lane(lane_key, stats))
     if plan.get("external_channels"):
         lines.append("\nДРУГИЕ TELEGRAM-КАНАЛЫ РЕПОЗИТОРИЯ (только чтение):")
         milovi = plan["external_channels"].get("milovi_cake")
         if isinstance(milovi, dict) and isinstance(milovi.get("feed_index"), dict):
-            m = milovi["feed_index"]
-            last = m.get("latest_published_on_moscow") or "—"
             lines.append(
-                f"  {milovi.get('channel_username', '@MiloviCake')} (feed_index): "
-                f"published={m['published']}, pending={m['pending']}, "
-                f"blocked={m['blocked']}, ambiguous={m['ambiguous']}, last_moscow={last}"
+                _render_lane(f"{milovi.get('channel_username', '@MiloviCake')} (feed_index)", milovi["feed_index"])
             )
         svodka = plan["external_channels"].get("svodka")
         if isinstance(svodka, dict) and isinstance(svodka.get("lanes"), dict):
             for lane_key, s in svodka["lanes"].items():
-                last = s.get("latest_published_on_moscow") or "—"
-                lines.append(
-                    f"  {svodka.get('channel_username', '@deep_info_life')} ({lane_key}): "
-                    f"published={s['published']}, pending={s['pending']}, "
-                    f"blocked={s['blocked']}, ambiguous={s['ambiguous']}, last_moscow={last}"
-                )
+                lines.append(_render_lane(f"{svodka.get('channel_username', '@deep_info_life')} ({lane_key})", s))
     if plan["ledger_source"] == "absent":
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(
