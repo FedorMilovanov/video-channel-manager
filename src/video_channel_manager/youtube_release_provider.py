@@ -30,6 +30,7 @@ from video_channel_manager.platforms.youtube.client import _parse_duration
 from video_channel_manager.platforms.youtube.comments import YouTubeCommentWriter
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.oauth import InstalledOAuthFlow, YOUTUBE_FORCE_SSL_SCOPE
+from video_channel_manager.platforms.youtube.privacy import require_current_privacy_consent
 from video_channel_manager.platforms.youtube.store import (
     ProjectQuotaGuard,
     TokenStore,
@@ -222,10 +223,21 @@ class YouTubeReleaseProvider(HttpClientOwner):
         self._sleep = sleep
         self._jitter = jitter
 
+    def _require_privacy_consent(self) -> None:
+        try:
+            require_current_privacy_consent(self.token_store, self.account_alias)
+        except (OSError, ValueError) as exc:
+            raise YouTubeReleaseProviderError(
+                f"Current privacy policy consent is required before YouTube API access: {exc}"
+            ) from exc
+
     def _token(self, *, require_write: bool) -> OAuthToken:
+        self._require_privacy_consent()
         token = self.token_store.load_token(self.account_alias)
         if token.needs_refresh():
-            token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(token)
+            token = InstalledOAuthFlow(self.client_config, http_client=self._http_client).refresh(
+                token, before_dispatch=self._require_privacy_consent
+            )
             self.token_store.save_token(self.account_alias, token)
         if require_write and YOUTUBE_FORCE_SSL_SCOPE not in token.scopes:
             raise YouTubeReleaseProviderError(
@@ -255,6 +267,7 @@ class YouTubeReleaseProvider(HttpClientOwner):
                 ),
                 provider="YouTube",
                 attempt_guard=self._quota_guard,
+                before_dispatch=self._require_privacy_consent,
                 operation=HttpOperationClass.SAFE_READ,
                 method=method,
                 resource=resource,
@@ -299,6 +312,7 @@ class YouTubeReleaseProvider(HttpClientOwner):
                 ),
                 provider="YouTube",
                 attempt_guard=self._quota_guard,
+                before_dispatch=self._require_privacy_consent,
                 operation=HttpOperationClass.AMBIGUOUS_MUTATION,
                 method=method,
                 resource=resource,
@@ -792,6 +806,7 @@ class YouTubeReleaseProvider(HttpClientOwner):
                 ),
                 provider="YouTube",
                 attempt_guard=self._quota_guard,
+                before_dispatch=self._require_privacy_consent,
                 operation=HttpOperationClass.SAFE_READ,
                 method="PUT",
                 resource="videos.insert.resumable-status",

@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import pytest
 
+from youtube_privacy_fixtures import record_test_privacy_consent
 from scripts.autofix_youtube_copy import _build_plan
 from video_channel_manager.domain.enums import ChannelKind, PlatformName
 from video_channel_manager.domain.models import ChannelRecord, RemoteRef
@@ -134,6 +135,7 @@ def test_legacy_list_videos_fails_closed_on_repeated_upload_ids(tmp_path: Path) 
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
+    record_test_privacy_consent(store, "fedor-milovanov", "UC1")
 
     def handler(request: httpx.Request) -> httpx.Response:
         resource = request.url.path.rsplit("/", 1)[-1]
