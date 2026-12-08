@@ -783,6 +783,7 @@ def test_calendar_expired_is_separate_from_general_overdue_and_hold(tmp_path):
     assert plan["calendar_expired_counts"] == {"total": 1, "approval_present": 0, "approval_missing_or_held": 1}
     assert "calendar_expired=1 (approval_present=0, HOLD=1)" in backlog.render(plan).splitlines()[0]
 
+
 @pytest.mark.parametrize(
     ("state", "effect"),
     [([], "verified"), ({}, "verified"), ("failed", []), ("failed", {}), (None, "verified")],
