@@ -15,7 +15,7 @@ def _cron_triggers(filename: str) -> list[str]:
 
 def test_only_charnock_reissue_owns_tuesday_friday_midday_schedule() -> None:
     approved_triggers = ["5 9 * * 2,5", "11 9 * * 2,5", "37 9 * * 2,5", "11 10 * * 2,5"]
-    assert _cron_triggers("lordchrist-charnock-scheduled-reissue.yml") == approved_triggers
+    assert _cron_triggers("lordchrist-charnock-scheduled-reissue.yml") == [*approved_triggers, "19 8 * * *"]
     assert _cron_triggers("lordchrist-telegraph-poster.yml") == []
     assert _cron_triggers("lordchrist-telegram-poster.yml") == ["17 16 * * 1,3,6"]
     all_midday_owners = {
@@ -80,3 +80,16 @@ def test_dispatch_uses_exact_same_protected_writer_and_ledger() -> None:
     assert "CHARNOCK_EDITORIAL_HOLDS" in runtime
     assert "Forged clock forbidden on live recovery" in runtime
     assert "if datetime.now(tz=MOSCOW).hour not in LIVE_WINDOW_HOUR" in runtime
+
+
+def test_daily_readback_is_not_a_second_sender():
+    workflow = (WORKFLOWS / "lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
+    script = (ROOT / "scripts/lordchrist_charnock_reschedule.sh").read_text(encoding="utf-8")
+    assert workflow.index("recovery=select_sent_recovery") < workflow.index("matches=[i for i in entries")
+    assert workflow.index('if os.environ["RECOVERY_READBACK_ONLY"]=="true"') < workflow.index(
+        "require_v3_release(approved)"
+    )
+    assert workflow.index('print("mode=reconcile"') < workflow.index('print("mode=send"')
+    block = script.split('if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then', 1)[1].split("stage prepare", 1)[0]
+    assert "stage reconcile" in block and "exit 0" in block
+    assert "stage send" not in block

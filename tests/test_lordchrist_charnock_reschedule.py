@@ -1072,3 +1072,86 @@ def test_public_post_requires_exact_href_inside_real_target_widget(monkeypatch, 
     )
     with pytest.raises(RuntimeError, match="reconcile the existing send receipt"):
         m._prove_new_public_post(message_id=1701, telegraph_url=URL)
+
+
+def _acknowledged_recovery(monkeypatch, tmp_path):
+    args, ledger, original, source = setup(monkeypatch, tmp_path, existing_reissue="sent")
+    original["publication_id"] = ARTICLE
+    original["scheduled_reissue"].update(
+        claimed_at_moscow="2026-11-10T12:05:00+03:00",
+        sent_at_moscow="2026-11-10T12:05:20+03:00",
+    )
+    source["binding_git_blob_sha"] = "b" * 40
+    original["scheduled_reissue"]["binding_git_blob_sha"] = "b" * 40
+    monkeypatch.setattr(m, "load_recovery_calendar_v3", lambda *a, **k: [source])
+    args.stage = "reconcile"
+    args.run_id = "999"
+    args.github_sha = "c" * 40
+    args.receipt_sha256 = m.sent_receipt_digest(ledger, source)
+
+    class NextDay(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 11, 11, 0, 1, tzinfo=m.MOSCOW)
+
+    monkeypatch.setattr(m, "datetime", NextDay)
+    monkeypatch.setattr(m, "HttpxLiveTransport", lambda: pytest.fail("No provider POST or authenticated sender"))
+    return args, ledger, original, source
+
+
+def test_new_runner_next_day_reconciles_exact_saved_receipt_without_send(monkeypatch, tmp_path):
+    args, ledger, original, source = _acknowledged_recovery(monkeypatch, tmp_path)
+    assert m.select_sent_recovery(ledger, [source]) == (ARTICLE, args.receipt_sha256)
+    reads = []
+    writes = []
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **kw: reads.append(kw))
+    monkeypatch.setattr(m, "save_ledger", lambda *a: writes.append(a))
+    assert m.execute(args)["message_id"] == 1701
+    assert reads == [{"message_id": 1701, "telegraph_url": URL}]
+    receipt = original["scheduled_reissue"]
+    assert receipt["state"] == "verified"
+    assert receipt["run_id"] == "421" and receipt["github_sha"] == SHA
+    assert len(writes) == 1
+    assert m.select_sent_recovery(ledger, [source]) is None
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("new_message_id", 1702),
+        ("binding_git_blob_sha", "d" * 40),
+        ("run_id", "422"),
+        ("github_sha", "d" * 40),
+        ("state", "claimed"),
+    ],
+)
+def test_reconcile_rejects_changed_selected_receipt_before_get(monkeypatch, tmp_path, field, value):
+    args, ledger, original, _ = _acknowledged_recovery(monkeypatch, tmp_path)
+    original["scheduled_reissue"][field] = value
+    snapshot = copy.deepcopy(ledger)
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **kw: pytest.fail("Changed receipt must not be read"))
+    monkeypatch.setattr(m, "save_ledger", lambda *a: pytest.fail("No state write"))
+    with pytest.raises(RuntimeError):
+        m.execute(args)
+    assert ledger == snapshot
+
+
+def test_reconcile_rechecks_receipt_after_get(monkeypatch, tmp_path):
+    args, _, original, _ = _acknowledged_recovery(monkeypatch, tmp_path)
+
+    def read(**kw):
+        original["scheduled_reissue"]["new_message_id"] = 1702
+
+    monkeypatch.setattr(m, "_prove_new_public_post", read)
+    monkeypatch.setattr(m, "save_ledger", lambda *a: pytest.fail("CAS failed; no write"))
+    with pytest.raises(RuntimeError, match="changed during"):
+        m.execute(args)
+    assert original["scheduled_reissue"]["state"] == "sent"
+
+
+def test_reconcile_refuses_message_id_shared_by_another_receipt(monkeypatch, tmp_path):
+    args, ledger, _, _ = _acknowledged_recovery(monkeypatch, tmp_path)
+    ledger["entries"]["other"] = {"telegram_message_id": 1701}
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **kw: pytest.fail("Conflicting identity"))
+    with pytest.raises(RuntimeError, match="belongs to another receipt"):
+        m.execute(args)

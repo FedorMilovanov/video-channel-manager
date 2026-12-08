@@ -10,6 +10,8 @@ on:
     - cron: "11 9 * * 2,5"
     - cron: "37 9 * * 2,5"
     - cron: "11 10 * * 2,5"
+    # Daily readback only: never authorizes a new send or a missed slot.
+    - cron: "19 8 * * *"
   workflow_dispatch:
     inputs:
       publication_id:
@@ -53,6 +55,7 @@ jobs:
       LEDGER_PATH: .state/lordchrist/content/telegram/lordchrist/telegraph-v1/publication-ledger.json
       ENABLED: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_ENABLED }}
       APPROVED_MANIFEST_SHA256: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256 }}
+      RECOVERY_READBACK_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '19 8 * * *' }}
       REVIEWED_PUBLICATION_ID: ${{ inputs.publication_id }}
       RECOVERY_CALENDAR_VERSION: "3"
       APPROVED_CALENDAR_V3_SHA256: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_V3_SHA256 }}
@@ -103,10 +106,32 @@ jobs:
               load_recovery_calendar_v3,
               require_v3_release,
               scheduled_reissue_preflight_status,
+              select_sent_recovery,
           )
 
           now=datetime.now(ZoneInfo("Europe/Moscow"))
           entries=load_recovery_calendar_v3(Path("."),require_approved=True)
+          # Read protected state after acquiring the shared workflow concurrency
+          # lock. A backup attempt may never replay an already-claimed send.
+          state_path="content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
+          response=json.loads(subprocess.check_output([
+              "gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{state_path}?ref=state/lordchrist-telegram"
+          ], text=True))
+          if response.get("encoding")!="base64":
+              raise SystemExit("Protected state response encoding is not verified")
+          state=json.loads(base64.b64decode(response["content"],validate=False).decode("utf-8"))
+          requested=os.environ.get("REVIEWED_PUBLICATION_ID") if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch" else None
+          recovery=select_sent_recovery(state,entries,publication_id=requested)
+          if recovery:
+              publication_id,digest=recovery
+              with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
+                  print("publication_id="+publication_id,file=out)
+                  print("mode=reconcile",file=out)
+                  print("receipt_sha256="+digest,file=out)
+              raise SystemExit(0)
+          if os.environ["RECOVERY_READBACK_ONLY"]=="true":
+              print("No acknowledged Charnock send requires readback; no provider effect")
+              raise SystemExit(0)
           matches=[i for i in entries if i["scheduled_on_moscow"]==now.date().isoformat()]
           if not matches:
               print("No Charnock replacement due today; no provider effect")
@@ -118,15 +143,6 @@ jobs:
           if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch":
               if matches[0]["publication_id"] != os.environ.get("REVIEWED_PUBLICATION_ID"):
                   raise SystemExit("Manual run is not for today's exact reviewed article")
-          # Read protected state after acquiring the shared workflow concurrency
-          # lock. A backup attempt may never replay an already-claimed send.
-          state_path="content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
-          response=json.loads(subprocess.check_output([
-              "gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{state_path}?ref=state/lordchrist-telegram"
-          ], text=True))
-          if response.get("encoding")!="base64":
-              raise SystemExit("Protected state response encoding is not verified")
-          state=json.loads(base64.b64decode(response["content"],validate=False).decode("utf-8"))
           # The same resolved V3 identity is used by every executor stage.
           approved=matches[0]
           status=scheduled_reissue_preflight_status(state,approved)
@@ -136,12 +152,15 @@ jobs:
           require_v3_release(approved)
           with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
               print("publication_id="+matches[0]["publication_id"],file=out)
+              print("mode=send",file=out)
           PY
-      - name: Publish exactly one due recovery article
+      - name: Reconcile acknowledged receipt or publish exactly one due recovery article
         if: steps.due.outputs.publication_id != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLICATION_ID: ${{ steps.due.outputs.publication_id }}
+          RECOVERY_MODE: ${{ steps.due.outputs.mode }}
+          EXPECTED_RECEIPT_SHA256: ${{ steps.due.outputs.receipt_sha256 }}
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         run: bash scripts/lordchrist_charnock_reschedule.sh

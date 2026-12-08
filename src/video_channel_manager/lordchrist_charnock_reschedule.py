@@ -406,8 +406,8 @@ def scheduled_reissue_preflight_status(ledger: dict[str, Any], manifest_entry: d
     if manifest_entry.get("binding_git_blob_sha"):
         expected["binding_git_blob_sha"] = manifest_entry["binding_git_blob_sha"]
     if (
-        receipt.get("state") == "verified"
-        and receipt.get("provider_effect") == "verified"
+        (receipt.get("state"), receipt.get("provider_effect"))
+        in {("verified", "verified"), ("sent", "verified_by_api")}
         and type(receipt.get("new_message_id")) is int
         and receipt["new_message_id"] > 0
         and receipt["new_message_id"] != manifest_entry["deleted_telegram_message_id"]
@@ -428,8 +428,104 @@ def scheduled_reissue_preflight_status(ledger: dict[str, Any], manifest_entry: d
         )
         and all(receipt.get(key) == value for key, value in expected.items())
     ):
-        return "verified"
+        if receipt["state"] == "verified":
+            return "verified"
+        _require_sent_receipt_identity(original, manifest_entry)
+        return "sent"
     raise RuntimeError("Existing Charnock reissue is not terminal-verified; reconcile without resend")
+
+
+def _require_sent_receipt_identity(original: dict[str, Any], source: dict[str, Any]) -> None:
+    receipt = original["scheduled_reissue"]
+    try:
+        claimed = datetime.fromisoformat(receipt["claimed_at_moscow"])
+        sent = datetime.fromisoformat(receipt["sent_at_moscow"])
+        valid_times = (
+            claimed.tzinfo is not None
+            and sent.tzinfo is not None
+            and claimed <= sent
+            and claimed.astimezone(MOSCOW).date().isoformat() == source["scheduled_on_moscow"]
+            and sent.astimezone(MOSCOW).date().isoformat() == source["scheduled_on_moscow"]
+        )
+    except (KeyError, TypeError, ValueError):
+        valid_times = False
+    if (
+        original.get("publication_id") != source["publication_id"]
+        or not isinstance(receipt.get("run_id"), str)
+        or not re.fullmatch(r"[0-9]+", receipt["run_id"])
+        or type(receipt.get("run_attempt")) is not int
+        or receipt["run_attempt"] != 1
+        or not isinstance(receipt.get("github_sha"), str)
+        or not re.fullmatch(r"[0-9a-f]{40}", receipt["github_sha"])
+        or receipt.get("binding_git_blob_sha") != source.get("binding_git_blob_sha")
+        or not valid_times
+    ):
+        raise RuntimeError("Invalid durable sent identity; reconcile without resend")
+
+
+def sent_receipt_digest(ledger: dict[str, Any], source: dict[str, Any]) -> str:
+    """Bind the entire previously acknowledged record, not today's send authority."""
+    if scheduled_reissue_preflight_status(ledger, source) != "sent":
+        raise RuntimeError("Reconciliation requires an existing provider-acknowledged sent receipt")
+    pid = source["publication_id"]
+    original = ledger["entries"][pid]
+    message_id = original["scheduled_reissue"]["new_message_id"]
+    for other_pid, other in ledger["entries"].items():
+        if other_pid == pid:
+            continue
+        replacement = other.get("scheduled_reissue")
+        if other.get("telegram_message_id") == message_id or (
+            isinstance(replacement, dict) and replacement.get("new_message_id") == message_id
+        ):
+            raise RuntimeError("Replacement message identity belongs to another receipt")
+    return hashlib.sha256(
+        json.dumps(original, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
+def select_sent_recovery(
+    ledger: dict[str, Any], entries: list[dict[str, Any]], *, publication_id: str | None = None
+) -> tuple[str, str] | None:
+    """Choose one existing sent receipt; never treat an ambiguous claim as a new send."""
+    for source in sorted(entries, key=lambda item: item["scheduled_on_moscow"]):
+        pid = source["publication_id"]
+        if publication_id is not None and pid != publication_id:
+            continue
+        original = ledger["entries"].get(pid)
+        receipt = original.get("scheduled_reissue") if isinstance(original, dict) else None
+        if not isinstance(receipt, dict) or receipt.get("state") != "sent":
+            continue
+        return pid, sent_receipt_digest(ledger, source)
+    return None
+
+
+def _reconcile_sent(
+    args: argparse.Namespace, ledger_path: Path, ledger: dict[str, Any], *, now: datetime
+) -> dict[str, Any]:
+    # Authenticate the current workflow; preserve the prior run's identity.
+    entries = load_recovery_calendar_v3(args.repo_root, require_approved=True)
+    matches = [source for source in entries if source["publication_id"] == args.publication_id]
+    if len(matches) != 1:
+        raise RuntimeError("Reconciliation requires the exact immutable V3 binding")
+    source = matches[0]
+    expected = args.receipt_sha256
+    if not re.fullmatch(r"[0-9a-f]{64}", expected or "") or sent_receipt_digest(ledger, source) != expected:
+        raise RuntimeError("Sent receipt changed since protected-state selection")
+    receipt = ledger["entries"][args.publication_id]["scheduled_reissue"]
+    if datetime.fromisoformat(receipt["sent_at_moscow"]) > now:
+        raise RuntimeError("Sent receipt timestamp is in the future")
+    message_id = receipt["new_message_id"]
+    _prove_new_public_post(message_id=message_id, telegraph_url=source["verified_telegraph_url"])
+    # The normal fast-forward protected-state push is the remote CAS.
+    fresh_path, fresh = _ledger(args)
+    if fresh_path != ledger_path or sent_receipt_digest(fresh, source) != expected:
+        raise RuntimeError("Sent receipt changed during public readback")
+    fresh_receipt = fresh["entries"][args.publication_id]["scheduled_reissue"]
+    fresh_receipt.update(
+        state="verified", provider_effect="verified", verified_at_moscow=now.astimezone(MOSCOW).isoformat()
+    )
+    save_ledger(ledger_path, fresh)
+    return {"stage": "verified", "publication_id": args.publication_id, "message_id": message_id}
 
 
 def _select_due(
@@ -823,6 +919,8 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             raise RuntimeError("Forged clock forbidden on live recovery")
     now = datetime.fromisoformat(args.now) if args.stage == "preview" and args.now else datetime.now(tz=MOSCOW)
     ledger_path, ledger = _ledger(args)
+    if args.stage == "reconcile":
+        return _reconcile_sent(args, ledger_path, ledger, now=now)
     source, item, payload, original = _select_due(args, ledger, now=now)
     if args.stage == "preview":
         return {
@@ -964,7 +1062,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m video_channel_manager.lordchrist_charnock_reschedule")
-    parser.add_argument("stage", choices=("preview", "prepare", "send", "verify"))
+    parser.add_argument("stage", choices=("preview", "prepare", "send", "verify", "reconcile"))
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--ledger", type=Path, required=True)
     parser.add_argument("--publication-id", required=True)
@@ -972,6 +1070,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-attempt", type=int, default=0)
     parser.add_argument("--github-sha", default="")
     parser.add_argument("--calendar-v3", action="store_true", help="Resolve the reviewed versioned recovery calendar")
+    parser.add_argument("--receipt-sha256", default="", help="Exact selected durable sent receipt digest")
     parser.add_argument("--now", help="Only in provider-free preview; never accepted for live stages")
     args = parser.parse_args(argv)
     print(json.dumps(execute(args), ensure_ascii=False))
