@@ -55,6 +55,8 @@ def _writer(
     write: bool = True,
     verification_delays: tuple[float, ...] = (),
     account: str = "account",
+    client_id: str = "fake",
+    retry_policy: Any = None,
 ) -> YouTubeDescriptionWriter:
     store = TokenStore(tmp_path)
     store.save_token(
@@ -66,9 +68,10 @@ def _writer(
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
-    record_test_privacy_consent(store, account, "channel-test")
+    record_test_privacy_consent(store, account, _TLP_CHANNEL if account == "legendary-poet" else "channel-test")
     return YouTubeDescriptionWriter(
-        client_config=InstalledClientConfig(client_id="fake", client_secret="fake"),
+        client_config=InstalledClientConfig(client_id=client_id, client_secret="fake"),
+        retry_policy=retry_policy,
         token_store=store,
         account_alias=account,
         http_client=httpx.Client(transport=httpx.MockTransport(handler)),
@@ -787,3 +790,780 @@ def test_panorama_reduction_one_shot(tmp_path: Path, monkeypatch: pytest.MonkeyP
         with pytest.raises(YouTubeWriteError, match="never replay"):
             writer.reduce_panorama_localizations(**args)
         assert len(methods) == count
+
+
+# W56 isolated transport proof: mock HTTP, never a provider request.
+_TLP_CHANNEL = "UC-78ys2S3cQ3lpqgXfo-SvQ"
+
+
+def _tlp_args(raw: dict[str, Any], *, title: bool = True, description: bool = True) -> dict[str, Any]:
+    args = _args(raw)
+    args["project_key"] = "legendary-poet"
+    args["new_title"] = "New English title" if title else None
+    if not description:
+        args["new_description"] = raw["localizations"]["en-US"]["description"]
+    if "defaultAudioLanguage" not in raw["snippet"]:
+        args["expected_snippet_fields"].pop("defaultAudioLanguage")
+        args["absent_snippet_fields"] = ("defaultAudioLanguage",)
+    return args
+
+
+@pytest.mark.parametrize("title,description", [(True, False), (False, True), (True, True)])
+@pytest.mark.parametrize("audio", [False, True])
+def test_tlp_extended_localization_exact_map(tmp_path: Path, title: bool, description: bool, audio: bool) -> None:
+    raw = _raw()
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    if not audio:
+        raw["snippet"].pop("defaultAudioLanguage")
+    orig = copy.deepcopy(raw)
+    args = _tlp_args(orig, title=title, description=description)
+    methods: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal raw
+        methods.append(request.method)
+        if request.method == "GET":
+            return httpx.Response(200, json={"items": [raw]})
+        assert request.url.params["part"] == "localizations"
+        assert request.method == "PUT"
+        payload = json.loads(request.content)
+        assert set(payload) == {"id", "localizations"}
+        expected = copy.deepcopy(orig["localizations"])
+        expected["en-US"]["description"] = args["new_description"]
+        if title:
+            expected["en-US"]["title"] = args["new_title"]
+        assert payload["localizations"] == expected
+        raw["localizations"] = payload["localizations"]
+        return httpx.Response(200, json=raw)
+
+    writer = _writer(tmp_path, handle, account="legendary-poet")
+    try:
+        after = writer.replace_localized_description(**args)
+    finally:
+        writer.close()
+    assert methods == ["GET", "PUT", "GET"]
+    assert after.raw["snippet"] == orig["snippet"]
+    assert after.raw["localizations"]["de"] == orig["localizations"]["de"]
+    assert after.raw["localizations"]["ru"] == orig["localizations"]["ru"]
+
+
+@pytest.mark.parametrize(
+    "drift",
+    [
+        "insert_null_audio",
+        "insert_audio",
+        "remove_audio",
+        "other_locale",
+        "ru",
+        "wrong_alias",
+        "title_limit",
+        "wrong_locale",
+        "bad_absence",
+    ],
+)
+def test_tlp_extended_localization_preflight_refusal(tmp_path: Path, drift: str) -> None:
+    raw = _raw()
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    if drift != "remove_audio":
+        raw["snippet"].pop("defaultAudioLanguage")
+    orig = copy.deepcopy(raw)
+    args = _tlp_args(orig)
+    alias = "legendary-poet"
+    if drift == "insert_null_audio":
+        raw["snippet"]["defaultAudioLanguage"] = None
+    elif drift == "insert_audio":
+        raw["snippet"]["defaultAudioLanguage"] = "en"
+    elif drift == "remove_audio":
+        raw["snippet"].pop("defaultAudioLanguage")
+    elif drift == "other_locale":
+        raw["localizations"]["de"]["title"] = "changed"
+    elif drift == "ru":
+        raw["snippet"]["description"] = "changed"
+    elif drift == "wrong_alias":
+        alias = "account"
+    elif drift == "title_limit":
+        args["new_title"] = "a" * 101
+    elif drift == "wrong_locale":
+        args["language"] = "de"
+    else:
+        args["absent_snippet_fields"] = ("tags",)
+    methods: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        assert request.method == "GET"
+        return httpx.Response(200, json={"items": [raw]})
+
+    writer = _writer(tmp_path, handle, account=alias)
+    try:
+        with pytest.raises((YouTubeWriteError, ValueError)):
+            writer.replace_localized_description(**args)
+    finally:
+        writer.close()
+    assert "PUT" not in methods
+
+
+@pytest.mark.parametrize("effect", ["audio_null", "audio_set", "other_locale", "primary"])
+def test_tlp_extended_postflight_refusal(tmp_path: Path, effect: str) -> None:
+    raw = _raw()
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    raw["snippet"].pop("defaultAudioLanguage")
+    args = _tlp_args(copy.deepcopy(raw))
+    methods: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        if request.method == "GET":
+            return httpx.Response(200, json={"items": [raw]})
+        raw["localizations"] = json.loads(request.content)["localizations"]
+        if effect == "audio_null":
+            raw["snippet"]["defaultAudioLanguage"] = None
+        elif effect == "audio_set":
+            raw["snippet"]["defaultAudioLanguage"] = "en"
+        elif effect == "other_locale":
+            raw["localizations"]["de"]["title"] = "changed"
+        else:
+            raw["snippet"]["description"] = "changed"
+        return httpx.Response(200, json=raw)
+
+    writer = _writer(tmp_path, handle, account="legendary-poet", verification_delays=(0,))
+    try:
+        with pytest.raises(YouTubeWriteError, match="postflight"):
+            writer.replace_localized_description(**args)
+    finally:
+        writer.close()
+    assert methods == ["GET", "PUT", "GET", "GET"]
+
+
+def test_tlp_delayed_title_readback_no_second_put(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    raw["snippet"].pop("defaultAudioLanguage")
+    orig = copy.deepcopy(raw)
+    args = _tlp_args(orig, description=False)
+    methods: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        if request.method == "GET":
+            state = orig if methods == ["GET", "PUT", "GET"] else raw
+            return httpx.Response(200, json={"items": [state]})
+        raw["localizations"] = json.loads(request.content)["localizations"]
+        return httpx.Response(200, json=raw)
+
+    writer = _writer(tmp_path, handle, account="legendary-poet", verification_delays=(0,))
+    try:
+        after = writer.replace_localized_description(**args)
+    finally:
+        writer.close()
+    assert methods == ["GET", "PUT", "GET", "GET"]
+    assert after.raw["localizations"]["en-US"]["title"] == "New English title"
+
+
+def test_tlp_ambiguous_put_never_replayed(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    raw["snippet"].pop("defaultAudioLanguage")
+    methods: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        if request.method == "GET":
+            return httpx.Response(200, json={"items": [raw]})
+        return httpx.Response(503, json={"error": {"message": "Ambiguous failure"}})
+
+    writer = _writer(tmp_path, handle, account="legendary-poet", verification_delays=(0,))
+    try:
+        with pytest.raises(YouTubeWriteError):
+            writer.replace_localized_description(**_tlp_args(raw))
+    finally:
+        writer.close()
+    assert methods == ["GET", "PUT"]
+
+
+def test_legacy_missing_audio_remains_rejected(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["snippet"].pop("defaultAudioLanguage")
+    methods: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        assert request.method == "GET"
+        return httpx.Response(200, json={"items": [raw]})
+
+    writer = _writer(tmp_path, handle)
+    try:
+        with pytest.raises(YouTubeWriteError, match="Incomplete language metadata"):
+            writer.replace_localized_description(**_args(raw))
+    finally:
+        writer.close()
+    assert methods == ["GET"]
+
+
+# W60 isolated CLI proof. Every provider request is routed to MockTransport.
+def _tlp_cli_plan(tmp_path, raw, *, title=True, description=True):
+    import hashlib
+
+    def h(s):
+        return "sha256:" + hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+    def f(p):
+        return "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+
+    a = _tlp_args(raw, title=title, description=description)
+    before = raw["localizations"]["en-US"]
+    after_title = a["new_title"] if title else before["title"]
+    after_description = a["new_description"]
+    review = tmp_path / "review.json"
+    review.write_text(
+        json.dumps(
+            {
+                "schema": "tlp-localization-review-v1",
+                "project_key": "legendary-poet",
+                "channel_id": _TLP_CHANNEL,
+                "video_id": raw["id"],
+                "locale": "en-US",
+                "before_title_sha256": h(before["title"]),
+                "after_title_sha256": h(after_title),
+                "before_description_sha256": h(before["description"]),
+                "after_description_sha256": h(after_description),
+                "editorial_review": "APPROVED",
+                "rights_review": "APPROVED",
+                "reviewer": "synthetic fixture",
+                "reviewed_at": "2026-12-07T00:00:00+00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
+    plan = tmp_path / "plan.json"
+    plan.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-manager.youtube-localization-fix-plan",
+                "schema_version": 2,
+                "project_key": "legendary-poet",
+                "channel_id": _TLP_CHANNEL,
+                "provider_mutation_authorized": True,
+                "video_id": raw["id"],
+                "language": "en-US",
+                "expected_title": raw["snippet"]["title"],
+                "expected_primary_description": raw["snippet"]["description"],
+                "expected_primary_sha256": h(raw["snippet"]["description"]),
+                "expected_localizations": raw["localizations"],
+                "expected_localized_description": before["description"],
+                "before_sha256": h(before["description"]),
+                "after_description": after_description,
+                "after_sha256": h(after_description),
+                "before_title_sha256": h(before["title"]),
+                "after_title_sha256": h(after_title),
+                "after_title": after_title,
+                "fields": (["title"] if title else []) + (["description"] if description else []),
+                "expected_snippet_fields": a["expected_snippet_fields"],
+                "absent_snippet_fields": list(a.get("absent_snippet_fields", ())),
+                "expected_privacy": raw["status"]["privacyStatus"],
+                "expected_duration": raw["contentDetails"]["duration"],
+                "review_path": str(review.resolve()),
+                "review_sha256": f(review),
+            }
+        ),
+        encoding="utf-8",
+    )
+    return plan, review, f(plan)
+
+
+def _tlp_cli_fixture(monkeypatch, tmp_path, *, failure=None, title=True, description=True, quota=100, reviewed=True):
+    from types import SimpleNamespace
+    from video_channel_manager.cli import youtube as cli
+
+    raw = _raw()
+    raw["id"] = "a1234567890"
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    raw["snippet"].pop("defaultAudioLanguage")
+    orig = copy.deepcopy(raw)
+    methods = []
+    plan, review, digest = _tlp_cli_plan(tmp_path, raw, title=title, description=description)
+
+    def handle(req):
+        methods.append(req.method)
+        if req.method == "GET":
+            if failure == "independent_duration" and methods.count("PUT") == 1 and methods.count("GET") == 4:
+                raw["contentDetails"]["duration"] = "PT7M"
+            return httpx.Response(200, json={"items": [raw]})
+        assert req.method == "PUT" and req.url.params["part"] == "localizations"
+        assert intent.exists()
+        assert json.loads(result.read_text(encoding="utf-8"))["status"] == "pending_reconciliation"
+        if failure == "ambiguous":
+            return httpx.Response(503, json={"error": {"message": "ambiguous"}})
+        if failure == "competing_quota":
+            from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, YouTubeQuotaBlocked
+
+            competitor = ProjectQuotaGuard(writer._quota_guard.path, "other-channel")
+            with pytest.raises(YouTubeQuotaBlocked):
+                competitor(lambda: pytest.fail("competing HTTP admitted"), "GET", "videos")
+        body = json.loads(req.content)
+        assert set(body) == {"id", "localizations"}
+        raw["localizations"] = body["localizations"]
+        return httpx.Response(200, json=raw)
+
+    from video_channel_manager.platforms.http import RetryPolicy
+
+    writer = _writer(
+        tmp_path,
+        handle,
+        account="legendary-poet",
+        client_id="123456-test.apps.googleusercontent.com",
+        retry_policy=RetryPolicy(max_attempts=1),
+    )
+    guard = writer._quota_guard
+    assert guard is not None
+    if reviewed:
+        guard.configure_day(
+            day=guard._day(),
+            allowances={"shared": quota, "search": 0, "uploads": 0},
+            evidence="synthetic test allowance",
+        )
+    monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(data_dir=tmp_path))
+    monkeypatch.setattr(cli, "_writer_components", lambda *_: (writer.token_store, writer.client_config, writer))
+    monkeypatch.setattr(
+        cli,
+        "YouTubeApiClient",
+        lambda **_: SimpleNamespace(
+            list_my_channels=lambda: [SimpleNamespace(ref=SimpleNamespace(remote_id=_TLP_CHANNEL))]
+        ),
+    )
+    result = tmp_path / "result.json"
+    backup = tmp_path / "backup.json"
+    intent = tmp_path / "youtube" / "localization-intents" / _TLP_CHANNEL / f"{raw['id']}@en-US.json"
+    opts = dict(
+        account="legendary-poet",
+        confirm_channel=_TLP_CHANNEL,
+        execute=True,
+        confirm_target=raw["id"] + "@en-US",
+        confirm_after_sha256=digest,
+        backup_output=backup,
+        result_output=result,
+        client_secret=None,
+    )
+    return cli, plan, review, opts, methods, raw, orig, intent, writer
+
+
+@pytest.mark.parametrize("title,description", [(True, False), (False, True), (True, True)])
+def test_tlp_cli_v2_success(monkeypatch, tmp_path, title, description):
+    cli, p, _r, opts, methods, raw, orig, intent, w = _tlp_cli_fixture(
+        monkeypatch, tmp_path, title=title, description=description
+    )
+    try:
+        cli.apply_localization_fix(p, **opts)
+    finally:
+        w.close()
+    assert methods == ["GET", "GET", "PUT", "GET", "GET"]
+    assert raw["snippet"] == orig["snippet"] and raw["localizations"]["ru"] == orig["localizations"]["ru"]
+    assert intent.exists()
+    assert json.loads(opts["result_output"].read_text())["status"] == "completed"
+
+
+@pytest.mark.parametrize("failure", ["ambiguous", "independent_duration"])
+def test_tlp_cli_v2_reconciliation_and_renamed_paths(monkeypatch, tmp_path, failure):
+    import typer
+
+    cli, p, _r, opts, methods, _raw_state, _orig, intent, w = _tlp_cli_fixture(monkeypatch, tmp_path, failure=failure)
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+        assert methods.count("PUT") == 1 and intent.exists()
+        assert json.loads(opts["result_output"].read_text())["status"] == "pending_reconciliation"
+        renamed = tmp_path / "renamed-plan.json"
+        renamed.write_bytes(p.read_bytes())
+        opts.update(backup_output=tmp_path / "new-backup.json", result_output=tmp_path / "new-result.json")
+        n = len(methods)
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(renamed, **opts)
+        assert len(methods) == n and not opts["result_output"].exists()
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "wrong_hash",
+        "wrong_target",
+        "review_changed",
+        "wrong_alias",
+        "unapproved",
+        "wrong_review",
+        "stale_audio",
+        "url_removal",
+    ],
+)
+def test_tlp_cli_v2_reject(monkeypatch, tmp_path, defect):
+    import hashlib
+    import typer
+
+    cli, p, r, opts, methods, raw, _orig, intent, w = _tlp_cli_fixture(monkeypatch, tmp_path)
+    payload = json.loads(p.read_text())
+    if defect == "wrong_hash":
+        opts["confirm_after_sha256"] = "sha256:" + "0" * 64
+    elif defect == "wrong_target":
+        opts["confirm_target"] = "wrong@en-US"
+    elif defect == "review_changed":
+        r.write_text("{}")
+    elif defect == "wrong_alias":
+        opts["account"] = "account"
+    elif defect == "unapproved":
+        payload["provider_mutation_authorized"] = False
+    elif defect == "wrong_review":
+        review = json.loads(r.read_text())
+        review["rights_review"] = "HOLD"
+        r.write_text(json.dumps(review))
+        payload["review_sha256"] = "sha256:" + hashlib.sha256(r.read_bytes()).hexdigest()
+    elif defect == "stale_audio":
+        raw["snippet"]["defaultAudioLanguage"] = None
+    elif defect == "url_removal":
+        payload["expected_localized_description"] += " https://example.invalid/a"
+        payload["expected_localizations"]["en-US"]["description"] = payload["expected_localized_description"]
+        payload["before_sha256"] = (
+            "sha256:" + hashlib.sha256(payload["expected_localized_description"].encode()).hexdigest()
+        )
+    if defect in ("unapproved", "wrong_review", "url_removal"):
+        p.write_text(json.dumps(payload))
+        opts["confirm_after_sha256"] = "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+    finally:
+        w.close()
+    assert "PUT" not in methods and not intent.exists() and not opts["result_output"].exists()
+
+
+def test_tlp_cli_v2_dry_run_no_journals(monkeypatch, tmp_path):
+    cli, p, _r, opts, methods, _raw_state, _orig, intent, w = _tlp_cli_fixture(monkeypatch, tmp_path)
+    opts.update(execute=False, confirm_after_sha256="", confirm_target="")
+    try:
+        cli.apply_localization_fix(p, **opts)
+    finally:
+        w.close()
+    assert methods == ["GET"] and not intent.exists() and not opts["result_output"].exists()
+
+
+def test_tlp_cli_review_requires_exact_url_evidence_binding(monkeypatch, tmp_path):
+    import hashlib
+    import typer
+
+    cli, p, r, opts, methods, raw, _orig, intent, w = _tlp_cli_fixture(monkeypatch, tmp_path)
+
+    def h(s):
+        return "sha256:" + hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+    payload = json.loads(p.read_text())
+    review = json.loads(r.read_text())
+    before = (
+        raw["localizations"]["en-US"]["description"] + "\nAdditional references:\n- Research source: https://www.yo"
+    )
+    raw["localizations"]["en-US"]["description"] = before
+    payload["expected_localizations"]["en-US"]["description"] = before
+    payload["expected_localized_description"] = before
+    payload["before_sha256"] = h(before)
+    payload["url_removal_evidence"] = [
+        dict(video_id=raw["id"], url="https://www.yo", kind="incomplete_terminal_source", retained_url=None)
+    ]
+    review["before_description_sha256"] = h(before)
+    r.write_text(json.dumps(review))
+    payload["review_sha256"] = "sha256:" + hashlib.sha256(r.read_bytes()).hexdigest()
+    p.write_text(json.dumps(payload))
+    opts["confirm_after_sha256"] = "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+        assert not methods and not intent.exists()
+        review["url_removal_evidence"] = payload["url_removal_evidence"]
+        r.write_text(json.dumps(review))
+        payload["review_sha256"] = "sha256:" + hashlib.sha256(r.read_bytes()).hexdigest()
+        p.write_text(json.dumps(payload))
+        opts["confirm_after_sha256"] = "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+        cli.apply_localization_fix(p, **opts)
+        assert methods == ["GET", "GET", "PUT", "GET", "GET"] and intent.exists()
+    finally:
+        w.close()
+
+
+# W68 real temporary SQLite; no provider credentials or network.
+@pytest.mark.parametrize("quota,reviewed", [(53, True), (100, False)])
+def test_tlp_quota_admission_before_preflight_and_intent(monkeypatch, tmp_path, quota, reviewed):
+    import typer
+
+    cli, p, _r, opts, methods, _raw_state, _orig, intent, w = _tlp_cli_fixture(
+        monkeypatch, tmp_path, quota=quota, reviewed=reviewed
+    )
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+        assert not methods and not intent.exists() and not opts["result_output"].exists()
+        budget = w._quota_guard.budget_status()["buckets"]["shared"]
+        assert budget["estimated_units"] == budget["reserved_units"] == 0
+    finally:
+        w.close()
+
+
+def test_tlp_exact_quota_blocks_competing_alias_through_independent_get(monkeypatch, tmp_path):
+    cli, p, _r, opts, methods, _raw_state, _orig, _intent, w = _tlp_cli_fixture(
+        monkeypatch, tmp_path, failure="competing_quota", quota=54
+    )
+    try:
+        cli.apply_localization_fix(p, **opts)
+        assert methods == ["GET", "GET", "PUT", "GET", "GET"]
+        budget = w._quota_guard.budget_status()["buckets"]["shared"]
+        assert budget == {"estimated_units": 54, "reserved_units": 0, "local_remaining": 0}
+    finally:
+        w.close()
+
+
+def test_tlp_ambiguous_put_charged_once_unused_reserve_released(monkeypatch, tmp_path):
+    import typer
+
+    cli, p, _r, opts, methods, _raw_state, _orig, intent, w = _tlp_cli_fixture(
+        monkeypatch, tmp_path, failure="ambiguous", quota=54
+    )
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+        assert methods == ["GET", "GET", "PUT"] and intent.exists()
+        budget = w._quota_guard.budget_status()["buckets"]["shared"]
+        assert budget == {"estimated_units": 52, "reserved_units": 0, "local_remaining": 2}
+        assert json.loads(opts["result_output"].read_text())["status"] == "pending_reconciliation"
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize("failure_point", ["before_backup", "after_verified"])
+def test_tlp_journal_failure_preserves_no_replay_boundary(monkeypatch, tmp_path, failure_point):
+    import typer
+
+    cli, p, _r, opts, methods, _raw_state, _orig, intent, w = _tlp_cli_fixture(monkeypatch, tmp_path, quota=54)
+    original_write = cli._write_json
+
+    def fail_write(path, payload):
+        if failure_point == "before_backup" and path == opts["backup_output"]:
+            raise OSError("synthetic disk failure before backup")
+        if failure_point == "after_verified" and path == opts["result_output"] and payload.get("status") == "completed":
+            raise OSError("synthetic terminal journal failure")
+        return original_write(path, payload)
+
+    monkeypatch.setattr(cli, "_write_json", fail_write)
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+        budget = w._quota_guard.budget_status()["buckets"]["shared"]
+        assert budget["reserved_units"] == 0
+        if failure_point == "before_backup":
+            assert methods == ["GET"] and not intent.exists()
+            assert budget["estimated_units"] == 1
+        else:
+            assert methods == ["GET", "GET", "PUT", "GET", "GET"] and intent.exists()
+            assert budget["estimated_units"] == 54
+            assert json.loads(opts["result_output"].read_text())["status"] == "pending_reconciliation"
+            opts.update(backup_output=tmp_path / "other-backup.json", result_output=tmp_path / "other-result.json")
+            with pytest.raises(typer.Exit):
+                cli.apply_localization_fix(p, **opts)
+            assert methods.count("PUT") == 1
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize(
+    "effect,expected",
+    [
+        ("after", "live_after"),
+        ("before", "live_before"),
+        ("third", "live_third_state"),
+        ("audio_null", "protected_metadata_drift"),
+        ("other_locale", "protected_metadata_drift"),
+        ("duration", "protected_metadata_drift"),
+        ("primary", "protected_metadata_drift"),
+    ],
+)
+def test_tlp_readonly_reconciliation(monkeypatch, tmp_path, effect, expected):
+    import hashlib
+    import typer
+    from types import SimpleNamespace
+
+    cli, p, _r, opts, methods, raw, _orig, intent, w = _tlp_cli_fixture(
+        monkeypatch, tmp_path, failure="ambiguous", quota=100
+    )
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+        assert methods == ["GET", "GET", "PUT"] and intent.exists()
+        plan = json.loads(p.read_bytes())
+        if effect == "after":
+            raw["localizations"]["en-US"] = {"title": plan["after_title"], "description": plan["after_description"]}
+        elif effect == "third":
+            raw["localizations"]["en-US"]["title"] = "Third state"
+        elif effect == "audio_null":
+            raw["snippet"]["defaultAudioLanguage"] = None
+        elif effect == "other_locale":
+            raw["localizations"]["de"]["title"] = "Changed"
+        elif effect == "duration":
+            raw["contentDetails"]["duration"] = "PT7M"
+        elif effect == "primary":
+            raw["snippet"]["description"] = "Changed"
+
+        # use fresh client over same synthetic DB; no credential/network access
+        def handler(req):
+            assert req.method == "GET"
+            methods.append(req.method)
+            return httpx.Response(200, json={"items": [raw]})
+
+        w2 = _writer(tmp_path, handler, account="legendary-poet", client_id="123456-test.apps.googleusercontent.com")
+        monkeypatch.setattr(cli, "_writer_components", lambda *_: (w2.token_store, w2.client_config, w2))
+        monkeypatch.setattr(
+            cli,
+            "YouTubeApiClient",
+            lambda **_: SimpleNamespace(
+                list_my_channels=lambda: [SimpleNamespace(ref=SimpleNamespace(remote_id=_TLP_CHANNEL))],
+                close=lambda: None,
+            ),
+        )
+        files = (p, opts["backup_output"], opts["result_output"], intent)
+        hashes = [hashlib.sha256(x.read_bytes()).hexdigest() for x in files]
+        report = tmp_path / "reconcile.json"
+        cli.reconcile_localization_fix(
+            p,
+            backup=files[1],
+            result=files[2],
+            account="legendary-poet",
+            confirm_channel=_TLP_CHANNEL,
+            report_output=report,
+        )
+        out = json.loads(report.read_bytes())
+        assert out["state"] == expected and out["safe_to_replay"] is False
+        assert out["completed_live_verified"] is False and methods.count("PUT") == 1
+        assert [hashlib.sha256(x.read_bytes()).hexdigest() for x in files] == hashes
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize("defect", ["plan", "backup", "intent", "result", "report"])
+def test_tlp_reconciliation_rejects_mismatched_evidence(monkeypatch, tmp_path, defect):
+    import typer
+
+    cli, p, _r, opts, methods, _raw_state, _orig, intent, w = _tlp_cli_fixture(
+        monkeypatch, tmp_path, failure="ambiguous", quota=100
+    )
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+        files = {"plan": p, "backup": opts["backup_output"], "intent": intent, "result": opts["result_output"]}
+        if defect in files:
+            obj = json.loads(files[defect].read_bytes())
+            obj["video_id"] = "b1234567890"
+            files[defect].write_text(json.dumps(obj))
+        report = tmp_path / "report.json"
+        if defect == "report":
+            report = opts["backup_output"]
+        count = len(methods)
+        with pytest.raises(typer.Exit):
+            cli.reconcile_localization_fix(
+                p,
+                backup=files["backup"],
+                result=files["result"],
+                account="legendary-poet",
+                confirm_channel=_TLP_CHANNEL,
+                report_output=report,
+            )
+        assert len(methods) == count and methods.count("PUT") == 1
+    finally:
+        w.close()
+
+
+def test_tlp_transient_terminal_journal_failure_never_marks_completed(monkeypatch, tmp_path):
+    import typer
+
+    cli, p, _r, opts, methods, _raw_state, _orig, intent, w = _tlp_cli_fixture(monkeypatch, tmp_path, quota=54)
+    original = cli._write_json
+    failed = False
+
+    def fail_once(path, payload):
+        nonlocal failed
+        if path == opts["result_output"] and payload.get("status") == "completed" and not failed:
+            failed = True
+            raise OSError("transient terminal write failure")
+        return original(path, payload)
+
+    monkeypatch.setattr(cli, "_write_json", fail_once)
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+        rec = json.loads(opts["result_output"].read_bytes())
+        assert failed and rec["status"] == "pending_reconciliation" and rec["provider_dispatch"] == "may_exist"
+        assert "verified_at" not in rec and "verified_title_sha256" not in rec
+        assert intent.exists() and methods.count("PUT") == 1
+    finally:
+        w.close()
+
+
+@pytest.mark.parametrize(
+    "receipt_mode,expected_state,verified",
+    [
+        ("completed", "completed", True),
+        ("missing", "missing_or_unreadable", False),
+        ("malformed", "missing_or_unreadable", False),
+        ("inconsistent", "inconsistent_completed_receipt", False),
+    ],
+)
+def test_tlp_readonly_terminal_evidence(monkeypatch, tmp_path, receipt_mode, expected_state, verified):
+    import hashlib
+    from types import SimpleNamespace
+
+    cli, p, _r, opts, methods, raw, _orig, intent, w = _tlp_cli_fixture(monkeypatch, tmp_path, quota=100)
+    try:
+        cli.apply_localization_fix(p, **opts)
+        result = opts["result_output"]
+        if receipt_mode == "missing":
+            result.unlink()
+        elif receipt_mode == "malformed":
+            result.write_text("{", encoding="utf-8")
+        elif receipt_mode == "inconsistent":
+            rec = json.loads(result.read_bytes())
+            rec["error"] = "inconsistent terminal result"
+            result.write_text(json.dumps(rec), encoding="utf-8")
+
+        def handle(req):
+            assert req.method == "GET"
+            methods.append(req.method)
+            return httpx.Response(200, json={"items": [raw]})
+
+        w2 = _writer(tmp_path, handle, account="legendary-poet", client_id="123456-test.apps.googleusercontent.com")
+        monkeypatch.setattr(cli, "_writer_components", lambda *_: (w2.token_store, w2.client_config, w2))
+        monkeypatch.setattr(
+            cli,
+            "YouTubeApiClient",
+            lambda **_: SimpleNamespace(
+                list_my_channels=lambda: [SimpleNamespace(ref=SimpleNamespace(remote_id=_TLP_CHANNEL))],
+                close=lambda: None,
+            ),
+        )
+        files = (p, opts["backup_output"], result, intent)
+
+        def hash_or_none(x):
+            return hashlib.sha256(x.read_bytes()).hexdigest() if x.exists() else None
+
+        before = [hash_or_none(x) for x in files]
+        report = tmp_path / "reconcile.json"
+        cli.reconcile_localization_fix(
+            p,
+            backup=files[1],
+            result=result,
+            account="legendary-poet",
+            confirm_channel=_TLP_CHANNEL,
+            report_output=report,
+        )
+        out = json.loads(report.read_bytes())
+        assert out["state"] == "live_after"
+        assert out["receipt_state"] == expected_state
+        assert out["completed_live_verified"] is verified
+        assert out["safe_to_replay"] is False and methods.count("PUT") == 1
+        assert out["plan_sha256"] == "sha256:" + before[0]
+        assert [hash_or_none(x) for x in files] == before
+    finally:
+        w.close()
