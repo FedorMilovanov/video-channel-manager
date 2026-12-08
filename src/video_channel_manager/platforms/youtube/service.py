@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import UTC, datetime
 
 from video_channel_manager.exchange.audit_package import AuditFinding, AuditPackage
 from video_channel_manager.platforms.youtube.client import YouTubeApiClient, YouTubeApiError
@@ -12,6 +13,7 @@ class YouTubeInventoryService:
         self.client = client
 
     def build_audit_package(self, channel_id: str) -> AuditPackage:
+        collection_started_at = datetime.now(UTC)
         channels = self.client.list_my_channels()
         channel = next((item for item in channels if item.ref.remote_id == channel_id), None)
         if channel is None:
@@ -71,6 +73,7 @@ class YouTubeInventoryService:
             findings=findings,
             metadata={
                 "source": "youtube-data-api-v3",
+                "collection_started_at": collection_started_at.isoformat(),
                 "account_alias": self.client.account_alias,
                 "read_only": True,
                 "uploads_playlist_inventory": {
