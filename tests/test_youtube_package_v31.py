@@ -111,6 +111,16 @@ def test_detect_bad_title_grammar_and_too_many_tags() -> None:
     assert "tag_count_or_space" in codes
 
 
+def test_owner_approved_borodino_title_and_separator_limit() -> None:
+    original = make_package()
+    first = original.splitlines()[1]
+    approved = "Бородино ⚡ НЕДАРОМ ПОМНИТ ВСЯ РОССИЯ ⚡ Лермонтов — Киноверсия"
+    candidate = original.replace(first, approved, 1)
+    assert not validate_five_block_package(candidate)
+    invalid = candidate.replace(" — Киноверсия", " ⚡ Киноверсия", 1)
+    assert any(issue.code == "lightning_count" for issue in validate_five_block_package(invalid))
+
+
 def test_new_format_is_not_inferred_from_legacy_description() -> None:
     assert [x.code for x in validate_five_block_package("Старое описание без пяти блоков.")] == ["five_blocks"]
 

@@ -889,7 +889,7 @@ def test_caption_download_original_language_only(tmp_path: Path, outcome: str) -
 )
 def test_caption_insert_exact_post_and_no_replay(tmp_path: Path, outcome: str) -> None:
     srt = b"1\n00:00:00,000 --> 00:00:01,000\nTest\n"
-    old = {"videoId": "video-1", "language": "ru", "name": "", "trackKind": "ASR"}
+    old = {"videoId": "video-1", "language": "ru", "name": "", "trackKind": "asr"}
     before = {"auto": old}
     created = {
         "videoId": "video-1",
