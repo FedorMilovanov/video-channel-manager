@@ -915,6 +915,8 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
     if args.stage != "preview":
         _require_execution_context(args)
         _require_approved_recovery_trigger(args)
+        if os.environ.get("RECOVERY_READBACK_ONLY") == "true" and args.stage != "reconcile":
+            raise RuntimeError("Readback-only trigger cannot prepare, send or verify a fresh claim")
         if args.now is not None:
             raise RuntimeError("Forged clock forbidden on live recovery")
     now = datetime.fromisoformat(args.now) if args.stage == "preview" and args.now else datetime.now(tz=MOSCOW)
@@ -1019,9 +1021,10 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         result = sent.get("result")
         if not sent.get("ok") or not isinstance(result, dict):
             raise RuntimeError("Telegram provider did not acknowledge a durable new message")
-        new_id = int(result.get("message_id", 0))
+        new_id = result.get("message_id")
         if (
-            new_id <= 0
+            type(new_id) is not int
+            or new_id <= 0
             or new_id == source["deleted_telegram_message_id"]
             or int((result.get("chat") or {}).get("id", 0)) != binding.chat_id
         ):

@@ -66,7 +66,7 @@ if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then
   persist "reconciled-public-readback"
   exit 0
 fi
-[[ "${RECOVERY_MODE:-send}" == "send" ]] || exit 3
+[[ "${RECOVERY_MODE:-send}" == "send" && "${RECOVERY_READBACK_ONLY:-false}" != "true" ]] || exit 3
 
 stage prepare
 persist "prepare"

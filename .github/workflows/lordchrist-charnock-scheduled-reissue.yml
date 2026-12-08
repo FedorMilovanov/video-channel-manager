@@ -120,17 +120,19 @@ jobs:
           if response.get("encoding")!="base64":
               raise SystemExit("Protected state response encoding is not verified")
           state=json.loads(base64.b64decode(response["content"],validate=False).decode("utf-8"))
-          requested=os.environ.get("REVIEWED_PUBLICATION_ID") if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch" else None
-          recovery=select_sent_recovery(state,entries,publication_id=requested)
-          if recovery:
+          def emit_recovery(recovery):
               publication_id,digest=recovery
               with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
                   print("publication_id="+publication_id,file=out)
                   print("mode=reconcile",file=out)
                   print("receipt_sha256="+digest,file=out)
-              raise SystemExit(0)
+
           if os.environ["RECOVERY_READBACK_ONLY"]=="true":
-              print("No acknowledged Charnock send requires readback; no provider effect")
+              recovery=select_sent_recovery(state,entries)
+              if recovery:
+                  emit_recovery(recovery)
+              else:
+                  print("No acknowledged Charnock send requires readback; no provider effect")
               raise SystemExit(0)
           matches=[i for i in entries if i["scheduled_on_moscow"]==now.date().isoformat()]
           if not matches:
@@ -146,6 +148,12 @@ jobs:
           # The same resolved V3 identity is used by every executor stage.
           approved=matches[0]
           status=scheduled_reissue_preflight_status(state,approved)
+          if status=="sent":
+              recovery=select_sent_recovery(state,[approved],publication_id=approved["publication_id"])
+              if recovery is None:
+                  raise SystemExit("Acknowledged due receipt could not be bound")
+              emit_recovery(recovery)
+              raise SystemExit(0)
           if status=="verified":
               print("Charnock edition already reissued and verified; backup trigger is a no-op")
               raise SystemExit(0)
@@ -162,5 +170,5 @@ jobs:
           PUBLICATION_ID: ${{ steps.due.outputs.publication_id }}
           RECOVERY_MODE: ${{ steps.due.outputs.mode }}
           EXPECTED_RECEIPT_SHA256: ${{ steps.due.outputs.receipt_sha256 }}
-          LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
+          LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ steps.due.outputs.mode == 'send' && secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN || '' }}
         run: bash scripts/lordchrist_charnock_reschedule.sh

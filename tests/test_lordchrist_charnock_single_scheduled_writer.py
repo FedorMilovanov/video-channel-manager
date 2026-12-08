@@ -85,7 +85,13 @@ def test_dispatch_uses_exact_same_protected_writer_and_ledger() -> None:
 def test_daily_readback_is_not_a_second_sender():
     workflow = (WORKFLOWS / "lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
     script = (ROOT / "scripts/lordchrist_charnock_reschedule.sh").read_text(encoding="utf-8")
-    assert workflow.index("recovery=select_sent_recovery") < workflow.index("matches=[i for i in entries")
+    daily = workflow.split('if os.environ["RECOVERY_READBACK_ONLY"]=="true":', 1)[1].split(
+        "matches=[i for i in entries", 1
+    )[0]
+    assert "select_sent_recovery(state,entries)" in daily and "raise SystemExit(0)" in daily
+    assert 'select_sent_recovery(state,[approved],publication_id=approved["publication_id"])' in workflow
+    assert "steps.due.outputs.mode == 'send' && secrets." in workflow
+    assert '&& "${RECOVERY_READBACK_ONLY:-false}" != "true"' in script
     assert workflow.index('if os.environ["RECOVERY_READBACK_ONLY"]=="true"') < workflow.index(
         "require_v3_release(approved)"
     )

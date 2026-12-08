@@ -1155,3 +1155,13 @@ def test_reconcile_refuses_message_id_shared_by_another_receipt(monkeypatch, tmp
     monkeypatch.setattr(m, "_prove_new_public_post", lambda **kw: pytest.fail("Conflicting identity"))
     with pytest.raises(RuntimeError, match="belongs to another receipt"):
         m.execute(args)
+
+
+@pytest.mark.parametrize("stage", ["prepare", "send", "verify"])
+def test_daily_readback_trigger_refuses_any_other_stage(monkeypatch, tmp_path, stage):
+    args, _ledger, _, _ = setup(monkeypatch, tmp_path)
+    args.stage = stage
+    monkeypatch.setenv("RECOVERY_READBACK_ONLY", "true")
+    monkeypatch.setattr(m, "_ledger", lambda *a: pytest.fail("No ledger access"))
+    with pytest.raises(RuntimeError, match="Readback-only trigger"):
+        m.execute(args)
