@@ -17,7 +17,9 @@ import tempfile
 import time
 from dataclasses import replace
 from datetime import date, datetime
+from html.parser import HTMLParser
 from pathlib import Path
+from typing import Literal
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -537,31 +539,132 @@ def _select_due(
     return entry, item, payload, original
 
 
-def _readback_existing_post(*, message_id: int) -> bool:
-    response = httpx.get(f"https://t.me/lordchrist/{message_id}?embed=1", timeout=15, follow_redirects=True)
+class _PublicWidgetEvidence(HTMLParser):
+    """Only exact, complete Telegram message widgets supply positive evidence."""
+
+    _VOID_TAGS = frozenset(
+        {
+            "area",
+            "base",
+            "br",
+            "col",
+            "embed",
+            "hr",
+            "img",
+            "input",
+            "link",
+            "meta",
+            "param",
+            "source",
+            "track",
+            "wbr",
+        }
+    )
+
+    def __init__(self, expected_post: str) -> None:
+        super().__init__(convert_charrefs=True)
+        self.expected_post = expected_post
+        self.stack: list[tuple[str, bool, bool]] = []
+        self.posts: list[str] = []
+        self.links: set[str] = set()
+        self.errors: list[str] = []
+        self.error_parts: list[str] = []
+        self.target_closed = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        classes = set((values.get("class") or "").split())
+        target = self.stack[-1][1] if self.stack else False
+        parent_error = self.stack[-1][2] if self.stack else False
+        error = parent_error
+        if tag == "div" and "tgme_widget_message" in classes:
+            identity = values.get("data-post") or ""
+            self.posts.append(identity)
+            target = identity == self.expected_post
+        if tag == "div" and "tgme_widget_message_error" in classes and not parent_error:
+            self.error_parts = []
+            error = True
+        if tag == "a" and target and isinstance(values.get("href"), str):
+            self.links.add(str(values["href"]))
+        if tag not in self._VOID_TAGS:
+            self.stack.append((tag, target, error))
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+        if tag not in self._VOID_TAGS:
+            self.handle_endtag(tag)
+
+    def handle_data(self, data: str) -> None:
+        if self.stack and self.stack[-1][2]:
+            self.error_parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] != tag:
+                continue
+            _, target, error = self.stack[index]
+            del self.stack[index:]
+            parent_target = self.stack[-1][1] if self.stack else False
+            parent_error = self.stack[-1][2] if self.stack else False
+            if error and not parent_error:
+                self.errors.append(" ".join("".join(self.error_parts).split()))
+            if target and not parent_target and tag == "div":
+                self.target_closed = True
+            break
+
+    @property
+    def status(self) -> Literal["visible", "not_found", "unknown"]:
+        if self.posts == [self.expected_post] and self.target_closed and not self.errors:
+            return "visible"
+        if not self.posts and self.errors == ["Post not found"]:
+            return "not_found"
+        return "unknown"
+
+
+def _public_widget(*, message_id: int, timeout: int) -> _PublicWidgetEvidence:
+    response = httpx.get(f"https://t.me/lordchrist/{message_id}?embed=1", timeout=timeout, follow_redirects=False)
     response.raise_for_status()
-    return f'data-post="lordchrist/{message_id}"' in response.text
+    evidence = _PublicWidgetEvidence(f"lordchrist/{message_id}")
+    if response.status_code == 200 and "text/html" in response.headers.get("content-type", "").casefold():
+        evidence.feed(response.text)
+        evidence.close()
+    return evidence
 
 
-def _prove_owner_deletion(entry: dict[str, Any]) -> None:
-    if not _readback_existing_post(message_id=1595):
-        raise RuntimeError("Known-good channel readback unavailable; cannot confirm original deletion")
-    if _readback_existing_post(message_id=int(entry["deleted_telegram_message_id"])):
+def _prove_owner_deletion(entry: dict[str, Any], repo_root: Path) -> None:
+    # A widget corroborates absence, not deletion. Independent evidence is
+    # the exact owner-deleted incident manifest already pinned in this module.
+    raw = (repo_root / MANIFEST).read_bytes()
+    if _file_git_blob_sha(raw) != LEGACY_MANIFEST_GIT_BLOB:
+        raise RuntimeError("Independent owner-deletion manifest is not the reviewed immutable record")
+    matches = [
+        item
+        for item in json.loads(raw)["items"]
+        if item["publication_id"] == entry["publication_id"]
+        and item["deleted_telegram_message_id"] == entry["deleted_telegram_message_id"]
+        and item["verified_telegraph_url"] == entry["verified_telegraph_url"]
+    ]
+    if len(matches) != 1:
+        raise RuntimeError("Independent owner-deletion evidence does not bind the exact original")
+    if _public_widget(message_id=1595, timeout=15).status != "visible":
+        raise RuntimeError("Known-good channel readback unavailable; cannot corroborate original deletion")
+    status = _public_widget(message_id=entry["deleted_telegram_message_id"], timeout=15).status
+    if status == "visible":
         raise RuntimeError("Original Telegram message is still visible; refuse duplicate release")
+    if status != "not_found":
+        raise RuntimeError("Original Telegram visibility unknown; do not infer deletion")
 
 
 def _prove_new_public_post(*, message_id: int, telegraph_url: str) -> None:
     """Wait for public widget propagation without EVER sending the Telegram message again."""
-    url = f"https://t.me/lordchrist/{message_id}?embed=1"
     for seconds in NEW_POST_PUBLIC_READBACK_DELAYS:
         if seconds:
             time.sleep(seconds)
         try:
-            response = httpx.get(url, timeout=20, follow_redirects=True)
-            response.raise_for_status()
+            evidence = _public_widget(message_id=message_id, timeout=20)
         except httpx.HTTPError:
             continue
-        if f'data-post="lordchrist/{message_id}"' in response.text and telegraph_url in response.text:
+        if evidence.status == "visible" and telegraph_url in evidence.links:
             return
     raise RuntimeError(
         "New Telegram message is not publicly verified after bounded readback; "
@@ -734,7 +837,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
     if args.stage == "prepare":
         if "scheduled_reissue" in original:
             raise RuntimeError("Scheduled reissue intent already exists; never replay")
-        _prove_owner_deletion(source)
+        _prove_owner_deletion(source, args.repo_root)
         _proof_page(source, payload)
         original["scheduled_reissue"] = {
             "state": "claimed",
@@ -773,7 +876,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             raise RuntimeError("Send-once already attempted; no replay")
         if receipt.get("provider_effect") != "may_exist_until_reconciled":
             raise RuntimeError("Claimed Telegram provider effect drifted; reconcile without resend")
-        _prove_owner_deletion(source)
+        _prove_owner_deletion(source, args.repo_root)
         _proof_page(source, payload)
         profile = load_channel_profile(args.repo_root / DEFAULT_PROFILE_PATH)
         binding = load_target_binding(args.repo_root / DEFAULT_BINDING_PATH, profile=profile)

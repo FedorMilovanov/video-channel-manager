@@ -9,6 +9,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -358,7 +359,9 @@ def test_verification_requires_public_readback_and_no_resend(monkeypatch, tmp_pa
     calls = []
 
     class Response:
-        text = f'<div data-post="lordchrist/1701"><a href="{URL}">Read article</a></div>'
+        status_code = 200
+        headers: ClassVar[dict[str, str]] = {"content-type": "text/html"}
+        text = f'<div class="tgme_widget_message" data-post="lordchrist/1701"><a href="{URL}">Read article</a></div>'
 
         def raise_for_status(self):
             pass
@@ -383,7 +386,9 @@ def test_verification_failure_keeps_sent_without_replay(monkeypatch, tmp_path):
 
     def stale(url, **kwargs):
         calls.append(url)
-        return SimpleNamespace(text="Unavailable", raise_for_status=lambda: None)
+        return SimpleNamespace(
+            text="Unavailable", status_code=200, headers={"content-type": "text/html"}, raise_for_status=lambda: None
+        )
 
     monkeypatch.setattr(m.httpx, "get", stale)
     monkeypatch.setattr(m, "HttpxLiveTransport", lambda: pytest.fail("Never replay sendMessage"))
@@ -557,9 +562,16 @@ def test_delayed_public_telegram_message_is_verified_without_second_send(monkeyp
     def delayed(url, **kwargs):
         attempts.append((url, kwargs))
         if len(attempts) < 4:
-            return SimpleNamespace(text="Temporarily unavailable", raise_for_status=lambda: None)
+            return SimpleNamespace(
+                text="Temporarily unavailable",
+                status_code=200,
+                headers={"content-type": "text/html"},
+                raise_for_status=lambda: None,
+            )
         return SimpleNamespace(
-            text=f'<div data-post="lordchrist/1701"><a href="{URL}">Full article</a></div>',
+            status_code=200,
+            headers={"content-type": "text/html"},
+            text=f'<div class="tgme_widget_message" data-post="lordchrist/1701"><a href="{URL}">Full article</a></div>',
             raise_for_status=lambda: None,
         )
 
@@ -583,7 +595,9 @@ def test_public_verification_recovers_from_temporary_http_failure(monkeypatch, t
         if len(reads) == 1:
             raise m.httpx.TimeoutException("Telegram widget did not respond")
         return SimpleNamespace(
-            text=f'<div data-post="lordchrist/1701"><a href="{URL}">Full article</a></div>',
+            status_code=200,
+            headers={"content-type": "text/html"},
+            text=f'<div class="tgme_widget_message" data-post="lordchrist/1701"><a href="{URL}">Full article</a></div>',
             raise_for_status=lambda: None,
         )
 
@@ -603,7 +617,9 @@ def test_public_verification_refuses_wrong_telegraph_revision(monkeypatch, tmp_p
     def wrong_url(url, **kwargs):
         calls.append(url)
         return SimpleNamespace(
-            text='<div data-post="lordchrist/1701"><a href="https://telegra.ph/Old-stale-revision">Old</a></div>',
+            status_code=200,
+            headers={"content-type": "text/html"},
+            text='<div class="tgme_widget_message" data-post="lordchrist/1701"><a href="https://telegra.ph/Old-stale-revision">Old</a></div>',
             raise_for_status=lambda: None,
         )
 
@@ -705,7 +721,9 @@ def test_late_same_day_readback_finishes_without_any_second_send(monkeypatch, tm
     def read_public(url, **kwargs):
         reads.append(url)
         return SimpleNamespace(
-            text=f'<div data-post="lordchrist/1701"><a href="{URL}">Read article</a></div>',
+            status_code=200,
+            headers={"content-type": "text/html"},
+            text=f'<div class="tgme_widget_message" data-post="lordchrist/1701"><a href="{URL}">Read article</a></div>',
             raise_for_status=lambda: None,
         )
 
@@ -997,3 +1015,60 @@ def test_v3_day_collision_in_protected_ledger_is_fail_closed(other, message):
     day = datetime.fromisoformat("2026-11-27T12:05:00+03:00").date()
     with pytest.raises(RuntimeError, match=message):
         m._require_v3_day_available([], {"entries": {"other-article": other}}, ARTICLE, day)
+
+
+@pytest.mark.parametrize(
+    "target_html, status",
+    [
+        ("Temporarily unavailable", "unknown"),
+        ('<div data-post="lordchrist/1596">spoof</div>', "unknown"),
+        ('<script>var x = "Post not found";</script>', "unknown"),
+        ('<div class="tgme_widget_message_error">Post not found</div>', "not_found"),
+        ('<div class="tgme_widget_message" data-post="lordchrist/1596">old</div>', "visible"),
+    ],
+)
+def test_deletion_requires_exact_owner_evidence_and_unambiguous_widget(monkeypatch, target_html, status):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+    control = '<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>'
+
+    def get(url, **kwargs):
+        assert kwargs["follow_redirects"] is False
+        return m.httpx.Response(
+            200,
+            text=control if "/1595?" in url else target_html,
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    if status == "not_found":
+        m._prove_owner_deletion(entry, root)
+    else:
+        with pytest.raises(RuntimeError, match=r"still visible|visibility unknown"):
+            m._prove_owner_deletion(entry, root)
+    with pytest.raises(RuntimeError, match="does not bind"):
+        m._prove_owner_deletion({**entry, "publication_id": "different"}, root)
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        '<div class="tgme_widget_message" data-post="lordchrist/1701"><a href="' + URL + '-extended">wrong</a></div>',
+        '<div class="tgme_widget_message" data-post="lordchrist/1701">text</div><a href="' + URL + '">outside</a>',
+        '<div data-post="lordchrist/1701"><a href="' + URL + '">spoof</a></div>',
+        '<div class="tgme_widget_message" data-post="lordchrist/1701"><!-- <a href="' + URL + '">comment</a> --></div>',
+        '<div class="tgme_widget_message" data-post="lordchrist/1701"><a href="' + URL + '">incomplete</a>',
+    ],
+)
+def test_public_post_requires_exact_href_inside_real_target_widget(monkeypatch, html):
+    monkeypatch.setattr(m, "NEW_POST_PUBLIC_READBACK_DELAYS", (0,))
+    monkeypatch.setattr(
+        m.httpx,
+        "get",
+        lambda url, **kw: m.httpx.Response(
+            200, text=html, headers={"content-type": "text/html"}, request=m.httpx.Request("GET", url)
+        ),
+    )
+    with pytest.raises(RuntimeError, match="reconcile the existing send receipt"):
+        m._prove_new_public_post(message_id=1701, telegraph_url=URL)
