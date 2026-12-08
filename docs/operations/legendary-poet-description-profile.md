@@ -57,6 +57,9 @@ Project key: `legendary-poet`
 - Анна Ахматова: https://www.youtube.com/playlist?list=PLy9lLJfoq3uZcrWY0F3Qux93xos6kIS7-
 - Константин Симонов: https://www.youtube.com/playlist?list=PLy9lLJfoq3uaWdwMlVOMIwx1ew5T6aQX8
 - Борис Пастернак: https://www.youtube.com/playlist?list=PLy9lLJfoq3uaHu93i8dgtoWSZ2lyYxhSR
+- Алексей Константинович Толстой: https://www.youtube.com/playlist?list=PLHQLnTt6OO6Q
+- Осип Мандельштам: https://www.youtube.com/playlist?list=PLeq1IY89_smM
+- Военная Поэзия: https://www.youtube.com/playlist?list=PLITHzzOBdiTc
 
 Правило релевантности:
 
