@@ -168,6 +168,10 @@ def _summarize_entries_dict(
             continue
         state = entry.get("state")
         effect = entry.get("provider_effect")
+        if not isinstance(state, str) or not isinstance(effect, str):
+            counts["ambiguous"] += 1
+            diagnostics[pid] = "invalid_receipt_state_or_effect"
+            continue
         if pid in retired_publication_ids and state == "unknown" and effect == "may_exist":
             counts["retired"] += 1
         elif state == "published" and effect == "verified":

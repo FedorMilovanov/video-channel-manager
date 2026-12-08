@@ -782,3 +782,19 @@ def test_calendar_expired_is_separate_from_general_overdue_and_hold(tmp_path):
     plan = _plan(tmp_path)
     assert plan["calendar_expired_counts"] == {"total": 1, "approval_present": 0, "approval_missing_or_held": 1}
     assert "calendar_expired=1 (approval_present=0, HOLD=1)" in backlog.render(plan).splitlines()[0]
+
+@pytest.mark.parametrize(
+    ("state", "effect"),
+    [([], "verified"), ({}, "verified"), ("failed", []), ("failed", {}), (None, "verified")],
+)
+def test_malformed_receipt_state_or_effect_does_not_hide_other_entries(state, effect):
+    entries = {
+        "corrupt": {"publication_id": "corrupt", "state": state, "provider_effect": effect},
+        "valid": {"publication_id": "valid", "state": "pending", "provider_effect": "impossible"},
+    }
+    summary = backlog._summarize_entries_dict(entries, channel="@lordchrist")
+    assert summary["entry_count"] == 2
+    assert summary["pending"] == 1
+    assert summary["ambiguous"] == 1
+    assert summary["source_status"] == "invalid_entries"
+    assert summary["diagnostics"] == {"corrupt": "invalid_receipt_state_or_effect"}
