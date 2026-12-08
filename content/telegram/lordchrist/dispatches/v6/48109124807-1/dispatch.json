@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61",
+  "publication_id": "lordchrist-calvin-prayer-opens-treasures",
+  "sequence": 9,
+  "intent_id": "b2a94e0402e8d428eab201a2f0782e07",
+  "workflow_run_id": "48109124807",
+  "workflow_run_attempt": "1",
+  "github_sha": "c59d7d138aa712ba25d3fe0aa71740304333a04f",
+  "github_workflow_sha": "c59d7d138aa712ba25d3fe0aa71740304333a04f",
+  "payload_sha256": "sha256:100769fa79b3d82189ef71e80e48bbdbc5343a987f7f3ebac7903ce85ef18928",
+  "text": "Благодаря молитве мы получаем доступ к сокровищам, которые Небесный Отец хранит для нас. Ведь в молитве совершается общение Бога с людьми: словно вступая в небесное святилище, мы предстаём перед Ним и обращаемся к Его обетованиям, чтобы в час нужды на опыте убедиться, что не напрасно верили Его Слову, полагаясь лишь на его авторитет.\n— Жан Кальвин, «Наставление в христианской вере» (III, о молитве)\n\n#ЖанКальвин #Молитва #БожьиОбетования",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-08T17:08:59.537249Z"
+  },
+  "prepared_at_utc": "2026-12-08T17:08:58.257360Z"
+}
