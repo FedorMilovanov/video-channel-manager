@@ -161,8 +161,14 @@ def test_playlist_links_must_match_registered_author() -> None:
 
 def test_unknown_quote_playlist_holds_until_exact_registration() -> None:
     candidate = packet()
-    candidate["other_playlists"] = ["https://www.youtube.com/playlist?list=PLKcHOT3kiGT4"]
+    candidate["other_playlists"] = ["https://www.youtube.com/playlist?list=PL_unregistered_test_fixture"]
     assert "unknown_playlist" in codes(candidate)
+
+
+def test_registered_quote_playlist_is_accepted() -> None:
+    candidate = packet()
+    candidate["other_playlists"] = ["https://www.youtube.com/playlist?list=PLKcHOT3kiGT4"]
+    assert not codes(candidate)
 
 
 def test_audio_requires_a_real_review_receipt_for_strict_preflight() -> None:
