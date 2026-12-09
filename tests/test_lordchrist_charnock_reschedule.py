@@ -275,9 +275,12 @@ def test_claim_original_deleted_message_id_must_match_source_before_provider_cal
     assert ledger == snapshot
 
 
-def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path):
-    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+@pytest.mark.parametrize("duplicate_receipt", [False, True])
+def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplicate_receipt):
+    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
     args.stage = "send"
+    if duplicate_receipt:
+        ledger["entries"]["other"] = {"telegram_message_id": 1701}
     monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "test-only-token")
     monkeypatch.setattr(
         m,
@@ -316,6 +319,13 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path):
             }
 
     monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    if duplicate_receipt:
+        monkeypatch.setattr(m, "save_ledger", lambda *a: pytest.fail("No false acknowledgement"))
+        with pytest.raises(RuntimeError, match="belongs to another receipt"):
+            m.execute(args)
+        assert original["scheduled_reissue"]["state"] == "claimed"
+        assert len(calls) == 1
+        return
     assert m.execute(args)["message_id"] == 1701
     assert original["telegram_message_id"] == MESSAGE
     assert original["scheduled_reissue"]["state"] == "sent"
@@ -1170,35 +1180,36 @@ def test_daily_readback_trigger_refuses_any_other_stage(monkeypatch, tmp_path, s
 @pytest.mark.parametrize(
     "wrapper",
     [
-        '<template>{}</template>',
-        '<div hidden>{}</div>',
-        '<div inert>{}</div>',
+        "<template>{}</template>",
+        "<div hidden>{}</div>",
+        "<div inert>{}</div>",
         '<div aria-hidden="true">{}</div>',
         '<div style="DISPLAY: none !important">{}</div>',
         '<div style="visibility: collapse">{}</div>',
         '<div style="content-visibility: hidden">{}</div>',
-        '<textarea>{}</textarea>',
-        '<title>{}</title>',
-        '<noscript>{}</noscript>',
-        '<template/>{}</template>',
+        "<textarea>{}</textarea>",
+        "<title>{}</title>",
+        "<noscript>{}</noscript>",
+        "<template/>{}</template>",
     ],
 )
-def test_inert_widget_and_links_cannot_prove_public_post(monkeypatch, wrapper):
+@pytest.mark.parametrize("wrap_widget", [True, False])
+def test_inert_widget_and_links_cannot_prove_public_post(monkeypatch, wrapper, wrap_widget):
     anchor = f'<a href="{URL}">Read article</a>'
     widget = '<div class="tgme_widget_message" data-post="lordchrist/1701">{}</div>'
-    for html in (wrapper.format(widget.format(anchor)), widget.format(wrapper.format(anchor))):
-        monkeypatch.setattr(m, "NEW_POST_PUBLIC_READBACK_DELAYS", (0,))
-        monkeypatch.setattr(
-            m.httpx,
-            "get",
-            lambda url, **kw: m.httpx.Response(
-                200, text=html, headers={"content-type": "text/html"}, request=m.httpx.Request("GET", url)
-            ),
-        )
-        evidence = m._public_widget(message_id=1701, timeout=1)
-        assert URL not in evidence.links
-        with pytest.raises(RuntimeError, match="reconcile the existing send receipt"):
-            m._prove_new_public_post(message_id=1701, telegraph_url=URL)
+    html = wrapper.format(widget.format(anchor)) if wrap_widget else widget.format(wrapper.format(anchor))
+    monkeypatch.setattr(m, "NEW_POST_PUBLIC_READBACK_DELAYS", (0,))
+    monkeypatch.setattr(
+        m.httpx,
+        "get",
+        lambda url, **kw: m.httpx.Response(
+            200, text=html, headers={"content-type": "text/html"}, request=m.httpx.Request("GET", url)
+        ),
+    )
+    evidence = m._public_widget(message_id=1701, timeout=1)
+    assert URL not in evidence.links
+    with pytest.raises(RuntimeError, match="reconcile the existing send receipt"):
+        m._prove_new_public_post(message_id=1701, telegraph_url=URL)
 
 
 @pytest.mark.parametrize(
@@ -1225,7 +1236,7 @@ def test_raw_text_and_template_end_tags_do_not_close_outer_widget():
     for inert in ("textarea", "template"):
         evidence = m._PublicWidgetEvidence("lordchrist/1701")
         evidence.feed(
-            f'<div class="tgme_widget_message" data-post="lordchrist/1701">'
+            '<div class="tgme_widget_message" data-post="lordchrist/1701">'
             f'<{inert}></div></{inert}><a href="{URL}">Read article</a>'
         )
         evidence.close()
