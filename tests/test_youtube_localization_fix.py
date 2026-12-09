@@ -1584,3 +1584,26 @@ def test_tlp_readonly_terminal_evidence(monkeypatch, tmp_path, receipt_mode, exp
         assert [hash_or_none(x) for x in files] == before
     finally:
         w.close()
+
+@pytest.mark.parametrize("video_id", ["Qrdr0CfJAkY", "95lUWX6CCPk"])
+@pytest.mark.parametrize("project_key", [None, "legendary-poet"])
+def test_tlp_borodino_owner_exception_refuses_en_us_before_provider(tmp_path, video_id, project_key):
+    raw = _raw()
+    raw["id"] = video_id
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    args = _tlp_args(raw)
+    args["project_key"] = project_key
+    writer = _writer(tmp_path, lambda _request: pytest.fail("owner exception reached provider"), account="legendary-poet")
+    try:
+        with pytest.raises(YouTubeWriteError, match="Owner excludes en-US"):
+            writer.replace_localized_description(**args)
+    finally:
+        writer.close()
+
+
+def test_tlp_borodino_owner_exceptions_are_exact_and_do_not_block_other_languages():
+    from video_channel_manager.platforms.youtube.tlp_localization_source import require_tlp_locale_write_allowed
+
+    require_tlp_locale_write_allowed(video_id="L5R0QgwMsgY", language="en-US")
+    require_tlp_locale_write_allowed(video_id="95lUWX6CCPk", language="fr")
+    require_tlp_locale_write_allowed(video_id="Qrdr0CfJAkY", language="fr")
