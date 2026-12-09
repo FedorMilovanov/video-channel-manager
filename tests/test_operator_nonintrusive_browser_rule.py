@@ -114,14 +114,13 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         self.assertIn("It does not authorize automated Studio UI, scripted HTTP, crawlers", runbook)
         self.assertIn("prohibited without separate special permission under Appendix D, clause 22", runbook)
         self.assertNotIn("does not by itself block Studio UI operations", runbook)
-        self.assertIn(
-            "request for special permission under Appendix D, clause 22 was prepared and saved as a Gmail draft",
-            runbook,
-        )
-        self.assertIn("it has not been sent", runbook)
-        self.assertIn("No matching sent message was found in the connected mailbox", runbook)
-        self.assertNotIn("request for special permission under Appendix D, clause 22 was sent", runbook)
-        self.assertIn("remains an unsent Gmail draft", runbook)
+        self.assertIn("request for special permission under Appendix D, clause 22 was sent", runbook)
+        self.assertIn("OSA-4192655", runbook)
+        self.assertIn("it did not grant special browser permission", runbook)
+        self.assertIn("Until explicit written permission is received and retained, all custom RUTUBE automation remains prohibited", runbook)
+        self.assertNotIn("remains an unsent Gmail draft", runbook)
+        self.assertIn("200 distinct observed source videos (198 public, 2 unlisted)", runbook)
+        self.assertIn("V_64WsowBZc", runbook)
         self.assertNotIn("HOLD all automated RUTUBE reads", runbook)
         self.assertIn("provider-visible result", runbook)
 
@@ -130,7 +129,7 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         self.assertIn("## RUTUBE / Legendary Poet YouTube transfer", current_state)
         self.assertIn("No native bulk transfer has started", current_state)
         self.assertIn("199 unique owner-upload IDs (197 public, 2 unlisted)", current_state)
-        self.assertIn("unresolved one-public-video discrepancy", current_state)
+        self.assertIn("historical one-public-video playlist discrepancy", current_state)
         self.assertIn("studio_object_created", current_state)
         self.assertIn("48/48 local MP4s", current_state)
         self.assertIn("21 priority candidates (17 Shorts/4 regular)", current_state)
@@ -138,7 +137,10 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         self.assertIn("69 ordinary video cards + 53 Shorts cards", current_state)
         self.assertIn("not an approved transfer batch", current_state)
         self.assertIn("Appendix D, clause 22", current_state)
-        self.assertIn("permission request remains an unsent Gmail draft", current_state)
+        self.assertIn("no special browser permission granted", current_state)
+        self.assertIn("200 distinct observed sources (198 public, 2 unlisted)", current_state)
+        self.assertIn("OSA-4192655", current_state)
+        self.assertNotIn("permission request remains an unsent Gmail draft", current_state)
         self.assertIn("windows-isolated-headless-browser.md#rutube-migration-route-legendary-poet", current_state)
 
     def test_noninteractive_ci_remains_permitted(self):

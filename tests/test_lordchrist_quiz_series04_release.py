@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -302,7 +303,7 @@ def test_editorial_hold_fails_closed_when_signoff_is_missing_or_invalid(
     }
     signoff_path = tmp_path / f"{SERIES_04}-editorial-signoff.json"
     signoff_path.write_text(__import__("json").dumps(bad_signoff), encoding="utf-8")
-    with pytest.raises(ValueError, match="missing exact policy provenance"):
+    with pytest.raises(ValueError, match="missing exact policy and series authorization provenance"):
         quiz.require_future_series_editorial_signoff(series)
 
     bad_item_signoff = {
@@ -313,7 +314,10 @@ def test_editorial_hold_fails_closed_when_signoff_is_missing_or_invalid(
         "owner_policy_pr_number": quiz.OWNER_PUBLISH_FIRST_PR_NUMBER,
         "owner_policy_comment_id": quiz.OWNER_PUBLISH_FIRST_COMMENT_ID,
         "owner_policy_merged_commit_sha": quiz.OWNER_PUBLISH_FIRST_MERGED_COMMIT_SHA,
-        "owner_series_authorization": "Owner authorized",
+        "owner_series_decision_url": quiz.OWNER_SERIES04_DECISION_URL,
+        "owner_series_decision_pr_number": quiz.OWNER_SERIES04_DECISION_PR_NUMBER,
+        "owner_series_decision_merged_commit_sha": quiz.OWNER_SERIES04_DECISION_MERGED_COMMIT_SHA,
+        "owner_series_authorization": quiz.OWNER_SERIES04_AUTHORIZATION,
         "items": [{"publication_id": item.publication_id} for item in series.items],
     }
     signoff_path.write_text(__import__("json").dumps(bad_item_signoff), encoding="utf-8")
@@ -324,6 +328,63 @@ def test_editorial_hold_fails_closed_when_signoff_is_missing_or_invalid(
     signoff_path.write_text(__import__("json").dumps(bad_item_signoff), encoding="utf-8")
     with pytest.raises(ValueError, match="item review must be an object"):
         quiz.require_future_series_editorial_signoff(series)
+
+
+def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_decision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    series = quiz.load_quiz_series(quiz.series_spec_path(SERIES_04))
+    signoff = json.loads(
+        (ROOT / f"content/telegram/lordchrist/quiz/{SERIES_04}-editorial-signoff.json").read_text(encoding="utf-8")
+    )
+    monkeypatch.setattr(quiz, "QUIZ_DIR", tmp_path)
+
+    series04_path = tmp_path / f"{SERIES_04}-editorial-signoff.json"
+    series04_path.write_text(json.dumps(signoff, ensure_ascii=False), encoding="utf-8")
+    # The existing exact owner-authorized Series 04 release remains valid.
+    quiz.require_future_series_editorial_signoff(series)
+
+    # A future series cannot reuse the quote-v6-specific #1148 decision or
+    # Series 04's own authorization, even if it copies the complete signoff.
+    series05_id = "lordchrist-quiz-series-05"
+    series05 = series.model_copy(update={"series_id": series05_id})
+    copied_signoff = {**signoff, "series_id": series05_id}
+    (tmp_path / f"{series05_id}-editorial-signoff.json").write_text(
+        json.dumps(copied_signoff, ensure_ascii=False), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="restricted to Series 04"):
+        quiz.require_future_series_editorial_signoff(series05)
+
+    # Series 04 itself must carry the separate owner decision, not just #1148.
+    missing_series_decision = dict(signoff)
+    missing_series_decision.pop("owner_series_decision_url")
+    missing_series_decision.pop("owner_series_decision_pr_number")
+    missing_series_decision.pop("owner_series_decision_merged_commit_sha")
+    series04_path.write_text(json.dumps(missing_series_decision, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing exact policy and series authorization provenance"):
+        quiz.require_future_series_editorial_signoff(series)
+
+    # The per-item source digest remains mandatory under the exact owner decision.
+    tampered_digest = json.loads(json.dumps(signoff))
+    tampered_digest["items"][0]["source_sha256"] = "sha256:" + "0" * 64
+    series04_path.write_text(json.dumps(tampered_digest, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing exact owner publish-first evidence"):
+        quiz.require_future_series_editorial_signoff(series)
+
+    # Updating both the spec and its local signoff digest still cannot extend
+    # the exact item authorization recorded in the owner-merged PR #1164.
+    changed_first = series.items[0].model_copy(update={"question": series.items[0].question + "!"})
+    changed_series = series.model_copy(update={"items": (changed_first, *series.items[1:])})
+    changed_item_signoff = json.loads(json.dumps(signoff))
+    changed_item_signoff["items"][0]["source_sha256"] = quiz.spec_source_sha256(changed_first)
+    assert changed_item_signoff["items"][0]["source_sha256"] != signoff["items"][0]["source_sha256"]
+    series04_path.write_text(json.dumps(changed_item_signoff, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="exact Series 04 item set authorized by PR #1164"):
+        quiz.require_future_series_editorial_signoff(changed_series)
+
+    # Retired Series 01 keeps its historical no-retroactive-signoff behavior.
+    retired_series01 = series.model_copy(update={"series_id": "lordchrist-quiz-series-01"})
+    quiz.require_future_series_editorial_signoff(retired_series01)
 
 
 def test_series04_workflow_active_and_series03_retired() -> None:

@@ -67,7 +67,7 @@ def _plan() -> dict[str, object]:
         "target_community_id": _TARGET_COMMUNITY_ID,
         "target_video_ids_sha256": "sha256:coverage",
         "initial_catalog_state_sha256": "sha256:state",
-        "reviewed_mappings": {},
+        "reviewed_mappings": {"yt-1": _TARGET_VIDEO_ID},
         "resolved_video_mappings": {"yt-1": _TARGET_VIDEO_ID},
         "reviewed_collection_mappings": {},
         "approved_collection_creates": ["playlist-1"],

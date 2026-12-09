@@ -92,7 +92,7 @@ def test_denied_write_scope_fails_without_replacing_existing_token_or_registry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store, calls = _install(monkeypatch, tmp_path, _token("unapproved-grant", [YOUTUBE_READONLY_SCOPE]))
-    result = RUNNER.invoke(app, ["youtube", "login", "--account", "milovi-cake", "--write", "--force"])
+    result = RUNNER.invoke(app, ["youtube", "login", "--account", "milovi-cake", "--write", "--force"], input="y\n")
 
     assert result.exit_code == 2, (result.stdout, result.exception)
     normalized_output = " ".join(result.stdout.split())
@@ -110,7 +110,7 @@ def test_full_write_consent_persists_and_confirms_expected_channel(
 ) -> None:
     granted = _token("new-write", [YOUTUBE_FORCE_SSL_SCOPE])
     store, calls = _install(monkeypatch, tmp_path, granted)
-    result = RUNNER.invoke(app, ["youtube", "login", "--account", "milovi-cake", "--write", "--force"])
+    result = RUNNER.invoke(app, ["youtube", "login", "--account", "milovi-cake", "--write", "--force"], input="y\n")
 
     assert result.exit_code == 0, (result.stdout, result.exception)
     assert "guarded write" in result.stdout
@@ -123,7 +123,7 @@ def test_full_write_consent_persists_and_confirms_expected_channel(
 
 def test_read_only_consent_remains_compatible(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store, calls = _install(monkeypatch, tmp_path, _token("new-readonly", [YOUTUBE_READONLY_SCOPE]))
-    result = RUNNER.invoke(app, ["youtube", "login", "--account", "milovi-cake", "--force"])
+    result = RUNNER.invoke(app, ["youtube", "login", "--account", "milovi-cake", "--force"], input="y\n")
 
     assert result.exit_code == 0, (result.stdout, result.exception)
     assert "read-only" in result.stdout

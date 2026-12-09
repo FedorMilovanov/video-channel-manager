@@ -113,6 +113,21 @@ def validate_catalog_identity_evidence(evidence: CatalogIdentityEvidence) -> Non
             raise ValueError("Resolved collection decision cannot contain conflict_reason")
 
 
+def validate_catalog_video_mapping(evidence: CatalogIdentityEvidence, mapping: dict[str, str]) -> None:
+    """Bind membership evidence to the same reviewed pairs used by its consumer."""
+    if len(set(mapping.values())) != len(mapping):
+        raise ValueError("Catalog reviewed video mapping must be one-to-one")
+    for item in evidence.decisions:
+        members = set(item.source_member_video_ids)
+        mapped = {mapping[pid] for pid in members if pid in mapping}
+        unmapped = members - set(mapping)
+        if set(item.mapped_target_video_ids) != mapped or set(item.unmapped_source_video_ids) != unmapped:
+            raise ValueError("Catalog membership evidence differs from reviewed video identity")
+        expected_missing = mapped - set(item.actual_target_video_ids) if item.decision != "conflict" else set()
+        if set(item.missing_target_video_ids) != expected_missing:
+            raise ValueError("Catalog missing placements differ from reviewed video identity")
+
+
 def _validated_reviewed_collection_mappings(
     source: AuditPackage,
     target: AuditPackage,

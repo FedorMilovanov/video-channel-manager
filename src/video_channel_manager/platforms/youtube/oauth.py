@@ -96,6 +96,7 @@ class InstalledOAuthFlow(HttpClientOwner):
         resource: str,
         data: dict[str, str],
         secret_values: tuple[str, ...],
+        before_dispatch: Callable[[], None] | None = None,
     ) -> dict[str, object]:
         """Execute one credential mutation without automatic replay.
 
@@ -106,11 +107,12 @@ class InstalledOAuthFlow(HttpClientOwner):
 
         try:
             result = execute_http_request(
-                lambda: self._http_client.post(self.config.token_uri, data=data),
+                lambda: self._http_client.post(self.config.token_uri, data=data, follow_redirects=False),
                 provider="Google OAuth",
                 operation=HttpOperationClass.AMBIGUOUS_MUTATION,
                 method="POST",
                 resource=resource,
+                before_dispatch=before_dispatch,
                 retry_policy=self.retry_policy,
                 limiter=self.request_limiter,
                 sleep=self._sleep,
@@ -120,6 +122,8 @@ class InstalledOAuthFlow(HttpClientOwner):
             raise OAuthFlowError(str(exc)) from exc
 
         response = result.response
+        if 300 <= response.status_code < 400:
+            raise OAuthFlowError(f"Google OAuth {resource} refused HTTP {response.status_code} redirect.")
         if response.status_code >= 400:
             detail: object = "request rejected"
             try:
@@ -163,7 +167,7 @@ class InstalledOAuthFlow(HttpClientOwner):
         except (KeyError, TypeError, ValueError) as exc:
             raise OAuthFlowError("Google token response did not contain a usable access token.") from exc
 
-    def refresh(self, token: OAuthToken) -> OAuthToken:
+    def refresh(self, token: OAuthToken, *, before_dispatch: Callable[[], None] | None = None) -> OAuthToken:
         if not token.refresh_token:
             raise OAuthFlowError("Stored credentials do not contain a refresh token; run youtube login again.")
         payload = self._token_payload(
@@ -175,6 +179,7 @@ class InstalledOAuthFlow(HttpClientOwner):
                 "grant_type": "refresh_token",
             },
             secret_values=(self.config.client_secret, token.refresh_token),
+            before_dispatch=before_dispatch,
         )
         try:
             return OAuthToken.from_token_response(
@@ -184,6 +189,40 @@ class InstalledOAuthFlow(HttpClientOwner):
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise OAuthFlowError("Google token response did not contain a usable access token.") from exc
+
+    def revoke(self, token: OAuthToken) -> None:
+        """Send one explicit revocation; success is not a local data-deletion receipt.
+
+        The caller must first resolve the affected user/project and coordinate
+        all related grants, writers and cleanup. Never retry an ambiguous result.
+        """
+        credential = token.refresh_token or token.access_token
+        if not credential.strip():
+            raise OAuthFlowError("No usable credential for revocation.")
+        try:
+            result = execute_http_request(
+                lambda: self._http_client.post(
+                    "https://oauth2.googleapis.com/revoke",
+                    data={"token": credential},
+                    follow_redirects=False,
+                ),
+                provider="Google OAuth",
+                operation=HttpOperationClass.AMBIGUOUS_MUTATION,
+                method="POST",
+                resource="token.revoke",
+                retry_policy=self.retry_policy,
+                limiter=self.request_limiter,
+                sleep=self._sleep,
+                jitter=self._jitter,
+            )
+        except HttpTransportFailure as exc:
+            raise OAuthFlowError("Google OAuth revocation outcome unknown; do not blindly retry.") from exc
+        if result.response.status_code != 200:
+            # Do not log provider response content: it may echo a credential.
+            raise OAuthFlowError(
+                f"Google OAuth revocation not confirmed (HTTP {result.response.status_code}); "
+                "reconcile before retrying."
+            )
 
     def authorize(
         self,

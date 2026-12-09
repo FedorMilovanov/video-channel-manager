@@ -10,6 +10,7 @@ from video_channel_manager.application.catalog_identity import (
     CatalogIdentityEvidence,
     build_catalog_identity_evidence,
     validate_catalog_identity_evidence,
+    validate_catalog_video_mapping,
 )
 from video_channel_manager.application.cross_platform import compare_audit_packages
 from video_channel_manager.editorial._project_profiles import PROJECT_KEYS, resolve_project_key
@@ -114,8 +115,14 @@ def _build_mapping(
                 }
             )
             continue
-        mapping[source_id] = target_id
-        used_target_ids.add(target_id)
+        review_only.append(
+            {
+                "kind": "unconfirmed_video_identity",
+                "source_video_id": source_id,
+                "target_video_id": target_id,
+                "match_method": match.match_method,
+            }
+        )
 
     mapped_source_ids = set(mapping)
     for conflict in comparison.conflicts:
@@ -332,7 +339,7 @@ def build_vk_catalog_plan(
         "target_community_id": int(target.channel.ref.channel_id),
         "target_video_ids_sha256": target_video_ids_sha256(target),
         "initial_catalog_state_sha256": catalog_state_sha256(target),
-        "reviewed_mappings": dict(sorted((reviewed_mappings or {}).items())),
+        "reviewed_mappings": mapping,
         "resolved_video_mappings": mapping,
         "reviewed_collection_mappings": catalog_identity.reviewed_collection_mappings,
         "approved_collection_creates": catalog_identity.approved_collection_creates,
@@ -453,7 +460,23 @@ def validate_vk_catalog_plan(plan: dict[str, Any]) -> None:
     if duplicates:
         raise ValueError(f"Duplicate operation IDs: {duplicates}")
 
+    reviewed = plan.get("reviewed_mappings")
+    resolved = plan.get("resolved_video_mappings")
+    if not isinstance(reviewed, dict) or resolved != reviewed:
+        raise ValueError("Resolved video mappings require exact reviewed identities")
+    if not all(isinstance(k, str) and k and isinstance(v, str) and v for k, v in reviewed.items()):
+        raise ValueError("Invalid reviewed video identities")
+    validate_catalog_video_mapping(evidence, reviewed)
     _validate_catalog_operations(plan, evidence)
+    for section in ("placement_operations", "text_operations"):
+        for operation in plan[section]:
+            source_id = operation.get("source_video_id")
+            if (
+                not isinstance(source_id, str)
+                or source_id not in reviewed
+                or reviewed[source_id] != operation.get("target_video_id")
+            ):
+                raise ValueError("Catalog operation requires exact reviewed video identity")
     for operation in plan["text_operations"]:
         if operation.get("project_key") != project_key:
             raise ValueError(f"Text operation project mismatch: {operation.get('operation_id')}")

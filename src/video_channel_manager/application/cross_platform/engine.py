@@ -86,7 +86,11 @@ def compare_audit_packages(
     ]
     missing_on_target.sort(key=lambda item: (item.title.casefold(), item.ref.remote_id))
     extra_on_target.sort(key=lambda item: (item.title.casefold(), item.ref.remote_id))
-    source_to_target_video = {item.source_ref.remote_id: item.target_ref.remote_id for item in matches}
+    source_to_target_video = {
+        item.source_ref.remote_id: item.target_ref.remote_id
+        for item in matches
+        if item.match_method == "reviewed_mapping" and not item.ambiguous
+    }
     catalog_identity = build_catalog_identity_evidence(
         source,
         target,

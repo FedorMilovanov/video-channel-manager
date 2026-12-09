@@ -12,6 +12,8 @@ import video_channel_manager.youtube_release_provider as provider_module
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.oauth import YOUTUBE_FORCE_SSL_SCOPE, YOUTUBE_READONLY_SCOPE
 from video_channel_manager.platforms.youtube.store import TokenStore
+from youtube_privacy_fixtures import record_test_privacy_consent
+
 from video_channel_manager.youtube_release_provider import (
     YouTubeReleaseProvider,
     YouTubeReleaseProviderError,
@@ -38,6 +40,7 @@ def _provider(
             expires_at=datetime.now(UTC) + timedelta(hours=2),
         ),
     )
+    record_test_privacy_consent(store, "legendary-poet", "UC-78ys2S3cQ3lpqgXfo-SvQ")
     config = InstalledClientConfig(client_id="client", client_secret="secret")
     client = httpx.Client(transport=httpx.MockTransport(handler))
     return YouTubeReleaseProvider(
@@ -886,7 +889,7 @@ def test_caption_download_original_language_only(tmp_path: Path, outcome: str) -
 )
 def test_caption_insert_exact_post_and_no_replay(tmp_path: Path, outcome: str) -> None:
     srt = b"1\n00:00:00,000 --> 00:00:01,000\nTest\n"
-    old = {"videoId": "video-1", "language": "ru", "name": "", "trackKind": "ASR"}
+    old = {"videoId": "video-1", "language": "ru", "name": "", "trackKind": "asr"}
     before = {"auto": old}
     created = {
         "videoId": "video-1",

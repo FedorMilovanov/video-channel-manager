@@ -186,6 +186,33 @@ OWNER_PUBLISH_FIRST_POLICY_URL = (
 OWNER_PUBLISH_FIRST_COMMENT_ID = 7287596085
 OWNER_PUBLISH_FIRST_PR_NUMBER = 1148
 OWNER_PUBLISH_FIRST_MERGED_COMMIT_SHA = "d3b68e70d84e75a348c0bf7bd7d2f514c0cdbac7"
+# PR #1148 is the owner's publish-first decision for 18 quote-v6 candidates.
+# PR #1164 explicitly references it while separately authorizing this exact
+# Series 04 quiz release; only the #1164 merge grants quiz-series authority.
+OWNER_SERIES04_DECISION_URL = "https://github.com/FedorMilovanov/video-channel-manager/pull/1164"
+OWNER_SERIES04_DECISION_PR_NUMBER = 1164
+OWNER_SERIES04_DECISION_MERGED_COMMIT_SHA = "80901e1912290d6f87d2094ce9712def0e1ca6c9"
+OWNER_SERIES04_AUTHORIZATION = (
+    "Owner-authorized publish-first rollout of lordchrist-quiz-series-04 on 2026-11-30 "
+    "with 4 distractor refinements, 2-2-2-2 answer balance, and 48h schedule starting "
+    "2026-12-01 13:00 MSK; human review follows verified Telegram publication."
+)
+# Pin the exact publication IDs and source hashes contained in the #1164 merge.
+# Comparing against this list prevents a mutable spec and local signoff from
+# being changed together while reusing the old owner authorization.
+OWNER_SERIES04_APPROVED_ITEMS = (
+    (
+        "lordchrist-quiz-s04-melchizedek-greater",
+        "sha256:6ac7d8c4b9c54749883ba1435c65d93bf109e15e34925e0fc1b23a761663425b",
+    ),
+    ("lordchrist-quiz-s04-ark-right-order", "sha256:70878f3236f095686f18feae3a0dc1e0c091f20eb098202659c1cb84e1110dcc"),
+    ("lordchrist-quiz-s04-bronze-serpent", "sha256:c87885babfc7bb59aae0212a506ae7977797f9e0029b8cff720ad41b2d087fc9"),
+    ("lordchrist-quiz-s04-isaac-return", "sha256:7aef382bf607ef9b6682f09f655ca696cba6a2ab61fe33bf2dacd16a74999990"),
+    ("lordchrist-quiz-s04-david-bread", "sha256:9144bee340f0dd4cd796ab68edf68ea4113a1aea7e6748122d647ed53c161ff8"),
+    ("lordchrist-quiz-s04-one-sacrifice", "sha256:3af57b453aa1163fafec1dede22ea87cd8800336434cd961fcd00dc9b389e5df"),
+    ("lordchrist-quiz-s04-faith-and-works", "sha256:6798007dd6e0294cafb085278bd2969d7a06f1b63efb6ad00cb0ce6e395dcea6"),
+    ("lordchrist-quiz-s04-adam-christ", "sha256:9c07f4f7084f6ffcf86598153885d1df1f2fba7b773535b807fc0450aeb902ec"),
+)
 
 
 def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) -> None:
@@ -194,10 +221,10 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
     Historical Series 01/02 are retired; Series 03 has an unconditional
     execution HOLD. Their old sealed receipts must not be retroactively altered.
     A signoff file is a necessary record, not cryptographic proof that an
-    external person actually read the text; either independent GitHub PR review
-    provenance must be verified or explicit owner publish-first authorization
-    (PR #1148 comment 7287596085 + explicit owner series signoff) must bind
-    each exact item's source_sha256 without fabricating a human reviewer.
+    external person actually read the text. PR #1148 comment 7287596085 was
+    specific to 18 quote-v6 candidates. PR #1164 explicitly references that
+    owner decision while separately authorizing only Series 04 as a quiz
+    release; the exact #1164 merge is the quiz-series authority and is not reusable.
     """
     if series.series_id in {
         "lordchrist-quiz-series-01",
@@ -233,16 +260,25 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
         "post_vote_explanation_checked",
     )
     if approval_state == "owner_publish_first_post_publication_human_review":
+        if series.series_id != "lordchrist-quiz-series-04":
+            raise ValueError(
+                "owner publish-first authorization is restricted to Series 04; "
+                "future series require independent human review"
+            )
         if (
             signoff.get("owner_policy_decision_url") != OWNER_PUBLISH_FIRST_POLICY_URL
             or signoff.get("owner_policy_comment_id") != OWNER_PUBLISH_FIRST_COMMENT_ID
             or signoff.get("owner_policy_pr_number") != OWNER_PUBLISH_FIRST_PR_NUMBER
             or signoff.get("owner_policy_merged_commit_sha") != OWNER_PUBLISH_FIRST_MERGED_COMMIT_SHA
+            or signoff.get("owner_series_decision_url") != OWNER_SERIES04_DECISION_URL
+            or signoff.get("owner_series_decision_pr_number") != OWNER_SERIES04_DECISION_PR_NUMBER
+            or signoff.get("owner_series_decision_merged_commit_sha") != OWNER_SERIES04_DECISION_MERGED_COMMIT_SHA
+            or signoff.get("owner_series_authorization") != OWNER_SERIES04_AUTHORIZATION
             or signoff.get("independent_human_pre_publication_review_claimed") is not False
-            or not isinstance(signoff.get("owner_series_authorization"), str)
-            or not str(signoff.get("owner_series_authorization")).strip()
         ):
-            raise ValueError("owner publish-first quiz signoff is missing exact policy provenance")
+            raise ValueError(
+                "owner publish-first quiz signoff is missing exact policy and series authorization provenance"
+            )
         for spec, review in zip(series.items, reviews, strict=True):
             if not isinstance(review, dict):
                 raise ValueError("future quiz editorial item review must be an object")
@@ -264,8 +300,14 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
                 or any(review.get(field) is not True for field in requirements)
             ):
                 raise ValueError(
-                    f"future quiz editorial approval missing exact owner publish-first evidence for {spec.publication_id}"
+                    "future quiz editorial approval missing exact owner publish-first evidence "
+                    f"for {spec.publication_id}"
                 )
+        authorized_items = tuple((review["publication_id"], review["source_sha256"]) for review in reviews)
+        if authorized_items != OWNER_SERIES04_APPROVED_ITEMS:
+            raise ValueError(
+                "owner publish-first signoff differs from the exact Series 04 item set authorized by PR #1164"
+            )
         return
 
     for spec, review in zip(series.items, reviews, strict=True):
