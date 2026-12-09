@@ -812,10 +812,11 @@ def test_primary_ledger_rejects_duplicate_publication_keys(monkeypatch, tmp_path
     path = tmp_path / "ledger.json"
     path.write_text(raw, encoding="utf-8")
     monkeypatch.setattr(backlog.subprocess, "check_output", lambda *a, **k: raw.encode("utf-8"))
-    with pytest.raises(SystemExit, match="duplicate JSON key: x"):
-        if use_ref:
+    if use_ref:
+        with pytest.raises(SystemExit, match="duplicate JSON key: x"):
             backlog.load_ledger_from_ref(tmp_path, "state", path)
-        else:
+    else:
+        with pytest.raises(SystemExit, match="duplicate JSON key: x"):
             backlog.load_ledger(path)
 
 
