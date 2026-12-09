@@ -224,7 +224,7 @@
       "status": "owner_dispatch_only",
       "project_key": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "2d6978ed9d7c012983fb87adf60d7c79ec705f670dcc88605d531ee2f018c224",
+      "sha256": "90cdaea350943fb57f7e87df6423e48801896b9d9c0738c78da0d153e6931e8d",
       "reason": "Owner-approved Charnock 09-12 only; SHA-pinned manifest/workflow/ledger, fixed due Moscow slot, single GitHub workflow_dispatch; no Telegram provider client."
     },
     {

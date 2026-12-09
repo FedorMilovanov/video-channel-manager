@@ -34,7 +34,8 @@ stage() {
     --ledger "$LEDGER_PATH" \
     --run-id "$GITHUB_RUN_ID" \
     --run-attempt "$GITHUB_RUN_ATTEMPT" \
-    --github-sha "$GITHUB_SHA"
+    --github-sha "$GITHUB_SHA" \
+    --receipt-sha256 "${EXPECTED_RECEIPT_SHA256:-}"
 }
 
 persist() {
@@ -57,6 +58,15 @@ git worktree add "$state_dir" origin/state/lordchrist-telegram
 test -f "$LEDGER_PATH"
 git -C "$state_dir" config user.name "lordchrist-charnock-schedule[bot]"
 git -C "$state_dir" config user.email "lordchrist-charnock-schedule@users.noreply.github.com"
+
+if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then
+  [[ "${EXPECTED_RECEIPT_SHA256:-}" =~ ^[a-f0-9]{64}$ ]] || exit 3
+  [[ "$(git -C "$state_dir" rev-parse HEAD)" == "$(git ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)" ]] || exit 3
+  stage reconcile
+  persist "reconciled-public-readback"
+  exit 0
+fi
+[[ "${RECOVERY_MODE:-send}" == "send" && "${RECOVERY_READBACK_ONLY:-false}" != "true" ]] || exit 3
 
 stage prepare
 persist "prepare"
