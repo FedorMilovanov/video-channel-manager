@@ -3,14 +3,15 @@ from __future__ import annotations
 import copy
 import random
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
 
 from video_channel_manager.platforms.http import RequestRateLimiter, RetryPolicy
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig
-from video_channel_manager.platforms.youtube.store import TokenStore, reserve_shared_quota
+from video_channel_manager.platforms.youtube.store import TokenStore, YouTubeQuotaBlocked, reserve_shared_quota
 from video_channel_manager.platforms.youtube.writer import (
     VideoDescriptionSnapshot,
     YouTubeDescriptionWriter as BaseYouTubeDescriptionWriter,
@@ -109,6 +110,19 @@ class YouTubeDescriptionWriter(BaseYouTubeDescriptionWriter):
                 f"after {1 + len(self._verification_delays)} reads; last revision: {observed}{extra}."
             )
 
+    @contextmanager
+    def reserve_localization_execution(self) -> Iterator[None]:
+        """Reserve CLI preflight, one PUT, and every bounded verification GET."""
+        guard = self._quota_guard
+        if guard is None:
+            raise YouTubeWriteError("Localization execution requires a shared project quota guard")
+        units = 50 + (4 + len(self._verification_delays)) * self.retry_policy.max_attempts
+        try:
+            with guard.reserve(units, require_reviewed=True):
+                yield
+        except YouTubeQuotaBlocked as exc:
+            raise YouTubeWriteError(str(exc)) from exc
+
     def replace_localized_description(
         self,
         *,
@@ -123,6 +137,9 @@ class YouTubeDescriptionWriter(BaseYouTubeDescriptionWriter):
         language: str,
         expected_localized_description: str,
         new_description: str,
+        project_key: str | None = None,
+        new_title: str | None = None,
+        absent_snippet_fields: tuple[str, ...] = (),
     ) -> VideoDescriptionSnapshot:
         """Retry only safe GET verification after a completed one-shot locale PUT.
 
@@ -148,6 +165,9 @@ class YouTubeDescriptionWriter(BaseYouTubeDescriptionWriter):
                     language=language,
                     expected_localized_description=expected_localized_description,
                     new_description=new_description,
+                    project_key=project_key,
+                    new_title=new_title,
+                    absent_snippet_fields=absent_snippet_fields,
                 )
             except YouTubeWriteError as exc:
                 # Preflight conflicts, HTTP failures, quota and ambiguous PUT
@@ -159,6 +179,8 @@ class YouTubeDescriptionWriter(BaseYouTubeDescriptionWriter):
 
             expected_map = copy.deepcopy(expected_localizations)
             expected_map[language]["description"] = new_description
+            if new_title is not None:
+                expected_map[language]["title"] = new_title
             last_failed: list[str] = []
             for delay in self._verification_delays:
                 if delay:
@@ -174,6 +196,7 @@ class YouTubeDescriptionWriter(BaseYouTubeDescriptionWriter):
                     privacy=expected_privacy,
                     duration=expected_duration,
                     localizations=expected_map,
+                    absent_snippet_fields=absent_snippet_fields,
                 )
                 if not failures:
                     return observed

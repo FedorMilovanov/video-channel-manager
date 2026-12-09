@@ -127,6 +127,7 @@ def test_compare_reports_missing_collection_placement_from_reviewed_ids() -> Non
     result = compare_audit_packages(
         source,
         target,
+        reviewed_video_mapping={"yt-1": "vk-1"},
         reviewed_collection_mapping={"playlist": "album"},
     )
 

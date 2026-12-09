@@ -29,6 +29,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
+from youtube_privacy_fixtures import record_test_privacy_consent
 from video_channel_manager.instagram.local_resumable import (
     InstagramLocalPublishManifest,
     InstagramResumableProviderClient,
@@ -333,6 +334,7 @@ def _youtube_provider(
             expires_at=datetime.now(UTC) + timedelta(hours=2),
         ),
     )
+    record_test_privacy_consent(store, "legendary-poet", "UC-test-legendary-poet")
     provider = YouTubeReleaseProvider(
         client_config=InstalledClientConfig(client_id="client", client_secret="secret"),
         token_store=store,

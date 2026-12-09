@@ -9,6 +9,7 @@ from video_channel_manager.platforms.youtube.client import YouTubeApiClient, _re
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.service import YouTubeInventoryService
 from video_channel_manager.platforms.youtube.store import TokenStore
+from youtube_privacy_fixtures import record_test_privacy_consent
 
 
 def test_video_revision_ignores_only_volatile_etag() -> None:
@@ -36,6 +37,7 @@ def _client(tmp_path: Path) -> YouTubeApiClient:
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
+    record_test_privacy_consent(store, "default", "UC1")
     config = InstalledClientConfig(client_id="id", client_secret="secret")
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -171,6 +173,7 @@ def test_safe_read_retries_transient_http_and_reports_attempts(tmp_path: Path) -
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
+    record_test_privacy_consent(store, "default", "UC1")
     calls = 0
     sleeps: list[float] = []
 
@@ -208,6 +211,7 @@ def test_uploads_playlist_id_is_cached_for_client_lifecycle(tmp_path: Path) -> N
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
+    record_test_privacy_consent(store, "default", "UC1")
     channel_lookups = 0
 
     def handler(request: httpx.Request) -> httpx.Response:

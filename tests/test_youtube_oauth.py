@@ -317,3 +317,117 @@ def test_oauth_payload_and_refresh_validation_errors(tmp_path: Path) -> None:
         flow_bad.exchange_code(code="c", redirect_uri="http://127.0.0.1/cb", code_verifier="v")
     with pytest.raises(OAuthFlowError, match="non-object payload"):
         flow_bad.exchange_code(code="c", redirect_uri="http://127.0.0.1/cb", code_verifier="v")
+
+
+def test_revocation_posts_refresh_token_once_to_fixed_google_endpoint(tmp_path: Path) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200)
+
+    token = OAuthToken(
+        access_token="test-access",
+        refresh_token="test-refresh",
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
+    assert len(requests) == 1
+    request = requests[0]
+    assert request.method == "POST"
+    assert str(request.url) == "https://oauth2.googleapis.com/revoke"
+    assert parse_qs(request.content.decode()) == {"token": ["test-refresh"]}
+    assert "authorization" not in request.headers
+
+
+@pytest.mark.parametrize("status", [302, 400, 429, 503])
+def test_revocation_rejects_non_success_without_replay_or_redirect(tmp_path: Path, status: int) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(
+            status,
+            text="test-access-sensitive",
+            headers={"Location": "https://other.invalid/revoke"},
+        )
+
+    token = OAuthToken(access_token="test-access-sensitive", expires_at=datetime.now(UTC))
+    with httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
+        with pytest.raises(OAuthFlowError, match="revocation not confirmed") as captured:
+            InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
+    assert len(requests) == 1
+    assert "test-access-sensitive" not in str(captured.value)
+    assert parse_qs(requests[0].content.decode()) == {"token": ["test-access-sensitive"]}
+
+
+def test_revocation_timeout_is_ambiguous_and_not_replayed(tmp_path: Path) -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        raise httpx.ReadTimeout("test-sensitive-token", request=request)
+
+    token = OAuthToken(access_token="test-sensitive-token", expires_at=datetime.now(UTC))
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(OAuthFlowError, match="outcome unknown") as captured:
+            InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
+    assert calls == 1
+    assert "test-sensitive-token" not in str(captured.value)
+
+
+def test_revocation_blank_credential_never_dispatches(tmp_path: Path) -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200)
+
+    token = OAuthToken(access_token=" ", expires_at=datetime.now(UTC))
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(OAuthFlowError, match="No usable credential"):
+            InstalledOAuthFlow(_config(tmp_path), http_client=client).revoke(token)
+    assert calls == 0
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+@pytest.mark.parametrize("operation", ["exchange", "refresh"])
+def test_oauth_token_redirect_is_rejected_without_forwarding_credentials(
+    tmp_path: Path, status: int, operation: str
+) -> None:
+    config = _config(tmp_path)
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(status, headers={"Location": "https://destination.invalid/token"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
+        flow = InstalledOAuthFlow(config, http_client=client)
+        if operation == "exchange":
+
+            def request():
+                return flow.exchange_code(
+                    code="synthetic-code", redirect_uri="http://127.0.0.1/callback", code_verifier="verifier"
+                )
+
+        else:
+
+            def request():
+                return flow.refresh(
+                    OAuthToken(
+                        access_token="synthetic-access",
+                        refresh_token="synthetic-refresh",
+                        expires_at=datetime.now(UTC) - timedelta(minutes=5),
+                    )
+                )
+
+        with pytest.raises(OAuthFlowError, match=f"HTTP {status} redirect") as captured:
+            request()
+    assert len(requests) == 1
+    assert str(requests[0].url) == config.token_uri
+    assert "destination.invalid" not in str(captured.value)
+    assert "synthetic-refresh" not in str(captured.value)

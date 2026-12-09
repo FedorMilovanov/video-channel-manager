@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import pytest
 
+from youtube_privacy_fixtures import record_test_privacy_consent
 from video_channel_manager.platforms.http import RetryPolicy
 from video_channel_manager.platforms.vk.editorial_writer import VkEditorialWriter
 from video_channel_manager.platforms.vk.models import VkAccessToken
@@ -191,6 +192,7 @@ def test_youtube_comment_update_timeout_is_attempted_once(tmp_path: Path) -> Non
 
     store = TokenStore(tmp_path / "youtube")
     store.save_token("account", _youtube_token())
+    record_test_privacy_consent(store, "account", "channel-1")
     writer = YouTubeCommentWriter(
         client_config=InstalledClientConfig(client_id="client", client_secret="secret"),
         token_store=store,

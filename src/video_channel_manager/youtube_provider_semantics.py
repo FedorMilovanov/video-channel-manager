@@ -148,6 +148,6 @@ def manual_caption_ids(tracks: Mapping[str, Any], language: str, name: str) -> l
         kind = snippet.get("trackKind")
         if not isinstance(lang, str) or not lang or not isinstance(track_name, str) or not isinstance(kind, str):
             raise ValueError("Incomplete caption language/name/kind inventory.")
-        if kind != "ASR" and lang.casefold() == language.casefold() and track_name == name:
+        if kind.casefold() != "asr" and lang.casefold() == language.casefold() and track_name == name:
             ids.append(track_id)
     return ids
