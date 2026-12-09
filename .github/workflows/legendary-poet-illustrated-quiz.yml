@@ -46,17 +46,18 @@ jobs:
       CONFIRMATION: ${{ inputs.confirm }}
     steps:
       - name: Check out exact main runtime
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
-          persist-credentials: true
+          persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
       - name: Install exact Telegram runtime
-        run: python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
 
       - name: Validate single owner-authorized release and identity
         run: |
@@ -101,15 +102,24 @@ jobs:
         run: python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
 
       - name: Open protected channel state checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          state_sha="$(git ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          git_state() {
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$auth" >&2
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
+          }
+          state_sha="$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
           if [[ -z "$state_sha" ]]; then
             [[ "$OPERATION" == initialize ]] || { echo "State must be initialized separately"; exit 2; }
             git worktree add --detach "$STATE_DIR" "$GITHUB_SHA"
             git -C "$STATE_DIR" switch --orphan "$STATE_BRANCH"
           else
-            git fetch --no-tags origin "refs/heads/$STATE_BRANCH"
+            git_state fetch --no-tags origin "refs/heads/$STATE_BRANCH"
             git worktree add --detach "$STATE_DIR" "$state_sha"
             [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$state_sha" ]]
           fi
@@ -120,17 +130,26 @@ jobs:
 
       - name: Initialize exact ledger without provider access
         if: inputs.operation == 'initialize'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          git_state() {
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$auth" >&2
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
+          }
           [[ ! -e "$STATE_DIR/$RELEASE_RELATIVE_DIR" ]]
           mkdir -p "$STATE_DIR/$RELEASE_RELATIVE_DIR"
           cp "$RELEASE_PATH" "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json"
           python -m video_channel_manager.telegram_multichannel_cli initialize-ledger --release "$RELEASE_PATH" --output "$LEDGER_PATH" --confirm "$CONFIRMATION"
-          [[ "$(git ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
+          [[ "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR"
           git -C "$STATE_DIR" commit -m "Initialize exact Legendary Poet quiz state [skip ci]"
-          git -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
       - name: Fresh target preflight and prepare exact manual dispatch
         if: inputs.operation == 'publish'
@@ -150,18 +169,27 @@ jobs:
 
       - name: Persist and verify durable intent before provider mutation
         if: inputs.operation == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          git_state() {
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$auth" >&2
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
+          }
           evidence="$RELEASE_RELATIVE_DIR/dispatches/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$STATE_DIR/$evidence"
           cp "$ENVELOPE_PATH" "$STATE_DIR/$evidence/dispatch.json"
-          [[ "$(git ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
+          [[ "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$evidence/dispatch.json"
           git -C "$STATE_DIR" commit -m "Record Legendary Poet quiz intent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
-          git -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
           intent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
-          [[ "$intent_sha" == "$(git ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
-          git fetch --no-tags origin "refs/heads/$STATE_BRANCH"
+          [[ "$intent_sha" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          git_state fetch --no-tags origin "refs/heads/$STATE_BRANCH"
           git show "$intent_sha:$RELEASE_RELATIVE_DIR/ledger.json" > .runtime/remote-ledger.json
           git show "$intent_sha:$evidence/dispatch.json" > .runtime/remote-dispatch.json
           python -m video_channel_manager.telegram_multichannel_cli verify-intent --release "$RELEASE_PATH" --ledger .runtime/remote-ledger.json --envelope .runtime/remote-dispatch.json
@@ -173,8 +201,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          git_state() {
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$auth" >&2
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
+          }
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
-          [[ "$INTENT_SHA" == "$(git ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ "$INTENT_SHA" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
       - name: Send exactly one native illustrated quiz
         if: inputs.operation == 'publish'
@@ -193,7 +228,7 @@ jobs:
 
       - name: Archive provider outcome before state transition
         if: ${{ !cancelled() && steps.send.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: legendary-poet-quiz-outcome-${{ github.run_id }}-${{ github.run_attempt }}
           path: .runtime/legendary-quiz-outcome.json
@@ -204,19 +239,27 @@ jobs:
       - name: Apply exact outcome and verify protected state
         if: ${{ !cancelled() && steps.send.outcome == 'success' }}
         env:
+          GH_TOKEN: ${{ github.token }}
           SEND_EXIT: ${{ steps.send.outputs.exit_code }}
         run: |
           set -euo pipefail
+          git_state() {
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$auth" >&2
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
+          }
           [[ -f "$OUTCOME_PATH" ]] || { echo "Ambiguous intent remains blocking. Do not retry."; exit 4; }
-          [[ "$INTENT_SHA" == "$(git ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ "$INTENT_SHA" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
           python -m video_channel_manager.telegram_multichannel_cli apply-outcome \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" --envelope "$ENVELOPE_PATH" --outcome "$OUTCOME_PATH"
           evidence="$RELEASE_RELATIVE_DIR/dispatches/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           cp "$OUTCOME_PATH" "$STATE_DIR/$evidence/outcome.json"
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$evidence/outcome.json"
           git -C "$STATE_DIR" commit -m "Record Legendary Poet quiz outcome $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
-          git -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
           [[ "$SEND_EXIT" == 0 ]]
           python - <<'PY'
