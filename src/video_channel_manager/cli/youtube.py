@@ -73,7 +73,10 @@ from video_channel_manager.platforms.youtube.privacy import (
     require_current_privacy_consent,
 )
 from video_channel_manager.platforms.youtube.retention import inspect_owner_audit_export
-from video_channel_manager.platforms.youtube.tlp_localization_source import require_tlp_source_preservation
+from video_channel_manager.platforms.youtube.tlp_localization_source import (
+    require_tlp_locale_write_allowed,
+    require_tlp_source_preservation,
+)
 from video_channel_manager.platforms.youtube.store import ProjectQuotaGuard, YouTubeQuotaBlocked
 from video_channel_manager.platforms.youtube.write_lock import local_youtube_write_lock
 from video_channel_manager.youtube_release_provider import (
@@ -2182,6 +2185,8 @@ def apply_localization_fix(
             )
         ):
             raise ValueError("Incomplete localization plan.")
+        if tlp:
+            require_tlp_locale_write_allowed(video_id=video_id, language=language)
         protected = ("title", "categoryId", "tags", "defaultLanguage", "defaultAudioLanguage")
         absent = payload.get("absent_snippet_fields", []) if tlp else []
         if absent not in ([], ["defaultAudioLanguage"]):
