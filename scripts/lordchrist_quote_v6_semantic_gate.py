@@ -18,7 +18,14 @@ from collections.abc import Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from scripts.lordchrist_quote_v6_native_readonly import QuoteV6NativePost, QuoteV6NativeQueue
+from scripts.lordchrist_quote_v6_native_readonly import (
+    SPACING_V6_DIGEST,
+    SPACING_V6_IDS,
+    QuoteV6NativePost,
+    QuoteV6NativeQueue,
+    build_attribution_spacing_v6_queue,
+    build_editorial_v5_quote_v6_native_queue,
+)
 
 REVIEW_PATH = Path("content/telegram/lordchrist/quote-v6-semantic-review-v1.json")
 ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-v6-semantic-activation-v1.json")
@@ -88,6 +95,21 @@ def require_semantic_approval(
     approved that exact commit and source blob. No local claimed 'approved_by'
     flag, passing tests, or user-requested prior release is sufficient.
     """
+    if queue.digest == SPACING_V6_DIGEST:
+        # The existing source/rights evidence remains exact for the predecessor.
+        # Accept its binding only after proving the reviewed one-LF transformation,
+        # not for arbitrary payload changes or any historical publication.
+        candidate = build_attribution_spacing_v6_queue(root)
+        if queue != candidate or post.publication_id not in SPACING_V6_IDS:
+            raise SemanticApprovalHold("spacing revision is not the exact pending-only candidate")
+        current = next(item for item in candidate.posts if item.publication_id == post.publication_id)
+        if post != current:
+            raise SemanticApprovalHold("spacing revision payload differs from the exact candidate")
+        previous = build_editorial_v5_quote_v6_native_queue(root)
+        original = next(item for item in previous.posts if item.publication_id == post.publication_id)
+        require_semantic_approval(root, previous, original, github_get=github_get)
+        return
+
     register = _load(root, REVIEW_PATH)
     activation = _load(root, ACTIVATION_PATH)
     if (
