@@ -71,7 +71,7 @@ class GenericPollPayload(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-poll-payload"]
-    schema_version: Literal[4]
+    schema_version: Literal[4, 5]
     project_key: str
     channel_username: str
     publication_id: str
@@ -90,6 +90,8 @@ class GenericPollPayload(BaseModel):
 
     @model_validator(mode="after")
     def validate_quiz_fields(self) -> "GenericPollPayload":
+        if type(self) is GenericPollPayload and self.schema_version != 4:
+            raise ValueError("plain poll cannot masquerade as illustrated quiz schema v5")
         if any(not option.strip() or len(option) > 100 for option in self.options):
             raise ValueError("poll options must contain 1..100 visible characters")
         if self.poll_type == "quiz":
@@ -103,6 +105,26 @@ class GenericPollPayload(BaseModel):
                 raise ValueError("quiz with multiple correct answers must allow multiple answers")
         elif self.correct_option_ids is not None or self.explanation is not None:
             raise ValueError("regular poll must not include quiz-only fields")
+        return self
+
+
+class GenericIllustratedQuizPayload(GenericPollPayload):
+    """V5 quiz with a reviewed JPEG revealed in the answer, not the question."""
+
+    schema_version: Literal[5] = 5
+    media_path: str = Field(min_length=1, max_length=500)
+    media_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    media_byte_size: int = Field(gt=0, le=10_000_000)
+    media_filename: str = Field(min_length=5, max_length=128, pattern=r"^[A-Za-z0-9._-]+$")
+    media_mime_type: Literal["image/jpeg"] = "image/jpeg"
+
+    @model_validator(mode="after")
+    def validate_explanation_media(self) -> "GenericIllustratedQuizPayload":
+        if self.poll_type != "quiz" or not self.explanation:
+            raise ValueError("illustrated quiz requires quiz mode and explanation")
+        path = Path(self.media_path)
+        if path.is_absolute() or ".." in path.parts:
+            raise ValueError("quiz media_path must be repository-relative without parent traversal")
         return self
 
 
@@ -278,6 +300,46 @@ def render_poll_payload(
         allows_revoting=effective_allows_revoting,
         members_only=members_only,
     )
+
+
+def render_illustrated_quiz_payload(
+    profile: TelegramChannelProfile,
+    *,
+    publication_id: str,
+    question: str,
+    options: tuple[str, ...],
+    correct_option_ids: tuple[int, ...],
+    explanation: str,
+    media_path: str,
+    media_sha256: str,
+    media_byte_size: int,
+    media_filename: str,
+    description: str | None = None,
+    allows_multiple_answers: bool = False,
+) -> GenericIllustratedQuizPayload:
+    base = render_poll_payload(
+        profile,
+        publication_id=publication_id,
+        question=question,
+        options=options,
+        poll_type="quiz",
+        correct_option_ids=correct_option_ids,
+        explanation=explanation,
+        description=description,
+        allows_multiple_answers=allows_multiple_answers,
+    )
+    fields = base.model_dump(mode="json")
+    fields.update(
+        schema_version=5,
+        media_path=media_path,
+        media_sha256=media_sha256,
+        media_byte_size=media_byte_size,
+        media_filename=media_filename,
+        media_mime_type="image/jpeg",
+    )
+    fields.pop("provider_payload_sha256")
+    fields["provider_payload_sha256"] = _sha256_payload({"kind": "illustrated-quiz", **fields})
+    return GenericIllustratedQuizPayload.model_validate(fields)
 
 
 def render_photo_payload(
@@ -626,7 +688,7 @@ class _PhotoMultipartClient:
         )
 
 
-def _read_exact_photo_media(payload: GenericPhotoPayload) -> bytes:
+def _read_exact_photo_media(payload: GenericPhotoPayload | GenericIllustratedQuizPayload) -> bytes:
     try:
         media = Path(payload.media_path).read_bytes()
     except OSError as exc:
@@ -637,6 +699,28 @@ def _read_exact_photo_media(payload: GenericPhotoPayload) -> bytes:
     if actual_sha256 != payload.media_sha256:
         raise ValueError("Telegram photo media SHA-256 differs from reviewed payload")
     return media
+
+
+def _multipart_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+class _QuizMultipartClient:
+    def __init__(self, client: httpx.Client, payload: GenericIllustratedQuizPayload, media: bytes) -> None:
+        self._client = client
+        self._payload = payload
+        self._media = media
+
+    def post(self, url: str, *, json: dict[str, Any]) -> httpx.Response:
+        if json.get("explanation_media") != {"type": "photo", "media": "attach://explanation_photo"}:
+            raise ValueError("quiz adapter requires exact explanation attachment")
+        # Telegram multipart requires JSON serialization of arrays, booleans and objects.
+        data = {key: value if isinstance(value, str) else _multipart_json(value) for key, value in json.items()}
+        return self._client.post(
+            url,
+            data=data,
+            files={"explanation_photo": (self._payload.media_filename, self._media, self._payload.media_mime_type)},
+        )
 
 
 def send_message_once(
@@ -749,6 +833,14 @@ def send_poll_once(
         if payload.explanation:
             provider_payload["explanation"] = payload.explanation
 
+    media = None
+    if isinstance(payload, GenericIllustratedQuizPayload):
+        fields = payload.model_dump(mode="json", exclude={"provider_payload_sha256"})
+        if _sha256_payload({"kind": "illustrated-quiz", **fields}) != payload.provider_payload_sha256:
+            raise ValueError("illustrated quiz digest differs from reviewed fields")
+        media = _read_exact_photo_media(payload)
+        provider_payload["explanation_media"] = {"type": "photo", "media": "attach://explanation_photo"}
+
     own_client = client is None
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15),
@@ -756,9 +848,12 @@ def send_poll_once(
         trust_env=False,
     )
     try:
+        request_client = http_client
+        if isinstance(payload, GenericIllustratedQuizPayload) and media is not None:
+            request_client = cast(httpx.Client, _QuizMultipartClient(http_client, payload, media))
         message = _result_dict(
             _api_call(
-                http_client,
+                request_client,
                 api_base=api_base,
                 token=token,
                 method="sendPoll",
@@ -822,6 +917,19 @@ def send_poll_once(
                 raise TelegramApiError(
                     "Telegram returned quiz explanation that differs from payload", provider_effect="may_exist"
                 )
+            if isinstance(payload, GenericIllustratedQuizPayload):
+                attachment = poll.get("explanation_media")
+                photos = (
+                    attachment.get("photo")
+                    if isinstance(attachment, dict) and attachment.get("type") == "photo"
+                    else None
+                )
+                if not isinstance(photos, list) or not any(
+                    isinstance(photo, dict) and photo.get("file_id") and photo.get("file_unique_id") for photo in photos
+                ):
+                    raise TelegramApiError(
+                        "Telegram returned quiz without verified explanation photo", provider_effect="may_exist"
+                    )
         message_id = _message_id(message)
         return _receipt(
             profile,
@@ -930,6 +1038,7 @@ __all__ = [
     "GenericPhotoPayload",
     "GenericRichPhotoPayload",
     "GenericPollPayload",
+    "GenericIllustratedQuizPayload",
     "GenericSendReceipt",
     "GenericTargetProof",
     "ProviderEffect",
@@ -938,6 +1047,7 @@ __all__ = [
     "render_message_payload",
     "render_photo_payload",
     "render_poll_payload",
+    "render_illustrated_quiz_payload",
     "send_message_once",
     "send_photo_once",
     "send_poll_once",

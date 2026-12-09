@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -11,8 +13,10 @@ from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_multichannel_transport import (
     MUTATION_TRANSPORT_RETRIES,
     READ_ONLY_TRANSPORT_RETRIES,
+    GenericIllustratedQuizPayload,
     GenericTargetProof,
     TelegramApiError,
+    render_illustrated_quiz_payload,
     render_message_payload,
     render_poll_payload,
     send_message_once,
@@ -419,3 +423,102 @@ def test_send_poll_once_rejects_returned_quiz_explanation_drift() -> None:
             send_poll_once(profile, target, payload, token="test-token", client=client, now=NOW)
 
     assert exc_info.value.provider_effect == "may_exist"
+
+
+def _illustrated_payload(profile, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    media = b"reviewed-image-bytes"
+    Path("answer.jpg").write_bytes(media)
+    return render_illustrated_quiz_payload(
+        profile,
+        publication_id="svodka-illustrated-quiz-test",
+        question="Which answer?",
+        options=("One", "Two"),
+        correct_option_ids=(1,),
+        explanation="Answer with historical illustration.",
+        media_path="answer.jpg",
+        media_sha256="sha256:" + hashlib.sha256(media).hexdigest(),
+        media_byte_size=len(media),
+        media_filename="answer.jpg",
+    )
+
+
+def test_illustrated_quiz_roundtrip_and_multipart(tmp_path, monkeypatch) -> None:
+    from pydantic import TypeAdapter
+
+    from video_channel_manager.telegram_multichannel_payloads import GenericProviderPayload
+
+    profile = _profile()
+    target = _target(profile)
+    payload = _illustrated_payload(profile, tmp_path, monkeypatch)
+    restored = TypeAdapter(GenericProviderPayload).validate_json(payload.model_dump_json())
+    assert isinstance(restored, GenericIllustratedQuizPayload)
+    assert restored == payload
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        assert request.url.path.endswith("/sendPoll")
+        assert "multipart/form-data" in request.headers["Content-Type"]
+        body = request.content
+        assert b'name="explanation_media"' in body
+        assert b"attach://explanation_photo" in body
+        assert b'name="explanation_photo"; filename="answer.jpg"' in body
+        assert b"reviewed-image-bytes" in body
+        assert b'name="correct_option_ids"' in body
+        result = _telegram_result(payload)
+        result["result"]["poll"]["explanation_media"] = {
+            "type": "photo",
+            "photo": [{"file_id": "photo-id", "file_unique_id": "unique-id", "width": 100, "height": 100}],
+        }
+        return httpx.Response(200, json=result)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        receipt = send_poll_once(profile, target, restored, token="test-token", client=client, now=NOW)
+    assert len(calls) == 1
+    assert receipt.provider_effect == "verified"
+
+
+def test_illustrated_quiz_missing_photo_echo_is_ambiguous(tmp_path, monkeypatch) -> None:
+    profile = _profile()
+    payload = _illustrated_payload(profile, tmp_path, monkeypatch)
+    with httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=_telegram_result(payload)))
+    ) as client:
+        with pytest.raises(TelegramApiError, match="without verified explanation photo") as error:
+            send_poll_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
+    assert error.value.provider_effect == "may_exist"
+    assert not error.value.retryable
+
+
+def test_illustrated_quiz_changed_media_never_dispatches(tmp_path, monkeypatch) -> None:
+    profile = _profile()
+    payload = _illustrated_payload(profile, tmp_path, monkeypatch)
+    Path("answer.jpg").write_bytes(b"wrong-image")
+    calls = []
+    with httpx.Client(transport=httpx.MockTransport(calls.append)) as client:
+        with pytest.raises(ValueError, match="byte-size differs"):
+            send_poll_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
+    assert not calls
+
+
+def test_illustrated_quiz_digest_covers_attachment(tmp_path, monkeypatch) -> None:
+    profile = _profile()
+    payload = _illustrated_payload(profile, tmp_path, monkeypatch)
+    tampered = payload.model_copy(update={"media_filename": "changed.jpg"})
+    calls = []
+    with httpx.Client(transport=httpx.MockTransport(calls.append)) as client:
+        with pytest.raises(ValueError, match="digest differs"):
+            send_poll_once(profile, _target(profile), tampered, token="test-token", client=client, now=NOW)
+    assert not calls
+
+
+def test_illustrated_quiz_cannot_be_read_as_plain_v4(tmp_path, monkeypatch) -> None:
+    from video_channel_manager.telegram_multichannel_transport import GenericPollPayload
+
+    payload = _illustrated_payload(_profile(), tmp_path, monkeypatch)
+    stripped = payload.model_dump(
+        exclude={"media_path", "media_sha256", "media_byte_size", "media_filename", "media_mime_type"}
+    )
+    with pytest.raises(ValueError, match="cannot masquerade"):
+        GenericPollPayload.model_validate(stripped)
