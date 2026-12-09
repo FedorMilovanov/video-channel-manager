@@ -113,15 +113,15 @@ def test_migration_refuses_any_new_publishing_or_unknown_provider_effect(monkeyp
 
 def test_workflow_separates_state_migration_from_sending() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
-    assert "migrate-restyle" in workflow
+    assert "migrate-attribution-spacing-v6" in workflow
     assert "steps.invocation.outputs.migrate == 'true'" in workflow
     assert (
         'python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}"'
         in workflow
     )
     assert "steps.invocation.outputs.migrate != 'true'" in workflow
-    assert workflow.index("Guarded migration of exactly six pending quote-only v5 payloads (no send)") < workflow.index(
-        "Preflight exact Telegram bot"
+    assert workflow.index("Guarded migration of exactly nine pending attribution-spacing v6 payloads (no send)") < (
+        workflow.index("Preflight exact Telegram bot")
     )
 
 

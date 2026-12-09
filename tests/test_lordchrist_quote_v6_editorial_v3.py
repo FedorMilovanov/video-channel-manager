@@ -135,10 +135,11 @@ def test_owner_publish_first_gate_verifies_pr_merge_and_owner_comment(
 def test_skip_rights_blocked_item_refuses_cleared_items_and_isolates_hypothetical_blocker(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    queue = publisher.release_and_queue(ROOT)
+    queue = publisher.active_release_and_queue(ROOT)
     ledger = initialize_ledger(queue)
     for p in (
         publisher.RELEASE_PATH,
+        publisher.SPACING_V6_CANDIDATE_PATH,
         Path("content/telegram/lordchrist/quote-v6-dutch-primary-retranslation-v4.json"),
         REVIEW_PATH,
         Path(".github/workflows/lordchrist-telegram-poster.yml"),
@@ -151,29 +152,34 @@ def test_skip_rights_blocked_item_refuses_cleared_items_and_isolates_hypothetica
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes((ROOT / p).read_bytes())
 
-    monkeypatch.setattr(publisher, "load_ledger", lambda path, queue: ledger)
+    def load_active_ledger(path, actual_queue):
+        assert actual_queue == queue
+        assert ledger.queue_digest == actual_queue.digest
+        return ledger
+
+    monkeypatch.setattr(publisher, "load_ledger", load_active_ledger)
     monkeypatch.setattr(publisher, "save_ledger", lambda path, value: None)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda root: None)
 
-    # The 18 post-v2 items remain covered by the owner policy; Kuyper has no rights hold.
+    # The exact active pending Ryle item is rights-cleared under the owner policy.
     with pytest.raises(ValueError, match="cannot skip cleared"):
         publisher.skip_rights_blocked_item(
             tmp_path,
-            publication_id="lordchrist-kuyper-near-unto-god",
-            reason="Attempting to skip cleared Dutch 1908 item",
+            publication_id="lordchrist-ryle-nature-of-sin",
+            reason="Attempting to skip cleared active Ryle item",
             resolved_by="test",
         )
 
     # If a hypothetical item in tmp_path had rights_clearance != documented_cleared, skip_rights_blocked_item isolates it.
     rev = json.loads((tmp_path / REVIEW_PATH).read_text(encoding="utf-8"))
-    next(x for x in rev["entries"] if x["publication_id"] == "lordchrist-kuyper-near-unto-god")["rights_clearance"] = (
+    next(x for x in rev["entries"] if x["publication_id"] == "lordchrist-ryle-nature-of-sin")["rights_clearance"] = (
         "not_cleared"
     )
     (tmp_path / REVIEW_PATH).write_text(json.dumps(rev, ensure_ascii=False), encoding="utf-8")
     publisher.skip_rights_blocked_item(
         tmp_path,
-        publication_id="lordchrist-kuyper-near-unto-god",
+        publication_id="lordchrist-ryle-nature-of-sin",
         reason="Hypothetical rights hold in isolated test fixture",
         resolved_by="test",
     )
-    assert ledger.entries["lordchrist-kuyper-near-unto-god"].state == "skipped"
+    assert ledger.entries["lordchrist-ryle-nature-of-sin"].state == "skipped"
