@@ -1596,7 +1596,9 @@ def test_tlp_borodino_owner_exception_refuses_en_us_before_provider(
     raw["snippet"]["channelId"] = _TLP_CHANNEL
     args = _tlp_args(raw)
     args["project_key"] = project_key
-    writer = _writer(tmp_path, lambda _request: pytest.fail("owner exception reached provider"), account="legendary-poet")
+    writer = _writer(
+        tmp_path, lambda _request: pytest.fail("owner exception reached provider"), account="legendary-poet"
+    )
     try:
         with pytest.raises(YouTubeWriteError, match="Owner excludes en-US"):
             writer.replace_localized_description(**args)
