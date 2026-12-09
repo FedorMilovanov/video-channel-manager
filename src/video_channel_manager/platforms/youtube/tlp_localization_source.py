@@ -10,6 +10,14 @@ from video_channel_manager.platforms.youtube.lord_god_source_preservation import
 
 _URL = re.compile(r"https?://[^\s<>]+", re.I)
 
+TLP_EN_US_EXCLUDED_VIDEO_IDS = frozenset({"Qrdr0CfJAkY", "95lUWX6CCPk"})
+
+
+def require_tlp_locale_write_allowed(*, video_id: str, language: str) -> None:
+    """Honor exact owner exceptions without removing any existing localization."""
+    if language == "en-US" and video_id in TLP_EN_US_EXCLUDED_VIDEO_IDS:
+        raise ValueError(f"Owner excludes en-US localization changes for {video_id}; no PUT sent.")
+
 
 def require_tlp_source_preservation(*, video_id: str, primary: str, before: str, after: str, evidence: Any) -> None:
     if not isinstance(evidence, list):
