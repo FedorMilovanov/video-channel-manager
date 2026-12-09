@@ -463,13 +463,7 @@ def _require_sent_receipt_identity(original: dict[str, Any], source: dict[str, A
         raise RuntimeError("Invalid durable sent identity; reconcile without resend")
 
 
-def sent_receipt_digest(ledger: dict[str, Any], source: dict[str, Any]) -> str:
-    """Bind the entire previously acknowledged record, not today's send authority."""
-    if scheduled_reissue_preflight_status(ledger, source) != "sent":
-        raise RuntimeError("Reconciliation requires an existing provider-acknowledged sent receipt")
-    pid = source["publication_id"]
-    original = ledger["entries"][pid]
-    message_id = original["scheduled_reissue"]["new_message_id"]
+def _require_unique_replacement_message(ledger: dict[str, Any], pid: str, message_id: int) -> None:
     for other_pid, other in ledger["entries"].items():
         if other_pid == pid:
             continue
@@ -478,6 +472,16 @@ def sent_receipt_digest(ledger: dict[str, Any], source: dict[str, Any]) -> str:
             isinstance(replacement, dict) and replacement.get("new_message_id") == message_id
         ):
             raise RuntimeError("Replacement message identity belongs to another receipt")
+
+
+def sent_receipt_digest(ledger: dict[str, Any], source: dict[str, Any]) -> str:
+    """Bind the entire previously acknowledged record, not today's send authority."""
+    if scheduled_reissue_preflight_status(ledger, source) != "sent":
+        raise RuntimeError("Reconciliation requires an existing provider-acknowledged sent receipt")
+    pid = source["publication_id"]
+    original = ledger["entries"][pid]
+    message_id = original["scheduled_reissue"]["new_message_id"]
+    _require_unique_replacement_message(ledger, pid, message_id)
     return hashlib.sha256(
         json.dumps(original, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
@@ -636,7 +640,10 @@ def _select_due(
 
 
 class _PublicWidgetEvidence(HTMLParser):
-    """Only exact, complete Telegram message widgets supply positive evidence."""
+    """Exact, closed widgets outside explicitly non-rendered HTML subtrees.
+
+    This is structural evidence, not computed CSS or browser visibility proof.
+    """
 
     _VOID_TAGS = frozenset(
         {
@@ -656,11 +663,20 @@ class _PublicWidgetEvidence(HTMLParser):
             "wbr",
         }
     )
+    _RAW_TEXT_TAGS = frozenset(
+        {"script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext", "noscript"}
+    )
+    _EXCLUDED_TAGS = _RAW_TEXT_TAGS | {"template", "head", "select", "object", "svg", "math"}
+    _HIDDEN_STYLE = re.compile(
+        r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)"
+        r"|content-visibility\s*:\s*hidden)\s*(?:!\s*important\s*)?(?:;|$)",
+        re.IGNORECASE,
+    )
 
     def __init__(self, expected_post: str) -> None:
         super().__init__(convert_charrefs=True)
         self.expected_post = expected_post
-        self.stack: list[tuple[str, bool, bool]] = []
+        self.stack: list[tuple[str, bool, bool, bool]] = []
         self.posts: list[str] = []
         self.links: set[str] = set()
         self.errors: list[str] = []
@@ -668,43 +684,63 @@ class _PublicWidgetEvidence(HTMLParser):
         self.target_closed = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        values = dict(attrs)
-        classes = set((values.get("class") or "").split())
-        target = self.stack[-1][1] if self.stack else False
-        parent_error = self.stack[-1][2] if self.stack else False
+        if self.stack and self.stack[-1][0] in self._RAW_TEXT_TAGS:
+            return
+        values: dict[str, str | None] = {}
+        for key, value in attrs:
+            values.setdefault(key, value)
+        style = re.sub(r"/\*.*?\*/", "", values.get("style") or "", flags=re.DOTALL)
+        blocked = (
+            (self.stack[-1][3] if self.stack else False)
+            or tag in self._EXCLUDED_TAGS
+            or "hidden" in values
+            or "inert" in values
+            or (values.get("aria-hidden") or "").casefold() == "true"
+            or self._HIDDEN_STYLE.search(style) is not None
+        )
+        target = self.stack[-1][1] if self.stack and not blocked else False
+        parent_error = self.stack[-1][2] if self.stack and not blocked else False
         error = parent_error
-        if tag == "div" and "tgme_widget_message" in classes:
-            identity = values.get("data-post") or ""
-            self.posts.append(identity)
-            target = identity == self.expected_post
-        if tag == "div" and "tgme_widget_message_error" in classes and not parent_error:
-            self.error_parts = []
-            error = True
-        if tag == "a" and target and isinstance(values.get("href"), str):
-            self.links.add(str(values["href"]))
+        if not blocked:
+            classes = set((values.get("class") or "").split())
+            if tag == "div" and "tgme_widget_message" in classes:
+                identity = values.get("data-post") or ""
+                self.posts.append(identity)
+                target = identity == self.expected_post
+            if tag == "div" and "tgme_widget_message_error" in classes and not parent_error:
+                self.error_parts = []
+                error = True
+            if tag == "a" and target and isinstance(values.get("href"), str):
+                self.links.add(str(values["href"]))
         if tag not in self._VOID_TAGS:
-            self.stack.append((tag, target, error))
+            self.stack.append((tag, target, error, blocked))
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        # A slash does not close an ordinary non-void HTML element.
         self.handle_starttag(tag, attrs)
-        if tag not in self._VOID_TAGS:
-            self.handle_endtag(tag)
 
     def handle_data(self, data: str) -> None:
         if self.stack and self.stack[-1][2]:
             self.error_parts.append(data)
 
     def handle_endtag(self, tag: str) -> None:
+        if self.stack and self.stack[-1][0] in self._RAW_TEXT_TAGS:
+            raw_tag = self.stack[-1][0]
+            if raw_tag == "plaintext" or raw_tag != tag:
+                return
         for index in range(len(self.stack) - 1, -1, -1):
-            if self.stack[index][0] != tag:
+            current_tag, target, error, blocked = self.stack[index]
+            if current_tag != tag:
+                # A stray end tag inside a template must not close an outer widget.
+                if current_tag == "template":
+                    return
                 continue
-            _, target, error = self.stack[index]
             del self.stack[index:]
             parent_target = self.stack[-1][1] if self.stack else False
             parent_error = self.stack[-1][2] if self.stack else False
-            if error and not parent_error:
+            if not blocked and error and not parent_error:
                 self.errors.append(" ".join("".join(self.error_parts).split()))
-            if target and not parent_target and tag == "div":
+            if not blocked and target and not parent_target and tag == "div":
                 self.target_closed = True
             break
 
@@ -1029,6 +1065,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             or int((result.get("chat") or {}).get("id", 0)) != binding.chat_id
         ):
             raise RuntimeError("Telegram provider acknowledged a mismatched message identity")
+        _require_unique_replacement_message(ledger, args.publication_id, new_id)
         urls = {
             e.get("url") for e in result.get("entities", []) if isinstance(e, dict) and e.get("type") == "text_link"
         }
@@ -1053,6 +1090,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             or verified_message_id == source["deleted_telegram_message_id"]
         ):
             raise RuntimeError("Missing or invalid provider-acknowledged replacement message identity")
+        _require_unique_replacement_message(ledger, args.publication_id, verified_message_id)
         _prove_new_public_post(message_id=verified_message_id, telegraph_url=source["verified_telegraph_url"])
         receipt.update(
             state="verified", provider_effect="verified", verified_at_moscow=now.astimezone(MOSCOW).isoformat()

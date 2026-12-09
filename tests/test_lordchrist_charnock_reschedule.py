@@ -1165,3 +1165,93 @@ def test_daily_readback_trigger_refuses_any_other_stage(monkeypatch, tmp_path, s
     monkeypatch.setattr(m, "_ledger", lambda *a: pytest.fail("No ledger access"))
     with pytest.raises(RuntimeError, match="Readback-only trigger"):
         m.execute(args)
+
+
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        '<template>{}</template>',
+        '<div hidden>{}</div>',
+        '<div inert>{}</div>',
+        '<div aria-hidden="true">{}</div>',
+        '<div style="DISPLAY: none !important">{}</div>',
+        '<div style="visibility: collapse">{}</div>',
+        '<div style="content-visibility: hidden">{}</div>',
+        '<textarea>{}</textarea>',
+        '<title>{}</title>',
+        '<noscript>{}</noscript>',
+        '<template/>{}</template>',
+    ],
+)
+def test_inert_widget_and_links_cannot_prove_public_post(monkeypatch, wrapper):
+    anchor = f'<a href="{URL}">Read article</a>'
+    widget = '<div class="tgme_widget_message" data-post="lordchrist/1701">{}</div>'
+    for html in (wrapper.format(widget.format(anchor)), widget.format(wrapper.format(anchor))):
+        monkeypatch.setattr(m, "NEW_POST_PUBLIC_READBACK_DELAYS", (0,))
+        monkeypatch.setattr(
+            m.httpx,
+            "get",
+            lambda url, **kw: m.httpx.Response(
+                200, text=html, headers={"content-type": "text/html"}, request=m.httpx.Request("GET", url)
+            ),
+        )
+        evidence = m._public_widget(message_id=1701, timeout=1)
+        assert URL not in evidence.links
+        with pytest.raises(RuntimeError, match="reconcile the existing send receipt"):
+            m._prove_new_public_post(message_id=1701, telegraph_url=URL)
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<template><div class="tgme_widget_message_error">Post not found</div></template>',
+        '<div hidden><div class="tgme_widget_message_error">Post not found</div></div>',
+        '<textarea><div class="tgme_widget_message_error">Post not found</div></textarea>',
+        '<div class="tgme_widget_message_error">Post<span hidden> not found</span></div>',
+    ],
+)
+def test_inert_not_found_markup_does_not_corroborate_deletion(monkeypatch, markup):
+    monkeypatch.setattr(
+        m.httpx,
+        "get",
+        lambda url, **kw: m.httpx.Response(
+            200, text=markup, headers={"content-type": "text/html"}, request=m.httpx.Request("GET", url)
+        ),
+    )
+    assert m._public_widget(message_id=1596, timeout=1).status == "unknown"
+
+
+def test_raw_text_and_template_end_tags_do_not_close_outer_widget():
+    for inert in ("textarea", "template"):
+        evidence = m._PublicWidgetEvidence("lordchrist/1701")
+        evidence.feed(
+            f'<div class="tgme_widget_message" data-post="lordchrist/1701">'
+            f'<{inert}></div></{inert}><a href="{URL}">Read article</a>'
+        )
+        evidence.close()
+        assert evidence.status == "unknown"
+
+
+def test_normal_widget_ignores_hidden_decoys_but_accepts_visible_exact_link():
+    evidence = m._PublicWidgetEvidence("lordchrist/1701")
+    evidence.feed(
+        '<template><div class="tgme_widget_message" data-post="lordchrist/9999"></div></template>'
+        '<div class="tgme_widget_message" data-post="lordchrist/1701">'
+        '<div hidden><a href="https://telegra.ph/decoy">Hidden</a></div>'
+        f'<a href="{URL}">Read article</a></div>'
+    )
+    evidence.close()
+    assert evidence.status == "visible"
+    assert evidence.links == {URL}
+
+
+@pytest.mark.parametrize("other", [{"telegram_message_id": 1701}, {"scheduled_reissue": {"new_message_id": 1701}}])
+def test_normal_verify_rejects_replacement_owned_by_other_receipt(monkeypatch, tmp_path, other):
+    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="sent")
+    args.stage = "verify"
+    ledger["entries"]["other"] = other
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **kw: pytest.fail("Conflicting identity"))
+    monkeypatch.setattr(m, "save_ledger", lambda *a: pytest.fail("No state write"))
+    with pytest.raises(RuntimeError, match="belongs to another receipt"):
+        m.execute(args)
+    assert original["scheduled_reissue"]["state"] == "sent"
