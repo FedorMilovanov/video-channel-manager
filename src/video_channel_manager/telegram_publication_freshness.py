@@ -219,9 +219,9 @@ def scheduled_writer_admission(
         raise ValueError("admission timestamp must be timezone-aware")
     if not 1 <= max_lag_minutes <= 360:
         raise ValueError("max publication lag must be between 1 and 360 minutes")
-    require_execution_not_held(release)
     if not release.release_authorized:
         raise ValueError("scheduled admission requires an authorized immutable release")
+    require_execution_not_held(release)
     verify_ledger_against_release(ledger, release)
     decision = next_publication_freshness(release, ledger, now=now, max_lag_minutes=max_lag_minutes)
     if not decision.eligible and decision.reason == "release complete":

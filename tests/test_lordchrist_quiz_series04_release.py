@@ -192,6 +192,15 @@ def test_series04_can_initialize_prepare_and_dispatch_only_exact_authorized_payl
     assert prepared.envelope is not None
     assert prepared.envelope.publication_id == "lordchrist-quiz-s04-melchizedek-greater"
 
+    # A real durable intent remains blocked, even long after its slot.
+    original = ledger.model_dump_json()
+    required, admission = scheduled_writer_admission(
+        release, ledger, now=due_utc + timedelta(days=1), max_lag_minutes=360
+    )
+    assert required
+    assert "strict queue blocked" in admission.reason
+    assert ledger.model_dump_json() == original
+
     first_payload = release.items[0].payload
 
     def fake_telegram(request: httpx.Request) -> httpx.Response:
@@ -236,6 +245,11 @@ def test_series04_can_initialize_prepare_and_dispatch_only_exact_authorized_payl
     assert isinstance(receipt, GenericSendReceipt)
     mark_published(ledger, prepared.envelope, receipt)
     assert ledger.entries["lordchrist-quiz-s04-melchizedek-greater"].state == "published"
+    original = ledger.model_dump_json()
+    required, admission = scheduled_writer_admission(release, ledger, now=due_utc, max_lag_minutes=360)
+    assert not required
+    assert admission.reason == "publication_not_due"
+    assert ledger.model_dump_json() == original
 
     # Mutating a single word of an authorized Series 04 payload immediately trips the hold!
     tampered_payload = first_payload.model_copy(update={"question": first_payload.question + "?"})
