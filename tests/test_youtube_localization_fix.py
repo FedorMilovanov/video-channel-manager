@@ -1585,9 +1585,12 @@ def test_tlp_readonly_terminal_evidence(monkeypatch, tmp_path, receipt_mode, exp
     finally:
         w.close()
 
+
 @pytest.mark.parametrize("video_id", ["Qrdr0CfJAkY", "95lUWX6CCPk"])
 @pytest.mark.parametrize("project_key", [None, "legendary-poet"])
-def test_tlp_borodino_owner_exception_refuses_en_us_before_provider(tmp_path, video_id, project_key):
+def test_tlp_borodino_owner_exception_refuses_en_us_before_provider(
+    tmp_path: Path, video_id: str, project_key: str | None
+) -> None:
     raw = _raw()
     raw["id"] = video_id
     raw["snippet"]["channelId"] = _TLP_CHANNEL
@@ -1601,9 +1604,43 @@ def test_tlp_borodino_owner_exception_refuses_en_us_before_provider(tmp_path, vi
         writer.close()
 
 
-def test_tlp_borodino_owner_exceptions_are_exact_and_do_not_block_other_languages():
+def test_tlp_borodino_owner_exceptions_are_exact_and_do_not_block_other_languages() -> None:
     from video_channel_manager.platforms.youtube.tlp_localization_source import require_tlp_locale_write_allowed
 
     require_tlp_locale_write_allowed(video_id="L5R0QgwMsgY", language="en-US")
     require_tlp_locale_write_allowed(video_id="95lUWX6CCPk", language="fr")
     require_tlp_locale_write_allowed(video_id="Qrdr0CfJAkY", language="fr")
+
+
+@pytest.mark.parametrize("video_id", ["Qrdr0CfJAkY", "95lUWX6CCPk"])
+def test_tlp_borodino_owner_exception_refuses_cli_before_oauth(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, video_id: str
+) -> None:
+    import typer
+
+    from video_channel_manager.cli import youtube as cli
+
+    raw = _raw()
+    raw["id"] = video_id
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    plan, _, digest = _tlp_cli_plan(tmp_path, raw)
+    monkeypatch.setattr(cli, "prepare_windows_youtube_console", lambda: None)
+    monkeypatch.setattr(cli, "_writer_components", lambda *_args: pytest.fail("owner exception reached OAuth"))
+    backup = tmp_path / "backup.json"
+    result = tmp_path / "result.json"
+
+    with pytest.raises(typer.Exit) as error:
+        cli.apply_localization_fix(
+            plan,
+            account="legendary-poet",
+            confirm_channel=_TLP_CHANNEL,
+            execute=True,
+            confirm_target=video_id + "@en-US",
+            confirm_after_sha256=digest,
+            backup_output=backup,
+            result_output=result,
+            client_secret=None,
+        )
+
+    assert error.value.exit_code == 2
+    assert not backup.exists() and not result.exists()
