@@ -467,8 +467,8 @@ def test_illustrated_quiz_roundtrip_and_multipart(tmp_path, monkeypatch) -> None
         assert b"reviewed-image-bytes" in body
         assert b'name="correct_option_ids"' in body
         result = _telegram_result(payload)
+        # Real Bot API PollMedia has no "type" discriminator.
         result["result"]["poll"]["explanation_media"] = {
-            "type": "photo",
             "photo": [{"file_id": "photo-id", "file_unique_id": "unique-id", "width": 100, "height": 100}],
         }
         return httpx.Response(200, json=result)

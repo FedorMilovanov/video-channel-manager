@@ -919,11 +919,8 @@ def send_poll_once(
                 )
             if isinstance(payload, GenericIllustratedQuizPayload):
                 attachment = poll.get("explanation_media")
-                photos = (
-                    attachment.get("photo")
-                    if isinstance(attachment, dict) and attachment.get("type") == "photo"
-                    else None
-                )
+                # Bot API PollMedia is an untagged object, unlike InputMediaPhoto.
+                photos = attachment.get("photo") if isinstance(attachment, dict) else None
                 if not isinstance(photos, list) or not any(
                     isinstance(photo, dict) and photo.get("file_id") and photo.get("file_unique_id") for photo in photos
                 ):
