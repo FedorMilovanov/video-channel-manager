@@ -1506,7 +1506,37 @@ def _read_optional_youtube_recovery_json(path: Path) -> dict[str, Any] | None:
     return value
 
 
-def _require_safe_comment_history(reports: Path, *, channel_id: str, video_id: str, first: bool) -> None:
+def _reply_retirement_evidence(plan: dict[str, Any]) -> dict[str, Any]:
+    """Bind retirement to the frozen reply, not to an inferred provider outcome."""
+    if validate_comment_plan(plan) or plan.get("mode") != "reviewed-comment-reply":
+        raise ValueError("Exact reviewed reply plan required for retirement.")
+    operation = plan["operations"][0]
+    key = hashlib.sha256(
+        json.dumps(
+            [
+                plan["channel_id"],
+                operation["video_id"],
+                ["reply", operation["expected_comment_id"], operation["comment_sha256"]],
+            ]
+        ).encode("utf-8")
+    ).hexdigest()
+    return {
+        "status": "retired_no_replay",
+        "provider_outcome": "unknown",
+        "provider_writes": 0,
+        "effect_key": key,
+        "plan_sha256": plan["plan_sha256"],
+        "channel_id": plan["channel_id"],
+        "video_id": operation["video_id"],
+        "parent_comment_id": operation["expected_comment_id"],
+        "observed_owner_replies": operation["expected_owned_comments"],
+        "observation": "two_complete_unchanged_inventories_without_matching_reply",
+    }
+
+
+def _require_safe_comment_history(
+    reports: Path, *, channel_id: str, video_id: str, first: bool, reply_parent_id: str | None = None
+) -> None:
     """Under the channel write lock, preserve earlier intent across edited plans."""
     for path in sorted(reports.glob("youtube-comment-add-*-intent.json")):
         prior = _read_optional_youtube_recovery_json(path)
@@ -1533,6 +1563,28 @@ def _require_safe_comment_history(reports: Path, *, channel_id: str, video_id: s
             raise ValueError("Earlier comment intent for this video requires reconciliation; no first POST sent.")
         result_path = path.with_name(path.name.removesuffix("-intent.json") + "-result.json")
         result = _read_optional_youtube_recovery_json(result_path)
+        # A retired ambiguous reply is still unknown. Only an independent new
+        # reply to another parent can proceed; same-parent and non-reply writes
+        # retain the original conservative guard. A positive receipt, if later
+        # recovered, follows the existing validation path.
+        if (
+            result is None
+            and reply_parent_id
+            and operation.get("action") == "reply"
+            and operation.get("expected_comment_id") != reply_parent_id
+        ):
+            retirement = _read_optional_youtube_recovery_json(
+                path.with_name(path.name.removesuffix("-intent.json") + "-retirement.json")
+            )
+            if retirement is not None:
+                evidence = _reply_retirement_evidence(prior_plan)
+                if (
+                    prior.get("status") == "may_exist"
+                    and prior.get("effect_key") == evidence["effect_key"]
+                    and path.name == f"youtube-comment-add-{evidence['effect_key']}-intent.json"
+                    and retirement == evidence
+                ):
+                    continue
         if (
             result is None
             or validate_comment_plan(prior_plan)
@@ -1558,6 +1610,121 @@ def _require_safe_comment_history(reports: Path, *, channel_id: str, video_id: s
             or result.get("plan_sha256") != prior_plan.get("plan_sha256")
         ):
             raise ValueError("Earlier unresolved comment intent for this video requires reconciliation; no POST sent.")
+
+
+@youtube_app.command("retire-comment-reply")
+def retire_comment_reply(
+    plan: Annotated[Path, typer.Argument(help="Original frozen uncertain reply plan")],
+    account: Annotated[str, typer.Option("--account", "-a")],
+    confirm_channel: Annotated[str, typer.Option("--confirm-channel")],
+    confirm_plan_sha256: Annotated[str, typer.Option("--confirm-plan-sha256")],
+    record: Annotated[
+        bool, typer.Option("--record", help="Retire the exact attempt locally without asserting a provider outcome")
+    ] = False,
+    client_secret: Annotated[Path | None, typer.Option("--client-secret")] = None,
+) -> None:
+    """Stop pursuing an uncertain reply; preserve its intent and prohibit replay."""
+    prepare_windows_youtube_console()
+    try:
+        payload = json.loads(plan.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Expected a comment plan object.")
+        evidence = _reply_retirement_evidence(payload)
+        if (
+            payload["account_alias"] != account
+            or evidence["channel_id"] != confirm_channel
+            or evidence["plan_sha256"] != confirm_plan_sha256
+        ):
+            raise ValueError("Exact original reply plan and identity required.")
+        project = CHANNEL_ID_TO_PROJECT_KEY.get(confirm_channel)
+        if project is None:
+            raise ValueError("Unregistered YouTube channel.")
+        require_youtube_project_identity(project_key=project, account_alias=account, channel_id=confirm_channel)
+        operation = payload["operations"][0]
+        video_id = operation["video_id"]
+        root = get_settings().data_dir
+        if not root.is_absolute():
+            raise ValueError("Use the verified absolute VCM_DATA_DIR.")
+        effect_key = evidence["effect_key"]
+        intent = root / "reports" / f"youtube-comment-add-{effect_key}-intent.json"
+        receipt = intent.with_name(intent.name.removesuffix("-intent.json") + "-result.json")
+        retirement = intent.with_name(intent.name.removesuffix("-intent.json") + "-retirement.json")
+        lock = root / "locks" / f"youtube-{account}-{confirm_channel}.lock"
+        store, config, api = _components(account, client_secret)
+        writer = YouTubeCommentWriter(client_config=config, token_store=store, account_alias=account)
+        try:
+            with local_youtube_write_lock(lock, account=account, channel_id=confirm_channel):
+                prior = _read_optional_youtube_recovery_json(intent)
+                if (
+                    prior is None
+                    or prior.get("status") != "may_exist"
+                    or prior.get("plan") != payload
+                    or prior.get("effect_key") != effect_key
+                    or receipt.exists()
+                ):
+                    raise ValueError("Exact unresolved frozen reply intent required.")
+                channels = api.list_my_channels()
+                if len(channels) != 1 or channels[0].ref.channel_id != confirm_channel:
+                    raise ValueError("OAuth owner does not match the reviewed channel.")
+                identity = writer.read_video_identity(video_id)
+                if (
+                    identity.video_id != video_id
+                    or identity.channel_id != confirm_channel
+                    or identity.privacy_status != "public"
+                    or identity.title != operation["video_title"]
+                ):
+                    raise ValueError("Exact public video identity or reviewed title mismatch.")
+
+                def inventory() -> dict[str, str]:
+                    rows = [
+                        item
+                        for item in writer.read_reply_context(
+                            parent_id=operation["expected_comment_id"],
+                            video_id=video_id,
+                            channel_id=confirm_channel,
+                            expected_parent_author=operation["expected_parent_author_channel_id"],
+                            expected_parent_text=operation["expected_comment_text"],
+                            max_pages=10,
+                            require_can_reply=False,
+                        )
+                        if item.author_channel_id == confirm_channel
+                    ]
+                    current = {item.comment_id: item.text_sha256 for item in rows}
+                    if len(current) != len(rows) or any(
+                        comments_equivalent(item.text, operation["comment_text"]) for item in rows
+                    ):
+                        raise ValueError("Matching or duplicate reply requires positive reconciliation.")
+                    return current
+
+                if (
+                    inventory() != evidence["observed_owner_replies"]
+                    or inventory() != evidence["observed_owner_replies"]
+                ):
+                    raise ValueError("Reviewed owner reply inventory changed; no retirement recorded.")
+                existing = _read_optional_youtube_recovery_json(retirement)
+                if existing is not None and existing != evidence:
+                    raise ValueError("Conflicting retirement evidence; no record written.")
+                if record and existing is None:
+                    with retirement.open("x", encoding="utf-8") as handle:
+                        json.dump(evidence, handle, ensure_ascii=False, indent=2)
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                console.print_json(data={**evidence, "retirement_recorded": record or existing is not None})
+        finally:
+            writer.close()
+            api.close()
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        TimeoutError,
+        AccountNotFoundError,
+        YouTubeApiError,
+        YouTubeWriteError,
+    ) as exc:
+        console.print(f"[red]Read-only reply retirement stopped:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
 
 
 @youtube_app.command("reconcile-comment-add")
@@ -2031,7 +2198,13 @@ def _apply_reviewed_comment(
                         raise ValueError(
                             "Existing intent/result requires reconciliation; never replay an uncertain POST."
                         )
-                    _require_safe_comment_history(reports, channel_id=confirm_channel, video_id=video_id, first=first)
+                    _require_safe_comment_history(
+                        reports,
+                        channel_id=confirm_channel,
+                        video_id=video_id,
+                        first=first,
+                        reply_parent_id=operation["expected_comment_id"] if reply else None,
+                    )
                     if {item.comment_id: item.text_sha256 for item in before} != expected:
                         raise ValueError("Reviewed owner comment state changed; no POST sent.")
                     console.print(f"Exact reviewed comment: {video_id}; existing comments preserved: {len(before)}.")
