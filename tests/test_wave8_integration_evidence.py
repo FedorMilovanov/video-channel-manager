@@ -772,3 +772,39 @@ def test_wave8_integration_item_and_record_validation_guards() -> None:
                 source_video_id="s1",
                 media_manifest_sha256=media_s1.manifest_sha256,
             )
+
+
+def test_heuristic_match_cannot_authorize_integration_or_legacy_catalog_evidence():
+    source_id = "same-title-unconfirmed"
+    target_id = "456239111"
+    candidate = _mapped_video(source_id, target_id).model_copy(update={"match_method": "exact_normalized_title"})
+    comparison = _comparison(matches=[candidate])
+    plan = _wave_plan(())
+    result = _result(plan, ())
+    evidence = build_operation_integration_evidence(
+        project=PROJECT, comparison=comparison, bounded_source_video_ids=(source_id,), plan=plan, result=result
+    )
+    assert evidence.items[0].outcome is IntegrationOutcome.REQUIRES_ATTENTION
+    assert evidence.items[0].operations == ()
+    unauthorized = _wave_plan((_spec(source_id, "metadata", 10),))
+    with pytest.raises(IntegrationEvidenceError, match="unauthorized later evidence"):
+        build_operation_integration_evidence(
+            project=PROJECT,
+            comparison=comparison,
+            bounded_source_video_ids=(source_id,),
+            plan=unauthorized,
+            result=_result(unauthorized, (OperationStatus.SUCCEEDED,)),
+        )
+    decision = CollectionIdentityDecision(
+        source_ref=RemoteRef(platform=PlatformName.YOUTUBE, channel_id=SOURCE_CHANNEL.channel_id, remote_id="playlist"),
+        source_title_identity=canonicalize_collection_title("Collection"),
+        decision="create",
+        source_member_video_ids=[source_id],
+        mapped_target_video_ids=[target_id],
+        missing_target_video_ids=[target_id],
+    )
+    stale = _comparison(matches=[candidate], catalog=_catalog(decisions=[decision]))
+    with pytest.raises(IntegrationEvidenceError, match="differs from reviewed video identity"):
+        build_operation_integration_evidence(
+            project=PROJECT, comparison=stale, bounded_source_video_ids=(source_id,), plan=plan, result=result
+        )

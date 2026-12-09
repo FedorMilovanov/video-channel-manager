@@ -100,6 +100,19 @@ class CrossPlatformComparison(StrictModel):
     collection_gaps: list[CollectionGap] = Field(default_factory=list)
 
     @property
+    def confirmed_matches(self) -> list[VideoMatch]:
+        """Only explicit reviewed identities may establish exact coverage."""
+        return [item for item in self.matches if item.match_method == "reviewed_mapping" and not item.ambiguous]
+
+    @property
+    def candidate_matches(self) -> list[VideoMatch]:
+        return [item for item in self.matches if item.match_method != "reviewed_mapping" or item.ambiguous]
+
+    @property
+    def confirmed_video_mapping(self) -> dict[str, str]:
+        return {item.source_ref.remote_id: item.target_ref.remote_id for item in self.confirmed_matches}
+
+    @property
     def conflict_count(self) -> int:
         return len(self.conflicts)
 
@@ -110,19 +123,19 @@ class CrossPlatformComparison(StrictModel):
 
     @property
     def unresolved_source_count(self) -> int:
-        return sum(len(item.source_refs) for item in self.conflicts)
+        return sum(len(item.source_refs) for item in self.conflicts) + len(self.candidate_matches)
 
     @property
     def unresolved_target_count(self) -> int:
-        return sum(len(item.target_refs) for item in self.conflicts)
+        return sum(len(item.target_refs) for item in self.conflicts) + len(self.candidate_matches)
 
     @property
     def title_drift_count(self) -> int:
-        return sum(item.source_title != item.target_title for item in self.matches)
+        return sum(item.source_title != item.target_title for item in self.confirmed_matches)
 
     @property
     def description_drift_count(self) -> int:
-        return sum(not item.exact_description for item in self.matches)
+        return sum(not item.exact_description for item in self.confirmed_matches)
 
     @property
     def collection_conflict_count(self) -> int:

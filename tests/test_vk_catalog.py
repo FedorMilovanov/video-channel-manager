@@ -104,6 +104,7 @@ def test_catalog_plan_builds_only_explicitly_approved_album_and_placement() -> N
     plan = build_vk_catalog_plan(
         source,
         target,
+        reviewed_mappings={"yt-1": "-235216998_1"},
         approved_collection_creates={"playlist-esenin"},
     )
 
@@ -237,6 +238,7 @@ def test_catalog_plan_preserves_reviewed_existing_album_and_membership() -> None
     plan = build_vk_catalog_plan(
         source,
         target,
+        reviewed_mappings={"yt-1": "-235216998_1"},
         reviewed_collection_mappings={"playlist-esenin": "77"},
     )
 
@@ -299,6 +301,7 @@ def test_reviewed_renamed_album_remains_exact_target() -> None:
     plan = build_vk_catalog_plan(
         source,
         target,
+        reviewed_mappings={"yt-1": "-235216998_1"},
         reviewed_collection_mappings={"playlist-esenin": "77"},
     )
 
@@ -355,6 +358,7 @@ def test_catalog_plan_rejects_catalog_identity_tampering() -> None:
     plan = build_vk_catalog_plan(
         source,
         target,
+        reviewed_mappings={"yt-1": "-235216998_1"},
         approved_collection_creates={"playlist-esenin"},
     )
     tampered = deepcopy(plan)
@@ -376,7 +380,7 @@ def test_catalog_plan_rejects_text_tampering() -> None:
         "235216998",
         [_video(PlatformName.VK, "235216998", "-235216998_1", "Береза — Сергей Есенин", "Старое")],
     )
-    plan = build_vk_catalog_plan(source, target)
+    plan = build_vk_catalog_plan(source, target, reviewed_mappings={"yt-1": "-235216998_1"})
     tampered = deepcopy(plan)
     tampered["text_operations"][0]["after_description"] += " Подмена"
 
@@ -386,3 +390,82 @@ def test_catalog_plan_rejects_text_tampering() -> None:
     tampered["plan_sha256"] = calculate_vk_catalog_plan_sha256(tampered)
     with pytest.raises(ValueError, match="Text hash mismatch"):
         validate_vk_catalog_plan(tampered)
+
+
+@pytest.mark.parametrize("duration", [None, 240])
+def test_same_title_distinct_recordings_are_review_candidates_not_mutation_authority(duration):
+    from video_channel_manager.application.cross_platform import compare_audit_packages
+
+    source = _audit(
+        PlatformName.YOUTUBE,
+        "youtube-channel",
+        [_video(PlatformName.YOUTUBE, "youtube-channel", "yt-1", "Same work", "Studio recording A")],
+        collection_id="playlist-esenin",
+        collection_title="Album",
+        member_ids=["yt-1"],
+    )
+    target = _audit(
+        PlatformName.VK,
+        "235216998",
+        [
+            _video(PlatformName.VK, "235216998", "-235216998_1", "Same work", "Concert recording B").model_copy(
+                update={"duration_seconds": duration}
+            )
+        ],
+        collection_id="77",
+        collection_title="Album",
+    )
+    comparison = compare_audit_packages(source, target, reviewed_collection_mapping={"playlist-esenin": "77"})
+    assert len(comparison.candidate_matches) == 1
+    assert comparison.confirmed_video_mapping == {}
+    assert comparison.missing_on_target == []
+    assert comparison.unresolved_source_count == 1
+    assert comparison.collection_gaps[0].unmapped_source_video_ids == ["yt-1"]
+    assert comparison.collection_gaps[0].missing_target_video_ids == []
+    plan = build_vk_catalog_plan(source, target, reviewed_collection_mappings={"playlist-esenin": "77"})
+    assert plan["resolved_video_mappings"] == {}
+    assert not plan["placement_operations"] and not plan["text_operations"]
+    assert any(item["kind"] == "unconfirmed_video_identity" for item in plan["review_only"])
+
+    renamed = target.model_copy(update={"videos": [target.videos[0].model_copy(update={"title": "Renamed original"})]})
+    reviewed = build_vk_catalog_plan(
+        source,
+        renamed,
+        reviewed_mappings={"yt-1": "-235216998_1"},
+        reviewed_collection_mappings={"playlist-esenin": "77"},
+    )
+    assert len(reviewed["placement_operations"]) == len(reviewed["text_operations"]) == 1
+    tampered = deepcopy(reviewed)
+    tampered["reviewed_mappings"] = {}
+    tampered["plan_sha256"] = calculate_vk_catalog_plan_sha256(tampered)
+    with pytest.raises(ValueError, match="exact reviewed identities"):
+        validate_vk_catalog_plan(tampered)
+    tampered = deepcopy(reviewed)
+    tampered["text_operations"][0]["source_video_id"] = "unreviewed"
+    tampered["plan_sha256"] = calculate_vk_catalog_plan_sha256(tampered)
+    with pytest.raises(ValueError, match="exact reviewed video identity"):
+        validate_vk_catalog_plan(tampered)
+
+
+def test_legacy_plan_membership_evidence_cannot_be_rehashed_into_reviewed_authority():
+    source = _audit(
+        PlatformName.YOUTUBE,
+        "youtube-channel",
+        [_video(PlatformName.YOUTUBE, "youtube-channel", "yt-1", "Song", "Studio")],
+        collection_id="playlist-esenin",
+        collection_title="Album",
+        member_ids=["yt-1"],
+    )
+    target = _audit(
+        PlatformName.VK,
+        "235216998",
+        [_video(PlatformName.VK, "235216998", "-235216998_1", "Song", "Concert")],
+    )
+    reviewed = build_vk_catalog_plan(
+        source, target, reviewed_mappings={"yt-1": "-235216998_1"}, approved_collection_creates={"playlist-esenin"}
+    )
+    old = deepcopy(reviewed)
+    old["reviewed_mappings"] = old["resolved_video_mappings"] = {}
+    old["plan_sha256"] = calculate_vk_catalog_plan_sha256(old)
+    with pytest.raises(ValueError, match="membership evidence differs"):
+        validate_vk_catalog_plan(old)
