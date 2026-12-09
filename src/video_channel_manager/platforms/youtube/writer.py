@@ -30,6 +30,7 @@ from video_channel_manager.platforms.youtube.lord_god_source_preservation import
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.oauth import InstalledOAuthFlow, YOUTUBE_FORCE_SSL_SCOPE
 from video_channel_manager.platforms.youtube.privacy import require_current_privacy_consent
+from video_channel_manager.platforms.youtube.tlp_localization_source import require_tlp_locale_write_allowed
 from video_channel_manager.platforms.youtube.store import (
     ProjectQuotaGuard,
     TokenStore,
@@ -515,6 +516,11 @@ class YouTubeDescriptionWriter(HttpClientOwner):
         # Legacy caller semantics are unchanged. Only the registered TLP locale
         # can opt into title changes or an explicitly absent audio property.
         tlp = project_key == "legendary-poet"
+        if tlp or expected_channel_id == "UC-78ys2S3cQ3lpqgXfo-SvQ":
+            try:
+                require_tlp_locale_write_allowed(video_id=video_id, language=language)
+            except ValueError as exc:
+                raise YouTubeWriteError(str(exc)) from exc
         if project_key is not None and not tlp:
             raise YouTubeWriteError("Unsupported localization project; no PUT sent.")
         if not tlp and (new_title is not None or absent_snippet_fields):
