@@ -281,7 +281,7 @@ def _prepared_v6_fault_fixture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     assert prepared.envelope is not None
     ledger_path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
     save_ledger(ledger_path, ledger)
-    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "require_semantic_approval", lambda *_args: None)
     monkeypatch.setattr(publisher, "load_dispatch", lambda _path: prepared.envelope)
@@ -370,6 +370,7 @@ RETIRED_MUTATIONS = (
     "migrate-editorial-v2",
     "migrate-editorial-v3",
     "migrate-editorial-v4",
+    "migrate-editorial-v5",
 )
 
 
@@ -378,23 +379,23 @@ def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
 
     workflow = WORKFLOW.read_text(encoding="utf-8")
     guard = workflow.index(
-        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v5" && "$V6_ACTION" != "skip-blocked" ]]; then'
+        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then'
     )
     guard_exit = workflow.index("exit 2", guard)
     assert "Retired v6 state mutation cannot run" in workflow
     for action in RETIRED_MUTATIONS:
         branch_text = f'if [[ "$V6_ACTION" == "{action}" ]]; then'
-        if action == "migrate-editorial-v4":
+        if action in {"migrate-editorial-v4", "migrate-editorial-v5"}:
             assert branch_text not in workflow
         else:
             branch = workflow.index(branch_text)
             assert guard < guard_exit < branch, action
-    assert 'if [[ "$V6_ACTION" == "migrate-editorial-v5" ]]; then' in workflow
-    assert "MIGRATE:editorial-v5" in workflow
+    assert 'if [[ "$V6_ACTION" == "migrate-attribution-spacing-v6" ]]; then' in workflow
+    assert "MIGRATE:attribution-spacing-v6" in workflow
 
 
 @pytest.mark.parametrize(
-    "command", ("init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4")
+    "command", ("init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4", "migrate-editorial-v5")
 )
 def test_cli_refuses_retired_mutations_without_touching_state(monkeypatch, command: str) -> None:
     import sys
