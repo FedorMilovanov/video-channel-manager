@@ -58,8 +58,8 @@ DEFAULT_STATE_REMOTE_REF = f"refs/remotes/origin/{DEFAULT_STATE_REF}"
 
 def _read_json(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
+    except (OSError, ValueError) as exc:
         raise SystemExit(f"cannot read valid JSON {path}: {exc}") from None
 
 
@@ -97,6 +97,7 @@ def _ledger_entries(document: Any, *, source: str) -> dict[str, Any]:
     if (
         not isinstance(document, dict)
         or document.get("schema_name") != "video-channel-manager.lordchrist-telegraph-ledger"
+        or type(document.get("schema_version")) is not int
         or document.get("schema_version") != 1
         or document.get("project_key") != "lord-god-strength"
         or not isinstance(document.get("entries"), dict)
@@ -111,8 +112,8 @@ def load_ledger_from_ref(root: Path, ref: str, path: Path) -> dict[str, Any]:
         raw = subprocess.check_output(
             ["git", "-C", str(root), "show", f"{ref}:{path.as_posix()}"], stderr=subprocess.PIPE
         )
-        document = json.loads(raw)
-    except (subprocess.CalledProcessError, FileNotFoundError, json.JSONDecodeError) as exc:
+        document = json.loads(raw, object_pairs_hook=_unique_json_object)
+    except (subprocess.CalledProcessError, OSError, ValueError) as exc:
         raise SystemExit(f"cannot read valid ledger from {ref}: {exc}") from None
     return _ledger_entries(document, source=ref)
 
@@ -422,7 +423,7 @@ def _published_date(value: Any) -> str | None:
         if stamp.tzinfo is None:
             return None
         return stamp.astimezone(MOSCOW).date().isoformat()
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
 
 

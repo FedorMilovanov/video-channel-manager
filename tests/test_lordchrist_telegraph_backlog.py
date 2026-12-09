@@ -799,3 +799,59 @@ def test_malformed_receipt_state_or_effect_does_not_hide_other_entries(state, ef
     assert summary["ambiguous"] == 1
     assert summary["source_status"] == "invalid_entries"
     assert summary["diagnostics"] == {"corrupt": "invalid_receipt_state_or_effect"}
+
+
+@pytest.mark.parametrize("use_ref", [False, True])
+def test_primary_ledger_rejects_duplicate_publication_keys(monkeypatch, tmp_path, use_ref):
+    raw = (
+        '{"schema_name":"video-channel-manager.lordchrist-telegraph-ledger",'
+        '"schema_version":1,"project_key":"lord-god-strength",'
+        '"entries":{"x":{"state":"published","provider_effect":"verified"},'
+        '"x":{"state":"pending","provider_effect":"impossible"}}}'
+    )
+    path = tmp_path / "ledger.json"
+    path.write_text(raw, encoding="utf-8")
+    monkeypatch.setattr(backlog.subprocess, "check_output", lambda *a, **k: raw.encode("utf-8"))
+    with pytest.raises(SystemExit, match="duplicate JSON key: x"):
+        if use_ref:
+            backlog.load_ledger_from_ref(tmp_path, "state", path)
+        else:
+            backlog.load_ledger(path)
+
+
+@pytest.mark.parametrize("version", [True, 1.0, "1"])
+def test_primary_ledger_rejects_non_integer_schema_version(tmp_path, version):
+    path = tmp_path / "ledger.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.lordchrist-telegraph-ledger",
+                "schema_version": version,
+                "project_key": "lord-god-strength",
+                "entries": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit, match="invalid or unbound"):
+        backlog.load_ledger(path)
+
+
+@pytest.mark.parametrize("stamp", ["9999-12-31T23:59:59-12:00", "0001-01-01T00:00:00+14:00"])
+def test_unrepresentable_moscow_timestamp_is_ambiguous_without_losing_other_entries(stamp):
+    entries = {
+        "corrupt": {
+            "publication_id": "corrupt",
+            "state": "published",
+            "provider_effect": "verified",
+            "message_id": 1,
+            "message_url": "https://t.me/lordchrist/1",
+            "published_at_utc": stamp,
+        },
+        "valid": {"publication_id": "valid", "state": "pending", "provider_effect": "impossible"},
+    }
+    summary = backlog._summarize_entries_dict(entries, channel="@lordchrist")
+    assert summary["entry_count"] == 2
+    assert summary["pending"] == 1
+    assert summary["ambiguous"] == 1
+    assert summary["diagnostics"] == {"corrupt": "invalid_published_receipt"}
