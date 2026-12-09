@@ -240,7 +240,7 @@ def test_historical_mutating_cli_commands_cannot_reinitialize_or_rebind_live_led
 
 def test_workflow_refuses_deprecated_manual_state_writes() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
-    guard = 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v5" && "$V6_ACTION" != "skip-blocked" ]]; then'
+    guard = 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then'
     assert workflow.index(guard) < workflow.index('if [[ "$V6_ACTION" == "initialize" ]]; then')
     assert "pull-requests: read" in workflow
     assert workflow.count("GITHUB_TOKEN: ${{ github.token }}") == 2
@@ -250,7 +250,7 @@ def test_prepare_rejects_before_provider_preflight_or_ledger_write(monkeypatch, 
     queue = publisher.release_and_queue(ROOT)
     ledger = initialize_ledger(queue)
     original = ledger.model_copy(deep=True)
-    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(
@@ -297,7 +297,7 @@ def test_late_scheduled_quote_hold_is_not_reported_as_a_provider_failure(
     queue = publisher.release_and_queue(ROOT)
     ledger = initialize_ledger(queue)
     untouched = ledger.model_copy(deep=True)
-    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 11, 23, 19, 23, tzinfo=UTC))
@@ -355,7 +355,7 @@ def test_late_scheduled_run_after_same_day_verified_publication_is_clean_noop(
     first.bot_username = "preaching_mp3_bot"
     untouched = ledger.model_copy(deep=True)
 
-    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 11, 30, 19, 55, 50, tzinfo=UTC))
@@ -393,7 +393,7 @@ def test_early_scheduled_cron_before_1000_moscow_is_clean_noop(
     ledger = initialize_ledger(queue)
     untouched = ledger.model_copy(deep=True)
 
-    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 12, 1, 5, 14, tzinfo=UTC))  # 08:14 MSK
@@ -461,7 +461,7 @@ def test_quote_only_prepare_stops_before_semantic_grant_or_provider(monkeypatch,
     ledger = initialize_ledger(queue)
     original = ledger.model_copy(deep=True)
     post = queue.posts[8].model_copy(update={"presentation_style": "editorial_l1_v3"})
-    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "strict_next_post", lambda *_args: (post, None))
@@ -489,8 +489,46 @@ def test_quote_only_send_rechecks_before_provider_even_with_prepared_intent(monk
         else p
         for p in queue.posts
     )
-    monkeypatch.setattr(owner, "release_and_queue", lambda _root: queue.model_copy(update={"posts": posts}))
+    monkeypatch.setattr(owner, "active_release_and_queue", lambda _root: queue.model_copy(update={"posts": posts}))
     monkeypatch.setattr(owner, "_api_call", lambda *_args, **_kwargs: pytest.fail("POST after quote-only HOLD"))
     with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
         owner.send(tmp_path)
     assert ledger_path.read_bytes() == before
+
+
+def test_spacing_revision_reuses_only_exact_predecessor_source_and_rights_evidence(monkeypatch) -> None:
+    from scripts import lordchrist_quote_v6_native_readonly as native
+
+    queue = publisher.active_release_and_queue(ROOT)
+    previous = publisher.release_and_queue(ROOT)
+    monkeypatch.setenv("GITHUB_TOKEN", "fixture-github-read-only-token")
+    activation = json.loads((ROOT / ACTIVATION_PATH).read_text(encoding="utf-8"))
+
+    def github_get(url: str, token: str):
+        assert token == "fixture-github-read-only-token"
+        if url.endswith("/pulls/1148"):
+            return {
+                "merged_at": "2026-11-30T12:00:00Z",
+                "base": {"ref": "main"},
+                "merge_commit_sha": activation["entries"][0]["source_preview_merged_commit_sha"],
+            }
+        if url.endswith("/issues/comments/7287596085"):
+            return {
+                "id": 7287596085,
+                "user": {"login": "FedorMilovanov"},
+                "html_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1148#issuecomment-7287596085",
+                "body": "publish-first editorial acceptance",
+            }
+        pytest.fail("unexpected read-only evidence URL: " + url)
+
+    for post in queue.posts:
+        if post.publication_id in native.SPACING_V6_IDS:
+            require_semantic_approval(ROOT, queue, post, github_get=github_get)
+            with pytest.raises(SemanticApprovalHold, match="payload differs"):
+                require_semantic_approval(
+                    ROOT, queue, post.model_copy(update={"text": post.text + " "}), github_get=github_get
+                )
+        else:
+            assert post == next(item for item in previous.posts if item.publication_id == post.publication_id)
+            with pytest.raises(SemanticApprovalHold, match="pending-only"):
+                require_semantic_approval(ROOT, queue, post, github_get=github_get)
