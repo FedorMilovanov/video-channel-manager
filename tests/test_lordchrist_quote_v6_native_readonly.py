@@ -293,3 +293,33 @@ def test_owner_attribution_spacing_candidate_changes_only_pending_separator() ->
     assert unchanged == 21
     assert native._sha(native._canonical(digest_input)) == candidate["candidate_digest"]
     assert candidate["candidate_digest"] != previous.digest
+
+
+def test_active_spacing_queue_renders_exact_html_and_utf16_entities() -> None:
+    from scripts.lordchrist_quote_v6_publisher import active_release_and_queue, make_rendered, require_quote_only
+
+    previous = native.build_editorial_v5_quote_v6_native_queue(ROOT)
+    current = active_release_and_queue(ROOT)
+    assert current.digest == native.SPACING_V6_DIGEST
+    changed = set()
+    for old, new in zip(previous.posts, current.posts, strict=True):
+        if new.publication_id not in native.SPACING_V6_IDS:
+            assert new == old
+            continue
+        changed.add(new.publication_id)
+        require_quote_only(new)
+        rich, plain, entities = make_rendered(new)
+        assert rich == new.html_text
+        assert plain == new.text
+        assert new.source == old.source
+        assert new.quote_text == old.quote_text
+        assert plain == f"{old.quote_text}\n\n{old.attribution_line}\n\n{old.hashtags}"
+        _, _, before = make_rendered(old)
+        assert len(entities) == len(before)
+        for previous_entity, entity in zip(before, entities, strict=True):
+            assert entity.type == previous_entity.type
+            assert entity.length == previous_entity.length
+            assert entity.offset == previous_entity.offset + (
+                1 if previous_entity.offset >= len(old.quote_text.encode("utf-16-le")) // 2 else 0
+            )
+    assert changed == native.SPACING_V6_IDS
