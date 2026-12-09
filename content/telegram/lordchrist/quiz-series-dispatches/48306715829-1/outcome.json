@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "lordchrist-quiz-s04-david-bread",
+  "provider_payload_sha256": "sha256:be3950e90c53de4869302521774af5c9617f06f0349a020a277e6244ea51bd68",
+  "intent_id": "129e67072e43b159dc3fa08761dcb603",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "lordchrist-quiz-s04-david-bread",
+    "provider_payload_sha256": "sha256:be3950e90c53de4869302521774af5c9617f06f0349a020a277e6244ea51bd68",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "message_id": 1649,
+    "message_url": "https://t.me/lordchrist/1649",
+    "verified_at_utc": "2026-12-09T12:58:37.646533Z",
+    "provider_effect": "verified"
+  }
+}
