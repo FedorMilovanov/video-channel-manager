@@ -102,17 +102,8 @@ def _candidate_mapped_source_ids(
     target: AuditPackage,
     reviewed_mappings: dict[str, str],
 ) -> set[str]:
-    mapped_source_ids = set(reviewed_mappings)
-    used_target_ids = set(reviewed_mappings.values())
-    comparison = compare_audit_packages(source, target)
-    for match in comparison.matches:
-        source_id = match.source_ref.remote_id
-        target_id = match.target_ref.remote_id
-        if source_id in mapped_source_ids or match.ambiguous or target_id in used_target_ids:
-            continue
-        mapped_source_ids.add(source_id)
-        used_target_ids.add(target_id)
-    return mapped_source_ids
+    comparison = compare_audit_packages(source, target, reviewed_video_mapping=reviewed_mappings)
+    return set(comparison.confirmed_video_mapping)
 
 
 def apply_vk_catalog_policy(
@@ -177,7 +168,7 @@ def apply_vk_catalog_policy(
 
     retained_memberships: list[CollectionMembership] = [
         membership
-        for membership in mapped_memberships
+        for membership in source.memberships
         if membership.collection_ref.remote_id in retained_collection_ids
     ]
     curated = source.model_copy(

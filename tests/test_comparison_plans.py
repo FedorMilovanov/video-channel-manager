@@ -1,3 +1,6 @@
+import pytest
+
+from video_channel_manager.application.catalog_identity import validate_catalog_video_mapping
 from video_channel_manager.application.comparison_plans import (
     build_disabled_collection_plan,
     build_disabled_transfer_plan,
@@ -100,6 +103,7 @@ def _comparison(source: AuditPackage, target: AuditPackage):
     return compare_audit_packages(
         source,
         target,
+        reviewed_video_mapping={"yt-a": "vk-a", "yt-b": "vk-b"},
         reviewed_collection_mapping={"collection-1": "collection-1"},
         approved_collection_creates={"collection-2"},
     )
@@ -184,3 +188,38 @@ def test_compare_cli_snapshots_and_plans_commands_are_read_only_and_fail_closed(
     bad_path.write_text("{not-json", encoding="utf-8")
     assert runner.invoke(app, ["compare", "snapshots", str(bad_path), str(target_path)]).exit_code == 2
     assert runner.invoke(app, ["compare", "plans", str(bad_path), str(target_path)]).exit_code == 2
+
+
+def test_catalog_membership_rejects_duplicate_reviewed_target() -> None:
+    source, target = _comparison_fixture()
+    evidence = _comparison(source, target).catalog_identity
+    assert evidence is not None
+
+    with pytest.raises(ValueError, match="one-to-one"):
+        validate_catalog_video_mapping(evidence, {"yt-a": "vk-a", "yt-b": "vk-a"})
+
+
+def test_catalog_membership_rejects_missing_placement_inconsistent_with_reviewed_pair() -> None:
+    source, target = _comparison_fixture()
+    comparison = _comparison(source, target)
+    evidence = comparison.catalog_identity
+    assert evidence is not None
+    decision = next(item for item in evidence.decisions if item.source_ref.remote_id == "collection-1")
+    assert decision.missing_target_video_ids == ["vk-a"]
+    decision.missing_target_video_ids = []
+
+    with pytest.raises(ValueError, match="missing placements differ"):
+        validate_catalog_video_mapping(evidence, comparison.confirmed_video_mapping)
+
+
+def test_disabled_collection_plan_rejects_unconfirmed_legacy_placement() -> None:
+    source, target = _comparison_fixture()
+    comparison = _comparison(source, target)
+    assert any(gap.missing_target_video_ids for gap in comparison.collection_gaps)
+    comparison.matches = [
+        item.model_copy(update={"match_method": "exact_normalized_title"}) for item in comparison.matches
+    ]
+    assert not comparison.confirmed_video_mapping
+
+    with pytest.raises(ValueError, match="unconfirmed video identity"):
+        build_disabled_collection_plan(target, comparison)

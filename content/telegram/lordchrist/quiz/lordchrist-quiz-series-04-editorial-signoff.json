@@ -154,5 +154,8 @@
         "Неверно 4: оправдание даётся через послушание Христа как дар праведности (ст. 17), а не повторением Его поступков людьми."
       ]
     }
-  ]
+  ],
+  "owner_series_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1164",
+  "owner_series_decision_pr_number": 1164,
+  "owner_series_decision_merged_commit_sha": "80901e1912290d6f87d2094ce9712def0e1ca6c9"
 }

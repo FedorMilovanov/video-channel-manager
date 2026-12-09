@@ -47,6 +47,8 @@ LEGENDARY_POET_AUTHOR_PLAYLISTS: Mapping[str, str] = MappingProxyType(
         "Анна Ахматова": "https://www.youtube.com/playlist?list=PLy9lLJfoq3uZcrWY0F3Qux93xos6kIS7-",
         "Константин Симонов": "https://www.youtube.com/playlist?list=PLy9lLJfoq3uaWdwMlVOMIwx1ew5T6aQX8",
         "Борис Пастернак": "https://www.youtube.com/playlist?list=PLy9lLJfoq3uaHu93i8dgtoWSZ2lyYxhSR",
+        "Алексей Константинович Толстой": "https://www.youtube.com/playlist?list=PLHQLnTt6OO6Q",
+        "Осип Мандельштам": "https://www.youtube.com/playlist?list=PLeq1IY89_smM",
     }
 )
 
@@ -76,6 +78,8 @@ PROJECT_LINK_PROFILES: Mapping[str, frozenset[str]] = MappingProxyType(
                 "https://www.youtube.com/playlist?list=PLy9lLJfoq3uYdxFo5bxzXEUI8HYIo-sHb",
                 "https://www.youtube.com/playlist?list=PLy9lLJfoq3uaxXMvilfZIYVXsf4fY18T8",
                 *LEGENDARY_POET_AUTHOR_PLAYLISTS.values(),
+                "https://www.youtube.com/playlist?list=PLKcHOT3kiGT4",
+                "https://www.youtube.com/playlist?list=PLITHzzOBdiTc",
                 "https://www.youtube.com/playlist?list=PLy9lLJfoq3ua1QeVsZutwScsM0l-asll4",
             }
         ),

@@ -105,6 +105,7 @@ def test_canonical_srt_rejects_bad_cues(data: bytes) -> None:
 def test_manual_caption_identity_does_not_count_asr() -> None:
     tracks = {
         "asr": {"language": "ru", "trackKind": "ASR"},
+        "asr_provider": {"language": "ru", "name": "", "trackKind": "asr"},
         "manual": {"language": "RU", "name": "", "trackKind": "standard"},
         "other": {"language": "ru", "name": "Other", "trackKind": "standard"},
     }
