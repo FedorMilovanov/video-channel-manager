@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_channel_profile import load_channel_profile
@@ -27,7 +28,7 @@ from video_channel_manager.telegram_multichannel_transport import (
     GenericTargetProof,
     send_poll_once,
 )
-from video_channel_manager.telegram_publication_freshness import publication_freshness
+from video_channel_manager.telegram_publication_freshness import publication_freshness, scheduled_writer_admission
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -392,7 +393,7 @@ def test_series04_workflow_active_and_series03_retired() -> None:
     assert RETIRED_03.is_file()
     wf = WORKFLOW_04.read_text(encoding="utf-8")
     assert "SERIES_ID: lordchrist-quiz-series-04" in wf
-    assert "if: github.ref == 'refs/heads/main'" in wf
+    assert "github.ref == 'refs/heads/main'" in wf
     assert "github.event_name != 'schedule'" not in wf
     assert "Series 03 publication on editorial hold" not in wf
     assert 'cron: "17 1 * * *"' in wf
@@ -400,3 +401,139 @@ def test_series04_workflow_active_and_series03_retired() -> None:
     assert 'cron: "17 4,6,8,10,12,14 * * *"' in wf
     assert 'cron: "0 10 * * *"' in wf
     assert "::warning title=lordchrist-quiz-series-04::" in wf
+
+
+@pytest.mark.parametrize(
+    ("offset_minutes", "expected_writer", "expected_reason"),
+    [
+        (-60, False, "publication_not_due"),
+        (-6, False, "publication_not_due"),
+        (-5, True, "publication_not_due"),
+        (0, True, "publication_fresh"),
+        (359, True, "publication_fresh"),
+        (360, True, "publication_too_stale"),
+    ],
+)
+def test_series04_read_only_admission_never_changes_ledger(
+    offset_minutes: int, expected_writer: bool, expected_reason: str
+) -> None:
+    release = load_release(quiz.series_runtime_path(SERIES_04))
+    ledger = initialize_ledger(release)
+    first = release.items[0]
+    now = first.scheduled_at + timedelta(minutes=offset_minutes)
+    original = ledger.model_dump_json()
+    required, decision = scheduled_writer_admission(release, ledger, now=now, max_lag_minutes=360)
+    assert required is expected_writer
+    assert decision.reason == expected_reason
+    assert ledger.model_dump_json() == original
+
+
+def test_series04_admission_handles_terminal_and_blocked_states_without_mutation() -> None:
+    release = load_release(quiz.series_runtime_path(SERIES_04))
+    ledger = initialize_ledger(release)
+    now = release.items[-1].scheduled_at + timedelta(days=1)
+    first = ledger.entries[release.items[0].publication_id]
+    first.state = "failed"
+    first.provider_effect = "not_dispatched"
+    original = ledger.model_dump_json()
+    required, decision = scheduled_writer_admission(release, ledger, now=now, max_lag_minutes=360)
+    assert required
+    assert "strict queue blocked" in decision.reason
+    assert ledger.model_dump_json() == original
+
+    for entry in ledger.entries.values():
+        entry.state = "skipped"
+        entry.provider_effect = "impossible"
+    original = ledger.model_dump_json()
+    required, decision = scheduled_writer_admission(release, ledger, now=now, max_lag_minutes=360)
+    assert not required
+    assert decision.reason == "release complete"
+    assert ledger.model_dump_json() == original
+
+
+def test_series04_admission_rejects_bad_inputs() -> None:
+    release = load_release(quiz.series_runtime_path(SERIES_04))
+    ledger = initialize_ledger(release)
+    now = release.items[0].scheduled_at
+    with pytest.raises(ValueError, match="timezone-aware"):
+        scheduled_writer_admission(release, ledger, now=now.replace(tzinfo=None))
+    with pytest.raises(ValueError, match="between 1 and 360"):
+        scheduled_writer_admission(release, ledger, now=now, max_lag_minutes=361)
+    with pytest.raises(ValueError, match="authorized immutable release"):
+        scheduled_writer_admission(release.model_copy(update={"release_authorized": False}), ledger, now=now)
+    ledger.release_digest = "sha256:" + "0" * 64
+    with pytest.raises(ValueError, match="ledger identity differs"):
+        scheduled_writer_admission(release, ledger, now=now)
+
+
+def test_series04_admission_cli_is_read_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from video_channel_manager import telegram_publication_freshness as freshness
+
+    release_path = quiz.series_runtime_path(SERIES_04)
+    release = load_release(release_path)
+    ledger = initialize_ledger(release)
+    for entry in ledger.entries.values():
+        entry.state = "skipped"
+    path = tmp_path / "ledger.json"
+    path.write_text(ledger.model_dump_json(), encoding="utf-8")
+    original = path.read_bytes()
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "freshness",
+            "admission",
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(path),
+            "--max-lag-minutes",
+            "360",
+        ],
+    )
+    assert freshness.main() == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["requires_writer"] is False
+    assert output["reason"] == "release complete"
+    assert path.read_bytes() == original
+
+
+def test_series04_read_only_admission_does_not_hold_or_bypass_the_writer_lock() -> None:
+    data = yaml.safe_load(WORKFLOW_04.read_text(encoding="utf-8"))
+    assert "concurrency" not in data
+    assert set(data["jobs"]) == {"scheduled-admission", "exact-control-plane"}
+    admission = data["jobs"]["scheduled-admission"]
+    writer = data["jobs"]["exact-control-plane"]
+    assert admission["permissions"] == {"contents": "read", "actions": "read"}
+    assert admission["concurrency"]["group"].startswith("lordchrist-quiz-s04-admission-")
+    assert admission["concurrency"]["cancel-in-progress"] is False
+    assert writer["concurrency"] == {
+        "group": "lordchrist-telegram-publisher",
+        "cancel-in-progress": False,
+        "queue": "max",
+    }
+    assert writer["needs"] == "scheduled-admission"
+    assert "needs.scheduled-admission.result == 'success'" in writer["if"]
+    assert "needs.scheduled-admission.outputs.requires_writer == 'true'" in writer["if"]
+    assert "needs.scheduled-admission.result == 'skipped'" in writer["if"]
+    assert "github.event_name == 'workflow_dispatch'" in writer["if"]
+    assert "!cancelled()" in writer["if"]
+
+    read_only = json.dumps(admission)
+    assert "secrets." not in read_only
+    assert "git push" not in read_only
+    assert "send-once" not in read_only
+    assert "skip-expired" not in read_only
+    assert all(
+        step.get("with", {}).get("persist-credentials") is False
+        for step in admission["steps"]
+        if step.get("uses", "").startswith("actions/checkout@")
+    )
+    assert "--require-execution-authorized" in read_only
+    assert "telegram_publication_freshness admission" in read_only
+    assert "telegram_github_quality_gate" in read_only
+    runs = [step.get("run", "") for step in writer["steps"]]
+    assert sum("--wait-seconds 0" in run for run in runs) == 2
+    assert any("skip-expired" in run for run in runs)
+    assert any("send-once" in run for run in runs)

@@ -46,14 +46,92 @@ permissions:
   actions: read
   contents: write
 
-concurrency:
-  group: lordchrist-telegram-publisher
-  cancel-in-progress: false
-  queue: max
-
 jobs:
+  scheduled-admission:
+    # Provider-free, read-only snapshot. Never owns the shared writer lock.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: lordchrist-quiz-s04-admission-${{ github.run_id }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      requires_writer: ${{ steps.admission.outputs.requires_writer }}
+    env:
+      PYTHONPATH: src
+      MAX_PUBLICATION_LAG_MINUTES: "360"
+    steps:
+      - name: Check out scheduled runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal Telegram runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --only-binary=:all: \
+            -r requirements/telegram-publisher.txt
+
+      - name: Read protected state snapshot without write credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Decide whether scheduled work needs the serialized writer
+        id: admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          python -m video_channel_manager.lordchrist_quiz validate-series \
+            --series-id lordchrist-quiz-series-04 --require-execution-authorized
+          decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
+            --release content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-runtime.json \
+            --ledger .state/lordchrist/content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json \
+            --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          echo "$decision"
+          required="$(jq -er 'if .requires_writer == true then "true" elif .requires_writer == false then "false" else error("invalid admission") end' <<< "$decision")"
+          echo "requires_writer=$required" >> "$GITHUB_OUTPUT"
+          echo "### Read-only scheduled QUIZ admission" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n`%s`\n' "$decision" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$required" == "false" ]]; then
+            echo "::notice title=lordchrist-quiz-admission::No current writer work; shared lock not acquired"
+          fi
+
+      - name: Wait for exact current-main CI outside the writer lock
+        if: steps.admission.outputs.requires_writer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+
   exact-control-plane:
-    if: github.ref == 'refs/heads/main'
+    needs: scheduled-admission
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'schedule' && needs.scheduled-admission.result == 'success' &&
+            needs.scheduled-admission.outputs.requires_writer == 'true') ||
+           (github.event_name == 'workflow_dispatch' && needs.scheduled-admission.result == 'skipped')) }}
+    concurrency:
+      group: lordchrist-telegram-publisher
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -193,7 +271,8 @@ jobs:
           set -euo pipefail
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
-            --sha "$GITHUB_SHA"
+            --sha "$GITHUB_SHA" \
+            --wait-seconds 0
 
       - name: Check out durable quiz state read-only for outcome proof
         if: steps.gate.outputs.operation == 'reconcile-outcome'
@@ -498,7 +577,8 @@ jobs:
           }
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
-            --sha "$GITHUB_SHA"
+            --sha "$GITHUB_SHA" \
+            --wait-seconds 0
 
       - name: Send exactly once through the canonical generic Telegram runtime
         if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true'
