@@ -117,7 +117,10 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
         self.assertIn("request for special permission under Appendix D, clause 22 was sent", runbook)
         self.assertIn("OSA-4192655", runbook)
         self.assertIn("it did not grant special browser permission", runbook)
-        self.assertIn("Until explicit written permission is received and retained, all custom RUTUBE automation remains prohibited", runbook)
+        self.assertIn(
+            "Until explicit written permission is received and retained, all custom RUTUBE automation remains prohibited",
+            runbook,
+        )
         self.assertNotIn("remains an unsent Gmail draft", runbook)
         self.assertIn("200 distinct observed source videos (198 public, 2 unlisted)", runbook)
         self.assertIn("V_64WsowBZc", runbook)
