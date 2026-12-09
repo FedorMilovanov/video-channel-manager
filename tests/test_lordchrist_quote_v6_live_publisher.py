@@ -395,7 +395,8 @@ def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
 
 
 @pytest.mark.parametrize(
-    "command", ("init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4", "migrate-editorial-v5")
+    "command",
+    ("init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4", "migrate-editorial-v5"),
 )
 def test_cli_refuses_retired_mutations_without_touching_state(monkeypatch, command: str) -> None:
     import sys

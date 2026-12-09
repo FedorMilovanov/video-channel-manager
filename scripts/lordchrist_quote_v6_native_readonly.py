@@ -383,7 +383,11 @@ def _validate_editorial_v3(post: QuoteV6NativePost) -> QuoteV6NativePost:
 
     separator = "\n\n" if post.presentation_style == "editorial_short_v6" else "\n"
     expected_tail = (
-        separator + "<i>" + html.escape(post.attribution_line, quote=True) + "</i>\n\n" + html.escape(post.hashtags, quote=True)
+        separator
+        + "<i>"
+        + html.escape(post.attribution_line, quote=True)
+        + "</i>\n\n"
+        + html.escape(post.hashtags, quote=True)
     )
     if not markup.endswith(expected_tail):
         raise ValueError("editorial v3 HTML must end with italic attribution and hashtag footer")
@@ -774,6 +778,7 @@ def build_editorial_v5_quote_v6_native_queue(
         candidate_digest=digest,
         posts=tuple(posts),
     )
+
 
 SPACING_V6_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-v6-attribution-spacing-v6-candidate.json")
 SPACING_V6_DIGEST = "sha256:dc5727eb5e0a383d2d0164ba8da71e7cca965cd5a7cdcc6d370337b2d965113c"

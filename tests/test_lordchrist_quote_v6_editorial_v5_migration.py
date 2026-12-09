@@ -144,9 +144,7 @@ def test_workflow_requires_explicit_no_send_spacing_v6_migration_confirmation() 
     assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in migration_step
 
 
-def test_spacing_migration_rebinds_nine_and_preserves_twenty_one_real_state_records(
-    tmp_path, monkeypatch, capsys
-):
+def test_spacing_migration_rebinds_nine_and_preserves_twenty_one_real_state_records(tmp_path, monkeypatch, capsys):
     from video_channel_manager.telegram_state import load_ledger, save_ledger
 
     previous = publisher.release_and_queue(ROOT)

@@ -920,7 +920,12 @@ def main() -> int:
     args = parser.parse_args()
     root = args.root.resolve()
     if args.command in {
-        "init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4", "migrate-editorial-v5"
+        "init",
+        "migrate",
+        "migrate-editorial",
+        "migrate-editorial-v3",
+        "migrate-editorial-v4",
+        "migrate-editorial-v5",
     }:
         raise ValueError(
             "Historical v6 ledger initialization and v2-v5 migrations are retired on the live 21/9 ledger. "
