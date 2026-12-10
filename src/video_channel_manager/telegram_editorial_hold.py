@@ -140,7 +140,7 @@ def require_execution_not_held(release: GenericReleaseQueue) -> None:
     require_not_historical_quiz(release)
     if _is_authorized_quiz_series_release(release):
         return
-    if (
-        release.channel_username.casefold() == "@lordchrist" or release.chat_id == -1001295216957
-    ) and any(getattr(item.payload, "poll_type", "") == "quiz" for item in release.items):
+    if (release.channel_username.casefold() == "@lordchrist" or release.chat_id == -1001295216957) and any(
+        getattr(item.payload, "poll_type", "") == "quiz" for item in release.items
+    ):
         raise EditorialExecutionHold("@lordchrist QUIZ requires a separately reviewed, owner-authorized rollout")
