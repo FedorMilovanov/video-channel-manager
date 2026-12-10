@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -131,10 +132,11 @@ def test_v5_migration_fails_closed_if_published_message_1634_is_not_exact(monkey
 def test_workflow_requires_explicit_no_send_spacing_v6_migration_confirmation() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
     assert "- migrate-attribution-spacing-v6" in workflow
-    assert '[[ "$V6_CONFIRM" == "MIGRATE:attribution-spacing-v6" ]]' in workflow
-    assert "Guarded migration of exactly nine pending attribution-spacing v6 payloads (no send)" in workflow
+    assert '[[ "$V6_CONFIRM" =~ ^MIGRATE:attribution-spacing-v6:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]]' in workflow
+    assert '"$GITHUB_ACTOR" == "FedorMilovanov"' in workflow
+    assert "Guarded migration of exactly eight pending attribution-spacing v6 payloads (no send)" in workflow
     migration_step = workflow.split(
-        "      - name: Guarded migration of exactly nine pending attribution-spacing v6 payloads (no send)", 1
+        "      - name: Guarded migration of exactly eight pending attribution-spacing v6 payloads (no send)", 1
     )[1].split("      - name: Persist checked queue rebind in shared state before any future send", 1)[0]
     assert (
         'python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}"'
@@ -144,7 +146,11 @@ def test_workflow_requires_explicit_no_send_spacing_v6_migration_confirmation() 
     assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in migration_step
 
 
-def test_spacing_migration_rebinds_nine_and_preserves_twenty_one_real_state_records(tmp_path, monkeypatch, capsys):
+def _spacing_confirm(queue, path):
+    return f"MIGRATE:attribution-spacing-v6:{queue.digest}:sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"
+
+
+def test_spacing_migration_rebinds_eight_and_preserves_twenty_two_real_state_records(tmp_path, monkeypatch, capsys):
     from video_channel_manager.telegram_state import load_ledger, save_ledger
 
     previous = publisher.release_and_queue(ROOT)
@@ -159,7 +165,8 @@ def test_spacing_migration_rebinds_nine_and_preserves_twenty_one_real_state_reco
     monkeypatch.setattr(publisher, "_api_call", lambda *_args, **_kwargs: pytest.fail("migration called Telegram"))
     monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("migration called Telegram preflight"))
 
-    publisher.migrate_attribution_spacing_v6(tmp_path)
+    confirmation = _spacing_confirm(queue, path)
+    publisher.migrate_attribution_spacing_v6(tmp_path, confirm=confirmation)
 
     after = load_ledger(path, queue)
     assert after.queue_digest == queue.digest
@@ -170,15 +177,20 @@ def test_spacing_migration_rebinds_nine_and_preserves_twenty_one_real_state_reco
             assert migrated.model_dump(exclude={"payload_sha256"}) == entry.model_dump(exclude={"payload_sha256"})
         else:
             assert migrated == entry
-    assert json.loads(capsys.readouterr().out)["provider_send"] is False
+    result = json.loads(capsys.readouterr().out)
+    assert result["provider_send"] is False
+    assert result["published_unchanged"] == 22
+    assert result["pending_payload_rebound"] == 8
     saved = path.read_bytes()
+    with pytest.raises(ValueError, match="ledger snapshot confirmation required"):
+        publisher.migrate_attribution_spacing_v6(tmp_path, confirm=confirmation)
     with pytest.raises(ValueError, match="queue digest differs"):
-        publisher.migrate_attribution_spacing_v6(tmp_path)
+        publisher.migrate_attribution_spacing_v6(tmp_path, confirm=_spacing_confirm(queue, path))
     assert path.read_bytes() == saved
 
 
 @pytest.mark.parametrize("contamination", ["intent", "receipt"])
-def test_spacing_migration_refuses_changed_pending_or_history(monkeypatch, contamination):
+def test_spacing_migration_refuses_changed_pending_or_history(tmp_path, monkeypatch, contamination):
     previous = publisher.release_and_queue(ROOT)
     queue = publisher.active_release_and_queue(ROOT)
     ledger = _live_snapshot_ledger(previous, publisher.SPACING_V6_PUBLISHED_IDS)
@@ -195,6 +207,38 @@ def test_spacing_migration_refuses_changed_pending_or_history(monkeypatch, conta
     saved = _patch_state(monkeypatch, ledger)
     monkeypatch.setattr(publisher, "release_and_queue", lambda _root: previous)
     monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+    path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
+    path.parent.mkdir(parents=True)
+    path.write_text(ledger.model_dump_json(), encoding="utf-8")
+    before = path.read_bytes()
     with pytest.raises(ValueError, match=match):
-        publisher.migrate_attribution_spacing_v6(ROOT)
+        publisher.migrate_attribution_spacing_v6(tmp_path, confirm=_spacing_confirm(queue, path))
+    assert saved == []
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("changed_during_preparation", [False, True])
+def test_spacing_migration_rejects_stale_snapshot_before_save(tmp_path, monkeypatch, changed_during_preparation):
+    previous = publisher.release_and_queue(ROOT)
+    queue = publisher.active_release_and_queue(ROOT)
+    ledger = _live_snapshot_ledger(previous, publisher.SPACING_V6_PUBLISHED_IDS)
+    saved = _patch_state(monkeypatch, ledger)
+    path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
+    path.parent.mkdir(parents=True)
+    path.write_text(ledger.model_dump_json(), encoding="utf-8")
+    confirmation = _spacing_confirm(queue, path)
+    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: previous)
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+
+    def advance(_root):
+        path.write_bytes(path.read_bytes() + b"\n")
+
+    if changed_during_preparation:
+        monkeypatch.setattr(publisher, "guard_cross_track", advance)
+        match = "changed during migration preparation"
+    else:
+        advance(tmp_path)
+        match = "ledger snapshot confirmation required"
+    with pytest.raises(ValueError, match=match):
+        publisher.migrate_attribution_spacing_v6(tmp_path, confirm=confirmation)
     assert saved == []

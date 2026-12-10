@@ -7,6 +7,7 @@ No v4 queue or state is eligible for dispatch here.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from datetime import UTC, datetime, time, timedelta
@@ -159,8 +160,8 @@ def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
         "previous_candidate_digest": previous.digest,
         "candidate_digest": SPACING_V6_DIGEST,
         "candidate_path": SPACING_V6_CANDIDATE_PATH.as_posix(),
-        "preserve_historical_publications": 21,
-        "restyle_pending_publications": 9,
+        "preserve_historical_publications": 22,
+        "restyle_pending_publications": 8,
     }
     if release.get("attribution_spacing_revision") != required:
         raise ValueError("missing exact owner attribution-spacing release binding")
@@ -815,14 +816,21 @@ SPACING_V6_PUBLISHED_IDS = {
     "lordchrist-bunyan-preaching-call": 1648,
     "lordchrist-kuyper-near-unto-god": 1642,
     "lordchrist-bavinck-revelation": 1643,
+    "lordchrist-watson-contentment-nature": 1651,
 }
 
 
-def migrate_attribution_spacing_v6(root: Path) -> None:
-    """Rebind exactly nine pristine pending payloads, never publish or replay."""
+def migrate_attribution_spacing_v6(root: Path, *, confirm: str) -> None:
+    """Rebind exactly eight pristine pending payloads, never publish or replay."""
     previous = release_and_queue(root)
     queue = active_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("exact existing protected quote ledger required")
+    raw = path.read_bytes()
+    snapshot = "sha256:" + hashlib.sha256(raw).hexdigest()
+    if confirm != f"MIGRATE:attribution-spacing-v6:{queue.digest}:{snapshot}":
+        raise ValueError("exact spacing candidate and ledger snapshot confirmation required")
     ledger = load_ledger(path, previous)
     before = ledger.model_copy(deep=True)
     by_id = {post.publication_id: post for post in queue.posts}
@@ -849,6 +857,8 @@ def migrate_attribution_spacing_v6(root: Path) -> None:
     for publication_id in SPACING_V6_IDS:
         ledger.entries[publication_id].payload_sha256 = by_id[publication_id].payload_sha256
     ledger.queue_digest = queue.digest
+    if path.read_bytes() != raw:
+        raise ValueError("protected quote ledger changed during migration preparation")
     save_ledger(path, ledger)
     verified = load_ledger(path, queue)
     if verified != ledger or any(
@@ -861,9 +871,9 @@ def migrate_attribution_spacing_v6(root: Path) -> None:
             {
                 "migrated": True,
                 "kind": "attribution-spacing-v6-pending-only",
-                "published_unchanged": 21,
-                "pending_preserved": 9,
-                "pending_payload_rebound": 9,
+                "published_unchanged": 22,
+                "pending_preserved": 8,
+                "pending_payload_rebound": 8,
                 "new_digest": queue.digest,
                 "provider_send": False,
             }
@@ -929,6 +939,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--mode", choices=("manual", "scheduled"), default="scheduled")
     parser.add_argument("--publication-id")
+    parser.add_argument("--confirm", default="")
     parser.add_argument("--reason")
     parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
     args = parser.parse_args()
@@ -942,7 +953,7 @@ def main() -> int:
         "migrate-editorial-v5",
     }:
         raise ValueError(
-            "Historical v6 ledger initialization and v2-v5 migrations are retired on the live 21/9 ledger. "
+            "Historical v6 ledger initialization and v2-v5 migrations are retired on the advanced production ledger. "
             "Use only the exact pending-only attribution-spacing-v6 migration."
         )
     if args.command == "validate":
@@ -952,7 +963,7 @@ def main() -> int:
         print(json.dumps({"count": len(queue.posts), "digest": queue.digest, "release_requested": True}))
         return 0
     if args.command == "migrate-attribution-spacing-v6":
-        migrate_attribution_spacing_v6(root)
+        migrate_attribution_spacing_v6(root, confirm=args.confirm)
         return 0
     if args.command == "skip-blocked":
         if not args.publication_id or not args.reason:

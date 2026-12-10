@@ -231,17 +231,16 @@ def test_owner_attribution_spacing_candidate_changes_only_pending_separator() ->
     assert candidate["previous_queue_digest"] == previous.digest
     assert candidate["provider_writes_authorized"] is False
     assert candidate["release_authorized"] is False
-    assert candidate["published_count"] == 21
-    assert candidate["pending_count"] == 9
+    assert candidate["published_count"] == 22
+    assert candidate["pending_count"] == 8
     by_id = {entry["publication_id"]: entry for entry in candidate["entries"]}
-    assert len(by_id) == len(candidate["entries"]) == 9
+    assert len(by_id) == len(candidate["entries"]) == 8
     assert set(by_id) == {
         "lordchrist-spurgeon-resurrection-of-the-dead",
         "lordchrist-ryle-nature-of-sin",
         "lordchrist-ryle-christian-is-a-soldier",
         "lordchrist-ryle-assurance",
         "lordchrist-ryle-practical-holiness",
-        "lordchrist-watson-contentment-nature",
         "lordchrist-whitefield-method-of-grace-peace",
         "lordchrist-bunyan-pilgrim-celestial-city",
         "lordchrist-whitefield-self-denial",
@@ -290,7 +289,7 @@ def test_owner_attribution_spacing_candidate_changes_only_pending_separator() ->
             }
         )
 
-    assert unchanged == 21
+    assert unchanged == 22
     assert native._sha(native._canonical(digest_input)) == candidate["candidate_digest"]
     assert candidate["candidate_digest"] != previous.digest
 
