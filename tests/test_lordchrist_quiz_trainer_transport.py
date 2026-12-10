@@ -7,10 +7,15 @@ import httpx
 import pytest
 
 from video_channel_manager import lordchrist_quiz as quiz
+from video_channel_manager import telegram_editorial_hold as hold
+from video_channel_manager import telegram_multichannel_cli as cli
 from video_channel_manager import telegram_multichannel_transport as transport
 from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold
+from video_channel_manager.telegram_multichannel_outcome import apply_provider_outcome
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+from video_channel_manager.telegram_multichannel_state import initialize_ledger, prepare_next
+from video_channel_manager.telegram_release_review import authorize_release_candidate
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 NOW = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
@@ -141,3 +146,84 @@ def test_model_rejects_tampered_digest() -> None:
         transport.GenericTrainerQuizPayload.model_validate(
             {**payload.model_dump(mode="json"), "provider_payload_sha256": "sha256:" + "0" * 64}
         )
+
+@pytest.mark.parametrize("drift", [False, True])
+def test_trainer_cli_ledger_roundtrip_and_no_replay(monkeypatch, drift: bool) -> None:
+    profile, binding, spec, _, candidate, payload = _candidate()
+    now = spec.scheduled_at
+    target = _target(profile, binding).model_copy(update={"checked_at_utc": now})
+    # Synthetic test authority only. Neither disk release nor real HOLD is altered.
+    fixture_candidate = candidate.model_copy(update={"release_id": "lordchrist-quiz-series-04-v1"})
+    release = authorize_release_candidate(
+        fixture_candidate,
+        profile=profile,
+        binding=binding,
+        expected_candidate_sha256=fixture_candidate.candidate_digest(),
+        reviewed_by="test-fixture",
+        reviewed_at=NOW,
+    )
+    monkeypatch.setattr(hold, "_load_authorized_rollout_release", lambda series_id: release)
+    monkeypatch.setenv(profile.bot_token_env, "test-token")
+    monkeypatch.delenv("MAX_PUBLICATION_LAG_MINUTES", raising=False)
+    ledger = initialize_ledger(release)
+
+    def prepare():
+        return prepare_next(
+            profile,
+            release,
+            ledger,
+            run_id="777",
+            run_attempt="1",
+            github_sha="1" * 40,
+            github_workflow_sha="2" * 40,
+            mode="manual",
+            target=target,
+            expected_publication_id=payload.publication_id,
+            now=now,
+        )
+
+    envelope = prepare().envelope
+    assert envelope is not None
+    sent = []
+    entities = [entity.model_dump(mode="json") for entity in payload.explanation_entities]
+
+    def response(request):
+        sent.append(json.loads(request.content))
+        poll = {
+            "question": payload.question,
+            "options": [{"text": option} for option in payload.options],
+            "type": "quiz",
+            "correct_option_ids": list(payload.correct_option_ids or ()),
+            "is_anonymous": payload.is_anonymous,
+            "allows_multiple_answers": payload.allows_multiple_answers,
+            "allows_revoting": payload.allows_revoting,
+            "members_only": payload.members_only,
+            "explanation": payload.explanation,
+            "explanation_entities": [] if drift else entities,
+        }
+        return httpx.Response(
+            200,
+            json={
+                "ok": True,
+                "result": {
+                    "message_id": 77,
+                    "chat": {"id": binding.chat_id, "username": "lordchrist", "type": "channel"},
+                    "poll": poll,
+                },
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(response)) as client:
+        monkeypatch.setattr(
+            cli, "send_poll_once", lambda *args, **kwargs: transport.send_poll_once(*args, **kwargs, client=client)
+        )
+        outcome = cli._send_exact_payload(profile, release, ledger, envelope, now=now)
+    assert len(sent) == 1
+    assert sent[0]["explanation_entities"] == entities
+    assert outcome.provider_effect == ("may_exist" if drift else "verified")
+    assert not outcome.retryable
+    entry = apply_provider_outcome(ledger, envelope, outcome)
+    assert entry.state == ("unknown" if drift else "published")
+    assert entry.intent_id == envelope.intent_id
+    assert entry.message_id == (None if drift else 77)
+    assert prepare().envelope is None
