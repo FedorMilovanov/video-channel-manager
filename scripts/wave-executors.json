@@ -1554,6 +1554,16 @@
       "provider_write_capable": true,
       "sha256": "0b11e9836fcb58a12d01fbf74eae87a02180bf6782f283708c436f6c10b27a29",
       "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/audit_publication_delivery_latency.py",
+      "private_imports": [],
+      "project_owner": "runtime-bound-or-none",
+      "provider_write_capable": false,
+      "sha256": "e695cd879f80d2a814e45aaac596d9a9a6fa2e50c047bad3c6d54e6ed68457f6",
+      "status": "independent_tool"
     }
   ],
   "schema_name": "video-manager.wave-executor-registry",

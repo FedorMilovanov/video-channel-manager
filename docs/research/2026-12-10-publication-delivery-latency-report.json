@@ -1,0 +1,160 @@
+{
+  "schema": "video-channel-manager.publication-delivery-latency-report",
+  "schema_version": 1,
+  "repository": "FedorMilovanov/video-channel-manager",
+  "window_utc": {
+    "since": "2026-12-03T00:00:00+00:00",
+    "until": "2026-12-09T23:59:00+00:00"
+  },
+  "workflows": {
+    "Lordchrist Charnock reviewed scheduled reissue": {
+      "declared_crons": [
+        "5 9 * * 2,5",
+        "11 9 * * 2,5",
+        "37 9 * * 2,5",
+        "11 10 * * 2,5",
+        "19 8 * * *"
+      ],
+      "declared_ticks": 15,
+      "runs_created": 9,
+      "delivery_ratio": 0.6,
+      "ticks_without_run": 12,
+      "scheduler_lag_minutes": {
+        "n": 9,
+        "min": 458.4,
+        "median": 663.9,
+        "p90": 910.1,
+        "max": 910.1
+      },
+      "queue_and_lock_wait_minutes": {
+        "n": 9,
+        "median": 0.6,
+        "max": 4.4
+      }
+    },
+    "Lordchrist Telegram publisher": {
+      "declared_crons": [
+        "17 16 * * 1,3,6"
+      ],
+      "declared_ticks": 3,
+      "runs_created": 3,
+      "delivery_ratio": 1.0,
+      "ticks_without_run": 1,
+      "scheduler_lag_minutes": {
+        "n": 2,
+        "min": 384.8,
+        "median": 574.4,
+        "p90": 764.1,
+        "max": 764.1
+      },
+      "queue_and_lock_wait_minutes": {
+        "n": 9,
+        "median": 0.0,
+        "max": 27.9
+      }
+    },
+    "Lordchrist new quote-v6 publisher": {
+      "declared_crons": [
+        "7 1 * * *",
+        "37 3 * * *",
+        "13 5 * * *",
+        "0 7 * * *",
+        "23 7 * * *",
+        "0 10 * * *",
+        "0 12 * * *"
+      ],
+      "declared_ticks": 49,
+      "runs_created": 46,
+      "delivery_ratio": 0.939,
+      "ticks_without_run": 31,
+      "scheduler_lag_minutes": {
+        "n": 46,
+        "min": 5.0,
+        "median": 248.2,
+        "p90": 600.2,
+        "max": 778.4
+      },
+      "queue_and_lock_wait_minutes": {
+        "n": 46,
+        "median": 0.3,
+        "max": 32.9
+      }
+    },
+    "Lordchrist quiz series publisher": {
+      "declared_crons": [
+        "17 1 * * *",
+        "47 2 * * *",
+        "17 4,6,8,10,12,14 * * *",
+        "0 10 * * *"
+      ],
+      "declared_ticks": 63,
+      "runs_created": 28,
+      "delivery_ratio": 0.444,
+      "ticks_without_run": 41,
+      "scheduler_lag_minutes": {
+        "n": 28,
+        "min": 10.5,
+        "median": 71.8,
+        "p90": 455.1,
+        "max": 566.4
+      },
+      "queue_and_lock_wait_minutes": {
+        "n": 28,
+        "median": 0.4,
+        "max": 30.4
+      }
+    },
+    "Lordchrist release backlog report (read-only)": {
+      "declared_crons": [
+        "17 6 * * *"
+      ],
+      "declared_ticks": 7,
+      "runs_created": 7,
+      "delivery_ratio": 1.0,
+      "ticks_without_run": 0,
+      "scheduler_lag_minutes": {
+        "n": 7,
+        "min": 66.0,
+        "median": 563.8,
+        "p90": 883.2,
+        "max": 883.2
+      },
+      "queue_and_lock_wait_minutes": {
+        "n": 7,
+        "median": 0.7,
+        "max": 19.5
+      }
+    },
+    "Secret scanning": {
+      "declared_crons": [
+        "0 4 * * 1"
+      ],
+      "declared_ticks": 1,
+      "runs_created": 1,
+      "delivery_ratio": 1.0,
+      "ticks_without_run": 0,
+      "scheduler_lag_minutes": {
+        "n": 1,
+        "min": 643.1,
+        "median": 643.1,
+        "p90": 643.1,
+        "max": 643.1
+      },
+      "queue_and_lock_wait_minutes": {
+        "n": 1,
+        "median": 0.1,
+        "max": 0.1
+      }
+    }
+  },
+  "summary": {
+    "scheduled_runs_observed": 94,
+    "workflows_with_schedule": 6,
+    "median_of_median_scheduler_lag_minutes": 569.1
+  },
+  "reading_guide": {
+    "delivery_ratio": "runs created per declared cron tick; a low value is the platform dropping ticks, not a workflow bug",
+    "scheduler_lag_minutes": "created_at - cron tick; happens before a runner exists, so a self-hosted runner cannot reduce it",
+    "queue_and_lock_wait_minutes": "job started_at - run created_at; the only part a repository change can reduce"
+  }
+}
