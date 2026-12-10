@@ -28,6 +28,14 @@
       "state_branch": "state/milovi-cake-telegram",
       "concurrency_group": "milovi-cake-telegram-publisher",
       "status": "supported_guarded_single_writer"
+    },
+    {
+      "id": "legendary-poet-illustrated-quiz",
+      "entrypoint": ".github/workflows/legendary-poet-illustrated-quiz.yml",
+      "scope": "legendary-poet exact illustrated Borodino quiz only; manual initialization and publish",
+      "state_branch": "state/legendary-poet-telegram",
+      "concurrency_group": "legendary-poet-telegram-publisher",
+      "status": "supported_guarded_single_writer"
     }
   ],
   "retired_families": [

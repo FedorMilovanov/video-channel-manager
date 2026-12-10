@@ -1756,3 +1756,30 @@ def test_current_tlp_legacy_owner_identity_refuses_english_before_get(tmp_path, 
             writer.replace_localized_description(**args)
     finally:
         writer.close()
+
+
+@pytest.mark.parametrize("bad", [None, [], {}])
+def test_current_tlp_removal_rejects_missing_exact_map(bad):
+    from video_channel_manager.platforms.youtube.tlp_metadata_policy import remove_english_metadata
+
+    with pytest.raises(ValueError, match="Exact nonempty owner localization map"):
+        remove_english_metadata(bad)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {1: {"title": "x", "description": "y"}},
+        {"": {"title": "x", "description": "y"}},
+        {"fr": None},
+        {"fr": {"title": "x"}},
+        {"fr": {"title": 1, "description": "y"}},
+        {"fr": {"title": " ", "description": "y"}},
+        {"fr": {"title": "x", "description": 1}},
+    ],
+)
+def test_current_tlp_removal_rejects_incomplete_locale(bad):
+    from video_channel_manager.platforms.youtube.tlp_metadata_policy import remove_english_metadata
+
+    with pytest.raises(ValueError, match="Incomplete owner localization map"):
+        remove_english_metadata(bad)

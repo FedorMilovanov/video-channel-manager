@@ -895,6 +895,11 @@ def test_comment_helpers_quota_guards_and_transport_error_branches(tmp_path: Pat
     [
         "ok",
         "delay",
+        "direct-delay",
+        "both-delay",
+        "direct-never",
+        "stale-with-drift",
+        "wrong-readback-author",
         "stale-map",
         "wrong-parent",
         "wrong-parent-author",
@@ -944,6 +949,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
     intents: list[str] = []
     requests_seen: list[tuple[str, str]] = []
     listing_calls = 0
+    direct_calls = 0
     parent_author = (
         "channel-1"
         if case == "owner-parent"
@@ -955,7 +961,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
     )
 
     def handle(request: httpx.Request) -> httpx.Response:
-        nonlocal listing_calls
+        nonlocal listing_calls, direct_calls
         requests_seen.append((request.method, request.url.path))
         params = request.url.params
         path = request.url.path
@@ -971,7 +977,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
                 return httpx.Response(200, json=_reply_record("unexpected-reply", "Corrected owner reply ❤️"))
             updated = _reply_record("reply-1", "Corrected owner reply ❤️")
             replies[0] = updated
-            if case == "extra-after":
+            if case in {"extra-after", "stale-with-drift"}:
                 replies.append(_reply_record("reply-3", "Additional owner reply"))
             return httpx.Response(200, json=updated)
         if path == "/videos":
@@ -1011,11 +1017,17 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
                 },
             )
         if params.get("id") == "reply-1":
+            direct_calls += 1
             if case == "readback-missing":
                 return httpx.Response(200, json={"items": []})
             if case == "readback-quota":
                 return httpx.Response(403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}})
-            direct = json.loads(json.dumps(replies[0]))
+            stale = case == "direct-never" or (
+                case in {"direct-delay", "both-delay", "stale-with-drift"} and direct_calls == 1
+            )
+            direct = json.loads(json.dumps(initial[0] if stale else replies[0]))
+            if case == "wrong-readback-author":
+                direct["snippet"]["authorChannelId"]["value"] = "viewer"
             if case == "bad-readback":
                 direct["snippet"]["textOriginal"] = "Readback has not converged"
             return httpx.Response(200, json={"items": [direct]})
@@ -1023,7 +1035,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         listing_calls += 1
         if case == "never-visible" and posts:
             return httpx.Response(200, json={"items": initial})
-        if case == "delay" and len(posts) == 1 and listing_calls == 2:
+        if case in {"delay", "both-delay"} and len(posts) == 1 and listing_calls == 2:
             return httpx.Response(200, json={"items": initial})
         return httpx.Response(200, json={"items": replies})
 
@@ -1058,7 +1070,7 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         max_pages=2,
         before_dispatch=lambda: intents.append("intent"),
     )
-    if case in {"ok", "delay", "cannot-reply", "already-updated"}:
+    if case in {"ok", "delay", "direct-delay", "both-delay", "cannot-reply", "already-updated"}:
         result = writer.update_reply(**args)
         assert result.comment_id == "reply-1"
         assert result.thread_id == "parent-1"
@@ -1066,7 +1078,8 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         expected_mutations = 0 if case == "already-updated" else 1
         assert len(posts) == len(intents) == expected_mutations
         assert replies[1]["id"] == "reply-2"
-        if case == "delay":
+        if case in {"delay", "direct-delay", "both-delay"}:
+            assert direct_calls == 2
             assert listing_calls == 3
     else:
         with pytest.raises(YouTubeCommentError):
@@ -1075,6 +1088,9 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
             "unknown",
             "bad-response",
             "bad-readback",
+            "direct-never",
+            "stale-with-drift",
+            "wrong-readback-author",
             "extra-after",
             "never-visible",
             "readback-missing",
@@ -1083,6 +1099,11 @@ def test_guarded_reply_update_changes_only_exact_owner_reply_in_place(tmp_path: 
         assert len(posts) == len(intents) == (1 if case in after_dispatch else 0)
         if case in {"owner-parent", "related-owner-parent"}:
             assert requests_seen == []
+        if case == "direct-never":
+            assert direct_calls == 2
+            assert listing_calls == 3
+        if case in {"bad-readback", "stale-with-drift", "wrong-readback-author"}:
+            assert direct_calls == 1
 
 
 @pytest.mark.parametrize(
