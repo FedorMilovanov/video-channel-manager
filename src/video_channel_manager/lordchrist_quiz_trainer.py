@@ -29,12 +29,12 @@ def render_quiz_trainer_explanation(
         raise ValueError("trainer CTA requires nonempty original text without an existing invitation")
     prefix = f"{body}\n{scripture}\n"
     rendered, entities = parse_telegram_html(
-        f'{escape(prefix)}<a href="{escape(BIBLE_TRAINER_QUIZ_URL, quote=True)}">'
-        f"{escape(QUIZ_TRAINER_LABEL)}</a>"
+        f'{escape(prefix)}<a href="{escape(BIBLE_TRAINER_QUIZ_URL, quote=True)}">{escape(QUIZ_TRAINER_LABEL)}</a>'
     )
     if len(rendered) > 200:
         raise ValueError("trainer CTA exceeds Telegram explanation limit; editorial revision required")
     return rendered, entities
+
 
 def require_quiz_trainer_payload(
     explanation: str,
@@ -44,9 +44,7 @@ def require_quiz_trainer_payload(
     lines = explanation.split("\n")
     if len(lines) != 3 or lines[-1] != QUIZ_TRAINER_LABEL:
         raise ValueError("invalid native quiz trainer explanation")
-    canonical_text, canonical_entities = render_quiz_trainer_explanation(
-        "\n\n".join(lines[:2])
-    )
+    canonical_text, canonical_entities = render_quiz_trainer_explanation("\n\n".join(lines[:2]))
     if explanation != canonical_text or entities != canonical_entities:
         raise ValueError("native quiz trainer explanation or entities differ from the canonical CTA")
 
