@@ -148,8 +148,12 @@ def test_scheduled_invocation_cannot_accidentally_select_migration() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
     assert 'if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then' in workflow
     scheduled_gate = workflow.split('if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then', 1)[1]
-    assert 'echo "mode=scheduled"' in scheduled_gate.split("exit 0", 1)[0]
-    migration_gate = 'if [[ "$V6_ACTION" == "migrate-restyle" ]]; then'
+    scheduled_body = scheduled_gate.split("exit 0", 1)[0]
+    assert 'echo "mode=scheduled"' in scheduled_body
+    assert 'echo "migrate=false"' in scheduled_body
+    assert "migration_command" not in scheduled_body
+    assert 'if [[ "$V6_ACTION" == "migrate-restyle" ]]; then' not in workflow
+    migration_gate = 'if [[ "$V6_ACTION" == "migrate-attribution-spacing-v6" ]]; then'
     assert workflow.index(migration_gate) > workflow.index('if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then')
     assert (
         workflow.count(

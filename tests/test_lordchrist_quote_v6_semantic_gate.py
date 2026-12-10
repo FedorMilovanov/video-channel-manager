@@ -241,7 +241,11 @@ def test_historical_mutating_cli_commands_cannot_reinitialize_or_rebind_live_led
 def test_workflow_refuses_deprecated_manual_state_writes() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
     guard = 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then'
-    assert workflow.index(guard) < workflow.index('if [[ "$V6_ACTION" == "initialize" ]]; then')
+    assert workflow.index(guard) < workflow.index('if [[ "$V6_ACTION" == "migrate-attribution-spacing-v6" ]]; then')
+    for action in ("initialize", "migrate-restyle", "migrate-editorial-v2", "migrate-editorial-v3"):
+        assert f'if [[ "$V6_ACTION" == "{action}" ]]; then' not in workflow
+    rejected = workflow.split(guard, 1)[1].split("fi", 1)[0]
+    assert "exit 2" in rejected
     assert "pull-requests: read" in workflow
     assert workflow.count("GITHUB_TOKEN: ${{ github.token }}") == 2
 
