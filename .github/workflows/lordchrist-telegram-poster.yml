@@ -956,7 +956,6 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          SCHEDULE_EVENT: ${{ github.event.schedule }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           REQUESTED_PUBLICATION_ID: ${{ inputs.publication_id }}
           CONFIRMATION: ${{ inputs.confirm }}

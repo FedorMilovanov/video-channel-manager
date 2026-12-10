@@ -147,3 +147,21 @@ def test_timezone_key_would_break_publication_at_the_shifted_fire_time() -> None
     evening_decision = decide_scheduled_slot(schedule, event_schedule=evening.cron, now=shifted_evening)
     assert evening_decision.active is False
     assert evening_decision.reason
+
+
+def test_manual_historical_canary_is_bound_to_its_expired_release() -> None:
+    workflow = _workflow()
+    match = re.search(r"(?m)^  HISTORICAL_RELEASE_PATH: (content/[^\s]+)$", workflow)
+    assert match is not None
+    release = json.loads((ROOT / match.group(1)).read_text(encoding="utf-8"))
+    assert match.group(1).endswith("/production-release-spurgeon-v3-media-canary.json")
+    assert release["canary_publication_id"] == "lordchrist-history-spurgeon-down-grade-1887-v3"
+    assert release["publication_ids"] == [release["canary_publication_id"]]
+    assert release["canary_not_after_moscow"] == "2026-09-13T23:59:59+03:00"
+    assert release["recurring_publication_ids"] == []
+    assert release["recurring_scheduled_dates_moscow"] == []
+    assert release["backfill_policy"] == "none"
+    assert release["max_provider_attempts_per_publication"] == 1
+    assert release["blind_mutation_retries"] == 0
+    historical = workflow.split("\n  historical-rich:", 1)[1]
+    assert "SCHEDULE_EVENT" not in historical
