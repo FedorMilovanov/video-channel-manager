@@ -223,3 +223,221 @@ def test_immediate_and_scheduled_same_content_digest(
     )
     assert direct.content_sha256 == canonical_content_sha256(scheduled)
     assert direct.payload.provider_payload_sha256 != scheduled.provider_payload_sha256
+
+
+@pytest.fixture
+def execution_fixture(target: tuple[TelegramChannelProfile, TelegramTargetBinding], monkeypatch: pytest.MonkeyPatch):
+    from video_channel_manager import telegram_immediate_message as module
+    from video_channel_manager.telegram_multichannel_transport import GenericTargetProof
+    from video_channel_manager.telegram_state_ref import GitStateRef, StateSnapshot, StateRefConflict
+
+    profile, binding = target
+    prepared = prepare(target, "executor", "<b>Title</b>\n\n<blockquote>Quote</blockquote>")
+
+    class MemoryStore(GitStateRef):
+        def __init__(self):
+            self.ref = f"refs/heads/{profile.state_branch}"
+            self.files = {}
+            self.version = 0
+
+        def snapshot(self):
+            return StateSnapshot(self.ref, f"{self.version:040x}")
+
+        def read_file(self, snapshot, path):
+            assert snapshot == self.snapshot()
+            return self.files.get(path)
+
+        def compare_and_swap(self, snapshot, files):
+            if snapshot != self.snapshot():
+                raise StateRefConflict("stale")
+            self.files.update(files)
+            self.version += 1
+            return self.snapshot()
+
+    store = MemoryStore()
+    proof = GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        bot_id=binding.bot_id,
+        bot_username=binding.bot_username,
+        chat_id=binding.chat_id,
+        chat_username=binding.chat_username,
+        chat_title=profile.channel_title,
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=datetime.now(UTC),
+    )
+    calls = []
+
+    def preflight(*args, **kwargs):
+        calls.append("preflight")
+        return proof
+
+    def send(*args, **kwargs):
+        from video_channel_manager.telegram_writer_claims import TelegramWriterClaims
+
+        active = TelegramWriterClaims(store, binding.chat_id).active_record()
+        assert active is not None and active.state == "dispatching"
+        assert active.claim.content_sha256 == prepared.content_sha256
+        calls.append("send")
+        return GenericSendReceipt(
+            schema_name="video-channel-manager.telegram-generic-send-receipt",
+            schema_version=1,
+            project_key=profile.project_key,
+            publication_id=prepared.payload.publication_id,
+            provider_payload_sha256=prepared.payload.provider_payload_sha256,
+            chat_id=binding.chat_id,
+            chat_username=binding.chat_username,
+            message_id=42,
+            message_url=f"https://t.me/{binding.chat_username}/42",
+            verified_at_utc=datetime.now(UTC),
+        )
+
+    def gate():
+        calls.append("admission")
+
+    monkeypatch.setattr(module, "preflight_channel", preflight)
+    monkeypatch.setattr(module, "send_message_once", send)
+    kwargs = dict(
+        approved_request_sha256=prepared.request_sha256,
+        token="123:TEST_ONLY",
+        store=store,
+        runtime_sha="a" * 40,
+        require_admission=gate,
+    )
+    return module, profile, binding, prepared, store, calls, kwargs
+
+
+def test_immediate_executor_persists_receipt_and_does_not_replay(execution_fixture):
+    from video_channel_manager.telegram_writer_claims import AlreadyAttempted, TelegramWriterClaims
+
+    module, profile, binding, prepared, store, calls, kwargs = execution_fixture
+    receipt = module.execute_immediate_message(profile, binding, prepared, **kwargs)
+    assert receipt.message_id == 42
+    assert calls == ["admission", "preflight", "admission", "send"]
+    writer = TelegramWriterClaims(store, binding.chat_id)
+    active = writer.active_record()
+    assert active is not None and active.state == "verified"
+    path = module.writer_receipt_path(binding.chat_id, active.claim.attempt_id)
+    assert GenericSendReceipt.model_validate_json(store.files[path]) == receipt
+    assert active.evidence_sha256 == module.verified_receipt_digest(prepared, active.claim, receipt)
+    with pytest.raises(AlreadyAttempted):
+        module.execute_immediate_message(profile, binding, prepared, **kwargs)
+    assert calls.count("send") == 1
+
+
+@pytest.mark.parametrize("reason", ["digest", "ref", "token", "admission", "target"])
+def test_immediate_executor_refuses_before_claim(execution_fixture, monkeypatch, reason):
+    module, profile, binding, prepared, store, calls, kwargs = execution_fixture
+    if reason == "digest":
+        kwargs["approved_request_sha256"] = "sha256:" + "f" * 64
+    elif reason == "ref":
+        store.ref = "refs/heads/state/wrong"
+    elif reason == "token":
+        kwargs["token"] = ""
+    elif reason == "admission":
+
+        def denied():
+            raise ValueError("cutover not proven")
+
+        kwargs["require_admission"] = denied
+    else:
+        original = module.preflight_channel
+        monkeypatch.setattr(
+            module, "preflight_channel", lambda *a, **k: original(*a, **k).model_copy(update={"chat_id": -123})
+        )
+    with pytest.raises(ValueError):
+        module.execute_immediate_message(profile, binding, prepared, **kwargs)
+    assert not store.files
+    assert "send" not in calls
+
+
+def test_immediate_executor_disabled_profile(execution_fixture):
+    module, profile, binding, prepared, store, calls, kwargs = execution_fixture
+    disabled = profile.model_copy(update={"provider_writes_authorized": False})
+    disabled_binding = binding.model_copy(update={"profile_sha256": disabled.digest})
+    disabled_prepared = module.prepare_immediate_message(
+        disabled, disabled_binding, publication_id=prepared.payload.publication_id, html_text=prepared.payload.html_text
+    )
+    kwargs["approved_request_sha256"] = disabled_prepared.request_sha256
+    with pytest.raises(ValueError, match="does not authorize"):
+        module.execute_immediate_message(disabled, disabled_binding, disabled_prepared, **kwargs)
+    assert not store.files and not calls
+
+
+def test_immediate_executor_rechecks_admission_after_claim(execution_fixture):
+    from video_channel_manager.telegram_writer_claims import TelegramWriterClaims
+
+    module, profile, binding, prepared, store, calls, kwargs = execution_fixture
+
+    def gate():
+        calls.append("admission")
+        if calls.count("admission") == 2:
+            raise RuntimeError("cutover changed")
+
+    kwargs["require_admission"] = gate
+    with pytest.raises(RuntimeError, match="closed before dispatch"):
+        module.execute_immediate_message(profile, binding, prepared, **kwargs)
+    assert "send" not in calls
+    active = TelegramWriterClaims(store, binding.chat_id).active_record()
+    assert active is not None and active.state == "not_dispatched"
+
+
+@pytest.mark.parametrize(
+    "failure,expected",
+    [
+        ("not_dispatched", "not_dispatched"),
+        ("confirmed_absent", "not_dispatched"),
+        ("may_exist", "unknown"),
+        ("unexpected", "unknown"),
+        ("wrong_receipt", "unknown"),
+    ],
+)
+def test_immediate_executor_preserves_failure_effect(execution_fixture, monkeypatch, failure, expected):
+    from video_channel_manager.telegram_transport import TelegramApiError
+    from video_channel_manager.telegram_writer_claims import TelegramWriterClaims
+
+    module, profile, binding, prepared, store, calls, kwargs = execution_fixture
+    original = module.send_message_once
+
+    def fail(*args, **kw):
+        if failure == "wrong_receipt":
+            return original(*args, **kw).model_copy(update={"chat_id": -123})
+        calls.append("send")
+        if failure == "unexpected":
+            raise RuntimeError("SENSITIVE_TEST_MARKER")
+        raise TelegramApiError("SENSITIVE_TEST_MARKER", provider_effect=failure)
+
+    monkeypatch.setattr(module, "send_message_once", fail)
+    with pytest.raises(RuntimeError) as err:
+        module.execute_immediate_message(profile, binding, prepared, **kwargs)
+    assert "SENSITIVE_TEST_MARKER" not in str(err.value)
+    active = TelegramWriterClaims(store, binding.chat_id).active_record()
+    assert active is not None and active.state == expected
+    assert calls.count("send") == 1
+    assert all(b"SENSITIVE_TEST_MARKER" not in raw for raw in store.files.values())
+    assert not any("/receipts/" in path for path in store.files)
+
+
+def test_immediate_executor_returns_receipt_for_reconciliation_when_commit_fails(execution_fixture, monkeypatch):
+    from video_channel_manager.telegram_writer_claims import TelegramWriterClaims
+
+    module, profile, binding, prepared, store, calls, kwargs = execution_fixture
+    original = store.compare_and_swap
+
+    def fail_finish(snapshot, files):
+        if any("/receipts/" in path for path in files):
+            raise RuntimeError("ack lost")
+        return original(snapshot, files)
+
+    monkeypatch.setattr(store, "compare_and_swap", fail_finish)
+    with pytest.raises(module.ImmediateReceiptPersistenceError) as err:
+        module.execute_immediate_message(profile, binding, prepared, **kwargs)
+    assert err.value.receipt.message_id == 42
+    active = TelegramWriterClaims(store, binding.chat_id).active_record()
+    assert active is not None and active.state == "dispatching"
+    assert calls.count("send") == 1
