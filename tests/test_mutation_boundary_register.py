@@ -8,6 +8,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER_PATH = ROOT / "docs" / "operations" / "mutation-boundary-register.json"
 PROVIDER_COMMAND = re.compile(r"python -m [\w.]+ (send-once|send|apply-outcome|apply)\b")
@@ -455,6 +457,20 @@ def test_declared_provider_writers_share_one_serialising_group_per_state_ref() -
 
     for relative in payload["provider_write_workflows"]:
         text = (ROOT / str(relative)).read_text(encoding="utf-8")
+        if relative == ".github/workflows/lordchrist-quiz-series-04-poster.yml":
+            # The only reviewed split: a read-only admission job, never a state writer.
+            # Keep checking the actual mutation job against all other channel writers.
+            workflow = yaml.safe_load(text)
+            assert "concurrency" not in workflow
+            assert set(workflow["jobs"]) == {"scheduled-admission", "exact-control-plane"}
+            admission = workflow["jobs"]["scheduled-admission"]
+            assert admission["permissions"] == {"contents": "read", "actions": "read"}
+            admission_text = yaml.safe_dump(admission)
+            assert "secrets." not in admission_text
+            assert "persist-credentials: true" not in admission_text
+            assert not PROVIDER_COMMAND.search(admission_text)
+            assert "git push" not in admission_text
+            text = yaml.safe_dump(workflow["jobs"]["exact-control-plane"])
         groups = {match.group("group").split("$")[0].rstrip("-") for match in CONCURRENCY_GROUP.finditer(text)}
         state_refs = {match.group("ref") for match in STATE_REF.finditer(text)}
         assert len(groups) == 1, {relative: sorted(groups)}

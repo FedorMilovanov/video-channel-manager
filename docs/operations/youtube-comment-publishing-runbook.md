@@ -136,8 +136,12 @@ reply can be inspected even if new replies are disabled. The guarded executor
 reserves quota for one 50-unit `comments.update(part=snippet)` PUT and bounded
 verification, records durable intent before dispatch, and preserves the exact
 reply ID. Direct readback and the full after-map must agree; the receipt records
-the parent ID and all other preserved owner reply IDs. Public rendering remains
-a separate observation. For an ambiguous PUT use only the original frozen plan
+the parent ID and all other preserved owner reply IDs. The exact reviewed
+before-text or before-map may remain visible temporarily after a successful PUT.
+The existing bounded verification schedule may wait for both surfaces to agree
+on the after-state; any third text, changed owner map or identity conflict stops
+verification without replay. Exhausting the schedule leaves the original intent
+pending reconciliation. Public rendering remains a separate observation. For an ambiguous PUT use only the original frozen plan
 to reconcile; never send a second mutation or create a replacement reply.
 
 ## Exact-text transport from Windows PowerShell
