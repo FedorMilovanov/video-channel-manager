@@ -6,6 +6,9 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
+from collections.abc import Mapping
+from video_channel_manager.telegram_state_ref import StateSnapshot
+from video_channel_manager.telegram_writer_claims import AlreadyAttempted, TelegramWriterClaims, WriterBusy, WriterClaim
 
 from video_channel_manager.telegram_state_ref import (
     GitStateRef,
@@ -145,3 +148,93 @@ def test_path_collision_preserves_existing_tree(repos: tuple[Path, Path]) -> Non
         store.compare_and_swap(snapshot, {"a": b"x", "a/b": b"y"})
     assert store.snapshot() == snapshot
     assert store.read_file(snapshot, "history.txt") == b"existing history\n"
+
+
+def begin_claim(writer: TelegramWriterClaims, publication_id: str = "post-one", content: str = "a") -> WriterClaim:
+    return writer.begin(
+        project_key="test-channel",
+        bot_id=123,
+        publication_id=publication_id,
+        content_sha256="sha256:" + content * 64,
+        payload_sha256="sha256:" + "b" * 64,
+        runtime_sha="c" * 40,
+    )
+
+
+def test_writer_busy_no_wait_and_verified_history(repos: tuple[Path, Path]) -> None:
+    a = TelegramWriterClaims(GitStateRef(repos[0], "state/test"), -100123)
+    b = TelegramWriterClaims(GitStateRef(repos[1], "state/test"), -100123)
+    claim = begin_claim(a)
+    with pytest.raises(WriterBusy):
+        begin_claim(b, "post-two", "c")
+    receipt = a.finish(claim, state="verified", evidence_sha256="sha256:" + "d" * 64, message_id=42)
+    assert receipt.message_id == 42
+    with pytest.raises(AlreadyAttempted):
+        begin_claim(b, "post-one", "c")
+    with pytest.raises(AlreadyAttempted):
+        begin_claim(b, "different-id", "a")
+    next_claim = begin_claim(b, "post-two", "c")
+    assert next_claim.attempt_id != claim.attempt_id
+    with pytest.raises(StateRefError):
+        a.finish(claim, state="unknown", evidence_sha256="sha256:" + "e" * 64)
+
+
+def test_unknown_is_terminal_for_same_post_but_not_unrelated(repos: tuple[Path, Path]) -> None:
+    a = TelegramWriterClaims(GitStateRef(repos[0], "state/test"), -100123)
+    b = TelegramWriterClaims(GitStateRef(repos[1], "state/test"), -100123)
+    claim = begin_claim(a)
+    a.finish(claim, state="unknown", evidence_sha256="sha256:" + "d" * 64)
+    with pytest.raises(AlreadyAttempted):
+        begin_claim(b, "post-one")
+    with pytest.raises(AlreadyAttempted):
+        begin_claim(b, "new-id")
+    assert begin_claim(b, "new-id", "c").publication_id == "new-id"
+
+
+def test_invalid_receipt_leaves_active_claim(repos: tuple[Path, Path]) -> None:
+    a = TelegramWriterClaims(GitStateRef(repos[0], "state/test"), -100123)
+    b = TelegramWriterClaims(GitStateRef(repos[1], "state/test"), -100123)
+    claim = begin_claim(a)
+    with pytest.raises(ValueError):
+        a.finish(claim, state="verified", evidence_sha256="sha256:" + "d" * 64)
+    with pytest.raises(WriterBusy):
+        begin_claim(b, "post-two", "c")
+    with pytest.raises(StateRefError):
+        a.finish(
+            claim.model_copy(update={"attempt_id": "f" * 32}), state="unknown", evidence_sha256="sha256:" + "d" * 64
+        )
+
+
+def test_lost_claim_acknowledgement_never_returns_ownership(
+    repos: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = GitStateRef(repos[0], "state/test")
+    writer = TelegramWriterClaims(store, -100123)
+    original = store.compare_and_swap
+
+    def lose_ack(snapshot: StateSnapshot, files: Mapping[str, bytes]) -> StateSnapshot:
+        result = original(snapshot, files)
+        raise StateRefUncertain(result.tip)
+
+    monkeypatch.setattr(store, "compare_and_swap", lose_ack)
+    with pytest.raises(StateRefUncertain):
+        begin_claim(writer)
+    other = TelegramWriterClaims(GitStateRef(repos[1], "state/test"), -100123)
+    with pytest.raises(AlreadyAttempted):
+        begin_claim(other)
+    with pytest.raises(WriterBusy):
+        begin_claim(other, "different", "c")
+
+
+def test_corrupt_active_state_blocks_new_attempt(repos: tuple[Path, Path]) -> None:
+    store = GitStateRef(repos[0], "state/test")
+    store.compare_and_swap(store.snapshot(), {"telegram-writer/v1/100123/active.json": b"{}"})
+    with pytest.raises(ValueError):
+        begin_claim(TelegramWriterClaims(store, -100123))
+
+
+def test_two_chat_targets_do_not_share_active_slot(repos: tuple[Path, Path]) -> None:
+    store = GitStateRef(repos[0], "state/test")
+    first = begin_claim(TelegramWriterClaims(store, -100123))
+    second = begin_claim(TelegramWriterClaims(store, -100456))
+    assert first.chat_id != second.chat_id
