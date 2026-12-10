@@ -801,10 +801,13 @@ def test_calendar_expired_breakdown_separates_missing_approval_from_editorial_ho
     assert plan["calendar_expired_counts"] == {
         "total": 1,
         "approval_present": 0,
-        "approval_missing": 1,
+        "approval_missing": 0,
         "editorial_hold": 1,
         "approval_missing_or_held": 1,
     }
+    counts = plan["calendar_expired_counts"]
+    assert counts["approval_present"] + counts["approval_missing"] + counts["editorial_hold"] == counts["total"]
+    assert "calendar_expired=1 (approval_present=0, approval_missing=0, editorial_hold=1)" in backlog.render(plan)
 
 
 @pytest.mark.parametrize(

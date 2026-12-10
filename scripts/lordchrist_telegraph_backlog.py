@@ -823,7 +823,8 @@ def build_plan(
     result_plan["calendar_expired_counts"] = {
         "total": len(expired),
         "approval_present": sum(bool(r["calendar_release_approval_present"]) and not r["held"] for r in expired),
-        "approval_missing": sum(not r["calendar_release_approval_present"] for r in expired),
+        # Exclusive action buckets: editorial hold takes precedence over approval status.
+        "approval_missing": sum(not r["calendar_release_approval_present"] and not r["held"] for r in expired),
         "editorial_hold": sum(bool(r["held"]) for r in expired),
         "approval_missing_or_held": sum(not r["calendar_release_approval_present"] or r["held"] for r in expired),
     }
