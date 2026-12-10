@@ -424,3 +424,46 @@ def test_extra_state_requires_expected_prior_value(repos: tuple[Path, Path]) -> 
             extra_files={"history.txt": b"bad"},
         )
     assert writer.read_record(claim).state == "dispatching"
+
+
+def test_atomic_commit_uses_service_identity_without_git_config(
+    repos: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager.telegram_state_ref import STATE_COMMIT_EMAIL, STATE_COMMIT_NAME
+
+    left, right = repos
+    git(left, "config", "--unset", "user.name")
+    git(left, "config", "--unset", "user.email")
+    empty = tmp_path / "empty-git-config"
+    empty.write_bytes(b"")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"):
+        monkeypatch.delenv(key, raising=False)
+
+    store = GitStateRef(left, "state/test")
+    result = store.compare_and_swap(store.snapshot(), {"writer/identity-proof.json": b"proof"})
+    expected = f"{STATE_COMMIT_NAME} <{STATE_COMMIT_EMAIL}>"
+    assert git(left, "show", "-s", "--format=%an <%ae>", result.tip) == expected
+    assert git(left, "show", "-s", "--format=%cn <%ce>", result.tip) == expected
+    reader = GitStateRef(right, "state/test")
+    assert reader.snapshot() == result
+    assert reader.read_file(result, "writer/identity-proof.json") == b"proof"
+
+
+def test_atomic_commit_does_not_inherit_other_process_identity(
+    repos: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager.telegram_state_ref import STATE_COMMIT_EMAIL, STATE_COMMIT_NAME
+
+    left, _ = repos
+    for role in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{role}_NAME", "Unrelated operator")
+        monkeypatch.setenv(f"GIT_{role}_EMAIL", "operator@example.invalid")
+    store = GitStateRef(left, "state/test")
+    result = store.compare_and_swap(store.snapshot(), {"writer/identity-proof.json": b"proof"})
+    expected = f"{STATE_COMMIT_NAME} <{STATE_COMMIT_EMAIL}>"
+    assert git(left, "show", "-s", "--format=%an <%ae>", result.tip) == expected
+    assert git(left, "show", "-s", "--format=%cn <%ce>", result.tip) == expected
+    assert git(left, "config", "--local", "user.name") == "VCM Test"

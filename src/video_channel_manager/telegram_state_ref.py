@@ -17,6 +17,13 @@ from uuid import uuid4
 from collections.abc import Mapping
 
 
+# Stable service identity for state transactions, not evidence of operator
+# approval. The operation's authenticated caller and runtime SHA are recorded
+# separately in the writer claim.
+STATE_COMMIT_NAME = "VCM Telegram state[bot]"
+STATE_COMMIT_EMAIL = "vcm-telegram-state@users.noreply.github.com"
+
+
 class StateRefError(RuntimeError):
     """State is unavailable or invalid; never infer a missing claim."""
 
@@ -153,6 +160,16 @@ class GitStateRef:
             tree = _oid(self._git("write-tree", env=env))
         if tree == _oid(self._git("rev-parse", f"{snapshot.tip}^{{tree}}")):
             raise ValueError("State transaction has no changes")
+        # Set an explicit service identity only for commit-tree. Never depend
+        # on or change the operator's Git configuration, and do not conflate
+        # this metadata with the authenticated push or operation authority.
+        commit_env = dict(os.environ)
+        commit_env.update(
+            GIT_AUTHOR_NAME=STATE_COMMIT_NAME,
+            GIT_AUTHOR_EMAIL=STATE_COMMIT_EMAIL,
+            GIT_COMMITTER_NAME=STATE_COMMIT_NAME,
+            GIT_COMMITTER_EMAIL=STATE_COMMIT_EMAIL,
+        )
         candidate = _oid(
             self._git(
                 "commit-tree",
@@ -160,6 +177,7 @@ class GitStateRef:
                 "-p",
                 snapshot.tip,
                 data=f"VCM atomic state transaction {uuid4().hex} [skip ci]\n".encode("ascii"),
+                env=commit_env,
             )
         )
         try:
