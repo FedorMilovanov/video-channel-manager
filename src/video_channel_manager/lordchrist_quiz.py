@@ -35,7 +35,12 @@ from video_channel_manager.telegram_multichannel_state import (
     initialize_ledger,
     load_ledger,
 )
-from video_channel_manager.telegram_multichannel_transport import render_poll_payload
+from video_channel_manager.lordchrist_quiz_trainer import render_quiz_trainer_explanation
+from video_channel_manager.telegram_multichannel_transport import (
+    GenericPollPayload,
+    render_poll_payload,
+    render_trainer_quiz_payload,
+)
 from video_channel_manager.telegram_release_review import authorize_release_candidate
 from video_channel_manager.telegram_target_binding import TelegramTargetBinding, load_target_binding
 
@@ -64,6 +69,7 @@ class LordchristQuizSpec(BaseModel):
     scheduled_at: datetime
     hashtags: str = Field(default="", max_length=120)
     layout: Literal["v1", "v2"] = "v1"
+    trainer_cta: bool = False
 
     @model_validator(mode="after")
     def validate_quiz(self) -> "LordchristQuizSpec":
@@ -84,6 +90,10 @@ class LordchristQuizSpec(BaseModel):
             raise ValueError("quiz correct_option_index is outside the options list")
         if any(not reference.strip() for reference in self.scripture_references):
             raise ValueError("quiz scripture references must be non-empty")
+        if self.trainer_cta:
+            if self.layout != "v2":
+                raise ValueError("trainer CTA requires clean quiz layout v2")
+            render_quiz_trainer_explanation(self.explanation)
         return self
 
 
@@ -143,16 +153,7 @@ def build_series_candidate(
         raise ValueError("quiz target binding channel differs from the selected channel profile")
     items = []
     for sequence, spec in enumerate(series.items, start=1):
-        payload = render_poll_payload(
-            profile,
-            publication_id=spec.publication_id,
-            question=spec.question,
-            options=spec.options,
-            poll_type="quiz",
-            correct_option_ids=(spec.correct_option_index,),
-            explanation=spec.explanation,
-            description=build_poll_description(spec),
-        )
+        payload = _render_spec_poll(profile, spec)
         items.append(
             GenericReleaseItem(
                 sequence=sequence,
@@ -494,16 +495,17 @@ def build_poll_description(spec: LordchristQuizSpec) -> str | None:
     return description
 
 
-def build_quiz_candidate(
-    profile: TelegramChannelProfile,
-    spec: LordchristQuizSpec,
-    binding: TelegramTargetBinding,
-) -> GenericReleaseQueue:
-    if binding.project_key != profile.project_key or binding.profile_sha256 != profile.digest:
-        raise ValueError("quiz target binding differs from the selected channel profile")
-    if binding.channel_username.casefold() != profile.channel_username.casefold():
-        raise ValueError("quiz target binding channel differs from the selected channel profile")
-    payload = render_poll_payload(
+def _render_spec_poll(profile: TelegramChannelProfile, spec: LordchristQuizSpec) -> GenericPollPayload:
+    if spec.trainer_cta:
+        return render_trainer_quiz_payload(
+            profile,
+            publication_id=spec.publication_id,
+            question=spec.question,
+            options=spec.options,
+            correct_option_ids=(spec.correct_option_index,),
+            explanation=spec.explanation,
+        )
+    return render_poll_payload(
         profile,
         publication_id=spec.publication_id,
         question=spec.question,
@@ -513,6 +515,18 @@ def build_quiz_candidate(
         explanation=spec.explanation,
         description=build_poll_description(spec),
     )
+
+
+def build_quiz_candidate(
+    profile: TelegramChannelProfile,
+    spec: LordchristQuizSpec,
+    binding: TelegramTargetBinding,
+) -> GenericReleaseQueue:
+    if binding.project_key != profile.project_key or binding.profile_sha256 != profile.digest:
+        raise ValueError("quiz target binding differs from the selected channel profile")
+    if binding.channel_username.casefold() != profile.channel_username.casefold():
+        raise ValueError("quiz target binding channel differs from the selected channel profile")
+    payload = _render_spec_poll(profile, spec)
     return GenericReleaseQueue(
         schema_name="video-channel-manager.telegram-release-queue",
         schema_version=1,
