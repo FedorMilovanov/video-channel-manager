@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate, initialize state, publish due quiz, or reconcile archived outcome
+        description: Validate, initialize state, publish due quiz, publish exact slot, or reconcile archived outcome
         required: true
         default: validate
         type: choice
@@ -23,9 +23,10 @@ on:
           - validate
           - initialize-state
           - publish
+          - publish-exact-slot
           - reconcile-outcome
       confirm:
-        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>
+        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>
         required: false
         type: string
       source_run_id:
@@ -38,7 +39,7 @@ on:
         default: "1"
         type: string
       publication_id:
-        description: Exact unresolved Series 04 publication_id (reconcile-outcome only)
+        description: Exact Series 04 publication_id (publish-exact-slot or reconcile-outcome)
         required: false
         type: string
 
@@ -192,6 +193,7 @@ jobs:
           set -euo pipefail
           OPERATION="$INPUT_OPERATION"
           DISPATCH_MODE="manual"
+          EXACT_SLOT_ID=""
           if [[ "$EVENT_NAME" == "schedule" ]]; then
             OPERATION="publish"
             DISPATCH_MODE="scheduled"
@@ -220,6 +222,21 @@ jobs:
               python -m video_channel_manager.lordchrist_quiz validate-series \
                 --series-id "$SERIES_ID" \
                 --require-execution-authorized
+              ;;
+            publish-exact-slot)
+              [[ "$EVENT_NAME" == "workflow_dispatch" && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
+                echo "exact-slot dispatch requires one Series 04 publication_id" >&2
+                exit 3
+              }
+              [[ "$CONFIRM" == "PUBLISH-SLOT:@lordchrist:$SERIES_ID:$PUBLICATION_ID" ]] || {
+                echo "exact-slot confirmation is missing" >&2
+                exit 3
+              }
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$SERIES_ID" \
+                --require-execution-authorized
+              EXACT_SLOT_ID="$PUBLICATION_ID"
+              OPERATION="publish"
               ;;
             reconcile-outcome)
               [[ "$EVENT_NAME" == "workflow_dispatch" ]] || {
@@ -254,6 +271,7 @@ jobs:
           esac
           echo "operation=$OPERATION" >> "$GITHUB_OUTPUT"
           echo "dispatch_mode=$DISPATCH_MODE" >> "$GITHUB_OUTPUT"
+          echo "exact_slot_id=$EXACT_SLOT_ID" >> "$GITHUB_OUTPUT"
           echo "release_path=content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json" >> "$GITHUB_OUTPUT"
           echo "ledger_relative_path=content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
           echo "ledger_path=$STATE_DIR/content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
@@ -419,8 +437,39 @@ jobs:
             exit 3
           }
 
+      - name: Prove requested exact slot is still due before changing state
+        if: steps.gate.outputs.operation == 'publish' && steps.gate.outputs.exact_slot_id != ''
+        id: exact_slot
+        env:
+          EXPECTED_PUBLICATION_ID: ${{ steps.gate.outputs.exact_slot_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$FRESHNESS_PATH")"
+          set +e
+          python -m video_channel_manager.telegram_publication_freshness next \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}" \
+            --publication-id "$EXPECTED_PUBLICATION_ID" \
+            --recover-stale-predecessors \
+            --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES" > "$FRESHNESS_PATH"
+          status=$?
+          set -e
+          cat "$FRESHNESS_PATH"
+          if [[ "$status" == "3" ]]; then
+            jq -e '.eligible == false' "$FRESHNESS_PATH" > /dev/null
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=lordchrist-quiz-exact-slot::Requested slot is not eligible; no state or provider write"
+            exit 0
+          fi
+          [[ "$status" == "0" ]]
+          jq -e --arg pid "$EXPECTED_PUBLICATION_ID" '.eligible == true and .publication_id == $pid' "$FRESHNESS_PATH" > /dev/null
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+
       - name: Require initialized series state and skip expired quizzes
-        if: steps.gate.outputs.operation == 'publish'
+        if: >-
+          steps.gate.outputs.operation == 'publish' &&
+          (steps.gate.outputs.exact_slot_id == '' || steps.exact_slot.outputs.eligible == 'true')
         shell: bash
         run: |
           set -euo pipefail
@@ -449,19 +498,30 @@ jobs:
           echo "::warning title=lordchrist-quiz-series-04::expired pending quiz item(s) transitioned to skipped in durable ledger"
 
       - name: Resolve the next due series quiz
-        if: steps.gate.outputs.operation == 'publish'
+        if: >-
+          steps.gate.outputs.operation == 'publish' &&
+          (steps.gate.outputs.exact_slot_id == '' || steps.exact_slot.outputs.eligible == 'true')
         id: due
+        env:
+          EXPECTED_PUBLICATION_ID: ${{ steps.gate.outputs.exact_slot_id }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$(dirname "$FRESHNESS_PATH")"
+          exact_args=()
+          if [[ -n "$EXPECTED_PUBLICATION_ID" ]]; then
+            exact_args=(--publication-id "$EXPECTED_PUBLICATION_ID")
+          fi
           set +e
           python -m video_channel_manager.telegram_publication_freshness next \
             --release "${{ steps.gate.outputs.release_path }}" \
             --ledger "${{ steps.gate.outputs.ledger_path }}" \
             --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES" \
+            "${exact_args[@]}" \
             > "$FRESHNESS_PATH"
+          status=$?
           set -e
+          [[ "$status" == "0" || "$status" == "3" ]]
           python - "$FRESHNESS_PATH" >> "$GITHUB_OUTPUT" <<'PY'
           import json, sys
           decision = json.load(open(sys.argv[1], encoding="utf-8"))

@@ -28,7 +28,11 @@ from video_channel_manager.telegram_multichannel_transport import (
     GenericTargetProof,
     send_poll_once,
 )
-from video_channel_manager.telegram_publication_freshness import publication_freshness, scheduled_writer_admission
+from video_channel_manager.telegram_publication_freshness import (
+    next_publication_freshness,
+    publication_freshness,
+    scheduled_writer_admission,
+)
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -551,3 +555,77 @@ def test_series04_read_only_admission_does_not_hold_or_bypass_the_writer_lock() 
     assert sum("--wait-seconds 0" in run for run in runs) == 2
     assert any("skip-expired" in run for run in runs)
     assert any("send-once" in run for run in runs)
+
+
+def test_exact_external_slot_never_substitutes_a_later_due_quiz() -> None:
+    release = load_release(quiz.series_runtime_path(SERIES_04))
+    ledger = initialize_ledger(release)
+    first, second = release.items[:2]
+    ledger.entries[first.publication_id].state = "skipped"
+    original = ledger.model_dump_json()
+    decision = next_publication_freshness(
+        release,
+        ledger,
+        now=second.scheduled_at,
+        expected_publication_id=first.publication_id,
+        recover_stale_predecessors=True,
+        max_lag_minutes=360,
+    )
+    assert not decision.eligible
+    assert decision.reason == "requested_publication_is_not_strict_next"
+    assert ledger.model_dump_json() == original
+    due = next_publication_freshness(
+        release, ledger, now=second.scheduled_at, expected_publication_id=second.publication_id, max_lag_minutes=360
+    )
+    assert due.eligible and due.publication_id == second.publication_id
+
+
+def test_exact_external_slot_previews_expired_predecessor_but_not_ambiguous_effect() -> None:
+    release = load_release(quiz.series_runtime_path(SERIES_04))
+    ledger = initialize_ledger(release)
+    first, second = release.items[:2]
+    original = ledger.model_dump_json()
+    decision = next_publication_freshness(
+        release,
+        ledger,
+        now=second.scheduled_at,
+        expected_publication_id=second.publication_id,
+        recover_stale_predecessors=True,
+        max_lag_minutes=360,
+    )
+    assert decision.eligible and decision.publication_id == second.publication_id
+    assert ledger.model_dump_json() == original
+    ledger.entries[first.publication_id].state = "failed"
+    ledger.entries[first.publication_id].provider_effect = "not_dispatched"
+    original = ledger.model_dump_json()
+    decision = next_publication_freshness(
+        release,
+        ledger,
+        now=second.scheduled_at,
+        expected_publication_id=second.publication_id,
+        recover_stale_predecessors=True,
+        max_lag_minutes=360,
+    )
+    assert not decision.eligible
+    assert "strict queue blocked" in decision.reason
+    assert ledger.model_dump_json() == original
+
+
+def test_external_slot_is_bound_before_state_mutation_and_rechecked_after_expired_skip() -> None:
+    workflow = yaml.safe_load(WORKFLOW_04.read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["exact-control-plane"]["steps"]
+    gate = next(step for step in steps if step.get("id") == "gate")
+    assert "publish-exact-slot)" in gate["run"]
+    assert 'PUBLISH-SLOT:@lordchrist:$SERIES_ID:$PUBLICATION_ID' in gate["run"]
+    assert 'EXACT_SLOT_ID="$PUBLICATION_ID"' in gate["run"]
+    slot = next(step for step in steps if step.get("id") == "exact_slot")
+    skip = next(step for step in steps if "skip-expired" in step.get("run", ""))
+    due = next(step for step in steps if step.get("id") == "due")
+    preflight = next(step for step in steps if step["name"] == "Fresh exact target preflight")
+    assert steps.index(gate) < steps.index(slot) < steps.index(skip) < steps.index(due) < steps.index(preflight)
+    assert "--recover-stale-predecessors" in slot["run"]
+    assert "skip-expired" not in slot["run"]
+    assert "steps.exact_slot.outputs.eligible == 'true'" in skip["if"]
+    assert "steps.exact_slot.outputs.eligible == 'true'" in due["if"]
+    assert 'exact_args=(--publication-id "$EXPECTED_PUBLICATION_ID")' in due["run"]
+    assert "steps.due.outputs.due == 'true'" in preflight["if"]
