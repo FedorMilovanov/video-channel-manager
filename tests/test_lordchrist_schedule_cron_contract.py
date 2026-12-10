@@ -50,7 +50,7 @@ def test_expired_historical_cycle_is_manual_only_until_a_new_release() -> None:
 
     assert _workflow_crons() == []
     assert "workflow_dispatch:" in workflow
-    assert HISTORICAL_CRON not in workflow
+    assert "- cron:" not in workflow
     assert release["backfill_policy"] == "none"
     assert max(release["scheduled_dates_moscow"]) == "2026-10-03"
     assert release["freshness_minutes"] == 120
