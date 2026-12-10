@@ -759,7 +759,8 @@ def test_summarize_external_channels_reads_milovi_and_svodka_readonly(monkeypatc
     assert ext is not None
     assert ext["milovi_cake"]["feed_index"]["published"] == 1
     assert ext["milovi_cake"]["feed_index"]["entry_count"] == 2
-    assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 1
+    assert ext["svodka"]["lanes"]["pilot"]["skipped"] == 1
+    assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 0
     assert ext["svodka"]["lanes"]["rich_v4"]["published"] == 1
     assert ext["svodka"]["lanes"]["rich_v4"]["latest_published_on_moscow"] == "2026-08-18"
     assert ext["svodka"]["lanes"]["rich_v3"] == {"source_status": "unavailable"}
