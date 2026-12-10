@@ -2333,6 +2333,12 @@ def apply_localization_fix(
                 raise ValueError("Exact Lord God channel confirmation required.")
         video_id = payload["video_id"]
         language = payload["language"]
+        from video_channel_manager.platforms.youtube.tlp_metadata_policy import english_metadata_forbidden
+
+        if tlp and english_metadata_forbidden(account, language):
+            raise ValueError(
+                "The Legendary Poet English metadata plans are retired by owner directive 2026-12-10. No OAuth or dispatch."
+            )
         expected_title = payload["expected_title"]
         before_primary = payload["expected_primary_description"]
         expected_locales = payload["expected_localizations"]

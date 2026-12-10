@@ -30,6 +30,7 @@ from video_channel_manager.platforms.youtube.lord_god_source_preservation import
 from video_channel_manager.platforms.youtube.models import InstalledClientConfig, OAuthToken
 from video_channel_manager.platforms.youtube.oauth import InstalledOAuthFlow, YOUTUBE_FORCE_SSL_SCOPE
 from video_channel_manager.platforms.youtube.privacy import require_current_privacy_consent
+from video_channel_manager.platforms.youtube.tlp_metadata_policy import english_metadata_write_forbidden
 from video_channel_manager.platforms.youtube.store import (
     ProjectQuotaGuard,
     TokenStore,
@@ -272,6 +273,10 @@ class YouTubeDescriptionWriter(HttpClientOwner):
         json_body: dict[str, Any] | None = None,
         require_write: bool = False,
     ) -> dict[str, Any]:
+        if english_metadata_write_forbidden(self.account_alias, method, resource, json_body):
+            raise YouTubeWriteError(
+                "The Legendary Poet English title/description localization is retired (2026-12-10); no dispatch."
+            )
         operation = HttpOperationClass.AMBIGUOUS_MUTATION if require_write else HttpOperationClass.SAFE_READ
         access_token = self._token(require_write=require_write).access_token
         try:

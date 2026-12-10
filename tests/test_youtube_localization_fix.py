@@ -796,6 +796,19 @@ def test_panorama_reduction_one_shot(tmp_path: Path, monkeypatch: pytest.MonkeyP
 _TLP_CHANNEL = "UC-78ys2S3cQ3lpqgXfo-SvQ"
 
 
+@pytest.fixture
+def historical_tlp_metadata_contract(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replay the retired Dec 6 contract only in historical MockTransport tests.
+
+    This preserves journal/reconciliation regression evidence without authorizing
+    a production English write. Current-policy tests below do not use this fixture.
+    """
+    from video_channel_manager.platforms.youtube import tlp_metadata_policy, writer
+
+    monkeypatch.setattr(writer, "english_metadata_write_forbidden", lambda *_: False)
+    monkeypatch.setattr(tlp_metadata_policy, "english_metadata_forbidden", lambda *_: False)
+
+
 def _tlp_args(raw: dict[str, Any], *, title: bool = True, description: bool = True) -> dict[str, Any]:
     args = _args(raw)
     args["project_key"] = "legendary-poet"
@@ -810,6 +823,7 @@ def _tlp_args(raw: dict[str, Any], *, title: bool = True, description: bool = Tr
 
 @pytest.mark.parametrize("title,description", [(True, False), (False, True), (True, True)])
 @pytest.mark.parametrize("audio", [False, True])
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_extended_localization_exact_map(tmp_path: Path, title: bool, description: bool, audio: bool) -> None:
     raw = _raw()
     raw["snippet"]["channelId"] = _TLP_CHANNEL
@@ -861,6 +875,7 @@ def test_tlp_extended_localization_exact_map(tmp_path: Path, title: bool, descri
         "bad_absence",
     ],
 )
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_extended_localization_preflight_refusal(tmp_path: Path, drift: str) -> None:
     raw = _raw()
     raw["snippet"]["channelId"] = _TLP_CHANNEL
@@ -904,6 +919,7 @@ def test_tlp_extended_localization_preflight_refusal(tmp_path: Path, drift: str)
 
 
 @pytest.mark.parametrize("effect", ["audio_null", "audio_set", "other_locale", "primary"])
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_extended_postflight_refusal(tmp_path: Path, effect: str) -> None:
     raw = _raw()
     raw["snippet"]["channelId"] = _TLP_CHANNEL
@@ -935,6 +951,7 @@ def test_tlp_extended_postflight_refusal(tmp_path: Path, effect: str) -> None:
     assert methods == ["GET", "PUT", "GET", "GET"]
 
 
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_delayed_title_readback_no_second_put(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     raw = _raw()
     raw["snippet"]["channelId"] = _TLP_CHANNEL
@@ -963,6 +980,7 @@ def test_tlp_delayed_title_readback_no_second_put(tmp_path: Path, monkeypatch: p
     assert after.raw["localizations"]["en-US"]["title"] == "New English title"
 
 
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_execution_without_quota_guard_refuses_before_http(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def handle(request: httpx.Request) -> httpx.Response:
         pytest.fail(f"Unexpected provider request: {request.method}")
@@ -977,6 +995,7 @@ def test_tlp_execution_without_quota_guard_refuses_before_http(tmp_path: Path, m
         writer.close()
 
 
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_ambiguous_put_never_replayed(tmp_path: Path) -> None:
     raw = _raw()
     raw["snippet"]["channelId"] = _TLP_CHANNEL
@@ -1165,6 +1184,7 @@ def _tlp_cli_fixture(monkeypatch, tmp_path, *, failure=None, title=True, descrip
 
 
 @pytest.mark.parametrize("title,description", [(True, False), (False, True), (True, True)])
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_cli_v2_success(monkeypatch, tmp_path, title, description):
     cli, p, _r, opts, methods, raw, orig, intent, w = _tlp_cli_fixture(
         monkeypatch, tmp_path, title=title, description=description
@@ -1180,6 +1200,7 @@ def test_tlp_cli_v2_success(monkeypatch, tmp_path, title, description):
 
 
 @pytest.mark.parametrize("failure", ["ambiguous", "independent_duration"])
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_cli_v2_reconciliation_and_renamed_paths(monkeypatch, tmp_path, failure):
     import typer
 
@@ -1213,6 +1234,7 @@ def test_tlp_cli_v2_reconciliation_and_renamed_paths(monkeypatch, tmp_path, fail
         "url_removal",
     ],
 )
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_cli_v2_reject(monkeypatch, tmp_path, defect):
     import hashlib
     import typer
@@ -1253,6 +1275,7 @@ def test_tlp_cli_v2_reject(monkeypatch, tmp_path, defect):
     assert "PUT" not in methods and not intent.exists() and not opts["result_output"].exists()
 
 
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_cli_v2_dry_run_no_journals(monkeypatch, tmp_path):
     cli, p, _r, opts, methods, _raw_state, _orig, intent, w = _tlp_cli_fixture(monkeypatch, tmp_path)
     opts.update(execute=False, confirm_after_sha256="", confirm_target="")
@@ -1263,6 +1286,7 @@ def test_tlp_cli_v2_dry_run_no_journals(monkeypatch, tmp_path):
     assert methods == ["GET"] and not intent.exists() and not opts["result_output"].exists()
 
 
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_cli_review_requires_exact_url_evidence_binding(monkeypatch, tmp_path):
     import hashlib
     import typer
@@ -1306,6 +1330,7 @@ def test_tlp_cli_review_requires_exact_url_evidence_binding(monkeypatch, tmp_pat
 
 # W68 real temporary SQLite; no provider credentials or network.
 @pytest.mark.parametrize("quota,reviewed", [(53, True), (100, False)])
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_quota_admission_before_preflight_and_intent(monkeypatch, tmp_path, quota, reviewed):
     import typer
 
@@ -1322,6 +1347,7 @@ def test_tlp_quota_admission_before_preflight_and_intent(monkeypatch, tmp_path, 
         w.close()
 
 
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_exact_quota_blocks_competing_alias_through_independent_get(monkeypatch, tmp_path):
     cli, p, _r, opts, methods, _raw_state, _orig, _intent, w = _tlp_cli_fixture(
         monkeypatch, tmp_path, failure="competing_quota", quota=54
@@ -1335,6 +1361,7 @@ def test_tlp_exact_quota_blocks_competing_alias_through_independent_get(monkeypa
         w.close()
 
 
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_ambiguous_put_charged_once_unused_reserve_released(monkeypatch, tmp_path):
     import typer
 
@@ -1353,6 +1380,7 @@ def test_tlp_ambiguous_put_charged_once_unused_reserve_released(monkeypatch, tmp
 
 
 @pytest.mark.parametrize("failure_point", ["before_backup", "after_verified"])
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_journal_failure_preserves_no_replay_boundary(monkeypatch, tmp_path, failure_point):
     import typer
 
@@ -1399,6 +1427,7 @@ def test_tlp_journal_failure_preserves_no_replay_boundary(monkeypatch, tmp_path,
         ("primary", "protected_metadata_drift"),
     ],
 )
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_readonly_reconciliation(monkeypatch, tmp_path, effect, expected):
     import hashlib
     import typer
@@ -1461,6 +1490,7 @@ def test_tlp_readonly_reconciliation(monkeypatch, tmp_path, effect, expected):
 
 
 @pytest.mark.parametrize("defect", ["plan", "backup", "intent", "result", "report"])
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_reconciliation_rejects_mismatched_evidence(monkeypatch, tmp_path, defect):
     import typer
 
@@ -1493,6 +1523,7 @@ def test_tlp_reconciliation_rejects_mismatched_evidence(monkeypatch, tmp_path, d
         w.close()
 
 
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_transient_terminal_journal_failure_never_marks_completed(monkeypatch, tmp_path):
     import typer
 
@@ -1528,6 +1559,7 @@ def test_tlp_transient_terminal_journal_failure_never_marks_completed(monkeypatc
         ("inconsistent", "inconsistent_completed_receipt", False),
     ],
 )
+@pytest.mark.usefixtures("historical_tlp_metadata_contract")
 def test_tlp_readonly_terminal_evidence(monkeypatch, tmp_path, receipt_mode, expected_state, verified):
     import hashlib
     from types import SimpleNamespace
@@ -1584,3 +1616,127 @@ def test_tlp_readonly_terminal_evidence(monkeypatch, tmp_path, receipt_mode, exp
         assert [hash_or_none(x) for x in files] == before
     finally:
         w.close()
+
+
+@pytest.mark.parametrize("language", ["en", "en-US", "EN-gb", "en_AU", "en-Latn-US"])
+def test_current_tlp_writer_refuses_english_before_token(tmp_path: Path, language: str) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        pytest.fail(f"Unexpected provider request: {request.method}")
+
+    writer = _writer(tmp_path, handle, account="legendary-poet", write=False)
+    try:
+        with pytest.raises(YouTubeWriteError, match="English title/description localization is retired"):
+            writer._request(
+                "PUT",
+                "videos",
+                params={"part": "localizations"},
+                json_body={"id": "a1234567890", "localizations": {language: {"title": "x", "description": "y"}}},
+                require_write=True,
+            )
+    finally:
+        writer.close()
+
+
+@pytest.mark.parametrize("execute", [False, True])
+def test_current_tlp_cli_retired_plan_has_no_dispatch(monkeypatch, tmp_path, execute):
+    import typer
+
+    cli, p, _r, opts, methods, _raw_state, _orig, intent, writer = _tlp_cli_fixture(monkeypatch, tmp_path)
+    opts["execute"] = execute
+    try:
+        with pytest.raises(typer.Exit):
+            cli.apply_localization_fix(p, **opts)
+    finally:
+        writer.close()
+    assert methods == []
+    assert not intent.exists()
+    assert not opts["result_output"].exists()
+    assert not opts["backup_output"].exists()
+
+
+def test_current_tlp_policy_is_scoped_to_english_video_metadata():
+    from video_channel_manager.platforms.youtube.tlp_metadata_policy import (
+        english_metadata_write_forbidden,
+        remove_english_metadata,
+    )
+
+    raw = {
+        "ru": {"title": "RU", "description": "source"},
+        "fr-FR": {"title": "FR", "description": "French"},
+        "de": {"title": "DE", "description": "German"},
+        "en-US": {"title": "EN", "description": "English"},
+        "en": {"title": "EN2", "description": "English 2"},
+    }
+    before = copy.deepcopy(raw)
+    after = remove_english_metadata(raw)
+    assert after == {k: before[k] for k in ("ru", "fr-FR", "de")}
+    assert raw == before
+    assert english_metadata_write_forbidden("legendary-poet", "PUT", "videos", {"localizations": raw})
+    assert not english_metadata_write_forbidden("legendary-poet", "PUT", "videos", {"localizations": after})
+    assert not english_metadata_write_forbidden("legendary-poet", "POST", "captions", {"snippet": {"language": "en"}})
+    assert not english_metadata_write_forbidden("lord-god-strength", "PUT", "videos", {"localizations": raw})
+    assert not english_metadata_write_forbidden("legendary-poet", "GET", "videos", {"localizations": raw})
+
+
+@pytest.mark.parametrize("effect", ["success", "audio_drift", "ambiguous"])
+def test_current_tlp_removal_one_put_and_no_replay(tmp_path, effect):
+    from scripts.tlp_remove_english_metadata import execute_one
+
+    raw = _raw()
+    raw["id"] = "a1234567890"
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    raw["localizations"]["fr-FR"] = {"title": "French", "description": "French description"}
+    frozen = copy.deepcopy(raw)
+    expected = {key: value for key, value in frozen["localizations"].items() if key != "en-US"}
+    methods = []
+    journal = tmp_path / "journal"
+    journal.mkdir()
+
+    def handle(req):
+        methods.append(req.method)
+        if req.method == "GET":
+            return httpx.Response(200, json={"items": [raw]})
+        assert req.method == "PUT"
+        assert req.url.params["part"] == "localizations"
+        assert json.loads(req.content) == {"id": raw["id"], "localizations": expected}
+        assert (journal / f"{raw['id']}.intent.json").exists()
+        if effect == "ambiguous":
+            return httpx.Response(503, json={"error": {"message": "ambiguous"}})
+        raw["localizations"] = copy.deepcopy(expected)
+        if effect == "audio_drift":
+            raw["snippet"]["defaultAudioLanguage"] = "en"
+        return httpx.Response(200, json=raw)
+
+    from video_channel_manager.platforms.http import RetryPolicy
+
+    writer = _writer(
+        tmp_path,
+        handle,
+        account="legendary-poet",
+        client_id="123456-test.apps.googleusercontent.com",
+        retry_policy=RetryPolicy(max_attempts=1),
+    )
+    guard = writer._quota_guard
+    assert guard is not None
+    guard.configure_day(
+        day=guard._day(),
+        allowances={"shared": 1000, "search": 0, "uploads": 0},
+        evidence="synthetic test allowance",
+    )
+    try:
+        assert execute_one(writer, frozen, journal, execute=False) == "ready"
+        assert not list(journal.iterdir())
+        if effect == "success":
+            assert execute_one(writer, frozen, journal, execute=True) == "removed_verified"
+            assert execute_one(writer, frozen, journal, execute=True) == "already_verified"
+            assert raw["localizations"] == expected
+            assert raw["snippet"] == frozen["snippet"]
+        else:
+            with pytest.raises((ValueError, YouTubeWriteError)):
+                execute_one(writer, frozen, journal, execute=True)
+            with pytest.raises((ValueError, YouTubeWriteError)):
+                execute_one(writer, frozen, journal, execute=True)
+            assert not (journal / f"{raw['id']}.result.json").exists()
+        assert methods.count("PUT") == 1
+    finally:
+        writer.close()
