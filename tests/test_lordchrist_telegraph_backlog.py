@@ -116,7 +116,9 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     return queue, ledger, manifest
 
 
-def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, priority=(), **kwargs) -> dict:
+def _plan_files(
+    tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, priority=(), holds=None, **kwargs
+) -> dict:
     return backlog.build_plan(
         queue_path=tmp_path / "queue.json",
         ledger_path=tmp_path / "ledger.json",
@@ -125,7 +127,7 @@ def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, prio
         start=date.fromisoformat(today) + timedelta(days=1),
         gap_days=gap,
         priority=priority,
-        holds=frozenset({"b-held"} | set(backlog.EDITORIAL_HOLDS)),
+        holds=holds if holds is not None else frozenset({"b-held"} | set(backlog.EDITORIAL_HOLDS)),
         repo_root=tmp_path,
         **kwargs,
     )
@@ -780,8 +782,28 @@ def test_duplicate_json_keys_and_invalid_bound_ledger_are_not_empty(monkeypatch,
 
 def test_calendar_expired_is_separate_from_general_overdue_and_hold(tmp_path):
     plan = _plan(tmp_path)
-    assert plan["calendar_expired_counts"] == {"total": 1, "approval_present": 0, "approval_missing_or_held": 1}
-    assert "calendar_expired=1 (approval_present=0, HOLD=1)" in backlog.render(plan).splitlines()[0]
+    assert plan["calendar_expired_counts"] == {
+        "total": 1,
+        "approval_present": 0,
+        "approval_missing": 1,
+        "editorial_hold": 0,
+        "approval_missing_or_held": 1,
+    }
+    assert (
+        "calendar_expired=1 (approval_present=0, approval_missing=1, editorial_hold=0)"
+        in backlog.render(plan).splitlines()[0]
+    )
+
+
+def test_calendar_expired_breakdown_separates_missing_approval_from_editorial_hold(tmp_path):
+    plan = _plan(tmp_path, holds=frozenset({"b-held", "e-calendar-old"} | set(backlog.EDITORIAL_HOLDS)))
+    assert plan["calendar_expired_counts"] == {
+        "total": 1,
+        "approval_present": 0,
+        "approval_missing": 1,
+        "editorial_hold": 1,
+        "approval_missing_or_held": 1,
+    }
 
 
 @pytest.mark.parametrize(
