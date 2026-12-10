@@ -10,7 +10,11 @@ import pytest
 
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold, require_execution_not_held
-from video_channel_manager.telegram_multichannel_state import GenericLedgerEntry, initialize_ledger, verify_ledger_against_release
+from video_channel_manager.telegram_multichannel_state import (
+    GenericLedgerEntry,
+    initialize_ledger,
+    verify_ledger_against_release,
+)
 from video_channel_manager.telegram_multichannel_transport import GenericTrainerQuizPayload
 
 NOW = datetime(2026, 12, 10, 10, tzinfo=UTC)
@@ -26,25 +30,27 @@ def _snapshot():
     for index, item in enumerate(release.items[1:5], start=1):
         entry = ledger.entries[item.publication_id]
         message_id = 1000 + index
-        ledger.entries[item.publication_id] = GenericLedgerEntry.model_validate({
-            **entry.model_dump(),
-            "state": "published",
-            "provider_effect": "verified",
-            "intent_id": f"synthetic-intent-{index}",
-            "dispatch_mode": "scheduled",
-            "workflow_run_id": str(index),
-            "workflow_run_attempt": "1",
-            "github_sha": "1" * 40,
-            "github_workflow_sha": "2" * 40,
-            "attempted_at_utc": item.scheduled_at,
-            "published_at_utc": item.scheduled_at,
-            "message_id": message_id,
-            "message_url": f"https://t.me/lordchrist/{message_id}",
-            "actual_chat_id": release.chat_id,
-            "actual_chat_username": "lordchrist",
-            "bot_id": release.bot_id,
-            "bot_username": release.bot_username,
-        })
+        ledger.entries[item.publication_id] = GenericLedgerEntry.model_validate(
+            {
+                **entry.model_dump(),
+                "state": "published",
+                "provider_effect": "verified",
+                "intent_id": f"synthetic-intent-{index}",
+                "dispatch_mode": "scheduled",
+                "workflow_run_id": str(index),
+                "workflow_run_attempt": "1",
+                "github_sha": "1" * 40,
+                "github_workflow_sha": "2" * 40,
+                "attempted_at_utc": item.scheduled_at,
+                "published_at_utc": item.scheduled_at,
+                "message_id": message_id,
+                "message_url": f"https://t.me/lordchrist/{message_id}",
+                "actual_chat_id": release.chat_id,
+                "actual_chat_username": "lordchrist",
+                "bot_id": release.bot_id,
+                "bot_username": release.bot_username,
+            }
+        )
     return release, ledger
 
 
@@ -69,7 +75,9 @@ def test_preview_preserves_history_and_never_grants_authority():
         entry = ledger.entries[previous.publication_id]
         result = projected.entries[previous.publication_id]
         assert (current.publication_id, current.scheduled_at, current.sequence) == (
-            previous.publication_id, previous.scheduled_at, previous.sequence
+            previous.publication_id,
+            previous.scheduled_at,
+            previous.sequence,
         )
         if entry.state != "pending":
             assert result == entry
@@ -117,17 +125,19 @@ def test_preview_rejects_ambiguous_intent():
     old, ledger = _snapshot()
     published = ledger.entries[old.items[1].publication_id]
     pending = old.items[-3]
-    ledger.entries[pending.publication_id] = GenericLedgerEntry.model_validate({
-        **published.model_dump(),
-        "publication_id": pending.publication_id,
-        "provider_payload_sha256": pending.payload.provider_payload_sha256,
-        "intent_id": "synthetic-unknown-intent",
-        "state": "unknown",
-        "provider_effect": "may_exist",
-        "message_id": None,
-        "message_url": None,
-        "published_at_utc": None,
-    })
+    ledger.entries[pending.publication_id] = GenericLedgerEntry.model_validate(
+        {
+            **published.model_dump(),
+            "publication_id": pending.publication_id,
+            "provider_payload_sha256": pending.payload.provider_payload_sha256,
+            "intent_id": "synthetic-unknown-intent",
+            "state": "unknown",
+            "provider_effect": "may_exist",
+            "message_id": None,
+            "message_url": None,
+            "published_at_utc": None,
+        }
+    )
     with pytest.raises(ValueError, match="terminal prefix"):
         _preview(ledger)
 
@@ -166,10 +176,20 @@ def test_preview_cli_does_not_write_state(tmp_path, capsys):
     raw = ledger.model_dump_json().encode()
     path = tmp_path / "snapshot.json"
     path.write_bytes(raw)
-    assert quiz.main([
-        "preview-series04-trainer-successor", "--ledger", str(path),
-        "--expected-ledger-sha256", _digest(raw), "--as-of", NOW.isoformat()
-    ]) == 0
+    assert (
+        quiz.main(
+            [
+                "preview-series04-trainer-successor",
+                "--ledger",
+                str(path),
+                "--expected-ledger-sha256",
+                _digest(raw),
+                "--as-of",
+                NOW.isoformat(),
+            ]
+        )
+        == 0
+    )
     preview = json.loads(capsys.readouterr().out)
     assert preview["preview_only"] is True
     assert preview["execution_authorized"] is False

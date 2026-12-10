@@ -461,7 +461,9 @@ def preview_series04_trainer_successor(
             specs.append(LordchristQuizSpec.model_validate({**spec.model_dump(), "trainer_cta": True}))
             continue
         if entry.state not in {"published", "skipped"} or pending:
-            raise ValueError(f"quiz successor requires a terminal prefix and pristine pending suffix: {item.publication_id}")
+            raise ValueError(
+                f"quiz successor requires a terminal prefix and pristine pending suffix: {item.publication_id}"
+            )
         if entry.state == "published":
             if (
                 entry.message_id is None
@@ -475,7 +477,9 @@ def preview_series04_trainer_successor(
                 raise ValueError(f"quiz successor receipt identity differs: {item.publication_id}")
             message_ids.add(entry.message_id)
         elif entry != untouched.model_copy(update={"state": "skipped", "last_error": entry.last_error}):
-            raise ValueError(f"quiz successor skipped slot contains unexpected dispatch evidence: {item.publication_id}")
+            raise ValueError(
+                f"quiz successor skipped slot contains unexpected dispatch evidence: {item.publication_id}"
+            )
         specs.append(spec)
 
     if not pending:
@@ -489,7 +493,9 @@ def preview_series04_trainer_successor(
     for previous, current in zip(old.items, candidate.items, strict=True):
         entry = ledger.entries[previous.publication_id]
         if (previous.sequence, previous.publication_id, previous.scheduled_at) != (
-            current.sequence, current.publication_id, current.scheduled_at
+            current.sequence,
+            current.publication_id,
+            current.scheduled_at,
         ):
             raise ValueError("quiz successor changed a publication identity or date")
         if previous.publication_id in pending:
@@ -880,14 +886,19 @@ def main(argv: list[str] | None = None) -> int:
             expected_ledger_sha256=args.expected_ledger_sha256,
             as_of=datetime.fromisoformat(args.as_of),
         )
-        print(json.dumps({
-            "preview_only": True,
-            "execution_authorized": False,
-            "source_ledger_sha256": args.expected_ledger_sha256,
-            "candidate_sha256": candidate.candidate_digest(),
-            "candidate": candidate.model_dump(mode="json"),
-            "projected_ledger": projected.model_dump(mode="json"),
-        }, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "preview_only": True,
+                    "execution_authorized": False,
+                    "source_ledger_sha256": args.expected_ledger_sha256,
+                    "candidate_sha256": candidate.candidate_digest(),
+                    "candidate": candidate.model_dump(mode="json"),
+                    "projected_ledger": projected.model_dump(mode="json"),
+                },
+                ensure_ascii=False,
+            )
+        )
     return 0
 
 
