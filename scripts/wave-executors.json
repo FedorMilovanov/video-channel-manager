@@ -1202,6 +1202,16 @@
     {
       "callers": [],
       "direct_entrypoint": true,
+      "path": "scripts/tlp_remove_english_metadata.py",
+      "private_imports": [],
+      "project_owner": "legendary-poet",
+      "provider_write_capable": true,
+      "sha256": "974ec09f2b9cd410d9c1549c70dbeee71c7f86ac4804b6237f7d3e143cda50be",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
       "path": "scripts/validate_legendary_poet_package_v31.py",
       "private_imports": [],
       "project_owner": "legendary-poet",
