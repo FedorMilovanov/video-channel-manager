@@ -778,6 +778,69 @@ MAX W09 §5 приводит данные Arena VID-1 как внешние: м�
 
 ---
 
+## 7h. Review #1216 read-only: блокер W12 воспроизведён исполнением и сужен до одной записи
+
+MAX W12 держит активацию, потому что candidate зафиксирован 21/9, а live 22/8, и «сам merge может
+заблокировать расписание». Это тот самый Quote-патч, который я обязан смотреть read-only, поэтому я
+его **запустил**, а не рассуждал о нём.
+
+**Метод:** worktree на head `9decf542`, живой `quote-v6-publication-ledger.json` из
+`origin/state-lordchrist` положен по реальному `STATE_PATH` (`.state/lordchrist/…`), затем команды самого PR.
+Провайдер не вызывался.
+
+### Блокер подтверждён
+
+```
+migrate-attribution-spacing-v6 -> ValueError: spacing migration requires a pristine pending card: lordchrist-watson-contentment-nature
+prepare --mode scheduled       -> ValueError: queue digest differs from the immutable digest recorded in the ledger
+```
+
+Обе — жёсткие отказы **до** `Persist immutable pre-send intent`. То есть на живом ledger PR не отправляет
+неверное: он не может начать.
+
+### Сужено: ровно одна запись, и конфликт структурный
+
+`lordchrist-watson-contentment-nature` — единственный id, чьё состояние изменилось после нарезки candidate:
+
+| | |
+|---|---|
+| live state | **published**, msg **1651**, 2026-12-10 15:18:30Z |
+| live payload | `440093ed…` |
+| candidate `old_payload_sha256` | `440093ed…` — **совпадает с live** |
+| candidate `candidate_payload_sha256` | `9a8e917a…` |
+
+Эта запись попадает **в оба** класса предикатов миграции: как карта `SPACING_V6_IDS` она обязана быть
+pristine pending, а как опубликованная квитанция — обязана быть сохранена байт-в-байт против
+`SPACING_V6_PUBLISHED_IDS`. Как только карта из spacing-скоупа публикуется, эти два требования
+взаимоисключающи: третьего пути нет, candidate надо **перенарезать**, а не повторять.
+
+### Уточнение к формулировке W12
+
+«Merge блокирует расписание» верно по эффекту и неточно по механизму. На текущем ledger PR **падает
+безопасно и громко** в preflight: не публикует неверное, не дублирует, не портит ledger. И блокирует он
+не «до выравнивания ledger», а до **перенарезки candidate** под текущий опубликованный набор (22/8 с
+`1651` в preserved-карте, spacing-скоуп 8). Перенарезка — регенерация candidate плюс обновление
+release-биндинга; новая редакционная ревизия не нужна, изменение только whitespace.
+
+### Две вещи, которые подтвердил запуск
+
+1. `--root` должен быть корнем репозитория, а ledger — под `.state/lordchrist/…`; в `content/` он не
+   читается (`load_ledger` смотрит `STATE_PATH`). Кто проверяет это из checkout и видит «missing ledger»,
+   пусть смотрит сюда первым.
+2. `validate` на живом дереве **проходит** (`count: 30`, digest `dc5727eb`, `release_requested: true`),
+   потому что только пересобирает очередь. Значит **`validate` этот блокер не видит** — только
+   `migrate-attribution-spacing-v6` или `prepare`. Гейт активации, опирающийся на один `validate`, покажет
+   зелёный на состоянии, которое не может публиковать.
+
+### Границы
+
+`send` не запускал, провайдера не вызывал, в репозитории ничего не менял: worktree — черновой checkout,
+state-ветка только читалась. Синтетическая перенастройка (перепривязка 8 pending payloads и digest с
+сохранением 1651) дошла до `payload changed after ledger initialization: …watson-contentment-nature` —
+тот же конфликт через второй guard.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
