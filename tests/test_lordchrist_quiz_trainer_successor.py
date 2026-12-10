@@ -277,13 +277,15 @@ def test_cutover_is_same_writer_no_provider_and_selection_is_ledger_bound():
     assert "select-series04-runtime" in json.dumps(admission)
     gate = next(step for step in writer["steps"] if step.get("id") == "gate")
     assert "select-series04-runtime" in gate["run"]
-    cutover = next(step for step in writer["steps"] if step.get("name", "").startswith("Activate separately authorized"))
+    cutover = next(
+        step for step in writer["steps"] if step.get("name", "").startswith("Activate separately authorized")
+    )
     assert cutover["if"] == "steps.gate.outputs.operation == 'activate-trainer-successor'"
     assert "secrets." not in json.dumps(cutover)
     assert "send-once" not in cutover["run"]
     assert cutover["run"].count("ls-remote") == 3
     assert cutover["run"].count("commits/main") == 2
-    assert "git -C \"$STATE_DIR\" push origin" in cutover["run"]
+    assert 'git -C "$STATE_DIR" push origin' in cutover["run"]
     assert "--force" not in cutover["run"]
     assert "activate-trainer-successor" in next(
         step["if"] for step in writer["steps"] if step.get("name", "").startswith("Require exact current-main CI")
