@@ -621,7 +621,7 @@ def test_external_slot_is_bound_before_state_mutation_and_rechecked_after_expire
     slot = next(step for step in steps if step.get("id") == "exact_slot")
     skip = next(step for step in steps if "skip-expired" in step.get("run", ""))
     due = next(step for step in steps if step.get("id") == "due")
-    preflight = next(step for step in steps if step["name"] == "Fresh exact target preflight")
+    preflight = next(step for step in steps if step.get("name") == "Fresh exact target preflight")
     assert steps.index(gate) < steps.index(slot) < steps.index(skip) < steps.index(due) < steps.index(preflight)
     assert "--recover-stale-predecessors" in slot["run"]
     assert "skip-expired" not in slot["run"]
