@@ -791,7 +791,7 @@ def test_calendar_expired_is_separate_from_general_overdue_and_hold(tmp_path):
         "approval_missing_or_held": 1,
     }
     assert (
-        "calendar_expired=1 (approval_present=0, approval_missing=1, editorial_hold=0)"
+        "calendar_expired=1 (approval_present=0, approval_missing=1); editorial_hold=0 (independent)"
         in backlog.render(plan).splitlines()[0]
     )
 
@@ -801,13 +801,16 @@ def test_calendar_expired_breakdown_separates_missing_approval_from_editorial_ho
     assert plan["calendar_expired_counts"] == {
         "total": 1,
         "approval_present": 0,
-        "approval_missing": 0,
+        "approval_missing": 1,
         "editorial_hold": 1,
         "approval_missing_or_held": 1,
     }
     counts = plan["calendar_expired_counts"]
-    assert counts["approval_present"] + counts["approval_missing"] + counts["editorial_hold"] == counts["total"]
-    assert "calendar_expired=1 (approval_present=0, approval_missing=0, editorial_hold=1)" in backlog.render(plan)
+    assert counts["approval_present"] + counts["approval_missing"] == counts["total"]
+    assert (
+        "calendar_expired=1 (approval_present=0, approval_missing=1); editorial_hold=1 (independent)"
+        in backlog.render(plan)
+    )
 
 
 @pytest.mark.parametrize(
