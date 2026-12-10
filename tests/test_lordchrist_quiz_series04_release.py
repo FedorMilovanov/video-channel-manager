@@ -616,7 +616,7 @@ def test_external_slot_is_bound_before_state_mutation_and_rechecked_after_expire
     steps = workflow["jobs"]["exact-control-plane"]["steps"]
     gate = next(step for step in steps if step.get("id") == "gate")
     assert "publish-exact-slot)" in gate["run"]
-    assert 'PUBLISH-SLOT:@lordchrist:$SERIES_ID:$PUBLICATION_ID' in gate["run"]
+    assert "PUBLISH-SLOT:@lordchrist:$SERIES_ID:$PUBLICATION_ID" in gate["run"]
     assert 'EXACT_SLOT_ID="$PUBLICATION_ID"' in gate["run"]
     slot = next(step for step in steps if step.get("id") == "exact_slot")
     skip = next(step for step in steps if "skip-expired" in step.get("run", ""))
