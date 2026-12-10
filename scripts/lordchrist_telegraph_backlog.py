@@ -159,7 +159,7 @@ def _summarize_entries_dict(
     channel: str,
     retired_publication_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
-    counts = dict.fromkeys(("published", "pending", "blocked", "ambiguous", "retired"), 0)
+    counts = dict.fromkeys(("published", "pending", "skipped", "blocked", "ambiguous", "retired"), 0)
     diagnostics: dict[str, str] = {}
     latest: datetime | None = None
     for pid, entry in entries.items():
@@ -198,7 +198,9 @@ def _summarize_entries_dict(
                 diagnostics[pid] = "pending_receipt_has_provider_identity"
             else:
                 counts["pending"] += 1
-        elif state in {"skipped", "skipped_blocked", "failed", "failed_no_effect"} and effect in {
+        elif state == "skipped" and effect in {"impossible", "not_dispatched", "confirmed_absent"}:
+            counts["skipped"] += 1
+        elif state in {"skipped_blocked", "failed", "failed_no_effect"} and effect in {
             "impossible",
             "not_dispatched",
             "confirmed_absent",
@@ -844,7 +846,7 @@ def _render_lane(label: str, stats: dict[str, Any]) -> str:
     retirement_note = f", retirement_source_status={retirement}" if retirement and retirement != "complete" else ""
     return (
         f"  {label}: published={stats['published']}, pending={stats['pending']}, "
-        f"blocked={stats['blocked']}, ambiguous={stats['ambiguous']}{retired_note}, "
+        f"skipped={stats.get('skipped', 0)}, blocked={stats['blocked']}, ambiguous={stats['ambiguous']}{retired_note}, "
         f"last_moscow={last}, source_status={status}{detail}{retirement_note}"
     )
 
