@@ -43,32 +43,17 @@ def _eligible_day(cron: str) -> datetime:
     return day
 
 
-def test_workflow_schedule_declares_no_timezone_key() -> None:
-    """Cron expressions are already the UTC form of the Moscow slot times.
+def test_expired_historical_cycle_is_manual_only_until_a_new_release() -> None:
+    workflow = _workflow()
+    release_path = ROOT / "content" / "telegram" / "lordchrist" / "historical-editorial" / "v1" / "production-release-2026-09-cycle-02.json"
+    release = json.loads(release_path.read_text(encoding="utf-8"))
 
-    Adding ``timezone: Europe/Moscow`` would apply the offset twice. That is not
-    a stylistic preference: the runtime derives the slot in Moscow time and
-    enforces a bounded lease, so a double offset silently stops publication.
-    """
-
-    schedule_block = _workflow().split("permissions:", 1)[0]
-    functional_lines = [
-        line for line in schedule_block.splitlines() if line.strip() and not line.lstrip().startswith("#")
-    ]
-    assert [line for line in functional_lines if "timezone:" in line] == []
-
-
-def test_every_workflow_cron_is_either_a_configured_slot_or_the_historical_slot() -> None:
-    configured = {str(slot["cron"]) for slot in _schedule()["slots"].values()}  # type: ignore[union-attr]
-    crons = _workflow_crons()
-
-    assert len(crons) == len(set(crons)), "a duplicated cron would run twice"
-    # Only the independent historical-rich schedule remains.
-    # The retired rich-v1 and Telegraph calendars no longer compete with Charnock reissue.
-    assert set(crons) == {HISTORICAL_CRON}
-    assert "0 7 * * *" in configured - set(crons)
-    assert "0 18 * * 2,5,0" in configured - set(crons)
-    assert HISTORICAL_CRON not in configured
+    assert _workflow_crons() == []
+    assert "workflow_dispatch:" in workflow
+    assert HISTORICAL_CRON not in workflow
+    assert release["backfill_policy"] == "none"
+    assert max(release["scheduled_dates_moscow"]) == "2026-10-03"
+    assert release["freshness_minutes"] == 120
 
 
 def _job_condition(job: str) -> str:
@@ -80,49 +65,19 @@ def _job_condition(job: str) -> str:
     return block
 
 
-def test_every_declared_cron_has_exactly_one_route() -> None:
-    """A cron nobody routes is a silently dead schedule.
-
-    Two routes exist, and every cron must take exactly one of them:
-
-    * a cron that is a quote/rich slot reaches ``publish-next``, which is only
-      safe because the runtime decider decides whether that slot is due;
-    * a cron that is not a slot of the configured schedule must be excluded from
-      ``publish-next`` and selected by its own job, otherwise it would either do
-      nothing or be mistaken for a queue slot.
-
-    ``17 16 * * 1,3,6`` is the historical rich track: it must be excluded from
-    ``publish-next`` and selected by ``historical-rich``. A cron wired to the
-    wrong job is indistinguishable from a missing schedule until a slot is
-    missed in production.
-    """
-
-    from video_channel_manager.telegram_schedule import load_production_schedule
-
-    crons = _workflow_crons()
-    assert crons, "the publisher must keep an explicit schedule"
-    assert len(crons) == len(set(crons)), "a duplicated cron would run twice"
-
-    slot_crons = {slot.cron for slot in load_production_schedule(SCHEDULE).slots.values()}
-    publish_next = _job_condition("publish-next")
+def test_historical_rich_job_is_manual_only_for_the_exact_canary() -> None:
+    workflow = _workflow()
     historical = _job_condition("historical-rich")
-    charnock = _job_condition("charnock-rich")
-    # A literal false at the job boundary makes the v4 queue unreachable.
+    publish_next = _job_condition("publish-next")
+
+    assert _workflow_crons() == []
+    assert "github.event_name == 'workflow_dispatch'" in historical
+    assert "github.event_name == 'schedule'" not in historical
+    assert "inputs.action == 'publish'" in historical
+    assert "inputs.publication_id == 'lordchrist-history-spurgeon-down-grade-1887-v3'" in historical
+    assert "startsWith(" not in historical
     assert re.search(r"(?m)^\s+false &&\s*$", publish_next)
-    exclusion = "&& github.event.schedule == '{cron}'"
-
-    for cron in crons:
-        excluded_from_quote = exclusion.format(cron=cron) in publish_next
-        selected_elsewhere = f"github.event.schedule == '{cron}'" in historical
-        if cron in slot_crons:
-            assert not excluded_from_quote, f"{cron} remains a historical schedule slot"
-            assert cron == str(_schedule()["slots"]["midday"]["cron"])  # type: ignore[index]
-            assert f"github.event.schedule == '{cron}'" in charnock
-        else:
-            assert excluded_from_quote, f"{cron} is not a queue slot and must not reach publish-next"
-            assert selected_elsewhere, f"{cron} is declared but no job consumes it"
-
-    assert HISTORICAL_CRON not in slot_crons
+    assert "workflow_dispatch:" in workflow
 
 
 def test_cron_fire_time_matches_the_declared_moscow_slot_time() -> None:
