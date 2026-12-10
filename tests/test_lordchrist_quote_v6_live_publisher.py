@@ -388,7 +388,10 @@ def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
         assert f'if [[ "$V6_ACTION" == "{action}" ]]; then' not in text
     assert "Initialize exactly one separate v6 ledger" not in text
     assert "Persist new independent v6 ledger before canary" not in text
-    assert 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then' in text
+    assert (
+        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then'
+        in text
+    )
 
 
 @pytest.mark.parametrize(
