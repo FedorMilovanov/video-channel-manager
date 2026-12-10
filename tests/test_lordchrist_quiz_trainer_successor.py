@@ -254,8 +254,7 @@ def test_cutover_requires_exact_separate_authority_and_keeps_v1_until_success(tm
 
     monkeypatch.setattr(quiz, "require_execution_not_held", fixture_gate)
     assert (
-        quiz.main(["activate-series04-trainer-successor", "--state-checkout", str(tmp_path), "--confirm", confirm])
-        == 0
+        quiz.main(["activate-series04-trainer-successor", "--state-checkout", str(tmp_path), "--confirm", confirm]) == 0
     )
     assert json.loads(capsys.readouterr().out) == {"release_id": approved.release_id, "release_digest": approved.digest}
     migrated = quiz.load_ledger(ledger_path, approved)
