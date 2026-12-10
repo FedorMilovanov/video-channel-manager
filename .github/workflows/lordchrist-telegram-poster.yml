@@ -98,7 +98,6 @@ jobs:
     if: >-
       false &&
       github.ref == 'refs/heads/main' &&
-      !(github.event_name == 'schedule' && github.event.schedule == '17 16 * * 1,3,6') &&
       !(github.event_name == 'workflow_dispatch' && inputs.action == 'publish-article') &&
       !(github.event_name == 'workflow_dispatch' && inputs.action == 'publish' && startsWith(inputs.publication_id, 'lordchrist-history-'))
     runs-on: ubuntu-24.04
