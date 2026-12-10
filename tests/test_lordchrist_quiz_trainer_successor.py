@@ -204,7 +204,7 @@ def test_preview_cli_does_not_write_state(tmp_path, capsys):
     assert list(tmp_path.iterdir()) == [path]
 
 
-def test_cutover_requires_exact_separate_authority_and_keeps_v1_until_success(tmp_path, monkeypatch):
+def test_cutover_requires_exact_separate_authority_and_keeps_v1_until_success(tmp_path, monkeypatch, capsys):
     old, ledger = _snapshot()
     raw = ledger.model_dump_json().encode()
     ledger_path = tmp_path / quiz.series_ledger_relative_path(SERIES)
@@ -253,11 +253,16 @@ def test_cutover_requires_exact_separate_authority_and_keeps_v1_until_success(tm
             require_execution_not_held(release)
 
     monkeypatch.setattr(quiz, "require_execution_not_held", fixture_gate)
-    migrated = quiz.activate_series04_trainer_successor(tmp_path, confirm=confirm)
+    assert quiz.main(["activate-series04-trainer-successor", "--state-checkout", str(tmp_path), "--confirm", confirm]) == 0
+    assert json.loads(capsys.readouterr().out) == {"release_id": approved.release_id, "release_digest": approved.digest}
+    migrated = quiz.load_ledger(ledger_path, approved)
     assert migrated.release_id == approved.release_id
     assert migrated.release_digest == approved.digest
     assert migrated.entries[old.items[1].publication_id] == ledger.entries[old.items[1].publication_id]
     assert quiz.select_series04_runtime(tmp_path) == successor_path
+    assert quiz.main(["select-series04-runtime", "--state-checkout", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.strip() == str(successor_path)
+    assert quiz.series_state_init(SERIES, tmp_path) == ledger_path
     assert quiz.series_state_check(SERIES, tmp_path) == {"skipped": 1, "published": 4, "pending": 3}
     after = ledger_path.read_bytes()
     with pytest.raises(ValueError, match="snapshot changed"):
@@ -290,3 +295,88 @@ def test_cutover_is_same_writer_no_provider_and_selection_is_ledger_bound():
     assert "activate-trainer-successor" in next(
         step["if"] for step in writer["steps"] if step.get("name", "").startswith("Require exact current-main CI")
     )
+
+
+def test_select_runtime_rejects_unknown_ledger_identity(tmp_path):
+    _, ledger = _snapshot()
+    path = tmp_path / quiz.series_ledger_relative_path(SERIES)
+    path.parent.mkdir(parents=True)
+    raw = ledger.model_copy(update={"release_id": "unexpected-release"}).model_dump_json()
+    path.write_text(raw, encoding="utf-8")
+    with pytest.raises(ValueError, match="unexpected Series 04 ledger release identity"):
+        quiz.select_series04_runtime(tmp_path)
+    assert path.read_text(encoding="utf-8") == raw
+
+
+def test_cutover_missing_ledger_and_wrong_candidate_fail_closed(tmp_path, monkeypatch):
+    _, ledger = _snapshot()
+    raw = ledger.model_dump_json().encode()
+    candidate, _ = _preview(ledger)
+    confirm = f"ACTIVATE-TRAINER:@lordchrist:{candidate.candidate_digest()}:{_digest(raw)}"
+    with pytest.raises(ValueError, match="existing protected quiz ledger required"):
+        quiz.activate_series04_trainer_successor(tmp_path, confirm=confirm)
+    path = tmp_path / quiz.series_ledger_relative_path(SERIES)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(raw)
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr(quiz, "datetime", FrozenDateTime)
+    wrong = f"ACTIVATE-TRAINER:@lordchrist:sha256:{'0' * 64}:{_digest(raw)}"
+    with pytest.raises(ValueError, match="candidate differs"):
+        quiz.activate_series04_trainer_successor(tmp_path, confirm=wrong)
+    assert path.read_bytes() == raw
+
+
+def test_preview_rejects_duplicate_verified_receipt():
+    old, ledger = _snapshot()
+    first = ledger.entries[old.items[1].publication_id]
+    second = ledger.entries[old.items[2].publication_id]
+    second.message_id = first.message_id
+    second.message_url = first.message_url
+    with pytest.raises(ValueError, match="receipt identity differs"):
+        _preview(ledger)
+
+
+def test_preview_rejects_unexpected_original_digest(monkeypatch):
+    old, ledger = _snapshot()
+    series = quiz.load_quiz_series(quiz.series_spec_path(SERIES))
+    original = quiz._load_series_bundle
+    calls = 0
+
+    def bundle(series_id):
+        nonlocal calls
+        calls += 1
+        # The real original authorization validates first. The second load
+        # simulates a conflicting immutable runtime appearing during preview.
+        if calls < 3:
+            return original(series_id)
+        return series, old.model_copy(update={"reviewed_by": "conflicting runtime"})
+
+    monkeypatch.setattr(quiz, "_load_series_bundle", bundle)
+    with pytest.raises(ValueError, match="exact original Series 04 v1"):
+        _preview(ledger)
+
+
+@pytest.mark.parametrize("change", ["schedule", "terminal_payload"])
+def test_preview_rejects_renderer_drift(monkeypatch, change):
+    old, ledger = _snapshot()
+    original = quiz.build_series_candidate
+
+    def build(profile, series, binding):
+        rendered = original(profile, series, binding)
+        if not any(spec.trainer_cta for spec in series.items):
+            return rendered
+        first = rendered.items[0]
+        if change == "schedule":
+            first = first.model_copy(update={"scheduled_at": first.scheduled_at - timedelta(minutes=1)})
+        else:
+            first = first.model_copy(update={"source_sha256": "sha256:" + "0" * 64})
+        return rendered.model_copy(update={"items": (first, *rendered.items[1:])})
+
+    monkeypatch.setattr(quiz, "build_series_candidate", build)
+    with pytest.raises(ValueError, match="changed a publication identity or date|changed a terminal payload"):
+        _preview(ledger)
