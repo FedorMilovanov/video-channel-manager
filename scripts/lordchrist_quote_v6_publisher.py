@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
     require_no_cross_track_unresolved_effects,
 )
+from video_channel_manager.telegram_models import TelegramLedger
 from video_channel_manager.telegram_presentation import (
     TelegramTextEntity,
     _RenderBuilder,
@@ -149,7 +150,7 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
 
 
 def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
-    """Select the sole current dispatch revision; the predecessor is never a fallback."""
+    """Validate the exact reviewed successor candidate, without selecting live state."""
     previous = release_and_queue(root)
     release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"))
     required = {
@@ -164,6 +165,19 @@ def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
     if release.get("attribution_spacing_revision") != required:
         raise ValueError("missing exact owner attribution-spacing release binding")
     return build_attribution_spacing_v6_queue(root)
+
+
+def dispatch_release_and_queue(root: Path) -> QuoteV6NativeQueue:
+    """Select only the exact revision recorded in protected state, never a fallback."""
+    path = root / STATE_PATH / STATE_LEDGER
+    if not path.is_file():
+        raise ValueError(f"Telegram ledger is missing: {path}; production state must never be auto-initialized")
+    ledger = TelegramLedger.model_validate_json(path.read_bytes())
+    if ledger.queue_digest == EXPECTED_DIGEST:
+        return release_and_queue(root)
+    if ledger.queue_digest == SPACING_V6_DIGEST:
+        return active_release_and_queue(root)
+    raise ValueError("unrecognized quote-v6 protected ledger digest")
 
 
 def guard_cross_track(root: Path) -> None:
@@ -316,7 +330,7 @@ def init(root: Path) -> None:
 
 
 def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
-    queue = active_release_and_queue(root)
+    queue = dispatch_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     guard_cross_track(root)
@@ -391,7 +405,7 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
 
 
 def send(root: Path) -> int:
-    queue = active_release_and_queue(root)
+    queue = dispatch_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     envelope = load_dispatch(root / ".runtime/lordchrist-v6-dispatch.json")
@@ -859,7 +873,7 @@ def migrate_attribution_spacing_v6(root: Path) -> None:
 
 def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, resolved_by: str) -> None:
     """Isolate an item with a concrete unresolved rights blocker without provider sends."""
-    queue = active_release_and_queue(root)
+    queue = dispatch_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     guard_cross_track(root)

@@ -254,7 +254,7 @@ def test_prepare_rejects_before_provider_preflight_or_ledger_write(monkeypatch, 
     queue = publisher.release_and_queue(ROOT)
     ledger = initialize_ledger(queue)
     original = ledger.model_copy(deep=True)
-    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(
@@ -301,7 +301,7 @@ def test_late_scheduled_quote_hold_is_not_reported_as_a_provider_failure(
     queue = publisher.release_and_queue(ROOT)
     ledger = initialize_ledger(queue)
     untouched = ledger.model_copy(deep=True)
-    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 11, 23, 19, 23, tzinfo=UTC))
@@ -359,7 +359,7 @@ def test_late_scheduled_run_after_same_day_verified_publication_is_clean_noop(
     first.bot_username = "preaching_mp3_bot"
     untouched = ledger.model_copy(deep=True)
 
-    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 11, 30, 19, 55, 50, tzinfo=UTC))
@@ -397,7 +397,7 @@ def test_early_scheduled_cron_before_1000_moscow_is_clean_noop(
     ledger = initialize_ledger(queue)
     untouched = ledger.model_copy(deep=True)
 
-    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 12, 1, 5, 14, tzinfo=UTC))  # 08:14 MSK
@@ -465,7 +465,7 @@ def test_quote_only_prepare_stops_before_semantic_grant_or_provider(monkeypatch,
     ledger = initialize_ledger(queue)
     original = ledger.model_copy(deep=True)
     post = queue.posts[8].model_copy(update={"presentation_style": "editorial_l1_v3"})
-    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda _path, _queue: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "strict_next_post", lambda *_args: (post, None))
@@ -493,7 +493,7 @@ def test_quote_only_send_rechecks_before_provider_even_with_prepared_intent(monk
         else p
         for p in queue.posts
     )
-    monkeypatch.setattr(owner, "active_release_and_queue", lambda _root: queue.model_copy(update={"posts": posts}))
+    monkeypatch.setattr(owner, "dispatch_release_and_queue", lambda _root: queue.model_copy(update={"posts": posts}))
     monkeypatch.setattr(owner, "_api_call", lambda *_args, **_kwargs: pytest.fail("POST after quote-only HOLD"))
     with pytest.raises(SemanticApprovalHold, match="quote-only lane"):
         owner.send(tmp_path)

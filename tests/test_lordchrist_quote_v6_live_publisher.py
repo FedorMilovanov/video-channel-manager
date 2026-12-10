@@ -282,7 +282,7 @@ def _prepared_v6_fault_fixture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     assert prepared.envelope is not None
     ledger_path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
     save_ledger(ledger_path, ledger)
-    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "require_semantic_approval", lambda *_args: None)
     monkeypatch.setattr(publisher, "load_dispatch", lambda _path: prepared.envelope)
@@ -409,3 +409,51 @@ def test_cli_refuses_retired_mutations_without_touching_state(monkeypatch, comma
     with pytest.raises(ValueError, match="retired on the live"):
         publisher.main()
     assert writes == []
+
+
+@pytest.mark.parametrize("successor", [False, True])
+def test_dispatch_selects_only_exact_ledger_revision(tmp_path, monkeypatch, successor):
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.telegram_state import load_ledger, save_ledger
+
+    queue = publisher.active_release_and_queue(ROOT) if successor else publisher.release_and_queue(ROOT)
+    path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
+    save_ledger(path, initialize_ledger(queue))
+    before = path.read_bytes()
+
+    def select(_root):
+        return queue
+
+    def unexpected(_root):
+        pytest.fail("No alternate runtime fallback")
+
+    monkeypatch.setattr(publisher, "release_and_queue", unexpected if successor else select)
+    monkeypatch.setattr(publisher, "active_release_and_queue", select if successor else unexpected)
+    selected = publisher.dispatch_release_and_queue(tmp_path)
+    assert selected == queue
+    assert load_ledger(path, selected).queue_digest == queue.digest
+    assert path.read_bytes() == before
+
+
+def test_dispatch_rejects_unknown_ledger_digest_without_fallback(tmp_path, monkeypatch):
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.telegram_state import save_ledger
+
+    ledger = initialize_ledger(publisher.release_and_queue(ROOT))
+    ledger.queue_digest = "sha256:" + "0" * 64
+    path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
+    save_ledger(path, ledger)
+    before = path.read_bytes()
+    monkeypatch.setattr(publisher, "release_and_queue", lambda *_: pytest.fail("Unexpected predecessor"))
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda *_: pytest.fail("Unexpected successor"))
+    with pytest.raises(ValueError, match="unrecognized quote-v6 protected ledger digest"):
+        publisher.dispatch_release_and_queue(tmp_path)
+    assert path.read_bytes() == before
+
+
+def test_dispatch_missing_ledger_never_initializes_state(tmp_path):
+    from scripts import lordchrist_quote_v6_publisher as publisher
+
+    with pytest.raises(ValueError, match="production state must never be auto-initialized"):
+        publisher.dispatch_release_and_queue(tmp_path)
+    assert not (tmp_path / publisher.STATE_PATH).exists()

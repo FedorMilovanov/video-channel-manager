@@ -157,6 +157,7 @@ def test_skip_rights_blocked_item_refuses_cleared_items_and_isolates_hypothetica
         assert ledger.queue_digest == actual_queue.digest
         return ledger
 
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "load_ledger", load_active_ledger)
     monkeypatch.setattr(publisher, "save_ledger", lambda path, value: None)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda root: None)
