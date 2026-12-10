@@ -233,6 +233,7 @@ def execute_immediate_message(
 
     try:
         require_admission()
+        writer.admission.require_held(f"publication:{claim.attempt_id}", claim.runtime_sha)
     except Exception:
         persist_failure(absent=True, stage="admission_closed_before_send")
         raise RuntimeError("Immediate publication admission closed before dispatch") from None

@@ -467,3 +467,83 @@ def test_atomic_commit_does_not_inherit_other_process_identity(
     assert git(left, "show", "-s", "--format=%an <%ae>", result.tip) == expected
     assert git(left, "show", "-s", "--format=%cn <%ce>", result.tip) == expected
     assert git(left, "config", "--local", "user.name") == "VCM Test"
+
+
+def test_workflow_and_immediate_share_one_channel_admission(repos: tuple[Path, Path]) -> None:
+    from video_channel_manager.telegram_writer_claims import TelegramChannelAdmission
+
+    first = GitStateRef(repos[0], "state/test")
+    second = GitStateRef(repos[1], "state/test")
+    workflow = TelegramChannelAdmission(first, -100123)
+    direct = TelegramWriterClaims(second, -100123)
+    owner = "workflow:123:1:publish"
+    runtime = "a" * 40
+    record = workflow.acquire_workflow(owner, runtime)
+    assert record.released_at is None
+    with pytest.raises(WriterBusy):
+        begin_claim(direct)
+    with pytest.raises(WriterBusy):
+        direct.require_idle()
+    with pytest.raises(StateRefError):
+        workflow.release_workflow("workflow:124:1:publish", runtime)
+    with pytest.raises(StateRefError):
+        workflow.release_workflow(owner, "b" * 40)
+    workflow.require_held(owner, runtime)
+    assert workflow.release_workflow(owner, runtime).released_at is not None
+
+    claim = begin_claim(direct)
+    direct.admission.require_held(f"publication:{claim.attempt_id}", claim.runtime_sha)
+    with pytest.raises(WriterBusy):
+        workflow.acquire_workflow(owner, runtime)
+    with pytest.raises(ValueError):
+        workflow.release_workflow(f"publication:{claim.attempt_id}", claim.runtime_sha)
+    direct.finish(claim, state="verified", evidence_sha256="sha256:" + "d" * 64, message_id=42)
+    workflow.require_idle()
+    assert workflow.acquire_workflow("workflow:125:1:publish", runtime).released_at is None
+
+
+def test_unknown_direct_outcome_retains_workflow_admission(repos: tuple[Path, Path]) -> None:
+    from video_channel_manager.telegram_writer_claims import TelegramChannelAdmission
+
+    direct = TelegramWriterClaims(GitStateRef(repos[0], "state/test"), -100123)
+    workflow = TelegramChannelAdmission(GitStateRef(repos[1], "state/test"), -100123)
+    claim = begin_claim(direct)
+    direct.finish(claim, state="unknown", evidence_sha256="sha256:" + "d" * 64)
+    with pytest.raises(WriterBusy):
+        workflow.acquire_workflow("workflow:123:1:publish", "a" * 40)
+    direct.admission.require_held(f"publication:{claim.attempt_id}", claim.runtime_sha)
+    with pytest.raises(ValueError):
+        workflow.release_workflow(f"publication:{claim.attempt_id}", claim.runtime_sha)
+
+
+def test_confirmed_absent_direct_outcome_releases_workflow_admission(repos: tuple[Path, Path]) -> None:
+    from video_channel_manager.telegram_writer_claims import TelegramChannelAdmission
+
+    direct = TelegramWriterClaims(GitStateRef(repos[0], "state/test"), -100123)
+    workflow = TelegramChannelAdmission(GitStateRef(repos[1], "state/test"), -100123)
+    claim = begin_claim(direct)
+    direct.finish(claim, state="not_dispatched", evidence_sha256="sha256:" + "d" * 64)
+    workflow.require_idle()
+    workflow.acquire_workflow("workflow:123:1:publish", "a" * 40)
+
+
+def test_admission_cannot_be_overwritten_by_extra_state_files(repos: tuple[Path, Path]) -> None:
+    from video_channel_manager.telegram_writer_claims import TelegramChannelAdmission
+
+    direct = TelegramWriterClaims(GitStateRef(repos[0], "state/test"), -100123)
+    workflow = TelegramChannelAdmission(GitStateRef(repos[1], "state/test"), -100123)
+    path = workflow.path
+    with pytest.raises(ValueError, match="reserved"):
+        direct.begin(
+            project_key="lord-god-strength",
+            bot_id=123,
+            publication_id="post-extra",
+            content_sha256="sha256:" + "a" * 64,
+            payload_sha256="sha256:" + "b" * 64,
+            runtime_sha="c" * 40,
+            dispatch_mode="manual",
+            publication_date=date(2026, 12, 10),
+            expected_files={path: None},
+            extra_files={path: b"bad"},
+        )
+    workflow.require_idle()

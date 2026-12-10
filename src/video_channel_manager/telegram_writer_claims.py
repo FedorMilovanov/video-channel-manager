@@ -72,6 +72,104 @@ def _bytes(record: WriterRecord) -> bytes:
     return record.model_dump_json().encode("utf-8") + b"\n"
 
 
+class ChannelAdmissionRecord(BaseModel):
+    """Serialization only; never authorization to publish or recover a send."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal[1] = 1
+    chat_id: int = Field(lt=0)
+    owner: str = Field(pattern=r"^(publication:[0-9a-f]{32}|workflow:[0-9]+:[0-9]+:[A-Za-z0-9_-]{1,64})$")
+    runtime_sha: str = Field(pattern=r"^[0-9a-f]{40}$")
+    acquired_at: datetime
+    released_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def require_ordered_times(self) -> ChannelAdmissionRecord:
+        if self.acquired_at.tzinfo is None:
+            raise ValueError("Admission requires an aware acquisition time")
+        if self.released_at is not None and (self.released_at.tzinfo is None or self.released_at < self.acquired_at):
+            raise ValueError("Admission release time must be aware and ordered")
+        return self
+
+
+class TelegramChannelAdmission:
+    """One shared non-expiring channel owner across legacy jobs and direct sends.
+
+    Legacy jobs acquire before their first writable state checkout and release
+    only after known-safe completion. Direct claims include acquisition and
+    terminal release in their existing atomic transactions. A crashed or
+    uncertain owner is never taken over by time, job status, or a new caller.
+    """
+
+    def __init__(self, store: GitStateRef, chat_id: int) -> None:
+        if type(chat_id) is not int or chat_id >= 0:
+            raise ValueError("Exact negative Telegram chat ID required")
+        self.store = store
+        self.chat_id = chat_id
+        self.path = f"telegram-writer/v1/{abs(chat_id)}/admission.json"
+
+    def _read(self, snapshot: StateSnapshot) -> ChannelAdmissionRecord | None:
+        raw = self.store.read_file(snapshot, self.path)
+        if raw is None:
+            return None
+        record = ChannelAdmissionRecord.model_validate_json(raw)
+        if record.chat_id != self.chat_id:
+            raise StateRefError("Admission record target mismatch")
+        return record
+
+    @staticmethod
+    def _bytes(record: ChannelAdmissionRecord) -> bytes:
+        return record.model_dump_json().encode("utf-8") + b"\n"
+
+    def _prepare_acquire(self, snapshot: StateSnapshot, owner: str, runtime_sha: str) -> ChannelAdmissionRecord:
+        previous = self._read(snapshot)
+        if previous is not None and previous.released_at is None:
+            raise WriterBusy("Channel already has a shared writer owner")
+        return ChannelAdmissionRecord(
+            chat_id=self.chat_id, owner=owner, runtime_sha=runtime_sha, acquired_at=datetime.now(UTC)
+        )
+
+    def _held(self, snapshot: StateSnapshot, owner: str, runtime_sha: str) -> ChannelAdmissionRecord:
+        record = self._read(snapshot)
+        if (
+            record is None
+            or record.released_at is not None
+            or record.owner != owner
+            or record.runtime_sha != runtime_sha
+        ):
+            raise StateRefError("Exact shared writer ownership is not proven")
+        return record
+
+    def _prepare_release(self, snapshot: StateSnapshot, owner: str, runtime_sha: str) -> ChannelAdmissionRecord:
+        record = self._held(snapshot, owner, runtime_sha)
+        return ChannelAdmissionRecord.model_validate({**record.model_dump(), "released_at": datetime.now(UTC)})
+
+    def acquire_workflow(self, owner: str, runtime_sha: str) -> ChannelAdmissionRecord:
+        if not owner.startswith("workflow:"):
+            raise ValueError("Only a workflow owner may use standalone admission")
+        snapshot = self.store.snapshot()
+        record = self._prepare_acquire(snapshot, owner, runtime_sha)
+        self.store.compare_and_swap(snapshot, {self.path: self._bytes(record)})
+        return record
+
+    def release_workflow(self, owner: str, runtime_sha: str) -> ChannelAdmissionRecord:
+        if not owner.startswith("workflow:"):
+            raise ValueError("Direct publication ownership must be resolved with its receipt")
+        snapshot = self.store.snapshot()
+        record = self._prepare_release(snapshot, owner, runtime_sha)
+        self.store.compare_and_swap(snapshot, {self.path: self._bytes(record)})
+        return record
+
+    def require_held(self, owner: str, runtime_sha: str) -> None:
+        self._held(self.store.snapshot(), owner, runtime_sha)
+
+    def require_idle(self) -> None:
+        record = self._read(self.store.snapshot())
+        if record is not None and record.released_at is None:
+            raise WriterBusy("Channel already has a shared writer owner")
+
+
 class TelegramWriterClaims:
     """One active claim per exact chat and durable terminal attempt records.
 
@@ -88,6 +186,7 @@ class TelegramWriterClaims:
         self.store = store
         self.chat_id = chat_id
         self.root = f"telegram-writer/v1/{abs(chat_id)}"
+        self.admission = TelegramChannelAdmission(store, chat_id)
 
     @property
     def _active(self) -> str:
@@ -181,8 +280,14 @@ class TelegramWriterClaims:
             and (active.claim.dispatch_mode == "manual" or dispatch_mode == "manual")
         ):
             raise WriterBusy("A verified publication already occupies the manual channel slot for this date")
+        admission = self.admission._prepare_acquire(snapshot, f"publication:{claim.attempt_id}", claim.runtime_sha)
         record = _bytes(WriterRecord(claim=claim, state="dispatching"))
-        files = {self._active: record, self._identity(claim): record, self._content(claim): record}
+        files = {
+            self._active: record,
+            self._identity(claim): record,
+            self._content(claim): record,
+            self.admission.path: self.admission._bytes(admission),
+        }
         files.update(self._checked_additions(claim, expected_files, extra_files))
         self.store.compare_and_swap(snapshot, files)
         return claim
@@ -213,6 +318,7 @@ class TelegramWriterClaims:
         active = self.active_record()
         if active is not None and active.state in {"dispatching", "unknown"}:
             raise WriterBusy("Channel has an active or unresolved provider attempt")
+        self.admission.require_idle()
 
     def finish(
         self,
@@ -251,6 +357,12 @@ class TelegramWriterClaims:
             finished_at=datetime.now(UTC),
         )
         files = dict.fromkeys(paths, _bytes(result))
+        owner = f"publication:{claim.attempt_id}"
+        if state == "unknown":
+            self.admission._held(snapshot, owner, claim.runtime_sha)
+        else:
+            released = self.admission._prepare_release(snapshot, owner, claim.runtime_sha)
+            files[self.admission.path] = self.admission._bytes(released)
         files.update(self._checked_additions(claim, expected_files, extra_files))
         self.store.compare_and_swap(snapshot, files)
         return result
