@@ -506,6 +506,48 @@ run; фактически **от старта job-а до подтверждён
 
 ---
 
+## 7b. Quote v6: центр тяжести отказов — не гейт
+
+Проверка атрибуции, на которой будет строиться будущий Quote-патч (MAX 10:05Z). 107 прогонов
+quote-v6 с 01.11, **13 отказов**:
+
+| Упавший шаг | n |
+|---|---:|
+| `Preflight exact Telegram bot and prepare one quote (no provider write)` | **7** |
+| `Require verified current-main CI before any new state or provider mutation` | **6** |
+
+Разбивка 7/6 воспроизведена. Далее — проверка того, что MAX назвал «0 отказов после durable intent»:
+
+| Прогон | CI-гейт | prepare | `Persist immutable pre-send intent` | `Send exactly one v6` |
+|---|---|---|---|---|
+| 42237012866 | success | **failure** | skipped | skipped |
+| 42378285085 | success | **failure** | skipped | skipped |
+| 42487874725 | success | **failure** | skipped | skipped |
+| 45243781753 | success | **failure** | skipped | skipped |
+| 45248235413 | success | **failure** | skipped | skipped |
+| 46500568651 | success | **failure** | skipped | skipped |
+| 46505799733 | success | **failure** | skipped | skipped |
+
+Шаг `Persist immutable pre-send intent in shared state` **пропущен во всех семи** — durable intent
+не записывался, provider-эффект недостижим. Свойство измерено, а не выведено.
+
+### Что это значит для дизайна патча
+
+**7 из 13 отказов quote-v6 происходят раньше, чем гейт вообще становится релевантен**: лейн умирает
+в `prepare` — это проблема bot/preflight, не lock и не CI. Read-only admission вне lock (то, что
+#1220 сделал для quiz) закрывает **6** отказов гейта и **не трогает 7** отказов prepare. Патч,
+который только переносит гейт, оставляет **54 %** отказов лейна без изменений.
+
+Причина отказов `prepare` **не установлена**: внутренний текст ошибки шага недоступен (логи Actions
+вне allowlist), а выводить её из названия шага — ровно та догадка, которой этот аудит избегал.
+Зафиксирована только граница: перенос гейта необходим и недостаточен.
+
+Наблюдение без вывода: отказы `prepare` датируются 11-06, 11-07, 11-08, 11-23 ×2, 11-30 ×2 — то есть
+первыми тремя неделями и концом ноября, **в декабре ни одного**. Это довод, что класс уже исторический,
+но 9 дней без повторов не являются доказательством устранения.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
