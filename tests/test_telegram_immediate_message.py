@@ -138,3 +138,70 @@ def test_wrong_receipt_cannot_be_accepted(
     prepared, claim, receipt = operation
     with pytest.raises(ValueError):
         verified_receipt_digest(prepared, claim, receipt.model_copy(update=update))
+
+
+def test_native_quote_and_utf16_entities(target: tuple[TelegramChannelProfile, TelegramTargetBinding]) -> None:
+    from video_channel_manager.telegram_html_entities import message_entities_match
+
+    message = prepare(target, text="<b>?? ????</b>\n\n<blockquote>??????</blockquote>\n<i>?????. 15:1</i>")
+    entities = message.payload.expected_entities
+    quote = next(entity for entity in entities if entity.type == "blockquote")
+    assert quote.offset == 9
+    assert quote.length == 6
+    returned = [e.model_dump(mode="json") for e in entities]
+    assert message_entities_match(entities, returned)
+    assert not message_entities_match(entities, [e for e in returned if e["type"] != "blockquote"])
+    assert not message_entities_match(
+        entities, [{**e, "type": "expandable_blockquote"} if e["type"] == "blockquote" else e for e in returned]
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<blockquote expandable>??????</blockquote>",
+        "<blockquote><blockquote>??????</blockquote></blockquote>",
+        "<b><blockquote>??????</blockquote></b>",
+    ],
+)
+def test_unsupported_quote_variants_refused(
+    target: tuple[TelegramChannelProfile, TelegramTargetBinding], text: str
+) -> None:
+    with pytest.raises(ValueError):
+        prepare(target, text=text)
+
+
+def test_cli_preview_is_provider_inert_and_preserves_exact_bytes(
+    target: tuple[TelegramChannelProfile, TelegramTargetBinding],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import sys
+    from video_channel_manager.telegram_channel_cli import main
+
+    profile, binding = target
+    html = tmp_path / "post.html"
+    raw = "<b>?? ????</b>\n\n<blockquote>??????</blockquote>\n<i>?????. 15:1</i>"
+    html.write_bytes(raw.encode("utf-8"))
+    monkeypatch.delenv(profile.bot_token_env, raising=False)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram-channel",
+            "preview-immediate-message",
+            "--profile",
+            str(CHANNELS / "lordchrist-rich.json"),
+            "--binding",
+            str(CHANNELS / "lordchrist-rich-target-binding.json"),
+            "--publication-id",
+            profile.publication_id_prefix + "cli-preview",
+            "--html",
+            str(html),
+        ],
+    )
+    assert main() == 0
+    prepared = PreparedImmediateMessage.model_validate_json(capsys.readouterr().out)
+    assert prepared.payload.html_text == raw
+    validate_prepared_message(profile, binding, prepared, approved_request_sha256=prepared.request_sha256)

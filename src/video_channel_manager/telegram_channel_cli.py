@@ -10,6 +10,7 @@ from video_channel_manager.svodka_queue import SvodkaDraftPost, load_svodka_draf
 from video_channel_manager.svodka_release import build_poll_description, build_svodka_release_candidate
 from video_channel_manager.telegram_channel_discovery import discover_channel_target
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
+from video_channel_manager.telegram_immediate_message import prepare_immediate_message
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release, save_release
 from video_channel_manager.telegram_multichannel_transport import (
     GenericTargetProof,
@@ -65,6 +66,11 @@ def parser() -> argparse.ArgumentParser:
     preflight.add_argument("--expected-bot-id", type=int, required=True)
     preflight.add_argument("--expected-bot-username", required=True)
     preflight.add_argument("--output", type=Path, required=True)
+    immediate = sub.add_parser("preview-immediate-message")
+    immediate.add_argument("--profile", type=Path, required=True)
+    immediate.add_argument("--binding", type=Path, required=True)
+    immediate.add_argument("--publication-id", required=True)
+    immediate.add_argument("--html", type=Path, required=True)
     return root
 
 
@@ -130,6 +136,17 @@ def _release_matches_binding(candidate: GenericReleaseQueue, binding: TelegramTa
 def main() -> int:
     args = parser().parse_args()
     profile = load_channel_profile(args.profile)
+
+    if args.command == "preview-immediate-message":
+        immediate_binding = load_target_binding(args.binding, profile)
+        prepared = prepare_immediate_message(
+            profile,
+            immediate_binding,
+            publication_id=args.publication_id,
+            html_text=args.html.read_bytes().decode("utf-8"),
+        )
+        print(prepared.model_dump_json(indent=2))
+        return 0
 
     if args.command == "validate-profile":
         print(

@@ -5,7 +5,7 @@ from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
-GenericMessageEntityType = Literal["bold", "italic", "text_link", "custom_emoji"]
+GenericMessageEntityType = Literal["bold", "italic", "text_link", "custom_emoji", "blockquote"]
 
 
 class GenericMessageEntity(BaseModel):
@@ -64,6 +64,11 @@ class _TelegramHtmlEntityParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         normalized = tag.casefold()
+        if normalized == "blockquote":
+            if attrs or self._stack:
+                raise ValueError("Only ordinary non-nested Telegram blockquotes are supported")
+            self._stack.append((normalized, "blockquote", self._utf16_offset, None, None))
+            return
         if normalized in {"b", "strong"}:
             self._stack.append((normalized, "bold", self._utf16_offset, None, None))
             return
@@ -93,6 +98,7 @@ class _TelegramHtmlEntityParser(HTMLParser):
             "em": {"i", "em"},
             "a": {"a"},
             "tg-emoji": {"tg-emoji"},
+            "blockquote": {"blockquote"},
         }.get(normalized)
         if expected_group is None:
             raise ValueError(f"unsupported Telegram HTML closing tag: </{tag}>")
@@ -143,7 +149,7 @@ def message_entities_match(expected: tuple[GenericMessageEntity, ...], actual: A
     if not isinstance(actual, list):
         return not expected
 
-    relevant_types = {"bold", "italic", "text_link", "custom_emoji"}
+    relevant_types = {"bold", "italic", "text_link", "custom_emoji", "blockquote", "expandable_blockquote"}
     normalized: list[GenericMessageEntity] = []
     for entity in actual:
         if not isinstance(entity, dict):
@@ -151,6 +157,8 @@ def message_entities_match(expected: tuple[GenericMessageEntity, ...], actual: A
         entity_type = str(entity.get("type") or "")
         if entity_type not in relevant_types:
             continue
+        if entity_type == "expandable_blockquote":
+            return False
         typed_entity_type = cast(GenericMessageEntityType, entity_type)
         try:
             offset = int(entity["offset"])
