@@ -1,10 +1,15 @@
 {
   "schema": "video-channel-manager.publication-delivery-latency-report",
-  "schema_version": 1,
+  "schema_version": 2,
   "repository": "FedorMilovanov/video-channel-manager",
   "window_utc": {
     "since": "2026-12-03T00:00:00+00:00",
     "until": "2026-12-09T23:59:00+00:00"
+  },
+  "parameters": {
+    "association_minutes": 360,
+    "gap_hours": 12,
+    "include_contaminated": false
   },
   "workflows": {
     "Lordchrist Charnock reviewed scheduled reissue": {
@@ -17,20 +22,65 @@
       ],
       "declared_ticks": 15,
       "runs_created": 9,
-      "delivery_ratio": 0.6,
-      "ticks_without_run": 12,
-      "scheduler_lag_minutes": {
+      "runs_attempt_contaminated": 0,
+      "attributed_runs": 9,
+      "assignment_quality": "upper_bound_only",
+      "tick_coverage": {
+        "declared_ticks": 15,
+        "ticks_answered_interval": 3,
+        "ticks_answered_strict": 0,
+        "ticks_without_run_interval": 12,
+        "coverage_ratio_interval": 0.2,
+        "coverage_ratio_strict": 0.0
+      },
+      "tick_association": {
+        "runs_matched_strict": 0,
+        "runs_ambiguous": 0,
+        "runs_unmatched": 9,
+        "runs_total": 9,
+        "ambiguous_created_at": [],
+        "unmatched_created_at": [
+          "2026-12-04T17:49:24+00:00",
+          "2026-12-04T17:53:33+00:00",
+          "2026-12-04T18:19:43+00:00",
+          "2026-12-04T18:57:56+00:00",
+          "2026-12-08T21:14:54+00:00",
+          "2026-12-08T21:18:12+00:00",
+          "2026-12-08T21:32:42+00:00",
+          "2026-12-08T21:54:34+00:00",
+          "2026-12-09T23:29:09+00:00"
+        ]
+      },
+      "scheduler_lag_minutes_strict": {
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p90": null,
+        "max": null
+      },
+      "scheduler_lag_minutes_interval_upper_bound": {
         "n": 9,
         "min": 458.4,
         "median": 663.9,
         "p90": 910.1,
         "max": 910.1
       },
-      "queue_and_lock_wait_minutes": {
+      "gap_flagged_runs": [],
+      "queue_wait_minutes": {
         "n": 9,
+        "min": 0.0,
         "median": 0.6,
+        "p90": 4.4,
         "max": 4.4
-      }
+      },
+      "execution_minutes": {
+        "n": 9,
+        "min": 0.2,
+        "median": 0.2,
+        "p90": 0.3,
+        "max": 0.3
+      },
+      "negative_queue_waits_excluded": 0
     },
     "Lordchrist Telegram publisher": {
       "declared_crons": [
@@ -38,20 +88,59 @@
       ],
       "declared_ticks": 3,
       "runs_created": 3,
-      "delivery_ratio": 1.0,
-      "ticks_without_run": 1,
-      "scheduler_lag_minutes": {
+      "runs_attempt_contaminated": 0,
+      "attributed_runs": 3,
+      "assignment_quality": "upper_bound_only",
+      "tick_coverage": {
+        "declared_ticks": 3,
+        "ticks_answered_interval": 2,
+        "ticks_answered_strict": 0,
+        "ticks_without_run_interval": 1,
+        "coverage_ratio_interval": 0.667,
+        "coverage_ratio_strict": 0.0
+      },
+      "tick_association": {
+        "runs_matched_strict": 0,
+        "runs_ambiguous": 0,
+        "runs_unmatched": 3,
+        "runs_total": 3,
+        "ambiguous_created_at": [],
+        "unmatched_created_at": [
+          "2026-12-03T18:09:15+00:00",
+          "2026-12-05T22:41:48+00:00",
+          "2026-12-08T05:01:05+00:00"
+        ]
+      },
+      "scheduler_lag_minutes_strict": {
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p90": null,
+        "max": null
+      },
+      "scheduler_lag_minutes_interval_upper_bound": {
         "n": 2,
         "min": 384.8,
-        "median": 574.4,
+        "median": 574.5,
         "p90": 764.1,
         "max": 764.1
       },
-      "queue_and_lock_wait_minutes": {
+      "gap_flagged_runs": [],
+      "queue_wait_minutes": {
         "n": 9,
+        "min": 0.0,
         "median": 0.0,
+        "p90": 27.9,
         "max": 27.9
-      }
+      },
+      "execution_minutes": {
+        "n": 3,
+        "min": 0.4,
+        "median": 0.5,
+        "p90": 1.8,
+        "max": 1.8
+      },
+      "negative_queue_waits_excluded": 0
     },
     "Lordchrist new quote-v6 publisher": {
       "declared_crons": [
@@ -65,20 +154,102 @@
       ],
       "declared_ticks": 49,
       "runs_created": 46,
-      "delivery_ratio": 0.939,
-      "ticks_without_run": 31,
-      "scheduler_lag_minutes": {
+      "runs_attempt_contaminated": 0,
+      "attributed_runs": 46,
+      "assignment_quality": "mixed",
+      "tick_coverage": {
+        "declared_ticks": 49,
+        "ticks_answered_interval": 18,
+        "ticks_answered_strict": 8,
+        "ticks_without_run_interval": 31,
+        "coverage_ratio_interval": 0.367,
+        "coverage_ratio_strict": 0.163
+      },
+      "tick_association": {
+        "runs_matched_strict": 10,
+        "runs_ambiguous": 19,
+        "runs_unmatched": 17,
+        "runs_total": 46,
+        "ambiguous_created_at": [
+          "2026-12-03T04:59:53+00:00",
+          "2026-12-03T08:40:03+00:00",
+          "2026-12-03T09:15:16+00:00",
+          "2026-12-04T04:45:14+00:00",
+          "2026-12-04T05:56:52+00:00",
+          "2026-12-04T07:04:59+00:00",
+          "2026-12-04T07:28:08+00:00",
+          "2026-12-04T15:39:25+00:00",
+          "2026-12-05T08:57:07+00:00",
+          "2026-12-05T12:31:45+00:00",
+          "2026-12-05T14:20:19+00:00",
+          "2026-12-06T08:45:46+00:00",
+          "2026-12-06T12:30:44+00:00",
+          "2026-12-06T14:23:34+00:00",
+          "2026-12-07T09:43:25+00:00",
+          "2026-12-07T14:06:18+00:00",
+          "2026-12-08T11:48:54+00:00",
+          "2026-12-08T14:50:17+00:00",
+          "2026-12-09T12:38:43+00:00"
+        ],
+        "unmatched_created_at": [
+          "2026-12-04T18:48:10+00:00",
+          "2026-12-04T20:05:44+00:00",
+          "2026-12-05T18:39:53+00:00",
+          "2026-12-05T19:40:48+00:00",
+          "2026-12-06T18:35:02+00:00",
+          "2026-12-06T19:40:36+00:00",
+          "2026-12-07T20:29:18+00:00",
+          "2026-12-07T20:54:31+00:00",
+          "2026-12-07T23:38:50+00:00",
+          "2026-12-08T00:58:21+00:00",
+          "2026-12-08T19:17:27+00:00",
+          "2026-12-08T19:38:36+00:00",
+          "2026-12-08T21:48:37+00:00",
+          "2026-12-08T22:48:40+00:00",
+          "2026-12-09T18:56:46+00:00",
+          "2026-12-09T22:00:14+00:00",
+          "2026-12-09T22:37:03+00:00"
+        ]
+      },
+      "scheduler_lag_minutes_strict": {
+        "n": 10,
+        "min": 50.2,
+        "median": 258.6,
+        "p90": 316.3,
+        "max": 316.3
+      },
+      "scheduler_lag_minutes_interval_upper_bound": {
         "n": 46,
         "min": 5.0,
         "median": 248.2,
         "p90": 600.2,
         "max": 778.4
       },
-      "queue_and_lock_wait_minutes": {
+      "gap_flagged_runs": [
+        {
+          "created_at": "2026-12-04T01:57:11+00:00",
+          "tick": "2026-12-04T01:07:00+00:00",
+          "lag_minutes": 50.2,
+          "gap_flagged": true,
+          "predecessor_tick": "2026-12-03T12:00:00+00:00",
+          "predecessor_lag_minutes": 837.2
+        }
+      ],
+      "queue_wait_minutes": {
         "n": 46,
+        "min": 0.0,
         "median": 0.3,
+        "p90": 26.4,
         "max": 32.9
-      }
+      },
+      "execution_minutes": {
+        "n": 46,
+        "min": 0.3,
+        "median": 0.4,
+        "p90": 0.7,
+        "max": 7.5
+      },
+      "negative_queue_waits_excluded": 0
     },
     "Lordchrist quiz series publisher": {
       "declared_crons": [
@@ -89,20 +260,81 @@
       ],
       "declared_ticks": 63,
       "runs_created": 28,
-      "delivery_ratio": 0.444,
-      "ticks_without_run": 41,
-      "scheduler_lag_minutes": {
+      "runs_attempt_contaminated": 0,
+      "attributed_runs": 28,
+      "assignment_quality": "mixed",
+      "tick_coverage": {
+        "declared_ticks": 63,
+        "ticks_answered_interval": 22,
+        "ticks_answered_strict": 4,
+        "ticks_without_run_interval": 41,
+        "coverage_ratio_interval": 0.349,
+        "coverage_ratio_strict": 0.063
+      },
+      "tick_association": {
+        "runs_matched_strict": 4,
+        "runs_ambiguous": 20,
+        "runs_unmatched": 4,
+        "runs_total": 28,
+        "ambiguous_created_at": [
+          "2026-12-03T03:48:28+00:00",
+          "2026-12-03T12:27:29+00:00",
+          "2026-12-04T03:37:01+00:00",
+          "2026-12-04T05:12:20+00:00",
+          "2026-12-04T14:49:20+00:00",
+          "2026-12-05T09:13:02+00:00",
+          "2026-12-05T11:13:56+00:00",
+          "2026-12-05T13:19:10+00:00",
+          "2026-12-06T08:57:39+00:00",
+          "2026-12-06T10:56:20+00:00",
+          "2026-12-06T13:28:35+00:00",
+          "2026-12-07T09:55:28+00:00",
+          "2026-12-07T12:10:46+00:00",
+          "2026-12-07T15:17:53+00:00",
+          "2026-12-08T11:55:03+00:00",
+          "2026-12-08T13:42:44+00:00",
+          "2026-12-08T15:28:59+00:00",
+          "2026-12-09T12:55:33+00:00",
+          "2026-12-09T15:34:19+00:00",
+          "2026-12-09T17:55:27+00:00"
+        ],
+        "unmatched_created_at": [
+          "2026-12-05T21:53:17+00:00",
+          "2026-12-06T21:52:03+00:00",
+          "2026-12-07T23:43:26+00:00",
+          "2026-12-08T21:51:47+00:00"
+        ]
+      },
+      "scheduler_lag_minutes_strict": {
+        "n": 4,
+        "min": 47.1,
+        "median": 263.6,
+        "p90": 276.4,
+        "max": 276.4
+      },
+      "scheduler_lag_minutes_interval_upper_bound": {
         "n": 28,
         "min": 10.5,
         "median": 71.8,
         "p90": 455.1,
         "max": 566.4
       },
-      "queue_and_lock_wait_minutes": {
+      "gap_flagged_runs": [],
+      "queue_wait_minutes": {
         "n": 28,
+        "min": 0.0,
         "median": 0.4,
+        "p90": 23.6,
         "max": 30.4
-      }
+      },
+      "execution_minutes": {
+        "n": 28,
+        "min": 0.3,
+        "median": 0.5,
+        "p90": 7.2,
+        "max": 7.4
+      },
+      "negative_queue_waits_excluded": 0
     },
     "Lordchrist release backlog report (read-only)": {
       "declared_crons": [
@@ -110,20 +342,62 @@
       ],
       "declared_ticks": 7,
       "runs_created": 7,
-      "delivery_ratio": 1.0,
-      "ticks_without_run": 0,
-      "scheduler_lag_minutes": {
+      "runs_attempt_contaminated": 0,
+      "attributed_runs": 7,
+      "assignment_quality": "mixed",
+      "tick_coverage": {
+        "declared_ticks": 7,
+        "ticks_answered_interval": 7,
+        "ticks_answered_strict": 1,
+        "ticks_without_run_interval": 0,
+        "coverage_ratio_interval": 1.0,
+        "coverage_ratio_strict": 0.143
+      },
+      "tick_association": {
+        "runs_matched_strict": 1,
+        "runs_ambiguous": 0,
+        "runs_unmatched": 6,
+        "runs_total": 7,
+        "ambiguous_created_at": [],
+        "unmatched_created_at": [
+          "2026-12-04T14:52:29+00:00",
+          "2026-12-05T15:39:25+00:00",
+          "2026-12-06T15:40:46+00:00",
+          "2026-12-07T19:34:42+00:00",
+          "2026-12-08T18:28:27+00:00",
+          "2026-12-09T21:00:12+00:00"
+        ]
+      },
+      "scheduler_lag_minutes_strict": {
+        "n": 1,
+        "min": 66.0,
+        "median": 66.0,
+        "p90": 66.0,
+        "max": 66.0
+      },
+      "scheduler_lag_minutes_interval_upper_bound": {
         "n": 7,
         "min": 66.0,
         "median": 563.8,
         "p90": 883.2,
         "max": 883.2
       },
-      "queue_and_lock_wait_minutes": {
+      "gap_flagged_runs": [],
+      "queue_wait_minutes": {
         "n": 7,
+        "min": 0.0,
         "median": 0.7,
+        "p90": 19.5,
         "max": 19.5
-      }
+      },
+      "execution_minutes": {
+        "n": 7,
+        "min": 0.3,
+        "median": 0.3,
+        "p90": 0.4,
+        "max": 0.4
+      },
+      "negative_queue_waits_excluded": 0
     },
     "Secret scanning": {
       "declared_crons": [
@@ -131,30 +405,73 @@
       ],
       "declared_ticks": 1,
       "runs_created": 1,
-      "delivery_ratio": 1.0,
-      "ticks_without_run": 0,
-      "scheduler_lag_minutes": {
+      "runs_attempt_contaminated": 0,
+      "attributed_runs": 1,
+      "assignment_quality": "upper_bound_only",
+      "tick_coverage": {
+        "declared_ticks": 1,
+        "ticks_answered_interval": 1,
+        "ticks_answered_strict": 0,
+        "ticks_without_run_interval": 0,
+        "coverage_ratio_interval": 1.0,
+        "coverage_ratio_strict": 0.0
+      },
+      "tick_association": {
+        "runs_matched_strict": 0,
+        "runs_ambiguous": 0,
+        "runs_unmatched": 1,
+        "runs_total": 1,
+        "ambiguous_created_at": [],
+        "unmatched_created_at": [
+          "2026-12-07T14:43:08+00:00"
+        ]
+      },
+      "scheduler_lag_minutes_strict": {
+        "n": 0,
+        "min": null,
+        "median": null,
+        "p90": null,
+        "max": null
+      },
+      "scheduler_lag_minutes_interval_upper_bound": {
         "n": 1,
         "min": 643.1,
         "median": 643.1,
         "p90": 643.1,
         "max": 643.1
       },
-      "queue_and_lock_wait_minutes": {
+      "gap_flagged_runs": [],
+      "queue_wait_minutes": {
         "n": 1,
+        "min": 0.1,
         "median": 0.1,
+        "p90": 0.1,
         "max": 0.1
-      }
+      },
+      "execution_minutes": {
+        "n": 1,
+        "min": 0.5,
+        "median": 0.5,
+        "p90": 0.5,
+        "max": 0.5
+      },
+      "negative_queue_waits_excluded": 0
     }
   },
   "summary": {
     "scheduled_runs_observed": 94,
+    "runs_attempt_contaminated": 0,
     "workflows_with_schedule": 6,
-    "median_of_median_scheduler_lag_minutes": 569.1
+    "ticks_answered_interval": 53,
+    "declared_ticks": 138
   },
   "reading_guide": {
-    "delivery_ratio": "runs created per declared cron tick; a low value is the platform dropping ticks, not a workflow bug",
-    "scheduler_lag_minutes": "created_at - cron tick; happens before a runner exists, so a self-hosted runner cannot reduce it",
-    "queue_and_lock_wait_minutes": "job started_at - run created_at; the only part a repository change can reduce"
+    "tick_coverage": "ticks_answered_* / declared_ticks, one denominator for all coverage fields. Run counts live in tick_association and are never divided by the tick denominator",
+    "scheduler_lag_minutes_strict": "created_at - tick, only where exactly one tick could own the run; a tight measurement",
+    "scheduler_lag_minutes_interval_upper_bound": "created_at - enclosing tick; always defined, but an UPPER BOUND on a dense lane and not a measurement",
+    "assignment_quality": "tight = every run matched strictly; upper_bound_only = ticks too dense, read the interval numbers as bounds only; mixed = some runs are bounds",
+    "queue_wait_minutes": "job started_at - run created_at; the only part a repository change can reduce",
+    "execution_minutes": "job started_at -> completed_at; must stay far below queue_wait_minutes",
+    "runs_attempt_contaminated": "run_attempt > 1; excluded from aggregates by default because GitHub mixes latest-attempt run_started_at with first-attempt job timestamps"
   }
 }
