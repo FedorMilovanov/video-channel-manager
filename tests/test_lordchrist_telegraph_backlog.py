@@ -116,9 +116,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     return queue, ledger, manifest
 
 
-def _plan_files(
-    tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, priority=(), holds=None, **kwargs
-) -> dict:
+def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, priority=(), holds=None, **kwargs) -> dict:
     return backlog.build_plan(
         queue_path=tmp_path / "queue.json",
         ledger_path=tmp_path / "ledger.json",
