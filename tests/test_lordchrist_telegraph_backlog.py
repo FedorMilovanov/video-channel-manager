@@ -791,7 +791,7 @@ def test_calendar_expired_is_separate_from_general_overdue_and_hold(tmp_path):
         "approval_missing_or_held": 1,
     }
     assert (
-        "calendar_expired=1 (approval_present=0, approval_missing=1, editorial_hold=0)"
+        "calendar_expired=1 (approval_present=0, approval_missing=1); editorial_hold=0 (independent)"
         in backlog.render(plan).splitlines()[0]
     )
 
@@ -805,6 +805,44 @@ def test_calendar_expired_breakdown_separates_missing_approval_from_editorial_ho
         "editorial_hold": 1,
         "approval_missing_or_held": 1,
     }
+    counts = plan["calendar_expired_counts"]
+    assert counts["approval_present"] + counts["approval_missing"] == counts["total"]
+    assert (
+        "calendar_expired=1 (approval_present=0, approval_missing=1); editorial_hold=1 (independent)"
+        in backlog.render(plan)
+    )
+
+
+@pytest.mark.parametrize("approved", [False, True])
+@pytest.mark.parametrize("held", [False, True])
+def test_calendar_expired_approval_hold_axes_cover_all_combinations(tmp_path: Path, approved: bool, held: bool) -> None:
+    _, _, manifest_path = _fixture(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    binding = next(item for item in manifest["items"] if item["publication_id"] == "e-calendar-old")
+    if approved:
+        # Synthetic reporting fixture only; this is not a production release approval.
+        binding["release_approval"] = {"fixture_only": True}
+    _write(manifest_path, manifest)
+
+    plan = _plan_files(tmp_path, holds=frozenset({"e-calendar-old"} if held else ()))
+    counts = plan["calendar_expired_counts"]
+    assert counts == {
+        "total": 1,
+        "approval_present": int(approved),
+        "approval_missing": int(not approved),
+        "editorial_hold": int(held),
+        "approval_missing_or_held": int(not approved or held),
+    }
+    assert counts["approval_present"] + counts["approval_missing"] == counts["total"]
+    record = _record(plan, "calendar_owned", "e-calendar-old")
+    assert record["calendar_release_approval_present"] is approved
+    assert record["held"] is held
+    assert plan["read_only"] is True
+    assert (
+        f"calendar_expired=1 (approval_present={int(approved)}, approval_missing={int(not approved)}); "
+        f"editorial_hold={int(held)} (independent); approval_missing_or_held={int(not approved or held)}"
+        in backlog.render(plan).splitlines()[0]
+    )
 
 
 @pytest.mark.parametrize(
