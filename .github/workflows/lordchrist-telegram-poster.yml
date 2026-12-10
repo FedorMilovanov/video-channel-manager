@@ -21,16 +21,8 @@ on:
         description: For publish type PUBLISH:<publication_id>
         required: false
         type: string
-  schedule:
-    # UTC only. The old quote-v4 morning 07:00 and evening 18:00 UTC
-    # schedules were retired on 2026-11-06 together with publish-next.
-    # The Charnock rich-v1 calendar was superseded by the reviewed
-    # lordchrist-charnock-scheduled-reissue.yml. Keep only the independent
-    # 16:17 UTC Mon/Wed/Sat historical article calendar.
-    # This trigger never authorizes the retired quote-v4 queue.
-    # Do not add a timezone key: the expression is already UTC.
-    # tests/test_lordchrist_schedule_cron_contract.py enforces this.
-    - cron: "17 16 * * 1,3,6"
+  # Historical cycle-02 ended on 2026-10-03 and has backfill_policy=none.
+  # Keep this workflow manual-only until a new owner-approved cycle has future dates.
 
 permissions:
   actions: read
@@ -86,9 +78,9 @@ env:
   RENDERED_PATH: .runtime/lordchrist-rendered.json
   OUTCOME_PATH: .runtime/lordchrist-outcome.json
   TARGET_PROOF_PATH: .runtime/lordchrist-target-proof.json
-  HISTORICAL_RELEASE_PATH: ${{ github.event_name == 'workflow_dispatch' && inputs.publication_id == 'lordchrist-history-spurgeon-down-grade-1887-v3' && 'content/telegram/lordchrist/historical-editorial/v1/production-release-spurgeon-v3-media-canary.json' || 'content/telegram/lordchrist/historical-editorial/v1/production-release-2026-09-cycle-02.json' }}
-  HISTORICAL_LEDGER_RELATIVE_PATH: ${{ github.event_name == 'workflow_dispatch' && inputs.publication_id == 'lordchrist-history-spurgeon-down-grade-1887-v3' && 'content/telegram/lordchrist/historical-editorial/publication-ledger-spurgeon-v3-media.json' || 'content/telegram/lordchrist/historical-editorial/publication-ledger.json' }}
-  HISTORICAL_LEDGER_PATH: ${{ github.event_name == 'workflow_dispatch' && inputs.publication_id == 'lordchrist-history-spurgeon-down-grade-1887-v3' && '.state/lordchrist/content/telegram/lordchrist/historical-editorial/publication-ledger-spurgeon-v3-media.json' || '.state/lordchrist/content/telegram/lordchrist/historical-editorial/publication-ledger.json' }}
+  HISTORICAL_RELEASE_PATH: content/telegram/lordchrist/historical-editorial/v1/production-release-spurgeon-v3-media-canary.json
+  HISTORICAL_LEDGER_RELATIVE_PATH: content/telegram/lordchrist/historical-editorial/publication-ledger-spurgeon-v3-media.json
+  HISTORICAL_LEDGER_PATH: .state/lordchrist/content/telegram/lordchrist/historical-editorial/publication-ledger-spurgeon-v3-media.json
   HISTORICAL_INTENT_PATH: .runtime/lordchrist-historical-intent.json
   HISTORICAL_OUTCOME_PATH: .runtime/lordchrist-historical-outcome.json
   HISTORICAL_TARGET_PROOF_PATH: .runtime/lordchrist-historical-target-proof.json
@@ -133,7 +125,6 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          SCHEDULE_EVENT: ${{ github.event.schedule }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           REQUESTED_ACTION: ${{ inputs.action }}
           REQUESTED_PUBLICATION_ID: ${{ inputs.publication_id }}
@@ -939,10 +930,9 @@ jobs:
   historical-rich:
     if: >-
       github.ref == 'refs/heads/main' &&
-      (
-        (github.event_name == 'schedule' && github.event.schedule == '17 16 * * 1,3,6') ||
-        (github.event_name == 'workflow_dispatch' && inputs.action == 'publish' && startsWith(inputs.publication_id, 'lordchrist-history-'))
-      )
+      github.event_name == 'workflow_dispatch' &&
+      inputs.action == 'publish' &&
+      inputs.publication_id == 'lordchrist-history-spurgeon-down-grade-1887-v3'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -973,38 +963,28 @@ jobs:
           CONFIRMATION: ${{ inputs.confirm }}
         run: |
           set -euo pipefail
-          mode=""
-          expected_publication_id=""
-          if [[ "$EVENT_NAME" == "schedule" ]]; then
-            [[ "$SCHEDULE_EVENT" == "17 16 * * 1,3,6" ]] || {
-              echo "Historical job received an unrelated schedule." >&2
-              exit 2
-            }
-            [[ "$RUN_ATTEMPT" == "1" ]] || {
-              echo "Historical scheduled reruns are forbidden." >&2
-              exit 5
-            }
-            mode=scheduled
-          else
-            expected_publication_id="$REQUESTED_PUBLICATION_ID"
-            [[ "$expected_publication_id" == "lordchrist-history-spurgeon-down-grade-1887-v3" ]] || {
-              echo "Manual historical production is restricted to the exact reviewed canary." >&2
-              exit 2
-            }
-            [[ "$CONFIRMATION" == "PUBLISH:$expected_publication_id" ]] || {
-              echo "Historical canary requires exact PUBLISH confirmation." >&2
-              exit 2
-            }
-            [[ "${LORDCHRIST_POSTING_ENABLED,,}" == "true" ]] || {
-              echo "LORDCHRIST_POSTING_ENABLED is not true." >&2
-              exit 2
-            }
-            [[ "$RUN_ATTEMPT" == "1" ]] || {
-              echo "Historical canary reruns are forbidden." >&2
-              exit 5
-            }
-            mode=manual_canary
-          fi
+          [[ "$EVENT_NAME" == "workflow_dispatch" ]] || {
+            echo "The expired historical cycle has no automatic schedule; only the exact manual canary is supported." >&2
+            exit 2
+          }
+          expected_publication_id="$REQUESTED_PUBLICATION_ID"
+          [[ "$expected_publication_id" == "lordchrist-history-spurgeon-down-grade-1887-v3" ]] || {
+            echo "Manual historical production is restricted to the exact reviewed canary." >&2
+            exit 2
+          }
+          [[ "$CONFIRMATION" == "PUBLISH:$expected_publication_id" ]] || {
+            echo "Historical canary requires exact PUBLISH confirmation." >&2
+            exit 2
+          }
+          [[ "${LORDCHRIST_POSTING_ENABLED,,}" == "true" ]] || {
+            echo "LORDCHRIST_POSTING_ENABLED is not true." >&2
+            exit 2
+          }
+          [[ "$RUN_ATTEMPT" == "1" ]] || {
+            echo "Historical canary reruns are forbidden." >&2
+            exit 5
+          }
+          mode=manual_canary
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "expected_publication_id=$expected_publication_id" >> "$GITHUB_OUTPUT"
 
