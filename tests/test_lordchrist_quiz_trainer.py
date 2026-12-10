@@ -46,9 +46,10 @@ def test_exact_url_and_utf16_offset_with_astral_and_markup_characters() -> None:
     assert text == source.replace("\n\n", "\n") + "\n" + QUIZ_TRAINER_LABEL
     assert link.url == "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
     assert link.offset == len(text) - len(QUIZ_TRAINER_LABEL) + 1
-    assert text.encode("utf-16-le")[2 * link.offset : 2 * (link.offset + link.length)].decode(
-        "utf-16-le"
-    ) == QUIZ_TRAINER_LABEL
+    assert (
+        text.encode("utf-16-le")[2 * link.offset : 2 * (link.offset + link.length)].decode("utf-16-le")
+        == QUIZ_TRAINER_LABEL
+    )
 
 
 def test_exact_200_limit_and_no_silent_truncation() -> None:
@@ -76,13 +77,12 @@ def test_invalid_editorial_source_is_rejected(source: str) -> None:
     with pytest.raises(ValueError):
         render_quiz_trainer_explanation(source)
 
+
 def test_exact_trainer_payload_and_provider_receipt() -> None:
     text, entities = render_quiz_trainer_explanation("📖 Текст.\n\nРим. 5:17–19.")
     require_quiz_trainer_payload(text, entities)
     raw = entities[0].model_dump(mode="json")
-    assert quiz_trainer_receipt_matches(
-        text, entities, {"explanation": text, "explanation_entities": [raw]}
-    )
+    assert quiz_trainer_receipt_matches(text, entities, {"explanation": text, "explanation_entities": [raw]})
 
 
 @pytest.mark.parametrize(
