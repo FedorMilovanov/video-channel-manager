@@ -363,7 +363,7 @@ def test_preview_rejects_unexpected_original_digest(monkeypatch):
 
 @pytest.mark.parametrize("change", ["schedule", "terminal_payload"])
 def test_preview_rejects_renderer_drift(monkeypatch, change):
-    old, ledger = _snapshot()
+    _old, ledger = _snapshot()
     original = quiz.build_series_candidate
 
     def build(profile, series, binding):
@@ -378,5 +378,5 @@ def test_preview_rejects_renderer_drift(monkeypatch, change):
         return rendered.model_copy(update={"items": (first, *rendered.items[1:])})
 
     monkeypatch.setattr(quiz, "build_series_candidate", build)
-    with pytest.raises(ValueError, match="changed a publication identity or date|changed a terminal payload"):
+    with pytest.raises(ValueError, match=r"changed a publication identity or date|changed a terminal payload"):
         _preview(ledger)
