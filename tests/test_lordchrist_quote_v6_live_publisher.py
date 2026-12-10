@@ -204,13 +204,9 @@ def test_shared_writer_lock_and_state_first_send_last() -> None:
     assert "group: lordchrist-telegram-publisher" in workflow
     assert "cancel-in-progress: false" in workflow
     assert "queue: max" in workflow
-    assert 'cron: "7 1 * * *"' in workflow
-    assert 'cron: "37 3 * * *"' in workflow
-    assert 'cron: "13 5 * * *"' in workflow
-    assert 'cron: "0 7 * * *"' in workflow
-    assert 'cron: "23 7 * * *"' in workflow
-    assert 'cron: "0 10 * * *"' in workflow
-    assert 'cron: "0 12 * * *"' in workflow
+    # Backstop only: one direct slot and one same-local-day fallback, not seven.
+    crons = [line.strip() for line in workflow.splitlines() if "cron:" in line]
+    assert crons == ['- cron: "23 7 * * *"', '- cron: "17 9 * * *"'], crons
     assert "::notice title=lordchrist-quote-v6-prepare::" in workflow
     assert "::warning title=lordchrist-quote-v6-hold::" in workflow
     assert "GITHUB_WORKFLOW_SHA" in workflow

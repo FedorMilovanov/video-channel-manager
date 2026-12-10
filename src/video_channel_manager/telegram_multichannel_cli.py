@@ -244,6 +244,12 @@ def _preflight_release_target(
     return target
 
 
+# Upper bound for a deliberately configured late-publication allowance. The
+# default bounded window is unchanged; this exists so a lane that accepts a
+# same-local-day publication can say so explicitly instead of failing closed.
+_MAX_CONFIGURED_PUBLICATION_LAG_MINUTES = 1440
+
+
 def _configured_max_publication_lag_minutes() -> int | None:
     raw = os.environ.get("MAX_PUBLICATION_LAG_MINUTES", "").strip()
     if not raw:
@@ -252,8 +258,8 @@ def _configured_max_publication_lag_minutes() -> int | None:
         value = int(raw)
     except ValueError as exc:
         raise ValueError("MAX_PUBLICATION_LAG_MINUTES must be an integer") from exc
-    if not 1 <= value <= 360:
-        raise ValueError("MAX_PUBLICATION_LAG_MINUTES must be between 1 and 360")
+    if not 1 <= value <= _MAX_CONFIGURED_PUBLICATION_LAG_MINUTES:
+        raise ValueError(f"MAX_PUBLICATION_LAG_MINUTES must be between 1 and {_MAX_CONFIGURED_PUBLICATION_LAG_MINUTES}")
     return value
 
 

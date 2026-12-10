@@ -2,16 +2,18 @@ name: Lordchrist quiz series publisher
 
 on:
   schedule:
-    # Early UTC morning triggers (01:17 = 04:17 MSK, 02:47 = 05:47 MSK) plus
-    # two-hour steps through 14:17 UTC absorb 6..15 hour GitHub Actions cron lag
-    # so scheduled evaluations still land inside the 13:00..19:00 MSK
-    # (10:00..16:00 UTC) six-hour freshness window; runs arriving before
-    # 10:00 UTC or after same-day publication cleanly no-op.
-    - cron: "17 1 * * *"
-    - cron: "47 2 * * *"
-    - cron: "17 4,6,8,10,12,14 * * *"
-    # 13:00 Europe/Moscow daily; Series 04 immutable slots are every 48h (1..15 Dec).
-    - cron: "0 10 * * *"
+    # Backstop only, not the clock. GitHub `on: schedule` delivery is best-effort:
+    # measured on this repository it arrives a median 3-8h late and roughly a
+    # quarter of requested slots never produce a run at all. Series 04 slots are
+    # every 48h, so ONE daily evaluation inside the same-Moscow-day window is
+    # enough: an exact-slot or manual dispatch is the primary trigger, and this
+    # run keeps the lane alive if the dispatcher is unavailable. The durable
+    # ledger gate publishes at most one item per 48h slot, and a run after that
+    # day's publication is a clean no-op.
+    # 12:17 UTC = 15:17 MSK: comfortably inside the same-day window yet well
+    # after the 13:00 MSK target, so a successful dispatch has already recorded
+    # its receipt before this backstop evaluates.
+    - cron: "17 12 * * *"
   workflow_dispatch:
     inputs:
       operation:
@@ -68,6 +70,10 @@ jobs:
       RECOVERED_OUTCOME_PATH: .runtime/lordchrist-quiz-series-recovered-outcome.json
       RECOVERY_PROOF_PATH: .runtime/lordchrist-quiz-series-recovery-proof.json
       FRESHNESS_PATH: .runtime/lordchrist-quiz-series-freshness.json
+      # Same-Moscow-day late publication is explicitly allowed (owner decision
+      # 2026-12-10): a delayed backstop publishes the due quiz instead of
+      # refusing the slot. The bound is finite and the schedule's own local-day
+      # window still closes it.
       MAX_PUBLICATION_LAG_MINUTES: "360"
 
     steps:
@@ -191,9 +197,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m video_channel_manager.telegram_github_quality_gate \
+          # Zero-wait: the shared writer lock must never be held waiting for
+          # ci.yml. A late run that finds CI unfinished is a resumable refusal.
+          if ! python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
-            --sha "$GITHUB_SHA"
+            --sha "$GITHUB_SHA"; then
+            echo "::warning title=lordchrist-quiz-s04-ci-gate::exact-current-main CI proof is not ready for $GITHUB_SHA; no state or provider write. Re-dispatch once ci.yml succeeds."
+            exit 1
+          fi
 
       - name: Check out durable quiz state read-only for outcome proof
         if: steps.gate.outputs.operation == 'reconcile-outcome'
@@ -496,9 +507,12 @@ jobs:
             echo "main advanced after durable intent; do not send and do not replay this intent" >&2
             exit 3
           }
-          python -m video_channel_manager.telegram_github_quality_gate \
+          if ! python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
-            --sha "$GITHUB_SHA"
+            --sha "$GITHUB_SHA"; then
+            echo "::warning title=lordchrist-quiz-s04-ci-gate::CI proof is not ready immediately before mutation; no send. The durable intent is unreleased and must be reconciled, never replayed blindly."
+            exit 1
+          fi
 
       - name: Send exactly once through the canonical generic Telegram runtime
         if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true'

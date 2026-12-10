@@ -16,7 +16,20 @@ from video_channel_manager.telegram_multichannel_state import (
     verify_ledger_against_release,
 )
 
+
+def _require_bounded_lag(max_lag_minutes: int) -> None:
+    if not 1 <= max_lag_minutes <= _MAX_LAG_MINUTES:
+        raise ValueError(f"max publication lag must be between 1 and {_MAX_LAG_MINUTES} minutes")
+
+
 DEFAULT_MAX_LAG_MINUTES = 120
+# Explicitly opt-in relaxation of wall-clock lateness. GitHub's `on: schedule`
+# delivery is best-effort and regularly hours late, so a lane with a bounded
+# window refuses to publish rather than publishing late. Callers that accept a
+# same-local-day publication pass this value instead of silently widening the
+# default (which other contracts and tests still rely on).
+SAME_LOCAL_DAY_MAX_LAG_MINUTES = 360
+_MAX_LAG_MINUTES = 1440
 
 
 @dataclass(frozen=True)
@@ -34,8 +47,7 @@ def publication_deadline(
     *,
     max_lag_minutes: int = DEFAULT_MAX_LAG_MINUTES,
 ) -> datetime:
-    if not 1 <= max_lag_minutes <= 360:
-        raise ValueError("max publication lag must be between 1 and 360 minutes")
+    _require_bounded_lag(max_lag_minutes)
 
     item = next((candidate for candidate in release.items if candidate.publication_id == publication_id), None)
     if item is None:

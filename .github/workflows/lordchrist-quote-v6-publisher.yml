@@ -28,21 +28,17 @@ on:
         required: false
         type: string
   schedule:
-    # Early UTC attempts tolerate delayed GitHub cron delivery. The 07:00/07:23
-    # UTC triggers open the 10:00 MSK slot directly; 10:00/12:00 UTC are later
-    # in-window fallbacks if earlier events run before the slot opens. The
-    # protected daily ledger gate permits at most one verified publication.
-    - cron: "7 1 * * *"
-    - cron: "37 3 * * *"
-    - cron: "13 5 * * *"
-    # 07:00 UTC = 10:00 Europe/Moscow, never add timezone here.
-    # The exact release starts no earlier than Sunday 2026-11-08.
-    - cron: "0 7 * * *"
-    # Offset fallback for GitHub top-of-hour congestion. All triggers target
-    # the SAME morning slot and durable ledger; never two daily quotes.
+    # Backstop only, not the clock. GitHub `on: schedule` delivery is best-effort:
+    # measured on this repository it arrives a median 4.3h late (max 13h) and
+    # roughly a quarter of requested slots never produce a run at all, so the
+    # old seven early-UTC attempts mostly resolved to "not due" or "too late".
+    # Both entries target the SAME 10:00 MSK morning slot and one durable ledger;
+    # the protected daily ledger gate permits at most one verified publication
+    # per day, so a late run is a clean no-op after success.
+    # 07:23 UTC = 10:23 MSK opens the slot directly; 09:17 UTC = 12:17 MSK is the
+    # same-local-day backstop. Never add a timezone key here.
     - cron: "23 7 * * *"
-    - cron: "0 10 * * *"
-    - cron: "0 12 * * *"
+    - cron: "17 9 * * *"
 
 permissions:
   contents: write
@@ -97,7 +93,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+          # Zero-wait: never hold the shared writer lock waiting for ci.yml
+          # (median 28 min, p90 83 min on this repository). A late scheduled run
+          # may find CI unfinished; that is a resumable refusal, not a defect, so
+          # say so instead of leaving a bare red step.
+          if ! python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"; then
+            echo "::warning title=lordchrist-quote-v6-ci-gate::exact-current-main CI proof is not ready for $GITHUB_SHA; no state or provider write. Re-dispatch once ci.yml succeeds."
+            exit 1
+          fi
 
       - name: Determine exact v6 invocation
         id: invocation

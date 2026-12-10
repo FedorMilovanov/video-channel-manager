@@ -395,8 +395,9 @@ def test_series04_workflow_active_and_series03_retired() -> None:
     assert "if: github.ref == 'refs/heads/main'" in wf
     assert "github.event_name != 'schedule'" not in wf
     assert "Series 03 publication on editorial hold" not in wf
-    assert 'cron: "17 1 * * *"' in wf
-    assert 'cron: "47 2 * * *"' in wf
-    assert 'cron: "17 4,6,8,10,12,14 * * *"' in wf
-    assert 'cron: "0 10 * * *"' in wf
+    # One daily backstop, not eight redundant attempts. GitHub `on: schedule` is
+    # best-effort (measured median 3-8h late, ~24% of slots never run), so the
+    # lane relies on dispatch/exact-slot and keeps a single same-day backstop.
+    crons = [line.strip() for line in wf.splitlines() if "cron:" in line]
+    assert crons == ['- cron: "17 12 * * *"'], crons
     assert "::warning title=lordchrist-quiz-series-04::" in wf

@@ -10,7 +10,14 @@ import urllib.request
 from typing import Any, cast
 
 ALLOWED_QUALITY_EVENTS = frozenset({"push", "workflow_dispatch"})
-SCHEDULED_QUALITY_WAIT_SECONDS = 420.0
+# A scheduled run may arrive before its lane's exact-main CI proof finished, so it
+# tolerates a short bounded wait. That wait is bounded by the CI duration measured
+# on this repository (median 28 min, p90 83 min): 420s rarely covers it, and the
+# wait happens while the workflow holds the shared writer lock. Publisher workflows
+# therefore poll exactly once and let the caller re-dispatch later; the quality
+# proof itself (same SHA, successful ci.yml push/dispatch run, current main ref) is
+# unchanged in every mode.
+SCHEDULED_QUALITY_WAIT_SECONDS = 0.0
 
 
 def _require_https_url(url: str) -> str:

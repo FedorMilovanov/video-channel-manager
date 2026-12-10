@@ -210,8 +210,8 @@ def test_quality_gate_wait_times_out_fail_closed(monkeypatch: pytest.MonkeyPatch
     assert fake_time.sleeps == [5]
 
 
-@pytest.mark.parametrize(("event_name", "expected_wait"), [("schedule", 420.0), ("workflow_dispatch", 0.0)])
-def test_cli_uses_bounded_wait_only_for_scheduled_execution(
+@pytest.mark.parametrize(("event_name", "expected_wait"), [("schedule", 0.0), ("workflow_dispatch", 0.0)])
+def test_cli_never_blocks_the_shared_writer_lock_on_ci(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     event_name: str,

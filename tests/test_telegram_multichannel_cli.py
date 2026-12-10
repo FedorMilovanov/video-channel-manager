@@ -584,9 +584,12 @@ def test_cli_initialize_validate_skip_expired_verify_and_send_once_subcommands(
     monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "not-an-int")
     with pytest.raises(ValueError, match="must be an integer"):
         _configured_max_publication_lag_minutes()
-    monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "999")
-    with pytest.raises(ValueError, match="between 1 and 360"):
+    monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "1441")
+    with pytest.raises(ValueError, match="between 1 and 1440"):
         _configured_max_publication_lag_minutes()
+    # A same-local-day allowance is an explicit, bounded choice, not a default.
+    monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "720")
+    assert _configured_max_publication_lag_minutes() == 720
     monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "60")
     assert _configured_max_publication_lag_minutes() == 60
     assert main() == 0

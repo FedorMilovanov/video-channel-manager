@@ -420,9 +420,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.telegram_github_quality_gate \
+          # Zero-wait: never hold the shared writer lock waiting for ci.yml.
+          if ! python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
-            --sha "$GITHUB_SHA"
+            --sha "$GITHUB_SHA"; then
+            echo "::warning title=lordchrist-telegram-ci-gate::exact-current-main CI proof is not ready for $GITHUB_SHA; no state or provider write. Re-dispatch once ci.yml succeeds."
+            exit 1
+          fi
 
       - name: Validate read-only target configuration
         if: steps.intent.outputs.do_preflight == 'true'
@@ -1020,9 +1024,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.telegram_github_quality_gate \
+          # Zero-wait: never hold the shared writer lock waiting for ci.yml.
+          if ! python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
-            --sha "$GITHUB_SHA"
+            --sha "$GITHUB_SHA"; then
+            echo "::warning title=lordchrist-telegram-ci-gate::exact-current-main CI proof is not ready for $GITHUB_SHA; no state or provider write. Re-dispatch once ci.yml succeeds."
+            exit 1
+          fi
 
       - name: Read-only historical Telegram target proof
         shell: bash
