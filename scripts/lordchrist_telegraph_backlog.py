@@ -159,7 +159,7 @@ def _summarize_entries_dict(
     channel: str,
     retired_publication_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
-    counts = dict.fromkeys(("published", "pending", "blocked", "ambiguous", "retired"), 0)
+    counts = dict.fromkeys(("published", "pending", "skipped", "blocked", "ambiguous", "retired"), 0)
     diagnostics: dict[str, str] = {}
     latest: datetime | None = None
     for pid, entry in entries.items():
@@ -198,7 +198,9 @@ def _summarize_entries_dict(
                 diagnostics[pid] = "pending_receipt_has_provider_identity"
             else:
                 counts["pending"] += 1
-        elif state in {"skipped", "skipped_blocked", "failed", "failed_no_effect"} and effect in {
+        elif state == "skipped" and effect in {"impossible", "not_dispatched", "confirmed_absent"}:
+            counts["skipped"] += 1
+        elif state in {"skipped_blocked", "failed", "failed_no_effect"} and effect in {
             "impossible",
             "not_dispatched",
             "confirmed_absent",
@@ -821,6 +823,8 @@ def build_plan(
     result_plan["calendar_expired_counts"] = {
         "total": len(expired),
         "approval_present": sum(bool(r["calendar_release_approval_present"]) and not r["held"] for r in expired),
+        "approval_missing": sum(not r["calendar_release_approval_present"] for r in expired),
+        "editorial_hold": sum(bool(r["held"]) for r in expired),
         "approval_missing_or_held": sum(not r["calendar_release_approval_present"] or r["held"] for r in expired),
     }
     if channel_lanes is not None:
@@ -842,7 +846,7 @@ def _render_lane(label: str, stats: dict[str, Any]) -> str:
     retirement_note = f", retirement_source_status={retirement}" if retirement and retirement != "complete" else ""
     return (
         f"  {label}: published={stats['published']}, pending={stats['pending']}, "
-        f"blocked={stats['blocked']}, ambiguous={stats['ambiguous']}{retired_note}, "
+        f"skipped={stats.get('skipped', 0)}, blocked={stats['blocked']}, ambiguous={stats['ambiguous']}{retired_note}, "
         f"last_moscow={last}, source_status={status}{detail}{retirement_note}"
     )
 
@@ -857,7 +861,8 @@ def render(plan: dict[str, Any]) -> str:
     expired = plan["calendar_expired_counts"]
     lines[0] += (
         f" | calendar_expired={expired['total']}"
-        f" (approval_present={expired['approval_present']}, HOLD={expired['approval_missing_or_held']})"
+        f" (approval_present={expired['approval_present']}, approval_missing={expired['approval_missing']}, "
+        f"editorial_hold={expired['editorial_hold']})"
     )
     if plan["overdue"]:
         lines.append("\nПРОСРОЧЕНО (не разрешение на выпуск):")

@@ -116,7 +116,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     return queue, ledger, manifest
 
 
-def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, priority=(), **kwargs) -> dict:
+def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, priority=(), holds=None, **kwargs) -> dict:
     return backlog.build_plan(
         queue_path=tmp_path / "queue.json",
         ledger_path=tmp_path / "ledger.json",
@@ -125,7 +125,7 @@ def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, prio
         start=date.fromisoformat(today) + timedelta(days=1),
         gap_days=gap,
         priority=priority,
-        holds=frozenset({"b-held"} | set(backlog.EDITORIAL_HOLDS)),
+        holds=holds if holds is not None else frozenset({"b-held"} | set(backlog.EDITORIAL_HOLDS)),
         repo_root=tmp_path,
         **kwargs,
     )
@@ -663,6 +663,7 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
                 "b": {"state": "pending", "provider_effect": "impossible"},
                 "c": {"state": "skipped_blocked", "provider_effect": "impossible"},
                 "d": {"state": "unknown", "provider_effect": "may_exist"},
+                "e-skipped": {"state": "skipped", "provider_effect": "impossible"},
                 "false_receipt": {"state": "published", "provider_effect": "verified"},
                 "wrong_channel": {
                     "state": "published",
@@ -700,8 +701,9 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
     summary = backlog.summarize_channel_lanes(tmp_path, "state")
     assert len(summary) == 8
     q = summary["quote_v6"]
-    assert (q["published"], q["pending"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 5)
-    assert q["entry_count"] == 8
+    assert (q["published"], q["pending"], q["skipped"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 1, 5)
+    assert q["entry_count"] == 9
+    assert "skipped=1" in backlog._render_lane("quote_v6", q)
     assert set(q["diagnostics"]) == {"false_receipt", "wrong_channel", "false_pending", "corrupt"}
     assert q["source_status"] == "invalid_entries"
     assert q["latest_published_on_moscow"] == "2026-11-30"
@@ -757,7 +759,8 @@ def test_summarize_external_channels_reads_milovi_and_svodka_readonly(monkeypatc
     assert ext is not None
     assert ext["milovi_cake"]["feed_index"]["published"] == 1
     assert ext["milovi_cake"]["feed_index"]["entry_count"] == 2
-    assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 1
+    assert ext["svodka"]["lanes"]["pilot"]["skipped"] == 1
+    assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 0
     assert ext["svodka"]["lanes"]["rich_v4"]["published"] == 1
     assert ext["svodka"]["lanes"]["rich_v4"]["latest_published_on_moscow"] == "2026-08-18"
     assert ext["svodka"]["lanes"]["rich_v3"] == {"source_status": "unavailable"}
@@ -780,8 +783,28 @@ def test_duplicate_json_keys_and_invalid_bound_ledger_are_not_empty(monkeypatch,
 
 def test_calendar_expired_is_separate_from_general_overdue_and_hold(tmp_path):
     plan = _plan(tmp_path)
-    assert plan["calendar_expired_counts"] == {"total": 1, "approval_present": 0, "approval_missing_or_held": 1}
-    assert "calendar_expired=1 (approval_present=0, HOLD=1)" in backlog.render(plan).splitlines()[0]
+    assert plan["calendar_expired_counts"] == {
+        "total": 1,
+        "approval_present": 0,
+        "approval_missing": 1,
+        "editorial_hold": 0,
+        "approval_missing_or_held": 1,
+    }
+    assert (
+        "calendar_expired=1 (approval_present=0, approval_missing=1, editorial_hold=0)"
+        in backlog.render(plan).splitlines()[0]
+    )
+
+
+def test_calendar_expired_breakdown_separates_missing_approval_from_editorial_hold(tmp_path):
+    plan = _plan(tmp_path, holds=frozenset({"b-held", "e-calendar-old"} | set(backlog.EDITORIAL_HOLDS)))
+    assert plan["calendar_expired_counts"] == {
+        "total": 1,
+        "approval_present": 0,
+        "approval_missing": 1,
+        "editorial_hold": 1,
+        "approval_missing_or_held": 1,
+    }
 
 
 @pytest.mark.parametrize(
