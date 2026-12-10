@@ -90,9 +90,7 @@ def test_daily_readback_is_not_a_second_sender():
         "matches=[i for i in entries", 1
     )[0]
     assert "select_sent_recovery(state,entries)" in daily and "raise SystemExit(0)" in daily
-    gate = workflow.split('if [[ "$RECOVERY_READBACK_ONLY" != "true" ]]; then', 1)[1].split(
-        '[[ "$(gh api', 1
-    )[0]
+    gate = workflow.split('if [[ "$RECOVERY_READBACK_ONLY" != "true" ]]; then', 1)[1].split('[[ "$(gh api', 1)[0]
     assert '[[ "$ENABLED" == "true" ]]' in gate
     assert "APPROVED_MANIFEST_SHA256" in gate
     assert gate.rstrip().endswith("fi")

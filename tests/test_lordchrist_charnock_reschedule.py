@@ -1107,6 +1107,7 @@ def _acknowledged_recovery(monkeypatch, tmp_path):
     )
     source["binding_git_blob_sha"] = "b" * 40
     original["scheduled_reissue"]["binding_git_blob_sha"] = "b" * 40
+
     def readback_calendar(_root, *, require_approved=False):
         assert not require_approved, "Readback must not require new-send approval"
         return [source]
