@@ -665,6 +665,7 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
                 "b": {"state": "pending", "provider_effect": "impossible"},
                 "c": {"state": "skipped_blocked", "provider_effect": "impossible"},
                 "d": {"state": "unknown", "provider_effect": "may_exist"},
+                "e-skipped": {"state": "skipped", "provider_effect": "impossible"},
                 "false_receipt": {"state": "published", "provider_effect": "verified"},
                 "wrong_channel": {
                     "state": "published",
@@ -702,8 +703,9 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
     summary = backlog.summarize_channel_lanes(tmp_path, "state")
     assert len(summary) == 8
     q = summary["quote_v6"]
-    assert (q["published"], q["pending"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 5)
-    assert q["entry_count"] == 8
+    assert (q["published"], q["pending"], q["skipped"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 1, 5)
+    assert q["entry_count"] == 9
+    assert "skipped=1" in backlog._render_lane("quote_v6", q)
     assert set(q["diagnostics"]) == {"false_receipt", "wrong_channel", "false_pending", "corrupt"}
     assert q["source_status"] == "invalid_entries"
     assert q["latest_published_on_moscow"] == "2026-11-30"
