@@ -17,7 +17,7 @@ def test_only_charnock_reissue_owns_tuesday_friday_midday_schedule() -> None:
     approved_triggers = ["5 9 * * 2,5", "11 9 * * 2,5", "37 9 * * 2,5", "11 10 * * 2,5"]
     assert _cron_triggers("lordchrist-charnock-scheduled-reissue.yml") == [*approved_triggers, "19 8 * * *"]
     assert _cron_triggers("lordchrist-telegraph-poster.yml") == []
-    assert _cron_triggers("lordchrist-telegram-poster.yml") == ["17 16 * * 1,3,6"]
+    assert _cron_triggers("lordchrist-telegram-poster.yml") == []
     all_midday_owners = {
         workflow.name
         for workflow in WORKFLOWS.glob("lordchrist-*.yml")
