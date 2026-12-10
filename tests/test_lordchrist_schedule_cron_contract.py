@@ -59,7 +59,7 @@ def test_expired_historical_cycle_is_manual_only_until_a_new_release() -> None:
     assert "- cron:" not in workflow
     assert release["backfill_policy"] == "none"
     assert max(release["scheduled_dates_moscow"]) == "2026-10-03"
-    assert release["freshness_minutes"] == 120
+    assert release["schedule"]["freshness_minutes"] == 120
 
 
 def _job_condition(job: str) -> str:
