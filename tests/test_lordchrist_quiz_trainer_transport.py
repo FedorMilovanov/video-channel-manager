@@ -18,7 +18,7 @@ NOW = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
 
 def _candidate():
     profile = load_channel_profile(quiz.PROFILE_PATH)
-    binding = load_target_binding(quiz.BINDING_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
     series = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
     spec = series.items[-3]
     edited = quiz.LordchristQuizSpec.model_validate({**spec.model_dump(), "trainer_cta": True})
@@ -78,7 +78,9 @@ def test_new_candidate_cannot_send_under_old_release_authority() -> None:
 
     with httpx.Client(transport=httpx.MockTransport(unexpected)) as client:
         with pytest.raises(EditorialExecutionHold):
-            transport.send_poll_once(profile, _target(profile, binding), payload, token="test-token", client=client, now=NOW)
+            transport.send_poll_once(
+                profile, _target(profile, binding), payload, token="test-token", client=client, now=NOW
+            )
 
 
 @pytest.mark.parametrize("drift", [False, True])
@@ -118,10 +120,14 @@ def test_exact_provider_wire_and_receipt(monkeypatch, drift: bool) -> None:
     with httpx.Client(transport=httpx.MockTransport(response)) as client:
         if drift:
             with pytest.raises(transport.TelegramApiError, match="exact trainer explanation entities") as exc:
-                transport.send_poll_once(profile, _target(profile, binding), payload, token="test-token", client=client, now=NOW)
+                transport.send_poll_once(
+                    profile, _target(profile, binding), payload, token="test-token", client=client, now=NOW
+                )
             assert exc.value.provider_effect == "may_exist"
         else:
-            receipt = transport.send_poll_once(profile, _target(profile, binding), payload, token="test-token", client=client, now=NOW)
+            receipt = transport.send_poll_once(
+                profile, _target(profile, binding), payload, token="test-token", client=client, now=NOW
+            )
             assert receipt.provider_effect == "verified"
     assert len(sent) == 1
     assert sent[0]["explanation_entities"] == entities
