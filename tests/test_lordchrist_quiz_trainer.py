@@ -129,3 +129,14 @@ def test_trainer_payload_rejects_missing_or_repeated_cta() -> None:
             require_quiz_trainer_payload(invalid, entities)
     with pytest.raises(ValueError, match="canonical CTA"):
         require_quiz_trainer_payload(text, ())
+
+
+def test_receipt_rejects_noncanonical_expected_payload() -> None:
+    text, entities = render_quiz_trainer_explanation("Текст.\n\nЕвр. 10:11–14.")
+    raw = entities[0].model_dump(mode="json")
+    assert not quiz_trainer_receipt_matches(text, (), {"explanation": text, "explanation_entities": [raw]})
+
+
+def test_receipt_rejects_malformed_entity_object() -> None:
+    text, entities = render_quiz_trainer_explanation("Текст.\n\nЕвр. 10:11–14.")
+    assert not quiz_trainer_receipt_matches(text, entities, {"explanation": text, "explanation_entities": ["invalid"]})
