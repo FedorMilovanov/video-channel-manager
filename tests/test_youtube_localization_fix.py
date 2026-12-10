@@ -1740,3 +1740,19 @@ def test_current_tlp_removal_one_put_and_no_replay(tmp_path, effect):
         assert methods.count("PUT") == 1
     finally:
         writer.close()
+
+
+@pytest.mark.parametrize("language", ["en", "en-US", "EN-gb"])
+@pytest.mark.parametrize("project_key", [None, "legendary-poet"])
+def test_current_tlp_legacy_owner_identity_refuses_english_before_get(tmp_path, language, project_key):
+    raw = _raw()
+    raw["snippet"]["channelId"] = _TLP_CHANNEL
+    args = _tlp_args(raw)
+    args["project_key"] = project_key
+    args["language"] = language
+    writer = _writer(tmp_path, lambda req: pytest.fail(f"Unexpected provider request: {req.method}"), account="account")
+    try:
+        with pytest.raises(YouTubeWriteError, match="English title/description localization is retired"):
+            writer.replace_localized_description(**args)
+    finally:
+        writer.close()

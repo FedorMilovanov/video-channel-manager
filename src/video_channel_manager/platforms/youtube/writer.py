@@ -520,6 +520,16 @@ class YouTubeDescriptionWriter(HttpClientOwner):
         # Legacy caller semantics are unchanged. Only the registered TLP locale
         # can opt into title changes or an explicitly absent audio property.
         tlp = project_key == "legendary-poet"
+        from video_channel_manager.platforms.youtube.tlp_metadata_policy import (
+            TLP_ACCOUNT,
+            TLP_CHANNEL,
+            english_metadata_forbidden,
+        )
+
+        if expected_channel_id == TLP_CHANNEL and english_metadata_forbidden(TLP_ACCOUNT, language):
+            raise YouTubeWriteError(
+                "The Legendary Poet English title/description localization is retired; no dispatch."
+            )
         if project_key is not None and not tlp:
             raise YouTubeWriteError("Unsupported localization project; no PUT sent.")
         if not tlp and (new_title is not None or absent_snippet_fields):
