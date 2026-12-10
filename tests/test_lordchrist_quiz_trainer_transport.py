@@ -147,6 +147,7 @@ def test_model_rejects_tampered_digest() -> None:
             {**payload.model_dump(mode="json"), "provider_payload_sha256": "sha256:" + "0" * 64}
         )
 
+
 @pytest.mark.parametrize("drift", [False, True])
 def test_trainer_cli_ledger_roundtrip_and_no_replay(monkeypatch, drift: bool) -> None:
     profile, binding, spec, _, candidate, payload = _candidate()
