@@ -821,6 +821,8 @@ def build_plan(
     result_plan["calendar_expired_counts"] = {
         "total": len(expired),
         "approval_present": sum(bool(r["calendar_release_approval_present"]) and not r["held"] for r in expired),
+        "approval_missing": sum(not r["calendar_release_approval_present"] for r in expired),
+        "editorial_hold": sum(bool(r["held"]) for r in expired),
         "approval_missing_or_held": sum(not r["calendar_release_approval_present"] or r["held"] for r in expired),
     }
     if channel_lanes is not None:
@@ -857,7 +859,8 @@ def render(plan: dict[str, Any]) -> str:
     expired = plan["calendar_expired_counts"]
     lines[0] += (
         f" | calendar_expired={expired['total']}"
-        f" (approval_present={expired['approval_present']}, HOLD={expired['approval_missing_or_held']})"
+        f" (approval_present={expired['approval_present']}, approval_missing={expired['approval_missing']}, "
+        f"editorial_hold={expired['editorial_hold']})"
     )
     if plan["overdue"]:
         lines.append("\nПРОСРОЧЕНО (не разрешение на выпуск):")
