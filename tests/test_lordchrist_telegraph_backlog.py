@@ -815,9 +815,7 @@ def test_calendar_expired_breakdown_separates_missing_approval_from_editorial_ho
 
 @pytest.mark.parametrize("approved", [False, True])
 @pytest.mark.parametrize("held", [False, True])
-def test_calendar_expired_approval_hold_axes_cover_all_combinations(
-    tmp_path: Path, approved: bool, held: bool
-) -> None:
+def test_calendar_expired_approval_hold_axes_cover_all_combinations(tmp_path: Path, approved: bool, held: bool) -> None:
     _, _, manifest_path = _fixture(tmp_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     binding = next(item for item in manifest["items"] if item["publication_id"] == "e-calendar-old")
