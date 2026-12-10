@@ -10,6 +10,11 @@ from typing import Any, Literal, cast
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from video_channel_manager.lordchrist_quiz_trainer import (
+    quiz_trainer_receipt_matches,
+    render_quiz_trainer_explanation,
+    require_quiz_trainer_payload,
+)
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
 from video_channel_manager.telegram_editorial_hold import require_quiz_target_not_held
 from video_channel_manager.telegram_html_entities import (
@@ -71,7 +76,7 @@ class GenericPollPayload(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-poll-payload"]
-    schema_version: Literal[4, 5]
+    schema_version: Literal[4, 5, 6]
     project_key: str
     channel_username: str
     publication_id: str
@@ -91,7 +96,7 @@ class GenericPollPayload(BaseModel):
     @model_validator(mode="after")
     def validate_quiz_fields(self) -> "GenericPollPayload":
         if type(self) is GenericPollPayload and self.schema_version != 4:
-            raise ValueError("plain poll cannot masquerade as illustrated quiz schema v5")
+            raise ValueError("plain poll cannot masquerade as a specialized quiz schema")
         if any(not option.strip() or len(option) > 100 for option in self.options):
             raise ValueError("poll options must contain 1..100 visible characters")
         if self.poll_type == "quiz":
@@ -125,6 +130,25 @@ class GenericIllustratedQuizPayload(GenericPollPayload):
         path = Path(self.media_path)
         if path.is_absolute() or ".." in path.parts:
             raise ValueError("quiz media_path must be repository-relative without parent traversal")
+        return self
+
+
+class GenericTrainerQuizPayload(GenericPollPayload):
+    """V6 exact LordChrist Bible trainer CTA; v4/v5 remain byte-compatible."""
+
+    schema_version: Literal[6] = 6
+    explanation_entities: tuple[GenericMessageEntity, ...]
+
+    @model_validator(mode="after")
+    def validate_trainer_explanation(self) -> "GenericTrainerQuizPayload":
+        if self.project_key != "lord-god-strength" or self.channel_username.casefold() != "@lordchrist":
+            raise ValueError("trainer quiz is restricted to the LordChrist channel")
+        if self.poll_type != "quiz" or not self.explanation:
+            raise ValueError("trainer quiz requires quiz mode and explanation")
+        require_quiz_trainer_payload(self.explanation, self.explanation_entities)
+        fields = self.model_dump(mode="json", exclude={"provider_payload_sha256"})
+        if _sha256_payload({"kind": "trainer-quiz", **fields}) != self.provider_payload_sha256:
+            raise ValueError("trainer quiz digest differs from reviewed fields")
         return self
 
 
@@ -340,6 +364,31 @@ def render_illustrated_quiz_payload(
     fields.pop("provider_payload_sha256")
     fields["provider_payload_sha256"] = _sha256_payload({"kind": "illustrated-quiz", **fields})
     return GenericIllustratedQuizPayload.model_validate(fields)
+
+
+def render_trainer_quiz_payload(
+    profile: TelegramChannelProfile,
+    *,
+    publication_id: str,
+    question: str,
+    options: tuple[str, ...],
+    correct_option_ids: tuple[int, ...],
+    explanation: str,
+) -> GenericTrainerQuizPayload:
+    rendered, entities = render_quiz_trainer_explanation(explanation)
+    base = render_poll_payload(
+        profile,
+        publication_id=publication_id,
+        question=question,
+        options=options,
+        poll_type="quiz",
+        correct_option_ids=correct_option_ids,
+        explanation=rendered,
+    )
+    fields = base.model_dump(mode="json", exclude={"provider_payload_sha256"})
+    fields.update(schema_version=6, explanation_entities=[entity.model_dump(mode="json") for entity in entities])
+    fields["provider_payload_sha256"] = _sha256_payload({"kind": "trainer-quiz", **fields})
+    return GenericTrainerQuizPayload.model_validate(fields)
 
 
 def render_photo_payload(
@@ -833,6 +882,15 @@ def send_poll_once(
         if payload.explanation:
             provider_payload["explanation"] = payload.explanation
 
+    if isinstance(payload, GenericTrainerQuizPayload):
+        # Revalidate even model_copy/construct callers before any provider request.
+        payload = GenericTrainerQuizPayload.model_validate(payload.model_dump(mode="json"))
+        if target.chat_id != -1001295216957 or target.chat_username.casefold() != "lordchrist":
+            raise ValueError("trainer quiz requires the exact LordChrist chat")
+        provider_payload["explanation_entities"] = [
+            entity.model_dump(mode="json") for entity in payload.explanation_entities
+        ]
+
     media = None
     if isinstance(payload, GenericIllustratedQuizPayload):
         fields = payload.model_dump(mode="json", exclude={"provider_payload_sha256"})
@@ -916,6 +974,13 @@ def send_poll_once(
             if str(poll.get("explanation") or "") != (payload.explanation or ""):
                 raise TelegramApiError(
                     "Telegram returned quiz explanation that differs from payload", provider_effect="may_exist"
+                )
+            if isinstance(payload, GenericTrainerQuizPayload) and not quiz_trainer_receipt_matches(
+                payload.explanation or "", payload.explanation_entities, poll
+            ):
+                raise TelegramApiError(
+                    "Telegram returned quiz without exact trainer explanation entities",
+                    provider_effect="may_exist",
                 )
             if isinstance(payload, GenericIllustratedQuizPayload):
                 attachment = poll.get("explanation_media")
@@ -1036,6 +1101,7 @@ __all__ = [
     "GenericRichPhotoPayload",
     "GenericPollPayload",
     "GenericIllustratedQuizPayload",
+    "GenericTrainerQuizPayload",
     "GenericSendReceipt",
     "GenericTargetProof",
     "ProviderEffect",
@@ -1045,6 +1111,7 @@ __all__ = [
     "render_photo_payload",
     "render_poll_payload",
     "render_illustrated_quiz_payload",
+    "render_trainer_quiz_payload",
     "send_message_once",
     "send_photo_once",
     "send_poll_once",
