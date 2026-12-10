@@ -365,20 +365,6 @@ def test_quote_v6_fault_after_response_before_commit_cannot_replay(
     assert strict_next_post(queue, durable)[0] is None
 
 
-def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
-    workflow = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    options = workflow["on"]["workflow_dispatch"]["inputs"]["action"]["options"]
-    assert options == ["migrate-attribution-spacing-v6", "skip-blocked", "publish"]
-
-    text = WORKFLOW.read_text(encoding="utf-8")
-    for action in ("initialize", "migrate-restyle", "migrate-editorial-v2", "migrate-editorial-v3"):
-        assert action not in options
-        assert f'if [[ "$V6_ACTION" == "{action}" ]]; then' not in text
-    assert "Initialize exactly one separate v6 ledger" not in text
-    assert "Persist new independent v6 ledger before canary" not in text
-    assert 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then' in text
-
-
 RETIRED_MUTATIONS = (
     "initialize",
     "migrate-restyle",
@@ -389,24 +375,18 @@ RETIRED_MUTATIONS = (
 )
 
 
-def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
-    """The 11/19-era and 12/18-era migrations must be unreachable, not merely discouraged."""
+def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
+    workflow = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    options = workflow["on"]["workflow_dispatch"]["inputs"]["action"]["options"]
+    assert options == ["migrate-attribution-spacing-v6", "skip-blocked", "publish"]
 
-    workflow = WORKFLOW.read_text(encoding="utf-8")
-    guard = workflow.index(
-        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then'
-    )
-    guard_exit = workflow.index("exit 2", guard)
-    assert "Retired v6 state mutation cannot run" in workflow
+    text = WORKFLOW.read_text(encoding="utf-8")
     for action in RETIRED_MUTATIONS:
-        branch_text = f'if [[ "$V6_ACTION" == "{action}" ]]; then'
-        if action in {"migrate-editorial-v4", "migrate-editorial-v5"}:
-            assert branch_text not in workflow
-        else:
-            branch = workflow.index(branch_text)
-            assert guard < guard_exit < branch, action
-    assert 'if [[ "$V6_ACTION" == "migrate-attribution-spacing-v6" ]]; then' in workflow
-    assert "MIGRATE:attribution-spacing-v6" in workflow
+        assert action not in options
+        assert f'if [[ "$V6_ACTION" == "{action}" ]]; then' not in text
+    assert "Initialize exactly one separate v6 ledger" not in text
+    assert "Persist new independent v6 ledger before canary" not in text
+    assert 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then' in text
 
 
 @pytest.mark.parametrize(

@@ -119,7 +119,6 @@ jobs:
           if [[ "$V6_ACTION" == "migrate-attribution-spacing-v6" ]]; then
             [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
             [[ "$V6_CONFIRM" == "MIGRATE:attribution-spacing-v6" ]] || exit 2
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
             echo "migrate=true" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
             echo "migration_command=migrate-attribution-spacing-v6" >> "$GITHUB_OUTPUT"
@@ -130,7 +129,6 @@ jobs:
             [[ "$V6_PUBLICATION_ID" =~ ^lordchrist-[a-z0-9][a-z0-9-]{4,100}$ ]] || exit 2
             [[ "$V6_CONFIRM" == "SKIP:$V6_PUBLICATION_ID" ]] || exit 2
             [[ "${#V6_REASON}" -ge 20 ]] || exit 2
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
             echo "migrate=false" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=true" >> "$GITHUB_OUTPUT"
             echo "mode=none" >> "$GITHUB_OUTPUT"
