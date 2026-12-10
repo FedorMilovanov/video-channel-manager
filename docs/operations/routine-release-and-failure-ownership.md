@@ -14,6 +14,23 @@ Use `video-manager youtube captions VIDEO_ID --account ALIAS --confirm-channel C
 
 For a new reviewed track use `video-manager youtube add-caption VIDEO_ID --srt FILE.srt --language LANG --name NAME --account ALIAS --confirm-channel CHANNEL_ID`. Default is a read-only preview; append `--execute` within the owner's exact requested operation. The existing channel lock, quota guard and durable intent apply. It validates timed UTF-8 SRT against exact duration, preserves existing tracks, and performs one official multipart insert without the retired sync parameter. Only serving manual track plus independent downloaded cue digest proves completion. If processing or ambiguous, the next invocation reconciles the prior language intent by GET only; never another POST while pending. Existing different manual tracks are preserved; replacement and deletion are outside this command. A previously verified language/name track missing from a later inventory is drift requiring reconciliation, not permission to insert it again. Editorial accuracy and rights remain prerequisites.
 
+## Scheduled-publisher lateness (measured, 10.12.2026)
+
+Before treating a delayed publication as a code defect, check the trigger. Measured on this
+repository: GitHub `on: schedule` runs arrive a median **3.1–8.8 h** late (p90 up to 21.7 h),
+and roughly **a quarter of requested cron slots never produce a run at all**; `created_at`
+equals `run_started_at`, so the delay is in GitHub's scheduler, not the runner queue.
+`workflow_dispatch` starts immediately. Lanes with a narrow acceptance window and
+`backfill_policy: none` therefore refuse to publish and finish green. A green scheduled job
+with exit 3 means "nothing published", not "healthy".
+
+Diagnosis, measurements, the per-step failure distribution and the evaluated options
+(including the audit of PR #1220) are in
+[`docs/audits/2026-12-10-publish-latency-root-cause-and-simplification.md`](../audits/2026-12-10-publish-latency-root-cause-and-simplification.md).
+The conclusion is not to add another scheduler layer inside GitHub, but to remove the
+duplicate cron redundancy and take the clock outside while keeping every existing
+send-once/ledger/freshness/editorial guarantee unchanged.
+
 ## Diagnose the actual failing boundary
 
 | Evidence | Classification | Required response |

@@ -1,0 +1,2366 @@
+{
+ "generated_at_utc": "2026-12-10T04:11:22Z",
+ "repo": "FedorMilovanov/video-channel-manager",
+ "base_commit": "b95262e",
+ "method": "schedule run created_at minus nearest preceding cron slot; step failures from run jobs",
+ "lanes": {
+  "Lordchrist new quote-v6 publisher": {
+   "crons": [
+    "7 1 * * *",
+    "37 3 * * *",
+    "13 5 * * *",
+    "0 7 * * *",
+    "23 7 * * *",
+    "0 10 * * *",
+    "0 12 * * *"
+   ],
+   "samples": [
+    {
+     "run_id": 48452685356,
+     "created_at": "2026-12-10T01:58:06Z",
+     "lag_minutes": 51,
+     "cron": "7 1 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48441699880,
+     "created_at": "2026-12-10T00:39:44Z",
+     "lag_minutes": 759,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48422117372,
+     "created_at": "2026-12-09T22:37:03Z",
+     "lag_minutes": 637,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48415392835,
+     "created_at": "2026-12-09T22:00:14Z",
+     "lag_minutes": 600,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48379941692,
+     "created_at": "2026-12-09T18:56:46Z",
+     "lag_minutes": 416,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48359545767,
+     "created_at": "2026-12-09T17:16:16Z",
+     "lag_minutes": 316,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48303726355,
+     "created_at": "2026-12-09T12:38:43Z",
+     "lag_minutes": 38,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48180313097,
+     "created_at": "2026-12-08T22:48:40Z",
+     "lag_minutes": 648,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48169361821,
+     "created_at": "2026-12-08T21:48:37Z",
+     "lag_minutes": 588,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48144468491,
+     "created_at": "2026-12-08T19:38:36Z",
+     "lag_minutes": 458,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48140297766,
+     "created_at": "2026-12-08T19:17:27Z",
+     "lag_minutes": 437,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48109124807,
+     "created_at": "2026-12-08T16:41:46Z",
+     "lag_minutes": 281,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48086167771,
+     "created_at": "2026-12-08T14:50:17Z",
+     "lag_minutes": 170,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 48053388129,
+     "created_at": "2026-12-08T11:48:54Z",
+     "lag_minutes": 108,
+     "cron": "0 10 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 47958505612,
+     "created_at": "2026-12-08T00:58:21Z",
+     "lag_minutes": 778,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 47946379702,
+     "created_at": "2026-12-07T23:38:50Z",
+     "lag_minutes": 698,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47916772103,
+     "created_at": "2026-12-07T20:54:31Z",
+     "lag_minutes": 534,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47911953517,
+     "created_at": "2026-12-07T20:29:18Z",
+     "lag_minutes": 509,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47872840736,
+     "created_at": "2026-12-07T16:57:38Z",
+     "lag_minutes": 297,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47837912051,
+     "created_at": "2026-12-07T14:06:18Z",
+     "lag_minutes": 126,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47792859385,
+     "created_at": "2026-12-07T09:43:25Z",
+     "lag_minutes": 140,
+     "cron": "23 7 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47692896641,
+     "created_at": "2026-12-06T19:40:36Z",
+     "lag_minutes": 460,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47686159380,
+     "created_at": "2026-12-06T18:35:02Z",
+     "lag_minutes": 395,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47673304171,
+     "created_at": "2026-12-06T16:29:10Z",
+     "lag_minutes": 269,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47671081513,
+     "created_at": "2026-12-06T16:07:23Z",
+     "lag_minutes": 247,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47660563804,
+     "created_at": "2026-12-06T14:23:34Z",
+     "lag_minutes": 143,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47649672261,
+     "created_at": "2026-12-06T12:30:44Z",
+     "lag_minutes": 30,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47629545519,
+     "created_at": "2026-12-06T08:45:46Z",
+     "lag_minutes": 82,
+     "cron": "23 7 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47560978216,
+     "created_at": "2026-12-05T19:40:48Z",
+     "lag_minutes": 460,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47555041709,
+     "created_at": "2026-12-05T18:39:53Z",
+     "lag_minutes": 399,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47542202634,
+     "created_at": "2026-12-05T16:28:15Z",
+     "lag_minutes": 268,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47539943498,
+     "created_at": "2026-12-05T16:05:21Z",
+     "lag_minutes": 245,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47529953908,
+     "created_at": "2026-12-05T14:20:19Z",
+     "lag_minutes": 140,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47520136328,
+     "created_at": "2026-12-05T12:31:45Z",
+     "lag_minutes": 31,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47501686495,
+     "created_at": "2026-12-05T08:57:07Z",
+     "lag_minutes": 94,
+     "cron": "23 7 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 47415040900,
+     "created_at": "2026-12-04T20:05:44Z",
+     "lag_minutes": 485,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47401577698,
+     "created_at": "2026-12-04T18:48:10Z",
+     "lag_minutes": 408,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47372713342,
+     "created_at": "2026-12-04T16:09:07Z",
+     "lag_minutes": 249,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47367224284,
+     "created_at": "2026-12-04T15:39:25Z",
+     "lag_minutes": 219,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47289433228,
+     "created_at": "2026-12-04T07:28:08Z",
+     "lag_minutes": 5,
+     "cron": "23 7 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47286342162,
+     "created_at": "2026-12-04T07:04:59Z",
+     "lag_minutes": 4,
+     "cron": "0 7 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47277577732,
+     "created_at": "2026-12-04T05:56:52Z",
+     "lag_minutes": 43,
+     "cron": "13 5 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47268866646,
+     "created_at": "2026-12-04T04:45:14Z",
+     "lag_minutes": 68,
+     "cron": "37 3 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47247780019,
+     "created_at": "2026-12-04T01:57:11Z",
+     "lag_minutes": 50,
+     "cron": "7 1 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47074190464,
+     "created_at": "2026-12-03T09:15:16Z",
+     "lag_minutes": 112,
+     "cron": "23 7 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47068579247,
+     "created_at": "2026-12-03T08:40:03Z",
+     "lag_minutes": 77,
+     "cron": "23 7 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47039317487,
+     "created_at": "2026-12-03T04:59:53Z",
+     "lag_minutes": 82,
+     "cron": "37 3 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47024319578,
+     "created_at": "2026-12-03T03:00:55Z",
+     "lag_minutes": 113,
+     "cron": "7 1 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46987207883,
+     "created_at": "2026-12-02T22:39:46Z",
+     "lag_minutes": 639,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46812324817,
+     "created_at": "2026-12-02T04:46:59Z",
+     "lag_minutes": 69,
+     "cron": "37 3 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46806252360,
+     "created_at": "2026-12-02T03:56:37Z",
+     "lag_minutes": 19,
+     "cron": "37 3 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46773631780,
+     "created_at": "2026-12-01T23:51:13Z",
+     "lag_minutes": 711,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46753886818,
+     "created_at": "2026-12-01T21:53:45Z",
+     "lag_minutes": 593,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46701424414,
+     "created_at": "2026-12-01T17:17:38Z",
+     "lag_minutes": 317,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46505799733,
+     "created_at": "2026-11-30T20:24:39Z",
+     "lag_minutes": 504,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46500568651,
+     "created_at": "2026-11-30T19:55:50Z",
+     "lag_minutes": 475,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46283867576,
+     "created_at": "2026-11-29T16:24:50Z",
+     "lag_minutes": 264,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46281425003,
+     "created_at": "2026-11-29T15:59:11Z",
+     "lag_minutes": 239,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46164371676,
+     "created_at": "2026-11-28T16:17:40Z",
+     "lag_minutes": 257,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46162503183,
+     "created_at": "2026-11-28T15:56:43Z",
+     "lag_minutes": 236,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46042781746,
+     "created_at": "2026-11-27T17:33:31Z",
+     "lag_minutes": 333,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46040034503,
+     "created_at": "2026-11-27T17:12:55Z",
+     "lag_minutes": 312,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45870861347,
+     "created_at": "2026-11-26T17:48:48Z",
+     "lag_minutes": 348,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45868283741,
+     "created_at": "2026-11-26T17:30:20Z",
+     "lag_minutes": 330,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45671245397,
+     "created_at": "2026-11-25T18:03:49Z",
+     "lag_minutes": 363,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45668483502,
+     "created_at": "2026-11-25T17:47:43Z",
+     "lag_minutes": 347,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45465276933,
+     "created_at": "2026-11-24T18:58:44Z",
+     "lag_minutes": 418,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45461449016,
+     "created_at": "2026-11-24T18:36:59Z",
+     "lag_minutes": 396,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45248235413,
+     "created_at": "2026-11-23T19:22:18Z",
+     "lag_minutes": 442,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 45243781753,
+     "created_at": "2026-11-23T18:57:14Z",
+     "lag_minutes": 417,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 45038544594,
+     "created_at": "2026-11-22T15:28:57Z",
+     "lag_minutes": 208,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45036028904,
+     "created_at": "2026-11-22T15:02:03Z",
+     "lag_minutes": 182,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44919361464,
+     "created_at": "2026-11-21T15:28:31Z",
+     "lag_minutes": 208,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44917246886,
+     "created_at": "2026-11-21T15:04:52Z",
+     "lag_minutes": 184,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44771665854,
+     "created_at": "2026-11-20T16:16:14Z",
+     "lag_minutes": 256,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44767865217,
+     "created_at": "2026-11-20T15:53:53Z",
+     "lag_minutes": 233,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44568675886,
+     "created_at": "2026-11-19T16:40:06Z",
+     "lag_minutes": 280,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44564265425,
+     "created_at": "2026-11-19T16:16:43Z",
+     "lag_minutes": 256,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44349356036,
+     "created_at": "2026-11-18T16:37:24Z",
+     "lag_minutes": 277,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44343845258,
+     "created_at": "2026-11-18T16:09:08Z",
+     "lag_minutes": 249,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44131749218,
+     "created_at": "2026-11-17T16:58:12Z",
+     "lag_minutes": 298,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44128434354,
+     "created_at": "2026-11-17T16:40:28Z",
+     "lag_minutes": 280,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43915857914,
+     "created_at": "2026-11-16T17:12:10Z",
+     "lag_minutes": 312,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43910668809,
+     "created_at": "2026-11-16T16:43:39Z",
+     "lag_minutes": 283,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43726714020,
+     "created_at": "2026-11-15T14:52:24Z",
+     "lag_minutes": 172,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43724640299,
+     "created_at": "2026-11-15T14:29:39Z",
+     "lag_minutes": 149,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43604479376,
+     "created_at": "2026-11-14T14:21:56Z",
+     "lag_minutes": 141,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43602202954,
+     "created_at": "2026-11-14T13:55:44Z",
+     "lag_minutes": 115,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43453532040,
+     "created_at": "2026-11-13T15:31:55Z",
+     "lag_minutes": 211,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43449084697,
+     "created_at": "2026-11-13T15:05:38Z",
+     "lag_minutes": 185,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43254694277,
+     "created_at": "2026-11-12T16:04:38Z",
+     "lag_minutes": 244,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43251136220,
+     "created_at": "2026-11-12T15:44:54Z",
+     "lag_minutes": 224,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43048741305,
+     "created_at": "2026-11-11T15:28:42Z",
+     "lag_minutes": 208,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 43042951092,
+     "created_at": "2026-11-11T14:54:02Z",
+     "lag_minutes": 174,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42846918629,
+     "created_at": "2026-11-10T15:41:07Z",
+     "lag_minutes": 221,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42843961069,
+     "created_at": "2026-11-10T15:24:18Z",
+     "lag_minutes": 204,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42661626880,
+     "created_at": "2026-11-09T17:08:09Z",
+     "lag_minutes": 308,
+     "cron": "0 12 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42487874725,
+     "created_at": "2026-11-08T14:03:10Z",
+     "lag_minutes": 123,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 42378285085,
+     "created_at": "2026-11-07T13:43:46Z",
+     "lag_minutes": 103,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 42237012866,
+     "created_at": "2026-11-06T14:47:07Z",
+     "lag_minutes": 167,
+     "cron": "0 12 * * *",
+     "conclusion": "failure"
+    }
+   ],
+   "summary": {
+    "n": 100,
+    "min_h": 0.07,
+    "p50_h": 4.27,
+    "max_h": 12.97,
+    "failures": 13
+   }
+  },
+  "Lordchrist quiz series publisher": {
+   "crons": [
+    "17 1 * * *",
+    "47 2 * * *",
+    "17 4,6,8,10,12,14 * * *",
+    "0 10 * * *"
+   ],
+   "samples": [
+    {
+     "run_id": 48442463334,
+     "created_at": "2026-12-10T00:44:52Z",
+     "lag_minutes": 627,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48367547611,
+     "created_at": "2026-12-09T17:55:27Z",
+     "lag_minutes": 218,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48337998447,
+     "created_at": "2026-12-09T15:34:19Z",
+     "lag_minutes": 77,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48306715829,
+     "created_at": "2026-12-09T12:55:33Z",
+     "lag_minutes": 38,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48169944005,
+     "created_at": "2026-12-08T21:51:47Z",
+     "lag_minutes": 454,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48094086537,
+     "created_at": "2026-12-08T15:28:59Z",
+     "lag_minutes": 71,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 48073126665,
+     "created_at": "2026-12-08T13:42:44Z",
+     "lag_minutes": 85,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 48054385209,
+     "created_at": "2026-12-08T11:55:03Z",
+     "lag_minutes": 98,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 47947099247,
+     "created_at": "2026-12-07T23:43:26Z",
+     "lag_minutes": 566,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47852317391,
+     "created_at": "2026-12-07T15:17:53Z",
+     "lag_minutes": 60,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47817373793,
+     "created_at": "2026-12-07T12:10:46Z",
+     "lag_minutes": 113,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47794895450,
+     "created_at": "2026-12-07T09:55:28Z",
+     "lag_minutes": 98,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47706522197,
+     "created_at": "2026-12-06T21:52:03Z",
+     "lag_minutes": 455,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47686472283,
+     "created_at": "2026-12-06T18:38:05Z",
+     "lag_minutes": 261,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47655188741,
+     "created_at": "2026-12-06T13:28:35Z",
+     "lag_minutes": 71,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47641095967,
+     "created_at": "2026-12-06T10:56:20Z",
+     "lag_minutes": 39,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47630554479,
+     "created_at": "2026-12-06T08:57:39Z",
+     "lag_minutes": 40,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47573708433,
+     "created_at": "2026-12-05T21:53:17Z",
+     "lag_minutes": 456,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47555364145,
+     "created_at": "2026-12-05T18:43:11Z",
+     "lag_minutes": 266,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47524343399,
+     "created_at": "2026-12-05T13:19:10Z",
+     "lag_minutes": 62,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47513401162,
+     "created_at": "2026-12-05T11:13:56Z",
+     "lag_minutes": 56,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47503084945,
+     "created_at": "2026-12-05T09:13:02Z",
+     "lag_minutes": 56,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47402506106,
+     "created_at": "2026-12-04T18:53:27Z",
+     "lag_minutes": 276,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47358013705,
+     "created_at": "2026-12-04T14:49:20Z",
+     "lag_minutes": 32,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47272125907,
+     "created_at": "2026-12-04T05:12:20Z",
+     "lag_minutes": 55,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47260516733,
+     "created_at": "2026-12-04T03:37:01Z",
+     "lag_minutes": 50,
+     "cron": "47 2 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47248679696,
+     "created_at": "2026-12-04T02:04:04Z",
+     "lag_minutes": 47,
+     "cron": "17 1 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47105795731,
+     "created_at": "2026-12-03T12:27:29Z",
+     "lag_minutes": 10,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47030456823,
+     "created_at": "2026-12-03T03:48:28Z",
+     "lag_minutes": 61,
+     "cron": "47 2 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47008907839,
+     "created_at": "2026-12-03T01:07:32Z",
+     "lag_minutes": 650,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46988838085,
+     "created_at": "2026-12-02T22:49:43Z",
+     "lag_minutes": 512,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46835640601,
+     "created_at": "2026-12-02T07:48:04Z",
+     "lag_minutes": 91,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46761628167,
+     "created_at": "2026-12-01T22:37:08Z",
+     "lag_minutes": 500,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46732188656,
+     "created_at": "2026-12-01T19:57:23Z",
+     "lag_minutes": 340,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46703843619,
+     "created_at": "2026-12-01T17:30:01Z",
+     "lag_minutes": 193,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46449587368,
+     "created_at": "2026-11-30T15:22:36Z",
+     "lag_minutes": 65,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46313843734,
+     "created_at": "2026-11-29T21:44:42Z",
+     "lag_minutes": 447,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46296160168,
+     "created_at": "2026-11-29T18:36:02Z",
+     "lag_minutes": 259,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46266984128,
+     "created_at": "2026-11-29T13:21:01Z",
+     "lag_minutes": 64,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46193030877,
+     "created_at": "2026-11-28T21:43:26Z",
+     "lag_minutes": 446,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46173580662,
+     "created_at": "2026-11-28T18:01:28Z",
+     "lag_minutes": 224,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46147161329,
+     "created_at": "2026-11-28T12:57:05Z",
+     "lag_minutes": 40,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46078189695,
+     "created_at": "2026-11-27T22:41:49Z",
+     "lag_minutes": 504,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46056419172,
+     "created_at": "2026-11-27T19:23:58Z",
+     "lag_minutes": 306,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 46010376528,
+     "created_at": "2026-11-27T13:49:06Z",
+     "lag_minutes": 92,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45908064287,
+     "created_at": "2026-11-26T22:58:17Z",
+     "lag_minutes": 521,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45883795130,
+     "created_at": "2026-11-26T19:27:33Z",
+     "lag_minutes": 310,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45833248304,
+     "created_at": "2026-11-26T13:51:41Z",
+     "lag_minutes": 94,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45689011208,
+     "created_at": "2026-11-25T19:49:45Z",
+     "lag_minutes": 332,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45632578135,
+     "created_at": "2026-11-25T14:18:15Z",
+     "lag_minutes": 1,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45481986057,
+     "created_at": "2026-11-24T20:33:09Z",
+     "lag_minutes": 376,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45418536126,
+     "created_at": "2026-11-24T14:50:12Z",
+     "lag_minutes": 33,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45274751914,
+     "created_at": "2026-11-23T21:56:44Z",
+     "lag_minutes": 459,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45195622991,
+     "created_at": "2026-11-23T14:34:17Z",
+     "lag_minutes": 17,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45068010158,
+     "created_at": "2026-11-22T20:43:07Z",
+     "lag_minutes": 386,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45050815782,
+     "created_at": "2026-11-22T17:41:02Z",
+     "lag_minutes": 204,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 45022855362,
+     "created_at": "2026-11-22T12:33:00Z",
+     "lag_minutes": 16,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44946613009,
+     "created_at": "2026-11-21T20:30:16Z",
+     "lag_minutes": 373,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44928810713,
+     "created_at": "2026-11-21T17:12:55Z",
+     "lag_minutes": 175,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44904823479,
+     "created_at": "2026-11-21T12:37:17Z",
+     "lag_minutes": 20,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44823474480,
+     "created_at": "2026-11-20T21:47:55Z",
+     "lag_minutes": 450,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44792629162,
+     "created_at": "2026-11-20T18:25:33Z",
+     "lag_minutes": 248,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44739265800,
+     "created_at": "2026-11-20T12:51:20Z",
+     "lag_minutes": 34,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44625730463,
+     "created_at": "2026-11-19T22:08:37Z",
+     "lag_minutes": 471,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44592801339,
+     "created_at": "2026-11-19T18:54:54Z",
+     "lag_minutes": 277,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44529092512,
+     "created_at": "2026-11-19T12:59:55Z",
+     "lag_minutes": 42,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44406229352,
+     "created_at": "2026-11-18T21:54:14Z",
+     "lag_minutes": 457,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44372837862,
+     "created_at": "2026-11-18T18:43:43Z",
+     "lag_minutes": 266,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44309293502,
+     "created_at": "2026-11-18T13:00:07Z",
+     "lag_minutes": 43,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44188953222,
+     "created_at": "2026-11-17T22:19:44Z",
+     "lag_minutes": 482,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44153750872,
+     "created_at": "2026-11-17T18:59:37Z",
+     "lag_minutes": 282,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "skipped"
+    },
+    {
+     "run_id": 44091778585,
+     "created_at": "2026-11-17T13:20:39Z",
+     "lag_minutes": 63,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43978783165,
+     "created_at": "2026-11-16T23:22:54Z",
+     "lag_minutes": 545,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43946456744,
+     "created_at": "2026-11-16T20:07:24Z",
+     "lag_minutes": 350,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43869054234,
+     "created_at": "2026-11-16T12:42:46Z",
+     "lag_minutes": 25,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43748851262,
+     "created_at": "2026-11-15T18:48:49Z",
+     "lag_minutes": 271,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43737888607,
+     "created_at": "2026-11-15T16:52:14Z",
+     "lag_minutes": 155,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43711269431,
+     "created_at": "2026-11-15T11:55:43Z",
+     "lag_minutes": 98,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43630615637,
+     "created_at": "2026-11-14T19:10:15Z",
+     "lag_minutes": 293,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43590714302,
+     "created_at": "2026-11-14T11:34:59Z",
+     "lag_minutes": 77,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43505923233,
+     "created_at": "2026-11-13T20:55:03Z",
+     "lag_minutes": 398,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43472803102,
+     "created_at": "2026-11-13T17:26:24Z",
+     "lag_minutes": 189,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43424109552,
+     "created_at": "2026-11-13T12:18:55Z",
+     "lag_minutes": 1,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43310747183,
+     "created_at": "2026-11-12T21:29:28Z",
+     "lag_minutes": 432,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43273514573,
+     "created_at": "2026-11-12T17:49:45Z",
+     "lag_minutes": 212,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43221783556,
+     "created_at": "2026-11-12T12:51:36Z",
+     "lag_minutes": 34,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 43089517509,
+     "created_at": "2026-11-11T19:41:19Z",
+     "lag_minutes": 324,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43069838542,
+     "created_at": "2026-11-11T17:36:44Z",
+     "lag_minutes": 199,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43016014241,
+     "created_at": "2026-11-11T11:55:59Z",
+     "lag_minutes": 98,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42899693919,
+     "created_at": "2026-11-10T20:53:42Z",
+     "lag_minutes": 396,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42864541476,
+     "created_at": "2026-11-10T17:23:58Z",
+     "lag_minutes": 186,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42818299847,
+     "created_at": "2026-11-10T12:44:18Z",
+     "lag_minutes": 27,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 42696497305,
+     "created_at": "2026-11-09T20:48:42Z",
+     "lag_minutes": 391,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42691923799,
+     "created_at": "2026-11-09T20:19:51Z",
+     "lag_minutes": 362,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42500059660,
+     "created_at": "2026-11-08T16:28:29Z",
+     "lag_minutes": 131,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42389025554,
+     "created_at": "2026-11-07T15:59:41Z",
+     "lag_minutes": 102,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42258162500,
+     "created_at": "2026-11-06T17:03:58Z",
+     "lag_minutes": 166,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42077890707,
+     "created_at": "2026-11-05T17:46:31Z",
+     "lag_minutes": 209,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 41879419500,
+     "created_at": "2026-11-04T17:40:29Z",
+     "lag_minutes": 203,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 41513883089,
+     "created_at": "2026-11-02T19:51:57Z",
+     "lag_minutes": 334,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 41326616145,
+     "created_at": "2026-11-01T16:29:48Z",
+     "lag_minutes": 132,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 41215301554,
+     "created_at": "2026-10-31T15:32:02Z",
+     "lag_minutes": 75,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 41089010066,
+     "created_at": "2026-10-30T16:20:38Z",
+     "lag_minutes": 123,
+     "cron": "17 4,6,8,10,12,14 * * *",
+     "conclusion": "failure"
+    }
+   ],
+   "summary": {
+    "n": 103,
+    "min_h": 0.02,
+    "p50_h": 3.15,
+    "max_h": 10.83,
+    "failures": 11
+   }
+  },
+  "Lordchrist Charnock reviewed scheduled reissue": {
+   "crons": [
+    "5 9 * * 2,5",
+    "11 9 * * 2,5",
+    "37 9 * * 2,5",
+    "11 10 * * 2,5",
+    "19 8 * * *"
+   ],
+   "samples": [
+    {
+     "run_id": 48430898187,
+     "created_at": "2026-12-09T23:29:09Z",
+     "lag_minutes": 910,
+     "cron": "19 8 * * *",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 48170459108,
+     "created_at": "2026-12-08T21:54:34Z",
+     "lag_minutes": 703,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 48166390345,
+     "created_at": "2026-12-08T21:32:42Z",
+     "lag_minutes": 681,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 48163628678,
+     "created_at": "2026-12-08T21:18:12Z",
+     "lag_minutes": 667,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 48162991316,
+     "created_at": "2026-12-08T21:14:54Z",
+     "lag_minutes": 663,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 47403275025,
+     "created_at": "2026-12-04T18:57:56Z",
+     "lag_minutes": 526,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 47396531862,
+     "created_at": "2026-12-04T18:19:43Z",
+     "lag_minutes": 488,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 47391861034,
+     "created_at": "2026-12-04T17:53:33Z",
+     "lag_minutes": 462,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 47391118990,
+     "created_at": "2026-12-04T17:49:24Z",
+     "lag_minutes": 458,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46836341214,
+     "created_at": "2026-12-02T07:53:04Z",
+     "lag_minutes": 1302,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46830883586,
+     "created_at": "2026-12-02T07:13:22Z",
+     "lag_minutes": 1262,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46827654297,
+     "created_at": "2026-12-02T06:49:25Z",
+     "lag_minutes": 1238,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46826841869,
+     "created_at": "2026-12-02T06:43:11Z",
+     "lag_minutes": 1232,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46056624853,
+     "created_at": "2026-11-27T19:25:43Z",
+     "lag_minutes": 554,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46054683282,
+     "created_at": "2026-11-27T19:09:29Z",
+     "lag_minutes": 538,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46052731608,
+     "created_at": "2026-11-27T18:53:14Z",
+     "lag_minutes": 522,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 46051988453,
+     "created_at": "2026-11-27T18:46:53Z",
+     "lag_minutes": 515,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 45482682925,
+     "created_at": "2026-11-24T20:37:08Z",
+     "lag_minutes": 626,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 45479592135,
+     "created_at": "2026-11-24T20:19:29Z",
+     "lag_minutes": 608,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 45477262782,
+     "created_at": "2026-11-24T20:06:29Z",
+     "lag_minutes": 595,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 44793736612,
+     "created_at": "2026-11-20T18:32:30Z",
+     "lag_minutes": 501,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 44788372093,
+     "created_at": "2026-11-20T17:58:39Z",
+     "lag_minutes": 467,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 44786280404,
+     "created_at": "2026-11-20T17:45:10Z",
+     "lag_minutes": 454,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 44785171978,
+     "created_at": "2026-11-20T17:38:08Z",
+     "lag_minutes": 447,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 44154993577,
+     "created_at": "2026-11-17T19:06:28Z",
+     "lag_minutes": 535,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 44150975996,
+     "created_at": "2026-11-17T18:43:50Z",
+     "lag_minutes": 512,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 44148366649,
+     "created_at": "2026-11-17T18:29:20Z",
+     "lag_minutes": 498,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 44146163942,
+     "created_at": "2026-11-17T18:17:05Z",
+     "lag_minutes": 486,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 43468387006,
+     "created_at": "2026-11-13T17:00:20Z",
+     "lag_minutes": 409,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 42858908783,
+     "created_at": "2026-11-10T16:51:51Z",
+     "lag_minutes": 400,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 42254387326,
+     "created_at": "2026-11-06T16:39:13Z",
+     "lag_minutes": 388,
+     "cron": "11 10 * * 2,5",
+     "conclusion": "success"
+    }
+   ],
+   "summary": {
+    "n": 31,
+    "min_h": 6.47,
+    "p50_h": 8.77,
+    "max_h": 21.7,
+    "failures": 30
+   }
+  },
+  "Lordchrist release backlog report (read-only)": {
+   "crons": [
+    "17 6 * * *"
+   ],
+   "samples": [
+    {
+     "run_id": 48404075220,
+     "created_at": "2026-12-09T21:00:12Z",
+     "lag_minutes": 883,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 48130608321,
+     "created_at": "2026-12-08T18:28:27Z",
+     "lag_minutes": 731,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47901144492,
+     "created_at": "2026-12-07T19:34:42Z",
+     "lag_minutes": 797,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47668387935,
+     "created_at": "2026-12-06T15:40:46Z",
+     "lag_minutes": 563,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47537455140,
+     "created_at": "2026-12-05T15:39:25Z",
+     "lag_minutes": 562,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47358579831,
+     "created_at": "2026-12-04T14:52:29Z",
+     "lag_minutes": 515,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47057469888,
+     "created_at": "2026-12-03T07:23:01Z",
+     "lag_minutes": 66,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46795919788,
+     "created_at": "2026-12-02T02:33:12Z",
+     "lag_minutes": 1216,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46493126363,
+     "created_at": "2026-11-30T19:14:59Z",
+     "lag_minutes": 777,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46279233169,
+     "created_at": "2026-11-29T15:35:04Z",
+     "lag_minutes": 558,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46160441460,
+     "created_at": "2026-11-28T15:32:56Z",
+     "lag_minutes": 555,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46035718031,
+     "created_at": "2026-11-27T16:41:25Z",
+     "lag_minutes": 624,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45863133360,
+     "created_at": "2026-11-26T16:55:10Z",
+     "lag_minutes": 638,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45662617505,
+     "created_at": "2026-11-25T17:14:23Z",
+     "lag_minutes": 657,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45452364199,
+     "created_at": "2026-11-24T17:47:06Z",
+     "lag_minutes": 690,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45235585574,
+     "created_at": "2026-11-23T18:10:46Z",
+     "lag_minutes": 713,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45033715555,
+     "created_at": "2026-11-22T14:36:12Z",
+     "lag_minutes": 499,
+     "cron": "17 6 * * *",
+     "conclusion": "success"
+    }
+   ],
+   "summary": {
+    "n": 17,
+    "min_h": 1.1,
+    "p50_h": 10.63,
+    "max_h": 20.27,
+    "failures": 0
+   }
+  },
+  "Lordchrist Telegram publisher": {
+   "crons": [
+    "17 16 * * 1,3,6"
+   ],
+   "samples": [
+    {
+     "run_id": 47990937142,
+     "created_at": "2026-12-08T05:01:05Z",
+     "lag_minutes": 764,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 47578333106,
+     "created_at": "2026-12-05T22:41:48Z",
+     "lag_minutes": 384,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46593838376,
+     "created_at": "2026-12-01T06:52:31Z",
+     "lag_minutes": 875,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46196878257,
+     "created_at": "2026-11-28T22:29:12Z",
+     "lag_minutes": 372,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45727994405,
+     "created_at": "2026-11-26T00:20:10Z",
+     "lag_minutes": 483,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45315741591,
+     "created_at": "2026-11-24T02:54:27Z",
+     "lag_minutes": 637,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44952591013,
+     "created_at": "2026-11-21T21:38:32Z",
+     "lag_minutes": 321,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 44416306216,
+     "created_at": "2026-11-18T22:56:44Z",
+     "lag_minutes": 399,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43986036100,
+     "created_at": "2026-11-17T00:14:38Z",
+     "lag_minutes": 477,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43638942154,
+     "created_at": "2026-11-14T20:42:48Z",
+     "lag_minutes": 265,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43113911900,
+     "created_at": "2026-11-11T22:41:52Z",
+     "lag_minutes": 384,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 42726833750,
+     "created_at": "2026-11-10T00:14:57Z",
+     "lag_minutes": 477,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42410067438,
+     "created_at": "2026-11-07T20:14:09Z",
+     "lag_minutes": 237,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42051967392,
+     "created_at": "2026-11-05T15:08:45Z",
+     "lag_minutes": 1371,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 41920116316,
+     "created_at": "2026-11-04T21:52:30Z",
+     "lag_minutes": 335,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 41657555259,
+     "created_at": "2026-11-03T14:49:49Z",
+     "lag_minutes": 1352,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 41545827131,
+     "created_at": "2026-11-02T23:29:32Z",
+     "lag_minutes": 432,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 41484979763,
+     "created_at": "2026-11-02T16:47:56Z",
+     "lag_minutes": 30,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 41313992651,
+     "created_at": "2026-11-01T14:00:28Z",
+     "lag_minutes": 1303,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 41236729968,
+     "created_at": "2026-10-31T19:59:07Z",
+     "lag_minutes": 222,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 40886383665,
+     "created_at": "2026-10-29T13:55:07Z",
+     "lag_minutes": 1298,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 40768812818,
+     "created_at": "2026-10-28T21:04:17Z",
+     "lag_minutes": 287,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 40527620466,
+     "created_at": "2026-10-27T15:06:06Z",
+     "lag_minutes": 1369,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 40502838142,
+     "created_at": "2026-10-27T12:19:21Z",
+     "lag_minutes": 1202,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 40400717431,
+     "created_at": "2026-10-26T21:00:58Z",
+     "lag_minutes": 283,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 40189705427,
+     "created_at": "2026-10-25T11:38:24Z",
+     "lag_minutes": 1161,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 40122312862,
+     "created_at": "2026-10-24T18:47:23Z",
+     "lag_minutes": 150,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 39774705514,
+     "created_at": "2026-10-22T11:59:05Z",
+     "lag_minutes": 1182,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 39649676843,
+     "created_at": "2026-10-21T18:06:08Z",
+     "lag_minutes": 109,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 39394667596,
+     "created_at": "2026-10-20T08:36:53Z",
+     "lag_minutes": 979,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 39310362023,
+     "created_at": "2026-10-19T19:21:55Z",
+     "lag_minutes": 184,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 39110112120,
+     "created_at": "2026-10-18T08:05:27Z",
+     "lag_minutes": 948,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 38727145942,
+     "created_at": "2026-10-15T11:24:48Z",
+     "lag_minutes": 1147,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 38630202464,
+     "created_at": "2026-10-14T20:13:15Z",
+     "lag_minutes": 236,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 38410729970,
+     "created_at": "2026-10-13T14:07:56Z",
+     "lag_minutes": 1310,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 38319889878,
+     "created_at": "2026-10-12T23:01:04Z",
+     "lag_minutes": 404,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 38140499447,
+     "created_at": "2026-10-11T12:45:42Z",
+     "lag_minutes": 1228,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 38082375514,
+     "created_at": "2026-10-10T20:05:34Z",
+     "lag_minutes": 228,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 37784182866,
+     "created_at": "2026-10-08T13:25:09Z",
+     "lag_minutes": 1268,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 37688599047,
+     "created_at": "2026-10-07T21:19:44Z",
+     "lag_minutes": 302,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 37469436696,
+     "created_at": "2026-10-06T13:15:56Z",
+     "lag_minutes": 1258,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 37384012201,
+     "created_at": "2026-10-05T22:40:59Z",
+     "lag_minutes": 383,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 37201644652,
+     "created_at": "2026-10-04T12:18:22Z",
+     "lag_minutes": 1201,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 37147206914,
+     "created_at": "2026-10-03T19:15:01Z",
+     "lag_minutes": 178,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 36866578758,
+     "created_at": "2026-10-01T13:09:01Z",
+     "lag_minutes": 1252,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 36775388882,
+     "created_at": "2026-09-30T20:50:07Z",
+     "lag_minutes": 273,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 36570666152,
+     "created_at": "2026-09-29T12:49:03Z",
+     "lag_minutes": 1232,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 36490219312,
+     "created_at": "2026-09-28T22:04:57Z",
+     "lag_minutes": 347,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 36317469033,
+     "created_at": "2026-09-27T11:58:55Z",
+     "lag_minutes": 1181,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 36265331610,
+     "created_at": "2026-09-26T19:14:04Z",
+     "lag_minutes": 177,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 35994556658,
+     "created_at": "2026-09-24T11:42:12Z",
+     "lag_minutes": 1165,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 35911018168,
+     "created_at": "2026-09-23T19:41:37Z",
+     "lag_minutes": 204,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 35722214908,
+     "created_at": "2026-09-22T11:34:40Z",
+     "lag_minutes": 1157,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 35651068725,
+     "created_at": "2026-09-21T20:26:25Z",
+     "lag_minutes": 249,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 35507524305,
+     "created_at": "2026-09-20T11:19:54Z",
+     "lag_minutes": 1142,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 35461803786,
+     "created_at": "2026-09-19T18:37:47Z",
+     "lag_minutes": 140,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 35216742002,
+     "created_at": "2026-09-17T11:38:22Z",
+     "lag_minutes": 1161,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 35141388874,
+     "created_at": "2026-09-16T19:34:40Z",
+     "lag_minutes": 197,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 34964630305,
+     "created_at": "2026-09-15T11:41:17Z",
+     "lag_minutes": 1164,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 34892216324,
+     "created_at": "2026-09-14T20:19:29Z",
+     "lag_minutes": 242,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 34755398460,
+     "created_at": "2026-09-13T11:48:34Z",
+     "lag_minutes": 1171,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 34711172703,
+     "created_at": "2026-09-12T18:26:03Z",
+     "lag_minutes": 129,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 34470399789,
+     "created_at": "2026-09-10T11:16:11Z",
+     "lag_minutes": 1139,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    },
+    {
+     "run_id": 34394235816,
+     "created_at": "2026-09-09T19:18:08Z",
+     "lag_minutes": 181,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 34219743216,
+     "created_at": "2026-09-08T11:15:37Z",
+     "lag_minutes": 1138,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 34157632544,
+     "created_at": "2026-09-07T19:58:53Z",
+     "lag_minutes": 221,
+     "cron": "17 16 * * 1,3,6",
+     "conclusion": "failure"
+    }
+   ],
+   "summary": {
+    "n": 66,
+    "min_h": 0.5,
+    "p50_h": 7.95,
+    "max_h": 22.85,
+    "failures": 11
+   }
+  },
+  "Secret scanning": {
+   "crons": [
+    "0 4 * * 1"
+   ],
+   "samples": [
+    {
+     "run_id": 47845220016,
+     "created_at": "2026-12-07T14:43:08Z",
+     "lag_minutes": 643,
+     "cron": "0 4 * * 1",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 46444381483,
+     "created_at": "2026-11-30T14:55:36Z",
+     "lag_minutes": 655,
+     "cron": "0 4 * * 1",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 45190182508,
+     "created_at": "2026-11-23T14:03:52Z",
+     "lag_minutes": 603,
+     "cron": "0 4 * * 1",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 43866752668,
+     "created_at": "2026-11-16T12:27:31Z",
+     "lag_minutes": 507,
+     "cron": "0 4 * * 1",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 42618049456,
+     "created_at": "2026-11-09T12:33:48Z",
+     "lag_minutes": 513,
+     "cron": "0 4 * * 1",
+     "conclusion": "success"
+    },
+    {
+     "run_id": 41441261089,
+     "created_at": "2026-11-02T12:00:51Z",
+     "lag_minutes": 480,
+     "cron": "0 4 * * 1",
+     "conclusion": "failure"
+    }
+   ],
+   "summary": {
+    "n": 6,
+    "min_h": 8.0,
+    "p50_h": 10.05,
+    "max_h": 10.92,
+    "failures": 1
+   }
+  }
+ }
+}
