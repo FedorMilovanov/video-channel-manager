@@ -324,6 +324,7 @@
     "src/video_channel_manager/telegram_target_binding_cli.py": 96.87,
     "src/video_channel_manager/telegram_transport.py": 89.0,
     "src/video_channel_manager/telegram_writer_claims.py": 91.08,
+    "src/video_channel_manager/telegram_writer_runtime.py": 92.1,
     "src/video_channel_manager/tools/__init__.py": 100.0,
     "src/video_channel_manager/tools/operational_package_acceptance.py": 92.92,
     "src/video_channel_manager/wave_engine/__init__.py": 100.0,

@@ -7,6 +7,7 @@ from threading import Barrier
 
 import pytest
 from collections.abc import Mapping
+from datetime import date
 from video_channel_manager.telegram_state_ref import StateSnapshot
 from video_channel_manager.telegram_writer_claims import AlreadyAttempted, TelegramWriterClaims, WriterBusy, WriterClaim
 
@@ -158,6 +159,8 @@ def begin_claim(writer: TelegramWriterClaims, publication_id: str = "post-one", 
         content_sha256="sha256:" + content * 64,
         payload_sha256="sha256:" + "b" * 64,
         runtime_sha="c" * 40,
+        dispatch_mode="scheduled",
+        publication_date=date(2026, 12, 10),
     )
 
 
@@ -179,7 +182,7 @@ def test_writer_busy_no_wait_and_verified_history(repos: tuple[Path, Path]) -> N
         a.finish(claim, state="unknown", evidence_sha256="sha256:" + "e" * 64)
 
 
-def test_unknown_is_terminal_for_same_post_but_not_unrelated(repos: tuple[Path, Path]) -> None:
+def test_unknown_blocks_every_writer_until_reconciliation(repos: tuple[Path, Path]) -> None:
     a = TelegramWriterClaims(GitStateRef(repos[0], "state/test"), -100123)
     b = TelegramWriterClaims(GitStateRef(repos[1], "state/test"), -100123)
     claim = begin_claim(a)
@@ -187,8 +190,11 @@ def test_unknown_is_terminal_for_same_post_but_not_unrelated(repos: tuple[Path, 
     with pytest.raises(AlreadyAttempted):
         begin_claim(b, "post-one")
     with pytest.raises(AlreadyAttempted):
-        begin_claim(b, "new-id")
-    assert begin_claim(b, "new-id", "c").publication_id == "new-id"
+        begin_claim(b, "different-id", "a")
+    with pytest.raises(WriterBusy):
+        begin_claim(b, "new-id", "c")
+    with pytest.raises(WriterBusy):
+        b.require_idle()
 
 
 def test_invalid_receipt_leaves_active_claim(repos: tuple[Path, Path]) -> None:
@@ -238,3 +244,183 @@ def test_two_chat_targets_do_not_share_active_slot(repos: tuple[Path, Path]) -> 
     first = begin_claim(TelegramWriterClaims(store, -100123))
     second = begin_claim(TelegramWriterClaims(store, -100456))
     assert first.chat_id != second.chat_id
+
+
+def test_writer_claim_and_external_state_change_are_one_atomic_transaction(
+    repos: tuple[Path, Path],
+) -> None:
+    left, right = repos
+    store = GitStateRef(left, "state/test")
+    writer = TelegramWriterClaims(store, -100123)
+    original = store.snapshot()
+    assert store.read_file(original, "ledger.json") is None
+    newline = bytes([10])
+
+    claim = writer.begin(
+        project_key="test-channel",
+        bot_id=123,
+        publication_id="post-atomic",
+        content_sha256="sha256:" + "a" * 64,
+        payload_sha256="sha256:" + "b" * 64,
+        runtime_sha="c" * 40,
+        dispatch_mode="manual",
+        publication_date=date(2026, 12, 10),
+        attempt_id="1" * 32,
+        expected_files={"ledger.json": None},
+        extra_files={"ledger.json": b"dispatching" + newline},
+    )
+    reader = GitStateRef(right, "state/test")
+    current = reader.snapshot()
+    assert reader.read_file(current, "ledger.json") == b"dispatching" + newline
+    assert TelegramWriterClaims(reader, -100123).read_record(claim).state == "dispatching"
+
+    terminal = writer.finish(
+        claim,
+        state="verified",
+        evidence_sha256="sha256:" + "d" * 64,
+        message_id=43,
+        expected_files={"ledger.json": b"dispatching" + newline, "receipts/1.json": None},
+        extra_files={"ledger.json": b"published" + newline, "receipts/1.json": b"receipt" + newline},
+    )
+    current = reader.snapshot()
+    assert reader.read_file(current, "ledger.json") == b"published" + newline
+    assert reader.read_file(current, "receipts/1.json") == b"receipt" + newline
+    assert (
+        reader.read_file(current, "telegram-writer/v1/100123/active.json")
+        == terminal.model_dump_json().encode("utf-8") + newline
+    )
+
+
+def test_writer_claim_rejects_stale_expected_state_without_claiming(repos: tuple[Path, Path]) -> None:
+    left, right = repos
+    a = GitStateRef(left, "state/test")
+    b = GitStateRef(right, "state/test")
+    b.compare_and_swap(b.snapshot(), {"ledger.json": b"newer"})
+    writer = TelegramWriterClaims(a, -100123)
+    with pytest.raises(StateRefConflict):
+        writer.begin(
+            project_key="test-channel",
+            bot_id=123,
+            publication_id="post-stale",
+            content_sha256="sha256:" + "a" * 64,
+            payload_sha256="sha256:" + "b" * 64,
+            runtime_sha="c" * 40,
+            dispatch_mode="manual",
+            publication_date=date(2026, 12, 10),
+            expected_files={"ledger.json": None},
+            extra_files={"ledger.json": b"stale"},
+        )
+    assert writer.active_record() is None
+
+
+def test_verified_manual_claim_closes_same_day_manual_and_scheduled_writes(
+    repos: tuple[Path, Path],
+) -> None:
+    from datetime import date
+
+    writer = TelegramWriterClaims(GitStateRef(repos[0], "state/test"), -100123)
+    claim = writer.begin(
+        project_key="test-channel",
+        bot_id=123,
+        publication_id="manual-post",
+        content_sha256="sha256:" + "a" * 64,
+        payload_sha256="sha256:" + "b" * 64,
+        runtime_sha="c" * 40,
+        dispatch_mode="manual",
+        publication_date=date(2026, 12, 10),
+    )
+    writer.finish(claim, state="verified", evidence_sha256="sha256:" + "d" * 64, message_id=10)
+
+    with pytest.raises(WriterBusy, match="manual channel slot"):
+        writer.begin(
+            project_key="test-channel",
+            bot_id=123,
+            publication_id="scheduled-same-day",
+            content_sha256="sha256:" + "e" * 64,
+            payload_sha256="sha256:" + "f" * 64,
+            runtime_sha="c" * 40,
+            dispatch_mode="scheduled",
+            publication_date=date(2026, 12, 10),
+        )
+    with pytest.raises(WriterBusy, match="manual channel slot"):
+        writer.begin(
+            project_key="test-channel",
+            bot_id=123,
+            publication_id="manual-same-day",
+            content_sha256="sha256:" + "1" * 64,
+            payload_sha256="sha256:" + "2" * 64,
+            runtime_sha="c" * 40,
+            dispatch_mode="manual",
+            publication_date=date(2026, 12, 10),
+        )
+
+    next_day = writer.begin(
+        project_key="test-channel",
+        bot_id=123,
+        publication_id="scheduled-next-day",
+        content_sha256="sha256:" + "3" * 64,
+        payload_sha256="sha256:" + "4" * 64,
+        runtime_sha="c" * 40,
+        dispatch_mode="scheduled",
+        publication_date=date(2026, 12, 11),
+    )
+    assert next_day.publication_date == date(2026, 12, 11)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "telegram-writer/v1/100123/active.json",
+        "telegram-writer/v1/100456/identity/protected.json",
+        "TELEGRAM-WRITER/v1/100456/content/protected.json",
+        "telegram-writer/v1/100123/attempts/" + "f" * 32 + ".json",
+    ],
+)
+def test_extra_state_cannot_replace_any_reserved_writer_history(repos: tuple[Path, Path], path: str) -> None:
+    store = GitStateRef(repos[0], "state/test")
+    writer = TelegramWriterClaims(store, -100123)
+    before = store.snapshot()
+    with pytest.raises(ValueError, match="reserved writer history"):
+        writer.begin(
+            project_key="test-channel",
+            bot_id=123,
+            publication_id="post-extra",
+            content_sha256="sha256:" + "a" * 64,
+            payload_sha256="sha256:" + "b" * 64,
+            runtime_sha="c" * 40,
+            dispatch_mode="scheduled",
+            publication_date=date(2026, 12, 10),
+            attempt_id="1" * 32,
+            expected_files={path: None},
+            extra_files={path: b"bad"},
+        )
+    assert store.snapshot() == before
+
+
+def test_extra_state_requires_expected_prior_value(repos: tuple[Path, Path]) -> None:
+    store = GitStateRef(repos[0], "state/test")
+    writer = TelegramWriterClaims(store, -100123)
+    before = store.snapshot()
+    with pytest.raises(ValueError, match="prior-value expectation"):
+        writer.begin(
+            project_key="test-channel",
+            bot_id=123,
+            publication_id="post-extra",
+            content_sha256="sha256:" + "a" * 64,
+            payload_sha256="sha256:" + "b" * 64,
+            runtime_sha="c" * 40,
+            dispatch_mode="scheduled",
+            publication_date=date(2026, 12, 10),
+            extra_files={"history.txt": b"bad"},
+        )
+    assert store.snapshot() == before
+    claim = begin_claim(writer)
+    with pytest.raises(ValueError, match="prior-value expectation"):
+        writer.finish(
+            claim,
+            state="verified",
+            evidence_sha256="sha256:" + "d" * 64,
+            message_id=42,
+            extra_files={"history.txt": b"bad"},
+        )
+    assert writer.read_record(claim).state == "dispatching"

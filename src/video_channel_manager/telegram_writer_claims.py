@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import UTC, datetime
+from collections.abc import Mapping
+from datetime import UTC, date, datetime
 from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .telegram_state_ref import GitStateRef, StateRefError, StateSnapshot
+from .telegram_state_ref import GitStateRef, StateRefConflict, StateRefError, StateSnapshot
 
 
 class WriterBusy(StateRefError):
@@ -23,10 +24,12 @@ class AlreadyAttempted(StateRefError):
 class WriterClaim(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     project_key: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,63}$")
     chat_id: int = Field(lt=0)
     bot_id: int = Field(gt=0)
+    dispatch_mode: Literal["manual", "scheduled"]
+    publication_date: date
     publication_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
     content_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     payload_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
@@ -106,6 +109,28 @@ class TelegramWriterClaims:
             raise StateRefError("Writer record has incorrect chat identity")
         return record
 
+    def _checked_additions(
+        self,
+        claim: WriterClaim,
+        expected_files: Mapping[str, bytes | None] | None,
+        extra_files: Mapping[str, bytes] | None,
+    ) -> dict[str, bytes]:
+        additions = dict(extra_files or {})
+        if not additions.keys() <= (expected_files or {}).keys():
+            raise ValueError("Every extra state write requires an exact prior-value expectation")
+        # No caller may overwrite the protocol's indexes, even for another
+        # channel or earlier attempt. The only internal attachments are the
+        # exact attempt and receipt belonging to this claim.
+        allowed = {
+            f"{self.root}/attempts/{claim.attempt_id}.json",
+            f"{self.root}/receipts/{claim.attempt_id}.json",
+        }
+        for path in additions:
+            lower = path.casefold()
+            if (lower == "telegram-writer" or lower.startswith("telegram-writer/")) and path not in allowed:
+                raise ValueError("Extra state write intersects reserved writer history")
+        return additions
+
     def begin(
         self,
         *,
@@ -115,36 +140,79 @@ class TelegramWriterClaims:
         content_sha256: str,
         payload_sha256: str,
         runtime_sha: str,
+        dispatch_mode: Literal["manual", "scheduled"],
+        publication_date: date,
+        attempt_id: str | None = None,
+        expected_files: Mapping[str, bytes | None] | None = None,
+        extra_files: Mapping[str, bytes] | None = None,
     ) -> WriterClaim:
         claim = WriterClaim(
             project_key=project_key,
             chat_id=self.chat_id,
             bot_id=bot_id,
+            dispatch_mode=dispatch_mode,
+            publication_date=publication_date,
             publication_id=publication_id,
             content_sha256=content_sha256,
             payload_sha256=payload_sha256,
             runtime_sha=runtime_sha,
-            attempt_id=uuid4().hex,
+            attempt_id=uuid4().hex if attempt_id is None else attempt_id,
             claimed_at=datetime.now(UTC),
         )
         snapshot = self.store.snapshot()
+        for path, expected in (expected_files or {}).items():
+            if self.store.read_file(snapshot, path) != expected:
+                raise StateRefConflict(f"Expected state file changed before writer claim: {path}")
         if self._read(snapshot, self._identity(claim)) is not None:
             raise AlreadyAttempted("Publication identity already has an attempt")
         if self._read(snapshot, self._content(claim)) is not None:
             raise AlreadyAttempted("Exact content already has an attempt")
         active = self._read(snapshot, self._active)
-        if active is not None and active.state == "dispatching":
-            raise WriterBusy("Channel already has an active attempt")
+        if active is not None and active.state in {"dispatching", "unknown"}:
+            raise WriterBusy("Channel has an active or unresolved provider attempt")
         if active is not None:
             for path in (self._identity(active.claim), self._content(active.claim)):
                 if self._read(snapshot, path) != active:
                     raise StateRefError("Terminal active record differs from history")
+        if (
+            active is not None
+            and active.state == "verified"
+            and active.claim.publication_date == publication_date
+            and (active.claim.dispatch_mode == "manual" or dispatch_mode == "manual")
+        ):
+            raise WriterBusy("A verified publication already occupies the manual channel slot for this date")
         record = _bytes(WriterRecord(claim=claim, state="dispatching"))
-        self.store.compare_and_swap(
-            snapshot,
-            {self._active: record, self._identity(claim): record, self._content(claim): record},
-        )
+        files = {self._active: record, self._identity(claim): record, self._content(claim): record}
+        files.update(self._checked_additions(claim, expected_files, extra_files))
+        self.store.compare_and_swap(snapshot, files)
         return claim
+
+    def read_record(self, claim: WriterClaim) -> WriterRecord:
+        """Read the exact immutable identity/content records for one attempt."""
+        if claim.chat_id != self.chat_id:
+            raise ValueError("Claim target mismatch")
+        snapshot = self.store.snapshot()
+        identity = self._read(snapshot, self._identity(claim))
+        content = self._read(snapshot, self._content(claim))
+        if identity is None or content is None or identity != content or identity.claim != claim:
+            raise StateRefError("Writer identity and content records do not prove this exact attempt")
+        return identity
+
+    def active_record(self) -> WriterRecord | None:
+        """Return the channel's exact current record; corrupt state fails closed."""
+        snapshot = self.store.snapshot()
+        active = self._read(snapshot, self._active)
+        if active is not None:
+            for path in (self._identity(active.claim), self._content(active.claim)):
+                if self._read(snapshot, path) != active:
+                    raise StateRefError("Active record differs from history")
+        return active
+
+    def require_idle(self) -> None:
+        """Reject overlapping execution or unresolved channel provider effects."""
+        active = self.active_record()
+        if active is not None and active.state in {"dispatching", "unknown"}:
+            raise WriterBusy("Channel has an active or unresolved provider attempt")
 
     def finish(
         self,
@@ -153,18 +221,23 @@ class TelegramWriterClaims:
         state: Literal["verified", "unknown", "not_dispatched"],
         evidence_sha256: str,
         message_id: int | None = None,
+        expected_files: Mapping[str, bytes | None] | None = None,
+        extra_files: Mapping[str, bytes] | None = None,
     ) -> WriterRecord:
         """Persist the exact terminal outcome and release the active slot.
 
         Unknown applies only after the trusted caller's provider invocation
-        returned without definitive effect evidence. It blocks same identity
-        and content. A crashed owner remains active pending reconciliation.
+        returned without definitive effect evidence. It blocks same identity, content and new channel claims pending
+        reconciliation. A crashed owner remains active pending reconciliation.
         """
         if claim.chat_id != self.chat_id:
             raise ValueError("Claim target mismatch")
         if state not in {"verified", "unknown", "not_dispatched"}:
             raise ValueError("Only terminal outcomes are accepted")
         snapshot = self.store.snapshot()
+        for path, expected in (expected_files or {}).items():
+            if self.store.read_file(snapshot, path) != expected:
+                raise StateRefConflict(f"Expected state file changed before writer completion: {path}")
         paths = (self._active, self._identity(claim), self._content(claim))
         for path in paths:
             record = self._read(snapshot, path)
@@ -177,5 +250,7 @@ class TelegramWriterClaims:
             evidence_sha256=evidence_sha256,
             finished_at=datetime.now(UTC),
         )
-        self.store.compare_and_swap(snapshot, dict.fromkeys(paths, _bytes(result)))
+        files = dict.fromkeys(paths, _bytes(result))
+        files.update(self._checked_additions(claim, expected_files, extra_files))
+        self.store.compare_and_swap(snapshot, files)
         return result

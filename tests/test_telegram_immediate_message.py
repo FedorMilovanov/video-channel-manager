@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +93,8 @@ def operation(
         content_sha256=prepared.content_sha256,
         payload_sha256=payload.provider_payload_sha256,
         runtime_sha="a" * 40,
+        dispatch_mode="manual",
+        publication_date=date(2026, 12, 10),
         attempt_id="b" * 32,
         claimed_at=now,
     )
@@ -205,3 +207,19 @@ def test_cli_preview_is_provider_inert_and_preserves_exact_bytes(
     prepared = PreparedImmediateMessage.model_validate_json(capsys.readouterr().out)
     assert prepared.payload.html_text == raw
     validate_prepared_message(profile, binding, prepared, approved_request_sha256=prepared.request_sha256)
+
+
+def test_immediate_and_scheduled_same_content_digest(
+    target: tuple[TelegramChannelProfile, TelegramTargetBinding],
+) -> None:
+    from video_channel_manager.telegram_multichannel_transport import render_message_payload
+    from video_channel_manager.telegram_writer_runtime import canonical_content_sha256
+
+    profile, _binding = target
+    html = "<b>Same</b>\n\n<blockquote>Quote</blockquote>"
+    direct = prepare(target, "immediate-proof", html)
+    scheduled = render_message_payload(
+        profile, publication_id=profile.publication_id_prefix + "scheduled-proof", html_text=html
+    )
+    assert direct.content_sha256 == canonical_content_sha256(scheduled)
+    assert direct.payload.provider_payload_sha256 != scheduled.provider_payload_sha256

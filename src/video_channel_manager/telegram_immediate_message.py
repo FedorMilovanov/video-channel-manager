@@ -16,6 +16,7 @@ from .telegram_multichannel_transport import (
 )
 from .telegram_target_binding import TelegramTargetBinding
 from .telegram_writer_claims import WriterClaim
+from .telegram_writer_runtime import canonical_content_sha256
 
 
 def _digest(value: dict[str, Any]) -> str:
@@ -53,14 +54,7 @@ def prepare_immediate_message(
     payload = render_message_payload(profile, publication_id=publication_id, html_text=html_text)
     if not payload.expected_plain_text.strip():
         raise ValueError("Publication must contain visible text")
-    content_sha256 = _digest(
-        {
-            "kind": "message",
-            "text": payload.expected_plain_text,
-            "entities": [e.model_dump(mode="json") for e in payload.expected_entities],
-            "link_preview_disabled": payload.link_preview_disabled,
-        }
-    )
+    content_sha256 = canonical_content_sha256(payload)
     request_sha256 = _digest(
         {
             "schema_version": 1,
