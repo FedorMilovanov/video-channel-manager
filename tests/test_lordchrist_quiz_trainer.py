@@ -6,7 +6,12 @@ from pathlib import Path
 import pytest
 
 from video_channel_manager.editorial._bible_trainer_links import BIBLE_TRAINER_QUIZ_URL
-from video_channel_manager.lordchrist_quiz_trainer import QUIZ_TRAINER_LABEL, render_quiz_trainer_explanation
+from video_channel_manager.lordchrist_quiz_trainer import (
+    QUIZ_TRAINER_LABEL,
+    quiz_trainer_receipt_matches,
+    render_quiz_trainer_explanation,
+    require_quiz_trainer_payload,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "content/telegram/lordchrist/quiz/lordchrist-quiz-series-04.json"
@@ -70,3 +75,57 @@ def test_exact_200_limit_and_no_silent_truncation() -> None:
 def test_invalid_editorial_source_is_rejected(source: str) -> None:
     with pytest.raises(ValueError):
         render_quiz_trainer_explanation(source)
+
+def test_exact_trainer_payload_and_provider_receipt() -> None:
+    text, entities = render_quiz_trainer_explanation("📖 Текст.\n\nРим. 5:17–19.")
+    require_quiz_trainer_payload(text, entities)
+    raw = entities[0].model_dump(mode="json")
+    assert quiz_trainer_receipt_matches(
+        text, entities, {"explanation": text, "explanation_entities": [raw]}
+    )
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"url": "https://t.me/anotherbot"},
+        {"url": "https://t.me/milovanovaibot?startapp=v1_tg_pin__home"},
+        {"offset": 1},
+        {"length": 1},
+        {"type": "bold"},
+    ],
+)
+def test_trainer_payload_rejects_entity_tampering(change: dict[str, object]) -> None:
+    text, entities = render_quiz_trainer_explanation("Текст.\n\nЕвр. 10:11–14.")
+    wrong = entities[0].model_copy(update=change)
+    with pytest.raises(ValueError, match="canonical CTA"):
+        require_quiz_trainer_payload(text, (wrong,))
+
+
+def test_trainer_receipt_rejects_missing_drifted_or_additional_entities() -> None:
+    text, entities = render_quiz_trainer_explanation("📖 Текст.\n\nРим. 5:17–19.")
+    raw = entities[0].model_dump(mode="json")
+    invalid = [
+        None,
+        {},
+        {"explanation": text},
+        {"explanation": text + "!", "explanation_entities": [raw]},
+        {"explanation": text, "explanation_entities": []},
+        {"explanation": text, "explanation_entities": [raw, raw]},
+        {"explanation": text, "explanation_entities": [{**raw, "offset": entities[0].offset - 1}]},
+        {"explanation": text, "explanation_entities": [{**raw, "offset": str(entities[0].offset)}]},
+        {"explanation": text, "explanation_entities": [{**raw, "length": True}]},
+        {"explanation": text, "explanation_entities": [{**raw, "url": "https://example.test"}]},
+        {"explanation": text, "explanation_entities": [{**raw, "type": "url"}]},
+    ]
+    for returned_poll in invalid:
+        assert not quiz_trainer_receipt_matches(text, entities, returned_poll)
+
+
+def test_trainer_payload_rejects_missing_or_repeated_cta() -> None:
+    text, entities = render_quiz_trainer_explanation("Текст.\n\nЕвр. 10:11–14.")
+    for invalid in (text.removesuffix(QUIZ_TRAINER_LABEL), text + "\n" + QUIZ_TRAINER_LABEL):
+        with pytest.raises(ValueError, match="invalid native quiz trainer explanation"):
+            require_quiz_trainer_payload(invalid, entities)
+    with pytest.raises(ValueError, match="canonical CTA"):
+        require_quiz_trainer_payload(text, ())
