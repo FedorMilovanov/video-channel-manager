@@ -37,7 +37,6 @@ jobs:
       RELEASE_DIGEST: sha256:62c30367019a08de34d8067099454b3e3b49e36f3bdd1cdb2cd9a68ace4bf2b5
       PUBLICATION_ID: legendary-poet-quiz-borodino-mamluks-20261209
       STATE_BRANCH: state/legendary-poet-telegram
-      STATE_DIR: ${{ runner.temp }}/legendary-poet-state
       RELEASE_RELATIVE_DIR: content/telegram/legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209
       ENVELOPE_PATH: .runtime/legendary-quiz-dispatch.json
       OUTCOME_PATH: .runtime/legendary-quiz-outcome.json
@@ -63,6 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .runtime
+          echo "STATE_DIR=$RUNNER_TEMP/legendary-poet-state" >> "$GITHUB_ENV"
           python - <<'PY'
           import hashlib
           import os
