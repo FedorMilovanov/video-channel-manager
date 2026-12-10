@@ -7,6 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+import yaml
 
 from scripts.lordchrist_quote_v6_publisher import (
     EXPECTED_DIGEST,
@@ -362,6 +363,20 @@ def test_quote_v6_fault_after_response_before_commit_cannot_replay(
     assert durable.entries[FIRST_ID].state == "dispatching"
     assert durable.entries[FIRST_ID].provider_effect == "may_exist"
     assert strict_next_post(queue, durable)[0] is None
+
+
+def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
+    workflow = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    options = workflow["on"]["workflow_dispatch"]["inputs"]["action"]["options"]
+    assert options == ["migrate-attribution-spacing-v6", "skip-blocked", "publish"]
+
+    text = WORKFLOW.read_text(encoding="utf-8")
+    for action in ("initialize", "migrate-restyle", "migrate-editorial-v2", "migrate-editorial-v3"):
+        assert action not in options
+        assert f'if [[ "$V6_ACTION" == "{action}" ]]; then' not in text
+    assert "Initialize exactly one separate v6 ledger" not in text
+    assert "Persist new independent v6 ledger before canary" not in text
+    assert 'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then' in text
 
 
 RETIRED_MUTATIONS = (
