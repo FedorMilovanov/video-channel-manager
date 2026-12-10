@@ -9,8 +9,6 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "lordchrist-telegram-poster.yml"
 SCHEDULE = ROOT / "content" / "telegram" / "lordchrist" / "production-schedule.json"
-HISTORICAL_CRON = "17 16 * * 1,3,6"
-
 MOSCOW = ZoneInfo("Europe/Moscow")
 CRON_PATTERN = re.compile(r'- cron: "(?P<cron>[^"]+)"')
 
@@ -45,7 +43,15 @@ def _eligible_day(cron: str) -> datetime:
 
 def test_expired_historical_cycle_is_manual_only_until_a_new_release() -> None:
     workflow = _workflow()
-    release_path = ROOT / "content" / "telegram" / "lordchrist" / "historical-editorial" / "v1" / "production-release-2026-09-cycle-02.json"
+    release_path = (
+        ROOT
+        / "content"
+        / "telegram"
+        / "lordchrist"
+        / "historical-editorial"
+        / "v1"
+        / "production-release-2026-09-cycle-02.json"
+    )
     release = json.loads(release_path.read_text(encoding="utf-8"))
 
     assert _workflow_crons() == []
