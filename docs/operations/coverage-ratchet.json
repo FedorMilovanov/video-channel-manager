@@ -243,6 +243,7 @@
     "src/video_channel_manager/platforms/youtube/store.py": 92.72,
     "src/video_channel_manager/platforms/youtube/tlp_localization_reconcile.py": 86.02,
     "src/video_channel_manager/platforms/youtube/tlp_localization_source.py": 90.0,
+    "src/video_channel_manager/platforms/youtube/tlp_metadata_policy.py": 100.0,
     "src/video_channel_manager/platforms/youtube/write_lock.py": 82.0,
     "src/video_channel_manager/platforms/youtube/writer.py": 89.27,
     "src/video_channel_manager/poetry_quote_shorts.py": 91.0,

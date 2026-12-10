@@ -15,7 +15,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, timedelta
+import re
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -35,6 +36,7 @@ from video_channel_manager.telegram_multichannel_state import (
     GenericPublicationLedger,
     initialize_ledger,
     load_ledger,
+    save_ledger,
     verify_ledger_against_release,
 )
 from video_channel_manager.lordchrist_quiz_trainer import render_quiz_trainer_explanation
@@ -519,11 +521,67 @@ def preview_series04_trainer_successor(
     return candidate, projected
 
 
+def series04_trainer_successor_path() -> Path:
+    return QUIZ_DIR / "lordchrist-quiz-series-04-v2-runtime.json"
+
+
+def select_series04_runtime(state_checkout: Path) -> Path:
+    """Select the immutable release by the durable ledger, never by file presence."""
+    ledger_path = state_checkout / series_ledger_relative_path("lordchrist-quiz-series-04")
+    ledger = GenericPublicationLedger.model_validate_json(ledger_path.read_text(encoding="utf-8"))
+    if ledger.release_id == "lordchrist-quiz-series-04-v1":
+        path = series_runtime_path("lordchrist-quiz-series-04")
+    elif ledger.release_id == "lordchrist-quiz-series-04-v2":
+        path = series04_trainer_successor_path()
+    else:
+        raise ValueError("unexpected Series 04 ledger release identity")
+    release = load_quiz_release(path)
+    require_execution_not_held(release)
+    verify_ledger_against_release(ledger, release)
+    return path
+
+
+def activate_series04_trainer_successor(state_checkout: Path, *, confirm: str) -> GenericPublicationLedger:
+    """Apply one separately authorized successor to the isolated writer checkout.
+
+    The caller owns the canonical writer lock and must compare-and-swap the
+    exact remote state commit. This command never contacts Telegram or grants
+    execution authority.
+    """
+    match = re.fullmatch(r"ACTIVATE-TRAINER:@lordchrist:(sha256:[0-9a-f]{64}):(sha256:[0-9a-f]{64})", confirm)
+    if match is None:
+        raise ValueError("exact successor candidate and ledger snapshot confirmation required")
+    expected_candidate, expected_snapshot = match.groups()
+    path = state_checkout / series_ledger_relative_path("lordchrist-quiz-series-04")
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("exact existing protected quiz ledger required")
+    raw = path.read_bytes()
+    candidate, projected = preview_series04_trainer_successor(
+        raw, expected_ledger_sha256=expected_snapshot, as_of=datetime.now(UTC)
+    )
+    if candidate.candidate_digest() != expected_candidate:
+        raise ValueError("successor candidate differs from the exact confirmation")
+    approved = load_quiz_release(series04_trainer_successor_path())
+    if not approved.release_authorized or approved.candidate_digest() != expected_candidate:
+        raise ValueError("successor release is not separately authorized for the exact candidate")
+    require_execution_not_held(approved)
+    migrated = GenericPublicationLedger.model_validate(
+        {**projected.model_dump(mode="json"), "release_digest": approved.digest}
+    )
+    verify_ledger_against_release(migrated, approved)
+    if path.read_bytes() != raw:
+        raise ValueError("protected quiz ledger changed during cutover preparation")
+    save_ledger(path, migrated)
+    return migrated
+
+
 def series_state_init(series_id: str, state_checkout: Path) -> Path:
     _, release = _load_series_bundle(series_id)
     require_execution_not_held(release)
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if ledger_path.exists():
+        if series_id == "lordchrist-quiz-series-04":
+            release = load_quiz_release(select_series04_runtime(state_checkout))
         load_ledger(ledger_path, release)
         return ledger_path
     ledger: GenericPublicationLedger = initialize_ledger(release)
@@ -537,6 +595,8 @@ def series_state_check(series_id: str, state_checkout: Path) -> dict[str, int]:
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if not ledger_path.exists():
         raise ValueError("quiz series publication ledger is not initialized")
+    if series_id == "lordchrist-quiz-series-04":
+        release = load_quiz_release(select_series04_runtime(state_checkout))
     ledger = load_ledger(ledger_path, release)
     counts: dict[str, int] = {}
     for entry in ledger.entries.values():
@@ -837,6 +897,13 @@ def main(argv: list[str] | None = None) -> int:
     preview.add_argument("--expected-ledger-sha256", required=True)
     preview.add_argument("--as-of", required=True)
 
+    select_series04 = sub.add_parser("select-series04-runtime")
+    select_series04.add_argument("--state-checkout", type=Path, required=True)
+
+    activate_series04 = sub.add_parser("activate-series04-trainer-successor")
+    activate_series04.add_argument("--state-checkout", type=Path, required=True)
+    activate_series04.add_argument("--confirm", required=True)
+
     args = parser.parse_args(argv)
     if args.command == "build-runtime":
         profile = load_channel_profile(PROFILE_PATH)
@@ -899,6 +966,11 @@ def main(argv: list[str] | None = None) -> int:
                 ensure_ascii=False,
             )
         )
+    elif args.command == "select-series04-runtime":
+        print(select_series04_runtime(args.state_checkout))
+    elif args.command == "activate-series04-trainer-successor":
+        migrated = activate_series04_trainer_successor(args.state_checkout, confirm=args.confirm)
+        print(json.dumps({"release_id": migrated.release_id, "release_digest": migrated.release_digest}))
     return 0
 
 

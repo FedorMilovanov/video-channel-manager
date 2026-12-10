@@ -25,8 +25,9 @@ on:
           - publish
           - publish-exact-slot
           - reconcile-outcome
+          - activate-trainer-successor
       confirm:
-        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>
+        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>, or ACTIVATE-TRAINER:@lordchrist:<candidate sha256>:<ledger snapshot sha256>
         required: false
         type: string
       source_run_id:
@@ -100,8 +101,9 @@ jobs:
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           python -m video_channel_manager.lordchrist_quiz validate-series \
             --series-id lordchrist-quiz-series-04 --require-execution-authorized
+          release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout .state/lordchrist)"
           decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
-            --release content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-runtime.json \
+            --release "$release_path" \
             --ledger .state/lordchrist/content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json \
             --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
@@ -179,6 +181,15 @@ jobs:
             exit 3
           }
 
+      - name: Check out durable quiz state read-only for release selection
+        if: github.event_name == 'schedule' || inputs.operation == 'publish' || inputs.operation == 'publish-exact-slot' || inputs.operation == 'reconcile-outcome'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Resolve operation and authority gate
         id: gate
         env:
@@ -238,6 +249,14 @@ jobs:
               EXACT_SLOT_ID="$PUBLICATION_ID"
               OPERATION="publish"
               ;;
+            activate-trainer-successor)
+              [[ "$EVENT_NAME" == "workflow_dispatch" && "$CONFIRM" =~ ^ACTIVATE-TRAINER:@lordchrist:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || {
+                echo "exact successor and ledger confirmation required" >&2
+                exit 3
+              }
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$SERIES_ID" --require-execution-authorized
+              ;;
             reconcile-outcome)
               [[ "$EVENT_NAME" == "workflow_dispatch" ]] || {
                 echo "reconcile-outcome requires workflow_dispatch" >&2
@@ -272,7 +291,11 @@ jobs:
           echo "operation=$OPERATION" >> "$GITHUB_OUTPUT"
           echo "dispatch_mode=$DISPATCH_MODE" >> "$GITHUB_OUTPUT"
           echo "exact_slot_id=$EXACT_SLOT_ID" >> "$GITHUB_OUTPUT"
-          echo "release_path=content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json" >> "$GITHUB_OUTPUT"
+          release_path="content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json"
+          if [[ "$OPERATION" == "publish" || "$OPERATION" == "reconcile-outcome" ]]; then
+            release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout "$STATE_DIR")"
+          fi
+          echo "release_path=$release_path" >> "$GITHUB_OUTPUT"
           echo "ledger_relative_path=content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
           echo "ledger_path=$STATE_DIR/content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
 
@@ -281,7 +304,7 @@ jobs:
         run: echo "Exact lordchrist quiz series bundle is valid. This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main CI proof before state/provider path
-        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'activate-trainer-successor'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -291,15 +314,6 @@ jobs:
             --workflow ci.yml \
             --sha "$GITHUB_SHA" \
             --wait-seconds 0
-
-      - name: Check out durable quiz state read-only for outcome proof
-        if: steps.gate.outputs.operation == 'reconcile-outcome'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: state/lordchrist-telegram
-          path: .state/lordchrist
-          fetch-depth: 0
-          persist-credentials: false
 
       - name: Prove and download exact archived quiz provider outcome
         if: steps.gate.outputs.operation == 'reconcile-outcome'
@@ -344,6 +358,31 @@ jobs:
           path: .state/lordchrist
           fetch-depth: 0
           persist-credentials: true
+
+      - name: Activate separately authorized trainer successor without provider access
+        if: steps.gate.outputs.operation == 'activate-trainer-successor'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          python -m video_channel_manager.lordchrist_quiz activate-series04-trainer-successor \
+            --state-checkout "$STATE_DIR" --confirm "$CONFIRM"
+          git -C "$STATE_DIR" config user.name "lordchrist-quiz[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "${{ steps.gate.outputs.ledger_relative_path }}"
+          [[ "$(git -C "$STATE_DIR" diff --cached --name-only)" == "${{ steps.gate.outputs.ledger_relative_path }}" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          git -C "$STATE_DIR" commit -m "Activate exact Series 04 trainer successor [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$local_sha" ]]
+          python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout "$STATE_DIR"
 
       - name: Reconcile archived quiz outcome without provider access
         if: steps.gate.outputs.operation == 'reconcile-outcome'

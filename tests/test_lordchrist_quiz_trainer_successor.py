@@ -5,11 +5,16 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
+import yaml
 
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold, require_execution_not_held
+from video_channel_manager.telegram_release_review import authorize_release_candidate
+from video_channel_manager.telegram_channel_profile import load_channel_profile
+from video_channel_manager.telegram_target_binding import load_target_binding
 from video_channel_manager.telegram_multichannel_state import (
     GenericLedgerEntry,
     initialize_ledger,
@@ -197,3 +202,89 @@ def test_preview_cli_does_not_write_state(tmp_path, capsys):
     assert preview["candidate"]["release_authorized"] is False
     assert path.read_bytes() == raw
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_cutover_requires_exact_separate_authority_and_keeps_v1_until_success(tmp_path, monkeypatch):
+    old, ledger = _snapshot()
+    raw = ledger.model_dump_json().encode()
+    ledger_path = tmp_path / quiz.series_ledger_relative_path(SERIES)
+    ledger_path.parent.mkdir(parents=True)
+    ledger_path.write_bytes(raw)
+    candidate, _ = _preview(ledger)
+    confirm = f"ACTIVATE-TRAINER:@lordchrist:{candidate.candidate_digest()}:{_digest(raw)}"
+    successor_path = tmp_path / "successor.json"
+    monkeypatch.setattr(quiz, "series04_trainer_successor_path", lambda: successor_path)
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr(quiz, "datetime", FrozenDateTime)
+    assert quiz.select_series04_runtime(tmp_path) == quiz.series_runtime_path(SERIES)
+    with pytest.raises(ValueError, match="confirmation required"):
+        quiz.activate_series04_trainer_successor(tmp_path, confirm="ACTIVATE")
+    with pytest.raises(ValueError, match="snapshot changed"):
+        quiz.activate_series04_trainer_successor(tmp_path, confirm=confirm[:-1] + ("1" if confirm[-1] == "0" else "0"))
+    with pytest.raises(ValueError, match="invalid lordchrist quiz release"):
+        quiz.activate_series04_trainer_successor(tmp_path, confirm=confirm)
+    successor_path.write_text(candidate.model_dump_json(), encoding="utf-8")
+    with pytest.raises(ValueError, match="not separately authorized"):
+        quiz.activate_series04_trainer_successor(tmp_path, confirm=confirm)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    approved = authorize_release_candidate(
+        candidate,
+        profile=profile,
+        binding=binding,
+        expected_candidate_sha256=candidate.candidate_digest(),
+        reviewed_by="synthetic test only",
+        reviewed_at=NOW,
+    )
+    successor_path.write_text(approved.model_dump_json(), encoding="utf-8")
+    with pytest.raises(EditorialExecutionHold):
+        quiz.activate_series04_trainer_successor(tmp_path, confirm=confirm)
+    assert ledger_path.read_bytes() == raw
+    assert quiz.select_series04_runtime(tmp_path) == quiz.series_runtime_path(SERIES)
+
+    # Simulate the separately granted exact release authority, not a production bypass.
+    def fixture_gate(release):
+        if release != approved:
+            require_execution_not_held(release)
+
+    monkeypatch.setattr(quiz, "require_execution_not_held", fixture_gate)
+    migrated = quiz.activate_series04_trainer_successor(tmp_path, confirm=confirm)
+    assert migrated.release_id == approved.release_id
+    assert migrated.release_digest == approved.digest
+    assert migrated.entries[old.items[1].publication_id] == ledger.entries[old.items[1].publication_id]
+    assert quiz.select_series04_runtime(tmp_path) == successor_path
+    assert quiz.series_state_check(SERIES, tmp_path) == {"skipped": 1, "published": 4, "pending": 3}
+    after = ledger_path.read_bytes()
+    with pytest.raises(ValueError, match="snapshot changed"):
+        quiz.activate_series04_trainer_successor(tmp_path, confirm=confirm)
+    assert ledger_path.read_bytes() == after
+
+
+def test_cutover_is_same_writer_no_provider_and_selection_is_ledger_bound():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load(
+        (root / ".github/workflows/lordchrist-quiz-series-04-poster.yml").read_text(encoding="utf-8")
+    )
+    assert set(workflow["jobs"]) == {"scheduled-admission", "exact-control-plane"}
+    admission = workflow["jobs"]["scheduled-admission"]
+    writer = workflow["jobs"]["exact-control-plane"]
+    assert writer["concurrency"]["group"] == "lordchrist-telegram-publisher"
+    assert "select-series04-runtime" in json.dumps(admission)
+    gate = next(step for step in writer["steps"] if step.get("id") == "gate")
+    assert "select-series04-runtime" in gate["run"]
+    cutover = next(step for step in writer["steps"] if step.get("name", "").startswith("Activate separately authorized"))
+    assert cutover["if"] == "steps.gate.outputs.operation == 'activate-trainer-successor'"
+    assert "secrets." not in json.dumps(cutover)
+    assert "send-once" not in cutover["run"]
+    assert cutover["run"].count("ls-remote") == 3
+    assert cutover["run"].count("commits/main") == 2
+    assert "git -C \"$STATE_DIR\" push origin" in cutover["run"]
+    assert "--force" not in cutover["run"]
+    assert "activate-trainer-successor" in next(
+        step["if"] for step in writer["steps"] if step.get("name", "").startswith("Require exact current-main CI")
+    )
