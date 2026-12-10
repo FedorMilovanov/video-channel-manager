@@ -74,6 +74,19 @@ jobs:
               raise SystemExit("Corrected article blob not approved")
           print("Exact approved article confirmed")
           PY
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
+
       - name: Correct existing Telegram message with one-shot durable claims
         shell: bash
         env:
@@ -81,3 +94,16 @@ jobs:
           LORDCHRIST_TELEGRAPH_ACCESS_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAPH_ACCESS_TOKEN }}
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         run: bash scripts/charnock-corrective-release.sh
+
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release

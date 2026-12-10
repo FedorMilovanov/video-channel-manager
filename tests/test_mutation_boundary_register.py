@@ -702,3 +702,38 @@ def test_youtube_release_classified_write_is_discovered_by_method_and_resource()
         ("youtube_release_api:POST:thumbnails.set", "snippet.py", "YouTubeReleaseProvider.thumbnail")
     ]
     assert visitor.violations == []
+
+
+def test_lordchrist_shared_admission_covers_every_serialized_writer_job() -> None:
+    from video_channel_manager.telegram_writer_claims import LORDCHRIST_WORKFLOW_JOBS
+
+    discovered = {}
+    for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not isinstance(workflow, dict):
+            continue
+        top_group = workflow.get("concurrency") or {}
+        for job_name, job in (workflow.get("jobs") or {}).items():
+            group = job.get("concurrency", top_group)
+            if not isinstance(group, dict) or group.get("group") != "lordchrist-telegram-publisher":
+                continue
+            discovered.setdefault(path.name, set()).add(job_name)
+            steps = job["steps"]
+            acquire = [i for i, step in enumerate(steps) if step.get("id") == "shared_admission"]
+            release = [
+                i for i, step in enumerate(steps) if step.get("name") == "Release shared LordChrist writer admission"
+            ]
+            assert len(acquire) == len(release) == 1, (path.name, job_name)
+            a, r = acquire[0], release[0]
+            assert a < r == len(steps) - 1
+            assert "--action acquire" in steps[a]["run"]
+            assert "--action release" in steps[r]["run"]
+            assert "steps.shared_admission.outcome == 'success'" in steps[r]["if"]
+            assert "!cancelled()" in steps[r]["if"]
+            for i, step in enumerate(steps):
+                if (
+                    step.get("uses", "").startswith("actions/checkout@")
+                    and step.get("with", {}).get("ref") == "state/lordchrist-telegram"
+                ):
+                    assert a < i < r, (path.name, job_name, step.get("name"))
+    assert discovered == LORDCHRIST_WORKFLOW_JOBS

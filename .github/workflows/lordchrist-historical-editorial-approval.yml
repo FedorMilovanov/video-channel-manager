@@ -79,6 +79,19 @@ jobs:
             --workflow ci.yml \
             --sha "$GITHUB_SHA"
 
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
+
       - name: Check out shared LordChrist state with writer credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,3 +177,16 @@ jobs:
               raise SystemExit("Recurring schedule activation is not bound to editorial approval.")
           print("Historical v2 editorial approval is durable; no provider mutation was performed by this workflow.")
           PY
+
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release

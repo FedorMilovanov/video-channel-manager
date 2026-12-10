@@ -225,6 +225,20 @@ jobs:
           echo "publication_id=$publication_id" >> "$GITHUB_OUTPUT"
           echo "scheduled_slot=$scheduled_slot" >> "$GITHUB_OUTPUT"
 
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        if: steps.intent.outputs.do_publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
+
       - name: Check out publication ledger read-only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -936,6 +950,19 @@ jobs:
         shell: bash
         run: python -m video_channel_manager.telegram_quote_status
 
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release
+
   historical-rich:
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -1034,6 +1061,19 @@ jobs:
           python -m video_channel_manager.telegram_historical_production preflight \
             --release "$HISTORICAL_RELEASE_PATH" \
             --output "$HISTORICAL_TARGET_PROOF_PATH"
+
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
 
       - name: Check out shared LordChrist state read-only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1272,6 +1312,19 @@ jobs:
             --release "$HISTORICAL_RELEASE_PATH" \
             --ledger "$HISTORICAL_LEDGER_PATH"
 
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release
+
   charnock-rich:
     # Retained manual rich-v1 editorial compatibility only. Scheduled Charnock
     # delivery belongs solely to lordchrist-charnock-scheduled-reissue.yml.
@@ -1330,6 +1383,20 @@ jobs:
             --publication-id "$PUBLICATION_ID" \
             --media-base-url "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}"
 
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        if: steps.article.outputs.publication_id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
+
       - name: Publish the article through the shared rich boundary
         if: steps.article.outputs.publication_id != ''
         shell: bash
@@ -1343,3 +1410,16 @@ jobs:
             --publication-id "$PUBLICATION_ID" \
             --media-base-url "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}" \
             --outcome "rich-article-outcome.json"
+
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release

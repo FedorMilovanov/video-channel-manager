@@ -292,6 +292,20 @@ jobs:
             --sha "$GITHUB_SHA" \
             --wait-seconds 0
 
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        if: steps.gate.outputs.operation != 'validate'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
+
       - name: Check out durable quiz state read-only for outcome proof
         if: steps.gate.outputs.operation == 'reconcile-outcome'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -702,3 +716,16 @@ jobs:
             echo "Telegram send was not verified; exact outcome is durable and blind replay is blocked." >&2
             exit "$status"
           fi
+
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release

@@ -161,14 +161,6 @@ jobs:
           print("Four exact video source bindings and write-authority profile verified without provider access")
           PY
 
-      - name: Checkout independent protected shared LordChrist state
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: state/lordchrist-telegram
-          path: .state/lordchrist
-          fetch-depth: 0
-          persist-credentials: true
-
       - name: Determine fully read-only mode or exact bootstrap mode
         id: action
         env:
@@ -192,6 +184,28 @@ jobs:
             exit 3
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        if: steps.action.outputs.mode != 'validate'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
+
+      - name: Checkout independent protected shared LordChrist state
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 0
+          persist-credentials: true
 
       - name: Initialize exact four-item ledger only when requested or CI first succeeds
         if: steps.action.outputs.mode == 'initialize'
@@ -424,3 +438,16 @@ jobs:
             echo "Not confirmed as published; durable non-replayable outcome captured" >&2
             exit 4
           }
+
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release

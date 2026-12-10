@@ -71,6 +71,19 @@ jobs:
           python -m pip install --disable-pip-version-check \
             --only-binary=:all: \
             -r requirements/telegram-publisher.txt
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
+
       - name: Select exact calendar slot and prove separately authorized immutable manifest
         id: due
         shell: bash
@@ -172,3 +185,16 @@ jobs:
           EXPECTED_RECEIPT_SHA256: ${{ steps.due.outputs.receipt_sha256 }}
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ steps.due.outputs.mode == 'send' && secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN || '' }}
         run: bash scripts/lordchrist_charnock_reschedule.sh
+
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release

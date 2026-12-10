@@ -547,3 +547,158 @@ def test_admission_cannot_be_overwritten_by_extra_state_files(repos: tuple[Path,
             extra_files={path: b"bad"},
         )
     workflow.require_idle()
+
+
+@pytest.fixture
+def workflow_adapter_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from video_channel_manager import telegram_writer_claims as mod
+
+    env = {
+        "GITHUB_ACTIONS": "true",
+        "GITHUB_REPOSITORY": mod.LORDCHRIST_REPOSITORY,
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_JOB": "quote-v6",
+        "GITHUB_WORKFLOW_REF": f"{mod.LORDCHRIST_REPOSITORY}/.github/workflows/lordchrist-quote-v6-publisher.yml@refs/heads/main",
+        "GITHUB_SHA": "a" * 40,
+        "GITHUB_RUN_ID": "123",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_WORKSPACE": str(tmp_path),
+        "GH_TOKEN": "TEST_ONLY",
+    }
+    calls = []
+
+    class Store:
+        def __init__(self, repo, branch, *, workflow_auth):
+            assert repo == tmp_path
+            assert branch == "state/lordchrist-telegram"
+            assert workflow_auth is True
+            calls.append("store")
+
+        def _git(self, *args):
+            if args[0] == "remote":
+                return f"https://github.com/{mod.LORDCHRIST_REPOSITORY}.git".encode()
+            if args[0] == "rev-parse":
+                return b"a" * 40
+            if args[0] == "ls-remote":
+                return b"a" * 40 + b"\trefs/heads/main\n"
+            raise AssertionError(args)
+
+    class Admission:
+        def __init__(self, store, chat_id):
+            assert chat_id == -1001295216957
+
+        def acquire_workflow(self, owner, sha):
+            calls.append(("acquire", owner, sha))
+            return "acquired"
+
+        def release_workflow(self, owner, sha):
+            calls.append(("release", owner, sha))
+            return "released"
+
+    monkeypatch.setattr(mod, "GitStateRef", Store)
+    monkeypatch.setattr(mod, "TelegramChannelAdmission", Admission)
+    kwargs = dict(chat_id=-1001295216957, state_branch="state/lordchrist-telegram", repo=tmp_path, environ=env)
+    return mod, env, calls, kwargs, Store
+
+
+def test_workflow_adapter_exact_acquire_release(workflow_adapter_env):
+    mod, _env, calls, kwargs, _store = workflow_adapter_env
+    assert mod.workflow_channel_admission(action="acquire", **kwargs) == "acquired"
+    assert mod.workflow_channel_admission(action="release", **kwargs) == "released"
+    assert calls == [
+        "store",
+        ("acquire", "workflow:123:1:quote-v6", "a" * 40),
+        "store",
+        ("release", "workflow:123:1:quote-v6", "a" * 40),
+    ]
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("GITHUB_ACTIONS", "false"),
+        ("GITHUB_REPOSITORY", "other/repo"),
+        ("GITHUB_REF", "refs/heads/pr"),
+        ("GH_TOKEN", ""),
+        ("GITHUB_JOB", "scheduled-admission"),
+        ("GITHUB_WORKFLOW_REF", "wrong"),
+        ("GITHUB_SHA", "wrong"),
+        ("GITHUB_RUN_ID", "0"),
+        ("GITHUB_RUN_ATTEMPT", "0"),
+        ("GITHUB_WORKSPACE", "wrong"),
+    ],
+)
+def test_workflow_adapter_rejects_noncanonical_context(workflow_adapter_env, key, value):
+    mod, env, calls, kwargs, _store = workflow_adapter_env
+    env[key] = value
+    with pytest.raises(ValueError):
+        mod.workflow_channel_admission(action="acquire", **kwargs)
+    assert not calls
+
+
+@pytest.mark.parametrize("key,value", [("chat_id", -100001), ("state_branch", "state/wrong")])
+def test_workflow_adapter_rejects_wrong_target(workflow_adapter_env, key, value):
+    mod, _env, calls, kwargs, _store = workflow_adapter_env
+    kwargs[key] = value
+    with pytest.raises(ValueError):
+        mod.workflow_channel_admission(action="acquire", **kwargs)
+    assert not calls
+
+
+@pytest.mark.parametrize("wrong", ["remote", "push", "head", "main"])
+def test_workflow_adapter_rejects_unproven_git_identity(workflow_adapter_env, monkeypatch, wrong):
+    mod, _env, calls, kwargs, store = workflow_adapter_env
+    original = store._git
+
+    def fake(self, *args):
+        if (
+            (wrong == "remote" and args == ("remote", "get-url", "origin"))
+            or (wrong == "push" and args == ("remote", "get-url", "--push", "origin"))
+            or (wrong == "head" and args[0] == "rev-parse")
+            or (wrong == "main" and args[0] == "ls-remote")
+        ):
+            return b"wrong"
+        return original(self, *args)
+
+    monkeypatch.setattr(store, "_git", fake)
+    with pytest.raises(StateRefError):
+        mod.workflow_channel_admission(action="acquire", **kwargs)
+    assert calls == ["store"]
+
+
+def test_workflow_admission_adapter_cli_is_state_only(tmp_path, monkeypatch, capsys):
+    import sys
+    from video_channel_manager import telegram_channel_cli as cli
+    from video_channel_manager.telegram_writer_claims import ChannelAdmissionRecord
+    from datetime import UTC, datetime
+
+    root = Path(__file__).resolve().parents[1]
+    profile = root / "content/telegram/channels/lordchrist-rich.json"
+    binding = root / "content/telegram/channels/lordchrist-rich-target-binding.json"
+    expected = ChannelAdmissionRecord(
+        chat_id=-1001295216957, owner="workflow:123:1:quote-v6", runtime_sha="a" * 40, acquired_at=datetime.now(UTC)
+    )
+
+    def run(**kwargs):
+        assert kwargs["chat_id"] == expected.chat_id
+        assert kwargs["state_branch"] == "state/lordchrist-telegram"
+        assert kwargs["action"] == "acquire"
+        return expected
+
+    monkeypatch.setattr(cli, "workflow_channel_admission", run)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram-channel",
+            "workflow-admission",
+            "--profile",
+            str(profile),
+            "--binding",
+            str(binding),
+            "--action",
+            "acquire",
+        ],
+    )
+    assert cli.main() == 0
+    assert ChannelAdmissionRecord.model_validate_json(capsys.readouterr().out) == expected

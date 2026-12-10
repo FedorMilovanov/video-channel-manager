@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 from collections.abc import Mapping
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
@@ -97,7 +100,8 @@ class TelegramChannelAdmission:
     """One shared non-expiring channel owner across legacy jobs and direct sends.
 
     Legacy jobs acquire before their first writable state checkout and release
-    only after known-safe completion. Direct claims include acquisition and
+    after their synchronous steps end. Their durable provider-effect records
+    remain authoritative and are never cleared by releasing serialization. Direct claims include acquisition and
     terminal release in their existing atomic transactions. A crashed or
     uncertain owner is never taken over by time, job status, or a new caller.
     """
@@ -366,3 +370,88 @@ class TelegramWriterClaims:
         files.update(self._checked_additions(claim, expected_files, extra_files))
         self.store.compare_and_swap(snapshot, files)
         return result
+
+
+# Only the existing serialized LordChrist jobs may use the workflow adapter.
+# Scheduled read-only admission and preview-only workflows are not writers.
+LORDCHRIST_WORKFLOW_JOBS: dict[str, frozenset[str]] = {
+    "lordchrist-charnock-corrections.yml": frozenset({"correction"}),
+    "lordchrist-charnock-editorial-correction.yml": frozenset({"correction"}),
+    "lordchrist-charnock-scheduled-reissue.yml": frozenset({"schedule-only"}),
+    "lordchrist-historical-editorial-approval.yml": frozenset({"approve-canary"}),
+    "lordchrist-quiz-series-04-poster.yml": frozenset({"exact-control-plane"}),
+    "lordchrist-quote-v6-publisher.yml": frozenset({"quote-v6"}),
+    "lordchrist-reconcile-provider-outcome.yml": frozenset({"reconcile"}),
+    "lordchrist-shorts4-publisher.yml": frozenset({"four-video-single-writer"}),
+    "lordchrist-telegram-poster.yml": frozenset({"publish-next", "historical-rich", "charnock-rich"}),
+    "lordchrist-telegraph-poster.yml": frozenset({"telegraph-publish"}),
+}
+LORDCHRIST_REPOSITORY = "FedorMilovanov/video-channel-manager"
+
+
+def workflow_channel_admission(
+    *,
+    action: Literal["acquire", "release"],
+    chat_id: int,
+    state_branch: str,
+    repo: Path,
+    environ: Mapping[str, str] | None = None,
+) -> ChannelAdmissionRecord:
+    """Bind the existing Actions job to the same protected state as direct sends.
+
+    This serializes jobs, not their provider effects. Releasing a finished
+    legacy job cannot remove or reconcile any pre-existing intent or outcome.
+    A cancelled or lost runner leaves its admission held for reconciliation.
+    No publication command is reachable through this adapter.
+    """
+    env = os.environ if environ is None else environ
+    if (
+        env.get("GITHUB_ACTIONS") != "true"
+        or env.get("GITHUB_REPOSITORY") != LORDCHRIST_REPOSITORY
+        or env.get("GITHUB_REF") != "refs/heads/main"
+        or chat_id != -1001295216957
+        or state_branch != "state/lordchrist-telegram"
+        or not env.get("GH_TOKEN", "").strip()
+    ):
+        raise ValueError("Shared workflow admission requires the canonical LordChrist Actions writer")
+    job = env.get("GITHUB_JOB", "")
+    workflow_ref = env.get("GITHUB_WORKFLOW_REF", "")
+    allowed = any(
+        job in jobs and workflow_ref == f"{LORDCHRIST_REPOSITORY}/.github/workflows/{name}@refs/heads/main"
+        for name, jobs in LORDCHRIST_WORKFLOW_JOBS.items()
+    )
+    if not allowed:
+        raise ValueError("Workflow/job is not registered for LordChrist admission")
+    runtime_sha = env.get("GITHUB_SHA", "")
+    run_id = env.get("GITHUB_RUN_ID", "")
+    attempt = env.get("GITHUB_RUN_ATTEMPT", "")
+    if (
+        re.fullmatch(r"[0-9a-f]{40}", runtime_sha) is None
+        or re.fullmatch(r"[1-9][0-9]*", run_id) is None
+        or re.fullmatch(r"[1-9][0-9]*", attempt) is None
+        or repo.resolve() != Path(env.get("GITHUB_WORKSPACE", "")).resolve()
+    ):
+        raise ValueError("Workflow admission requires exact run, attempt, runtime and workspace")
+    store = GitStateRef(repo, state_branch, workflow_auth=True)
+    remote_urls = {
+        f"https://github.com/{LORDCHRIST_REPOSITORY}",
+        f"https://github.com/{LORDCHRIST_REPOSITORY}.git",
+    }
+    if (
+        store._git("remote", "get-url", "origin").decode("ascii").strip() not in remote_urls
+        or store._git("remote", "get-url", "--push", "origin").decode("ascii").strip() not in remote_urls
+        or store._git("rev-parse", "HEAD").decode("ascii").strip() != runtime_sha
+    ):
+        raise StateRefError("Workflow admission repository or runtime differs from canonical checkout")
+    owner = f"workflow:{run_id}:{attempt}:{job}"
+    admission = TelegramChannelAdmission(store, chat_id)
+    if action == "acquire":
+        fields = store._git("ls-remote", "--exit-code", "--refs", "origin", "refs/heads/main").split()
+        if fields != [runtime_sha.encode("ascii"), b"refs/heads/main"]:
+            raise StateRefError("Workflow admission requires the exact current main")
+        return admission.acquire_workflow(owner, runtime_sha)
+    # The same executing checkout may finish even if main advances. It can
+    # release only its exact owner record, not another job or a direct claim.
+    if action == "release":
+        return admission.release_workflow(owner, runtime_sha)
+    raise ValueError("Unknown workflow admission action")

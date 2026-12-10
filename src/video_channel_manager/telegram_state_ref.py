@@ -64,11 +64,12 @@ def _oid(value: bytes) -> str:
 class GitStateRef:
     """Use the existing state ref; never modify the caller's checkout/index."""
 
-    def __init__(self, repo: Path, branch: str) -> None:
+    def __init__(self, repo: Path, branch: str, *, workflow_auth: bool = False) -> None:
         if not branch.startswith("state/") or branch == "state/":
             raise ValueError("Only existing state branches are supported")
         _state_path(branch)
         self.repo = repo.resolve()
+        self.workflow_auth = workflow_auth
         self.ref = f"refs/heads/{branch}"
         self._git("check-ref-format", self.ref)
 
@@ -78,9 +79,22 @@ class GitStateRef:
         data: bytes | None = None,
         env: dict[str, str] | None = None,
     ) -> bytes:
+        # Actions checkouts may deliberately omit persistent credentials.
+        # The scoped gh helper reads GH_TOKEN from the job environment; no
+        # credential is put into a command argument or repository config.
+        options: list[str] = []
+        if self.workflow_auth:
+            options = [
+                "-c",
+                "credential.helper=",
+                "-c",
+                "credential.https://github.com.helper=!gh auth git-credential",
+            ]
+            env = dict(os.environ if env is None else env)
+            env["GIT_TERMINAL_PROMPT"] = "0"
         try:
             result = subprocess.run(
-                ["git", "-C", str(self.repo), *args],
+                ["git", *options, "-C", str(self.repo), *args],
                 input=data,
                 capture_output=True,
                 check=True,

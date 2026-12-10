@@ -20,6 +20,7 @@ from video_channel_manager.telegram_multichannel_transport import (
 )
 from video_channel_manager.telegram_release_review import authorize_release_candidate
 from video_channel_manager.telegram_target_binding import TelegramTargetBinding, load_target_binding
+from video_channel_manager.telegram_writer_claims import workflow_channel_admission
 
 
 def parser() -> argparse.ArgumentParser:
@@ -71,6 +72,10 @@ def parser() -> argparse.ArgumentParser:
     immediate.add_argument("--binding", type=Path, required=True)
     immediate.add_argument("--publication-id", required=True)
     immediate.add_argument("--html", type=Path, required=True)
+    admission = sub.add_parser("workflow-admission")
+    admission.add_argument("--profile", type=Path, required=True)
+    admission.add_argument("--binding", type=Path, required=True)
+    admission.add_argument("--action", choices=("acquire", "release"), required=True)
     return root
 
 
@@ -136,6 +141,17 @@ def _release_matches_binding(candidate: GenericReleaseQueue, binding: TelegramTa
 def main() -> int:
     args = parser().parse_args()
     profile = load_channel_profile(args.profile)
+
+    if args.command == "workflow-admission":
+        workflow_binding = load_target_binding(args.binding, profile)
+        record = workflow_channel_admission(
+            action=args.action,
+            chat_id=workflow_binding.chat_id,
+            state_branch=profile.state_branch,
+            repo=Path.cwd(),
+        )
+        print(record.model_dump_json())
+        return 0
 
     if args.command == "preview-immediate-message":
         immediate_binding = load_target_binding(args.binding, profile)

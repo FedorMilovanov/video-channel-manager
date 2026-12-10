@@ -48,17 +48,6 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Check out state branch if present
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git ls-remote --exit-code --heads origin "$STATE_BRANCH" >/dev/null 2>&1; then
-            git fetch origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
-            git worktree add .state/lordchrist "origin/$STATE_BRANCH"
-          else
-            mkdir -p .state/lordchrist
-          fi
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -154,6 +143,31 @@ jobs:
               raise SystemExit("Reviewed article bytes differ from the exact approved Git blob; reject.")
           print(f"Release-bound Telegraph article confirmed: {publication_id} / {actual}")
           PY
+
+      - name: Acquire shared LordChrist writer admission
+        id: shared_admission
+        if: inputs.action == 'publish'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action acquire
+
+      - name: Check out state branch if present
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "$STATE_BRANCH" >/dev/null 2>&1; then
+            git fetch origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
+            git worktree add .state/lordchrist "origin/$STATE_BRANCH"
+          else
+            mkdir -p .state/lordchrist
+          fi
 
       - name: Run Telegraph publisher (provider-free preview)
         if: inputs.action == 'preview'
@@ -324,3 +338,16 @@ jobs:
           name: lordchrist-telegraph-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/
           if-no-files-found: warn
+
+      - name: Release shared LordChrist writer admission
+        if: ${{ !cancelled() && steps.shared_admission.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_channel_cli workflow-admission \
+            --profile content/telegram/channels/lordchrist-rich.json \
+            --binding content/telegram/channels/lordchrist-rich-target-binding.json \
+            --action release
