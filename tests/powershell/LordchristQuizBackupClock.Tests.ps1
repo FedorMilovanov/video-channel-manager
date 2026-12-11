@@ -2,6 +2,44 @@ Describe 'Series 04 backup clock' {
     BeforeAll {
         $clock = Join-Path (Join-Path $PSScriptRoot '../..') 'scripts/Invoke-LordchristQuizBackupClock.ps1'
         . $clock
+
+        if (-not ('VcmTestScheduledTaskState' -as [type])) {
+            Add-Type -TypeDefinition @'
+public enum VcmTestScheduledTaskState
+{
+    Unknown = 0,
+    Disabled = 1,
+    Queued = 2,
+    Ready = 3,
+    Running = 4
+}
+'@
+        }
+
+        $script:taskFixture = $null
+        $script:capturedTaskName = $null
+        function Get-ScheduledTask {
+            [CmdletBinding()]
+            param([string]$TaskName)
+            $script:capturedTaskName = $TaskName
+            return $script:taskFixture
+        }
+
+        function New-TestScheduledTask([string]$Target) {
+            $expectedArguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}" -Mode Dispatch' -f $Target
+            [pscustomobject]@{
+                State = [VcmTestScheduledTaskState]::Ready
+                Actions = @([pscustomobject]@{ Execute = $pwsh; Arguments = $expectedArguments })
+                Principal = [pscustomobject]@{ UserId = 'Fedor'; LogonType = 'Interactive' }
+                Settings = [pscustomobject]@{ WakeToRun = $true }
+                Triggers = @(
+                    [pscustomobject]@{
+                        StartBoundary = '2026-12-13T10:15:00Z'
+                        Repetition = [pscustomobject]@{ Interval = 'PT45M'; Duration = 'PT4H35M' }
+                    }
+                )
+            }
+        }
     }
     It 'rejects expired, unapproved, early and late slots' {
         Get-QuizSlot ([DateTimeOffset]'2026-12-11T13:15:00+03:00') | Should -BeNullOrEmpty
@@ -72,5 +110,41 @@ Describe 'Series 04 backup clock' {
     }
     It 'forbids forged time in dispatch before contacting GitHub' {
         { & $clock -Mode Dispatch -ProbeAt '2026-12-13T13:15:00+03:00' } | Should -Throw '*Simulated clock*'
+    }
+    It 'accepts only a Ready Task Scheduler state and reads the exact task name' {
+        $target = Join-Path $TestDrive 'installed clock.ps1'
+        $script:taskFixture = New-TestScheduledTask $target
+        $script:capturedTaskName = $null
+
+        Confirm-Task '2026-12-13' $target 'Fedor' | Should -BeExactly 'VERIFIED Lordchrist-Quiz-S04-2026-12-13; trigger only'
+        $script:capturedTaskName | Should -BeExactly 'Lordchrist-Quiz-S04-2026-12-13'
+    }
+    It 'rejects Disabled, Queued, Running and Unknown scheduler states' {
+        $target = Join-Path $TestDrive 'installed clock.ps1'
+        foreach ($stateName in @('Disabled', 'Queued', 'Running', 'Unknown')) {
+            $script:taskFixture = New-TestScheduledTask $target
+            $script:taskFixture.State = [Enum]::Parse([VcmTestScheduledTaskState], $stateName)
+            { Confirm-Task '2026-12-13' $target 'Fedor' } | Should -Throw '*Task readback failed: 2026-12-13*'
+        }
+    }
+    It 'rejects drift in every scheduler action, principal, setting and trigger field' {
+        $target = Join-Path $TestDrive 'installed clock.ps1'
+        $mutations = @(
+            { $script:taskFixture.Actions[0].Execute = 'C:\wrong\pwsh.exe' },
+            { $script:taskFixture.Actions[0].Arguments = '-NoProfile -File wrong.ps1' },
+            { $script:taskFixture.Actions = @($script:taskFixture.Actions[0], $script:taskFixture.Actions[0]) },
+            { $script:taskFixture.Principal.UserId = 'AnotherUser' },
+            { $script:taskFixture.Principal.LogonType = 'Password' },
+            { $script:taskFixture.Settings.WakeToRun = $false },
+            { $script:taskFixture.Triggers = @($script:taskFixture.Triggers[0], $script:taskFixture.Triggers[0]) },
+            { $script:taskFixture.Triggers[0].StartBoundary = '2026-12-13T10:16:00Z' },
+            { $script:taskFixture.Triggers[0].Repetition.Interval = 'PT30M' },
+            { $script:taskFixture.Triggers[0].Repetition.Duration = 'PT4H00M' }
+        )
+        foreach ($mutation in $mutations) {
+            $script:taskFixture = New-TestScheduledTask $target
+            & $mutation
+            { Confirm-Task '2026-12-13' $target 'Fedor' } | Should -Throw '*Task readback failed: 2026-12-13*'
+        }
     }
 }
