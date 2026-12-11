@@ -14,6 +14,12 @@ Describe 'Series 04 backup clock' {
         (Get-InstallDays ([DateTimeOffset]'2026-12-13T18:00:00+03:00')) | Should -Be @('2026-12-15')
         (Get-InstallDays ([DateTimeOffset]'2026-12-14T13:15:00+03:00')) | Should -Be @('2026-12-15')
     }
+    It 'compares task scheduler UTC and explicit Moscow offsets as the same instant' {
+        Test-TaskStartBoundary '2026-12-13T10:15:00Z' '2026-12-13' | Should -BeTrue
+        Test-TaskStartBoundary '2026-12-13T13:15:00+03:00' '2026-12-13' | Should -BeTrue
+        Test-TaskStartBoundary '2026-12-13T13:15:00+02:00' '2026-12-13' | Should -BeFalse
+        Test-TaskStartBoundary 'not-a-time' '2026-12-13' | Should -BeFalse
+    }
     It 'binds each reviewed future slot and normalizes UTC' {
         (Get-QuizSlot ([DateTimeOffset]'2026-12-13T10:15:00Z')).Id | Should -BeExactly 'lordchrist-quiz-s04-faith-and-works'
         (Get-QuizSlot ([DateTimeOffset]'2026-12-15T17:45:00+03:00')).Id | Should -BeExactly 'lordchrist-quiz-s04-adam-christ'

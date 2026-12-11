@@ -122,13 +122,24 @@ function Invoke-Slot([DateTimeOffset]$Instant,[switch]$Execute) {
     Write-Output "DISPATCH_REQUESTED $($slot.Id); delivery NOT verified"
 }
 
+function Test-TaskStartBoundary([string]$Actual,[string]$Day) {
+    try {
+        $actualInstant = [DateTimeOffset]::Parse($Actual).ToUniversalTime()
+        $expectedInstant = [DateTimeOffset]::Parse($Day + 'T13:15:00+03:00').ToUniversalTime()
+        return $actualInstant -eq $expectedInstant
+    }
+    catch {
+        return $false
+    }
+}
+
 function Confirm-Task([string]$Day,[string]$Target,[string]$Owner) {
     $task = Get-ScheduledTask -TaskName "$prefix$Day" -ErrorAction Stop
     $argsExpected = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}" -Mode Dispatch' -f $Target
     if ($task.State -eq 'Disabled' -or @($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -cne $pwsh -or
         $task.Actions[0].Arguments -cne $argsExpected -or ($task.Principal.UserId -ine $Owner -and $task.Principal.UserId -ine $env:USERNAME) -or
         $task.Principal.LogonType -ne 'Interactive' -or $task.Settings.WakeToRun -ne $true -or @($task.Triggers).Count -ne 1 -or
-        $task.Triggers[0].StartBoundary -cne ($Day + 'T13:15:00+03:00') -or
+        -not (Test-TaskStartBoundary $task.Triggers[0].StartBoundary $Day) -or
         $task.Triggers[0].Repetition.Interval -cne 'PT45M' -or $task.Triggers[0].Repetition.Duration -cne 'PT4H35M') {
         throw "Task readback failed: $Day"
     }
