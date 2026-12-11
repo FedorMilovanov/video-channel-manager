@@ -86,15 +86,19 @@ jobs:
             exit 3
           fi
           [[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 3
-          [[ "$ENABLED" == "true" ]] || {
-            echo "Charnock scheduled recovery disabled"
-            exit 3
-          }
-          [[ "$APPROVED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]] || exit 3
-          [[ "$(sha256sum "$MANIFEST" | cut -d' ' -f1)" == "$APPROVED_MANIFEST_SHA256" ]] || {
-            echo "Charnock scheduled edition manifest changed after approval" >&2
-            exit 3
-          }
+          # Daily readback is receipt-bound, not a new release authorization.
+          # All other triggers retain the original send approval gates.
+          if [[ "$RECOVERY_READBACK_ONLY" != "true" ]]; then
+            [[ "$ENABLED" == "true" ]] || {
+              echo "Charnock scheduled recovery disabled"
+              exit 3
+            }
+            [[ "$APPROVED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]] || exit 3
+            [[ "$(sha256sum "$MANIFEST" | cut -d' ' -f1)" == "$APPROVED_MANIFEST_SHA256" ]] || {
+              echo "Charnock scheduled edition manifest changed after approval" >&2
+              exit 3
+            }
+          fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
           python - <<'PY'
@@ -110,7 +114,8 @@ jobs:
           )
 
           now=datetime.now(ZoneInfo("Europe/Moscow"))
-          entries=load_recovery_calendar_v3(Path("."),require_approved=True)
+          readback_only=os.environ["RECOVERY_READBACK_ONLY"]=="true"
+          entries=load_recovery_calendar_v3(Path("."),require_approved=not readback_only)
           # Read protected state after acquiring the shared workflow concurrency
           # lock. A backup attempt may never replay an already-claimed send.
           state_path="content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
