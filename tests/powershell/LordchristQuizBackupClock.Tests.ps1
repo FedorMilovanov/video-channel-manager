@@ -53,6 +53,22 @@ Describe 'Series 04 backup clock' {
         $v2.CandidateDigest | Should -BeExactly 'sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78'
         { Resolve-ReleaseBinding 'unknown-release' } | Should -Throw '*Unrecognized protected Series 04 release identity*'
     }
+    It 'replaces only the exact prior script and uses canonical SHA256 comparisons' {
+        $old = Join-Path $TestDrive 'installed-clock.ps1'
+        $new = Join-Path $TestDrive 'candidate-clock.ps1'
+        [IO.File]::WriteAllText($old, 'original')
+        [IO.File]::WriteAllText($new, 'replacement')
+        $previousHash = Get-ClockFileSha256 $old
+        $candidateHash = Get-ClockFileSha256 $new
+        $previousHash | Should -MatchExactly '^[0-9a-f]{64}$'
+        { Update-InstalledClockScript $new $old ('0' * 64) } | Should -Throw '*exact previous SHA256*'
+        (Get-ClockFileSha256 $old) | Should -BeExactly $previousHash
+        Update-InstalledClockScript $new $old $previousHash
+        (Get-ClockFileSha256 $old) | Should -BeExactly $candidateHash
+        Update-InstalledClockScript $new $old $previousHash
+        (Get-ClockFileSha256 $old) | Should -BeExactly $candidateHash
+        @(Get-ChildItem -LiteralPath $TestDrive -Filter '*.tmp').Count | Should -Be 0
+    }
     It 'forbids forged time in dispatch before contacting GitHub' {
         { & $clock -Mode Dispatch -ProbeAt '2026-12-13T13:15:00+03:00' } | Should -Throw '*Simulated clock*'
     }

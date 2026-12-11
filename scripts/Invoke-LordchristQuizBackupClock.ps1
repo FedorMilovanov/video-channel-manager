@@ -181,6 +181,39 @@ function Confirm-Task([string]$Day,[string]$Target,[string]$Owner) {
     Write-Output "VERIFIED $prefix$Day; trigger only"
 }
 
+function Get-ClockFileSha256([string]$Path) {
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Update-InstalledClockScript([string]$SourcePath,[string]$TargetPath,[string]$ExpectedPreviousSha256) {
+    $sourceHash = Get-ClockFileSha256 $SourcePath
+    $installedHash = Get-ClockFileSha256 $TargetPath
+    if ($installedHash -ceq $sourceHash) { return }
+    if ($ExpectedPreviousSha256 -cnotmatch '^[0-9a-f]{64}$' -or
+        $installedHash -cne $ExpectedPreviousSha256) {
+        throw 'Installed script differs; supply its exact previous SHA256 to update'
+    }
+    $temporaryTarget = "$TargetPath.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        Copy-Item -LiteralPath $SourcePath -Destination $temporaryTarget
+        if ((Get-ClockFileSha256 $temporaryTarget) -cne $sourceHash) {
+            throw 'Temporary installed script hash mismatch'
+        }
+        if ((Get-ClockFileSha256 $TargetPath) -cne $installedHash) {
+            throw 'Installed script advanced during replacement'
+        }
+        [IO.File]::Replace($temporaryTarget, $TargetPath, $null)
+        if ((Get-ClockFileSha256 $TargetPath) -cne $sourceHash) {
+            throw 'Installed script hash mismatch after replacement'
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $temporaryTarget) {
+            Remove-Item -LiteralPath $temporaryTarget -Force
+        }
+    }
+}
+
 function Invoke-Clock {
     if ($ProbeAt -and $Mode -cne 'Probe') { throw 'Simulated clock allowed only in Probe mode' }
     if ($Mode -eq 'Dispatch') { Invoke-Slot ([DateTimeOffset]::UtcNow) -Execute; return }
@@ -201,9 +234,9 @@ function Invoke-Clock {
     Assert-Source $main
     $dir = Join-Path $env:LOCALAPPDATA 'LordchristQuizBackupClock'
     $target = Join-Path $dir 'Invoke-LordchristQuizBackupClock.ps1'
-    $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+    $hash = (Get-ClockFileSha256 $source)
     if ($Mode -eq 'Verify') {
-        if (-not (Test-Path -LiteralPath $target -PathType Leaf) -or (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash) { throw 'Installed script hash mismatch' }
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf) -or (Get-ClockFileSha256 $target) -cne $hash) { throw 'Installed script hash mismatch' }
         foreach ($day in $days) { Confirm-Task $day $target $owner }
         return
     }
@@ -222,28 +255,9 @@ function Invoke-Clock {
         Copy-Item -LiteralPath $source -Destination $target
     }
     else {
-        $installedHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($installedHash -cne $hash) {
-            if ($ExpectedPreviousScriptSha256 -cnotmatch '^[0-9a-f]{64}$' -or
-                $installedHash -cne $ExpectedPreviousScriptSha256) {
-                throw 'Installed script differs; supply its exact previous SHA256 to update'
-            }
-            $temporaryTarget = "$target.$([guid]::NewGuid().ToString('N')).tmp"
-            try {
-                Copy-Item -LiteralPath $source -Destination $temporaryTarget
-                if ((Get-FileHash -LiteralPath $temporaryTarget -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash) {
-                    throw 'Temporary installed script hash mismatch'
-                }
-                Move-Item -LiteralPath $temporaryTarget -Destination $target -Force
-            }
-            finally {
-                if (Test-Path -LiteralPath $temporaryTarget) {
-                    Remove-Item -LiteralPath $temporaryTarget -Force
-                }
-            }
-        }
+        Update-InstalledClockScript $source $target $ExpectedPreviousScriptSha256
     }
-    if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -cne $hash) { throw 'Installed script differs; reconcile' }
+    if ((Get-ClockFileSha256 $target) -cne $hash) { throw 'Installed script differs; reconcile' }
     $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}" -Mode Dispatch' -f $target
     $action = New-ScheduledTaskAction -Execute $pwsh -Argument $arguments -WorkingDirectory $dir
     $principal = New-ScheduledTaskPrincipal -UserId $owner -LogonType Interactive -RunLevel Limited
