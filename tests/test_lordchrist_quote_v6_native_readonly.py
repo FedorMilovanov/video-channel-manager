@@ -218,3 +218,106 @@ def test_v5_candidate_matches_owner_source_first_boundaries_and_translations() -
     assert bunyan["source_span_en"].startswith("Now I saw in my dream")
     assert bunyan["source_span_en"].endswith("in all their pilgrimage.")
     assert "1853 edition" in bunyan["source_locator"]
+
+
+def test_owner_attribution_spacing_candidate_changes_only_pending_separator() -> None:
+    candidate = json.loads(
+        (ROOT / "content/telegram/lordchrist/quote-v6-attribution-spacing-v6-candidate.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    previous = native.build_editorial_v5_quote_v6_native_queue(ROOT)
+    assert candidate["schema_name"] == "lordchrist-quote-v6-attribution-spacing-v6-candidate"
+    assert candidate["previous_queue_digest"] == previous.digest
+    assert candidate["provider_writes_authorized"] is False
+    assert candidate["release_authorized"] is False
+    assert candidate["published_count"] == 23
+    assert candidate["pending_count"] == 7
+    by_id = {entry["publication_id"]: entry for entry in candidate["entries"]}
+    assert len(by_id) == len(candidate["entries"]) == 7
+    assert set(by_id) == {
+        "lordchrist-spurgeon-resurrection-of-the-dead",
+        "lordchrist-ryle-nature-of-sin",
+        "lordchrist-ryle-christian-is-a-soldier",
+        "lordchrist-ryle-assurance",
+        "lordchrist-ryle-practical-holiness",
+        "lordchrist-bunyan-pilgrim-celestial-city",
+        "lordchrist-whitefield-self-denial",
+    }
+
+    digest_input = []
+    unchanged = 0
+    for old in previous.posts:
+        entry = by_id.get(old.publication_id)
+        new_payload_sha = old.payload_sha256
+        if entry is None:
+            unchanged += 1
+        else:
+            assert old.presentation_style == "editorial_short_v3"
+            assert entry["sequence"] == old.sequence
+            assert entry["old_payload_sha256"] == old.payload_sha256
+            assert entry["quoted_russian_sha256"] == old.source.original_ru_quote_sha256
+            assert old.text == f"{old.quote_text}\n{old.attribution_line}\n\n{old.hashtags}"
+            body, separator, attribution_and_tags = old.html_text.rpartition("\n<i>")
+            assert separator and not body.endswith("\n")
+            expected_html = body + "\n\n<i>" + attribution_and_tags
+            assert entry["html_text"] == expected_html
+            assert entry["text"] == f"{old.quote_text}\n\n{old.attribution_line}\n\n{old.hashtags}"
+            assert native._strip_supported_html(expected_html) == entry["text"]
+            assert entry["utf16_units"] == len(entry["text"].encode("utf-16-le")) // 2 <= 4096
+            assert len(entry["text"]) == len(old.text) + 1
+            assert entry["render_html_sha256"] == native._sha(expected_html)
+            new_payload_sha = native._sha(
+                native._canonical(
+                    {
+                        "publication_id": old.publication_id,
+                        "project_key": previous.project_key,
+                        "channel_username": previous.channel_username,
+                        "html_text": expected_html,
+                        "parse_mode": "HTML",
+                        "link_preview_disabled": True,
+                    }
+                )
+            )
+            assert new_payload_sha == entry["candidate_payload_sha256"] != old.payload_sha256
+        digest_input.append(
+            {
+                "publication_id": old.publication_id,
+                "candidate_payload_sha256": new_payload_sha,
+                "quoted_russian_sha256": old.source.original_ru_quote_sha256,
+            }
+        )
+
+    assert unchanged == 23
+    assert native._sha(native._canonical(digest_input)) == candidate["candidate_digest"]
+    assert candidate["candidate_digest"] != previous.digest
+
+
+def test_active_spacing_queue_renders_exact_html_and_utf16_entities() -> None:
+    from scripts.lordchrist_quote_v6_publisher import active_release_and_queue, make_rendered, require_quote_only
+
+    previous = native.build_editorial_v5_quote_v6_native_queue(ROOT)
+    current = active_release_and_queue(ROOT)
+    assert current.digest == native.SPACING_V6_DIGEST
+    changed = set()
+    for old, new in zip(previous.posts, current.posts, strict=True):
+        if new.publication_id not in native.SPACING_V6_IDS:
+            assert new == old
+            continue
+        changed.add(new.publication_id)
+        require_quote_only(new)
+        rich, plain, entities = make_rendered(new)
+        assert rich == new.html_text
+        assert plain == new.text
+        assert new.source == old.source
+        assert new.quote_text == old.quote_text
+        assert plain == f"{old.quote_text}\n\n{old.attribution_line}\n\n{old.hashtags}"
+        _, _, before = make_rendered(old)
+        assert len(entities) == len(before)
+        for previous_entity, entity in zip(before, entities, strict=True):
+            assert entity.type == previous_entity.type
+            assert entity.length == previous_entity.length
+            assert entity.offset == previous_entity.offset + (
+                1 if previous_entity.offset >= len(old.quote_text.encode("utf-16-le")) // 2 else 0
+            )
+    assert changed == native.SPACING_V6_IDS

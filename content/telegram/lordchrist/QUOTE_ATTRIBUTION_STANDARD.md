@@ -6,7 +6,7 @@ Status: canonical presentation rule for quotations in rich/editorial Telegram po
 
 The quotation entity contains **only the quoted words**. Author, work title, Scripture reference, section number and other source metadata are never part of the quoted wording. In L1 the attribution is outside the blockquote; L2 uses a blockquote container whose last line is attribution, but that line remains metadata, not part of the quoted words. In the HTML version, the attribution is marked with a `<cite>` tag inside the same `<blockquote>`; this is transport markup, not part of the quoted words.
 
-Immediately after the quote block, place the attribution on its own line in *italic*, outside the blockquote.
+Place the attribution on its own line in *italic*, outside the blockquote. For the standalone quote lane, the owner's 09.12.2026 spacing clarification in `QUOTE_SHORT_LANE_STANDARD.md` takes precedence.
 
 **Two lane-specific exceptions live in `RICH_EDITOR_ARTICLE_STANDARD.md`:** in L2 the attribution is the last line *inside* the quote block and it is set in plain text, without the italic `*…*` of the short-post lane; and no lane prints a translation note («перевод мой» and the like) — a Russian rendering of a foreign author is the channel's translation by definition, so the credit names only the author and the work.
 
@@ -68,7 +68,7 @@ Also do not manufacture tiny one-sentence lead-ins merely to avoid spacing. If t
 
 ## Spacing after quotations
 
-Attribution is visually attached to its quotation and therefore receives no extra spacer between quote and attribution. The required `— ` prefix does not change this spacing rule. After the italic attribution, use one normal article gap (`U+2060` in the Android manual-copy path) before the next independent paragraph.
+For ordinary L1 articles, attribution remains visually attached to its quotation and receives no extra spacer between quote and attribution. The standalone quote lane is the explicit exception from 09.12.2026: exactly one empty line before the italic attribution, and exactly one before hashtags; the attribution stays outside the quote block. The L2/L3 article layout is unchanged. After the italic attribution, use one normal article gap (`U+2060` in the Android manual-copy path) before the next independent paragraph.
 
 So the preferred hierarchy is:
 
