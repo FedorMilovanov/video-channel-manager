@@ -3,7 +3,7 @@
   "schema_version": 3,
   "project_key": "lord-god-strength",
   "channel_username": "@lordchrist",
-  "queue_digest": "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61",
+  "queue_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
   "entries": {
     "lordchrist-ryle-religion-cost": {
       "publication_id": "lordchrist-ryle-religion-cost",
@@ -282,7 +282,7 @@
     },
     "lordchrist-spurgeon-resurrection-of-the-dead": {
       "publication_id": "lordchrist-spurgeon-resurrection-of-the-dead",
-      "payload_sha256": "sha256:eebd8497ea77cf164d041a75dabd842b7df9f8ce37b38647160e5be10c200a1d",
+      "payload_sha256": "sha256:45ccea78f3f02e050b06dfb85b658e0b5a615845fbcde8aa8043217473eb97c2",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -407,7 +407,7 @@
     },
     "lordchrist-ryle-nature-of-sin": {
       "publication_id": "lordchrist-ryle-nature-of-sin",
-      "payload_sha256": "sha256:5727616170750f75d594275d1c7e7dca4c0d1aa0b178237f00d6b42b2cc29134",
+      "payload_sha256": "sha256:39ead488ccb23543cc14f531350660467af632bfa43d2a57426504bfde86a260",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -432,7 +432,7 @@
     },
     "lordchrist-ryle-christian-is-a-soldier": {
       "publication_id": "lordchrist-ryle-christian-is-a-soldier",
-      "payload_sha256": "sha256:4b698645bd1f1b67697c8f9505dca57b9d9053c69a39534cdd81817efd5fdb49",
+      "payload_sha256": "sha256:06c91f553a4c092fe542b62dd71e7dd280e2f2636aecce7a7521c2c74a1d9a1c",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -457,7 +457,7 @@
     },
     "lordchrist-ryle-assurance": {
       "publication_id": "lordchrist-ryle-assurance",
-      "payload_sha256": "sha256:cd0f3375d5c9dc1ce862e5ca2ee65b342024586ce74df01e5d0bf72aa050cfb3",
+      "payload_sha256": "sha256:6a212cd7b12a63d6382f5833c39878bebfd042a71acc847c0dce1bf5580f328c",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -482,7 +482,7 @@
     },
     "lordchrist-ryle-practical-holiness": {
       "publication_id": "lordchrist-ryle-practical-holiness",
-      "payload_sha256": "sha256:1dd4ed473ec50380803ce6eeda340e94fb2a74906017affedc21a3e33a93de55",
+      "payload_sha256": "sha256:069b5d02c9d2045a82f21ba2921b92440d1de287f505fcd3011c4247b6a7341e",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -657,7 +657,7 @@
     },
     "lordchrist-bunyan-pilgrim-celestial-city": {
       "publication_id": "lordchrist-bunyan-pilgrim-celestial-city",
-      "payload_sha256": "sha256:b76238b995bd61891b698aa7d196afc9d2258cf6dc27026e2f2d59d58a0e5fcf",
+      "payload_sha256": "sha256:6e697ce81a5601753a60f46ef41d3884100c693972358fd3b4e9b2b1f85ad535",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -732,7 +732,7 @@
     },
     "lordchrist-whitefield-self-denial": {
       "publication_id": "lordchrist-whitefield-self-denial",
-      "payload_sha256": "sha256:2b50312da6bc30bd25a8efe3e941af269da7947638ede945b63e799410e37f71",
+      "payload_sha256": "sha256:1c0b3cdf3d3801bde26d290426b0fb8750e6a0ba4e3cda7d94be2ef376d170aa",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
