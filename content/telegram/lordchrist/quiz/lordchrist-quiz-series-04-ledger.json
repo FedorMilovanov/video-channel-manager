@@ -115,7 +115,7 @@
     "lordchrist-quiz-s04-one-sacrifice": {
       "publication_id": "lordchrist-quiz-s04-one-sacrifice",
       "provider_payload_sha256": "sha256:f0083bbf54993728672206eb5538e422ae154694dba20edbb928a2c5cbf636b7",
-      "state": "pending",
+      "state": "skipped",
       "provider_effect": "impossible",
       "intent_id": null,
       "dispatch_mode": null,
@@ -131,7 +131,7 @@
       "actual_chat_username": null,
       "bot_id": null,
       "bot_username": null,
-      "last_error": null
+      "last_error": "publication freshness deadline expired at 2026-12-11T16:00:00+00:00 before dispatch"
     },
     "lordchrist-quiz-s04-faith-and-works": {
       "publication_id": "lordchrist-quiz-s04-faith-and-works",
