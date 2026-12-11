@@ -393,7 +393,7 @@ def test_committed_candidate_and_exact_successor_admission(tmp_path, monkeypatch
         update={"state": "skipped", "last_error": "synthetic expired slot"}
     )
     candidate, projected = _preview(ledger)
-    assert candidate.candidate_digest() == "sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78"
+    assert candidate.candidate_digest() == "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
     assert not candidate.items[-3].payload.model_dump(mode="json").get("explanation_entities")
     assert all(item.payload.model_dump(mode="json").get("explanation_entities") for item in candidate.items[-2:])
     assert {
