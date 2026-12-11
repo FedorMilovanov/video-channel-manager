@@ -250,6 +250,9 @@ def test_lordchrist_backup_wrappers_are_exactly_owner_scoped() -> None:
     assert "ACTIVE_DUE_RUN" in quiz
     assert "Get-QuizSlot ([DateTimeOffset]::UtcNow)" in quiz
     assert "state/lordchrist-telegram" in quiz
+    assert "Get-InstallDays ([DateTimeOffset]::UtcNow)" in quiz
+    assert "Existing task $day has no installed source" in quiz
+    assert "Confirm-Task $day $target $owner" in quiz
     assert "Register-ScheduledTask" in quiz
     assert "Start-ScheduledTask" not in quiz
     assert "sendMessage" not in quiz

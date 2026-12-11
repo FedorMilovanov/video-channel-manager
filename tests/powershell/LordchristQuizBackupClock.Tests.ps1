@@ -9,6 +9,11 @@ Describe 'Series 04 backup clock' {
         Get-QuizSlot ([DateTimeOffset]'2026-12-13T12:59:59+03:00') | Should -BeNullOrEmpty
         Get-QuizSlot ([DateTimeOffset]'2026-12-13T18:00:00+03:00') | Should -BeNullOrEmpty
     }
+    It 'includes today only before the final dispatch window closes and remains resumable' {
+        (Get-InstallDays ([DateTimeOffset]'2026-12-13T12:59:00+03:00')) | Should -Be @('2026-12-13','2026-12-15')
+        (Get-InstallDays ([DateTimeOffset]'2026-12-13T18:00:00+03:00')) | Should -Be @('2026-12-15')
+        (Get-InstallDays ([DateTimeOffset]'2026-12-14T13:15:00+03:00')) | Should -Be @('2026-12-15')
+    }
     It 'binds each reviewed future slot and normalizes UTC' {
         (Get-QuizSlot ([DateTimeOffset]'2026-12-13T10:15:00Z')).Id | Should -BeExactly 'lordchrist-quiz-s04-faith-and-works'
         (Get-QuizSlot ([DateTimeOffset]'2026-12-15T17:45:00+03:00')).Id | Should -BeExactly 'lordchrist-quiz-s04-adam-christ'

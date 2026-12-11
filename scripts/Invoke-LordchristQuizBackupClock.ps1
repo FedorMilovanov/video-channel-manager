@@ -27,6 +27,12 @@ function Get-QuizSlot([DateTimeOffset]$Instant) {
     [pscustomobject]@{ Day = $day; Id = $slots[$day]; Due = [DateTimeOffset]::Parse($day + 'T13:00:00+03:00') }
 }
 
+function Get-InstallDays([DateTimeOffset]$Instant) {
+    $local = $Instant.ToOffset([TimeSpan]::FromHours(3))
+    $today = $local.ToString('yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)
+    return @($slots.Keys | Where-Object { $_ -gt $today -or ($_ -eq $today -and $local.Hour -lt 18) })
+}
+
 function Test-Pristine($Entry,[string]$Id,[string]$Hash) {
     if ($Entry.publication_id -cne $Id -or $Entry.provider_payload_sha256 -cne $Hash -or
         $Entry.state -cne 'pending' -or $Entry.provider_effect -cne 'impossible') { return $false }
@@ -136,8 +142,7 @@ function Invoke-Clock {
         if (-not $ProbeAt -or $ProbeAt -cnotmatch '^2026-12-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+03:00$') { throw 'Explicit Moscow timestamp required' }
         Invoke-Slot ([DateTimeOffset]::Parse($ProbeAt)); return
     }
-    $today = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(3)).ToString('yyyy-MM-dd')
-    $days = @($slots.Keys | Where-Object { $_ -gt $today })
+    $days = @(Get-InstallDays ([DateTimeOffset]::UtcNow))
     if ($Mode -eq 'Plan') {
         foreach ($day in $days) { Write-Output "PLAN $prefix$day 13:15 through 17:45 Moscow every 45 minutes" }
         return
@@ -157,7 +162,12 @@ function Invoke-Clock {
         return
     }
     foreach ($day in $days) {
-        if (Get-ScheduledTask -TaskName "$prefix$day" -ErrorAction SilentlyContinue) { throw 'Existing exact task; reconcile, no overwrite' }
+        $existing = Get-ScheduledTask -TaskName "$prefix$day" -ErrorAction SilentlyContinue
+        if ($existing) {
+            if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw "Existing task $day has no installed source; reconcile manually" }
+            Confirm-Task $day $target $owner
+            continue
+        }
         if ((Invoke-Slot ([DateTimeOffset]::Parse($day + 'T13:15:00+03:00'))) -cne "WOULD_DISPATCH $($slots[$day])") { throw "Future probe failed: $day" }
     }
     if ((Get-MainSha) -cne $main) { throw 'Main advanced during installation preflight' }
@@ -171,6 +181,11 @@ function Invoke-Clock {
     $principal = New-ScheduledTaskPrincipal -UserId $owner -LogonType Interactive -RunLevel Limited
     $settings = New-ScheduledTaskSettingsSet -WakeToRun -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
     foreach ($day in $days) {
+        $existing = Get-ScheduledTask -TaskName "$prefix$day" -ErrorAction SilentlyContinue
+        if ($existing) {
+            Confirm-Task $day $target $owner
+            continue
+        }
         $at = [datetime]::ParseExact($day + 'T13:15:00','yyyy-MM-ddTHH:mm:ss',[Globalization.CultureInfo]::InvariantCulture)
         $trigger = New-ScheduledTaskTrigger -Once -At $at -RepetitionInterval (New-TimeSpan -Minutes 45) -RepetitionDuration (New-TimeSpan -Minutes 275)
         Register-ScheduledTask -TaskName "$prefix$day" -Action $action -Principal $principal -Settings $settings -Trigger $trigger -Description 'Exact authorized Series 04 v1 slot; canonical GitHub writer' -ErrorAction Stop | Out-Null
