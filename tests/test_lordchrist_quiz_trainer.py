@@ -28,9 +28,9 @@ def test_pending_series04_explanations_preserve_every_editorial_character() -> N
     for item, expected_length in zip(items, (189, 172, 196), strict=True):
         explanation = item["explanation"]
         text, entities = render_quiz_trainer_explanation(explanation)
-        assert text == explanation.replace("\n\n", "\n") + "\n" + QUIZ_TRAINER_LABEL
+        assert text == explanation.replace("\n\n", "\n") + " " + QUIZ_TRAINER_LABEL
         assert len(text) == expected_length
-        assert text.count("\n") == 2
+        assert text.count("\n") == 1
         assert len(entities) == 1
         entity = entities[0]
         assert entity.type == "text_link"

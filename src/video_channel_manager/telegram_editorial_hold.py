@@ -18,7 +18,7 @@ RETIRED_ONE_OFF_IDS = frozenset({"lordchrist-quiz-city-of-palms", "lordchrist-qu
 EDITORIAL_HOLD_SERIES_IDS = frozenset({"lordchrist-quiz-series-03"})
 AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset({"lordchrist-quiz-series-04"})
 SERIES04_SUCCESSOR_ID = "lordchrist-quiz-series-04-v2"
-SERIES04_SUCCESSOR_CANDIDATE_DIGEST = "sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78"
+SERIES04_SUCCESSOR_CANDIDATE_DIGEST = "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
 # A separate exact owner decision is required to pin the authorized release
 # digest. The unsigned candidate alone cannot grant execution authority.
 SERIES04_SUCCESSOR_AUTHORIZED_DIGEST: str | None = None

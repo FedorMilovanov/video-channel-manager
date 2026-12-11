@@ -27,7 +27,9 @@ def render_quiz_trainer_explanation(
     body, scripture = explanation.split("\n\n")
     if not body.strip() or not scripture.strip() or QUIZ_TRAINER_LABEL in explanation:
         raise ValueError("trainer CTA requires nonempty original text without an existing invitation")
-    prefix = f"{body}\n{scripture}\n"
+    if scripture != scripture.rstrip():
+        raise ValueError("trainer CTA requires the scripture reference to have no trailing whitespace")
+    prefix = f"{body}\n{scripture} "
     rendered, entities = parse_telegram_html(
         f'{escape(prefix)}<a href="{escape(BIBLE_TRAINER_QUIZ_URL, quote=True)}">{escape(QUIZ_TRAINER_LABEL)}</a>'
     )
@@ -42,9 +44,11 @@ def require_quiz_trainer_payload(
 ) -> None:
     """Verify the exact CTA and reject alternate URLs, spans and additional entities."""
     lines = explanation.split("\n")
-    if len(lines) != 3 or lines[-1] != QUIZ_TRAINER_LABEL:
+    suffix = f" {QUIZ_TRAINER_LABEL}"
+    if len(lines) != 2 or not lines[1].endswith(suffix):
         raise ValueError("invalid native quiz trainer explanation")
-    canonical_text, canonical_entities = render_quiz_trainer_explanation("\n\n".join(lines[:2]))
+    scripture = lines[1][: -len(suffix)]
+    canonical_text, canonical_entities = render_quiz_trainer_explanation(f"{lines[0]}\n\n{scripture}")
     if explanation != canonical_text or entities != canonical_entities:
         raise ValueError("native quiz trainer explanation or entities differ from the canonical CTA")
 

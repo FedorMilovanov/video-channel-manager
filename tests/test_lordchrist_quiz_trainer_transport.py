@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -228,3 +228,42 @@ def test_trainer_cli_ledger_roundtrip_and_no_replay(monkeypatch, drift: bool) ->
     assert entry.intent_id == envelope.intent_id
     assert entry.message_id == (None if drift else 77)
     assert prepare().envelope is None
+
+
+def test_every_new_lordchrist_quiz_gets_the_bible_bot_link_by_default() -> None:
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    existing = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
+
+    one_off_spec = existing.items[-1].model_copy(
+        update={
+            "publication_id": "lordchrist-quiz-future-oneoff",
+            "scheduled_at": existing.items[-1].scheduled_at + timedelta(days=16),
+            "trainer_cta": False,
+        }
+    )
+    one_off = quiz.build_quiz_candidate(profile, one_off_spec, binding).items[0].payload
+    assert isinstance(one_off, transport.GenericTrainerQuizPayload)
+    assert one_off.explanation.endswith(" Проверь себя ещё!")
+
+    future_items = [
+        item.model_copy(
+            update={
+                "publication_id": f"lordchrist-quiz-s05-{index:02d}",
+                "scheduled_at": item.scheduled_at + timedelta(days=16),
+                "trainer_cta": False,
+            }
+        )
+        for index, item in enumerate(existing.items, start=1)
+    ]
+    future_series = quiz.LordchristQuizSeriesSpec.model_validate(
+        {
+            **existing.model_dump(),
+            "series_id": "lordchrist-quiz-series-05",
+            "items": [item.model_dump() for item in future_items],
+        }
+    )
+    release = quiz.build_series_candidate(profile, future_series, binding)
+    assert len(release.items) == 8
+    assert all(isinstance(item.payload, transport.GenericTrainerQuizPayload) for item in release.items)
+    assert all(item.payload.explanation.endswith(" Проверь себя ещё!") for item in release.items)
