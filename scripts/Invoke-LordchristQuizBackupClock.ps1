@@ -1,4 +1,4 @@
-# Backup clock for two authorized Series 04 v1 slots; no Telegram client.
+# Backup clock for two exact authorized Series 04 slots; no Telegram client.
 [CmdletBinding()]
 param(
     [ValidateSet('Plan','Install','Verify','Probe','Dispatch')]
@@ -256,7 +256,7 @@ function Invoke-Clock {
         }
         $at = [datetime]::ParseExact($day + 'T13:15:00','yyyy-MM-ddTHH:mm:ss',[Globalization.CultureInfo]::InvariantCulture)
         $trigger = New-ScheduledTaskTrigger -Once -At $at -RepetitionInterval (New-TimeSpan -Minutes 45) -RepetitionDuration (New-TimeSpan -Minutes 275)
-        Register-ScheduledTask -TaskName "$prefix$day" -Action $action -Principal $principal -Settings $settings -Trigger $trigger -Description 'Exact authorized Series 04 v1 slot; canonical GitHub writer' -ErrorAction Stop | Out-Null
+        Register-ScheduledTask -TaskName "$prefix$day" -Action $action -Principal $principal -Settings $settings -Trigger $trigger -Description 'Exact authorized Series 04 slot; canonical GitHub writer' -ErrorAction Stop | Out-Null
         Confirm-Task $day $target $owner
     }
 }
