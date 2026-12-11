@@ -396,7 +396,10 @@ def test_committed_candidate_and_exact_successor_admission(tmp_path, monkeypatch
     assert candidate.candidate_digest() == "sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78"
     assert not candidate.items[-3].payload.model_dump(mode="json").get("explanation_entities")
     assert all(item.payload.model_dump(mode="json").get("explanation_entities") for item in candidate.items[-2:])
-    assert {state: sum(entry.state == state for entry in projected.entries.values()) for state in ("published", "skipped", "pending")} == {"published": 4, "skipped": 2, "pending": 2}
+    assert {
+        state: sum(entry.state == state for entry in projected.entries.values())
+        for state in ("published", "skipped", "pending")
+    } == {"published": 4, "skipped": 2, "pending": 2}
     path = quiz.series04_trainer_successor_path()
     committed = quiz.load_quiz_release(path)
     assert committed == candidate
