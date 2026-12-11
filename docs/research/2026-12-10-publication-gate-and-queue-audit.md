@@ -841,6 +841,66 @@ state-ветка только читалась. Синтетическая пе�
 
 ---
 
+## 7i. Состояние на 11.12: #1216 слит, блокер §7h закрыт перенарезкой
+
+MAX за сутки выкатил много, и объект моего ревью изменился. Состояние — исполненное, не по описанию PR.
+
+### Перенарезка произошла ровно тем путём, который я называл единственным
+
+Merged main `cb25aba` = #1216. Release-биндинг теперь:
+`candidate_digest sha256:789607e1…`, `preserve_historical_publications 23`, `restyle_pending_publications 7`.
+Живой ledger — **23 published / 7 pending**, `queue_digest` = тот же `789607e1`. Коммит `715b677`
+«preserve 23 verified receipts and rebind seven pending cards» и есть та перенарезка. **Блокер §7h закрыт.**
+
+### Исполнение на живом состоянии: `prepare` проходит
+
+Worktree на merged main, живой ledger + legacy ledger по реальному `STATE_PATH`:
+
+```
+validate -> {"count":30,"digest":"sha256:789607e1…","release_requested":true}
+prepare  -> {"prepared": false, "reason": "scheduled slot morning is already verified for 2026-12-11"}
+```
+
+`prepared:false` здесь — **корректный** ответ: лейн уже опубликовал сегодня. Жёсткие отказы из §7h
+(«pristine pending card», «queue digest differs») исчезли.
+
+### Миграция — это отдельный гейт, и он был придержан осознанно
+
+В merged workflow при `GITHUB_EVENT_NAME == schedule` выставляется `migrate=false` (L108–113); миграция
+запускается только owner-dispatch с `confirm` вида `MIGRATE:attribution-spacing-v6:sha256:…:sha256:…`.
+
+| Прогон | Событие | Итог |
+|---|---|---|
+| `48823512751` 16:18Z | schedule | prepare ✓ → intent ✓ → **send ✓** (msg **1652**, whitefield-method-of-grace-peace) |
+| `48858744127` 19:29Z | dispatch | **migrate ✓** (семь карт), prepare/send skipped — отправки нет |
+| `48864443939` 20:01Z | schedule | prepare ✓, send **skipped** («slot morning is already verified for 2026-12-11») |
+
+Порядок соблюдён: сначала миграция без отправки, затем следующий тик взял семь перепривязанных карт и
+опубликовал одну. После merge лейн живой.
+
+### Что смотреть завтра
+
+Симуляция от живого дерева: `strict_next_post` даёт `lordchrist-ryle-nature-of-sin` на 12.12 и 13.12
+(`reason=next pending publication (editorial author rotation)`) при `GITHUB_RUN_ATTEMPT=1`. Scheduled
+**re-run** отвергается в `validate_schedule` («scheduled re-run forbidden», L202). Доказательство на
+завтра: один scheduled-прогон, attempt 1, отправка `ryle-nature-of-sin`. Прогон с attempt 2 откажется —
+это дизайн, а не регрессия.
+
+### Уточнение к вчерашней формулировке
+
+Я писал, что гейт на одном `validate` покажет зелёный на состоянии, которое не может публиковать. Верно,
+но на merged main это **уже неактуально**: `validate` и `prepare` согласованы (`789607e1` в обоих), потому
+что ledger мигрирован, а не оставлен расходящимся. Предупреждение относится к устаревшему состоянию 22/8,
+которого больше нет.
+
+### Границы
+
+Запускал `validate`, `prepare`, `validate_schedule`, `strict_next_post` против живого ledger в черновом
+worktree; `send` не запускал, провайдера не вызывал, state-ветку не писал. Факты о прогонах — из Actions
+API (имена и выводы шагов). О завтрашней карте не утверждаю ничего сверх того, что вернул `strict_next_post`.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
