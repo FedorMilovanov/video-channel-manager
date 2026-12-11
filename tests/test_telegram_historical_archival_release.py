@@ -349,7 +349,8 @@ def test_archival_rollout_reuses_existing_single_writer_without_new_workflow() -
     workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
     assert workflow.count("group: lordchrist-telegram-publisher") == 1
     assert "historical-rich:" in workflow
-    assert "production-release-2026-09-cycle-02.json" in workflow
+    assert "production-release-2026-09-cycle-02.json" not in workflow
+    assert "production-release-spurgeon-v3-media-canary.json" in workflow
     assert "production-release-2026-09-cycle-02-v3-archival.json" not in workflow
     assert "telegram_historical_production prepare" in workflow
     assert "Persist historical intent before sendRichMessage" in workflow
