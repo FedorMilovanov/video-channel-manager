@@ -181,7 +181,11 @@ def test_versioned_receipt_must_pin_new_target_and_binding() -> None:
 
 def test_workflow_checks_v3_binding_before_redundant_schedule() -> None:
     flow = (ROOT / ".github/workflows/lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
-    assert 'entries=load_recovery_calendar_v3(Path("."),require_approved=True)' in flow
+    assert 'entries=load_recovery_calendar_v3(Path("."),require_approved=not readback_only)' in flow
+    assert 'readback_only=os.environ["RECOVERY_READBACK_ONLY"]=="true"' in flow
+    assert flow.index("require_approved=not readback_only") < flow.index(
+        "scheduled_reissue_preflight_status(state,approved)"
+    )
     assert "approved=matches[0]" in flow
     assert "require_v3_release(approved)" in flow
     assert "scheduled_reissue_preflight_status(state,approved)" in flow
