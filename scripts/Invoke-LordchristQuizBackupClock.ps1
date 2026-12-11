@@ -1,9 +1,10 @@
-# Backup clock for two authorized Series 04 v1 slots; no Telegram client.
+# Backup clock for two exact authorized Series 04 slots; no Telegram client.
 [CmdletBinding()]
 param(
     [ValidateSet('Plan','Install','Verify','Probe','Dispatch')]
     [string]$Mode = 'Plan',
-    [string]$ProbeAt
+    [string]$ProbeAt,
+    [string]$ExpectedPreviousScriptSha256
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,11 @@ $slots = [ordered]@{
 $gh = 'C:\Program Files\GitHub CLI\gh.exe'
 $pwsh = 'C:\Program Files\PowerShell\7\pwsh.exe'
 $ledgerPath = "content/telegram/lordchrist/quiz/$series-ledger.json"
+$v2RuntimePath = "content/telegram/lordchrist/quiz/$series-v2-runtime.json"
+$v2RuntimeBlob = 'fcc0f4804afc73362ef098414fcf58d2d5f2dff8'
+$v2CandidateDigest = 'sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78'
+# Deliberately unset until a separate exact owner release decision is recorded.
+$v2AuthorizedDigest = $null
 
 function Get-QuizSlot([DateTimeOffset]$Instant) {
     $local = $Instant.ToOffset([TimeSpan]::FromHours(3))
@@ -82,6 +88,29 @@ function Assert-Source([string]$Main) {
     if ((Normalize-Text ([IO.File]::ReadAllText($source))) -cne (Normalize-Text $remote.Text)) { throw 'Backup script differs from current main' }
 }
 
+function Resolve-ReleaseBinding([string]$ReleaseId,[string]$V2ReleaseDigest = $v2AuthorizedDigest) {
+    if ($ReleaseId -ceq "$series-v1") {
+        return [pscustomobject]@{
+            RuntimePath = "content/telegram/lordchrist/quiz/$series-runtime.json"
+            RuntimeBlob = 'c736f8dc5dca5d7a5370f62c1774f8bf8eac7266'
+            ReleaseDigest = 'sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df'
+            CandidateDigest = $null
+        }
+    }
+    if ($ReleaseId -ceq "$series-v2") {
+        if ($V2ReleaseDigest -cnotmatch '^sha256:[0-9a-f]{64}$') {
+            throw 'Series 04 V2 remains blocked until separately pinned owner authorization'
+        }
+        return [pscustomobject]@{
+            RuntimePath = $v2RuntimePath
+            RuntimeBlob = $v2RuntimeBlob
+            ReleaseDigest = $V2ReleaseDigest
+            CandidateDigest = $v2CandidateDigest
+        }
+    }
+    throw "Unrecognized protected Series 04 release identity: $ReleaseId"
+}
+
 function Invoke-Slot([DateTimeOffset]$Instant,[switch]$Execute) {
     $slot = Get-QuizSlot $Instant
     if ($null -eq $slot) { Write-Output 'NO_DUE'; return }
@@ -89,20 +118,26 @@ function Invoke-Slot([DateTimeOffset]$Instant,[switch]$Execute) {
     $main = Get-MainSha
     if ($Execute) { Assert-Source $main }
     $wf = Get-GitHubFile ".github/workflows/$workflow" $main
-    $release = Get-GitHubFile "content/telegram/lordchrist/quiz/$series-runtime.json" $main
-    if ($wf.Blob -cne 'be071b4a79a3ab58d71a7b33d6bfd2e7d5f3b3e0' -or $release.Blob -cne 'c736f8dc5dca5d7a5370f62c1774f8bf8eac7266') {
-        throw 'Reviewed workflow or release changed; re-certify clock'
+    if ($wf.Blob -cne 'be071b4a79a3ab58d71a7b33d6bfd2e7d5f3b3e0') {
+        throw 'Reviewed workflow changed; re-certify clock'
     }
-    $runtime = $release.Text | ConvertFrom-Json
-    if ($runtime.release_authorized -ne $true -or $runtime.release_id -cne "$series-v1" -or
-        $runtime.channel_username -cne '@lordchrist' -or $runtime.chat_id -ne -1001295216957 -or
-        $runtime.bot_id -ne 8716602202) { throw 'Runtime target or authority mismatch' }
-    $items = @($runtime.items | Where-Object { $_.publication_id -ceq $slot.Id })
-    if ($items.Count -ne 1 -or [DateTimeOffset]$items[0].scheduled_at -ne $slot.Due) { throw 'Exact due slot mismatch' }
     $snapshot = Get-GitHubFile $ledgerPath 'state/lordchrist-telegram'
     $ledger = $snapshot.Text | ConvertFrom-Json
-    if ($ledger.release_id -cne "$series-v1" -or
-        $ledger.release_digest -cne 'sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df' -or
+    $binding = Resolve-ReleaseBinding ([string]$ledger.release_id)
+    $release = Get-GitHubFile $binding.RuntimePath $main
+    if ($release.Blob -cne $binding.RuntimeBlob) { throw 'Reviewed runtime blob changed; re-certify clock' }
+    $runtime = $release.Text | ConvertFrom-Json
+    if ($runtime.release_authorized -ne $true -or $runtime.release_id -cne $ledger.release_id -or
+        $runtime.channel_username -cne '@lordchrist' -or $runtime.chat_id -ne -1001295216957 -or
+        $runtime.bot_id -ne 8716602202) { throw 'Runtime target or authority mismatch' }
+    if ($binding.CandidateDigest -and
+        ($runtime.reviewed_candidate_sha256 -cne $binding.CandidateDigest -or
+         -not $runtime.reviewed_by -or -not $runtime.reviewed_at)) {
+        throw 'V2 exact candidate review binding mismatch'
+    }
+    $items = @($runtime.items | Where-Object { $_.publication_id -ceq $slot.Id })
+    if ($items.Count -ne 1 -or [DateTimeOffset]$items[0].scheduled_at -ne $slot.Due) { throw 'Exact due slot mismatch' }
+    if ($ledger.release_digest -cne $binding.ReleaseDigest -or
         $ledger.channel_username -cne $runtime.channel_username -or
         $ledger.project_key -cne $runtime.project_key -or $ledger.profile_sha256 -cne $runtime.profile_sha256) { throw 'Protected release mismatch' }
     $entry = $ledger.entries.PSObject.Properties[$slot.Id]
@@ -136,7 +171,7 @@ function Test-TaskStartBoundary([string]$Actual,[string]$Day) {
 function Confirm-Task([string]$Day,[string]$Target,[string]$Owner) {
     $task = Get-ScheduledTask -TaskName "$prefix$Day" -ErrorAction Stop
     $argsExpected = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}" -Mode Dispatch' -f $Target
-    if ($task.State -eq 'Disabled' -or @($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -cne $pwsh -or
+    if ($task.State -in @('Disabled','Running','Queued') -or @($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -cne $pwsh -or
         $task.Actions[0].Arguments -cne $argsExpected -or ($task.Principal.UserId -ine $Owner -and $task.Principal.UserId -ine $env:USERNAME) -or
         $task.Principal.LogonType -ne 'Interactive' -or $task.Settings.WakeToRun -ne $true -or @($task.Triggers).Count -ne 1 -or
         -not (Test-TaskStartBoundary $task.Triggers[0].StartBoundary $Day) -or
@@ -144,6 +179,42 @@ function Confirm-Task([string]$Day,[string]$Target,[string]$Owner) {
         throw "Task readback failed: $Day"
     }
     Write-Output "VERIFIED $prefix$Day; trigger only"
+}
+
+function Get-ClockFileSha256([string]$Path) {
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Update-InstalledClockScript([string]$SourcePath,[string]$TargetPath,[string]$ExpectedPreviousSha256) {
+    $sourceHash = Get-ClockFileSha256 $SourcePath
+    $installedHash = Get-ClockFileSha256 $TargetPath
+    if ($installedHash -ceq $sourceHash) { return }
+    if ($ExpectedPreviousSha256 -cnotmatch '^[0-9a-f]{64}$' -or
+        $installedHash -cne $ExpectedPreviousSha256) {
+        throw 'Installed script differs; supply its exact previous SHA256 to update'
+    }
+    $temporaryTarget = "$TargetPath.$([guid]::NewGuid().ToString('N')).tmp"
+    $backupTarget = "$temporaryTarget.previous"
+    try {
+        Copy-Item -LiteralPath $SourcePath -Destination $temporaryTarget
+        if ((Get-ClockFileSha256 $temporaryTarget) -cne $sourceHash) {
+            throw 'Temporary installed script hash mismatch'
+        }
+        if ((Get-ClockFileSha256 $TargetPath) -cne $installedHash) {
+            throw 'Installed script advanced during replacement'
+        }
+        [IO.File]::Replace($temporaryTarget, $TargetPath, $backupTarget)
+        if ((Get-ClockFileSha256 $TargetPath) -cne $sourceHash -or
+            (Get-ClockFileSha256 $backupTarget) -cne $installedHash) {
+            throw "Installed script or prior backup hash mismatch after replacement; preserve $backupTarget"
+        }
+        Remove-Item -LiteralPath $backupTarget -Force
+    }
+    finally {
+        if (Test-Path -LiteralPath $temporaryTarget) {
+            Remove-Item -LiteralPath $temporaryTarget -Force
+        }
+    }
 }
 
 function Invoke-Clock {
@@ -166,9 +237,9 @@ function Invoke-Clock {
     Assert-Source $main
     $dir = Join-Path $env:LOCALAPPDATA 'LordchristQuizBackupClock'
     $target = Join-Path $dir 'Invoke-LordchristQuizBackupClock.ps1'
-    $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    $hash = (Get-ClockFileSha256 $source)
     if ($Mode -eq 'Verify') {
-        if (-not (Test-Path -LiteralPath $target -PathType Leaf) -or (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -cne $hash) { throw 'Installed script hash mismatch' }
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf) -or (Get-ClockFileSha256 $target) -cne $hash) { throw 'Installed script hash mismatch' }
         foreach ($day in $days) { Confirm-Task $day $target $owner }
         return
     }
@@ -186,7 +257,10 @@ function Invoke-Clock {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         Copy-Item -LiteralPath $source -Destination $target
     }
-    if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -cne $hash) { throw 'Installed script differs; reconcile' }
+    else {
+        Update-InstalledClockScript $source $target $ExpectedPreviousScriptSha256
+    }
+    if ((Get-ClockFileSha256 $target) -cne $hash) { throw 'Installed script differs; reconcile' }
     $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}" -Mode Dispatch' -f $target
     $action = New-ScheduledTaskAction -Execute $pwsh -Argument $arguments -WorkingDirectory $dir
     $principal = New-ScheduledTaskPrincipal -UserId $owner -LogonType Interactive -RunLevel Limited
@@ -199,7 +273,7 @@ function Invoke-Clock {
         }
         $at = [datetime]::ParseExact($day + 'T13:15:00','yyyy-MM-ddTHH:mm:ss',[Globalization.CultureInfo]::InvariantCulture)
         $trigger = New-ScheduledTaskTrigger -Once -At $at -RepetitionInterval (New-TimeSpan -Minutes 45) -RepetitionDuration (New-TimeSpan -Minutes 275)
-        Register-ScheduledTask -TaskName "$prefix$day" -Action $action -Principal $principal -Settings $settings -Trigger $trigger -Description 'Exact authorized Series 04 v1 slot; canonical GitHub writer' -ErrorAction Stop | Out-Null
+        Register-ScheduledTask -TaskName "$prefix$day" -Action $action -Principal $principal -Settings $settings -Trigger $trigger -Description 'Exact authorized Series 04 slot; canonical GitHub writer' -ErrorAction Stop | Out-Null
         Confirm-Task $day $target $owner
     }
 }

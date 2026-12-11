@@ -181,15 +181,15 @@
       "sequence": 6,
       "publication_id": "lordchrist-quiz-s04-one-sacrifice",
       "scheduled_at": "2026-12-11T13:00:00+03:00",
-      "source_sha256": "sha256:d15aeca99424ef25cac9b7f86186860f42e1bb73a19b9665f0a122725be3862b",
+      "source_sha256": "sha256:3af57b453aa1163fafec1dede22ea87cd8800336434cd961fcd00dc9b389e5df",
       "payload": {
         "schema_name": "video-channel-manager.telegram-generic-poll-payload",
-        "schema_version": 6,
+        "schema_version": 4,
         "project_key": "lord-god-strength",
         "channel_username": "@lordchrist",
         "publication_id": "lordchrist-quiz-s04-one-sacrifice",
         "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
-        "provider_payload_sha256": "sha256:80241bda902bb510aae6a5870123f0d83fdf76a52aa5c8532366e9fd85a90ddf",
+        "provider_payload_sha256": "sha256:f0083bbf54993728672206eb5538e422ae154694dba20edbb928a2c5cbf636b7",
         "question": "В Евр. 10:11–14 священники многократно приносят жертвы, а Христос принёс одну. В чём главное различие?",
         "options": [
           "Жертва Христа достаточна и не нуждается в повторении",
@@ -201,20 +201,12 @@
         "correct_option_ids": [
           0
         ],
-        "explanation": "Повторные жертвы священников не могли уничтожить грех. Христос же принёс одну жертву за грехи: одним приношением Он навсегда сделал совершенными освящаемых.\nЕвр. 10:11–14.\nПроверь себя ещё!",
+        "explanation": "Повторные жертвы священников не могли уничтожить грех. Христос же принёс одну жертву за грехи: одним приношением Он навсегда сделал совершенными освящаемых.\n\nЕвр. 10:11–14.",
         "description": null,
         "is_anonymous": true,
         "allows_multiple_answers": false,
         "allows_revoting": false,
-        "members_only": false,
-        "explanation_entities": [
-          {
-            "type": "text_link",
-            "offset": 172,
-            "length": 17,
-            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
-          }
-        ]
+        "members_only": false
       }
     },
     {
