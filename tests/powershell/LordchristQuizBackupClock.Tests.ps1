@@ -48,9 +48,9 @@ Describe 'Series 04 backup clock' {
         { Resolve-ReleaseBinding 'lordchrist-quiz-series-04-v2' } | Should -Throw '*separately pinned owner authorization*'
         $digest = 'sha256:' + ('a' * 64)
         $v2 = Resolve-ReleaseBinding 'lordchrist-quiz-series-04-v2' $digest
-        $v2.RuntimeBlob | Should -BeExactly 'fcc0f4804afc73362ef098414fcf58d2d5f2dff8'
+        $v2.RuntimeBlob | Should -BeExactly '0bbd6a2cbe0ef770849f8e82eae68c3e1725d0e7'
         $v2.ReleaseDigest | Should -BeExactly $digest
-        $v2.CandidateDigest | Should -BeExactly 'sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78'
+        $v2.CandidateDigest | Should -BeExactly 'sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5'
         { Resolve-ReleaseBinding 'unknown-release' } | Should -Throw '*Unrecognized protected Series 04 release identity*'
     }
     It 'replaces only the exact prior script and uses canonical SHA256 comparisons' {
