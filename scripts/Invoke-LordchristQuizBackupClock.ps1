@@ -21,8 +21,8 @@ $gh = 'C:\Program Files\GitHub CLI\gh.exe'
 $pwsh = 'C:\Program Files\PowerShell\7\pwsh.exe'
 $ledgerPath = "content/telegram/lordchrist/quiz/$series-ledger.json"
 $v2RuntimePath = "content/telegram/lordchrist/quiz/$series-v2-runtime.json"
-$v2RuntimeBlob = 'fcc0f4804afc73362ef098414fcf58d2d5f2dff8'
-$v2CandidateDigest = 'sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78'
+$v2RuntimeBlob = '0bbd6a2cbe0ef770849f8e82eae68c3e1725d0e7'
+$v2CandidateDigest = 'sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5'
 # Deliberately unset until a separate exact owner release decision is recorded.
 $v2AuthorizedDigest = $null
 
