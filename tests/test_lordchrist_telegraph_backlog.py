@@ -917,3 +917,47 @@ def test_unrepresentable_moscow_timestamp_is_ambiguous_without_losing_other_entr
     assert summary["pending"] == 1
     assert summary["ambiguous"] == 1
     assert summary["diagnostics"] == {"corrupt": "invalid_published_receipt"}
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("intent_id", "intent-1"),
+        ("intent_created_at_utc", "2026-12-11T12:00:00Z"),
+        ("dispatch_mode", "scheduled"),
+        ("workflow_run_id", "123"),
+        ("workflow_run_attempt", 1),
+        ("github_sha", "a" * 40),
+        ("github_workflow_sha", "b" * 40),
+        ("attempted_at_utc", "2026-12-11T12:00:00Z"),
+        ("published_at_utc", "2026-12-11T12:00:00Z"),
+        ("actual_chat_id", -1001295216957),
+        ("actual_chat_username", "@lordchrist"),
+        ("bot_id", 123),
+        ("bot_username", "fixture_bot"),
+        ("intent_id", ""),
+        ("workflow_run_attempt", 0),
+    ],
+)
+def test_pending_with_attempt_evidence_is_ambiguous(field, value):
+    pending = {"state": "pending", "provider_effect": "impossible"}
+    entries = {
+        "suspect": {"publication_id": "suspect", **pending, field: value},
+        "clean": {"publication_id": "clean", **pending, field: None},
+        "scheduled": {
+            "publication_id": "scheduled",
+            **pending,
+            "scheduled_at": "2026-12-13T10:00:00Z",
+            "provider_payload_sha256": "sha256:" + "a" * 64,
+        },
+    }
+    summary = backlog._summarize_entries_dict(entries, channel="@lordchrist")
+    assert summary["entry_count"] == 3
+    assert summary["pending"] == 2
+    assert summary["ambiguous"] == 1
+    assert summary["source_status"] == "invalid_entries"
+    assert summary["diagnostics"] == {"suspect": "pending_receipt_has_attempt_evidence"}
+
+
+def test_backlog_render_does_not_equate_pending_with_send_authority(tmp_path):
+    assert "Pending — состояние ledger, а не разрешённая к отправке очередь." in backlog.render(_plan(tmp_path))

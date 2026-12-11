@@ -196,6 +196,26 @@ def _summarize_entries_dict(
             if entry.get("message_id") is not None or entry.get("message_url") is not None:
                 counts["ambiguous"] += 1
                 diagnostics[pid] = "pending_receipt_has_provider_identity"
+            elif any(
+                entry.get(field) is not None
+                for field in (
+                    "intent_id",
+                    "intent_created_at_utc",
+                    "dispatch_mode",
+                    "workflow_run_id",
+                    "workflow_run_attempt",
+                    "github_sha",
+                    "github_workflow_sha",
+                    "attempted_at_utc",
+                    "published_at_utc",
+                    "actual_chat_id",
+                    "actual_chat_username",
+                    "bot_id",
+                    "bot_username",
+                )
+            ):
+                counts["ambiguous"] += 1
+                diagnostics[pid] = "pending_receipt_has_attempt_evidence"
             else:
                 counts["pending"] += 1
         elif state == "skipped" and effect in {"impossible", "not_dispatched", "confirmed_absent"}:
@@ -935,7 +955,7 @@ def render(plan: dict[str, Any]) -> str:
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(
         "\nТолько чтение. Свежесть local ref, публичный readback, права, приёмка и разрешение владельца "
-        "этим отчётом не подтверждаются."
+        "этим отчётом не подтверждаются. Pending — состояние ledger, а не разрешённая к отправке очередь."
     )
     return "\n".join(lines)
 
