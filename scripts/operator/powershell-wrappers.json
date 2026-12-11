@@ -240,7 +240,7 @@
       "status": "owner_dispatch_only",
       "project_key": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "4ed4d829078569bb4168bef84a5c8702a52cff6aa0c3f55d6f8955801b35a511",
+      "sha256": "090cdfc47d3a7a427cabc62ef7c2edc5723325cee02d57188aa608a6f720217f",
       "reason": "Bounded Series 04 backup clock; two exact authorized future slots, ledger-bound release and canonical workflow dispatch, no direct Telegram provider."
     }
   ],
@@ -267,7 +267,7 @@
     },
     {
       "path": "tests/powershell/LordchristQuizBackupClock.Tests.ps1",
-      "sha256": "8ec01a9d0e179a98ba0ef077982547f29981f54d3e3b6b9904537ff16b7332f7",
+      "sha256": "fdd3d9d4aa9e401938b65908a92338a51972755637a577868683fdf921e4eae3",
       "reason": "Provider-free backup clock date, identity, pristine state and forged-time tests."
     }
   ]
