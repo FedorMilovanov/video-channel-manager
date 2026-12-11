@@ -210,12 +210,12 @@ def test_scoped_milovi_https_release_is_exactly_one_owner_authorized_slot() -> N
     assert "Start-ScheduledTask" not in (runner + canary)
 
 
-def test_charnock_backup_is_exactly_two_owner_scoped_wrappers() -> None:
+def test_lordchrist_backup_wrappers_are_exactly_owner_scoped() -> None:
     """Independent Windows clock is not an unregistered general provider writer."""
     items = {item["path"]: item for item in _registry()["wrappers"] if item["status"] == "owner_dispatch_only"}
     dispatcher = "scripts/lordchrist_charnock_external_dispatch.ps1"
     installer = "scripts/install_lordchrist_charnock_windows_backup.ps1"
-    assert set(items) == {dispatcher, installer}
+    assert set(items) == {dispatcher, installer, "scripts/Invoke-LordchristQuizBackupClock.ps1"}
     assert all(item["project_key"] == "lord-god-strength" for item in items.values())
     assert all(item["provider_write_capable"] is True for item in items.values())
 
@@ -241,3 +241,21 @@ def test_charnock_backup_is_exactly_two_owner_scoped_wrappers() -> None:
     assert "Copy-Item" in setup
     assert "-ProbeAt $probe" in setup
     assert "Start-ScheduledTask" not in setup
+
+    quiz = _code_without_comments(ROOT / "scripts/Invoke-LordchristQuizBackupClock.ps1")
+    assert "publish-exact-slot" in quiz
+    assert "PUBLISH-SLOT:@lordchrist:" in quiz
+    assert "Test-Pristine" in quiz
+    assert "Assert-Source" in quiz
+    assert "ACTIVE_DUE_RUN" in quiz
+    assert "Get-QuizSlot ([DateTimeOffset]::UtcNow)" in quiz
+    assert "state/lordchrist-telegram" in quiz
+    assert "Get-InstallDays ([DateTimeOffset]::UtcNow)" in quiz
+    assert "Existing task $day has no installed source" in quiz
+    assert "Confirm-Task $day $target $owner" in quiz
+    assert "Test-TaskStartBoundary" in quiz
+    assert "Get-InstallDays ([DateTimeOffset]::UtcNow)" in quiz
+    assert "Register-ScheduledTask" in quiz
+    assert "Start-ScheduledTask" not in quiz
+    assert "sendMessage" not in quiz
+    assert "GH_TOKEN" not in quiz
