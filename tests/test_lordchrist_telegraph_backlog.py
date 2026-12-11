@@ -612,7 +612,7 @@ def test_main_falls_back_to_state_ref_without_claiming_freshness(tmp_path: Path,
     monkeypatch.setattr(
         backlog,
         "summarize_channel_lanes",
-        lambda _root, _ref: {
+        lambda _root, _ref, **_kwargs: {
             "quote_v6": {
                 "published": 13,
                 "pending": 17,
@@ -935,6 +935,7 @@ def test_unrepresentable_moscow_timestamp_is_ambiguous_without_losing_other_entr
         ("actual_chat_username", "@lordchrist"),
         ("bot_id", 123),
         ("bot_username", "fixture_bot"),
+        ("last_error", "previous provider timeout"),
         ("intent_id", ""),
         ("workflow_run_attempt", 0),
     ],
@@ -957,6 +958,88 @@ def test_pending_with_attempt_evidence_is_ambiguous(field, value):
     assert summary["ambiguous"] == 1
     assert summary["source_status"] == "invalid_entries"
     assert summary["diagnostics"] == {"suspect": "pending_receipt_has_attempt_evidence"}
+
+
+def test_pending_window_status_distinguishes_expired_future_mixed_and_undated() -> None:
+    def summary(*scheduled: str | None) -> dict:
+        entries = {
+            f"p{index}": {
+                "publication_id": f"p{index}",
+                "state": "pending",
+                "provider_effect": "impossible",
+                "scheduled_at": stamp,
+            }
+            for index, stamp in enumerate(scheduled)
+        }
+        return backlog._summarize_entries_dict(entries, channel="@lordchrist")
+
+    today = date(2026, 12, 12)
+    expired = summary("2026-08-12T19:30:00+03:00", "2026-08-17T19:30:00+03:00")
+    future = summary("2026-12-13T13:15:00+03:00", "2026-12-15T13:15:00+03:00")
+    mixed = summary("2026-12-11T13:15:00+03:00", "2026-12-15T13:15:00+03:00")
+    undated = summary("2026-08-12T19:30:00+03:00", None)
+
+    assert backlog._pending_window_status(expired, today) == "expired"
+    assert backlog._pending_window_status(future, today) == "future"
+    assert backlog._pending_window_status(mixed, today) == "mixed"
+    assert backlog._pending_window_status(undated, today) == "undated"
+    assert expired["pending_schedule"] == {
+        "dated": 2,
+        "undated": 0,
+        "earliest": "2026-08-12",
+        "latest": "2026-08-17",
+    }
+
+
+def test_successor_depth_v3_lifecycle_exposes_disabled_publisher_and_stale_authority(
+    monkeypatch, tmp_path: Path
+) -> None:
+    workflow = """name: test
+jobs:
+  publish-next:
+    if: >-
+      false &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+  historical-rich:
+    if: true
+    runs-on: ubuntu-latest
+"""
+    activation = {
+        "release_id": "lordchrist-successor-depth-v3",
+        "provider_writes_authorized": True,
+    }
+
+    def read_text(_root, ref, path):
+        assert ref == "HEAD"
+        return workflow if path == backlog.LORDCHRIST_TELEGRAM_POSTER_WORKFLOW_PATH else None
+
+    def read_json(_root, ref, path):
+        assert ref == "HEAD"
+        return activation if path == backlog.SUCCESSOR_DEPTH_V3_ACTIVATION_PATH else None
+
+    monkeypatch.setattr(backlog, "_read_optional_text_from_ref", read_text)
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read_json)
+
+    lifecycle = backlog._successor_depth_v3_lifecycle(tmp_path)
+    assert lifecycle == {
+        "execution_status": "retired",
+        "execution_source_status": "complete",
+        "activation_status": "authorized",
+        "authority_consistency": "mismatch",
+    }
+
+    rendered = backlog._render_lane(
+        "successor_depth_v3",
+        {
+            "published": 0,
+            "pending": 30,
+            "blocked": 0,
+            "ambiguous": 0,
+            **lifecycle,
+        },
+    )
+    assert "lifecycle=execution=retired;activation=authorized;authority_consistency=mismatch" in rendered
 
 
 def test_backlog_render_does_not_equate_pending_with_send_authority(tmp_path):
