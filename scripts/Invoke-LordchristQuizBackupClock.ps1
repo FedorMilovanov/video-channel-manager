@@ -171,7 +171,7 @@ function Test-TaskStartBoundary([string]$Actual,[string]$Day) {
 function Confirm-Task([string]$Day,[string]$Target,[string]$Owner) {
     $task = Get-ScheduledTask -TaskName "$prefix$Day" -ErrorAction Stop
     $argsExpected = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{0}" -Mode Dispatch' -f $Target
-    if ($task.State -in @('Disabled','Running','Queued') -or @($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -cne $pwsh -or
+    if ($task.State -notin @('Ready') -or @($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -cne $pwsh -or
         $task.Actions[0].Arguments -cne $argsExpected -or ($task.Principal.UserId -ine $Owner -and $task.Principal.UserId -ine $env:USERNAME) -or
         $task.Principal.LogonType -ne 'Interactive' -or $task.Settings.WakeToRun -ne $true -or @($task.Triggers).Count -ne 1 -or
         -not (Test-TaskStartBoundary $task.Triggers[0].StartBoundary $Day) -or
