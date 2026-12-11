@@ -68,6 +68,7 @@ Describe 'Series 04 backup clock' {
         Update-InstalledClockScript $new $old $previousHash
         (Get-ClockFileSha256 $old) | Should -BeExactly $candidateHash
         @(Get-ChildItem -LiteralPath $TestDrive -Filter '*.tmp').Count | Should -Be 0
+        @(Get-ChildItem -LiteralPath $TestDrive -Filter '*.previous').Count | Should -Be 0
     }
     It 'forbids forged time in dispatch before contacting GitHub' {
         { & $clock -Mode Dispatch -ProbeAt '2026-12-13T13:15:00+03:00' } | Should -Throw '*Simulated clock*'

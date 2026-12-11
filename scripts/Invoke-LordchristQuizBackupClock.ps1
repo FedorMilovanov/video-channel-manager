@@ -194,6 +194,7 @@ function Update-InstalledClockScript([string]$SourcePath,[string]$TargetPath,[st
         throw 'Installed script differs; supply its exact previous SHA256 to update'
     }
     $temporaryTarget = "$TargetPath.$([guid]::NewGuid().ToString('N')).tmp"
+    $backupTarget = "$temporaryTarget.previous"
     try {
         Copy-Item -LiteralPath $SourcePath -Destination $temporaryTarget
         if ((Get-ClockFileSha256 $temporaryTarget) -cne $sourceHash) {
@@ -202,10 +203,12 @@ function Update-InstalledClockScript([string]$SourcePath,[string]$TargetPath,[st
         if ((Get-ClockFileSha256 $TargetPath) -cne $installedHash) {
             throw 'Installed script advanced during replacement'
         }
-        [IO.File]::Replace($temporaryTarget, $TargetPath, $null)
-        if ((Get-ClockFileSha256 $TargetPath) -cne $sourceHash) {
-            throw 'Installed script hash mismatch after replacement'
+        [IO.File]::Replace($temporaryTarget, $TargetPath, $backupTarget)
+        if ((Get-ClockFileSha256 $TargetPath) -cne $sourceHash -or
+            (Get-ClockFileSha256 $backupTarget) -cne $installedHash) {
+            throw "Installed script or prior backup hash mismatch after replacement; preserve $backupTarget"
         }
+        Remove-Item -LiteralPath $backupTarget -Force
     }
     finally {
         if (Test-Path -LiteralPath $temporaryTarget) {
