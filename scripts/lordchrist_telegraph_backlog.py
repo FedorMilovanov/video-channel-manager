@@ -44,6 +44,8 @@ HISTORICAL_LEDGER_PATH = Path("content/telegram/lordchrist/historical-editorial/
 SHORTS_V1_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v1-publication-ledger.json")
 SHORTS_V2_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v2-publication-ledger.json")
 SUCCESSOR_DEPTH_V3_LEDGER_PATH = Path("content/telegram/lordchrist/successor-depth-v3-publication-ledger.json")
+SUCCESSOR_DEPTH_V3_ACTIVATION_PATH = Path("content/telegram/lordchrist/successor-depth-runtime-activation-v5.json")
+LORDCHRIST_TELEGRAM_POSTER_WORKFLOW_PATH = Path(".github/workflows/lordchrist-telegram-poster.yml")
 RESEARCH_V2_LEDGER_PATH = Path("content/telegram/lordchrist/research-v2/publication-ledger.json")
 RESEARCH_V2_RETIREMENT_PATH = Path("content/telegram/lordchrist/research-v2/retirement.json")
 MILOVI_FEED_INDEX_PATH = Path("content/telegram/milovi-cake/feed/index.json")
@@ -149,6 +151,84 @@ def _read_optional_json_from_ref(root: Path, ref: str, path: Path) -> dict[str, 
     return parsed
 
 
+def _read_optional_text_from_ref(root: Path, ref: str, path: Path) -> str | None:
+    try:
+        raw = subprocess.check_output(
+            ["git", "-C", str(root), "show", f"{ref}:{path.as_posix()}"], stderr=subprocess.PIPE
+        )
+    except (subprocess.CalledProcessError, OSError):
+        return None
+    try:
+        return raw.decode("utf-8")
+    except UnicodeError as exc:
+        raise ValueError("invalid UTF-8 source") from exc
+
+
+def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
+    """Report the current publisher gate separately from historical ledger counts."""
+    try:
+        workflow = _read_optional_text_from_ref(root, "HEAD", LORDCHRIST_TELEGRAM_POSTER_WORKFLOW_PATH)
+    except ValueError:
+        workflow = None
+        workflow_status = "invalid_text"
+    else:
+        workflow_status = "complete" if workflow is not None else "unavailable"
+
+    execution_status = "unknown"
+    if workflow is not None:
+        job_match = re.search(
+            r"(?ms)^  publish-next:\n(?P<body>.*?)(?=^  [A-Za-z0-9_-]+:\s*$|\Z)",
+            workflow,
+        )
+        if job_match:
+            lines = job_match.group("body").splitlines()
+            for index, line in enumerate(lines):
+                condition_match = re.match(r"^    if:\s*(.*)$", line)
+                if not condition_match:
+                    continue
+                condition = condition_match.group(1).strip()
+                if condition in {">-", ">", "|"}:
+                    condition_lines: list[str] = []
+                    for continuation in lines[index + 1 :]:
+                        if continuation.strip() and len(continuation) - len(continuation.lstrip()) < 6:
+                            break
+                        if continuation.strip():
+                            condition_lines.append(continuation.strip())
+                    condition = " ".join(condition_lines)
+                execution_status = "retired" if condition.startswith("false") else "enabled"
+                break
+
+    try:
+        activation = _read_optional_json_from_ref(root, "HEAD", SUCCESSOR_DEPTH_V3_ACTIVATION_PATH)
+    except ValueError:
+        activation = None
+        activation_status = "invalid_json"
+    else:
+        if activation is None:
+            activation_status = "unavailable"
+        elif (
+            activation.get("release_id") != "lordchrist-successor-depth-v3"
+            or type(activation.get("provider_writes_authorized")) is not bool
+        ):
+            activation_status = "invalid_schema_or_binding"
+        else:
+            activation_status = "authorized" if activation["provider_writes_authorized"] else "not_authorized"
+
+    consistency = (
+        "mismatch"
+        if execution_status == "retired" and activation_status == "authorized"
+        else "consistent"
+        if execution_status == "retired" and activation_status == "not_authorized"
+        else "unknown"
+    )
+    return {
+        "execution_status": execution_status,
+        "execution_source_status": workflow_status,
+        "activation_status": activation_status,
+        "authority_consistency": consistency,
+    }
+
+
 def _unavailable_lane(reason: str) -> dict[str, Any]:
     return {"source_status": reason}
 
@@ -162,6 +242,8 @@ def _summarize_entries_dict(
     counts = dict.fromkeys(("published", "pending", "skipped", "blocked", "ambiguous", "retired"), 0)
     diagnostics: dict[str, str] = {}
     latest: datetime | None = None
+    pending_dates: list[str] = []
+    pending_undated = 0
     for pid, entry in entries.items():
         if not isinstance(entry, dict) or not pid or entry.get("publication_id") != pid:
             counts["ambiguous"] += 1
@@ -196,8 +278,34 @@ def _summarize_entries_dict(
             if entry.get("message_id") is not None or entry.get("message_url") is not None:
                 counts["ambiguous"] += 1
                 diagnostics[pid] = "pending_receipt_has_provider_identity"
+            elif any(
+                entry.get(field) is not None
+                for field in (
+                    "intent_id",
+                    "intent_created_at_utc",
+                    "dispatch_mode",
+                    "workflow_run_id",
+                    "workflow_run_attempt",
+                    "github_sha",
+                    "github_workflow_sha",
+                    "attempted_at_utc",
+                    "published_at_utc",
+                    "actual_chat_id",
+                    "actual_chat_username",
+                    "bot_id",
+                    "bot_username",
+                    "last_error",
+                )
+            ):
+                counts["ambiguous"] += 1
+                diagnostics[pid] = "pending_receipt_has_attempt_evidence"
             else:
                 counts["pending"] += 1
+                scheduled_on = _published_date(entry.get("scheduled_at"))
+                if scheduled_on is None:
+                    pending_undated += 1
+                else:
+                    pending_dates.append(scheduled_on)
         elif state == "skipped" and effect in {"impossible", "not_dispatched", "confirmed_absent"}:
             counts["skipped"] += 1
         elif state in {"skipped_blocked", "failed", "failed_no_effect"} and effect in {
@@ -217,7 +325,32 @@ def _summarize_entries_dict(
         "source_status": "invalid_entries" if diagnostics else "complete",
         "diagnostics": diagnostics,
         "latest_published_on_moscow": latest.astimezone(MOSCOW).date().isoformat() if latest else None,
+        "pending_schedule": {
+            "dated": len(pending_dates),
+            "undated": pending_undated,
+            "earliest": min(pending_dates) if pending_dates else None,
+            "latest": max(pending_dates) if pending_dates else None,
+        },
     }
+
+
+def _pending_window_status(stats: dict[str, Any], today: date) -> str:
+    pending = stats.get("pending", 0)
+    if pending == 0:
+        return "none"
+    schedule = stats.get("pending_schedule", {})
+    dated = schedule.get("dated", 0)
+    if schedule.get("undated", 0) or dated != pending:
+        return "undated"
+    earliest = schedule.get("earliest")
+    latest = schedule.get("latest")
+    if not isinstance(earliest, str) or not isinstance(latest, str):
+        return "undated"
+    if latest < today.isoformat():
+        return "expired"
+    if earliest >= today.isoformat():
+        return "future"
+    return "mixed"
 
 
 def _lane_summary(
@@ -230,6 +363,7 @@ def _lane_summary(
     schema: str,
     version: int = 1,
     retired_publication_ids: frozenset[str] = frozenset(),
+    today: date | None = None,
 ) -> dict[str, Any]:
     try:
         doc = _read_optional_json_from_ref(root, ref, path)
@@ -250,10 +384,12 @@ def _lane_summary(
     stats = _summarize_entries_dict(entries, channel=channel, retired_publication_ids=retired_publication_ids)
     stats["queue_digest"] = doc.get("queue_digest") or doc.get("release_digest") or doc.get("release_sha256")
     stats["release_id"] = doc.get("release_id")
+    if today is not None:
+        stats["pending_window_status"] = _pending_window_status(stats, today)
     return stats
 
 
-def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any]:
+def summarize_channel_lanes(root: Path, ref: str, *, today: date | None = None) -> dict[str, Any]:
     """Every expected lane is represented, even if its evidence cannot be read."""
     retirement_status = "complete"
     try:
@@ -294,9 +430,12 @@ def summarize_channel_lanes(root: Path, ref: str) -> dict[str, Any]:
             schema=schema,
             version=version,
             retired_publication_ids=retired_research_ids if lane_name == "research_v2" else frozenset(),
+            today=today,
         )
         if lane_name == "research_v2":
             stats["retirement_source_status"] = retirement_status
+        if lane_name == "successor_depth_v3":
+            stats.update(_successor_depth_v3_lifecycle(root))
         lanes[lane_name] = stats
     return lanes
 
@@ -306,6 +445,7 @@ def summarize_external_channels(
     *,
     milovi_ref: str | None = None,
     svodka_ref: str | None = None,
+    today: date | None = None,
 ) -> dict[str, Any] | None:
     """Summarize independent requested channels without silently dropping evidence."""
     channels: dict[str, Any] = {}
@@ -320,6 +460,7 @@ def summarize_external_channels(
                 project="milovi-cake",
                 channel="@MiloviCake",
                 schema="video-channel-manager.milovi-telegram-feed-index",
+                today=today,
             ),
         }
     if svodka_ref:
@@ -343,6 +484,7 @@ def summarize_external_channels(
                 project="svodka",
                 channel="@deep_info_life",
                 schema=schema,
+                today=today,
             )
         channels["svodka"] = {
             "channel_username": "@deep_info_life",
@@ -837,8 +979,18 @@ def build_plan(
 
 def _render_lane(label: str, stats: dict[str, Any]) -> str:
     status = stats.get("source_status", "complete")
+    lifecycle = []
+    for key in ("execution_status", "activation_status", "authority_consistency"):
+        if stats.get(key):
+            lifecycle.append(f"{key.removesuffix('_status')}={stats[key]}")
+    lifecycle_note = f", lifecycle={';'.join(lifecycle)}" if lifecycle else ""
+    window_status = stats.get("pending_window_status")
+    pending_schedule = stats.get("pending_schedule", {})
+    if window_status and window_status != "none":
+        window_range = f"{pending_schedule.get('earliest') or '?'}..{pending_schedule.get('latest') or '?'}"
+        lifecycle_note += f", pending_window={window_status}[{window_range}]"
     if "published" not in stats:
-        return f"  {label}: source_status={status}; counts=unknown"
+        return f"  {label}: source_status={status}; counts=unknown{lifecycle_note}"
     last = stats.get("latest_published_on_moscow") or "-"
     retired_note = f", retired={stats['retired']}" if stats.get("retired") else ""
     diagnostics = stats.get("diagnostics", {})
@@ -935,7 +1087,7 @@ def render(plan: dict[str, Any]) -> str:
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(
         "\nТолько чтение. Свежесть local ref, публичный readback, права, приёмка и разрешение владельца "
-        "этим отчётом не подтверждаются."
+        "этим отчётом не подтверждаются. Pending — состояние ledger, а не разрешённая к отправке очередь."
     )
     return "\n".join(lines)
 
@@ -995,12 +1147,12 @@ def main(argv: list[str] | None = None) -> int:
     ledger_source = "file"
     if args.ledger_ref:
         ledger_entries = load_ledger_from_ref(root, args.ledger_ref, args.ledger)
-        channel_lanes = summarize_channel_lanes(root, args.ledger_ref)
+        channel_lanes = summarize_channel_lanes(root, args.ledger_ref, today=today)
         ledger_source = args.ledger_ref
     elif not resolve(args.ledger).is_file():
         try:
             ledger_entries = load_ledger_from_ref(root, DEFAULT_STATE_REMOTE_REF, args.ledger)
-            channel_lanes = summarize_channel_lanes(root, DEFAULT_STATE_REMOTE_REF)
+            channel_lanes = summarize_channel_lanes(root, DEFAULT_STATE_REMOTE_REF, today=today)
             ledger_source = DEFAULT_STATE_REF
         except SystemExit:
             ledger_source = "absent"
@@ -1009,6 +1161,7 @@ def main(argv: list[str] | None = None) -> int:
         root,
         milovi_ref=args.milovi_ledger_ref,
         svodka_ref=args.svodka_ledger_ref,
+        today=today,
     )
 
     plan = build_plan(
