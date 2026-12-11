@@ -201,9 +201,9 @@ function Invoke-Clock {
     Assert-Source $main
     $dir = Join-Path $env:LOCALAPPDATA 'LordchristQuizBackupClock'
     $target = Join-Path $dir 'Invoke-LordchristQuizBackupClock.ps1'
-    $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+    $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($Mode -eq 'Verify') {
-        if (-not (Test-Path -LiteralPath $target -PathType Leaf) -or (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -cne $hash) { throw 'Installed script hash mismatch' }
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf) -or (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash) { throw 'Installed script hash mismatch' }
         foreach ($day in $days) { Confirm-Task $day $target $owner }
         return
     }
@@ -222,7 +222,7 @@ function Invoke-Clock {
         Copy-Item -LiteralPath $source -Destination $target
     }
     else {
-        $installedHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+        $installedHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($installedHash -cne $hash) {
             if ($ExpectedPreviousScriptSha256 -cnotmatch '^[0-9a-f]{64}$' -or
                 $installedHash -cne $ExpectedPreviousScriptSha256) {
@@ -231,7 +231,7 @@ function Invoke-Clock {
             $temporaryTarget = "$target.$([guid]::NewGuid().ToString('N')).tmp"
             try {
                 Copy-Item -LiteralPath $source -Destination $temporaryTarget
-                if ((Get-FileHash -LiteralPath $temporaryTarget -Algorithm SHA256).Hash -cne $hash) {
+                if ((Get-FileHash -LiteralPath $temporaryTarget -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash) {
                     throw 'Temporary installed script hash mismatch'
                 }
                 Move-Item -LiteralPath $temporaryTarget -Destination $target -Force
