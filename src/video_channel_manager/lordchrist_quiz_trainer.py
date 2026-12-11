@@ -17,7 +17,7 @@ QUIZ_TRAINER_LABEL = "Проверь себя ещё!"
 def render_quiz_trainer_explanation(
     explanation: str,
 ) -> tuple[str, tuple[GenericMessageEntity, ...]]:
-    """Preserve the two original editorial lines, with one LF before the CTA.
+    """Preserve the original body/reference break and add exactly one ordinary space before the CTA.
 
     Fail closed instead of truncating Scripture or theology. The existing
     Telegram entity parser supplies UTF-16 offsets, including astral characters.
