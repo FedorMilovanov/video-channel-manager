@@ -41,6 +41,18 @@ Describe 'Series 04 backup clock' {
         $entry.PSObject.Properties.Remove('message_id')
         Test-Pristine $entry 'quiz' 'sha256:fixture' | Should -BeFalse
     }
+    It 'keeps v1 exact and blocks V2 until a separate owner digest is pinned' {
+        $v1 = Resolve-ReleaseBinding 'lordchrist-quiz-series-04-v1'
+        $v1.RuntimeBlob | Should -BeExactly 'c736f8dc5dca5d7a5370f62c1774f8bf8eac7266'
+        $v1.ReleaseDigest | Should -BeExactly 'sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df'
+        { Resolve-ReleaseBinding 'lordchrist-quiz-series-04-v2' } | Should -Throw '*separately pinned owner authorization*'
+        $digest = 'sha256:' + ('a' * 64)
+        $v2 = Resolve-ReleaseBinding 'lordchrist-quiz-series-04-v2' $digest
+        $v2.RuntimeBlob | Should -BeExactly 'fcc0f4804afc73362ef098414fcf58d2d5f2dff8'
+        $v2.ReleaseDigest | Should -BeExactly $digest
+        $v2.CandidateDigest | Should -BeExactly 'sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78'
+        { Resolve-ReleaseBinding 'unknown-release' } | Should -Throw '*Unrecognized protected Series 04 release identity*'
+    }
     It 'forbids forged time in dispatch before contacting GitHub' {
         { & $clock -Mode Dispatch -ProbeAt '2026-12-13T13:15:00+03:00' } | Should -Throw '*Simulated clock*'
     }
