@@ -234,6 +234,14 @@
       "provider_write_capable": true,
       "sha256": "6a5b1f41f598f5c40a7d46b2510fc175f031c2d45777d7f10d802716810c473a",
       "reason": "Owner-login Windows one-date Charnock task registration, four read-only provider preflights and script hash pin; no direct Telegram provider call."
+    },
+    {
+      "path": "scripts/Invoke-LordchristQuizBackupClock.ps1",
+      "status": "owner_dispatch_only",
+      "project_key": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "a83ce5bb0238dc5ebd8ecb7c9e8d77fdac2f101aa0f30b320bbabc8b9d37cb0b",
+      "reason": "Bounded Series 04 v1 backup clock; two exact authorized future slots, read-only preflight and canonical workflow dispatch, no direct Telegram provider."
     }
   ],
   "test_files": [
@@ -256,6 +264,11 @@
       "path": "tests/powershell/resi-handoff.Tests.ps1",
       "sha256": "e44b6dce631d7e10f280cb1a45aa92ae0479be8ab9fbd26975b15d79e89a0bee",
       "reason": "Cross-platform parser and provider-free execution regression for generated Resi/DASH handoffs."
+    },
+    {
+      "path": "tests/powershell/LordchristQuizBackupClock.Tests.ps1",
+      "sha256": "94ccf57a0eb8513e04edc7ed7575acb219927f250edcb17cd36e9f42dff95443",
+      "reason": "Provider-free backup clock date, identity, pristine state and forged-time tests."
     }
   ]
 }
