@@ -1000,7 +1000,7 @@ def _render_lane(label: str, stats: dict[str, Any]) -> str:
     return (
         f"  {label}: published={stats['published']}, pending={stats['pending']}, "
         f"skipped={stats.get('skipped', 0)}, blocked={stats['blocked']}, ambiguous={stats['ambiguous']}{retired_note}, "
-        f"last_moscow={last}, source_status={status}{detail}{retirement_note}"
+        f"last_moscow={last}, source_status={status}{detail}{retirement_note}{lifecycle_note}"
     )
 
 
