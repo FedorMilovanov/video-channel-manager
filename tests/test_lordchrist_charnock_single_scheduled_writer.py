@@ -32,7 +32,8 @@ def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -
     assert "LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256" in data
     assert "now.hour not in (12,13)" in data
     # V3 selects the reviewed date and source before reading the immutable ledger.
-    assert 'entries=load_recovery_calendar_v3(Path("."),require_approved=True)' in data
+    assert 'entries=load_recovery_calendar_v3(Path("."),require_approved=not readback_only)' in data
+    assert 'readback_only=os.environ["RECOVERY_READBACK_ONLY"]=="true"' in data
     assert "approved=matches[0]" in data
     assert "require_v3_release(approved)" in data
     assert "LORDCHRIST_CHARNOCK_RECOVERY_V3_SHA256" in data
@@ -89,6 +90,10 @@ def test_daily_readback_is_not_a_second_sender():
         "matches=[i for i in entries", 1
     )[0]
     assert "select_sent_recovery(state,entries)" in daily and "raise SystemExit(0)" in daily
+    gate = workflow.split('if [[ "$RECOVERY_READBACK_ONLY" != "true" ]]; then', 1)[1].split('[[ "$(gh api', 1)[0]
+    assert '[[ "$ENABLED" == "true" ]]' in gate
+    assert "APPROVED_MANIFEST_SHA256" in gate
+    assert gate.rstrip().endswith("fi")
     assert 'select_sent_recovery(state,[approved],publication_id=approved["publication_id"])' in workflow
     assert "steps.due.outputs.mode == 'send' && secrets." in workflow
     assert '&& "${RECOVERY_READBACK_ONLY:-false}" != "true"' in script

@@ -931,6 +931,20 @@ def _copy_v3_contract(root):
     return json.loads((root / m.V3_CALENDAR).read_bytes())
 
 
+@pytest.mark.parametrize("enabled", [None, "false"])
+def test_v3_readback_calendar_does_not_authorize_new_send(tmp_path, monkeypatch, enabled):
+    _copy_v3_contract(tmp_path)
+    if enabled is None:
+        monkeypatch.delenv("ENABLED", raising=False)
+    else:
+        monkeypatch.setenv("ENABLED", enabled)
+    monkeypatch.setenv("APPROVED_MANIFEST_SHA256", hashlib.sha256((tmp_path / m.MANIFEST).read_bytes()).hexdigest())
+    monkeypatch.setenv(m.V3_APPROVAL_ENV, hashlib.sha256((tmp_path / m.V3_CALENDAR).read_bytes()).hexdigest())
+    assert m.load_recovery_calendar_v3(tmp_path)
+    with pytest.raises(RuntimeError, match="execution approval"):
+        m.load_recovery_calendar_v3(tmp_path, require_approved=True)
+
+
 def test_v3_separate_execution_digest_and_review_gate(tmp_path, monkeypatch):
     data = _copy_v3_contract(tmp_path)
     monkeypatch.setenv("ENABLED", "true")
@@ -1093,7 +1107,12 @@ def _acknowledged_recovery(monkeypatch, tmp_path):
     )
     source["binding_git_blob_sha"] = "b" * 40
     original["scheduled_reissue"]["binding_git_blob_sha"] = "b" * 40
-    monkeypatch.setattr(m, "load_recovery_calendar_v3", lambda *a, **k: [source])
+
+    def readback_calendar(_root, *, require_approved=False):
+        assert not require_approved, "Readback must not require new-send approval"
+        return [source]
+
+    monkeypatch.setattr(m, "load_recovery_calendar_v3", readback_calendar)
     args.stage = "reconcile"
     args.run_id = "999"
     args.github_sha = "c" * 40
@@ -1109,7 +1128,14 @@ def _acknowledged_recovery(monkeypatch, tmp_path):
     return args, ledger, original, source
 
 
-def test_new_runner_next_day_reconciles_exact_saved_receipt_without_send(monkeypatch, tmp_path):
+@pytest.mark.parametrize("enabled", [None, "false", "true"])
+def test_new_runner_next_day_reconciles_exact_saved_receipt_without_send(monkeypatch, tmp_path, enabled):
+    if enabled is None:
+        monkeypatch.delenv("ENABLED", raising=False)
+    else:
+        monkeypatch.setenv("ENABLED", enabled)
+    monkeypatch.delenv("APPROVED_MANIFEST_SHA256", raising=False)
+    monkeypatch.delenv(m.V3_APPROVAL_ENV, raising=False)
     args, ledger, original, source = _acknowledged_recovery(monkeypatch, tmp_path)
     assert m.select_sent_recovery(ledger, [source]) == (ARTICLE, args.receipt_sha256)
     reads = []
