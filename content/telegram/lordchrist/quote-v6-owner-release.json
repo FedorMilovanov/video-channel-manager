@@ -31,9 +31,9 @@
     "editorial_revision": 6,
     "owner_spacing_requested_on": "2026-12-09",
     "previous_candidate_digest": "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61",
-    "candidate_digest": "sha256:791ed7f502a5e0b287202e29189407f0d8367f02a3a0f696181a698bf837eafc",
+    "candidate_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
     "candidate_path": "content/telegram/lordchrist/quote-v6-attribution-spacing-v6-candidate.json",
-    "preserve_historical_publications": 22,
-    "restyle_pending_publications": 8
+    "preserve_historical_publications": 23,
+    "restyle_pending_publications": 7
   }
 }

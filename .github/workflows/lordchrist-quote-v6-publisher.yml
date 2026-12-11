@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: Publisher action (migrate-attribution-spacing-v6 rebinds eight pending cards without sending)
+        description: Publisher action (migrate-attribution-spacing-v6 rebinds seven pending cards without sending)
         required: true
         type: choice
         options:
@@ -144,7 +144,7 @@ jobs:
           echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
           echo "mode=manual" >> "$GITHUB_OUTPUT"
 
-      - name: Guarded migration of exactly eight pending attribution-spacing v6 payloads (no send)
+      - name: Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)
         if: steps.invocation.outputs.migrate == 'true'
         shell: bash
         env:

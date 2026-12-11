@@ -382,3 +382,79 @@ def test_preview_rejects_renderer_drift(monkeypatch, change):
     monkeypatch.setattr(quiz, "build_series_candidate", build)
     with pytest.raises(ValueError, match=r"changed a publication identity or date|changed a terminal payload"):
         _preview(ledger)
+
+
+def test_committed_candidate_and_exact_successor_admission(tmp_path, monkeypatch):
+    from video_channel_manager import telegram_editorial_hold as hold
+
+    _, ledger = _snapshot()
+    candidate, _ = _preview(ledger)
+    path = quiz.series04_trainer_successor_path()
+    committed = quiz.load_quiz_release(path)
+    assert committed == candidate
+    assert not committed.release_authorized
+    assert hold._load_authorized_series04_successor() is None
+    with pytest.raises(EditorialExecutionHold):
+        hold.require_execution_not_held(committed)
+
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    approved = authorize_release_candidate(
+        candidate,
+        profile=profile,
+        binding=binding,
+        expected_candidate_sha256=candidate.candidate_digest(),
+        reviewed_by="synthetic exact authority test only",
+        reviewed_at=NOW,
+    )
+    fixture_path = tmp_path / "successor.json"
+    monkeypatch.setattr(quiz, "series04_trainer_successor_path", lambda: fixture_path)
+    fixture_path.write_text(approved.model_dump_json(), encoding="utf-8")
+    # Signing a local file does not establish authority.
+    with pytest.raises(EditorialExecutionHold):
+        hold.require_execution_not_held(approved)
+    monkeypatch.setattr(hold, "SERIES04_SUCCESSOR_AUTHORIZED_DIGEST", approved.digest)
+    assert hold._load_authorized_series04_successor() == approved
+    hold.require_execution_not_held(approved)
+    payload = approved.items[-1].payload
+    hold.require_quiz_target_not_held(
+        channel_username="@lordchrist", chat_id=approved.chat_id, poll_type="quiz", payload=payload
+    )
+    with pytest.raises(ValueError, match="serialized cutover"):
+        initialize_ledger(approved)
+
+    for changed in (
+        approved.model_copy(update={"release_id": "renamed-successor"}),
+        approved.model_copy(update={"reviewed_by": "not the exact review"}),
+        candidate,
+    ):
+        with pytest.raises(EditorialExecutionHold):
+            hold.require_execution_not_held(changed)
+    for channel, chat in (("@wrongchannel", approved.chat_id), ("@lordchrist", -123)):
+        with pytest.raises(EditorialExecutionHold):
+            hold.require_quiz_target_not_held(channel_username=channel, chat_id=chat, poll_type="quiz", payload=payload)
+    changed_payload = payload.model_copy(update={"question": payload.question + "!"})
+    with pytest.raises(EditorialExecutionHold):
+        hold.require_quiz_target_not_held(
+            channel_username="@lordchrist", chat_id=approved.chat_id, poll_type="quiz", payload=changed_payload
+        )
+
+    fixture_path.write_text(candidate.model_dump_json(), encoding="utf-8")
+    assert hold._load_authorized_series04_successor() is None
+    fixture_path.write_text(approved.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(hold, "SERIES04_SUCCESSOR_AUTHORIZED_DIGEST", "sha256:" + "0" * 64)
+    assert hold._load_authorized_series04_successor() is None
+    fixture_path.unlink()
+    assert hold._load_authorized_series04_successor() is None
+    monkeypatch.setattr(hold, "_load_authorized_rollout_release", lambda series_id: None)
+    assert hold._load_authorized_series04_successor() is None
+
+
+def test_v1_payload_copy_is_not_whole_release_authority():
+    original, _ = _snapshot()
+    for changed in (
+        original.model_copy(update={"release_id": "renamed-series04"}),
+        original.model_copy(update={"reviewed_by": "changed"}),
+    ):
+        with pytest.raises(EditorialExecutionHold):
+            require_execution_not_held(changed)

@@ -160,8 +160,8 @@ def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
         "previous_candidate_digest": previous.digest,
         "candidate_digest": SPACING_V6_DIGEST,
         "candidate_path": SPACING_V6_CANDIDATE_PATH.as_posix(),
-        "preserve_historical_publications": 22,
-        "restyle_pending_publications": 8,
+        "preserve_historical_publications": 23,
+        "restyle_pending_publications": 7,
     }
     if release.get("attribution_spacing_revision") != required:
         raise ValueError("missing exact owner attribution-spacing release binding")
@@ -817,11 +817,12 @@ SPACING_V6_PUBLISHED_IDS = {
     "lordchrist-kuyper-near-unto-god": 1642,
     "lordchrist-bavinck-revelation": 1643,
     "lordchrist-watson-contentment-nature": 1651,
+    "lordchrist-whitefield-method-of-grace-peace": 1652,
 }
 
 
 def migrate_attribution_spacing_v6(root: Path, *, confirm: str) -> None:
-    """Rebind exactly eight pristine pending payloads, never publish or replay."""
+    """Rebind exactly seven pristine pending payloads, never publish or replay."""
     previous = release_and_queue(root)
     queue = active_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
@@ -871,9 +872,9 @@ def migrate_attribution_spacing_v6(root: Path, *, confirm: str) -> None:
             {
                 "migrated": True,
                 "kind": "attribution-spacing-v6-pending-only",
-                "published_unchanged": 22,
-                "pending_preserved": 8,
-                "pending_payload_rebound": 8,
+                "published_unchanged": 23,
+                "pending_preserved": 7,
+                "pending_payload_rebound": 7,
                 "new_digest": queue.digest,
                 "provider_send": False,
             }

@@ -134,9 +134,9 @@ def test_workflow_requires_explicit_no_send_spacing_v6_migration_confirmation() 
     assert "- migrate-attribution-spacing-v6" in workflow
     assert '[[ "$V6_CONFIRM" =~ ^MIGRATE:attribution-spacing-v6:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]]' in workflow
     assert '"$GITHUB_ACTOR" == "FedorMilovanov"' in workflow
-    assert "Guarded migration of exactly eight pending attribution-spacing v6 payloads (no send)" in workflow
+    assert "Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)" in workflow
     migration_step = workflow.split(
-        "      - name: Guarded migration of exactly eight pending attribution-spacing v6 payloads (no send)", 1
+        "      - name: Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)", 1
     )[1].split("      - name: Persist checked queue rebind in shared state before any future send", 1)[0]
     assert (
         'python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}"'
@@ -150,7 +150,7 @@ def _spacing_confirm(queue, path):
     return f"MIGRATE:attribution-spacing-v6:{queue.digest}:sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"
 
 
-def test_spacing_migration_rebinds_eight_and_preserves_twenty_two_real_state_records(tmp_path, monkeypatch, capsys):
+def test_spacing_migration_rebinds_seven_and_preserves_twenty_three_real_state_records(tmp_path, monkeypatch, capsys):
     from video_channel_manager.telegram_state import load_ledger, save_ledger
 
     previous = publisher.release_and_queue(ROOT)
@@ -179,8 +179,8 @@ def test_spacing_migration_rebinds_eight_and_preserves_twenty_two_real_state_rec
             assert migrated == entry
     result = json.loads(capsys.readouterr().out)
     assert result["provider_send"] is False
-    assert result["published_unchanged"] == 22
-    assert result["pending_payload_rebound"] == 8
+    assert result["published_unchanged"] == 23
+    assert result["pending_payload_rebound"] == 7
     saved = path.read_bytes()
     with pytest.raises(ValueError, match="ledger snapshot confirmation required"):
         publisher.migrate_attribution_spacing_v6(tmp_path, confirm=confirmation)

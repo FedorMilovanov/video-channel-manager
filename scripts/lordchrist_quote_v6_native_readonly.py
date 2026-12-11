@@ -781,7 +781,7 @@ def build_editorial_v5_quote_v6_native_queue(
 
 
 SPACING_V6_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-v6-attribution-spacing-v6-candidate.json")
-SPACING_V6_DIGEST = "sha256:791ed7f502a5e0b287202e29189407f0d8367f02a3a0f696181a698bf837eafc"
+SPACING_V6_DIGEST = "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f"
 SPACING_V6_PREDECESSOR_DIGEST = "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61"
 SPACING_V6_IDS = frozenset(
     {
@@ -790,7 +790,6 @@ SPACING_V6_IDS = frozenset(
         "lordchrist-ryle-christian-is-a-soldier",
         "lordchrist-ryle-assurance",
         "lordchrist-ryle-practical-holiness",
-        "lordchrist-whitefield-method-of-grace-peace",
         "lordchrist-bunyan-pilgrim-celestial-city",
         "lordchrist-whitefield-self-denial",
     }
@@ -810,17 +809,17 @@ def build_attribution_spacing_v6_queue(root: Path) -> QuoteV6NativeQueue:
         or manifest.get("channel_username") != previous.channel_username
         or manifest.get("previous_queue_digest") != previous.digest
         or manifest.get("candidate_digest") != SPACING_V6_DIGEST
-        or manifest.get("published_count") != 22
-        or manifest.get("pending_count") != 8
+        or manifest.get("published_count") != 23
+        or manifest.get("pending_count") != 7
         or manifest.get("provider_writes_authorized") is not False
         or manifest.get("release_authorized") is not False
         or not isinstance(entries, list)
-        or len(entries) != 8
+        or len(entries) != 7
     ):
         raise ValueError("invalid attribution-spacing v6 candidate")
     by_id = {entry["publication_id"]: entry for entry in entries}
     if set(by_id) != SPACING_V6_IDS:
-        raise ValueError("spacing candidate must bind exactly eight pending IDs")
+        raise ValueError("spacing candidate must bind exactly seven pending IDs")
     posts = []
     for old in previous.posts:
         entry = by_id.get(old.publication_id)

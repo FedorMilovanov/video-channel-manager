@@ -406,7 +406,7 @@ def test_cli_refuses_retired_mutations_without_touching_state(monkeypatch, comma
     writes: list[object] = []
     monkeypatch.setattr(publisher, "save_ledger", lambda *args, **kwargs: writes.append(args))
     monkeypatch.setattr(sys, "argv", ["publisher", command])
-    with pytest.raises(ValueError, match="retired on the live"):
+    with pytest.raises(ValueError, match="retired on the advanced production ledger"):
         publisher.main()
     assert writes == []
 

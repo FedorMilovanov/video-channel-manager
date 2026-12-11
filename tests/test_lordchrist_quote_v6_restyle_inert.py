@@ -120,7 +120,7 @@ def test_workflow_separates_state_migration_from_sending() -> None:
         in workflow
     )
     assert "steps.invocation.outputs.migrate != 'true'" in workflow
-    assert workflow.index("Guarded migration of exactly eight pending attribution-spacing v6 payloads (no send)") < (
+    assert workflow.index("Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)") < (
         workflow.index("Preflight exact Telegram bot")
     )
 
