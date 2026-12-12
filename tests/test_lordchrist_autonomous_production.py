@@ -160,7 +160,7 @@ def test_workflow_uses_version_controlled_slot_gate_and_exact_release_identity()
     # Old quote-v4 slots are retired, not silently resurrected by workflow cron.
     assert 'cron: "0 7 * * *"' not in workflow
     assert 'cron: "0 18 * * 2,5,0"' not in workflow
-    assert 'cron: "17 16 * * 1,3,6"' in workflow
+    assert 'cron: "17 16 * * 1,3,6"' not in workflow  # expired historical cycle
     # The previous UTC-as-Moscow expressions fired three hours past every
     # documented slot boundary and must never return.
     assert 'cron: "17 9 * * *"' not in workflow
@@ -330,4 +330,4 @@ def test_poster_runs_the_quote_lane_only() -> None:
     workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
     assert 'lane="quote"' in workflow
     assert '"0 9 * * 2,5"' not in workflow  # retired rich-v1 cron
-    assert '"17 16 * * 1,3,6"' in workflow  # independent history lane
+    assert '"17 16 * * 1,3,6"' not in workflow  # expired history lane

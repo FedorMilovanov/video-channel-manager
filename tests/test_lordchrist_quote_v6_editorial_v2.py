@@ -66,7 +66,7 @@ def test_new_queue_preserves_v1_snapshot_and_source_provenance() -> None:
     assert by_seq[18].text.startswith("Кто хочет понять природу подлинной святости")
     assert by_seq[19].text.startswith("Павел смотрит вниз")
     assert by_seq[22].text.startswith("Во-первых, довольство — дар Божественный.")
-    assert "migrate-editorial-v2" in (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(
+    assert "migrate-editorial-v2" not in (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(
         encoding="utf-8"
     )
 

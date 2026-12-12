@@ -26,5 +26,14 @@
   "max_posts_per_run": 1,
   "new_state_ledger_relative_path": "content/telegram/lordchrist/quote-v6-publication-ledger.json",
   "editorial_revision": 5,
-  "revision_basis": "Editorial v5 (2026-12-02): rebind exactly six pending editorial_l1_v3 cards to contiguous source-collated quote-only excerpts; preserve all 14 published receipts byte-for-byte; leave the other 10 pending payloads unchanged; perform a versioned pending-only ledger migration with zero Telegram/provider calls."
+  "revision_basis": "Editorial v5 (2026-12-02): rebind exactly six pending editorial_l1_v3 cards to contiguous source-collated quote-only excerpts; preserve all 14 published receipts byte-for-byte; leave the other 10 pending payloads unchanged; perform a versioned pending-only ledger migration with zero Telegram/provider calls.",
+  "attribution_spacing_revision": {
+    "editorial_revision": 6,
+    "owner_spacing_requested_on": "2026-12-09",
+    "previous_candidate_digest": "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61",
+    "candidate_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
+    "candidate_path": "content/telegram/lordchrist/quote-v6-attribution-spacing-v6-candidate.json",
+    "preserve_historical_publications": 23,
+    "restyle_pending_publications": 7
+  }
 }

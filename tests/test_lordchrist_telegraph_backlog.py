@@ -116,7 +116,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     return queue, ledger, manifest
 
 
-def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, priority=(), **kwargs) -> dict:
+def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, priority=(), holds=None, **kwargs) -> dict:
     return backlog.build_plan(
         queue_path=tmp_path / "queue.json",
         ledger_path=tmp_path / "ledger.json",
@@ -125,7 +125,7 @@ def _plan_files(tmp_path: Path, *, today: str = "2026-11-21", gap: int = 3, prio
         start=date.fromisoformat(today) + timedelta(days=1),
         gap_days=gap,
         priority=priority,
-        holds=frozenset({"b-held"} | set(backlog.EDITORIAL_HOLDS)),
+        holds=holds if holds is not None else frozenset({"b-held"} | set(backlog.EDITORIAL_HOLDS)),
         repo_root=tmp_path,
         **kwargs,
     )
@@ -612,7 +612,7 @@ def test_main_falls_back_to_state_ref_without_claiming_freshness(tmp_path: Path,
     monkeypatch.setattr(
         backlog,
         "summarize_channel_lanes",
-        lambda _root, _ref: {
+        lambda _root, _ref, **_kwargs: {
             "quote_v6": {
                 "published": 13,
                 "pending": 17,
@@ -663,6 +663,7 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
                 "b": {"state": "pending", "provider_effect": "impossible"},
                 "c": {"state": "skipped_blocked", "provider_effect": "impossible"},
                 "d": {"state": "unknown", "provider_effect": "may_exist"},
+                "e-skipped": {"state": "skipped", "provider_effect": "impossible"},
                 "false_receipt": {"state": "published", "provider_effect": "verified"},
                 "wrong_channel": {
                     "state": "published",
@@ -700,8 +701,9 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
     summary = backlog.summarize_channel_lanes(tmp_path, "state")
     assert len(summary) == 8
     q = summary["quote_v6"]
-    assert (q["published"], q["pending"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 5)
-    assert q["entry_count"] == 8
+    assert (q["published"], q["pending"], q["skipped"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 1, 5)
+    assert q["entry_count"] == 9
+    assert "skipped=1" in backlog._render_lane("quote_v6", q)
     assert set(q["diagnostics"]) == {"false_receipt", "wrong_channel", "false_pending", "corrupt"}
     assert q["source_status"] == "invalid_entries"
     assert q["latest_published_on_moscow"] == "2026-11-30"
@@ -757,7 +759,8 @@ def test_summarize_external_channels_reads_milovi_and_svodka_readonly(monkeypatc
     assert ext is not None
     assert ext["milovi_cake"]["feed_index"]["published"] == 1
     assert ext["milovi_cake"]["feed_index"]["entry_count"] == 2
-    assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 1
+    assert ext["svodka"]["lanes"]["pilot"]["skipped"] == 1
+    assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 0
     assert ext["svodka"]["lanes"]["rich_v4"]["published"] == 1
     assert ext["svodka"]["lanes"]["rich_v4"]["latest_published_on_moscow"] == "2026-08-18"
     assert ext["svodka"]["lanes"]["rich_v3"] == {"source_status": "unavailable"}
@@ -780,8 +783,66 @@ def test_duplicate_json_keys_and_invalid_bound_ledger_are_not_empty(monkeypatch,
 
 def test_calendar_expired_is_separate_from_general_overdue_and_hold(tmp_path):
     plan = _plan(tmp_path)
-    assert plan["calendar_expired_counts"] == {"total": 1, "approval_present": 0, "approval_missing_or_held": 1}
-    assert "calendar_expired=1 (approval_present=0, HOLD=1)" in backlog.render(plan).splitlines()[0]
+    assert plan["calendar_expired_counts"] == {
+        "total": 1,
+        "approval_present": 0,
+        "approval_missing": 1,
+        "editorial_hold": 0,
+        "approval_missing_or_held": 1,
+    }
+    assert (
+        "calendar_expired=1 (approval_present=0, approval_missing=1); editorial_hold=0 (independent)"
+        in backlog.render(plan).splitlines()[0]
+    )
+
+
+def test_calendar_expired_breakdown_separates_missing_approval_from_editorial_hold(tmp_path):
+    plan = _plan(tmp_path, holds=frozenset({"b-held", "e-calendar-old"} | set(backlog.EDITORIAL_HOLDS)))
+    assert plan["calendar_expired_counts"] == {
+        "total": 1,
+        "approval_present": 0,
+        "approval_missing": 1,
+        "editorial_hold": 1,
+        "approval_missing_or_held": 1,
+    }
+    counts = plan["calendar_expired_counts"]
+    assert counts["approval_present"] + counts["approval_missing"] == counts["total"]
+    assert (
+        "calendar_expired=1 (approval_present=0, approval_missing=1); editorial_hold=1 (independent)"
+        in backlog.render(plan)
+    )
+
+
+@pytest.mark.parametrize("approved", [False, True])
+@pytest.mark.parametrize("held", [False, True])
+def test_calendar_expired_approval_hold_axes_cover_all_combinations(tmp_path: Path, approved: bool, held: bool) -> None:
+    _, _, manifest_path = _fixture(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    binding = next(item for item in manifest["items"] if item["publication_id"] == "e-calendar-old")
+    if approved:
+        # Synthetic reporting fixture only; this is not a production release approval.
+        binding["release_approval"] = {"fixture_only": True}
+    _write(manifest_path, manifest)
+
+    plan = _plan_files(tmp_path, holds=frozenset({"e-calendar-old"} if held else ()))
+    counts = plan["calendar_expired_counts"]
+    assert counts == {
+        "total": 1,
+        "approval_present": int(approved),
+        "approval_missing": int(not approved),
+        "editorial_hold": int(held),
+        "approval_missing_or_held": int(not approved or held),
+    }
+    assert counts["approval_present"] + counts["approval_missing"] == counts["total"]
+    record = _record(plan, "calendar_owned", "e-calendar-old")
+    assert record["calendar_release_approval_present"] is approved
+    assert record["held"] is held
+    assert plan["read_only"] is True
+    assert (
+        f"calendar_expired=1 (approval_present={int(approved)}, approval_missing={int(not approved)}); "
+        f"editorial_hold={int(held)} (independent); approval_missing_or_held={int(not approved or held)}"
+        in backlog.render(plan).splitlines()[0]
+    )
 
 
 @pytest.mark.parametrize(
@@ -856,3 +917,130 @@ def test_unrepresentable_moscow_timestamp_is_ambiguous_without_losing_other_entr
     assert summary["pending"] == 1
     assert summary["ambiguous"] == 1
     assert summary["diagnostics"] == {"corrupt": "invalid_published_receipt"}
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("intent_id", "intent-1"),
+        ("intent_created_at_utc", "2026-12-11T12:00:00Z"),
+        ("dispatch_mode", "scheduled"),
+        ("workflow_run_id", "123"),
+        ("workflow_run_attempt", 1),
+        ("github_sha", "a" * 40),
+        ("github_workflow_sha", "b" * 40),
+        ("attempted_at_utc", "2026-12-11T12:00:00Z"),
+        ("published_at_utc", "2026-12-11T12:00:00Z"),
+        ("actual_chat_id", -1001295216957),
+        ("actual_chat_username", "@lordchrist"),
+        ("bot_id", 123),
+        ("bot_username", "fixture_bot"),
+        ("last_error", "previous provider timeout"),
+        ("intent_id", ""),
+        ("workflow_run_attempt", 0),
+    ],
+)
+def test_pending_with_attempt_evidence_is_ambiguous(field, value):
+    pending = {"state": "pending", "provider_effect": "impossible"}
+    entries = {
+        "suspect": {"publication_id": "suspect", **pending, field: value},
+        "clean": {"publication_id": "clean", **pending, field: None},
+        "scheduled": {
+            "publication_id": "scheduled",
+            **pending,
+            "scheduled_at": "2026-12-13T10:00:00Z",
+            "provider_payload_sha256": "sha256:" + "a" * 64,
+        },
+    }
+    summary = backlog._summarize_entries_dict(entries, channel="@lordchrist")
+    assert summary["entry_count"] == 3
+    assert summary["pending"] == 2
+    assert summary["ambiguous"] == 1
+    assert summary["source_status"] == "invalid_entries"
+    assert summary["diagnostics"] == {"suspect": "pending_receipt_has_attempt_evidence"}
+
+
+def test_pending_window_status_distinguishes_expired_future_mixed_and_undated() -> None:
+    def summary(*scheduled: str | None) -> dict:
+        entries = {
+            f"p{index}": {
+                "publication_id": f"p{index}",
+                "state": "pending",
+                "provider_effect": "impossible",
+                "scheduled_at": stamp,
+            }
+            for index, stamp in enumerate(scheduled)
+        }
+        return backlog._summarize_entries_dict(entries, channel="@lordchrist")
+
+    today = date(2026, 12, 12)
+    expired = summary("2026-08-12T19:30:00+03:00", "2026-08-17T19:30:00+03:00")
+    future = summary("2026-12-13T13:15:00+03:00", "2026-12-15T13:15:00+03:00")
+    mixed = summary("2026-12-11T13:15:00+03:00", "2026-12-15T13:15:00+03:00")
+    undated = summary("2026-08-12T19:30:00+03:00", None)
+
+    assert backlog._pending_window_status(expired, today) == "expired"
+    assert backlog._pending_window_status(future, today) == "future"
+    assert backlog._pending_window_status(mixed, today) == "mixed"
+    assert backlog._pending_window_status(undated, today) == "undated"
+    assert expired["pending_schedule"] == {
+        "dated": 2,
+        "undated": 0,
+        "earliest": "2026-08-12",
+        "latest": "2026-08-17",
+    }
+
+
+def test_successor_depth_v3_lifecycle_exposes_disabled_publisher_and_stale_authority(
+    monkeypatch, tmp_path: Path
+) -> None:
+    workflow = """name: test
+jobs:
+  publish-next:
+    if: >-
+      false &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+  historical-rich:
+    if: true
+    runs-on: ubuntu-latest
+"""
+    activation = {
+        "release_id": "lordchrist-successor-depth-v3",
+        "provider_writes_authorized": True,
+    }
+
+    def read_text(_root, ref, path):
+        assert ref == "HEAD"
+        return workflow if path == backlog.LORDCHRIST_TELEGRAM_POSTER_WORKFLOW_PATH else None
+
+    def read_json(_root, ref, path):
+        assert ref == "HEAD"
+        return activation if path == backlog.SUCCESSOR_DEPTH_V3_ACTIVATION_PATH else None
+
+    monkeypatch.setattr(backlog, "_read_optional_text_from_ref", read_text)
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read_json)
+
+    lifecycle = backlog._successor_depth_v3_lifecycle(tmp_path)
+    assert lifecycle == {
+        "execution_status": "retired",
+        "execution_source_status": "complete",
+        "activation_status": "authorized",
+        "authority_consistency": "mismatch",
+    }
+
+    rendered = backlog._render_lane(
+        "successor_depth_v3",
+        {
+            "published": 0,
+            "pending": 30,
+            "blocked": 0,
+            "ambiguous": 0,
+            **lifecycle,
+        },
+    )
+    assert "lifecycle=execution=retired;activation=authorized;authority_consistency=mismatch" in rendered
+
+
+def test_backlog_render_does_not_equate_pending_with_send_authority(tmp_path):
+    assert "Pending — состояние ledger, а не разрешённая к отправке очередь." in backlog.render(_plan(tmp_path))

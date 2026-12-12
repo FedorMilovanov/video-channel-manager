@@ -7,6 +7,7 @@ No v4 queue or state is eligible for dispatch here.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from datetime import UTC, datetime, time, timedelta
@@ -16,6 +17,7 @@ from zoneinfo import ZoneInfo
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
     require_no_cross_track_unresolved_effects,
 )
+from video_channel_manager.telegram_models import TelegramLedger
 from video_channel_manager.telegram_presentation import (
     TelegramTextEntity,
     _RenderBuilder,
@@ -49,6 +51,10 @@ from scripts.lordchrist_quote_v6_native_readonly import (
     build_editorial_v3_quote_v6_native_queue,
     build_editorial_v4_quote_v6_native_queue,
     build_editorial_v5_quote_v6_native_queue,
+    build_attribution_spacing_v6_queue,
+    SPACING_V6_CANDIDATE_PATH,
+    SPACING_V6_DIGEST,
+    SPACING_V6_IDS,
     QUOTE_ONLY_V5_REPLACEMENTS,
     build_quote_v6_native_queue,
     build_restyled_quote_v6_native_queue,
@@ -144,6 +150,37 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
     return queue
 
 
+def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
+    """Validate the exact reviewed successor candidate, without selecting live state."""
+    previous = release_and_queue(root)
+    release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"))
+    required = {
+        "editorial_revision": 6,
+        "owner_spacing_requested_on": "2026-12-09",
+        "previous_candidate_digest": previous.digest,
+        "candidate_digest": SPACING_V6_DIGEST,
+        "candidate_path": SPACING_V6_CANDIDATE_PATH.as_posix(),
+        "preserve_historical_publications": 23,
+        "restyle_pending_publications": 7,
+    }
+    if release.get("attribution_spacing_revision") != required:
+        raise ValueError("missing exact owner attribution-spacing release binding")
+    return build_attribution_spacing_v6_queue(root)
+
+
+def dispatch_release_and_queue(root: Path) -> QuoteV6NativeQueue:
+    """Select only the exact revision recorded in protected state, never a fallback."""
+    path = root / STATE_PATH / STATE_LEDGER
+    if not path.is_file():
+        raise ValueError(f"Telegram ledger is missing: {path}; production state must never be auto-initialized")
+    ledger = TelegramLedger.model_validate_json(path.read_bytes())
+    if ledger.queue_digest == EXPECTED_DIGEST:
+        return release_and_queue(root)
+    if ledger.queue_digest == SPACING_V6_DIGEST:
+        return active_release_and_queue(root)
+    raise ValueError("unrecognized quote-v6 protected ledger digest")
+
+
 def guard_cross_track(root: Path) -> None:
     # The active quote-v6 queue is now v5, while the channel-wide barrier must
     # still bind the immutable archived predecessor ledger. Reuse the existing
@@ -205,7 +242,8 @@ def validate_schedule(mode: str, current: datetime) -> None:
 
 def require_quote_only(post: QuoteV6NativePost) -> None:
     """Reject editorial prose at the dispatch boundary, not when reading historical receipts."""
-    expected = f"{post.quote_text}\n{post.attribution_line}\n\n{post.hashtags}"
+    gap = "\n\n" if post.presentation_style == "editorial_short_v6" else "\n"
+    expected = f"{post.quote_text}{gap}{post.attribution_line}\n\n{post.hashtags}"
     if post.presentation_style == "editorial_l1_v3" or post.text != expected:
         raise SemanticApprovalHold(f"quote-only lane forbids editorial prose: {post.publication_id}")
 
@@ -250,8 +288,9 @@ def make_rendered(post: QuoteV6NativePost) -> tuple[str, str, tuple]:
         return post.html_text, plain_text, ordered
 
     builder = _RenderBuilder()
-    if post.presentation_style in {"inline_emphasis", "editorial_short_v3"}:
-        body, separator, _remainder = post.html_text.rpartition("\n<i>")
+    gap = "\n\n" if post.presentation_style == "editorial_short_v6" else "\n"
+    if post.presentation_style in {"inline_emphasis", "editorial_short_v3", "editorial_short_v6"}:
+        body, separator, _remainder = post.html_text.rpartition(gap + "<i>")
         if not separator:
             raise ValueError("reviewed inline body and attribution are not separable")
         for piece in re.split(r"(<b>.*?</b>|<i>.*?</i>)", body, flags=re.DOTALL):
@@ -265,7 +304,7 @@ def make_rendered(post: QuoteV6NativePost) -> tuple[str, str, tuple]:
                 builder.append(html.unescape(piece))
     else:
         builder.append_styled(post.quote_text, "blockquote")
-    builder.append("\n")
+    builder.append(gap)
     builder.append_styled(post.attribution_line, "italic")
     builder.append("\n\n")
     builder.append(post.hashtags)
@@ -292,7 +331,7 @@ def init(root: Path) -> None:
 
 
 def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
-    queue = release_and_queue(root)
+    queue = dispatch_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     guard_cross_track(root)
@@ -367,7 +406,7 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
 
 
 def send(root: Path) -> int:
-    queue = release_and_queue(root)
+    queue = dispatch_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     envelope = load_dispatch(root / ".runtime/lordchrist-v6-dispatch.json")
@@ -768,9 +807,84 @@ def migrate_editorial_v5(root: Path) -> None:
     )
 
 
+SPACING_V6_PUBLISHED_IDS = {
+    **PUBLISHED_MESSAGE_IDS,
+    "lordchrist-calvin-prayer-opens-treasures": 1647,
+    "lordchrist-ryle-sanctification-three-necessaries": 1645,
+    "lordchrist-flavel-keeping-the-heart": 1638,
+    "lordchrist-whitefield-almost-christian": 1640,
+    "lordchrist-bunyan-preaching-call": 1648,
+    "lordchrist-kuyper-near-unto-god": 1642,
+    "lordchrist-bavinck-revelation": 1643,
+    "lordchrist-watson-contentment-nature": 1651,
+    "lordchrist-whitefield-method-of-grace-peace": 1652,
+}
+
+
+def migrate_attribution_spacing_v6(root: Path, *, confirm: str) -> None:
+    """Rebind exactly seven pristine pending payloads, never publish or replay."""
+    previous = release_and_queue(root)
+    queue = active_release_and_queue(root)
+    path = root / STATE_PATH / STATE_LEDGER
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("exact existing protected quote ledger required")
+    raw = path.read_bytes()
+    snapshot = "sha256:" + hashlib.sha256(raw).hexdigest()
+    if confirm != f"MIGRATE:attribution-spacing-v6:{queue.digest}:{snapshot}":
+        raise ValueError("exact spacing candidate and ledger snapshot confirmation required")
+    ledger = load_ledger(path, previous)
+    before = ledger.model_copy(deep=True)
+    by_id = {post.publication_id: post for post in queue.posts}
+    if set(ledger.entries) != set(by_id) or set(by_id) != SPACING_V6_IDS | set(SPACING_V6_PUBLISHED_IDS):
+        raise ValueError("spacing migration lost the exact 30-card coverage")
+    for publication_id, entry in ledger.entries.items():
+        if publication_id in SPACING_V6_IDS:
+            extra = entry.model_dump(exclude={"publication_id", "payload_sha256", "state", "provider_effect"})
+            if (
+                entry.state != "pending"
+                or entry.provider_effect != "impossible"
+                or any(value is not None for value in extra.values())
+                or entry.payload_sha256 == by_id[publication_id].payload_sha256
+            ):
+                raise ValueError("spacing migration requires a pristine pending card: " + publication_id)
+        elif (
+            entry.state != "published"
+            or entry.provider_effect != "verified"
+            or entry.message_id != SPACING_V6_PUBLISHED_IDS[publication_id]
+            or entry.payload_sha256 != by_id[publication_id].payload_sha256
+        ):
+            raise ValueError("spacing migration must preserve the exact verified history: " + publication_id)
+    guard_cross_track(root)
+    for publication_id in SPACING_V6_IDS:
+        ledger.entries[publication_id].payload_sha256 = by_id[publication_id].payload_sha256
+    ledger.queue_digest = queue.digest
+    if path.read_bytes() != raw:
+        raise ValueError("protected quote ledger changed during migration preparation")
+    save_ledger(path, ledger)
+    verified = load_ledger(path, queue)
+    if verified != ledger or any(
+        verified.entries[publication_id] != before.entries[publication_id]
+        for publication_id in SPACING_V6_PUBLISHED_IDS
+    ):
+        raise ValueError("spacing migration changed verified history")
+    print(
+        json.dumps(
+            {
+                "migrated": True,
+                "kind": "attribution-spacing-v6-pending-only",
+                "published_unchanged": 23,
+                "pending_preserved": 7,
+                "pending_payload_rebound": 7,
+                "new_digest": queue.digest,
+                "provider_send": False,
+            }
+        )
+    )
+
+
 def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, resolved_by: str) -> None:
     """Isolate an item with a concrete unresolved rights blocker without provider sends."""
-    queue = release_and_queue(root)
+    queue = dispatch_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     guard_cross_track(root)
@@ -817,6 +931,7 @@ def main() -> int:
             "migrate-editorial-v3",
             "migrate-editorial-v4",
             "migrate-editorial-v5",
+            "migrate-attribution-spacing-v6",
             "skip-blocked",
             "prepare",
             "send",
@@ -825,23 +940,31 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--mode", choices=("manual", "scheduled"), default="scheduled")
     parser.add_argument("--publication-id")
+    parser.add_argument("--confirm", default="")
     parser.add_argument("--reason")
     parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
     args = parser.parse_args()
     root = args.root.resolve()
-    if args.command in {"init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4"}:
+    if args.command in {
+        "init",
+        "migrate",
+        "migrate-editorial",
+        "migrate-editorial-v3",
+        "migrate-editorial-v4",
+        "migrate-editorial-v5",
+    }:
         raise ValueError(
-            "Historical v6 ledger initialization and v2-v4 migrations are retired on the live 14/16 ledger. "
-            "Use only the exact pending-only editorial-v5 migration; no historical state mutation is allowed."
+            "Historical v6 ledger initialization and v2-v5 migrations are retired on the advanced production ledger. "
+            "Use only the exact pending-only attribution-spacing-v6 migration."
         )
     if args.command == "validate":
-        queue = release_and_queue(root)
+        queue = active_release_and_queue(root)
         for post in queue.posts:
             make_rendered(post)
         print(json.dumps({"count": len(queue.posts), "digest": queue.digest, "release_requested": True}))
         return 0
-    if args.command == "migrate-editorial-v5":
-        migrate_editorial_v5(root)
+    if args.command == "migrate-attribution-spacing-v6":
+        migrate_attribution_spacing_v6(root, confirm=args.confirm)
         return 0
     if args.command == "skip-blocked":
         if not args.publication_id or not args.reason:
