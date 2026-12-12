@@ -87,6 +87,8 @@ def setup(monkeypatch: pytest.MonkeyPatch, root: Path, *, existing_reissue: str 
             "original_deleted_message_id": MESSAGE,
             "new_message_id": 1701,
         }
+    if existing_reissue == "sent":
+        original["scheduled_reissue"]["presentation_status"] = "matched"
     ledger = {"entries": {ARTICLE: original}}
     args = argparse.Namespace(
         stage="prepare",
@@ -275,8 +277,55 @@ def test_claim_original_deleted_message_id_must_match_source_before_provider_cal
     assert ledger == snapshot
 
 
+def _announcement_fixture():
+    # Literal emoji in headline exercises the UTF-16 offset, not Python codepoint count.
+    return m.RenderedChannelPost(
+        html_text=f"<b>📖 Review</b>\n\n<blockquote>Quote</blockquote>\n— <i>Author</i>\n\n"
+        f'<blockquote expandable><b>Details</b></blockquote>\n\n<a href="{URL}">Read →</a>',
+        plain_text="📖 Review\n\nQuote\n— Author\n\nDetails\n\nRead →",
+        visible_char_count=42,
+        telegraph_url=URL,
+    )
+
+
+def _announcement_result(rendered, defect=None):
+    text = rendered.plain_text
+
+    def span(kind, value, **extra):
+        index = text.index(value)
+        return {
+            "type": kind,
+            "offset": len(text[:index].encode("utf-16-le")) // 2,
+            "length": len(value.encode("utf-16-le")) // 2,
+            **extra,
+        }
+
+    entities = [
+        span("bold", "📖 Review"),
+        span("blockquote", "Quote"),
+        span("italic", "Author"),
+        span("expandable_blockquote", "Details"),
+        span("bold", "Details"),
+        span("text_link", "Read →", url=URL),
+    ]
+    if defect == "body":
+        text = "X"
+    elif defect == "bold":
+        entities.pop(0)
+    elif defect == "link":
+        entities[-1]["url"] = URL + "-wrong"
+    elif defect == "link_offset":
+        entities[-1]["offset"] -= 1
+    elif defect == "expandable":
+        entities[3]["type"] = "blockquote"
+    elif defect == "missing_entities":
+        entities = []
+    return {"message_id": 1701, "chat": {"id": CHAT}, "text": text, "entities": entities}
+
+
+@pytest.mark.parametrize("defect", [None, "body", "bold", "link", "link_offset", "expandable", "missing_entities"])
 @pytest.mark.parametrize("duplicate_receipt", [False, True])
-def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplicate_receipt):
+def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplicate_receipt, defect):
     args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
     args.stage = "send"
     if duplicate_receipt:
@@ -292,12 +341,12 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
         "load_target_binding",
         lambda *a, **k: SimpleNamespace(bot_id=8716602202, chat_id=CHAT),
     )
-    monkeypatch.setattr(
-        m,
-        "render_channel_post",
-        lambda *a, **k: SimpleNamespace(html_text="Reviewed", visible_char_count=92),
-    )
+    rendered = _announcement_fixture()
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **k: rendered)
     calls = []
+    writes = []
+    monkeypatch.setattr(m, "save_ledger", lambda *a: writes.append(copy.deepcopy(a[1])))
+    result = _announcement_result(rendered, defect)
 
     class Transport:
         def read_json(self, url, body):
@@ -311,11 +360,7 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
             calls.append((url, body))
             return {
                 "ok": True,
-                "result": {
-                    "message_id": 1701,
-                    "chat": {"id": CHAT},
-                    "entities": [{"type": "text_link", "url": URL}],
-                },
+                "result": result,
             }
 
     monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
@@ -326,14 +371,90 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
         assert original["scheduled_reissue"]["state"] == "claimed"
         assert len(calls) == 1
         return
-    assert m.execute(args)["message_id"] == 1701
+    outcome = m.execute(args)
+    assert outcome["message_id"] == 1701
+    status = "matched" if defect is None else "mismatch"
+    assert outcome["presentation_status"] == status
     assert original["telegram_message_id"] == MESSAGE
     assert original["scheduled_reissue"]["state"] == "sent"
+    assert writes[0]["entries"][ARTICLE]["scheduled_reissue"]["new_message_id"] == 1701
+    assert writes[0]["entries"][ARTICLE]["scheduled_reissue"]["presentation_status"] == status
+    if defect:
+        args.stage = "verify"
+        monkeypatch.setattr(m, "_prove_new_public_post", lambda **_: pytest.fail("Link alone cannot prove content"))
+        with pytest.raises(RuntimeError, match="inspect or repair its existing message ID"):
+            m.execute(args)
+        assert original["scheduled_reissue"]["state"] == "sent"
+        assert len(writes) == 1
+        args.stage = "send"
     assert calls[0][0].endswith("/sendMessage")
     assert calls[0][1]["link_preview_options"]["url"] == URL
     with pytest.raises(RuntimeError, match="already attempted"):
         m.execute(args)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("envelope", [{"ok": "false"}, {"ok": True, "error_code": 429}, {"ok": False}, {}])
+@pytest.mark.parametrize("chat_id", [CHAT, str(CHAT), float(CHAT), CHAT + 1])
+def test_contradictory_acknowledgement_preserves_id_without_verifying(monkeypatch, tmp_path, envelope, chat_id):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "test-only-token")
+    monkeypatch.setattr(
+        m,
+        "load_channel_profile",
+        lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN"),
+    )
+    monkeypatch.setattr(
+        m,
+        "load_target_binding",
+        lambda *a, **k: SimpleNamespace(bot_id=8716602202, chat_id=CHAT),
+    )
+    rendered = _announcement_fixture()
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **k: rendered)
+    calls = []
+    writes = []
+    monkeypatch.setattr(m, "save_ledger", lambda *a: writes.append(copy.deepcopy(a[1])))
+    result = _announcement_result(rendered)
+    result["chat"]["id"] = chat_id
+
+    class Transport:
+        def read_json(self, url, body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            if url.endswith("/getChat"):
+                return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+            raise AssertionError(url)
+
+        def post_json(self, url, body):
+            calls.append((url, body))
+            return {**envelope, "result": result}
+
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    if type(chat_id) is not int or chat_id != CHAT:
+        with pytest.raises(RuntimeError, match="mismatched message identity"):
+            m.execute(args)
+        assert not writes
+        assert original["scheduled_reissue"]["state"] == "claimed"
+        assert len(calls) == 1
+        return
+
+    outcome = m.execute(args)
+    receipt = original["scheduled_reissue"]
+    assert outcome["stage"] == "unknown"
+    assert receipt["state"] == "unknown"
+    assert receipt["provider_effect"] == "may_exist_until_reconciled"
+    assert receipt["new_message_id"] == 1701
+    assert receipt["presentation_status"] == "unconfirmed"
+    assert writes[0]["entries"][ARTICLE]["scheduled_reissue"] == receipt
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **_: pytest.fail("No false public verification"))
+    args.stage = "verify"
+    with pytest.raises(RuntimeError, match="provider-acknowledged"):
+        m.execute(args)
+    args.stage = "send"
+    with pytest.raises(RuntimeError, match="already attempted"):
+        m.execute(args)
+    assert len(calls) == 1 and len(writes) == 1
 
 
 @pytest.mark.parametrize(
@@ -781,9 +902,7 @@ def test_send_refuses_if_network_preflight_crosses_1400(monkeypatch, tmp_path):
         "load_target_binding",
         lambda *a, **k: SimpleNamespace(bot_id=8716602202, chat_id=CHAT),
     )
-    monkeypatch.setattr(
-        m, "render_channel_post", lambda *a, **k: SimpleNamespace(html_text="Reviewed", visible_char_count=92)
-    )
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **k: _announcement_fixture())
     clock = [_at_noon()]
 
     class AdvanceClock(datetime):
@@ -1292,3 +1411,33 @@ def test_normal_verify_rejects_replacement_owned_by_other_receipt(monkeypatch, t
     with pytest.raises(RuntimeError, match="belongs to another receipt"):
         m.execute(args)
     assert original["scheduled_reissue"]["state"] == "sent"
+
+
+@pytest.mark.parametrize("status", [None, "mismatch", "unrecognized"])
+def test_unmatched_acknowledged_receipt_cannot_be_promoted_on_later_reconcile(monkeypatch, tmp_path, status):
+    args, ledger, original, source = _acknowledged_recovery(monkeypatch, tmp_path)
+    receipt = original["scheduled_reissue"]
+    if status is None:
+        receipt.pop("presentation_status")
+    else:
+        receipt["presentation_status"] = status
+    args.receipt_sha256 = m.sent_receipt_digest(ledger, source)
+    snapshot = copy.deepcopy(ledger)
+    assert m.select_sent_recovery(ledger, [source]) is None
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **_: pytest.fail("A URL is not presentation evidence"))
+    monkeypatch.setattr(m, "save_ledger", lambda *_: pytest.fail("Unmatched receipt must not be promoted"))
+    with pytest.raises(RuntimeError, match="inspect or repair its existing message ID"):
+        m.execute(args)
+    assert ledger == snapshot
+    assert receipt["new_message_id"] == 1701
+
+
+def test_real_reviewed_charnock_announcements_parse_without_drift():
+    root = Path(__file__).resolve().parents[1]
+    queue = m.load_telegraph_queue(root / m.DEFAULT_QUEUE_PATH, root)
+    for source in m.load_recovery_calendar_v3(root):
+        item = m._find_item(queue, source["publication_id"])
+        rendered = m.render_channel_post(item.channel_post, source["verified_telegraph_url"])
+        entities, quotes = m._expected_announcement_entities(rendered)
+        assert len(quotes) == 2
+        assert any(entity.type == "text_link" and entity.url == rendered.telegraph_url for entity in entities)

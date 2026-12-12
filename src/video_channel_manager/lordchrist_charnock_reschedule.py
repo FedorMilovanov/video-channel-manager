@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -31,6 +32,7 @@ from video_channel_manager.lordchrist_telegraph_publisher import (
     DEFAULT_QUEUE_PATH,
     DEFAULT_TELEGRAM_API_BASE,
     HttpxLiveTransport,
+    RenderedChannelPost,
     _find_item,
     build_telegraph_payload,
     load_telegraph_queue,
@@ -39,6 +41,11 @@ from video_channel_manager.lordchrist_telegraph_publisher import (
 )
 from video_channel_manager.lordchrist_telegraph_staged import _ledger, _require_execution_context
 from video_channel_manager.telegram_channel_profile import load_channel_profile
+from video_channel_manager.telegram_html_entities import (
+    GenericMessageEntity,
+    message_entities_match,
+    parse_telegram_html,
+)
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 MOSCOW = ZoneInfo("Europe/Moscow")
@@ -474,6 +481,14 @@ def _require_unique_replacement_message(ledger: dict[str, Any], pid: str, messag
             raise RuntimeError("Replacement message identity belongs to another receipt")
 
 
+def _require_matched_presentation(receipt: dict[str, Any]) -> None:
+    if receipt.get("presentation_status") != "matched":
+        raise RuntimeError(
+            "Acknowledged Charnock message lacks matched API presentation; "
+            "inspect or repair its existing message ID, never resend"
+        )
+
+
 def sent_receipt_digest(ledger: dict[str, Any], source: dict[str, Any]) -> str:
     """Bind the entire previously acknowledged record, not today's send authority."""
     if scheduled_reissue_preflight_status(ledger, source) != "sent":
@@ -499,7 +514,15 @@ def select_sent_recovery(
         receipt = original.get("scheduled_reissue") if isinstance(original, dict) else None
         if not isinstance(receipt, dict) or receipt.get("state") != "sent":
             continue
-        return pid, sent_receipt_digest(ledger, source)
+        digest = sent_receipt_digest(ledger, source)
+        if receipt.get("presentation_status") != "matched":
+            logging.getLogger(__name__).warning(
+                "Charnock %s message %s requires presentation review; never resend",
+                pid,
+                receipt["new_message_id"],
+            )
+            continue
+        return pid, digest
     return None
 
 
@@ -520,6 +543,7 @@ def _reconcile_sent(
     if datetime.fromisoformat(receipt["sent_at_moscow"]) > now:
         raise RuntimeError("Sent receipt timestamp is in the future")
     message_id = receipt["new_message_id"]
+    _require_matched_presentation(receipt)
     _prove_new_public_post(message_id=message_id, telegraph_url=source["verified_telegraph_url"])
     # The normal fast-forward protected-state push is the remote CAS.
     fresh_path, fresh = _ledger(args)
@@ -948,6 +972,59 @@ def _proof_page(entry: dict[str, Any], payload: Any) -> None:
         raise RuntimeError("Public Telegraph page is not the entire reviewed latest article edition")
 
 
+def _expected_announcement_entities(
+    rendered: RenderedChannelPost,
+) -> tuple[tuple[GenericMessageEntity, ...], list[tuple[str, int, int]]]:
+    """Reuse the shared HTML entity parser; additionally bind both quote spans.
+
+    The canonical channel renderer emits two top-level blockquotes and escapes
+    all authored text. Removing only its quote tags preserves the plain text
+    and the offsets of nested bold/italic/link entities.
+    """
+    strip_quotes = re.compile(r"</?blockquote(?: expandable)?>")
+    quote_blocks = re.compile(r"<blockquote( expandable)?>(.*?)</blockquote>", re.DOTALL)
+    html_text = rendered.html_text
+    plain, entities = parse_telegram_html(strip_quotes.sub("", html_text))
+    if plain != rendered.plain_text:
+        raise ValueError("Charnock HTML and canonical announcement text differ")
+    spans = []
+    for match in quote_blocks.finditer(html_text):
+        prefix, _ = parse_telegram_html(strip_quotes.sub("", html_text[: match.start()]))
+        body, _ = parse_telegram_html(match.group(2))
+        kind = "expandable_blockquote" if match.group(1) else "blockquote"
+        spans.append((kind, len(prefix.encode("utf-16-le")) // 2, len(body.encode("utf-16-le")) // 2))
+    if [span[0] for span in spans] != ["blockquote", "expandable_blockquote"]:
+        raise ValueError("Charnock announcement must contain both reviewed quote blocks")
+    return entities, spans
+
+
+def _announcement_matches(
+    rendered: RenderedChannelPost,
+    expected: tuple[tuple[GenericMessageEntity, ...], list[tuple[str, int, int]]],
+    result: dict[str, Any],
+) -> bool:
+    entities, quote_spans = expected
+    actual = result.get("entities")
+    if result.get("text") != rendered.plain_text or not isinstance(actual, list):
+        return False
+    actual_quotes = []
+    for entity in actual:
+        if not isinstance(entity, dict):
+            return False
+        kind = entity.get("type")
+        if not isinstance(kind, str):
+            return False
+        if kind in {"underline", "strikethrough", "spoiler", "code", "pre"}:
+            return False
+        if kind in {"bold", "italic", "text_link", "custom_emoji", "blockquote", "expandable_blockquote"}:
+            offset, length = entity.get("offset"), entity.get("length")
+            if type(offset) is not int or type(length) is not int or offset < 0 or length <= 0:
+                return False
+            if kind in {"blockquote", "expandable_blockquote"}:
+                actual_quotes.append((kind, offset, length))
+    return sorted(actual_quotes) == sorted(quote_spans) and message_entities_match(entities, actual)
+
+
 def execute(args: argparse.Namespace) -> dict[str, Any]:
     if args.stage != "preview":
         _require_execution_context(args)
@@ -1037,6 +1114,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         rendered = render_channel_post(item.channel_post, source["verified_telegraph_url"])
         if not 1 <= rendered.visible_char_count <= 4096:
             raise RuntimeError("Rendered announcement must fit one Telegram L1 message")
+        expected_presentation = _expected_announcement_entities(rendered)
         # Network readbacks/authentication may straddle 14:00 even when the
         # stage began within its lease. Check again immediately before POST.
         if datetime.now(tz=MOSCOW).hour not in LIVE_WINDOW_HOUR:
@@ -1056,30 +1134,57 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             },
         )
         result = sent.get("result")
-        if not sent.get("ok") or not isinstance(result, dict):
+        if not isinstance(result, dict):
             raise RuntimeError("Telegram provider did not acknowledge a durable new message")
         new_id = result.get("message_id")
+        returned_chat = result.get("chat")
+        returned_chat_id = returned_chat.get("id") if isinstance(returned_chat, dict) else None
         if (
             type(new_id) is not int
             or new_id <= 0
             or new_id == source["deleted_telegram_message_id"]
-            or int((result.get("chat") or {}).get("id", 0)) != binding.chat_id
+            or type(returned_chat_id) is not int
+            or returned_chat_id != binding.chat_id
         ):
             raise RuntimeError("Telegram provider acknowledged a mismatched message identity")
         _require_unique_replacement_message(ledger, args.publication_id, new_id)
-        urls = {
-            e.get("url") for e in result.get("entities", []) if isinstance(e, dict) and e.get("type") == "text_link"
-        }
-        if source["verified_telegraph_url"] not in urls:
-            raise RuntimeError("Telegram receipt lacked exact immutable corrected article link")
+        if sent.get("ok") is not True or "error_code" in sent:
+            # The exact-channel ID is a reconciliation lead, not proof of
+            # acceptance. Persist it before the shell's verify stage rejects
+            # the ambiguous receipt. Neither this run nor a later one may replay.
+            receipt.update(
+                state="unknown",
+                provider_effect="may_exist_until_reconciled",
+                new_message_id=new_id,
+                presentation_status="unconfirmed",
+            )
+            save_ledger(ledger_path, ledger)
+            return {
+                "stage": "unknown",
+                "publication_id": args.publication_id,
+                "message_id": new_id,
+                "presentation_status": "unconfirmed",
+            }
+        # Preserve the acknowledged identity even if the body or formatting
+        # differs. The send stage must return normally so its caller persists
+        # the receipt before the verify stage can report the presentation defect.
+        presentation_status = (
+            "matched" if _announcement_matches(rendered, expected_presentation, result) else "mismatch"
+        )
         receipt.update(
             state="sent",
             provider_effect="verified_by_api",
             new_message_id=new_id,
-            sent_at_moscow=now.astimezone(MOSCOW).isoformat(),
+            sent_at_moscow=datetime.now(tz=MOSCOW).isoformat(),
+            presentation_status=presentation_status,
         )
         save_ledger(ledger_path, ledger)
-        return {"stage": "sent", "publication_id": args.publication_id, "message_id": new_id}
+        return {
+            "stage": "sent",
+            "publication_id": args.publication_id,
+            "message_id": new_id,
+            "presentation_status": presentation_status,
+        }
 
     if args.stage == "verify":
         if receipt.get("state") != "sent" or receipt.get("provider_effect") != "verified_by_api":
@@ -1092,6 +1197,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         ):
             raise RuntimeError("Missing or invalid provider-acknowledged replacement message identity")
         _require_unique_replacement_message(ledger, args.publication_id, verified_message_id)
+        _require_matched_presentation(receipt)
         _prove_new_public_post(message_id=verified_message_id, telegraph_url=source["verified_telegraph_url"])
         receipt.update(
             state="verified", provider_effect="verified", verified_at_moscow=now.astimezone(MOSCOW).isoformat()
