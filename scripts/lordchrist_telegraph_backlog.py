@@ -46,6 +46,7 @@ SHORTS_V2_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v2-publication-
 SUCCESSOR_DEPTH_V3_LEDGER_PATH = Path("content/telegram/lordchrist/successor-depth-v3-publication-ledger.json")
 SUCCESSOR_DEPTH_V3_ACTIVATION_PATH = Path("content/telegram/lordchrist/successor-depth-runtime-activation-v5.json")
 LORDCHRIST_TELEGRAM_POSTER_WORKFLOW_PATH = Path(".github/workflows/lordchrist-telegram-poster.yml")
+RETIREMENT_REGISTRY_PATH = Path("docs/operations/retirement-registry-v1.json")
 RESEARCH_V2_LEDGER_PATH = Path("content/telegram/lordchrist/research-v2/publication-ledger.json")
 RESEARCH_V2_RETIREMENT_PATH = Path("content/telegram/lordchrist/research-v2/retirement.json")
 MILOVI_FEED_INDEX_PATH = Path("content/telegram/milovi-cake/feed/index.json")
@@ -164,6 +165,33 @@ def _read_optional_text_from_ref(root: Path, ref: str, path: Path) -> str | None
         raise ValueError("invalid UTF-8 source") from exc
 
 
+def _successor_depth_retirement_registered(root: Path) -> bool:
+    try:
+        registry = _read_optional_json_from_ref(root, "HEAD", RETIREMENT_REGISTRY_PATH)
+    except ValueError:
+        return False
+    if (
+        registry is None
+        or registry.get("schema_name") != "video-manager.retirement-registry"
+        or registry.get("schema_version") != 1
+        or registry.get("execution_authority") is not False
+        or registry.get("provider_writes_authorized") is not False
+    ):
+        return False
+    families = registry.get("retired_families")
+    if not isinstance(families, list):
+        return False
+    matches = [
+        item for item in families if isinstance(item, dict) and item.get("id") == "lordchrist-successor-depth-v2-v3"
+    ]
+    return (
+        len(matches) == 1
+        and matches[0].get("status") == "retired_non_executable"
+        and matches[0].get("execution_prohibited") is True
+        and matches[0].get("replacement") == ".github/workflows/lordchrist-quote-v6-publisher.yml"
+    )
+
+
 def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
     """Report the current publisher gate separately from historical ledger counts."""
     try:
@@ -195,7 +223,9 @@ def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
                         if continuation.strip():
                             condition_lines.append(continuation.strip())
                     condition = " ".join(condition_lines)
-                execution_status = "retired" if condition.startswith("false") else "enabled"
+                # A false operand followed by OR is not proof of a disabled job.
+                disabled = condition == "false" or (condition.startswith("false &&") and "||" not in condition)
+                execution_status = "retired" if disabled else "enabled"
                 break
 
     try:
@@ -214,11 +244,15 @@ def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
         else:
             activation_status = "authorized" if activation["provider_writes_authorized"] else "not_authorized"
 
+    retirement_registered = _successor_depth_retirement_registered(root)
+    if retirement_registered and activation_status == "authorized":
+        activation_status = "historical_authorization"
     consistency = (
         "mismatch"
-        if execution_status == "retired" and activation_status == "authorized"
+        if (execution_status == "retired" and activation_status == "authorized")
+        or (execution_status == "enabled" and retirement_registered)
         else "consistent"
-        if execution_status == "retired" and activation_status == "not_authorized"
+        if execution_status == "retired" and activation_status in {"not_authorized", "historical_authorization"}
         else "unknown"
     )
     return {
