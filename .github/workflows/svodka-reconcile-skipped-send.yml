@@ -324,6 +324,7 @@ jobs:
           }
           python - <<'PY'
           import os
+          from datetime import UTC, datetime
           from pathlib import Path
 
           from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
@@ -343,8 +344,9 @@ jobs:
               publication_id=envelope.publication_id,
               provider_payload_sha256=envelope.provider_payload_sha256,
               intent_id=envelope.intent_id,
-              provider_effect="confirmed_absent",
+              provider_effect="not_dispatched",
               retryable=True,
+              retry_observed_at_utc=datetime.now(tz=UTC),
               error=(
                   f"GitHub Actions run {envelope.workflow_run_id}/{envelope.workflow_run_attempt} "
                   "proves the provider send step was skipped after durable intent persistence"

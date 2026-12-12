@@ -77,6 +77,8 @@ class RetryAttempt(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     intent_id: str = Field(min_length=16, max_length=128)
+    workflow_run_id: str = Field(min_length=1, max_length=128)
+    workflow_run_attempt: str = Field(pattern=r"^[1-9][0-9]*$")
     release_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     payload_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     dispatch_mode: Literal["manual", "scheduled"]
@@ -108,6 +110,8 @@ def plan_recorded_retry(
     window_start: datetime,
     window_end: datetime,
     single_attempt_only: bool = False,
+    next_run_id: str,
+    next_run_attempt: str,
 ) -> RetryDecision:
     """Revalidate the whole recorded chain before admitting a distinct new intent."""
     if single_attempt_only:
@@ -116,6 +120,9 @@ def plan_recorded_retry(
         return RetryDecision(False, "no durable retry history; reconciliation required")
     if len({attempt.intent_id for attempt in history}) != len(history):
         return RetryDecision(False, "repeated intent in retry history")
+    runs = {(attempt.workflow_run_id, attempt.workflow_run_attempt) for attempt in history}
+    if len(runs) != len(history) or (next_run_id, next_run_attempt) in runs:
+        return RetryDecision(False, "retry requires distinct workflow run provenance")
     if provider_effect != history[-1].provider_effect:
         return RetryDecision(False, "last retry effect differs from ledger")
     decision = RetryDecision(False, "no eligible retry history")

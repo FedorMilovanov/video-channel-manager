@@ -88,10 +88,12 @@ def _mark_proven_no_effect(
     if outcome.retryable:
         evidence = RetryAttempt(
             intent_id=envelope.intent_id,
+            workflow_run_id=envelope.workflow_run_id,
+            workflow_run_attempt=envelope.workflow_run_attempt,
             release_digest=envelope.release_digest,
             payload_digest=envelope.provider_payload_sha256,
             dispatch_mode=envelope.dispatch_mode,
-            provider_effect=outcome.provider_effect,
+            provider_effect="not_dispatched" if outcome.provider_effect == "not_dispatched" else "confirmed_absent",
             attempted_at_utc=envelope.prepared_at_utc,
             observed_at_utc=outcome.retry_observed_at_utc,
             retry_after_seconds=outcome.retry_after_seconds,

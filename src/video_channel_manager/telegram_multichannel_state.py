@@ -9,7 +9,15 @@ from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, ValidationError, model_serializer, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    ValidationError,
+    model_serializer,
+    model_validator,
+)
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
@@ -852,6 +860,8 @@ def prepare_next(
             now=prepared_at,
             window_start=window_start,
             window_end=retry_window_end,
+            next_run_id=run_id,
+            next_run_attempt=run_attempt,
             single_attempt_only=(
                 scheduled_canary_approval is not None
                 and scheduled_canary_approval.first_publication_id == item.publication_id

@@ -14,6 +14,8 @@ PAYLOAD = "sha256:" + "b" * 64
 def attempt(index=0, **updates):
     values = {
         "intent_id": f"intent-{index:016d}",
+        "workflow_run_id": str(777 + index),
+        "workflow_run_attempt": "1",
         "release_digest": RELEASE,
         "payload_digest": PAYLOAD,
         "dispatch_mode": "scheduled",
@@ -35,6 +37,8 @@ def plan(history, **overrides):
         "now": START + timedelta(minutes=10),
         "window_start": START,
         "window_end": END,
+        "next_run_id": "900",
+        "next_run_attempt": "1",
     }
     values.update(overrides)
     return plan_recorded_retry(history, **values)
@@ -73,6 +77,12 @@ def test_legacy_observation_absent_fails_closed_even_after_another_record():
     legacy = attempt(observed_at_utc=None, retry_after_seconds=None)
     assert not plan((legacy,)).eligible
     assert not plan((legacy, attempt(1))).eligible
+
+
+def test_workflow_evidence_directory_is_never_reused():
+    first = attempt()
+    assert not plan((first,), next_run_id=first.workflow_run_id).eligible
+    assert not plan((first, attempt(1, workflow_run_id=first.workflow_run_id))).eligible
 
 
 def test_old_attempt_cannot_be_rebound_to_new_window():
