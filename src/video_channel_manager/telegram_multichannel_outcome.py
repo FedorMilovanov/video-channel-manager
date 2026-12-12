@@ -13,6 +13,7 @@ from video_channel_manager.telegram_multichannel_state import (
     mark_unknown,
 )
 from video_channel_manager.telegram_multichannel_transport import GenericSendReceipt
+from video_channel_manager.telegram_retry_policy import RetryAttempt
 
 GenericSendProviderEffect = Literal["not_dispatched", "confirmed_absent", "may_exist", "verified"]
 
@@ -84,6 +85,18 @@ def _mark_proven_no_effect(
     if outcome.provider_effect not in {"not_dispatched", "confirmed_absent"}:
         raise ValueError("no-effect transition requires provider absence evidence")
 
+    if outcome.retryable:
+        evidence = RetryAttempt(
+            intent_id=envelope.intent_id,
+            release_digest=envelope.release_digest,
+            payload_digest=envelope.provider_payload_sha256,
+            dispatch_mode=envelope.dispatch_mode,
+            provider_effect=outcome.provider_effect,
+            attempted_at_utc=envelope.prepared_at_utc,
+            observed_at_utc=outcome.retry_observed_at_utc,
+            retry_after_seconds=outcome.retry_after_seconds,
+        )
+        entry.retry_history = (*entry.retry_history, evidence)
     _clear_dispatch_evidence(entry)
     entry.state = "pending" if outcome.retryable else "failed"
     entry.provider_effect = outcome.provider_effect

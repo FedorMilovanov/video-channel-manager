@@ -6,10 +6,10 @@ import re
 import secrets
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, ValidationError, model_serializer, model_validator
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
@@ -18,6 +18,7 @@ from video_channel_manager.telegram_multichannel_release import GenericReleaseIt
 from video_channel_manager.telegram_multichannel_audio import GenericAudioPayload
 from video_channel_manager.telegram_multichannel_video import GenericVideoPayload
 from video_channel_manager.telegram_multichannel_transport import GenericSendReceipt, GenericTargetProof
+from video_channel_manager.telegram_retry_policy import RetryAttempt, plan_recorded_retry
 
 GenericStateName = Literal["pending", "dispatching", "published", "unknown", "failed", "skipped"]
 GenericProviderEffect = Literal["impossible", "not_dispatched", "confirmed_absent", "may_exist", "verified"]
@@ -46,6 +47,15 @@ class GenericLedgerEntry(BaseModel):
     bot_id: int | None = None
     bot_username: str | None = None
     last_error: str | None = None
+    retry_history: tuple[RetryAttempt, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def serialize_entry(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        result = handler(self)
+        # Keep the canonical representation of historical, untouched rows.
+        if not self.retry_history:
+            result.pop("retry_history", None)
+        return result
 
     def _require_dispatch_provenance(self) -> None:
         if not self.intent_id or len(self.intent_id) < 16:
@@ -67,6 +77,11 @@ class GenericLedgerEntry(BaseModel):
 
     @model_validator(mode="after")
     def validate_state_evidence(self) -> "GenericLedgerEntry":
+        history_ids = [attempt.intent_id for attempt in self.retry_history]
+        if len(history_ids) != len(set(history_ids)) or self.intent_id in history_ids:
+            raise ValueError("retry history and active intent must be distinct")
+        if any(attempt.payload_digest != self.provider_payload_sha256 for attempt in self.retry_history):
+            raise ValueError("retry history payload differs from ledger entry")
         if self.state == "published":
             if self.provider_effect != "verified":
                 raise ValueError("published entries require provider_effect=verified")
@@ -701,6 +716,7 @@ def prepare_next(
     now: datetime | None = None,
     scheduled_canary_approval: OwnerScheduledCanaryApproval | None = None,
     verified_canary: tuple[GenericReleaseQueue, GenericPublicationLedger] | None = None,
+    max_publication_lag_minutes: int | None = None,
 ) -> PreparedGenericDispatch:
     require_execution_not_held(release)
     prepared_at = now or utc_now()
@@ -821,6 +837,28 @@ def prepare_next(
         )
 
     entry = ledger.entries[item.publication_id]
+    if entry.retry_history or entry.provider_effect != "impossible":
+        retry_window_end = window_end
+        if max_publication_lag_minutes is not None:
+            if not 1 <= max_publication_lag_minutes <= 360:
+                raise ValueError("max publication lag must be between 1 and 360 minutes")
+            retry_window_end = min(window_end, window_start + timedelta(minutes=max_publication_lag_minutes))
+        decision = plan_recorded_retry(
+            entry.retry_history,
+            release_digest=release.digest,
+            payload_digest=item.payload.provider_payload_sha256,
+            dispatch_mode=mode,
+            provider_effect=entry.provider_effect,
+            now=prepared_at,
+            window_start=window_start,
+            window_end=retry_window_end,
+            single_attempt_only=(
+                scheduled_canary_approval is not None
+                and scheduled_canary_approval.first_publication_id == item.publication_id
+            ),
+        )
+        if not decision.eligible:
+            return PreparedGenericDispatch(envelope=None, reason=decision.reason, item=item)
     intent_id = secrets.token_hex(16)
     if not isinstance(item.payload, GenericAudioPayload):
         intent_id = REMOTE_CLAIM_INTENT_PREFIX + intent_id

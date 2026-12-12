@@ -991,6 +991,7 @@ def main() -> int:
             expected_publication_id=args.publication_id,
             scheduled_canary_approval=owner_canary,
             verified_canary=verified_canary,
+            max_publication_lag_minutes=_configured_max_publication_lag_minutes(),
         )
         if prepared.envelope is None:
             print(json.dumps({"prepared": False, "reason": prepared.reason}, ensure_ascii=False))

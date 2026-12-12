@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 MAX_ADDITIONAL_ATTEMPTS = 2
 MIN_RETRY_DELAY_SECONDS = 60
@@ -67,3 +70,77 @@ def plan_retry(
     if now < not_before:
         return RetryDecision(False, "retry delay has not elapsed", not_before)
     return RetryDecision(True, "retry may be considered under current authority", not_before)
+
+
+class RetryAttempt(BaseModel):
+    """Evidence of one completed no-effect attempt; never execution authority."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    intent_id: str = Field(min_length=16, max_length=128)
+    release_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    payload_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    dispatch_mode: Literal["manual", "scheduled"]
+    provider_effect: Literal["not_dispatched", "confirmed_absent"]
+    attempted_at_utc: datetime
+    observed_at_utc: datetime | None = None
+    retry_after_seconds: int | None = Field(default=None, ge=0, strict=True)
+
+    @model_validator(mode="after")
+    def validate_timestamps(self) -> "RetryAttempt":
+        if self.attempted_at_utc.utcoffset() is None:
+            raise ValueError("retry attempt timestamp must be timezone-aware")
+        if self.observed_at_utc is not None:
+            if self.observed_at_utc.utcoffset() is None or self.observed_at_utc < self.attempted_at_utc:
+                raise ValueError("retry observation cannot precede the attempt or lack a timezone")
+        elif self.retry_after_seconds is not None:
+            raise ValueError("Retry-After requires a retry observation")
+        return self
+
+
+def plan_recorded_retry(
+    history: tuple[RetryAttempt, ...],
+    *,
+    release_digest: str,
+    payload_digest: str,
+    dispatch_mode: str,
+    provider_effect: str,
+    now: datetime,
+    window_start: datetime,
+    window_end: datetime,
+    single_attempt_only: bool = False,
+) -> RetryDecision:
+    """Revalidate the whole recorded chain before admitting a distinct new intent."""
+    if single_attempt_only:
+        return RetryDecision(False, "owner approval permits only one attempt")
+    if not history:
+        return RetryDecision(False, "no durable retry history; reconciliation required")
+    if len({attempt.intent_id for attempt in history}) != len(history):
+        return RetryDecision(False, "repeated intent in retry history")
+    if provider_effect != history[-1].provider_effect:
+        return RetryDecision(False, "last retry effect differs from ledger")
+    decision = RetryDecision(False, "no eligible retry history")
+    for index, attempt in enumerate(history):
+        if (
+            attempt.release_digest != release_digest
+            or attempt.payload_digest != payload_digest
+            or attempt.dispatch_mode != dispatch_mode
+        ):
+            return RetryDecision(False, "retry history differs from current release, payload or mode")
+        if attempt.observed_at_utc is None:
+            return RetryDecision(False, "retry history lacks an observation; reconciliation required")
+        if not window_start <= attempt.attempted_at_utc < window_end:
+            return RetryDecision(False, "retry attempt is outside the authorized window")
+        check_at = history[index + 1].attempted_at_utc if index + 1 < len(history) else now
+        decision = plan_retry(
+            provider_effect=attempt.provider_effect,
+            retryable=True,
+            retry_after_seconds=attempt.retry_after_seconds,
+            attempts_completed=index + 1,
+            observed_at=attempt.observed_at_utc,
+            now=check_at,
+            window_start=window_start,
+            window_end=window_end,
+        )
+        if not decision.eligible:
+            return decision
+    return decision
