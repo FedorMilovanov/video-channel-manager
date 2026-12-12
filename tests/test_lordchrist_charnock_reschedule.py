@@ -280,7 +280,7 @@ def test_claim_original_deleted_message_id_must_match_source_before_provider_cal
 def _announcement_fixture():
     # Literal emoji in headline exercises the UTF-16 offset, not Python codepoint count.
     return m.RenderedChannelPost(
-        html_text=f'<b>📖 Review</b>\n\n<blockquote>Quote</blockquote>\n— <i>Author</i>\n\n'
+        html_text=f"<b>📖 Review</b>\n\n<blockquote>Quote</blockquote>\n— <i>Author</i>\n\n"
         f'<blockquote expandable><b>Details</b></blockquote>\n\n<a href="{URL}">Read →</a>',
         plain_text="📖 Review\n\nQuote\n— Author\n\nDetails\n\nRead →",
         visible_char_count=42,
@@ -397,7 +397,7 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
 @pytest.mark.parametrize("envelope", [{"ok": "false"}, {"ok": True, "error_code": 429}, {"ok": False}, {}])
 @pytest.mark.parametrize("chat_id", [CHAT, str(CHAT), float(CHAT), CHAT + 1])
 def test_contradictory_acknowledgement_preserves_id_without_verifying(monkeypatch, tmp_path, envelope, chat_id):
-    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
     args.stage = "send"
     monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "test-only-token")
     monkeypatch.setattr(
@@ -902,9 +902,7 @@ def test_send_refuses_if_network_preflight_crosses_1400(monkeypatch, tmp_path):
         "load_target_binding",
         lambda *a, **k: SimpleNamespace(bot_id=8716602202, chat_id=CHAT),
     )
-    monkeypatch.setattr(
-        m, "render_channel_post", lambda *a, **k: _announcement_fixture()
-    )
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **k: _announcement_fixture())
     clock = [_at_noon()]
 
     class AdvanceClock(datetime):

@@ -41,7 +41,11 @@ from video_channel_manager.lordchrist_telegraph_publisher import (
 )
 from video_channel_manager.lordchrist_telegraph_staged import _ledger, _require_execution_context
 from video_channel_manager.telegram_channel_profile import load_channel_profile
-from video_channel_manager.telegram_html_entities import GenericMessageEntity, message_entities_match, parse_telegram_html
+from video_channel_manager.telegram_html_entities import (
+    GenericMessageEntity,
+    message_entities_match,
+    parse_telegram_html,
+)
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 MOSCOW = ZoneInfo("Europe/Moscow")
@@ -1164,7 +1168,9 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         # Preserve the acknowledged identity even if the body or formatting
         # differs. The send stage must return normally so its caller persists
         # the receipt before the verify stage can report the presentation defect.
-        presentation_status = "matched" if _announcement_matches(rendered, expected_presentation, result) else "mismatch"
+        presentation_status = (
+            "matched" if _announcement_matches(rendered, expected_presentation, result) else "mismatch"
+        )
         receipt.update(
             state="sent",
             provider_effect="verified_by_api",
