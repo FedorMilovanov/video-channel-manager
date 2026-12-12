@@ -105,6 +105,6 @@ def test_skipped_send_recovery_never_reopens_a_consumed_intent() -> None:
     assert verify < workflow.index(guard, verify) < prove
     assert resolve < workflow.index(guard, resolve) < workflow.index("outcome = GenericProviderOutcome(", resolve)
     assert 'intent_id=envelope.intent_id,' in workflow
-    assert workflow.index('[[ "$remote_before" == "$parent_sha" ]]', resolve) < workflow.index(
-        'git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"', resolve
-    )
+    remote_check = workflow.index('[[ "$remote_before" == "$parent_sha" ]]', resolve)
+    push = workflow.index('git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"', resolve)
+    assert remote_check < push

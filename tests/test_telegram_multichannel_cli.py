@@ -461,9 +461,7 @@ def _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope
 
     # Exercise real non-forced Git pushes while replacing only the production
     # origin allowlist with the exact temporary local bare repository.
-    monkeypatch.setattr(
-        "video_channel_manager.telegram_multichannel_cli._require_state_origin", verify_offline_origin
-    )
+    monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._require_state_origin", verify_offline_origin)
     return root, origin, ledger_path
 
 
