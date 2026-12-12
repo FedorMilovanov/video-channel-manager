@@ -37,3 +37,13 @@ def test_reports_from_the_real_queue_and_durable_ledger() -> None:
     assert "$GITHUB_STEP_SUMMARY" in text
     assert "::notice title=lordchrist-release-backlog::" in text
     assert "actions/upload-artifact@" in text
+
+
+def test_quiz_run_evidence_is_bounded_read_only_and_degrades_explicitly():
+    text = _source()
+    assert "actions: read" in text and "actions: write" not in text
+    assert "21 days ago" in text and "gh api --paginate" in text
+    assert "event=schedule&branch=main" in text
+    assert "Quiz run coverage unavailable" in text
+    assert '--quiz-runs "$RUNNER_TEMP/quiz-runs.json"' in text
+    assert "::warning title=lordchrist-release-backlog::" in text
