@@ -505,8 +505,11 @@ def test_read_only_admission_executes_without_provider_or_state_write(
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["scheduled-admission"]["steps"] if s.get("id") == "admission")
     script = step["run"].split("python - <<'PY'\n", 1)[1].split("\nPY", 1)[0]
+    import runpy
     from types import SimpleNamespace
 
+    admission_script = tmp_path / "scheduled_admission.py"
+    admission_script.write_text(script, encoding="utf-8")
     output = tmp_path / "output"
     summary = tmp_path / "summary"
     now = datetime(2026, 12, 12, hour, tzinfo=publisher.MOSCOW)
@@ -522,19 +525,19 @@ def test_read_only_admission_executes_without_provider_or_state_write(
     monkeypatch.setattr(
         publisher,
         "strict_next_post",
-        lambda *_: (post, "pending")
-        if pending
-        else (None, "strict queue blocked by lordchrist-quote-test in state unknown"),
+        lambda *_: (
+            (post, "pending") if pending else (None, "strict queue blocked by lordchrist-quote-test in state unknown")
+        ),
     )
     monkeypatch.setattr(publisher, "daily_slot_closed_reason", lambda *_, **__: "already verified" if closed else None)
     monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("admission contacted provider"))
     monkeypatch.setattr(publisher, "save_ledger", lambda *_: pytest.fail("admission modified state"))
     if status == "expired":
         with pytest.raises(ValueError, match="too late"):
-            exec(compile(script, "scheduled-admission", "exec"), {})
+            runpy.run_path(str(admission_script))
         assert not output.exists()
     else:
-        exec(compile(script, "scheduled-admission", "exec"), {})
+        runpy.run_path(str(admission_script))
         assert output.read_text(encoding="utf-8") == f"requires_writer={str(required).lower()}\n"
     detail = summary.read_text(encoding="utf-8")
     assert f"Quote V6 admission: {status}:" in detail
