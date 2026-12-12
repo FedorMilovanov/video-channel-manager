@@ -151,6 +151,14 @@ class QuoteV6NativeQueue(BaseModel):
         # This is a review candidate identity, explicitly NOT a signed release identity.
         return self.candidate_digest
 
+    @property
+    def post_ids(self) -> frozenset[str]:
+        return frozenset(post.publication_id for post in self.posts)
+
+    @property
+    def post_by_id(self) -> dict[str, QuoteV6NativePost]:
+        return {post.publication_id: post for post in self.posts}
+
 
 def build_quote_v6_native_queue(source_path: Path) -> QuoteV6NativeQueue:
     """In-memory adapter only: no file/state/API writes and no approval promotion."""

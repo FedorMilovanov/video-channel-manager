@@ -12,7 +12,10 @@ import json
 import os
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
+
+from pydantic import ValidationError
 
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
     require_no_cross_track_unresolved_effects,
@@ -882,6 +885,123 @@ def migrate_attribution_spacing_v6(root: Path, *, confirm: str) -> None:
     )
 
 
+REBIND_CONFIRM_PREFIX = "REBIND"
+
+
+def _load_rebindable_ledger(path: Path, *, queue: QuoteV6NativeQueue) -> TelegramLedger:
+    """Load the protected ledger without requiring candidate payload equality.
+
+    Historical one-shot migrations demanded an exact published/pending split and
+    an exact ledger snapshot, so every successful publication invalidated the
+    pending migration.  The composable rebinder only requires exact publication-id
+    coverage; history and target safety are verified separately.
+    """
+
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("exact existing protected quote ledger required")
+    try:
+        ledger = TelegramLedger.model_validate_json(path.read_bytes())
+    except (OSError, ValidationError) as exc:
+        raise ValueError(f"invalid protected quote ledger: {exc}") from exc
+    expected = {post.publication_id for post in queue.posts}
+    if set(ledger.entries) != expected:
+        missing = sorted(expected - set(ledger.entries))
+        extra = sorted(set(ledger.entries) - expected)
+        raise ValueError(f"rebind coverage differs from the immutable candidate; missing={missing}, extra={extra}")
+    return ledger
+
+
+def rebind_pending_payloads(
+    root: Path,
+    *,
+    pending_ids: tuple[str, ...],
+    confirm: str,
+    queue: QuoteV6NativeQueue | None = None,
+) -> dict[str, Any]:
+    """Rebind never-attempted pending payloads by id, preserving all history.
+
+    Composable and idempotent: the published/pending split is irrelevant, only the
+    exact publication-id set, the immutable verified history and the never-attempted
+    state of each target matter.  Re-running with the same candidate is a no-op.
+    """
+
+    candidate = queue or active_release_and_queue(root)
+    path = root / STATE_PATH / STATE_LEDGER
+    raw = path.read_bytes()
+    snapshot = "sha256:" + hashlib.sha256(raw).hexdigest()
+    expected_confirm = f"{REBIND_CONFIRM_PREFIX}:{candidate.digest}:{snapshot}"
+    if confirm != expected_confirm:
+        raise ValueError("exact candidate and ledger snapshot confirmation required")
+
+    targets = tuple(dict.fromkeys(pending_ids))
+    if not targets:
+        raise ValueError("rebind requires at least one exact pending publication id")
+    ledger = _load_rebindable_ledger(path, queue=candidate)
+    by_id = {post.publication_id: post for post in candidate.posts}
+    unknown = [publication_id for publication_id in targets if publication_id not in by_id]
+    if unknown:
+        raise ValueError("rebind target is absent from the immutable candidate: " + ", ".join(unknown))
+
+    for publication_id, entry in ledger.entries.items():
+        if publication_id in targets:
+            continue
+        if entry.state == "pending":
+            # A pending card outside the target set would keep a pre-candidate
+            # payload while the ledger digest claims the candidate, so a
+            # composable rebind must cover every card that still differs.
+            if entry.payload_sha256 != by_id[publication_id].payload_sha256:
+                raise ValueError("rebind must cover every pending card still carrying a pre-candidate payload")
+            continue
+        if (
+            entry.state != "published"
+            or entry.provider_effect != "verified"
+            or entry.payload_sha256 != by_id[publication_id].payload_sha256
+        ):
+            raise ValueError("rebind must preserve the exact verified history: " + publication_id)
+
+    rebound: list[str] = []
+    for publication_id in targets:
+        entry = ledger.entries[publication_id]
+        if entry.state != "pending":
+            raise ValueError("rebind target is not pending: " + publication_id)
+        if entry.payload_sha256 == by_id[publication_id].payload_sha256:
+            continue
+        if entry.provider_effect != "impossible" or entry.intent_id is not None:
+            raise ValueError("rebind target carries attempt evidence: " + publication_id)
+        entry.payload_sha256 = by_id[publication_id].payload_sha256
+        rebound.append(publication_id)
+
+    digest_rebound = ledger.queue_digest != candidate.digest
+    guard_cross_track(root)
+    if rebound or digest_rebound:
+        ledger.queue_digest = candidate.digest
+        if path.read_bytes() != raw:
+            raise ValueError("protected quote ledger changed during rebind preparation")
+        save_ledger(path, ledger)
+
+    verified = _load_rebindable_ledger(path, queue=candidate)
+    for publication_id in targets:
+        if verified.entries[publication_id].payload_sha256 != by_id[publication_id].payload_sha256:
+            raise ValueError("rebind did not persist the candidate payload: " + publication_id)
+    for publication_id, entry in ledger.entries.items():
+        if publication_id in targets:
+            continue
+        if verified.entries[publication_id].model_dump(mode="json") != entry.model_dump(mode="json"):
+            raise ValueError("rebind altered immutable history: " + publication_id)
+
+    result = {
+        "rebound": bool(rebound) or digest_rebound,
+        "kind": "composable-pending-rebind",
+        "candidate_digest": candidate.digest,
+        "pending_payload_rebound": len(rebound),
+        "rebound_publication_ids": sorted(rebound),
+        "digest_rebound": digest_rebound,
+        "provider_send": False,
+    }
+    print(json.dumps(result, ensure_ascii=False))
+    return result
+
+
 def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, resolved_by: str) -> None:
     """Isolate an item with a concrete unresolved rights blocker without provider sends."""
     queue = dispatch_release_and_queue(root)
@@ -932,6 +1052,7 @@ def main() -> int:
             "migrate-editorial-v4",
             "migrate-editorial-v5",
             "migrate-attribution-spacing-v6",
+            "rebind-pending",
             "skip-blocked",
             "prepare",
             "send",
@@ -940,6 +1061,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--mode", choices=("manual", "scheduled"), default="scheduled")
     parser.add_argument("--publication-id")
+    parser.add_argument("--pending-id", action="append", default=[])
+    parser.add_argument("--all-pending", action="store_true")
     parser.add_argument("--confirm", default="")
     parser.add_argument("--reason")
     parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
@@ -965,6 +1088,17 @@ def main() -> int:
         return 0
     if args.command == "migrate-attribution-spacing-v6":
         migrate_attribution_spacing_v6(root, confirm=args.confirm)
+        return 0
+    if args.command == "rebind-pending":
+        if args.all_pending == bool(args.pending_id):
+            raise ValueError("rebind-pending requires exactly one of --all-pending or explicit --pending-id values")
+        if args.all_pending:
+            candidate = active_release_and_queue(root)
+            ledger = _load_rebindable_ledger(root / STATE_PATH / STATE_LEDGER, queue=candidate)
+            targets = tuple(sorted(pid for pid, entry in ledger.entries.items() if entry.state == "pending"))
+        else:
+            targets = tuple(args.pending_id)
+        rebind_pending_payloads(root, pending_ids=targets, confirm=args.confirm)
         return 0
     if args.command == "skip-blocked":
         if not args.publication_id or not args.reason:
