@@ -8,7 +8,7 @@
       "ref": "state/legendary-poet-telegram",
       "role": "durable_state",
       "tip_is_stable": false,
-      "why": "Reserved for dedicated Legendary Poet Telegram audio dispatch ledger and no-replay results. No remote state branch or publication authority exists merely by registering this ref."
+      "why": "Dedicated Legendary Poet Telegram release ledgers (audio and exact illustrated quiz), no-replay results. Registration alone does not initialize the remote ref or grant publication authority."
     },
     {
       "ref": "state/lordchrist-telegram",

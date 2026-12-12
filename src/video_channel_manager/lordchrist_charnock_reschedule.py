@@ -506,8 +506,9 @@ def select_sent_recovery(
 def _reconcile_sent(
     args: argparse.Namespace, ledger_path: Path, ledger: dict[str, Any], *, now: datetime
 ) -> dict[str, Any]:
-    # Authenticate the current workflow; preserve the prior run's identity.
-    entries = load_recovery_calendar_v3(args.repo_root, require_approved=True)
+    # The current workflow and the immutable prior receipt authenticate readback.
+    # A revoked or missing new-send approval must not block an acknowledged send.
+    entries = load_recovery_calendar_v3(args.repo_root)
     matches = [source for source in entries if source["publication_id"] == args.publication_id]
     if len(matches) != 1:
         raise RuntimeError("Reconciliation requires the exact immutable V3 binding")

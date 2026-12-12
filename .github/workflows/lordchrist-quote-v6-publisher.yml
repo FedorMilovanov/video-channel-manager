@@ -4,15 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: Publisher action (migrate-editorial-v5 rebinds six pending cards without sending; legacy state mutations remain retired)
+        description: Publisher action (migrate-attribution-spacing-v6 rebinds seven pending cards without sending)
         required: true
         type: choice
         options:
-          - initialize
-          - migrate-restyle
-          - migrate-editorial-v2
-          - migrate-editorial-v3
-          - migrate-editorial-v5
+          - migrate-attribution-spacing-v6
           - skip-blocked
           - publish
       publication_id:
@@ -20,7 +16,7 @@ on:
         required: false
         type: string
       confirm:
-        description: Confirm with MIGRATE:editorial-v5, PUBLISH:<publication_id>, or SKIP:<publication_id>
+        description: Confirm with MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
         required: false
         type: string
       reason:
@@ -111,55 +107,22 @@ jobs:
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
             echo "mode=scheduled" >> "$GITHUB_OUTPUT"
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
             echo "migrate=false" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Fail closed before legacy initialize/migrate commands can write protected state.
-          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v5" && "$V6_ACTION" != "skip-blocked" ]]; then
-            echo "::error::Retired v6 state mutation cannot run on the advanced 14/16 ledger" >&2
+          # Only the current owner-approved action set is exposed; retired commands remain CLI-refused.
+          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then
+            echo "::error::Retired v6 state mutation cannot run on the advanced production ledger" >&2
             exit 2
           fi
-          if [[ "$V6_ACTION" == "initialize" ]]; then
-            [[ -z "$V6_PUBLICATION_ID" && -z "$V6_CONFIRM" ]] || exit 2
-            echo "initialize=true" >> "$GITHUB_OUTPUT"
-            echo "mode=none" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$V6_ACTION" == "migrate-restyle" ]]; then
-            [[ -z "$V6_PUBLICATION_ID" && -z "$V6_CONFIRM" ]] || exit 2
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
-            echo "migrate=true" >> "$GITHUB_OUTPUT"
-            echo "migration_command=migrate" >> "$GITHUB_OUTPUT"
-            echo "mode=none" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$V6_ACTION" == "migrate-editorial-v2" ]]; then
-            [[ -z "$V6_PUBLICATION_ID" && -z "$V6_CONFIRM" ]] || exit 2
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
-            echo "migrate=true" >> "$GITHUB_OUTPUT"
-            echo "migration_command=migrate-editorial" >> "$GITHUB_OUTPUT"
-            echo "mode=none" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$V6_ACTION" == "migrate-editorial-v3" ]]; then
+          if [[ "$V6_ACTION" == "migrate-attribution-spacing-v6" ]]; then
             [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
-            [[ "$V6_CONFIRM" == "MIGRATE:editorial-v3" ]] || exit 2
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
+            [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_ACTOR" == "FedorMilovanov" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 2
+            [[ "$V6_CONFIRM" =~ ^MIGRATE:attribution-spacing-v6:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || exit 2
             echo "migrate=true" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
-            echo "migration_command=migrate-editorial-v3" >> "$GITHUB_OUTPUT"
-            echo "mode=none" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$V6_ACTION" == "migrate-editorial-v5" ]]; then
-            [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
-            [[ "$V6_CONFIRM" == "MIGRATE:editorial-v5" ]] || exit 2
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
-            echo "migrate=true" >> "$GITHUB_OUTPUT"
-            echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
-            echo "migration_command=migrate-editorial-v5" >> "$GITHUB_OUTPUT"
+            echo "migration_command=migrate-attribution-spacing-v6" >> "$GITHUB_OUTPUT"
             echo "mode=none" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -167,7 +130,6 @@ jobs:
             [[ "$V6_PUBLICATION_ID" =~ ^lordchrist-[a-z0-9][a-z0-9-]{4,100}$ ]] || exit 2
             [[ "$V6_CONFIRM" == "SKIP:$V6_PUBLICATION_ID" ]] || exit 2
             [[ "${#V6_REASON}" -ge 20 ]] || exit 2
-            echo "initialize=false" >> "$GITHUB_OUTPUT"
             echo "migrate=false" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=true" >> "$GITHUB_OUTPUT"
             echo "mode=none" >> "$GITHUB_OUTPUT"
@@ -182,43 +144,30 @@ jobs:
           echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
           echo "mode=manual" >> "$GITHUB_OUTPUT"
 
-      - name: Initialize exactly one separate v6 ledger (no messages sent)
-        if: steps.invocation.outputs.initialize == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m scripts.lordchrist_quote_v6_publisher init
-
-      - name: Persist new independent v6 ledger before canary
-        if: steps.invocation.outputs.initialize == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          git -C "$STATE_DIR" add -- "$STATE_LEDGER"
-          if git -C "$STATE_DIR" diff --cached --quiet; then
-            echo "v6 ledger already initialized; unchanged"
-            exit 0
-          fi
-          git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
-          git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
-          git -C "$STATE_DIR" commit -m "Initialize independent 30 quote-v6 journal [skip ci]"
-          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
-          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
-          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
-          [[ "$local_sha" == "$remote_sha" ]] || exit 3
-
-      - name: Guarded migration of exactly six pending quote-only v5 payloads (no send)
+      - name: Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)
         if: steps.invocation.outputs.migrate == 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V6_CONFIRM: ${{ inputs.confirm }}
         run: |
           set -euo pipefail
-          python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}"
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          echo "V6_MIGRATION_PARENT_SHA=$parent_sha" >> "$GITHUB_ENV"
+          python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}" --confirm "$V6_CONFIRM"
 
       - name: Persist checked queue rebind in shared state before any future send
         if: steps.invocation.outputs.migrate == 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$V6_MIGRATION_PARENT_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$V6_MIGRATION_PARENT_SHA" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
           git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
           git -C "$STATE_DIR" add -- "$STATE_LEDGER"
@@ -226,6 +175,7 @@ jobs:
             echo "No state migration was prepared: refusing a no-op success" >&2
             exit 3
           }
+          [[ "$(git -C "$STATE_DIR" diff --cached --name-only)" == "$STATE_LEDGER" ]]
           git -C "$STATE_DIR" commit -m "Rebind pending @lordchrist editorial revision [skip ci]"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
@@ -255,7 +205,7 @@ jobs:
 
       - name: Preflight exact Telegram bot and prepare one quote (no provider write)
         id: prepare
-        if: steps.invocation.outputs.initialize != 'true' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
+        if: steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
         shell: bash
         env:
           EXPECTED_V6_PUBLICATION_ID: ${{ inputs.publication_id }}

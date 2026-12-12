@@ -17,7 +17,7 @@ def test_existing_shared_bot_has_pinned_isolated_legendary_poet_target() -> None
 
     assert profile.project_key == "legendary-poet"
     assert profile.channel_username == "@thelegendarypoet"
-    assert profile.provider_writes_authorized is False
+    assert profile.provider_writes_authorized is True
     assert profile.state_branch == "state/legendary-poet-telegram"
     assert profile.concurrency_group == "legendary-poet-telegram-publisher"
     assert profile.bot_token_env == "LEGENDARY_POET_TELEGRAM_BOT_TOKEN"

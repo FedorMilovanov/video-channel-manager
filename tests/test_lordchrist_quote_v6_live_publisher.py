@@ -7,6 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+import yaml
 
 from scripts.lordchrist_quote_v6_publisher import (
     EXPECTED_DIGEST,
@@ -281,7 +282,7 @@ def _prepared_v6_fault_fixture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     assert prepared.envelope is not None
     ledger_path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
     save_ledger(ledger_path, ledger)
-    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "require_semantic_approval", lambda *_args: None)
     monkeypatch.setattr(publisher, "load_dispatch", lambda _path: prepared.envelope)
@@ -370,31 +371,32 @@ RETIRED_MUTATIONS = (
     "migrate-editorial-v2",
     "migrate-editorial-v3",
     "migrate-editorial-v4",
+    "migrate-editorial-v5",
 )
 
 
-def test_retired_mutations_are_guarded_before_their_own_branches() -> None:
-    """The 11/19-era and 12/18-era migrations must be unreachable, not merely discouraged."""
+def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    # PyYAML resolves the unquoted YAML 1.1 key `on` to True.
+    triggers = workflow.get("on", workflow.get(True))
+    options = triggers["workflow_dispatch"]["inputs"]["action"]["options"]
+    assert options == ["migrate-attribution-spacing-v6", "skip-blocked", "publish"]
 
-    workflow = WORKFLOW.read_text(encoding="utf-8")
-    guard = workflow.index(
-        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-editorial-v5" && "$V6_ACTION" != "skip-blocked" ]]; then'
-    )
-    guard_exit = workflow.index("exit 2", guard)
-    assert "Retired v6 state mutation cannot run" in workflow
+    text = WORKFLOW.read_text(encoding="utf-8")
     for action in RETIRED_MUTATIONS:
-        branch_text = f'if [[ "$V6_ACTION" == "{action}" ]]; then'
-        if action == "migrate-editorial-v4":
-            assert branch_text not in workflow
-        else:
-            branch = workflow.index(branch_text)
-            assert guard < guard_exit < branch, action
-    assert 'if [[ "$V6_ACTION" == "migrate-editorial-v5" ]]; then' in workflow
-    assert "MIGRATE:editorial-v5" in workflow
+        assert action not in options
+        assert f'if [[ "$V6_ACTION" == "{action}" ]]; then' not in text
+    assert "Initialize exactly one separate v6 ledger" not in text
+    assert "Persist new independent v6 ledger before canary" not in text
+    assert (
+        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then'
+        in text
+    )
 
 
 @pytest.mark.parametrize(
-    "command", ("init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4")
+    "command",
+    ("init", "migrate", "migrate-editorial", "migrate-editorial-v3", "migrate-editorial-v4", "migrate-editorial-v5"),
 )
 def test_cli_refuses_retired_mutations_without_touching_state(monkeypatch, command: str) -> None:
     import sys
@@ -404,6 +406,54 @@ def test_cli_refuses_retired_mutations_without_touching_state(monkeypatch, comma
     writes: list[object] = []
     monkeypatch.setattr(publisher, "save_ledger", lambda *args, **kwargs: writes.append(args))
     monkeypatch.setattr(sys, "argv", ["publisher", command])
-    with pytest.raises(ValueError, match="retired on the live"):
+    with pytest.raises(ValueError, match="retired on the advanced production ledger"):
         publisher.main()
     assert writes == []
+
+
+@pytest.mark.parametrize("successor", [False, True])
+def test_dispatch_selects_only_exact_ledger_revision(tmp_path, monkeypatch, successor):
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.telegram_state import load_ledger, save_ledger
+
+    queue = publisher.active_release_and_queue(ROOT) if successor else publisher.release_and_queue(ROOT)
+    path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
+    save_ledger(path, initialize_ledger(queue))
+    before = path.read_bytes()
+
+    def select(_root):
+        return queue
+
+    def unexpected(_root):
+        pytest.fail("No alternate runtime fallback")
+
+    monkeypatch.setattr(publisher, "release_and_queue", unexpected if successor else select)
+    monkeypatch.setattr(publisher, "active_release_and_queue", select if successor else unexpected)
+    selected = publisher.dispatch_release_and_queue(tmp_path)
+    assert selected == queue
+    assert load_ledger(path, selected).queue_digest == queue.digest
+    assert path.read_bytes() == before
+
+
+def test_dispatch_rejects_unknown_ledger_digest_without_fallback(tmp_path, monkeypatch):
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.telegram_state import save_ledger
+
+    ledger = initialize_ledger(publisher.release_and_queue(ROOT))
+    ledger.queue_digest = "sha256:" + "0" * 64
+    path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
+    save_ledger(path, ledger)
+    before = path.read_bytes()
+    monkeypatch.setattr(publisher, "release_and_queue", lambda *_: pytest.fail("Unexpected predecessor"))
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda *_: pytest.fail("Unexpected successor"))
+    with pytest.raises(ValueError, match="unrecognized quote-v6 protected ledger digest"):
+        publisher.dispatch_release_and_queue(tmp_path)
+    assert path.read_bytes() == before
+
+
+def test_dispatch_missing_ledger_never_initializes_state(tmp_path):
+    from scripts import lordchrist_quote_v6_publisher as publisher
+
+    with pytest.raises(ValueError, match="production state must never be auto-initialized"):
+        publisher.dispatch_release_and_queue(tmp_path)
+    assert not (tmp_path / publisher.STATE_PATH).exists()

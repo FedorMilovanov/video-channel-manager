@@ -17,6 +17,11 @@ RETIRED_SERIES_IDS = frozenset({"lordchrist-quiz-series-01", "lordchrist-quiz-se
 RETIRED_ONE_OFF_IDS = frozenset({"lordchrist-quiz-city-of-palms", "lordchrist-quiz-book-without-gods-name"})
 EDITORIAL_HOLD_SERIES_IDS = frozenset({"lordchrist-quiz-series-03"})
 AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset({"lordchrist-quiz-series-04"})
+SERIES04_SUCCESSOR_ID = "lordchrist-quiz-series-04-v2"
+SERIES04_SUCCESSOR_CANDIDATE_DIGEST = "sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78"
+# A separate exact owner decision is required to pin the authorized release
+# digest. The unsigned candidate alone cannot grant execution authority.
+SERIES04_SUCCESSOR_AUTHORIZED_DIGEST: str | None = None
 _ALL_SERIES = RETIRED_SERIES_IDS | EDITORIAL_HOLD_SERIES_IDS
 _HISTORICAL_ITEM_PREFIXES = ("lordchrist-quiz-s01-", "lordchrist-quiz-s02-", "lordchrist-quiz-s03-")
 
@@ -35,7 +40,32 @@ def _load_authorized_rollout_release(series_id: str) -> GenericReleaseQueue | No
         return None
 
 
+def _load_authorized_series04_successor() -> GenericReleaseQueue | None:
+    from video_channel_manager.lordchrist_quiz import load_quiz_release, series04_trainer_successor_path
+
+    if SERIES04_SUCCESSOR_AUTHORIZED_DIGEST is None:
+        return None
+    original = _load_authorized_rollout_release("lordchrist-quiz-series-04")
+    if original is None:
+        return None
+    try:
+        release = load_quiz_release(series04_trainer_successor_path())
+    except ValueError:
+        return None
+    if (
+        release.release_id != SERIES04_SUCCESSOR_ID
+        or not release.release_authorized
+        or release.candidate_digest() != SERIES04_SUCCESSOR_CANDIDATE_DIGEST
+        or release.digest != SERIES04_SUCCESSOR_AUTHORIZED_DIGEST
+    ):
+        return None
+    return release
+
+
 def _is_authorized_quiz_series_release(release: GenericReleaseQueue) -> bool:
+    if release.release_id == SERIES04_SUCCESSOR_ID:
+        successor = _load_authorized_series04_successor()
+        return successor is not None and release.model_dump(mode="json") == successor.model_dump(mode="json")
     for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
         if release.release_id != f"{series_id}-v1" or not release.release_authorized:
             continue
@@ -53,6 +83,17 @@ def _is_authorized_quiz_payload(*, channel_username: str, chat_id: int | None, p
     if not callable(dump_fn):
         return False
     payload_json = dump_fn(mode="json")
+    successor = _load_authorized_series04_successor()
+    if (
+        successor is not None
+        and successor.channel_username.casefold() == channel_username.casefold()
+        and (chat_id is None or successor.chat_id == chat_id)
+        and any(
+            item.payload.schema_version == 6 and item.payload.model_dump(mode="json") == payload_json
+            for item in successor.items
+        )
+    ):
+        return True
     for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
         committed = _load_authorized_rollout_release(series_id)
         if committed is None:
@@ -99,9 +140,7 @@ def require_execution_not_held(release: GenericReleaseQueue) -> None:
     require_not_historical_quiz(release)
     if _is_authorized_quiz_series_release(release):
         return
-    for item in release.items:
-        require_quiz_target_not_held(
-            channel_username=release.channel_username,
-            chat_id=release.chat_id,
-            poll_type=getattr(item.payload, "poll_type", ""),
-        )
+    if (release.channel_username.casefold() == "@lordchrist" or release.chat_id == -1001295216957) and any(
+        getattr(item.payload, "poll_type", "") == "quiz" for item in release.items
+    ):
+        raise EditorialExecutionHold("@lordchrist QUIZ requires a separately reviewed, owner-authorized rollout")

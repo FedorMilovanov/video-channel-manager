@@ -54,6 +54,27 @@ Use the exact digest emitted by the frozen plan, not a placeholder. The existing
 
 A missing receipt, transport failure or ambiguous POST or PUT is not evidence that the comment is absent. Preserve all existing intents and receipts, including the historical text-keyed journal namespace. Reconcile the exact video and comment through read-only checks. If the exact matching comment becomes visible, the original frozen plan and digest with the required execution confirmation can record the missing local receipt after independent direct and full-inventory readback; this recovery does not send another mutation. Dry-run never records a receipt. If the effect remains uncertain or the reviewed owner set differs, stop. Do not delete journals, change text, switch accounts or create another plan to evade the stop.
 
+### Retire an exact uncertain reply without replay
+
+When the owner explicitly decides to stop pursuing a particular unresolved reply,
+use the original frozen `reviewed-comment-reply` plan and exact digest:
+
+```text
+video-manager youtube retire-comment-reply PLAN --account ALIAS --confirm-channel CHANNEL_ID --confirm-plan-sha256 SHA --record
+```
+
+This is a read-only provider operation. Under the existing channel lock, it checks
+the original intent, current public video identity, exact parent author/text and
+two complete owner-reply inventories against the frozen owner map, refusing any
+matching reply or drift. A separate exclusive retirement record says
+`retired_no_replay` with provider outcome **unknown**; it is not a verified receipt
+or proof of absence. Without `--record`, no local evidence is written. Preserve
+the original intent forever; do not delete, rewrite or retry it. A later exact
+positive readback may still recover the original receipt without a provider write.
+The retirement permits only newly reviewed replies to **different parent IDs**
+on the same video; same-parent writes, top-level writes and reply updates
+retain the unresolved-history guard. No new provider authorization is implied.
+
 Report verified provider result and comment ID separately from repository implementation and local preflight. Public rendering and pin state are separate checks.
 
 ## 7. Exact reply to an existing comment
@@ -115,8 +136,12 @@ reply can be inspected even if new replies are disabled. The guarded executor
 reserves quota for one 50-unit `comments.update(part=snippet)` PUT and bounded
 verification, records durable intent before dispatch, and preserves the exact
 reply ID. Direct readback and the full after-map must agree; the receipt records
-the parent ID and all other preserved owner reply IDs. Public rendering remains
-a separate observation. For an ambiguous PUT use only the original frozen plan
+the parent ID and all other preserved owner reply IDs. The exact reviewed
+before-text or before-map may remain visible temporarily after a successful PUT.
+The existing bounded verification schedule may wait for both surfaces to agree
+on the after-state; any third text, changed owner map or identity conflict stops
+verification without replay. Exhausting the schedule leaves the original intent
+pending reconciliation. Public rendering remains a separate observation. For an ambiguous PUT use only the original frozen plan
 to reconcile; never send a second mutation or create a replacement reply.
 
 ## Exact-text transport from Windows PowerShell
