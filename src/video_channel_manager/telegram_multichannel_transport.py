@@ -42,9 +42,9 @@ class GenericTargetProof(BaseModel):
     project_key: str
     channel_username: str
     profile_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
-    bot_id: int = Field(gt=0)
+    bot_id: int = Field(gt=0, strict=True)
     bot_username: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9_]+$")
-    chat_id: int = Field(lt=0)
+    chat_id: int = Field(lt=0, strict=True)
     chat_username: str = Field(min_length=5, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
     chat_title: str = Field(min_length=1, max_length=255)
     chat_type: Literal["channel"]
@@ -214,9 +214,9 @@ class GenericSendReceipt(BaseModel):
     project_key: str
     publication_id: str
     provider_payload_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
-    chat_id: int = Field(lt=0)
+    chat_id: int = Field(lt=0, strict=True)
     chat_username: str
-    message_id: int = Field(gt=0)
+    message_id: int = Field(gt=0, strict=True)
     message_url: str
     verified_at_utc: datetime
     provider_effect: Literal["verified"] = "verified"
@@ -492,10 +492,9 @@ def _validate_channel_record(
     profile: TelegramChannelProfile,
     expected_chat_id: int,
 ) -> tuple[int, str, Literal["channel"]]:
-    try:
-        actual_chat_id = int(chat["id"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise TelegramApiError("Telegram channel has no valid numeric id", provider_effect="not_dispatched") from exc
+    actual_chat_id = chat.get("id")
+    if type(actual_chat_id) is not int:
+        raise TelegramApiError("Telegram channel has no valid numeric id", provider_effect="not_dispatched")
     actual_username = str(chat.get("username") or "")
     actual_type = str(chat.get("type") or "")
     if actual_chat_id != expected_chat_id:
@@ -534,10 +533,9 @@ def preflight_channel(
             method="getMe",
             provider_effect="not_dispatched",
         )
-        try:
-            bot_id = int(me["id"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise TelegramApiError("resolved bot has no valid numeric id", provider_effect="not_dispatched") from exc
+        bot_id = me.get("id")
+        if type(bot_id) is not int:
+            raise TelegramApiError("resolved bot has no valid numeric id", provider_effect="not_dispatched")
         bot_username = str(me.get("username") or "")
         if me.get("is_bot") is not True:
             raise TelegramApiError("configured credential did not resolve to a bot", provider_effect="not_dispatched")
@@ -594,12 +592,9 @@ def preflight_channel(
         member_user = membership.get("user")
         if not isinstance(member_user, dict):
             raise TelegramApiError("posting membership proof has no bot identity", provider_effect="not_dispatched")
-        try:
-            member_user_id = int(member_user["id"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise TelegramApiError(
-                "posting membership proof has invalid bot id", provider_effect="not_dispatched"
-            ) from exc
+        member_user_id = member_user.get("id")
+        if type(member_user_id) is not int:
+            raise TelegramApiError("posting membership proof has invalid bot id", provider_effect="not_dispatched")
         member_username = str(member_user.get("username") or "")
         if member_user_id != bot_id or member_user.get("is_bot") is not True:
             raise TelegramApiError(
@@ -673,10 +668,9 @@ def _verify_returned_chat(message: dict[str, Any], target: GenericTargetProof) -
     returned_chat = message.get("chat")
     if not isinstance(returned_chat, dict):
         raise TelegramApiError("Telegram returned a message without chat identity", provider_effect="may_exist")
-    try:
-        returned_chat_id = int(returned_chat.get("id", 0))
-    except (TypeError, ValueError) as exc:
-        raise TelegramApiError("Telegram returned an invalid message chat id", provider_effect="may_exist") from exc
+    returned_chat_id = returned_chat.get("id")
+    if type(returned_chat_id) is not int:
+        raise TelegramApiError("Telegram returned an invalid message chat id", provider_effect="may_exist")
     returned_username = str(returned_chat.get("username") or "")
     returned_type = str(returned_chat.get("type") or "")
     if (

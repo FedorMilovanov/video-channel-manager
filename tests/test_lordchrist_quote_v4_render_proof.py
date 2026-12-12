@@ -444,3 +444,14 @@ def test_quote_v4_render_proof_cli_main_writes_output(
     )
     assert main() == 0
     assert json.loads(out.read_text(encoding="utf-8"))["next_sequence"] == 16
+
+
+def test_progress_rechecks_in_memory_collision_after_deserialization(tmp_path: Path) -> None:
+    from video_channel_manager.telegram_quote_progress import validate_quote_progress
+
+    _, path = _state_paths(tmp_path)
+    ledger = TelegramLedger.model_validate_json(path.read_text())
+    first, second = list(ledger.entries.values())[:2]
+    second.message_id, second.message_url = first.message_id, first.message_url
+    with pytest.raises(ValueError, match="duplicate Telegram message"):
+        validate_quote_progress(_depth_queue(), ledger, minimum_published=15)

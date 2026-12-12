@@ -16,6 +16,7 @@ from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release
 from video_channel_manager.telegram_multichannel_state import (
     initialize_ledger,
+    load_ledger,
     GenericPublicationLedger,
     verify_ledger_against_release,
     save_ledger,
@@ -391,7 +392,7 @@ class MiloviFeedIndexEntry(BaseModel):
     state: FeedStateName = "pending"
     provider_effect: FeedProviderEffect = "impossible"
     intent_id: str | None = None
-    message_id: int | None = None
+    message_id: int | None = Field(default=None, strict=True)
     message_url: str | None = None
     updated_at_utc: datetime | None = None
 
@@ -445,7 +446,7 @@ def _load_index(path: Path) -> MiloviFeedIndex:
     try:
         return MiloviFeedIndex.model_validate(_read_json(path))
     except ValueError as exc:
-        raise ValueError(f"invalid Milovi feed index {path}: {exc}") from exc
+        raise ValueError(f"invalid Milovi feed index {path}; reconcile without replay: {exc}") from exc
 
 
 def _save_index(path: Path, index: MiloviFeedIndex) -> None:
@@ -876,12 +877,10 @@ def _require_index_identity(
 
 
 def _bound_ledger(path: Path, release: GenericReleaseQueue) -> GenericPublicationLedger:
-    if not path.is_file():
-        raise ValueError(f"Telegram generic ledger is missing: {path}; state must never be auto-initialized")
-    raw = _read_json(path)
-    ledger = GenericPublicationLedger.model_validate(raw)
-    verify_ledger_against_release(ledger, release)
-    return ledger
+    try:
+        return load_ledger(path, release)
+    except ValueError as exc:
+        raise ValueError(f"invalid Milovi receipt target or message identity; reconcile without replay: {exc}") from exc
 
 
 def verify_index_receipt(
@@ -907,6 +906,21 @@ def verify_index_receipt(
         raise ValueError("channel-wide Milovi feed index differs from exact durable release ledger")
 
 
+def _require_inventory(index: MiloviFeedIndex, directory: Path) -> None:
+    files = list(directory.glob("milovi-feed-*.json"))
+    recorded = {file.stem for file in files}
+    if set(index.entries) - recorded:
+        raise ValueError("incomplete Milovi feed inventory: ledger is missing; reconcile without replay")
+    if set(index.entries) != recorded or any(file.is_symlink() or not file.is_file() for file in files):
+        raise ValueError("incomplete Milovi feed inventory; reconcile without reinitializing")
+    for pid, entry in index.entries.items():
+        if entry.publication_id != pid or entry.ledger_relative_path != exact_paths(pid)["ledger"].as_posix():
+            raise ValueError("misbound Milovi feed inventory")
+    messages = [entry.message_id for entry in index.entries.values() if entry.message_id is not None]
+    if len(messages) != len(set(messages)):
+        raise ValueError("duplicate Milovi feed message_id")
+
+
 def state_init(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
     validate_bundle(publication_id, require_release_authorized=True)
     paths = exact_paths(publication_id)
@@ -925,10 +939,7 @@ def state_init(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
         )
     existing = index.entries.get(publication_id)
     # Never reconstruct one side as pristine when history exists on the other.
-    registered = set(index.entries)
-    recorded = {file.stem for file in ledger_path.parent.glob("milovi-feed-*.json")}
-    if registered != recorded:
-        raise ValueError("incomplete Milovi feed inventory; reconcile without reinitializing")
+    _require_inventory(index, ledger_path.parent)
     if existing is None:
         ledger = initialize_ledger(release)
         index.entries[publication_id] = _index_entry(release, paths["ledger"])
@@ -955,6 +966,7 @@ def state_check(publication_id: str, *, state_checkout: Path, require_publishabl
     existing = index.entries.get(publication_id)
     if existing is None:
         raise ValueError("channel-wide Milovi feed index has no exact publication registration")
+    _require_inventory(index, state_checkout / STATE_ROOT)
     verify_index_receipt(existing, release, ledger)
     if require_publishable and existing.state == "pending" and existing.provider_effect == "impossible":
         require_never_attempted_pending(publication_id, state_checkout=state_checkout)
@@ -993,6 +1005,7 @@ def sync_index(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
     existing.message_id = ledger_entry.message_id
     existing.message_url = ledger_entry.message_url
     existing.updated_at_utc = datetime.now(tz=UTC)
+    _require_inventory(index, index_path.parent)
     _save_index(index_path, index)
     return {
         "synced": True,

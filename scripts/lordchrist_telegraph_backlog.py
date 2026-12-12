@@ -479,6 +479,35 @@ def _research_retirement(doc: dict[str, Any], retirement: dict[str, Any]) -> str
     return verify_research_retirement(proof, GenericPublicationLedger.model_validate(doc)).publication_id
 
 
+def _milovi_inventory(root: Path, ref: str) -> set[str] | None:
+    # An index cannot prove its own completeness. Read the sibling blobs at the same ref.
+    try:
+        data = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                str(root),
+                "ls-tree",
+                "-z",
+                "--end-of-options",
+                f"{ref}:{MILOVI_FEED_INDEX_PATH.parent.as_posix()}",
+            ],
+            stderr=subprocess.PIPE,
+        )
+        recorded = set()
+        for row in data.split(b"\0"):
+            if not row:
+                continue
+            meta, name = row.decode("utf-8").split("\t", 1)
+            if name.startswith("milovi-feed-") and name.endswith(".json"):
+                if not meta.startswith(("100644 blob ", "100755 blob ")):
+                    return None
+                recorded.add(name[:-5])
+        return recorded
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        return None
+
+
 def _milovi_receipts(root: Path, ref: str, entries: dict[str, Any]) -> dict[str, Any]:
     from video_channel_manager.milovi_telegram_feed import (
         MiloviFeedIndexEntry,
@@ -550,9 +579,15 @@ def _lane_summary(
         except ValueError:
             pass
     if path == MILOVI_FEED_INDEX_PATH:
+        recorded = _milovi_inventory(root, ref)
         entries = _milovi_receipts(root, ref, entries)
+        if recorded is not None:
+            for pid in recorded - entries.keys():
+                entries[pid] = None
     stats = _summarize_entries_dict(entries, channel=channel, retired_publication_ids=retired_publication_ids)
     if path == MILOVI_FEED_INDEX_PATH:
+        if recorded is None:
+            stats["source_status"] = "inventory_unavailable"
         for pid, entry in entries.items():
             if entry is None:
                 stats["diagnostics"][pid] = "unbound_feed_index_or_ledger"

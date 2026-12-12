@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
 from video_channel_manager.telegram_multichannel_release import GenericReleaseItem, GenericReleaseQueue, load_release
@@ -38,11 +39,11 @@ class GenericLedgerEntry(BaseModel):
     github_workflow_sha: str | None = None
     attempted_at_utc: datetime | None = None
     published_at_utc: datetime | None = None
-    message_id: int | None = None
+    message_id: int | None = Field(default=None, strict=True)
     message_url: str | None = None
-    actual_chat_id: int | None = None
+    actual_chat_id: int | None = Field(default=None, strict=True)
     actual_chat_username: str | None = None
-    bot_id: int | None = None
+    bot_id: int | None = Field(default=None, strict=True)
     bot_username: str | None = None
     last_error: str | None = None
 
@@ -115,9 +116,14 @@ class GenericPublicationLedger(BaseModel):
     @model_validator(mode="after")
     def validate_entry_identity(self) -> "GenericPublicationLedger":
         intents: list[str] = []
+        message_ids: set[int] = set()
         for key, entry in self.entries.items():
             if key != entry.publication_id:
                 raise ValueError(f"ledger key does not match publication_id: {key}")
+            if entry.message_id is not None:
+                if entry.message_id in message_ids:
+                    raise ValueError("receipt identity differs: duplicate Telegram message within the channel")
+                message_ids.add(entry.message_id)
             if entry.intent_id is not None:
                 intents.append(entry.intent_id)
         if len(intents) != len(set(intents)):
@@ -319,7 +325,7 @@ def load_ledger(path: Path, release: GenericReleaseQueue) -> GenericPublicationL
     if not path.is_file():
         raise ValueError(f"Telegram generic ledger is missing: {path}; state must never be auto-initialized")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
         ledger = GenericPublicationLedger.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Telegram generic ledger {path}: {exc}") from exc
@@ -351,8 +357,25 @@ def verify_ledger_against_release(ledger: GenericPublicationLedger, release: Gen
     release_by_id = {item.publication_id: item for item in release.items}
     if set(ledger.entries) != set(release_by_id):
         raise ValueError("ledger publication coverage differs from immutable release")
+    channel = release.channel_username.removeprefix("@")
     for publication_id, item in release_by_id.items():
-        if ledger.entries[publication_id].provider_payload_sha256 != item.payload.provider_payload_sha256:
+        entry = ledger.entries[publication_id]
+        if entry.provider_effect in {"verified", "may_exist"} and (
+            entry.actual_chat_id != release.chat_id or entry.bot_id != release.bot_id
+        ):
+            raise ValueError(
+                f"ledger effect differs from the exact channel or bot in the canonical channel binding: {publication_id}"
+            )
+        if entry.provider_effect in {"verified", "may_exist"} and (
+            (entry.actual_chat_username or "").casefold() != channel.casefold()
+            or (entry.bot_username or "").casefold() != (release.bot_username or "").casefold()
+            or (
+                entry.provider_effect == "verified"
+                and (entry.message_url or "").casefold() != f"https://t.me/{channel}/{entry.message_id}".casefold()
+            )
+        ):
+            raise ValueError(f"receipt identity differs from release username or message URL: {publication_id}")
+        if entry.provider_payload_sha256 != item.payload.provider_payload_sha256:
             raise ValueError(f"provider payload changed after ledger initialization: {publication_id}")
 
 
@@ -490,7 +513,9 @@ def load_audio_history_baseline(
     if path.is_symlink():
         raise ValueError("audio history baseline must not be a symlink")
     try:
-        baseline = AudioHistoryBaseline.model_validate_json(path.read_text(encoding="utf-8"))
+        baseline = AudioHistoryBaseline.model_validate(
+            json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
     except (OSError, ValidationError) as exc:
         raise ValueError("reviewed audio history baseline missing or invalid") from exc
     if (

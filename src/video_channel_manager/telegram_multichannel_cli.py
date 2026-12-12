@@ -13,6 +13,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
 from video_channel_manager.telegram_multichannel_outcome import (
@@ -164,14 +165,16 @@ def parser() -> argparse.ArgumentParser:
 
 def _load_model(path: Path, model: type[ModelT]) -> ModelT:
     try:
-        return model.model_validate_json(path.read_text(encoding="utf-8"))
+        return model.model_validate(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object))
     except (OSError, ValidationError) as exc:
         raise ValueError(f"invalid runtime artifact {path}: {exc}") from exc
 
 
 def _read_scheduled_canary_authorization(path: Path) -> OwnerScheduledCanaryApproval:
     try:
-        authority = OwnerScheduledCanaryApproval.model_validate_json(path.read_text(encoding="utf-8"))
+        authority = OwnerScheduledCanaryApproval.model_validate(
+            json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
         manifest_path = Path(authority.source_manifest_path)
         if manifest_path.is_absolute() or ".." in manifest_path.parts:
             raise ValueError("owner-scheduled canary manifest path must be repository-relative")
@@ -661,7 +664,9 @@ def _recover_remote_audio_outcome(
 
     def committed_model(path: Path, model: type[ModelT], revision: str = base) -> ModelT:
         relative = path.relative_to(root).as_posix()
-        return model.model_validate_json(_state_git(root, "show", f"{revision}:{relative}"))
+        return model.model_validate(
+            json.loads(_state_git(root, "show", f"{revision}:{relative}"), object_pairs_hook=unique_json_object)
+        )
 
     if committed_model(release_path, GenericReleaseQueue) != release:
         raise ValueError("audio recovery release differs from committed release")

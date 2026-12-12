@@ -157,7 +157,7 @@ def test_preview_rejects_terminal_after_pending():
 def test_preview_rejects_wrong_channel_receipt():
     old, ledger = _snapshot()
     ledger.entries[old.items[1].publication_id].actual_chat_id = -123
-    with pytest.raises(ValueError, match="receipt identity differs"):
+    with pytest.raises(ValueError, match="ledger effect differs from the exact channel"):
         _preview(ledger)
 
 

@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ValidationError
 
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_models import (
     CHANNEL_USERNAME,
     PROJECT_KEY,
@@ -42,7 +43,7 @@ def publication_local_date(value: datetime, timezone_name: str = PUBLICATION_TIM
 
 def load_queue(path: Path) -> TelegramQueue:
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
         return TelegramQueue.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Telegram queue {path}: {exc}") from exc
@@ -79,7 +80,7 @@ def load_ledger(path: Path, queue: TelegramQueue) -> TelegramLedger:
     if not path.is_file():
         raise ValueError(f"Telegram ledger is missing: {path}; production state must never be auto-initialized")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
         ledger = TelegramLedger.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Telegram ledger {path}: {exc}") from exc
@@ -129,14 +130,18 @@ def save_model(path: Path, model: BaseModel) -> None:
 
 def load_dispatch(path: Path) -> DispatchEnvelope:
     try:
-        return DispatchEnvelope.model_validate_json(path.read_text(encoding="utf-8"))
+        return DispatchEnvelope.model_validate(
+            json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
     except (OSError, ValidationError) as exc:
         raise ValueError(f"invalid dispatch envelope {path}: {exc}") from exc
 
 
 def load_target_proof(path: Path) -> TargetProof:
     try:
-        return TargetProof.model_validate_json(path.read_text(encoding="utf-8"))
+        return TargetProof.model_validate(
+            json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
     except (OSError, ValidationError) as exc:
         raise ValueError(f"invalid target proof {path}: {exc}") from exc
 
