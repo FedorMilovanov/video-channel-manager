@@ -144,4 +144,4 @@ def test_receipt_rejects_malformed_entity_object() -> None:
 
 def test_scripture_reference_rejects_trailing_whitespace_before_cta() -> None:
     with pytest.raises(ValueError, match="scripture reference"):
-        render_quiz_trainer_explanation("Текст.\\n\\nЕвр. 10:11–14. ")
+        render_quiz_trainer_explanation("Текст.\n\nЕвр. 10:11–14. ")
