@@ -10,7 +10,7 @@ import argparse
 import hashlib
 import json
 import os
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
