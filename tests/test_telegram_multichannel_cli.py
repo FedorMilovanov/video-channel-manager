@@ -86,7 +86,10 @@ def _prepared_runtime(*, poll: bool = False, media_kind: str | None = None):
         import hashlib
 
         from video_channel_manager.telegram_multichannel_audio import render_audio_payload
-        from video_channel_manager.telegram_multichannel_transport import render_illustrated_quiz_payload, render_photo_payload
+        from video_channel_manager.telegram_multichannel_transport import (
+            render_illustrated_quiz_payload,
+            render_photo_payload,
+        )
         from video_channel_manager.telegram_multichannel_video import render_video_payload
 
         first = candidate.items[0]
@@ -102,12 +105,21 @@ def _prepared_runtime(*, poll: bool = False, media_kind: str | None = None):
             payload = render_photo_payload(profile, caption="Reviewed", **media)
         elif media_kind == "illustrated":
             payload = render_illustrated_quiz_payload(
-                profile, question="Reviewed?", options=("Yes", "No"), correct_option_ids=(0,),
-                explanation="Reviewed", **media,
+                profile,
+                question="Reviewed?",
+                options=("Yes", "No"),
+                correct_option_ids=(0,),
+                explanation="Reviewed",
+                **media,
             )
         elif media_kind == "audio":
             payload = render_audio_payload(
-                profile, caption_html="Reviewed", title="Title", performer="Author", duration=1, **media,
+                profile,
+                caption_html="Reviewed",
+                title="Title",
+                performer="Author",
+                duration=1,
+                **media,
             )
         else:
             payload = render_video_payload(profile, caption="Reviewed", **media)
@@ -902,7 +914,6 @@ def test_multichannel_cli_and_state_validation_and_dispatch_error_guards(
             profile_sha256="sha256:" + "b" * 64,
             entries={"wrong-key": e1},
         )
-
 
 
 @pytest.mark.parametrize("kind", ["photo", "illustrated", "audio", "video"])

@@ -558,7 +558,6 @@ def test_mutation_response_requires_consistent_absence_evidence(status, body, ef
         assert error.value.retry_after_seconds == 75
 
 
-
 @pytest.mark.parametrize("value", [True, False, 42.9, "42", 0, -1, None])
 def test_message_identity_never_coerces_provider_values(value):
     from video_channel_manager.telegram_multichannel_transport import _message_id
