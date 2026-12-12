@@ -52,6 +52,9 @@ jobs:
     permissions:
       contents: read
       actions: read
+    concurrency:
+      group: lordchrist-quote-v6-admission-${{ github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -70,7 +73,8 @@ jobs:
           python-version: "3.11"
 
       - name: Install minimal Telegram runtime
-        run: python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
 
       - name: Read protected state snapshot without write credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
