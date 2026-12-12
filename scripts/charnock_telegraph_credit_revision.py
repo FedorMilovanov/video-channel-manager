@@ -1,5 +1,7 @@
 """Exact-payload, one-shot in-place corrections of existing Charnock pages 11–13.
 
+Article 06 editorial v1 is plan-only until its exact public predecessor is reviewed.
+
 Default is read-only. The separate owner-dispatch workflow requires exact
 reviewed before/after digests and an atomic durable claim before one editPage.
 No new pages, media, queue changes, or Telegram sends.
@@ -46,11 +48,50 @@ from video_channel_manager.lordchrist_telegraph_publisher import (
 MEDIA_BASE = (
     "https://raw.githubusercontent.com/FedorMilovanov/video-channel-manager/c1bafa972e91d536fc56d86e53b4ce6f3502f37d"
 )
+EDITORIAL_06 = "06-editorial-v1"
+EDITORIAL_06_INDICES = [
+    10,
+    14,
+    21,
+    30,
+    31,
+    35,
+    37,
+    42,
+    45,
+    48,
+    49,
+    51,
+    54,
+    58,
+    61,
+    62,
+    65,
+    71,
+    72,
+    75,
+    78,
+    81,
+    84,
+    87,
+    94,
+    95,
+    97,
+    111,
+    113,
+    133,
+    134,
+]
+EDITORIAL_06_PREDECESSOR_CONTENT_SHA256 = "d4634d84ddf402059e30672b9f5efeb028f918328d42d7058c61e3bb44028aa3"
 EDITORIAL_V2 = "13-editorial-v2"
 EDITORIAL_V2_INDICES = [15, 18, 25, 32, 35, 38, 39]
 EDITORIAL_V2_PREDECESSOR_RECEIPT_BLOB = "db69e6ad9d203e78d027b7a3736261ec5f726144"
 EDITORIAL_V2_PREDECESSOR_CONTENT_SHA256 = "5b7049c5f06d4e35a6be692a1f507ee62c26739e11f5441d44f977574e2bc4e5"
 CANDIDATES = {
+    EDITORIAL_06: (
+        "content/research/charnock-06-editorial-correction-20261205/charnock-06.json",
+        "e455697fb9abf0532a2dcdc33000542ee4214f29",
+    ),
     "11": (
         "content/research/charnock-q10-translation-review-20261123/charnock-11-q10-proposed.json",
         "ba2114af09e5d46d4abc8de56003aca829326377",
@@ -82,19 +123,22 @@ def same_tree(live: Any, reviewed: Any) -> bool:
 def _render_candidate(key: str, item: Any, repo_root: Path) -> Any:
     path, expected = CANDIDATES[key]
     candidate_path = Path(path)
-    if blob_sha((repo_root / candidate_path).read_bytes()) != expected:
+    raw = (repo_root / candidate_path).read_bytes()
+    if blob_sha(raw) != expected:
         raise UnsafeRevision("Accepted correction source bytes changed")
-    # Keep the original evidence bytes pinned; only render a transient projection.
-    candidate = json.loads((repo_root / candidate_path).read_bytes())
-    candidate["revision"] = (
-        "charnock-13-editorial-20261204" if key == EDITORIAL_V2 else f"charnock-{key}-credit-20261124"
-    )
+    # Only historical revisions need a transient projection. Article 06 retains exact reviewed bytes.
+    if key != EDITORIAL_06:
+        candidate = json.loads(raw)
+        candidate["revision"] = (
+            "charnock-13-editorial-20261204" if key == EDITORIAL_V2 else f"charnock-{key}-credit-20261124"
+        )
+        raw = json.dumps(candidate, ensure_ascii=False).encode("utf-8")
     assert item.cover_path is not None
     with tempfile.TemporaryDirectory(prefix="charnock-credit-preview-") as directory:
         root = Path(directory)
         projected = root / candidate_path
         projected.parent.mkdir(parents=True)
-        projected.write_text(json.dumps(candidate, ensure_ascii=False), encoding="utf-8")
+        projected.write_bytes(raw)
         cover = root / item.cover_path
         cover.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(repo_root / item.cover_path, cover)
@@ -107,8 +151,8 @@ def _render_candidate(key: str, item: Any, repo_root: Path) -> Any:
 
 def load_pair(key: str, repo_root: Path = ROOT) -> tuple[dict[str, Any], Any, Any]:
     if key not in CANDIDATES:
-        raise UnsafeRevision("Only articles 11–13 are in this correction")
-    source_key = "13" if key == EDITORIAL_V2 else key
+        raise UnsafeRevision("Unknown correction article or revision")
+    source_key = {EDITORIAL_V2: "13", EDITORIAL_06: "06"}.get(key, key)
     manifest = load_manifest(repo_root / MANIFEST_RELATIVE)
     contract = manifest[source_key]
     old = reviewed_payload(source_key, repo_root=repo_root, media_base_url=MEDIA_BASE, manifest=manifest)
@@ -133,12 +177,21 @@ def load_pair(key: str, repo_root: Path = ROOT) -> tuple[dict[str, Any], Any, An
     return contract, old, new
 
 
-def prepare_editorial_nodes(live: list[Any], old: list[Any], new: list[Any]) -> tuple[str, list[Any], list[int]]:
-    if len(old) != 57 or len(new) != len(old):
-        raise UnsafeRevision("Unexpected editorial v2 node count")
+def prepare_editorial_nodes(
+    live: list[Any],
+    old: list[Any],
+    new: list[Any],
+    *,
+    expected_count: int = 57,
+    expected_indices: list[int] | None = None,
+) -> tuple[str, list[Any], list[int]]:
+    if expected_indices is None:
+        expected_indices = EDITORIAL_V2_INDICES
+    if len(old) != expected_count or len(new) != len(old):
+        raise UnsafeRevision("Unexpected editorial node count")
     changed = [i for i, (a, b) in enumerate(zip(old, new, strict=True)) if a != b]
-    if changed != EDITORIAL_V2_INDICES:
-        raise UnsafeRevision("Unexpected editorial v2 changed-node set")
+    if changed != expected_indices:
+        raise UnsafeRevision(f"Unexpected editorial changed-node set: expected {expected_indices}, got {changed}")
     for i in changed:
         before, after = old[i], new[i]
         if (
@@ -147,7 +200,7 @@ def prepare_editorial_nodes(live: list[Any], old: list[Any], new: list[Any]) -> 
             or before.get("tag") not in {"blockquote", "p"}
             or before.get("tag") != after.get("tag")
         ):
-            raise UnsafeRevision("Unexpected editorial v2 node type")
+            raise UnsafeRevision("Unexpected editorial node type")
     if same_tree(live, new):
         return "ALREADY_CORRECT_NO_POST", copy.deepcopy(live), []
     if len(live) != len(old) or not same_tree(live, old):
@@ -166,6 +219,8 @@ def prepare_nodes(key: str, live: list[Any], old: list[Any], new: list[Any]) -> 
     """Return a raw-live-preserving surgical patch; fail closed on any drift."""
     if key == EDITORIAL_V2:
         return prepare_editorial_nodes(live, old, new)
+    if key == EDITORIAL_06:
+        return prepare_editorial_nodes(live, old, new, expected_count=137, expected_indices=EDITORIAL_06_INDICES)
     if key not in CANDIDATES or len(new) != len(old) + 1:
         raise UnsafeRevision("Unexpected candidate node count")
     footer = new[-1]
@@ -215,11 +270,11 @@ def build_plan(key: str) -> tuple[dict[str, Any], dict[str, Any], list[Any]]:
     if live.get("title") != old.title:
         raise UnsafeRevision("Live title differs")
     effect, proposed, changed = prepare_nodes(key, live["content"], old.nodes, new.nodes)
-    if (
-        key == EDITORIAL_V2
-        and effect != "ALREADY_CORRECT_NO_POST"
-        and sha_content(live["content"]) != EDITORIAL_V2_PREDECESSOR_CONTENT_SHA256
-    ):
+    predecessor = {
+        EDITORIAL_V2: EDITORIAL_V2_PREDECESSOR_CONTENT_SHA256,
+        EDITORIAL_06: EDITORIAL_06_PREDECESSOR_CONTENT_SHA256,
+    }.get(key)
+    if predecessor is not None and effect != "ALREADY_CORRECT_NO_POST" and sha_content(live["content"]) != predecessor:
         raise UnsafeRevision("Live page differs from verified editorial predecessor receipt")
     result = {
         "article": key,
@@ -340,6 +395,8 @@ def persist_receipt(key: str, data: dict[str, Any], *, previous_blob: str | None
 
 
 def apply(key: str) -> dict[str, Any]:
+    if key == EDITORIAL_06:
+        raise UnsafeRevision("Article 06 editorial v1 is plan-only; no provider dispatch")
     github_sha, expected_before, expected_after = require_owner_dispatch(key)
     if key == EDITORIAL_V2:
         require_editorial_predecessor_receipt()

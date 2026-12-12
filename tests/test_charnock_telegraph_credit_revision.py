@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 
 import pytest
 
@@ -112,17 +113,63 @@ def test_apply_requires_durable_claim_before_single_provider_call(monkeypatch: p
     assert calls == ["ownership"]
 
 
-def test_article_13_editorial_v2_preserves_existing_page_and_footer() -> None:
-    key = revision.EDITORIAL_V2
+@pytest.mark.parametrize(
+    "key,expected_indices,expected_count",
+    [
+        (revision.EDITORIAL_V2, [15, 18, 25, 32, 35, 38, 39], 57),
+        (
+            revision.EDITORIAL_06,
+            [
+                10,
+                14,
+                21,
+                30,
+                31,
+                35,
+                37,
+                42,
+                45,
+                48,
+                49,
+                51,
+                54,
+                58,
+                61,
+                62,
+                65,
+                71,
+                72,
+                75,
+                78,
+                81,
+                84,
+                87,
+                94,
+                95,
+                97,
+                111,
+                113,
+                133,
+                134,
+            ],
+            137,
+        ),
+    ],
+)
+def test_editorial_revision_preserves_existing_page_and_footer(
+    key: str, expected_indices: list[int], expected_count: int
+) -> None:
     _, old, new = load_pair(key)
+    if key == revision.EDITORIAL_06:
+        assert new.article_sha256 == "sha256:641a1e307d3c254a31010971f10c443cebaeba2bd968880b2b86ae901ee39da2"
     live = copy.deepcopy(old.nodes)
     heading = next(node for node in live if isinstance(node, dict) and node.get("tag") == "h3")
     heading["attrs"] = {"id": "existing-live-heading"}
     before = copy.deepcopy(live)
     effect, proposed, indices = prepare_nodes(key, live, old.nodes, new.nodes)
     assert effect == "READY_FOR_REVIEW_NO_POST"
-    assert indices == [15, 18, 25, 32, 35, 38, 39]
-    assert len(proposed) == len(before) == 57
+    assert indices == expected_indices
+    assert len(proposed) == len(before) == expected_count
     assert live == before
     assert all(proposed[i] == node for i, node in enumerate(before) if i not in indices)
     assert proposed[0] == before[0] and proposed[-1] == before[-1]
@@ -132,3 +179,74 @@ def test_article_13_editorial_v2_preserves_existing_page_and_footer() -> None:
     drift[0]["children"][0]["attrs"]["src"] = "https://example.invalid/other.jpg"
     with pytest.raises(UnsafeRevision, match="Live page differs"):
         prepare_nodes(key, drift, old.nodes, new.nodes)
+
+
+def test_article_06_candidate_resolves_source_audit_findings() -> None:
+    candidate_path = revision.ROOT / revision.CANDIDATES[revision.EDITORIAL_06][0]
+    document = json.loads(candidate_path.read_text(encoding="utf-8"))
+    blocks = {block["block_id"]: block for block in document["blocks"]}
+
+    def content(block: dict) -> str:
+        parts: list[str] = []
+        value = block.get("text")
+        if isinstance(value, str):
+            parts.append(value)
+        elif isinstance(value, list):
+            for item in value:
+                if isinstance(item, str):
+                    parts.append(item)
+                elif isinstance(item, dict):
+                    parts.append(str(item.get("text", "")))
+        for child in block.get("blocks", []):
+            parts.append(content(child))
+        return "".join(parts)
+
+    p3_text = content(blocks["p-3"])
+    assert "Филона Иудея" in p3_text and "«Догматическое богословие» Петавия" in p3_text
+    assert "Примечание 67, стоящее после этого тезиса" in p3_text
+    assert "Затем Чарнок переходит к аналогии с лютней" in p3_text
+    assert "кленовую деку" not in content(blocks["p-3"])
+    assert "противоположные качества" in content(blocks["p-6"])
+    assert "честный торг" not in content(blocks["p-9"])
+    assert "не вторгаясь в чужие пределы" in content(blocks["q-10"])
+    assert "грабя соседей" not in content(blocks["q-10"])
+    assert "глаз приспособлен к солнцу" in content(blocks["p-11"])
+    assert "более удивительно, чем" in content(blocks["q-11"])
+    assert "Лессий" in content(blocks["p-12"]) and "Гассенди" in content(blocks["p-12"])
+    assert "раннемодерной космологической картины" in content(blocks["p-14"])
+    p15_text = content(blocks["p-15"])
+    assert "мореходной навигации" not in p15_text
+    assert "а не о морской навигации или календарном счёте" in p15_text
+    assert "в следующем подразделе" in content(blocks["p-16"])
+    assert "водный путь" in content(blocks["p-17"])
+    assert "нашими иллюстрациями" in content(blocks["p-18"])
+    assert "диких ослов" in content(blocks["p-19"]) and "куланов" not in content(blocks["p-19"])
+    assert "пять благ моря" in content(blocks["p-22"])
+    assert "здесь нет рассуждения" in content(blocks["p-23"]).casefold()
+    assert "перекрёстная ссылка автора статьи" in content(blocks["p-24"])
+    assert "современная метафора" in content(blocks["p-25"])
+    p26_text = content(blocks["p-26"])
+    assert "Сноска 77 на Моиза Амиро стоит после следующего тезиса" in p26_text
+    assert "не подтверждает сравнение с кровообращением" in p26_text
+    assert "священник" not in content(blocks["p-28"])
+    assert "наши иллюстрации" in content(blocks["p-29"])
+    assert "только Морне" in content(blocks["p-34"])
+    assert "Тепло крови" not in content(blocks["p-41"])
+    assert "священническое служение" not in content(blocks["p-42"])
+    p45_text = content(blocks["p-45"])
+    assert "§38" in p45_text and "самостоятельная патристическая параллель" in p45_text
+    assert "примечание 66 (Петавий, т. I, кн. I, гл. 2, с. 10–11)" in p45_text
+    assert "к предыдущему рассуждению о необходимом бытии Бога, а не к образу лютни" in p45_text
+    assert "Примечание 67 (Филон и Петавий) сопровождает тезис о произведении искусства" in p45_text
+    assert "примечание 68 (Афанасий через Петавия) — аналогию города и правителя" in p45_text
+    source_ids = {source["source_id"] for source in document["sources"]}
+    assert {"src-36-charnock-1864", "src-37-athanasius-cg38"} <= source_ids
+
+
+def test_article_06_apply_is_plan_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected_dispatch(*args: object) -> None:
+        pytest.fail("Plan-only correction must stop before owner dispatch")
+
+    monkeypatch.setattr(revision, "require_owner_dispatch", unexpected_dispatch)
+    with pytest.raises(UnsafeRevision, match="plan-only"):
+        revision.apply(revision.EDITORIAL_06)
