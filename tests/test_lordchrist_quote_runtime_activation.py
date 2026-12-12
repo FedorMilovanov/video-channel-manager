@@ -283,7 +283,6 @@ def test_runtime_activation_cli_v5_checkpoint_and_probe_guards(
             str(CONTENT / "quote-depth-audit-v1.json"),
             "--replacements",
             str(CONTENT / "quote-depth-replacements-v1.json"),
-            "--require-provider-writes",
             "--output",
             str(out_path),
         ],
@@ -292,3 +291,8 @@ def test_runtime_activation_cli_v5_checkpoint_and_probe_guards(
     saved = json.loads(out_path.read_text(encoding="utf-8"))
     assert saved["published_verified"] == 17
     assert saved["pending_pristine"] == 43
+    assert saved["provider_writes_authorized"] is False
+    assert saved["historical_provider_writes_authorized"] is True
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--require-provider-writes"])
+    with pytest.raises(ValueError, match="successor depth runtime is retired"):
+        main()

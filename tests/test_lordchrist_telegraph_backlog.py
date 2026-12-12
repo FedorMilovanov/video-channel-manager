@@ -1042,5 +1042,63 @@ jobs:
     assert "lifecycle=execution=retired;activation=authorized;authority_consistency=mismatch" in rendered
 
 
+@pytest.mark.parametrize(
+    ("condition", "registry_state", "execution", "activation_status", "consistency"),
+    [
+        ("false && github.ref == 'refs/heads/main'", "valid", "retired", "historical_authorization", "consistent"),
+        ("false || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        ("false && true\n      || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        (">-\n      false && true\n      || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        (None, "valid", "enabled", "historical_authorization", "mismatch"),
+        ("true", "valid", "enabled", "historical_authorization", "mismatch"),
+        ("false", "duplicate", "retired", "authorized", "mismatch"),
+        ("false", "invalid", "retired", "authorized", "mismatch"),
+        ("false", "missing", "retired", "authorized", "mismatch"),
+    ],
+)
+def test_successor_depth_retirement_registry_preserves_history_without_current_authority(
+    monkeypatch,
+    tmp_path: Path,
+    condition: str | None,
+    registry_state: str,
+    execution: str,
+    activation_status: str,
+    consistency: str,
+) -> None:
+    gate = f"    if: {condition}\n" if condition is not None else ""
+    workflow = f"jobs:\n  publish-next:\n{gate}    runs-on: ubuntu-latest\n"
+    entry = {
+        "id": "lordchrist-successor-depth-v2-v3",
+        "status": "retired_non_executable",
+        "execution_prohibited": True,
+        "replacement": ".github/workflows/lordchrist-quote-v6-publisher.yml",
+    }
+    registry = {
+        "schema_name": "video-manager.retirement-registry",
+        "schema_version": 1,
+        "execution_authority": False,
+        "provider_writes_authorized": False,
+        "retired_families": [entry, entry] if registry_state == "duplicate" else [entry],
+    }
+    activation = {"release_id": "lordchrist-successor-depth-v3", "provider_writes_authorized": True}
+    if registry_state == "invalid":
+        registry["provider_writes_authorized"] = True
+
+    def read_json(_root, _ref, path):
+        if path == backlog.SUCCESSOR_DEPTH_V3_ACTIVATION_PATH:
+            return activation
+        if path == backlog.RETIREMENT_REGISTRY_PATH:
+            return None if registry_state == "missing" else registry
+        return None
+
+    monkeypatch.setattr(backlog, "_read_optional_text_from_ref", lambda *_args: workflow)
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read_json)
+    result = backlog._successor_depth_v3_lifecycle(tmp_path)
+    assert result["execution_status"] == execution
+    assert result["activation_status"] == activation_status
+    assert result["authority_consistency"] == consistency
+    assert activation["provider_writes_authorized"] is True
+
+
 def test_backlog_render_does_not_equate_pending_with_send_authority(tmp_path):
     assert "Pending — состояние ledger, а не разрешённая к отправке очередь." in backlog.render(_plan(tmp_path))
