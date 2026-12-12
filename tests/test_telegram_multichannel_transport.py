@@ -522,3 +522,53 @@ def test_illustrated_quiz_cannot_be_read_as_plain_v4(tmp_path, monkeypatch) -> N
     )
     with pytest.raises(ValueError, match="cannot masquerade"):
         GenericPollPayload.model_validate(stripped)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "effect", "retryable"),
+    [
+        (200, {"error_code": 429, "result": {"message_id": 42}}, "may_exist", False),
+        (200, {"unexpected": True}, "may_exist", False),
+        (200, {"ok": False, "error_code": 429}, "may_exist", False),
+        (429, {"ok": False, "error_code": 429, "result": {"message_id": 42}}, "may_exist", False),
+        (403, {"ok": False, "error_code": 429}, "may_exist", False),
+        (429, {"ok": False, "error_code": "429"}, "may_exist", False),
+        (429, {"ok": True, "result": {"message_id": 42}}, "may_exist", False),
+        (200, {"ok": True, "error_code": 429, "result": {"message_id": 42}}, "may_exist", False),
+        (429, {"ok": False, "error_code": 429, "parameters": {"retry_after": 75}}, "confirmed_absent", True),
+        (403, {"ok": False, "error_code": 403}, "confirmed_absent", False),
+        (503, {"ok": False, "error_code": 503}, "may_exist", False),
+    ],
+)
+def test_mutation_response_requires_consistent_absence_evidence(status, body, effect, retryable) -> None:
+    profile = _profile()
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(status, json=body, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(TelegramApiError) as error:
+            send_poll_once(profile, _target(profile), _payload(profile), token="offline-test", client=client, now=NOW)
+    assert error.value.provider_effect == effect
+    assert error.value.retryable is retryable
+    assert len(requests) == 1
+    if retryable:
+        assert error.value.retry_after_seconds == 75
+
+
+@pytest.mark.parametrize("value", [True, False, 42.9, "42", 0, -1, None])
+def test_message_identity_never_coerces_provider_values(value):
+    from video_channel_manager.telegram_multichannel_transport import _message_id
+
+    with pytest.raises(TelegramApiError, match="invalid message_id") as err:
+        _message_id({"message_id": value})
+    assert err.value.provider_effect == "may_exist"
+    assert not err.value.retryable
+
+
+def test_message_identity_accepts_positive_integer():
+    from video_channel_manager.telegram_multichannel_transport import _message_id
+
+    assert _message_id({"message_id": 42}) == 42

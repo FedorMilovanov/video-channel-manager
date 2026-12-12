@@ -15,6 +15,7 @@ from video_channel_manager.telegram_transport import _api_call, _result_dict
 from video_channel_manager.telegram_multichannel_transport import (
     GenericSendReceipt,
     GenericTargetProof,
+    LocalMediaUnavailable,
     MUTATION_TRANSPORT_RETRIES,
     TelegramApiError,
     _message_id,
@@ -130,12 +131,12 @@ def _read_exact_video_media(payload: GenericVideoPayload) -> bytes:
     try:
         media = Path(payload.media_path).read_bytes()
     except OSError as exc:
-        raise ValueError(f"unable to read exact Telegram video media: {payload.media_path}") from exc
+        raise LocalMediaUnavailable(f"unable to read exact Telegram video media: {payload.media_path}") from exc
     if len(media) != payload.media_byte_size:
-        raise ValueError("Telegram video media byte-size differs from reviewed payload")
+        raise LocalMediaUnavailable("Telegram video media byte-size differs from reviewed payload")
     actual_sha256 = "sha256:" + hashlib.sha256(media).hexdigest()
     if actual_sha256 != payload.media_sha256:
-        raise ValueError("Telegram video media SHA-256 differs from reviewed payload")
+        raise LocalMediaUnavailable("Telegram video media SHA-256 differs from reviewed payload")
     return media
 
 
