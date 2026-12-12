@@ -457,3 +457,89 @@ def test_dispatch_missing_ledger_never_initializes_state(tmp_path):
     with pytest.raises(ValueError, match="production state must never be auto-initialized"):
         publisher.dispatch_release_and_queue(tmp_path)
     assert not (tmp_path / publisher.STATE_PATH).exists()
+
+
+def test_scheduled_admission_is_read_only_and_writer_rechecks_quality_without_wait() -> None:
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    assert "concurrency" not in workflow
+    admission = workflow["jobs"]["scheduled-admission"]
+    writer = workflow["jobs"]["quote-v6"]
+    assert admission["permissions"] == {"contents": "read", "actions": "read"}
+    assert admission["concurrency"] == {
+        "group": "lordchrist-quote-v6-admission-${{ github.run_id }}",
+        "cancel-in-progress": False,
+    }
+    assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in str(admission)
+    assert writer["needs"] == "scheduled-admission"
+    assert "needs.scheduled-admission.outputs.requires_writer == 'true'" in writer["if"]
+    assert "needs.scheduled-admission.result == 'success'" in writer["if"]
+    assert "needs.scheduled-admission.result == 'skipped'" in writer["if"]
+    assert writer["concurrency"] == {
+        "group": "lordchrist-telegram-publisher",
+        "cancel-in-progress": False,
+        "queue": "max",
+    }
+    assert any(step.get("if") == "steps.admission.outputs.requires_writer == 'true'" for step in admission["steps"])
+    gates = [step["run"] for step in writer["steps"] if "telegram_github_quality_gate" in step.get("run", "")]
+    assert len(gates) == 2
+    assert all("--wait-seconds 0" in gate for gate in gates)
+    persist = next(step for step in writer["steps"] if step.get("name", "").startswith("Persist verified publication"))
+    assert persist["if"] == "${{ !cancelled() && steps.send.outcome == 'success' }}"
+
+
+@pytest.mark.parametrize(
+    ("hour", "pending", "closed", "required", "status"),
+    [
+        (9, True, False, False, "closed"),
+        (10, False, False, False, "blocked"),
+        (11, True, True, False, "closed"),
+        (10, True, False, True, "eligible"),
+        (21, True, False, False, "expired"),
+    ],
+)
+def test_read_only_admission_executes_without_provider_or_state_write(
+    tmp_path, monkeypatch, capsys, hour, pending, closed, required, status
+) -> None:
+    from scripts import lordchrist_quote_v6_publisher as publisher
+
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    step = next(s for s in workflow["jobs"]["scheduled-admission"]["steps"] if s.get("id") == "admission")
+    script = step["run"].split("python - <<'PY'\n", 1)[1].split("\nPY", 1)[0]
+    import runpy
+    from types import SimpleNamespace
+
+    admission_script = tmp_path / "scheduled_admission.py"
+    admission_script.write_text(script, encoding="utf-8")
+    output = tmp_path / "output"
+    summary = tmp_path / "summary"
+    now = datetime(2026, 12, 12, hour, tzinfo=publisher.MOSCOW)
+    queue, ledger = object(), object()
+    post = SimpleNamespace(publication_id="lordchrist-quote-test")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _: queue)
+    monkeypatch.setattr(publisher, "load_ledger", lambda *_: ledger)
+    monkeypatch.setattr(publisher, "guard_cross_track", lambda _: None)
+    monkeypatch.setattr(publisher, "utc_now", lambda: now)
+    monkeypatch.setattr(
+        publisher,
+        "strict_next_post",
+        lambda *_: (
+            (post, "pending") if pending else (None, "strict queue blocked by lordchrist-quote-test in state unknown")
+        ),
+    )
+    monkeypatch.setattr(publisher, "daily_slot_closed_reason", lambda *_, **__: "already verified" if closed else None)
+    monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("admission contacted provider"))
+    monkeypatch.setattr(publisher, "save_ledger", lambda *_: pytest.fail("admission modified state"))
+    if status == "expired":
+        with pytest.raises(ValueError, match="too late"):
+            runpy.run_path(str(admission_script))
+        assert not output.exists()
+    else:
+        runpy.run_path(str(admission_script))
+        assert output.read_text(encoding="utf-8") == f"requires_writer={str(required).lower()}\n"
+    detail = summary.read_text(encoding="utf-8")
+    assert f"Quote V6 admission: {status}:" in detail
+    assert "lordchrist-quote-test" in detail
+    assert ("::warning::" in capsys.readouterr().out) == (status in {"blocked", "expired"})

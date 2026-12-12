@@ -45,14 +45,118 @@ permissions:
   actions: read
   pull-requests: read
 
-concurrency:
-  group: lordchrist-telegram-publisher
-  cancel-in-progress: false
-  queue: max
-
 jobs:
+  scheduled-admission:
+    # Read-only scheduling hint; never grants permission to mutate.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: lordchrist-quote-v6-admission-${{ github.run_id }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      requires_writer: ${{ steps.admission.outputs.requires_writer }}
+    env:
+      PYTHONPATH: src:.
+    steps:
+      - name: Check out exact scheduled runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal Telegram runtime
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
+
+      - name: Read protected state snapshot without write credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check whether scheduled quote needs the shared writer
+        id: admission
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from scripts import lordchrist_quote_v6_publisher as publisher
+
+          root = Path(".")
+          queue = publisher.dispatch_release_and_queue(root)
+          ledger = publisher.load_ledger(root / publisher.STATE_PATH / publisher.STATE_LEDGER, queue)
+          publisher.guard_cross_track(root)
+          now = publisher.utc_now()
+          post, reason = publisher.strict_next_post(queue, ledger)
+
+          def report(status, detail):
+              # Reasons come from the validated queue and local schedule gates.
+              line = f"Quote V6 admission: {status}: {detail}"
+              print(line)
+              if status in {"blocked", "expired"}:
+                  print(f"::warning::{line}")
+              summary = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary:
+                  with open(summary, "a", encoding="utf-8") as out:
+                      print(line, file=out)
+
+          if post is not None:
+              reason = publisher.daily_slot_closed_reason(
+                  ledger, mode="scheduled", scheduled_slot="morning", now=now
+              )
+              if reason is None and now.astimezone(publisher.MOSCOW).hour < 10:
+                  reason = "scheduled_slot_not_open_yet"
+              if reason is None:
+                  try:
+                      publisher.validate_schedule("scheduled", now)
+                  except ValueError as exc:
+                      report("expired" if now.astimezone(publisher.MOSCOW).hour >= 21 else "blocked",
+                             f"{post.publication_id}: {exc}")
+                      raise
+          required = post is not None and reason is None
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              print(f"requires_writer={str(required).lower()}", file=out)
+          if required:
+              report("eligible", post.publication_id)
+          elif post is None:
+              report("complete" if reason == "queue complete" else "blocked", reason)
+          else:
+              report("closed", f"{post.publication_id}: {reason}")
+          PY
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+
+      - name: Wait for exact current-main CI outside the writer lock
+        if: steps.admission.outputs.requires_writer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+
   quote-v6:
-    if: github.ref == 'refs/heads/main'
+    needs: scheduled-admission
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'schedule' && needs.scheduled-admission.result == 'success' &&
+            needs.scheduled-admission.outputs.requires_writer == 'true') ||
+           (github.event_name == 'workflow_dispatch' && needs.scheduled-admission.result == 'skipped')) }}
+    concurrency:
+      group: lordchrist-telegram-publisher
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -93,7 +197,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 0
 
       - name: Determine exact v6 invocation
         id: invocation
@@ -265,7 +369,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 0
 
       - name: Send exactly one v6 message with HTML quote formatting
         id: send
@@ -294,7 +398,8 @@ jobs:
           include-hidden-files: true
 
       - name: Persist verified publication or uncertain-effect blocker
-        if: steps.send.outcome == 'success'
+        # A failed artifact upload must not suppress the primary protected-state write.
+        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
