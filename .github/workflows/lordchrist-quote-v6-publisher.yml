@@ -103,6 +103,18 @@ jobs:
           publisher.guard_cross_track(root)
           now = publisher.utc_now()
           post, reason = publisher.strict_next_post(queue, ledger)
+
+          def report(status, detail):
+              # Reasons come from the validated queue and local schedule gates.
+              line = f"Quote V6 admission: {status}: {detail}"
+              print(line)
+              if status in {"blocked", "expired"}:
+                  print(f"::warning::{line}")
+              summary = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary:
+                  with open(summary, "a", encoding="utf-8") as out:
+                      print(line, file=out)
+
           if post is not None:
               reason = publisher.daily_slot_closed_reason(
                   ledger, mode="scheduled", scheduled_slot="morning", now=now
@@ -110,12 +122,21 @@ jobs:
               if reason is None and now.astimezone(publisher.MOSCOW).hour < 10:
                   reason = "scheduled_slot_not_open_yet"
               if reason is None:
-                  publisher.validate_schedule("scheduled", now)
+                  try:
+                      publisher.validate_schedule("scheduled", now)
+                  except ValueError as exc:
+                      report("expired" if now.astimezone(publisher.MOSCOW).hour >= 21 else "blocked",
+                             f"{post.publication_id}: {exc}")
+                      raise
           required = post is not None and reason is None
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               print(f"requires_writer={str(required).lower()}", file=out)
-          if not required:
-              print(f"No current quote writer work: {reason}")
+          if required:
+              report("eligible", post.publication_id)
+          elif post is None:
+              report("complete" if reason == "queue complete" else "blocked", reason)
+          else:
+              report("closed", f"{post.publication_id}: {reason}")
           PY
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
 

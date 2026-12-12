@@ -488,31 +488,55 @@ def test_scheduled_admission_is_read_only_and_writer_rechecks_quality_without_wa
 
 
 @pytest.mark.parametrize(
-    ("hour", "pending", "closed", "required"),
-    [(9, True, False, False), (10, False, False, False), (11, True, True, False), (10, True, False, True)],
+    ("hour", "pending", "closed", "required", "status"),
+    [
+        (9, True, False, False, "closed"),
+        (10, False, False, False, "blocked"),
+        (11, True, True, False, "closed"),
+        (10, True, False, True, "eligible"),
+        (21, True, False, False, "expired"),
+    ],
 )
 def test_read_only_admission_executes_without_provider_or_state_write(
-    tmp_path, monkeypatch, hour, pending, closed, required
+    tmp_path, monkeypatch, capsys, hour, pending, closed, required, status
 ) -> None:
     from scripts import lordchrist_quote_v6_publisher as publisher
 
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["scheduled-admission"]["steps"] if s.get("id") == "admission")
     script = step["run"].split("python - <<'PY'\n", 1)[1].split("\nPY", 1)[0]
+    from types import SimpleNamespace
+
     output = tmp_path / "output"
+    summary = tmp_path / "summary"
     now = datetime(2026, 12, 12, hour, tzinfo=publisher.MOSCOW)
     queue, ledger = object(), object()
+    post = SimpleNamespace(publication_id="lordchrist-quote-test")
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
     monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _: queue)
     monkeypatch.setattr(publisher, "load_ledger", lambda *_: ledger)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _: None)
     monkeypatch.setattr(publisher, "utc_now", lambda: now)
     monkeypatch.setattr(
-        publisher, "strict_next_post", lambda *_: (object(), "pending") if pending else (None, "blocked")
+        publisher,
+        "strict_next_post",
+        lambda *_: (post, "pending")
+        if pending
+        else (None, "strict queue blocked by lordchrist-quote-test in state unknown"),
     )
     monkeypatch.setattr(publisher, "daily_slot_closed_reason", lambda *_, **__: "already verified" if closed else None)
     monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("admission contacted provider"))
     monkeypatch.setattr(publisher, "save_ledger", lambda *_: pytest.fail("admission modified state"))
-    exec(compile(script, "scheduled-admission", "exec"), {})
-    assert output.read_text(encoding="utf-8") == f"requires_writer={str(required).lower()}\n"
+    if status == "expired":
+        with pytest.raises(ValueError, match="too late"):
+            exec(compile(script, "scheduled-admission", "exec"), {})
+        assert not output.exists()
+    else:
+        exec(compile(script, "scheduled-admission", "exec"), {})
+        assert output.read_text(encoding="utf-8") == f"requires_writer={str(required).lower()}\n"
+    detail = summary.read_text(encoding="utf-8")
+    assert f"Quote V6 admission: {status}:" in detail
+    assert "lordchrist-quote-test" in detail
+    assert ("::warning::" in capsys.readouterr().out) == (status in {"blocked", "expired"})
