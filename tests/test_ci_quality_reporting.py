@@ -28,10 +28,41 @@ def test_quality_gates_run_after_a_failed_test_report_upload() -> None:
     assert "steps.tests.outcome == 'failure'" in coverage["if"]
     assert "always()" in enforce["if"]
     for gate in ("pip_audit", "mypy", "tests", "coverage_ratchet"):
-        assert f"steps.{gate}.outcome == 'failure'" in enforce["if"]
+        assert enforce["env"][gate.upper()] == "${{ steps." + gate + ".outcome }}"
     assert "Ruff correctness gate" not in by_name
     assert "Ruff formatting gate" not in by_name
-    assert enforce["run"] == "exit 1"
+    assert enforce["shell"] == "bash"
+    assert not enforce.get("continue-on-error", False)
+
+
+@pytest.mark.parametrize(
+    "version, gate, outcome, rc",
+    [
+        ("3.11", "TESTS", "success", 0),
+        ("3.12", "COVERAGE_RATCHET", "skipped", 0),
+        ("3.13", "MYPY", "failure", 1),
+        ("3.13", "COVERAGE_RATCHET", "failure", 1),
+        ("3.11", "COVERAGE_RATCHET", "skipped", 1),
+        ("3.11", "PIP_AUDIT", "cancelled", 1),
+        ("3.12", "TESTS", "", 1),
+    ],
+)
+def test_required_raw_quality_outcomes(tmp_path, version, gate, outcome, rc):
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    step = next(step for step in workflow["jobs"]["quality"]["steps"] if step["name"] == "Enforce quality gates")
+    summary = tmp_path / "summary"
+    env = dict.fromkeys(step["env"], "success")
+    env.update(PYTHON_VERSION=version, GITHUB_STEP_SUMMARY=str(summary))
+    if version != "3.11":
+        env["COVERAGE_RATCHET"] = "skipped"
+    env[gate] = outcome
+    completed = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True, text=True, check=False)
+    assert completed.returncode == rc, completed.stderr
+    if rc:
+        assert f"{gate} on Python {version}: {outcome or 'missing'}" in completed.stdout
+    else:
+        assert not completed.stdout
+    assert ("COVERAGE_RATCHET" in summary.read_text()) == (version == "3.11" or env["COVERAGE_RATCHET"] != "skipped")
 
 
 @pytest.mark.parametrize(
