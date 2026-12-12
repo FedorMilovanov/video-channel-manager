@@ -115,3 +115,29 @@ def test_required_jobs_fail_on_early_failure_and_keep_main_matrix() -> None:
             assert "needs.fast-check.outputs.docs_only != 'true'" in step["if"]
             if job_id == "quality":
                 assert "matrix.python-version == '3.11'" in step["if"]
+
+
+@pytest.mark.parametrize("job_id", ["powershell-windows-51", "powershell-windows-7", "powershell-linux-7"])
+def test_pester_bootstrap_is_bounded_and_operator_tests_remain_mandatory(job_id: str) -> None:
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    steps = jobs[job_id]["steps"]
+    install = next(step for step in steps if step["name"] == "Install Pester 5.7.1")
+    run_tests = next(step for step in steps if step["name"].startswith("Run operator tests"))
+    assert steps.index(install) < steps.index(run_tests)
+    bootstrap = install["run"]
+    assert '$ErrorActionPreference = "Stop"' in bootstrap
+    assert "for ($attempt = 1; $attempt -le 3; $attempt++)" in bootstrap
+    assert "Register-PSRepository -Default -ErrorAction Stop" in bootstrap
+    assert "Get-PSRepository -Name PSGallery -ErrorAction Stop" in bootstrap
+    assert "https://www.powershellgallery.com/api/v2" in bootstrap
+    assert "Install-Module -Name Pester -RequiredVersion 5.7.1 -Repository PSGallery" in bootstrap
+    assert "Get-Module -ListAvailable -Name Pester" in bootstrap
+    assert "if ($attempt -eq 3) { throw }" in bootstrap
+    assert "Start-Sleep -Seconds (5 * $attempt)" in bootstrap
+    assert "Invoke-Pester" not in bootstrap
+    assert "Import-Module Pester -RequiredVersion 5.7.1 -Force" in run_tests["run"]
+    assert run_tests["run"].count("Invoke-Pester -Path tests/powershell") == 1
+    assert "if ($Result.FailedCount -gt 0) { exit 1 }" in run_tests["run"]
+    assert not install.get("continue-on-error", False)
+    assert not run_tests.get("continue-on-error", False)
+    assert install["if"] == run_tests["if"]
