@@ -8,7 +8,17 @@ from datetime import date, datetime
 from typing import Any, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
+
+from video_channel_manager.telegram_retry_policy import RetryAttempt
 
 PROJECT_KEY = "lord-god-strength"
 CHANNEL_USERNAME = "@lordchrist"
@@ -251,6 +261,14 @@ class LedgerEntry(BaseModel):
     bot_id: int | None = None
     bot_username: str | None = None
     last_error: str | None = None
+    retry_history: tuple[RetryAttempt, ...] = ()
+
+    @model_serializer(mode="wrap")
+    def serialize_entry(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        result = handler(self)
+        if not self.retry_history:
+            result.pop("retry_history", None)
+        return result
 
     def _require_dispatch_provenance(self) -> None:
         if not self.intent_id:
@@ -272,6 +290,11 @@ class LedgerEntry(BaseModel):
 
     @model_validator(mode="after")
     def validate_state_evidence(self) -> "LedgerEntry":
+        history_ids = [attempt.intent_id for attempt in self.retry_history]
+        if len(history_ids) != len(set(history_ids)) or self.intent_id in history_ids:
+            raise ValueError("retry history and active intent must be distinct")
+        if any(attempt.payload_digest != self.payload_sha256 for attempt in self.retry_history):
+            raise ValueError("retry history payload differs from ledger entry")
         if self.state == "published":
             if self.provider_effect != "verified":
                 raise ValueError("published entries require provider_effect=verified")
