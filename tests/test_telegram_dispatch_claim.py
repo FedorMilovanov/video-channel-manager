@@ -200,3 +200,45 @@ def test_paths_bind_existing_lane(project, branch, release, publication, ledger,
 def test_paths_reject_unreviewed_state(project, branch, release, publication, run, attempt):
     with pytest.raises(ValueError):
         dispatch_state_paths(project, branch, release, publication, run, attempt)
+
+
+def test_skipped_send_recovery_and_claim_cannot_both_win(repository):
+    sender, recovery = repository("sender"), repository("recovery")
+    git(recovery, "config", "user.name", "Offline fixture")
+    git(recovery, "config", "user.email", "fixture@example.test")
+    barrier = Barrier(2)
+
+    def racing_git(root, *args):
+        if args[0] == "push":
+            barrier.wait(timeout=10)
+        return git(root, *args)
+
+    def send():
+        try:
+            consume(sender, BRANCH, sender / CLAIM, ENVELOPE, racing_git)
+        except ValueError:
+            return False
+        return True
+
+    def reconcile():
+        assert not (recovery / CLAIM).exists()
+        (recovery / "ledger.json").write_text("pending\n", encoding="utf-8")
+        git(recovery, "add", "ledger.json")
+        git(recovery, "commit", "--no-gpg-sign", "-m", "Proven skipped send")
+        try:
+            racing_git(recovery, "push", "--no-force", "origin", f"HEAD:refs/heads/{BRANCH}")
+        except ValueError:
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        sent = pool.submit(send)
+        recovered = pool.submit(reconcile)
+        assert sent.result() != recovered.result()
+    fresh = repository("fresh")
+    if sent.result():
+        assert (fresh / CLAIM).is_file()
+        assert (fresh / "ledger.json").read_text(encoding="utf-8").strip() == "dispatching"
+    else:
+        assert not (fresh / CLAIM).exists()
+        assert (fresh / "ledger.json").read_text(encoding="utf-8").strip() == "pending"
