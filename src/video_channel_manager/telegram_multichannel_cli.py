@@ -336,6 +336,7 @@ def _send_exact_payload(
     # A prior intent may already have had an effect; HOLD must not fabricate
     # a no-effect outcome that would clear the conservative may_exist state.
     require_execution_not_held(release)
+    provider_invoked = False
     try:
         _require_runtime_profile(profile, release)
         _require_release_target(release, envelope.target)
@@ -357,6 +358,9 @@ def _send_exact_payload(
                     retryable=True,
                     error=f"publication freshness gate closed before provider mutation: {decision.reason}",
                 )
+        # Crossing the adapter boundary may already have caused a remote
+        # effect, even when the adapter ultimately raises ValueError.
+        provider_invoked = True
         if isinstance(item.payload, GenericMessagePayload):
             receipt = send_message_once(profile, envelope.target, item.payload, token=token, now=now)
         elif isinstance(item.payload, GenericPollPayload):
@@ -368,6 +372,7 @@ def _send_exact_payload(
         elif isinstance(item.payload, GenericAudioPayload):
             receipt = send_audio_once(profile, envelope.target, item.payload, token=token, now=now)
         else:
+            provider_invoked = False
             raise ValueError("unsupported generic Telegram provider payload")
     except TelegramApiError as exc:
         effect = _provider_effect(exc)
@@ -381,8 +386,8 @@ def _send_exact_payload(
     except ValueError as exc:
         return _failure_outcome(
             envelope,
-            effect="not_dispatched",
-            retryable=True,
+            effect="may_exist" if provider_invoked else "not_dispatched",
+            retryable=not provider_invoked,
             error=_safe_error(exc),
         )
     except Exception as exc:
