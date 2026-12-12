@@ -163,6 +163,10 @@ jobs:
             echo "provider outcome already exists; skipped-send reconciliation is forbidden" >&2
             exit 2
           }
+          [[ ! -e "$evidence_abs_dir/claim.json" && ! -L "$evidence_abs_dir/claim.json" ]] || {
+            echo "dispatch intent already consumed; skipped-send reconciliation is forbidden" >&2
+            exit 2
+          }
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" \
             --ledger "$LEDGER_PATH"
@@ -314,6 +318,10 @@ jobs:
           evidence_rel_dir="content/telegram/svodka/dispatches/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT"
           evidence_abs_dir="$STATE_DIR/$evidence_rel_dir"
           dispatch_path="$evidence_abs_dir/dispatch.json"
+          [[ ! -e "$evidence_abs_dir/claim.json" && ! -L "$evidence_abs_dir/claim.json" ]] || {
+            echo "dispatch intent already consumed; skipped-send reconciliation is forbidden" >&2
+            exit 2
+          }
           python - <<'PY'
           import os
           from pathlib import Path
@@ -334,6 +342,7 @@ jobs:
               schema_version=1,
               publication_id=envelope.publication_id,
               provider_payload_sha256=envelope.provider_payload_sha256,
+              intent_id=envelope.intent_id,
               provider_effect="confirmed_absent",
               retryable=True,
               error=(

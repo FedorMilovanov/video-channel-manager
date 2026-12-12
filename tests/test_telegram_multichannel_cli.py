@@ -424,14 +424,54 @@ def test_prepare_accepts_one_target_source_without_extra_flags() -> None:
         parser().parse_args(args + ["--binding", "binding.json", "--target-proof", "proof.json"])
 
 
+def _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope):
+    from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    origin = tmp_path / "offline-state.git"
+    origin.mkdir()
+    _state_git(origin, "init", "--bare")
+    root = tmp_path / "protected-state"
+    root.mkdir()
+    _state_git(root, "init")
+    _state_git(root, "config", "user.name", "Offline fixture")
+    _state_git(root, "config", "user.email", "fixture@example.test")
+    _state_git(root, "checkout", "-b", profile.state_branch)
+    ledger_rel, evidence_rel = dispatch_state_paths(
+        profile.project_key,
+        profile.state_branch,
+        envelope.release_id,
+        envelope.publication_id,
+        envelope.workflow_run_id,
+        envelope.workflow_run_attempt,
+    )
+    ledger_path = root / ledger_rel
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    save_ledger(ledger_path, ledger)
+    dispatch = root / evidence_rel / "dispatch.json"
+    dispatch.parent.mkdir(parents=True, exist_ok=True)
+    dispatch.write_text(envelope.model_dump_json(indent=2), encoding="utf-8")
+    _state_git(root, "add", "--", ledger_rel.as_posix(), (evidence_rel / "dispatch.json").as_posix())
+    _state_git(root, "commit", "--no-gpg-sign", "-m", "Exact offline intent")
+    _state_git(root, "remote", "add", "origin", str(origin))
+    _state_git(root, "push", "origin", profile.state_branch)
+
+    def verify_offline_origin(checkout):
+        assert Path(_state_git(checkout, "remote", "get-url", "origin")).resolve() == origin.resolve()
+
+    # Exercise real non-forced Git pushes while replacing only the production
+    # origin allowlist with the exact temporary local bare repository.
+    monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._require_state_origin", verify_offline_origin)
+    return root, origin, ledger_path
+
+
 @pytest.mark.parametrize("interrupted", [False, True])
 def test_persisted_send_claim_blocks_replay_even_with_new_output_path(
     monkeypatch, tmp_path: Path, interrupted: bool
 ) -> None:
     profile, release, ledger, envelope = _prepared_runtime()
-    ledger_path = tmp_path / "ledger.json"
+    _, _, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
     output = tmp_path / "outcome.json"
-    save_ledger(ledger_path, ledger)
     calls = []
 
     def send(*args):
@@ -481,10 +521,9 @@ def test_persisted_send_rejects_wrong_intent_before_claim(monkeypatch, tmp_path:
 
 def test_recover_local_outcome_after_export_failure(monkeypatch, tmp_path: Path) -> None:
     profile, release, ledger, envelope = _prepared_runtime()
-    ledger_path = tmp_path / "ledger.json"
+    _, _, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
     release_path = tmp_path / "release.json"
     envelope_path = tmp_path / "envelope.json"
-    save_ledger(ledger_path, ledger)
     save_release(release_path, release)
     envelope_path.write_text(envelope.model_dump_json(), encoding="utf-8")
     # A file as the output parent makes export fail after the canonical result is saved.
@@ -684,12 +723,11 @@ def test_cli_initialize_validate_skip_expired_verify_and_send_once_subcommands(
     # verify-intent & send-once CLI paths
     profile, send_release, send_ledger, envelope = _prepared_runtime()
     send_release_path = tmp_path / "send-release.json"
-    send_ledger_path = tmp_path / "send-ledger.json"
+    _, _, send_ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, send_ledger, envelope)
     send_profile_path = tmp_path / "send-profile.json"
     envelope_path = tmp_path / "send-envelope.json"
     outcome_path = tmp_path / "send-outcome.json"
     save_release(send_release_path, send_release)
-    save_ledger(send_ledger_path, send_ledger)
     send_profile_path.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
     envelope_path.write_text(envelope.model_dump_json(indent=2), encoding="utf-8")
 
@@ -940,3 +978,81 @@ def test_local_media_failure_is_proven_no_effect_and_survives_reload(monkeypatch
     reloaded = load_ledger(path, release)
     item, _ = strict_next_item(release, reloaded)
     assert item is not None and item.publication_id == envelope.publication_id
+
+
+@pytest.mark.parametrize("restore_media", [False, True])
+def test_remote_consumption_survives_provider_crash_in_a_fresh_copy(monkeypatch, tmp_path, restore_media):
+    import httpx
+
+    from video_channel_manager import telegram_multichannel_cli as cli
+
+    profile, release, ledger, envelope = _prepared_runtime(media_kind="photo")
+    root, origin, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
+    first, second = tmp_path / "first-media", tmp_path / "second-media"
+    first.mkdir()
+    second.mkdir()
+    (first / "reviewed.jpg").write_bytes(b"exact")
+    if restore_media:
+        (second / "reviewed.jpg").write_bytes(b"exact")
+    calls = []
+
+    class SimulatedCrash(BaseException):
+        pass
+
+    def accepted_then_crash(*args, **kwargs):
+        calls.append(1)
+        raise SimulatedCrash
+
+    real = cli._send_exact_payload
+    monkeypatch.setattr(cli, "_send_exact_payload", lambda *args: real(*args, now=envelope.target.checked_at_utc))
+    monkeypatch.setattr(httpx.Client, "post", accepted_then_crash)
+    monkeypatch.setenv(profile.bot_token_env, "offline-test-token")
+    monkeypatch.delenv("MAX_PUBLICATION_LAG_MINUTES", raising=False)
+    monkeypatch.chdir(first)
+    with pytest.raises(SimulatedCrash):
+        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "first-outcome.json")
+    assert calls == [1]
+
+    fresh = tmp_path / "fresh-state"
+    cli._state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
+    fresh_ledger = fresh / ledger_path.relative_to(root)
+    assert load_ledger(fresh_ledger, release) == ledger
+    monkeypatch.chdir(second)
+    with pytest.raises(ValueError, match="already claimed"):
+        _send_persisted_once(profile, release, fresh_ledger, envelope, tmp_path / "second-outcome.json")
+    assert calls == [1]
+    assert not (tmp_path / "second-outcome.json").exists()
+    assert load_ledger(fresh_ledger, release).entries[envelope.publication_id].state == "dispatching"
+
+
+def test_first_winning_claim_with_missing_media_remains_recoverable(monkeypatch, tmp_path):
+    import httpx
+
+    from video_channel_manager import telegram_multichannel_cli as cli
+
+    profile, release, ledger, envelope = _prepared_runtime(media_kind="photo")
+    _, _, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(profile.bot_token_env, "offline-test-token")
+    monkeypatch.delenv("MAX_PUBLICATION_LAG_MINUTES", raising=False)
+    real = cli._send_exact_payload
+    monkeypatch.setattr(cli, "_send_exact_payload", lambda *args: real(*args, now=envelope.target.checked_at_utc))
+    monkeypatch.setattr(httpx, "Client", lambda *a, **k: pytest.fail("No client for missing media"))
+    outcome = _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "first-outcome.json")
+    assert outcome.provider_effect == "not_dispatched" and outcome.retryable
+    entry = apply_provider_outcome(ledger, envelope, outcome)
+    assert entry.state == "pending" and entry.intent_id is None
+
+
+def test_pre_protocol_intent_is_recovery_only_even_in_a_fresh_state_clone(monkeypatch, tmp_path):
+    profile, release, ledger, envelope = _prepared_runtime()
+    envelope = envelope.model_copy(update={"intent_id": "a" * 32})
+    ledger.entries[envelope.publication_id].intent_id = envelope.intent_id
+    _, _, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli._send_exact_payload",
+        lambda *a: pytest.fail("Legacy ambiguous intent cannot be sent"),
+    )
+    with pytest.raises(ValueError, match="legacy Telegram intent is recovery-only"):
+        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "outcome.json")
+    assert load_ledger(ledger_path, release) == ledger

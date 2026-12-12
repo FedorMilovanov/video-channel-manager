@@ -1,0 +1,244 @@
+from __future__ import annotations
+
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier
+
+import pytest
+
+from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim, dispatch_state_paths
+
+BRANCH = "state/test-telegram"
+CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
+ENVELOPE = '{"intent_id":"same-intent"}'
+
+
+def git(root: Path, *args: str) -> str:
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=15, check=False)
+    if result.returncode:
+        raise ValueError(f"Git {args[0]} failed")
+    return result.stdout.strip()
+
+
+def consume(root, branch, claim, envelope, runner):
+    return consume_dispatch_claim(root, branch, claim, envelope, git(root, "rev-parse", "HEAD"), runner)
+
+
+@pytest.fixture
+def repository(tmp_path):
+    origin = tmp_path / "origin.git"
+    origin.mkdir()
+    git(origin, "init", "--bare")
+    seed = tmp_path / "seed"
+    seed.mkdir()
+    git(seed, "init")
+    git(seed, "config", "user.name", "Offline fixture")
+    git(seed, "config", "user.email", "fixture@example.test")
+    git(seed, "checkout", "-b", BRANCH)
+    (seed / "ledger.json").write_text("dispatching\n", encoding="utf-8")
+    git(seed, "add", "ledger.json")
+    git(seed, "commit", "--no-gpg-sign", "-m", "intent")
+    git(seed, "remote", "add", "origin", str(origin))
+    git(seed, "push", "origin", BRANCH)
+
+    def clone(name):
+        target = tmp_path / name
+        git(tmp_path, "clone", "--branch", BRANCH, str(origin), str(target))
+        return target.resolve()
+
+    return clone
+
+
+def test_fresh_clone_and_stale_clone_cannot_consume_existing_claim(repository):
+    first, stale = repository("first"), repository("stale")
+    claimed = consume(first, BRANCH, first / CLAIM, ENVELOPE, git)
+    assert git(first, "rev-parse", "HEAD") == claimed
+    fresh = repository("fresh")
+    assert (fresh / CLAIM).read_text(encoding="utf-8").strip() == ENVELOPE
+    with pytest.raises(ValueError, match="already claimed"):
+        consume(fresh, BRANCH, fresh / CLAIM, ENVELOPE, git)
+    with pytest.raises(ValueError, match="exact current remote state"):
+        consume(stale, BRANCH, stale / CLAIM, ENVELOPE, git)
+
+
+def test_two_clean_clones_racing_for_one_claim_have_one_winner(repository):
+    roots = [repository("a"), repository("b")]
+    barrier = Barrier(2)
+
+    def racing_git(root, *args):
+        if args[0] == "push":
+            barrier.wait(timeout=10)
+        return git(root, *args)
+
+    def attempt(root):
+        try:
+            return consume(root, BRANCH, root / CLAIM, ENVELOPE, racing_git)
+        except ValueError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        winners = list(pool.map(attempt, roots))
+    assert sum(value is not None for value in winners) == 1
+    assert git(roots[0], "rev-parse", "HEAD") != git(roots[1], "rev-parse", "HEAD")
+    fresh = repository("fresh")
+    assert git(fresh, "rev-parse", "HEAD") in winners
+    with pytest.raises(ValueError, match="already claimed"):
+        consume(fresh, BRANCH, fresh / CLAIM, ENVELOPE, git)
+
+
+def test_lost_push_witness_does_not_authorize_reentry(repository):
+    root = repository("first")
+
+    def interrupted_git(directory, *args):
+        result = git(directory, *args)
+        if args[0] == "push":
+            raise ValueError("simulated lost push response")
+        return result
+
+    with pytest.raises(ValueError, match="lost push response"):
+        consume(root, BRANCH, root / CLAIM, ENVELOPE, interrupted_git)
+    fresh = repository("fresh")
+    with pytest.raises(ValueError, match="already claimed"):
+        consume(fresh, BRANCH, fresh / CLAIM, ENVELOPE, git)
+
+
+def test_dirty_checkout_cannot_claim(repository):
+    root = repository("first")
+    (root / "ledger.json").write_text("changed", encoding="utf-8")
+    with pytest.raises(ValueError, match="must be clean"):
+        consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
+    assert not (root / CLAIM).exists()
+
+
+def test_validated_base_cannot_change_before_claim(repository):
+    root = repository("first")
+    with pytest.raises(ValueError, match="changed after intent validation"):
+        consume_dispatch_claim(root, BRANCH, root / CLAIM, ENVELOPE, "0" * 40, git)
+    assert not (root / CLAIM).exists()
+
+
+@pytest.mark.parametrize(
+    ("project", "branch", "release", "publication", "ledger", "evidence"),
+    [
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-04-v1",
+            "quiz",
+            "lordchrist/quiz/lordchrist-quiz-series-04-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-04-v2",
+            "quiz",
+            "lordchrist/quiz/lordchrist-quiz-series-04-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-shorts-v1-20261106",
+            "short",
+            "lordchrist/shorts-v1-publication-ledger.json",
+            "lordchrist/dispatches/shorts-v1",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-shorts-v2-20261106",
+            "short",
+            "lordchrist/shorts-v2-publication-ledger.json",
+            "lordchrist/dispatches/shorts-v2",
+        ),
+        (
+            "svodka",
+            "state/svodka-telegram",
+            "svodka-release",
+            "post",
+            "svodka/publication-ledger.json",
+            "svodka/dispatches",
+        ),
+        (
+            "milovi-cake",
+            "state/milovi-cake-telegram",
+            "milovi-feed-123",
+            "milovi-feed-123",
+            "milovi-cake/feed/milovi-feed-123.json",
+            "milovi-cake/feed-dispatches",
+        ),
+        (
+            "legendary-poet",
+            "state/legendary-poet-telegram",
+            "legendary-poet-borodino-mamluks-quiz-20261209",
+            "quiz",
+            "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/ledger.json",
+            "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/dispatches",
+        ),
+    ],
+)
+def test_paths_bind_existing_lane(project, branch, release, publication, ledger, evidence):
+    assert dispatch_state_paths(project, branch, release, publication, "777", "1") == (
+        Path("content/telegram") / ledger,
+        Path("content/telegram") / evidence / "777-1",
+    )
+
+
+@pytest.mark.parametrize(
+    ("project", "branch", "release", "publication", "run", "attempt"),
+    [
+        ("svodka", "state/wrong", "svodka-release", "post", "777", "1"),
+        ("svodka", "state/svodka-telegram", "svodka-release", "post", "../777", "1"),
+        ("svodka", "state/svodka-telegram", "svodka-release", "post", "0", "1"),
+        ("svodka", "state/svodka-telegram", "svodka-release", "post", "777", "01"),
+        ("milovi-cake", "state/milovi-cake-telegram", "milovi-feed-../x", "milovi-feed-../x", "777", "1"),
+        ("lord-god-strength", "state/lordchrist-telegram", "retired-release", "post", "777", "1"),
+    ],
+)
+def test_paths_reject_unreviewed_state(project, branch, release, publication, run, attempt):
+    with pytest.raises(ValueError):
+        dispatch_state_paths(project, branch, release, publication, run, attempt)
+
+
+def test_skipped_send_recovery_and_claim_cannot_both_win(repository):
+    sender, recovery = repository("sender"), repository("recovery")
+    git(recovery, "config", "user.name", "Offline fixture")
+    git(recovery, "config", "user.email", "fixture@example.test")
+    barrier = Barrier(2)
+
+    def racing_git(root, *args):
+        if args[0] == "push":
+            barrier.wait(timeout=10)
+        return git(root, *args)
+
+    def send():
+        try:
+            consume(sender, BRANCH, sender / CLAIM, ENVELOPE, racing_git)
+        except ValueError:
+            return False
+        return True
+
+    def reconcile():
+        assert not (recovery / CLAIM).exists()
+        (recovery / "ledger.json").write_text("pending\n", encoding="utf-8")
+        git(recovery, "add", "ledger.json")
+        git(recovery, "commit", "--no-gpg-sign", "-m", "Proven skipped send")
+        try:
+            racing_git(recovery, "push", "--no-force", "origin", f"HEAD:refs/heads/{BRANCH}")
+        except ValueError:
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        sent = pool.submit(send)
+        recovered = pool.submit(reconcile)
+        assert sent.result() != recovered.result()
+    fresh = repository("fresh")
+    if sent.result():
+        assert (fresh / CLAIM).is_file()
+        assert (fresh / "ledger.json").read_text(encoding="utf-8").strip() == "dispatching"
+    else:
+        assert not (fresh / CLAIM).exists()
+        assert (fresh / "ledger.json").read_text(encoding="utf-8").strip() == "pending"

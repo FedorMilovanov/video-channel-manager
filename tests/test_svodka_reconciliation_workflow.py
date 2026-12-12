@@ -93,3 +93,18 @@ def test_reconciliation_writes_confirmed_absent_outcome_only_after_proof() -> No
     assert "apply-outcome" in workflow
     assert "reconciliation-proof.json" in workflow
     assert "outcome.json" in workflow
+
+
+def test_skipped_send_recovery_never_reopens_a_consumed_intent() -> None:
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    guard = '[[ ! -e "$evidence_abs_dir/claim.json" && ! -L "$evidence_abs_dir/claim.json" ]]'
+    assert workflow.count(guard) == 2
+    verify = workflow.index("Verify persisted abandoned intent")
+    prove = workflow.index("Prove original provider send step never ran")
+    resolve = workflow.index("Resolve only the proven no-effect intent")
+    assert verify < workflow.index(guard, verify) < prove
+    assert resolve < workflow.index(guard, resolve) < workflow.index("outcome = GenericProviderOutcome(", resolve)
+    assert "intent_id=envelope.intent_id," in workflow
+    remote_check = workflow.index('[[ "$remote_before" == "$parent_sha" ]]', resolve)
+    push = workflow.index('git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"', resolve)
+    assert remote_check < push
