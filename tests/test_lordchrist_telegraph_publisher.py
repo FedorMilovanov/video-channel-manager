@@ -1063,7 +1063,8 @@ def test_telegraph_workflow_fail_closed_release_gate_precedes_provider_send() ->
     preflight = workflow[release_gate:send_step]
     assert '[[ "$ACTION" == "preview" ]]' in preflight
     assert '[[ "$GITHUB_REF" == "refs/heads/main" ]]' in preflight
-    assert '[[ "$current_main" == "$GITHUB_SHA" ]]' in preflight
+    assert "python -m video_channel_manager.github_main_lineage" in preflight
+    assert 'gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha' not in preflight
     assert "telegram_github_quality_gate --workflow ci.yml" in preflight
     assert "LORDCHRIST_TELEGRAPH_POSTING_ENABLED" in preflight
     assert "LORDCHRIST_TELEGRAPH_APPROVED_PUBLICATION_ID" in preflight

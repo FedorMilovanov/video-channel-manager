@@ -64,7 +64,8 @@ def test_canonical_writer_owns_one_state_and_concurrency_namespace() -> None:
 
     recovery = (WORKFLOWS / "milovi-reconcile-provider-outcome.yml").read_text(encoding="utf-8")
     assert "telegram_github_quality_gate" not in recovery
-    assert '[[ "$remote_main" == "$GITHUB_SHA" ]]' in recovery
+    assert "python -m video_channel_manager.github_main_lineage" in recovery
+    assert 'gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha' not in recovery
     assert "cancel-in-progress: false" in recovery
     assert "queue: max" in recovery
 

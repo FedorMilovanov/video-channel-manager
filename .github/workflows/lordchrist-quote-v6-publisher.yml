@@ -153,7 +153,8 @@ jobs:
         run: |
           set -euo pipefail
           parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          python -m video_channel_manager.github_main_lineage \
+            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
           echo "V6_MIGRATION_PARENT_SHA=$parent_sha" >> "$GITHUB_ENV"
           python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}" --confirm "$V6_CONFIRM"
@@ -167,7 +168,8 @@ jobs:
           set -euo pipefail
           [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$V6_MIGRATION_PARENT_SHA" ]]
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$V6_MIGRATION_PARENT_SHA" ]]
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          python -m video_channel_manager.github_main_lineage \
+            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
           git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
           git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
           git -C "$STATE_DIR" add -- "$STATE_LEDGER"

@@ -69,11 +69,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          [[ "$remote_main" == "$GITHUB_SHA" ]] || {
-            echo "main advanced after this run started; refusing stale control-plane execution" >&2
-            exit 3
-          }
+          python -m video_channel_manager.github_main_lineage \
+            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
 
       - name: Resolve exact bundle paths and authority gate
         id: gate
@@ -290,11 +287,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          [[ "$remote_main" == "$GITHUB_SHA" ]] || {
-            echo "main advanced after durable intent; do not send and do not replay this intent" >&2
-            exit 3
-          }
+          python -m video_channel_manager.github_main_lineage \
+            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
             --sha "$GITHUB_SHA"

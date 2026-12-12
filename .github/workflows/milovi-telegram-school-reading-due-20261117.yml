@@ -46,8 +46,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          [[ "$remote_main" == "$GITHUB_SHA" ]] || exit 3
+          python -m video_channel_manager.github_main_lineage \
+            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml --sha "$GITHUB_SHA"
           python -m video_channel_manager.telegram_github_quality_gate \
@@ -79,8 +79,8 @@ jobs:
           PUBLICATION_ID: ${{ steps.due.outputs.publication_id }}
         run: |
           set -euo pipefail
-          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          [[ "$remote_main" == "$GITHUB_SHA" ]] || exit 3
+          python -m video_channel_manager.github_main_lineage \
+            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
           gh workflow run milovi-telegram-feed-publisher.yml \
             --repo "$GITHUB_REPOSITORY" --ref main \
             -f operation=publish -f publication_id="$PUBLICATION_ID" \
