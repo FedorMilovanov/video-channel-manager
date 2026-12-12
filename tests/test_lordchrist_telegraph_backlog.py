@@ -1047,6 +1047,9 @@ jobs:
     [
         ("false && github.ref == 'refs/heads/main'", "valid", "retired", "historical_authorization", "consistent"),
         ("false || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        ("false && true\n      || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        (">-\n      false && true\n      || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        (None, "valid", "enabled", "historical_authorization", "mismatch"),
         ("true", "valid", "enabled", "historical_authorization", "mismatch"),
         ("false", "duplicate", "retired", "authorized", "mismatch"),
         ("false", "invalid", "retired", "authorized", "mismatch"),
@@ -1056,13 +1059,14 @@ jobs:
 def test_successor_depth_retirement_registry_preserves_history_without_current_authority(
     monkeypatch,
     tmp_path: Path,
-    condition: str,
+    condition: str | None,
     registry_state: str,
     execution: str,
     activation_status: str,
     consistency: str,
 ) -> None:
-    workflow = f"jobs:\n  publish-next:\n    if: {condition}\n    runs-on: ubuntu-latest\n"
+    gate = f"    if: {condition}\n" if condition is not None else ""
+    workflow = f"jobs:\n  publish-next:\n{gate}    runs-on: ubuntu-latest\n"
     entry = {
         "id": "lordchrist-successor-depth-v2-v3",
         "status": "retired_non_executable",

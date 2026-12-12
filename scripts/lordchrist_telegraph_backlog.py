@@ -209,20 +209,23 @@ def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
             workflow,
         )
         if job_match:
+            # A present job without an explicit condition is enabled by default.
+            execution_status = "enabled"
             lines = job_match.group("body").splitlines()
             for index, line in enumerate(lines):
                 condition_match = re.match(r"^    if:\s*(.*)$", line)
                 if not condition_match:
                     continue
                 condition = condition_match.group(1).strip()
-                if condition in {">-", ">", "|"}:
-                    condition_lines: list[str] = []
-                    for continuation in lines[index + 1 :]:
-                        if continuation.strip() and len(continuation) - len(continuation.lstrip()) < 6:
-                            break
-                        if continuation.strip():
-                            condition_lines.append(continuation.strip())
-                    condition = " ".join(condition_lines)
+                # YAML folds indented continuation lines in both plain and
+                # folded scalars. Inspect them before accepting a false gate.
+                condition_lines = [] if condition in {">-", ">", "|"} else [condition]
+                for continuation in lines[index + 1 :]:
+                    if continuation.strip() and len(continuation) - len(continuation.lstrip()) < 6:
+                        break
+                    if continuation.strip():
+                        condition_lines.append(continuation.strip())
+                condition = " ".join(condition_lines)
                 # A false operand followed by OR is not proof of a disabled job.
                 disabled = condition == "false" or (condition.startswith("false &&") and "||" not in condition)
                 execution_status = "retired" if disabled else "enabled"
