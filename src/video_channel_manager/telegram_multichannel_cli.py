@@ -42,6 +42,7 @@ from video_channel_manager.telegram_multichannel_transport import (
     GenericPhotoPayload,
     GenericPollPayload,
     GenericTargetProof,
+    LocalMediaUnavailable,
     TelegramApiError,
     preflight_channel,
     send_message_once,
@@ -381,6 +382,15 @@ def _send_exact_payload(
             envelope,
             effect=effect,
             retryable=retryable,
+            error=_safe_error(exc),
+        )
+    except LocalMediaUnavailable as exc:
+        # Only the actual pre-request media reader can prove this local error.
+        # Do not broaden this exception to arbitrary adapter ValueError.
+        return _failure_outcome(
+            envelope,
+            effect="not_dispatched",
+            retryable=True,
             error=_safe_error(exc),
         )
     except ValueError as exc:

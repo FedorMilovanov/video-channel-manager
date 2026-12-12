@@ -556,3 +556,20 @@ def test_mutation_response_requires_consistent_absence_evidence(status, body, ef
     assert len(requests) == 1
     if retryable:
         assert error.value.retry_after_seconds == 75
+
+
+
+@pytest.mark.parametrize("value", [True, False, 42.9, "42", 0, -1, None])
+def test_message_identity_never_coerces_provider_values(value):
+    from video_channel_manager.telegram_multichannel_transport import _message_id
+
+    with pytest.raises(TelegramApiError, match="invalid message_id") as err:
+        _message_id({"message_id": value})
+    assert err.value.provider_effect == "may_exist"
+    assert not err.value.retryable
+
+
+def test_message_identity_accepts_positive_integer():
+    from video_channel_manager.telegram_multichannel_transport import _message_id
+
+    assert _message_id({"message_id": 42}) == 42
