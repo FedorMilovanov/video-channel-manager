@@ -10,6 +10,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ValidationError
 
+from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX
+
 from video_channel_manager.telegram_models import (
     CHANNEL_USERNAME,
     PROJECT_KEY,
@@ -345,6 +347,7 @@ def prepare_next(
     scheduled_slot: ScheduledSlot | None = None,
     publication_timezone: str = PUBLICATION_TIMEZONE,
     now: datetime | None = None,
+    remote_claim_required: bool = False,
 ) -> PreparedDispatch:
     now = now or utc_now()
     if now.tzinfo is None:
@@ -410,6 +413,8 @@ def prepare_next(
 
     entry = ledger.entries[post.publication_id]
     intent_id = secrets.token_hex(16)
+    if remote_claim_required:
+        intent_id = REMOTE_CLAIM_INTENT_PREFIX + intent_id
     entry.state = "dispatching"
     entry.provider_effect = "may_exist"
     entry.intent_id = intent_id

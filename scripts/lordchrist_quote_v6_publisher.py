@@ -17,7 +17,9 @@ from zoneinfo import ZoneInfo
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
     require_no_cross_track_unresolved_effects,
 )
-from video_channel_manager.telegram_models import TelegramLedger
+from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX, consume_dispatch_claim
+from video_channel_manager.telegram_models import DispatchEnvelope, TelegramLedger
+from video_channel_manager.telegram_multichannel_cli import _require_state_origin, _state_git
 from video_channel_manager.telegram_presentation import (
     TelegramTextEntity,
     _RenderBuilder,
@@ -394,6 +396,7 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
         expected_publication_id=expected_id,
         scheduled_slot="morning" if mode == "scheduled" else None,
         now=now,
+        remote_claim_required=True,
     )
     if result.envelope is None:
         print(json.dumps({"prepared": False, "reason": result.reason}))
@@ -404,6 +407,52 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     save_ledger(path, ledger)
     print(json.dumps({"prepared": True, "publication_id": post.publication_id, "payload_sha256": post.payload_sha256}))
     return 0
+
+
+def _consume_v6_intent(
+    root: Path,
+    queue: QuoteV6NativeQueue,
+    ledger: TelegramLedger,
+    envelope: DispatchEnvelope,
+) -> None:
+    """Bind the existing V6 evidence directory to one protected-state CAS winner."""
+    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
+        raise ValueError("legacy quote-v6 intent is recovery-only; never resend")
+    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+    if any(not value.isascii() or not value.isdecimal() or value.startswith("0") for value in (run, attempt)):
+        raise ValueError("quote-v6 intent requires exact positive numeric run provenance")
+    state_root = root.resolve() / STATE_PATH
+    if state_root.resolve() != state_root:
+        raise ValueError("quote-v6 protected checkout must not be redirected")
+    if Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root:
+        raise ValueError("quote-v6 dispatch requires its canonical state checkout")
+    _require_state_origin(state_root)
+    evidence = Path("content/telegram/lordchrist/dispatches/v6") / f"{run}-{attempt}"
+    dispatch_rel = evidence / "dispatch.json"
+    base = _state_git(state_root, "rev-parse", "HEAD")
+    for path in (STATE_LEDGER, dispatch_rel):
+        relative = path.as_posix()
+        if (state_root / path).resolve() != state_root / path:
+            raise ValueError("quote-v6 ledger or dispatch path is redirected")
+        if _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError("quote-v6 requires tracked ledger and committed dispatch")
+    committed_ledger = TelegramLedger.model_validate_json(
+        _state_git(state_root, "show", f"{base}:{STATE_LEDGER.as_posix()}")
+    )
+    committed_dispatch = DispatchEnvelope.model_validate_json(
+        _state_git(state_root, "show", f"{base}:{dispatch_rel.as_posix()}")
+    )
+    if committed_ledger != ledger or committed_dispatch != envelope:
+        raise ValueError("quote-v6 runtime differs from committed ledger or dispatch")
+    verify_persisted_intent(queue, committed_ledger, committed_dispatch)
+    consume_dispatch_claim(
+        state_root,
+        "state/lordchrist-telegram",
+        state_root / evidence / "claim.json",
+        envelope.model_dump_json(),
+        base,
+        _state_git,
+    )
 
 
 def send(root: Path) -> int:
@@ -426,6 +475,10 @@ def send(root: Path) -> int:
     token = os.environ["LORDCHRIST_TELEGRAM_BOT_TOKEN"].strip()
     if not token:
         raise RuntimeError("missing Telegram credential")
+    _consume_v6_intent(root, queue, ledger, envelope)
+    # A slow state transaction must not extend the approved dispatch lease.
+    if utc_now() - envelope.prepared_at_utc.astimezone(UTC) > timedelta(minutes=15):
+        raise ValueError("claimed v6 dispatch expired before provider call; reconcile without replay")
     # Never retry sendMessage. Capture evidence for a later separately admitted attempt.
     import httpx
 

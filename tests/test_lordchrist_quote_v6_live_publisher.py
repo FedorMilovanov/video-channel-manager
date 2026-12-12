@@ -270,7 +270,7 @@ def _prepared_v6_fault_fixture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     prepared = prepare_next(
         queue,
         ledger,
-        run_id="fault-stage-run",
+        run_id="777",
         run_attempt="1",
         github_sha="b" * 40,
         github_workflow_sha="b" * 40,
@@ -278,10 +278,33 @@ def _prepared_v6_fault_fixture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         target=proof,
         expected_publication_id=FIRST_ID,
         now=attempt_at,
+        remote_claim_required=True,
     )
     assert prepared.envelope is not None
     ledger_path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
     save_ledger(ledger_path, ledger)
+    # Real isolated protected Git ref, not a mock successful CAS.
+    state_root = tmp_path / publisher.STATE_PATH
+    origin = tmp_path / "offline-v6-state.git"
+    origin.mkdir()
+    git = publisher._state_git
+    git(origin, "init", "--bare")
+    git(state_root, "init")
+    git(state_root, "config", "user.name", "Offline fixture")
+    git(state_root, "config", "user.email", "fixture@example.test")
+    git(state_root, "checkout", "-b", "state/lordchrist-telegram")
+    dispatch = state_root / "content/telegram/lordchrist/dispatches/v6/777-1/dispatch.json"
+    dispatch.parent.mkdir(parents=True, exist_ok=True)
+    dispatch.write_text(prepared.envelope.model_dump_json(indent=2), encoding="utf-8")
+    git(state_root, "add", "--", publisher.STATE_LEDGER.as_posix(), dispatch.relative_to(state_root).as_posix())
+    git(state_root, "commit", "--no-gpg-sign", "-m", "Exact offline v6 intent")
+    git(state_root, "remote", "add", "origin", str(origin))
+    git(state_root, "push", "origin", "state/lordchrist-telegram")
+
+    def verify_offline_origin(checkout):
+        assert Path(git(checkout, "remote", "get-url", "origin")).resolve() == origin.resolve()
+
+    monkeypatch.setattr(publisher, "_require_state_origin", verify_offline_origin)
     monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "require_semantic_approval", lambda *_args: None)
@@ -457,3 +480,48 @@ def test_dispatch_missing_ledger_never_initializes_state(tmp_path):
     with pytest.raises(ValueError, match="production state must never be auto-initialized"):
         publisher.dispatch_release_and_queue(tmp_path)
     assert not (tmp_path / publisher.STATE_PATH).exists()
+
+
+def test_v6_remote_claim_survives_crash_and_fresh_checkout(monkeypatch, tmp_path):
+    publisher, queue, ledger_path, _envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    from video_channel_manager.telegram_state import load_ledger
+
+    calls = []
+
+    class SimulatedCrash(BaseException):
+        pass
+
+    def accepted_then_crash(*args, **kwargs):
+        calls.append(1)
+        raise SimulatedCrash
+
+    monkeypatch.setattr(publisher, "_api_call", accepted_then_crash)
+    with pytest.raises(SimulatedCrash):
+        publisher.send(tmp_path)
+    assert calls == [1]
+    fresh = tmp_path / "fresh"
+    state_root = fresh / publisher.STATE_PATH
+    state_root.parent.mkdir(parents=True)
+    publisher._state_git(
+        tmp_path,
+        "clone",
+        "--branch",
+        "state/lordchrist-telegram",
+        str(tmp_path / "offline-v6-state.git"),
+        str(state_root),
+    )
+    assert load_ledger(state_root / publisher.STATE_LEDGER, queue) == load_ledger(ledger_path, queue)
+    with pytest.raises(ValueError, match="already claimed"):
+        publisher.send(fresh)
+    assert calls == [1]
+    assert not (fresh / ".runtime/lordchrist-v6-outcome.json").exists()
+
+
+def test_v6_legacy_intent_is_recovery_only(monkeypatch, tmp_path):
+    publisher, queue, ledger_path, envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    from video_channel_manager.telegram_state import load_ledger
+
+    ledger = load_ledger(ledger_path, queue)
+    old = envelope.model_copy(update={"intent_id": "a" * 32})
+    with pytest.raises(ValueError, match="legacy quote-v6 intent is recovery-only"):
+        publisher._consume_v6_intent(tmp_path, queue, ledger, old)
