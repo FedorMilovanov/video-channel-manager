@@ -465,7 +465,10 @@ def test_scheduled_admission_is_read_only_and_writer_rechecks_quality_without_wa
     admission = workflow["jobs"]["scheduled-admission"]
     writer = workflow["jobs"]["quote-v6"]
     assert admission["permissions"] == {"contents": "read", "actions": "read"}
-    assert "concurrency" not in admission
+    assert admission["concurrency"] == {
+        "group": "lordchrist-quote-v6-admission-${{ github.run_id }}",
+        "cancel-in-progress": False,
+    }
     assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in str(admission)
     assert writer["needs"] == "scheduled-admission"
     assert "needs.scheduled-admission.outputs.requires_writer == 'true'" in writer["if"]
