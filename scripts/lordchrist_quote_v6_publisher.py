@@ -7,6 +7,7 @@ No v4 queue or state is eligible for dispatch here.
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -175,10 +176,29 @@ def dispatch_release_and_queue(root: Path) -> QuoteV6NativeQueue:
         raise ValueError(f"Telegram ledger is missing: {path}; production state must never be auto-initialized")
     ledger = TelegramLedger.model_validate_json(path.read_bytes())
     if ledger.queue_digest == EXPECTED_DIGEST:
-        return release_and_queue(root)
+        return _cached_release_and_queue(str(root))
     if ledger.queue_digest == SPACING_V6_DIGEST:
-        return active_release_and_queue(root)
+        return _cached_active_release_and_queue(str(root))
     raise ValueError("unrecognized quote-v6 protected ledger digest")
+
+
+@functools.lru_cache(maxsize=8)
+def _cached_release_and_queue(root_key: str) -> QuoteV6NativeQueue:
+    """Immutable v5 queue build, cached per repo root.
+
+    The queue is derived purely from immutable repo content and is
+    content-addressed by ``queue.digest``. It never changes within a run, so the
+    build is cached. This removes in-process redundant rebuilds (admission,
+    prepare and send each rebuilt it). The MANDATORY mutable-state re-read of the
+    ledger happens in ``load_ledger`` and is never cached.
+    """
+    return release_and_queue(Path(root_key))
+
+
+@functools.lru_cache(maxsize=8)
+def _cached_active_release_and_queue(root_key: str) -> QuoteV6NativeQueue:
+    """Immutable v6 attribution-spacing queue build, cached per repo root (see above)."""
+    return active_release_and_queue(Path(root_key))
 
 
 def guard_cross_track(root: Path) -> None:
@@ -330,8 +350,25 @@ def init(root: Path) -> None:
     print(json.dumps({"initialized": True, "entries": 30, "queue_digest": queue.digest}))
 
 
-def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
-    queue = dispatch_release_and_queue(root)
+def _prepare_core(
+    root: Path,
+    queue: "QuoteV6NativeQueue",
+    *,
+    mode: str,
+    expected_id: str | None,
+    manifest_digest: str | None = None,
+) -> int:
+    """Shared prepare logic executed under the single-writer lock.
+
+    The immutable queue is re-derived from source by the caller (cached, safe) and
+    may be cross-checked against an admission-stage manifest digest. The MANDATORY
+    mutable-state re-read of the ledger happens here, inside the lock, before any
+    intent is written. This is the minimal correct critical section: immutable
+    derivation + provider preflight are allowed to run *before* the lock; only the
+    ledger re-read + prepare_next + state write must be serialized.
+    """
+    if manifest_digest is not None and manifest_digest != queue.digest:
+        raise ValueError("immutable manifest digest differs from freshly derived queue digest")
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     guard_cross_track(root)
@@ -403,6 +440,27 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     save_ledger(path, ledger)
     print(json.dumps({"prepared": True, "publication_id": post.publication_id, "payload_sha256": post.payload_sha256}))
     return 0
+
+
+def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
+    queue = dispatch_release_and_queue(root)
+    return _prepare_core(root, queue, mode=mode, expected_id=expected_id)
+
+
+def prepare_locked(
+    root: Path, *, mode: str, expected_id: str | None, manifest_digest: str | None = None
+) -> int:
+    """Under-lock prepare entrypoint for the split admission/writer design.
+
+    Equivalent to :func:`prepare`, but accepts an admission-stage immutable manifest
+    digest for a cheap integrity cross-check that the pre-lock derivation and the
+    in-lock derivation agree on the exact immutable content. The mutable ledger is
+    still re-read here (mandatory) and :func:`prepare_next` still mutates it inside
+    the single-writer lock. No opaque artifact is trusted: only the digest is
+    compared against the freshly derived, source-bound queue digest.
+    """
+    queue = dispatch_release_and_queue(root)
+    return _prepare_core(root, queue, mode=mode, expected_id=expected_id, manifest_digest=manifest_digest)
 
 
 def send(root: Path) -> int:
@@ -934,6 +992,7 @@ def main() -> int:
             "migrate-attribution-spacing-v6",
             "skip-blocked",
             "prepare",
+            "prepare-locked",
             "send",
         ),
     )
@@ -942,6 +1001,7 @@ def main() -> int:
     parser.add_argument("--publication-id")
     parser.add_argument("--confirm", default="")
     parser.add_argument("--reason")
+    parser.add_argument("--manifest-digest", default="")
     parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
     args = parser.parse_args()
     root = args.root.resolve()
@@ -978,6 +1038,13 @@ def main() -> int:
         return 0
     if args.command == "prepare":
         return prepare(root, mode=args.mode, expected_id=args.publication_id)
+    if args.command == "prepare-locked":
+        return prepare_locked(
+            root,
+            mode=args.mode,
+            expected_id=args.publication_id,
+            manifest_digest=args.manifest_digest or None,
+        )
     return send(root)
 
 
