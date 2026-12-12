@@ -57,7 +57,7 @@ def _authorized_release() -> GenericReleaseQueue:
     )
 
 
-def _prepared_runtime():
+def _prepared_runtime(*, poll: bool = False):
     base_profile = load_channel_profile(PROFILE_PATH)
     profile = base_profile.model_copy(update={"provider_writes_authorized": True})
     draft = load_svodka_draft(QUEUE_PATH, profile)
@@ -68,6 +68,20 @@ def _prepared_runtime():
         release_id="svodka-pilot-2026-08-send-test",
         binding=binding,
     )
+    if poll:
+        from video_channel_manager.telegram_multichannel_transport import render_poll_payload
+
+        first = candidate.items[0]
+        payload = render_poll_payload(
+            profile,
+            publication_id=first.publication_id,
+            question="Offline outcome regression?",
+            options=("First", "Second"),
+            poll_type="regular",
+        )
+        candidate = candidate.model_copy(
+            update={"items": (first.model_copy(update={"payload": payload}), *candidate.items[1:])}
+        )
     release = authorize_svodka_release(
         candidate,
         profile=profile,
@@ -166,6 +180,38 @@ def test_expired_last_mile_freshness_proves_absence_without_provider_call(monkey
     assert entry.state == "pending"
     assert entry.provider_effect == "confirmed_absent"
     assert entry.intent_id is None
+
+
+@pytest.mark.parametrize("error_type", [ValueError, RuntimeError])
+@pytest.mark.parametrize("poll", [False, True])
+def test_adapter_error_after_acceptance_never_reopens_queue(monkeypatch, tmp_path, error_type, poll) -> None:
+    from video_channel_manager.telegram_multichannel_state import strict_next_item
+
+    profile, release, ledger, envelope = _prepared_runtime(poll=poll)
+    monkeypatch.setenv(profile.bot_token_env, "offline-test-token")
+    monkeypatch.delenv("MAX_PUBLICATION_LAG_MINUTES", raising=False)
+    accepted = []
+
+    def accepted_then_error(*args, **kwargs):
+        accepted.append(envelope.publication_id)
+        raise error_type("synthetic failure after provider accepted the message")
+
+    adapter = "send_poll_once" if poll else "send_message_once"
+    monkeypatch.setattr(f"video_channel_manager.telegram_multichannel_cli.{adapter}", accepted_then_error)
+    outcome = _send_exact_payload(profile, release, ledger, envelope)
+    assert outcome.provider_effect == "may_exist"
+    assert outcome.retryable is False
+    entry = apply_provider_outcome(ledger, envelope, outcome)
+    assert entry.state == "unknown"
+    assert entry.intent_id == envelope.intent_id
+
+    path = tmp_path / "ledger.json"
+    save_ledger(path, ledger)
+    reloaded = load_ledger(path, release)
+    next_item, reason = strict_next_item(release, reloaded)
+    assert next_item is None
+    assert "unknown" in reason
+    assert accepted == [envelope.publication_id]
 
 
 def test_initialize_ledger_confirmation_is_exact_release_digest(monkeypatch, tmp_path: Path) -> None:
