@@ -24,6 +24,7 @@ from video_channel_manager.lordchrist_telegraph_publisher import (
     _find_item,
     build_telegraph_payload,
     ensure_telegraph_token,
+    load_ledger,
     load_telegraph_queue,
     publish_channel_message,
     publish_telegraph_page,
@@ -96,6 +97,7 @@ def _require_execution_context(args: argparse.Namespace) -> None:
         or env.get("GITHUB_RUN_ID") != args.run_id
         or env.get("GITHUB_SHA") != args.github_sha
         or env.get("GITHUB_RUN_ATTEMPT") != "1"
+        or type(args.run_attempt) is not int
         or args.run_attempt != 1
         or not re.fullmatch(r"[0-9]+", args.run_id)
         or not re.fullmatch(r"[0-9a-f]{40}", args.github_sha)
@@ -122,16 +124,10 @@ def _ledger(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
     path = args.ledger if args.ledger.is_absolute() else args.repo_root / args.ledger
     if not path.is_file():
         raise RuntimeError("Durable state ledger must exist; refuse an implicit new ledger")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if (
-        not isinstance(data, dict)
-        or data.get("schema_name") != "video-channel-manager.lordchrist-telegraph-ledger"
-        or data.get("schema_version") != 1
-        or data.get("project_key") != "lord-god-strength"
-        or not isinstance(data.get("entries"), dict)
-        or any(not isinstance(key, str) or not isinstance(value, dict) for key, value in data["entries"].items())
-    ):
-        raise RuntimeError("Durable Telegraph ledger schema, project or entry integrity mismatch")
+    try:
+        data = load_ledger(path)
+    except (ValueError, OSError) as exc:
+        raise RuntimeError("Durable Telegraph ledger schema, project or entry integrity mismatch") from exc
     return path, data
 
 
@@ -142,6 +138,7 @@ def _checked_entry(args: argparse.Namespace, ledger: dict[str, Any], expected: s
     if (
         entry.get("github_sha") != args.github_sha
         or entry.get("run_id") != args.run_id
+        or type(entry.get("run_attempt")) is not int
         or entry.get("run_attempt") != 1
         or entry.get("publication_id") != args.publication_id
     ):
@@ -187,11 +184,26 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
     if args.stage == "send-page":
         entry = _checked_entry(args, ledger, "page_dispatch_claimed")
         _verified_payload(entry, payload)
+        if entry.get("provider_effect") != "unknown_until_reconciled" or any(
+            field in entry
+            for field in (
+                "telegraph_url",
+                "telegraph_path",
+                "telegraph_updated_at_utc",
+                "telegram_message_id",
+                "telegram_intent_at_utc",
+                "telegram_provider_effect",
+                "page_attempted_at_utc",
+            )
+        ):
+            raise RuntimeError("Page claim already contains dispatch evidence or mismatched effect; no replay")
         token = os.environ.get("LORDCHRIST_TELEGRAPH_ACCESS_TOKEN", "").strip()
         if not token:
             raise RuntimeError("Persistent Telegraph account token required; do not create a disposable account")
         transport = HttpxLiveTransport()
         ensure_telegraph_token(transport, explicit_token=token)
+        entry["page_attempted_at_utc"] = _now()
+        save_ledger(path, ledger)
         url, page_path = publish_telegraph_page(transport, payload, access_token=token, allow_split=False)
         entry.update(
             state="page_published",
@@ -206,6 +218,17 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
     if args.stage == "prepare-telegram":
         entry = _checked_entry(args, ledger, "page_published")
         _verified_payload(entry, payload)
+        if entry.get("provider_effect") != "verified" or any(
+            field in entry
+            for field in (
+                "telegram_message_id",
+                "telegram_provider_effect",
+                "telegram_intent_at_utc",
+                "telegram_attempted_at_utc",
+                "telegram_published_at_utc",
+            )
+        ):
+            raise RuntimeError("Conflicting Telegram evidence; no replay")
         if not entry.get("telegraph_url") or not entry.get("telegraph_path"):
             raise RuntimeError("Verified persisted Telegraph receipt required before Telegram")
         entry.update(
@@ -220,7 +243,16 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         entry = _checked_entry(args, ledger, "telegram_dispatch_claimed")
         _verified_payload(entry, payload)
         url = str(entry.get("telegraph_url") or "")
-        if not url.startswith("https://telegra.ph/"):
+        if (
+            entry.get("provider_effect") != "verified"
+            or entry.get("telegram_provider_effect") != "unknown_until_reconciled"
+            or any(
+                field in entry
+                for field in ("telegram_message_id", "telegram_published_at_utc", "telegram_attempted_at_utc")
+            )
+        ):
+            raise RuntimeError("Conflicting Telegram dispatch evidence; no replay")
+        if not entry.get("telegraph_path") or url != f"https://telegra.ph/{entry['telegraph_path']}":
             raise RuntimeError("Valid persisted Telegraph public URL required before Telegram")
         profile = load_channel_profile(args.repo_root / DEFAULT_PROFILE_PATH)
         binding = load_target_binding(args.repo_root / DEFAULT_BINDING_PATH, profile=profile)
@@ -231,6 +263,10 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             raise RuntimeError("No reviewed Telegram channel post")
         rendered = render_channel_post(item.channel_post, url)
         transport = HttpxLiveTransport()
+        # Local consumption prevents same-checkout replay after timeouts. The
+        # pushed claim and first-attempt gate remain mandatory across runners.
+        entry["telegram_attempted_at_utc"] = _now()
+        save_ledger(path, ledger)
         receipt = publish_channel_message(
             transport,
             bot_token=bot_token,

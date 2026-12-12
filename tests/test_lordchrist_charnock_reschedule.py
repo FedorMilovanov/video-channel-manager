@@ -87,6 +87,8 @@ def setup(monkeypatch: pytest.MonkeyPatch, root: Path, *, existing_reissue: str 
             "original_deleted_message_id": MESSAGE,
             "new_message_id": 1701,
         }
+    if existing_reissue == "claimed":
+        del original["scheduled_reissue"]["new_message_id"]
     if existing_reissue == "sent":
         original["scheduled_reissue"]["presentation_status"] = "matched"
     ledger = {"entries": {ARTICLE: original}}
@@ -1441,3 +1443,37 @@ def test_real_reviewed_charnock_announcements_parse_without_drift():
         entities, quotes = m._expected_announcement_entities(rendered)
         assert len(quotes) == 2
         assert any(entity.type == "text_link" and entity.url == rendered.telegraph_url for entity in entities)
+
+
+@pytest.mark.parametrize("field", ["claimed_at_moscow", "sent_at_moscow"])
+def test_recovery_reserves_actual_dispatch_days_across_midnight(field):
+    day = datetime.fromisoformat("2026-11-27").date()
+    receipt = {"scheduled_on_moscow": "2026-11-26", field: "2026-11-26T21:01:00Z"}
+    with pytest.raises(RuntimeError, match="already occupied"):
+        m._require_v3_day_available([], {"entries": {"other": {"scheduled_reissue": receipt}}}, ARTICLE, day)
+
+
+@pytest.mark.parametrize(
+    "receipt",
+    [
+        None,
+        {},
+        {"scheduled_on_moscow": "2026-11-26", "state": "verified"},
+        {"scheduled_on_moscow": "2026-11-26", "sent_at_moscow": "2026-11-26"},
+    ],
+)
+def test_recovery_rejects_unresolved_replacement_dates(receipt):
+    with pytest.raises(RuntimeError, match="Unverifiable"):
+        m.article_receipt_days({"scheduled_reissue": receipt})
+
+
+@pytest.mark.parametrize("field", ["new_message_id", "sent_at_moscow", "verified_at_moscow", "presentation_status"])
+def test_claim_with_outcome_cannot_dispatch_again(monkeypatch, tmp_path, field):
+    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    original["scheduled_reissue"][field] = 1701
+    before = copy.deepcopy(ledger)
+    monkeypatch.setattr(m, "_prove_owner_deletion", lambda *_: pytest.fail("no provider read"))
+    with pytest.raises(RuntimeError, match="dispatch outcome evidence"):
+        m.execute(args)
+    assert ledger == before
