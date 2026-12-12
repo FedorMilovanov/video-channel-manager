@@ -374,6 +374,7 @@ def render_trainer_quiz_payload(
     options: tuple[str, ...],
     correct_option_ids: tuple[int, ...],
     explanation: str,
+    description: str | None = None,
 ) -> GenericTrainerQuizPayload:
     rendered, entities = render_quiz_trainer_explanation(explanation)
     base = render_poll_payload(
@@ -384,6 +385,7 @@ def render_trainer_quiz_payload(
         poll_type="quiz",
         correct_option_ids=correct_option_ids,
         explanation=rendered,
+        description=description,
     )
     fields = base.model_dump(mode="json", exclude={"provider_payload_sha256"})
     fields.update(schema_version=6, explanation_entities=[entity.model_dump(mode="json") for entity in entities])

@@ -53,6 +53,12 @@ QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
 PROFILE_PATH = ROOT / "content/telegram/channels/lordchrist-rich.json"
 BINDING_PATH = ROOT / "content/telegram/channels/lordchrist-target-binding.json"
 STATE_LEDGER_PREFIX = "content/telegram/lordchrist/quiz"
+_LEGACY_QUIZ_ITEM_PREFIXES = (
+    "lordchrist-quiz-s01-",
+    "lordchrist-quiz-s02-",
+    "lordchrist-quiz-s03-",
+    "lordchrist-quiz-s04-",
+)
 # Frozen evidence is still loadable for historical tests and the verified
 # 2026-10-29 manual canary. It is NOT an executable/current release source.
 ARCHIVED_QUIZ_DIR = QUIZ_DIR / "archived-old-queues"
@@ -157,7 +163,11 @@ def build_series_candidate(
         raise ValueError("quiz target binding channel differs from the selected channel profile")
     items = []
     for sequence, spec in enumerate(series.items, start=1):
-        payload = _render_spec_poll(profile, spec)
+        payload = _render_spec_poll(
+            profile,
+            spec,
+            include_trainer_cta=_requires_default_trainer_cta(profile, spec.publication_id),
+        )
         items.append(
             GenericReleaseItem(
                 sequence=sequence,
@@ -657,8 +667,23 @@ def build_poll_description(spec: LordchristQuizSpec) -> str | None:
     return description
 
 
-def _render_spec_poll(profile: TelegramChannelProfile, spec: LordchristQuizSpec) -> GenericPollPayload:
-    if spec.trainer_cta:
+def _requires_default_trainer_cta(profile: TelegramChannelProfile, publication_id: str) -> bool:
+    """Require the Bible Bot link on every new @lordchrist quiz, never rewrite frozen history."""
+    return (
+        profile.project_key == "lord-god-strength"
+        and profile.channel_username.casefold() == "@lordchrist"
+        and publication_id not in RETIRED_ONE_OFF_IDS
+        and not publication_id.startswith(_LEGACY_QUIZ_ITEM_PREFIXES)
+    )
+
+
+def _render_spec_poll(
+    profile: TelegramChannelProfile,
+    spec: LordchristQuizSpec,
+    *,
+    include_trainer_cta: bool = False,
+) -> GenericPollPayload:
+    if spec.trainer_cta or include_trainer_cta:
         return render_trainer_quiz_payload(
             profile,
             publication_id=spec.publication_id,
@@ -666,6 +691,7 @@ def _render_spec_poll(profile: TelegramChannelProfile, spec: LordchristQuizSpec)
             options=spec.options,
             correct_option_ids=(spec.correct_option_index,),
             explanation=spec.explanation,
+            description=build_poll_description(spec),
         )
     return render_poll_payload(
         profile,
@@ -688,7 +714,11 @@ def build_quiz_candidate(
         raise ValueError("quiz target binding differs from the selected channel profile")
     if binding.channel_username.casefold() != profile.channel_username.casefold():
         raise ValueError("quiz target binding channel differs from the selected channel profile")
-    payload = _render_spec_poll(profile, spec)
+    payload = _render_spec_poll(
+        profile,
+        spec,
+        include_trainer_cta=_requires_default_trainer_cta(profile, spec.publication_id),
+    )
     return GenericReleaseQueue(
         schema_name="video-channel-manager.telegram-release-queue",
         schema_version=1,

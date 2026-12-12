@@ -28,9 +28,9 @@ def test_pending_series04_explanations_preserve_every_editorial_character() -> N
     for item, expected_length in zip(items, (189, 172, 196), strict=True):
         explanation = item["explanation"]
         text, entities = render_quiz_trainer_explanation(explanation)
-        assert text == explanation.replace("\n\n", "\n") + "\n" + QUIZ_TRAINER_LABEL
+        assert text == explanation.replace("\n\n", "\n") + " " + QUIZ_TRAINER_LABEL
         assert len(text) == expected_length
-        assert text.count("\n") == 2
+        assert text.count("\n") == 1
         assert len(entities) == 1
         entity = entities[0]
         assert entity.type == "text_link"
@@ -43,7 +43,7 @@ def test_pending_series04_explanations_preserve_every_editorial_character() -> N
 def test_exact_url_and_utf16_offset_with_astral_and_markup_characters() -> None:
     source = "📖 Текст & <смысл>.\n\nЕвр. 10:11–14."
     text, (link,) = render_quiz_trainer_explanation(source)
-    assert text == source.replace("\n\n", "\n") + "\n" + QUIZ_TRAINER_LABEL
+    assert text == source.replace("\n\n", "\n") + " " + QUIZ_TRAINER_LABEL
     assert link.url == "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
     assert link.offset == len(text) - len(QUIZ_TRAINER_LABEL) + 1
     assert (
@@ -140,3 +140,8 @@ def test_receipt_rejects_noncanonical_expected_payload() -> None:
 def test_receipt_rejects_malformed_entity_object() -> None:
     text, entities = render_quiz_trainer_explanation("Текст.\n\nЕвр. 10:11–14.")
     assert not quiz_trainer_receipt_matches(text, entities, {"explanation": text, "explanation_entities": ["invalid"]})
+
+
+def test_scripture_reference_rejects_trailing_whitespace_before_cta() -> None:
+    with pytest.raises(ValueError, match="scripture reference"):
+        render_quiz_trainer_explanation("Текст.\n\nЕвр. 10:11–14. ")

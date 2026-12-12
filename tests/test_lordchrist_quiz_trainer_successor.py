@@ -74,7 +74,7 @@ def test_preview_preserves_history_and_never_grants_authority():
     candidate, projected = _preview(ledger)
     assert ledger.model_dump_json() == before
     assert candidate.release_id == f"{SERIES}-v2" and not candidate.release_authorized
-    assert candidate.candidate_digest() == "sha256:6850fd53a5f8135f6cb69e2e51d227c10bc7bca96b063dff1ee39b87c5728063"
+    assert candidate.candidate_digest() == "sha256:e07cc896bfa19070a22dced16818158558f86a3622a3f4bda3befa94fa93e64f"
     assert candidate.items[:5] == old.items[:5]
     for previous, current in zip(old.items, candidate.items, strict=True):
         entry = ledger.entries[previous.publication_id]
@@ -393,7 +393,7 @@ def test_committed_candidate_and_exact_successor_admission(tmp_path, monkeypatch
         update={"state": "skipped", "last_error": "synthetic expired slot"}
     )
     candidate, projected = _preview(ledger)
-    assert candidate.candidate_digest() == "sha256:f25853100ca803a6c67aad12653a3e50bb3d29be615abd79dab47fcac2c28a78"
+    assert candidate.candidate_digest() == "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
     assert not candidate.items[-3].payload.model_dump(mode="json").get("explanation_entities")
     assert all(item.payload.model_dump(mode="json").get("explanation_entities") for item in candidate.items[-2:])
     assert {
