@@ -476,9 +476,8 @@ def _provider_writer_job_text(relative: str, text: str) -> str:
 def test_reviewed_admission_extracts_only_the_serialized_writer(relative: str) -> None:
     text = (ROOT / relative).read_text(encoding="utf-8")
     writer = _provider_writer_job_text(relative, text)
-    assert {match.group("group") for match in CONCURRENCY_GROUP.finditer(writer)} == {
-        "lordchrist-telegram-publisher"
-    }
+    groups = {match.group("group") for match in CONCURRENCY_GROUP.finditer(writer)}
+    assert groups == {"lordchrist-telegram-publisher"}
     assert "cancel-in-progress: false" in writer
     assert {match.group("ref") for match in STATE_REF.finditer(writer)} == {"state/lordchrist-telegram"}
 
