@@ -483,7 +483,9 @@ def test_reviewed_admission_extracts_only_the_serialized_writer(relative: str) -
 
 
 @pytest.mark.parametrize("relative", sorted(_READ_ONLY_ADMISSION_WRITERS))
-@pytest.mark.parametrize("violation", ["extra-job", "write-permission", "secret", "credentials", "provider", "git-push"])
+@pytest.mark.parametrize(
+    "violation", ["extra-job", "write-permission", "secret", "credentials", "provider", "git-push"]
+)
 def test_reviewed_admission_never_exempts_a_second_writer(relative: str, violation: str) -> None:
     workflow = yaml.safe_load((ROOT / relative).read_text(encoding="utf-8"))
     admission = workflow["jobs"]["scheduled-admission"]
