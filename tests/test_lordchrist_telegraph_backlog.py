@@ -632,6 +632,48 @@ def test_main_falls_back_to_state_ref_without_claiming_freshness(tmp_path: Path,
     assert "СОСЕДНИЕ ЛЕЙНЫ @lordchrist" in backlog.render(saved)
 
 
+def test_lifecycle_view_reports_terminal_drift_and_unmonitored_platforms() -> None:
+    plan = {
+        "counts": {
+            "published": 11,
+            "overdue": 0,
+            "upcoming": 0,
+            "undated": 0,
+            "calendar_owned": 1,
+            "needs_reconciliation": 0,
+            "ledger_only": 0,
+        },
+        "calendar_owned": [{"publication_id": "lordchrist-telegraph-charnock-11"}],
+        "calendar_expired_counts": {
+            "total": 1,
+            "approval_present": 0,
+            "approval_missing": 1,
+            "editorial_hold": 0,
+            "approval_missing_or_held": 1,
+        },
+        "channel_lanes": {
+            "successor_depth_v3": {
+                "source_status": "complete",
+                "published": 30,
+                "pending": 30,
+                "pending_window_status": "undated",
+            }
+        },
+        "external_channels": {},
+    }
+    view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=date(2026, 12, 12))
+    assert view["source_status"] == "complete"
+    by_id = {queue["queue_id"]: queue for queue in view["queues"]}
+    assert by_id["lordchrist-successor-depth-v3"]["consistency"] == "drift_terminal_with_pending"
+    assert by_id["lordchrist-charnock-recovery-v3"]["consistency"] == "blocked"
+    assert by_id["lord-god-vk-postponed-wave"]["consistency"] == "unmonitored"
+    assert by_id["legendary-poet-instagram-reels"]["platform"] == "instagram"
+    assert view["drift_count"] >= 1
+    assert view["unmonitored_count"] >= 3
+    assert any("drift_terminal_with_pending" in line for line in view["lines"])
+    assert any("unmonitored" in line for line in view["lines"])
+
+
 def _bound_ledger(
     entries,
     *,

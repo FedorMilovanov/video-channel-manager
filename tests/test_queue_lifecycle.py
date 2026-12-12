@@ -1,0 +1,213 @@
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from video_channel_manager.queue_lifecycle import (
+    BLOCKED,
+    CONSISTENT,
+    DRAINED,
+    DRIFT_EXPIRED_CALENDAR,
+    DRIFT_TERMINAL_WITH_PENDING,
+    DRIFT_UNREADABLE,
+    UNMONITORED,
+    LifecycleRegistry,
+    QueueDeclaration,
+    QueueLifecycleError,
+    evaluate_queue,
+    evaluate_registry,
+    load_registry,
+    load_registry_from_text,
+    render,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+TODAY = date(2026, 12, 12)
+
+
+def _declaration(**overrides) -> QueueDeclaration:
+    payload = {
+        "queue_id": "test-queue",
+        "report_key": "test_lane",
+        "channel": "@test",
+        "platform": "telegram",
+        "executor": ".github/workflows/test-poster.yml",
+        "lifecycle": "active",
+        "owner": "FedorMilovanov",
+    }
+    payload.update(overrides)
+    return QueueDeclaration.model_validate(payload)
+
+
+def test_real_registry_is_valid_and_covers_every_platform() -> None:
+    registry = load_registry(ROOT)
+    platforms = {queue.platform for queue in registry.queues}
+    assert {"telegram", "vk", "instagram", "youtube"} <= platforms
+    assert len(registry.queues) == len({queue.queue_id for queue in registry.queues})
+    assert all(queue.executor for queue in registry.queues if queue.lifecycle == "active")
+
+
+def test_terminal_queue_requires_disposition_and_pending_cards_are_drift() -> None:
+    declaration = _declaration(lifecycle="retired", executor=None, terminal_disposition="executor retired")
+    status = evaluate_queue(
+        declaration,
+        {"source_status": "complete", "published": 30, "pending": 30, "pending_window_status": "undated"},
+        today=TODAY,
+    )
+    assert status.terminal is True
+    assert status.consistency == DRIFT_TERMINAL_WITH_PENDING
+    assert "30 pending cards" in status.reasons[0]
+
+
+def test_terminal_queue_without_pending_is_consistent() -> None:
+    declaration = _declaration(lifecycle="archived", executor=None, terminal_disposition="superseded")
+    status = evaluate_queue(
+        declaration,
+        {"source_status": "complete", "published": 12, "pending": 0, "pending_window_status": "none"},
+        today=TODAY,
+    )
+    assert status.consistency == CONSISTENT
+    assert status.reasons == ("terminal: superseded",)
+
+
+def test_active_queue_with_expired_calendar_is_drift() -> None:
+    status = evaluate_queue(
+        _declaration(),
+        {"source_status": "complete", "published": 0, "pending": 12, "pending_window_status": "expired"},
+        today=TODAY,
+    )
+    assert status.consistency == DRIFT_EXPIRED_CALENDAR
+
+
+def test_active_queue_fully_published_is_drained() -> None:
+    status = evaluate_queue(
+        _declaration(),
+        {"source_status": "complete", "published": 8, "pending": 0, "pending_window_status": "none"},
+        today=TODAY,
+    )
+    assert status.consistency == DRAINED
+
+
+def test_unreadable_evidence_is_drift() -> None:
+    status = evaluate_queue(
+        _declaration(),
+        {
+            "source_status": "invalid_schema_or_binding",
+            "published": 1,
+            "pending": 1,
+            "pending_window_status": "undated",
+        },
+        today=TODAY,
+    )
+    assert status.consistency == DRIFT_UNREADABLE
+
+
+def test_blocked_and_unmonitored_states() -> None:
+    blocked = evaluate_queue(
+        _declaration(lifecycle="blocked", executor=None),
+        {"source_status": "complete", "published": 2, "pending": 8, "pending_window_status": "undated"},
+        today=TODAY,
+    )
+    assert blocked.consistency == BLOCKED
+    unmonitored = evaluate_queue(_declaration(report_key=None), None, today=TODAY)
+    assert unmonitored.consistency == UNMONITORED
+    assert unmonitored.observed_state == "not_reported"
+
+
+def test_active_queue_requires_executor() -> None:
+    with pytest.raises(ValidationError, match="requires an executor"):
+        _declaration(executor=None)
+
+
+def test_terminal_disposition_only_on_terminal_queues() -> None:
+    with pytest.raises(ValidationError, match="requires a terminal_disposition"):
+        _declaration(lifecycle="retired", executor=None)
+    with pytest.raises(ValidationError, match="cannot declare a terminal_disposition"):
+        _declaration(terminal_disposition="unexpected")
+
+
+def test_registry_rejects_duplicate_identity() -> None:
+    payload = {
+        "schema_name": "video-channel-manager.queue-lifecycle-registry",
+        "schema_version": 1,
+        "as_of_date": "2026-12-12",
+        "queues": [
+            {
+                "queue_id": "same",
+                "report_key": "same",
+                "channel": "@a",
+                "platform": "telegram",
+                "executor": ".github/workflows/a.yml",
+                "lifecycle": "active",
+                "owner": "FedorMilovanov",
+            },
+            {
+                "queue_id": "same",
+                "report_key": "same",
+                "channel": "@b",
+                "platform": "telegram",
+                "executor": ".github/workflows/b.yml",
+                "lifecycle": "active",
+                "owner": "FedorMilovanov",
+            },
+        ],
+    }
+    with pytest.raises(QueueLifecycleError, match="unique"):
+        load_registry_from_text(json.dumps(payload))
+
+
+def test_registry_rejects_unknown_schema_and_malformed_json() -> None:
+    with pytest.raises(QueueLifecycleError, match="invalid lifecycle registry JSON"):
+        load_registry_from_text("{")
+    with pytest.raises(QueueLifecycleError, match="invalid lifecycle registry"):
+        load_registry_from_text(json.dumps({"schema_name": "other", "schema_version": 1, "queues": []}))
+
+
+def test_missing_registry_is_fail_closed(tmp_path: Path) -> None:
+    with pytest.raises(QueueLifecycleError, match="missing"):
+        load_registry(tmp_path)
+
+
+def test_evaluate_registry_keeps_declaration_order_and_renders() -> None:
+    registry = LifecycleRegistry.model_validate(
+        {
+            "schema_name": "video-channel-manager.queue-lifecycle-registry",
+            "schema_version": 1,
+            "as_of_date": "2026-12-12",
+            "queues": [
+                {
+                    "queue_id": "alpha",
+                    "report_key": "alpha_lane",
+                    "channel": "@a",
+                    "platform": "telegram",
+                    "executor": ".github/workflows/a.yml",
+                    "lifecycle": "active",
+                    "owner": "FedorMilovanov",
+                },
+                {
+                    "queue_id": "beta",
+                    "report_key": None,
+                    "channel": "@b",
+                    "platform": "vk",
+                    "executor": None,
+                    "lifecycle": "blocked",
+                    "owner": "FedorMilovanov",
+                },
+            ],
+        }
+    )
+    statuses = evaluate_registry(
+        registry,
+        {"alpha_lane": {"source_status": "complete", "published": 3, "pending": 4, "pending_window_status": "undated"}},
+        today=TODAY,
+    )
+    assert [status.queue_id for status in statuses] == ["alpha", "beta"]
+    assert statuses[0].consistency == CONSISTENT
+    assert statuses[1].consistency == UNMONITORED
+    lines = render(statuses)
+    assert lines[0].startswith("  [consistent] alpha")
+    assert "[unmonitored] beta" in lines[1]

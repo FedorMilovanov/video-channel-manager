@@ -19,6 +19,14 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from video_channel_manager.queue_lifecycle import (
+    REGISTRY_PATH,
+    QueueLifecycleError,
+    evaluate_registry,
+    load_registry,
+    render as render_lifecycle,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 QUEUE_PATH = Path("content/telegram/lordchrist/telegraph-v1/article-queue.json")
 LEDGER_PATH = Path("content/telegram/lordchrist/telegraph-v1/publication-ledger.json")
@@ -492,6 +500,58 @@ def summarize_external_channels(
             "lanes": svodka_lanes,
         }
     return channels or None
+
+
+def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) -> dict[str, Any]:
+    """Unified active/blocked/terminal view across every declared platform queue.
+
+    The registry is the durable declaration; the report's own lane evidence is the
+    observation.  Drift between the two is reported rather than resolved silently.
+    """
+
+    try:
+        registry = load_registry(repo_root)
+    except QueueLifecycleError as exc:
+        return {"source_status": "unavailable", "detail": str(exc), "queues": []}
+
+    observed: dict[str, dict[str, Any]] = {}
+    for key, stats in (plan.get("channel_lanes") or {}).items():
+        observed[key] = stats
+    external = plan.get("external_channels") or {}
+    milovi = external.get("milovi_cake") or {}
+    if isinstance(milovi.get("feed_index"), dict):
+        observed["milovi_feed"] = milovi["feed_index"]
+    svodka = external.get("svodka") or {}
+    for key, stats in (svodka.get("lanes") or {}).items():
+        observed[key] = stats
+
+    counts = plan.get("counts") or {}
+    observed["telegraph_v1"] = {
+        "source_status": "complete",
+        "published": counts.get("published", 0),
+        "pending": counts.get("overdue", 0) + counts.get("upcoming", 0) + counts.get("undated", 0),
+        "pending_window_status": "undated" if counts.get("undated") else "open",
+    }
+    calendar_owned = plan.get("calendar_owned") or []
+    expired = plan.get("calendar_expired_counts") or {}
+    observed["charnock_recovery_v3"] = {
+        "source_status": "complete",
+        "published": 0,
+        "pending": len(calendar_owned),
+        "pending_window_status": "expired" if expired.get("approval_missing_or_held") else "open",
+    }
+
+    statuses = evaluate_registry(registry, observed, today=today)
+    return {
+        "source_status": "complete",
+        "as_of_date": registry.as_of_date,
+        "registry_path": str(REGISTRY_PATH),
+        "queues": [status.model_dump(mode="json") for status in statuses],
+        "drift_count": sum(status.consistency.startswith("drift_") for status in statuses),
+        "unmonitored_count": sum(status.consistency == "unmonitored" for status in statuses),
+        "terminal_count": sum(status.terminal for status in statuses),
+        "lines": render_lifecycle(statuses),
+    }
 
 
 def load_calendar_manifest(path: Path) -> dict[str, dict[str, Any]]:
@@ -974,6 +1034,7 @@ def build_plan(
         result_plan["channel_lanes"] = channel_lanes
     if external_channels is not None:
         result_plan["external_channels"] = external_channels
+    result_plan["queue_lifecycle"] = build_lifecycle_view(repo_root, result_plan, today=today)
     return result_plan
 
 
@@ -1083,6 +1144,16 @@ def render(plan: dict[str, Any]) -> str:
         if isinstance(svodka, dict) and isinstance(svodka.get("lanes"), dict):
             for lane_key, s in svodka["lanes"].items():
                 lines.append(_render_lane(f"{svodka.get('channel_username', '@deep_info_life')} ({lane_key})", s))
+    lifecycle = plan.get("queue_lifecycle") or {}
+    if lifecycle.get("source_status") == "complete":
+        lines.append("\nЖИЗНЕННЫЙ ЦИКЛ ОЧЕРЕДЕЙ (реестр заявлен, отчёт наблюдает; drift — это дефект):")
+        lines.append(
+            f"  terminal={lifecycle.get('terminal_count')} drift={lifecycle.get('drift_count')} "
+            f"unmonitored={lifecycle.get('unmonitored_count')} as_of={lifecycle.get('as_of_date')}"
+        )
+        lines.extend(lifecycle.get("lines") or [])
+    elif lifecycle.get("source_status") == "unavailable":
+        lines.append(f"\nЖИЗНЕННЫЙ ЦИКЛ ОЧЕРЕДЕЙ: реестр недоступен — {lifecycle.get('detail')}")
     if plan["ledger_source"] == "absent":
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(
