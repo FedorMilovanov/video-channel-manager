@@ -35,7 +35,7 @@ def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -
     assert 'entries=load_recovery_calendar_v3(Path("."),require_approved=not readback_only)' in data
     assert 'readback_only=os.environ["RECOVERY_READBACK_ONLY"]=="true"' in data
     assert "approved=matches[0]" in data
-    assert "require_v3_release(approved)" in data
+    assert 'require_v3_release_approval(approved, load_release_approval_registry(Path(".")))' in data
     assert "LORDCHRIST_CHARNOCK_RECOVERY_V3_SHA256" in data
     assert "scheduled_reissue_preflight_status(state,approved)" in data
     assert "APPROVED_MANIFEST_SHA256" in data
@@ -117,7 +117,7 @@ def test_daily_readback_is_not_a_second_sender():
     assert "steps.due.outputs.mode == 'send' && secrets." in workflow
     assert '&& "${RECOVERY_READBACK_ONLY:-false}" != "true"' in script
     assert workflow.index('if os.environ["RECOVERY_READBACK_ONLY"]=="true"') < workflow.index(
-        "require_v3_release(approved)"
+        "require_v3_release_approval(approved"
     )
     assert workflow.index('print("mode=reconcile"') < workflow.index('print("mode=send"')
     block = script.split('if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then', 1)[1].split("stage prepare", 1)[0]

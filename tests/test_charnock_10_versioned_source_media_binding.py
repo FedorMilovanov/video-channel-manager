@@ -187,7 +187,7 @@ def test_workflow_checks_v3_binding_before_redundant_schedule() -> None:
         "scheduled_reissue_preflight_status(state,approved)"
     )
     assert "approved=matches[0]" in flow
-    assert "require_v3_release(approved)" in flow
+    assert 'require_v3_release_approval(approved, load_release_approval_registry(Path(".")))' in flow
     assert "scheduled_reissue_preflight_status(state,approved)" in flow
     assert "APPROVED_MANIFEST_SHA256" in flow
     assert "github.event_name == 'schedule'" in flow

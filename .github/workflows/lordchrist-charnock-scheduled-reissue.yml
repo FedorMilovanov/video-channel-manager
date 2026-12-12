@@ -110,9 +110,12 @@ jobs:
           from datetime import datetime
           from pathlib import Path
           from zoneinfo import ZoneInfo
+          from video_channel_manager.charnock_release_approval import (
+              load_release_approval_registry,
+              require_v3_release_approval,
+          )
           from video_channel_manager.lordchrist_charnock_reschedule import (
               load_recovery_calendar_v3,
-              require_v3_release,
               scheduled_reissue_preflight_status,
               select_sent_recovery,
           )
@@ -166,7 +169,7 @@ jobs:
           if status=="verified":
               print("Charnock edition already reissued and verified; backup trigger is a no-op")
               raise SystemExit(0)
-          require_v3_release(approved)
+          require_v3_release_approval(approved, load_release_approval_registry(Path(".")))
           with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
               print("publication_id="+matches[0]["publication_id"],file=out)
               print("mode=send",file=out)

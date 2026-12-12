@@ -599,7 +599,15 @@ def _select_due(
             "2026-11-21; no send or reissue is authorized by that correction"
         )
     if use_v3 and args.stage in ("prepare", "send"):
-        require_v3_release(entry)
+        # The calendar is SHA-pinned and unwritable, so release approval may also
+        # live in a separate registry bound to the exact calendar digest. Both
+        # sources are equivalent evidence; without either, live recovery is closed.
+        from video_channel_manager.charnock_release_approval import (
+            load_release_approval_registry,
+            require_v3_release_approval,
+        )
+
+        require_v3_release_approval(entry, load_release_approval_registry(args.repo_root))
     queue = load_telegraph_queue(args.repo_root / DEFAULT_QUEUE_PATH, args.repo_root)
     item = _find_item(queue, args.publication_id)
     if use_v3 and args.stage != "verify":
