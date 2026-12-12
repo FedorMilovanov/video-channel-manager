@@ -7,7 +7,7 @@ from threading import Barrier
 
 import pytest
 
-from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim
+from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim, dispatch_state_paths
 
 BRANCH = "state/test-telegram"
 CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
@@ -15,9 +15,7 @@ ENVELOPE = '{"intent_id":"same-intent"}'
 
 
 def git(root: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=15, check=False
-    )
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=15, check=False)
     if result.returncode:
         raise ValueError(f"Git {args[0]} failed")
     return result.stdout.strip()
@@ -40,7 +38,7 @@ def repository(tmp_path):
     git(seed, "checkout", "-b", BRANCH)
     (seed / "ledger.json").write_text("dispatching\n", encoding="utf-8")
     git(seed, "add", "ledger.json")
-    git(seed, "commit", "-m", "intent")
+    git(seed, "commit", "--no-gpg-sign", "-m", "intent")
     git(seed, "remote", "add", "origin", str(origin))
     git(seed, "push", "origin", BRANCH)
 
@@ -123,18 +121,65 @@ def test_validated_base_cannot_change_before_claim(repository):
 @pytest.mark.parametrize(
     ("project", "branch", "release", "publication", "ledger", "evidence"),
     [
-        ("lord-god-strength", "state/lordchrist-telegram", "lordchrist-quiz-series-04-v1", "quiz", "lordchrist/quiz/lordchrist-quiz-series-04-ledger.json", "lordchrist/quiz-series-dispatches"),
-        ("lord-god-strength", "state/lordchrist-telegram", "lordchrist-quiz-series-04-v2", "quiz", "lordchrist/quiz/lordchrist-quiz-series-04-ledger.json", "lordchrist/quiz-series-dispatches"),
-        ("lord-god-strength", "state/lordchrist-telegram", "lordchrist-shorts-v1-20261106", "short", "lordchrist/shorts-v1-publication-ledger.json", "lordchrist/dispatches/shorts-v1"),
-        ("lord-god-strength", "state/lordchrist-telegram", "lordchrist-shorts-v2-20261106", "short", "lordchrist/shorts-v2-publication-ledger.json", "lordchrist/dispatches/shorts-v2"),
-        ("svodka", "state/svodka-telegram", "svodka-release", "post", "svodka/publication-ledger.json", "svodka/dispatches"),
-        ("milovi-cake", "state/milovi-cake-telegram", "milovi-feed-123", "milovi-feed-123", "milovi-cake/feed/milovi-feed-123.json", "milovi-cake/feed-dispatches"),
-        ("legendary-poet", "state/legendary-poet-telegram", "legendary-poet-borodino-mamluks-quiz-20261209", "quiz", "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/ledger.json", "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/dispatches"),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-04-v1",
+            "quiz",
+            "lordchrist/quiz/lordchrist-quiz-series-04-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-04-v2",
+            "quiz",
+            "lordchrist/quiz/lordchrist-quiz-series-04-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-shorts-v1-20261106",
+            "short",
+            "lordchrist/shorts-v1-publication-ledger.json",
+            "lordchrist/dispatches/shorts-v1",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-shorts-v2-20261106",
+            "short",
+            "lordchrist/shorts-v2-publication-ledger.json",
+            "lordchrist/dispatches/shorts-v2",
+        ),
+        (
+            "svodka",
+            "state/svodka-telegram",
+            "svodka-release",
+            "post",
+            "svodka/publication-ledger.json",
+            "svodka/dispatches",
+        ),
+        (
+            "milovi-cake",
+            "state/milovi-cake-telegram",
+            "milovi-feed-123",
+            "milovi-feed-123",
+            "milovi-cake/feed/milovi-feed-123.json",
+            "milovi-cake/feed-dispatches",
+        ),
+        (
+            "legendary-poet",
+            "state/legendary-poet-telegram",
+            "legendary-poet-borodino-mamluks-quiz-20261209",
+            "quiz",
+            "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/ledger.json",
+            "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/dispatches",
+        ),
     ],
 )
 def test_paths_bind_existing_lane(project, branch, release, publication, ledger, evidence):
-    from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
-
     assert dispatch_state_paths(project, branch, release, publication, "777", "1") == (
         Path("content/telegram") / ledger,
         Path("content/telegram") / evidence / "777-1",
@@ -153,7 +198,5 @@ def test_paths_bind_existing_lane(project, branch, release, publication, ledger,
     ],
 )
 def test_paths_reject_unreviewed_state(project, branch, release, publication, run, attempt):
-    from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
-
     with pytest.raises(ValueError):
         dispatch_state_paths(project, branch, release, publication, run, attempt)

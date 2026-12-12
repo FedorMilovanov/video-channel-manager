@@ -7,7 +7,6 @@ import secrets
 from collections.abc import Callable
 from pathlib import Path
 
-
 Git = Callable[..., str]
 REMOTE_CLAIM_INTENT_PREFIX = "protected-git-v1-"
 
@@ -62,7 +61,6 @@ def consume_dispatch_claim(
         "user.email=telegram-dispatch-state@users.noreply.github.com",
         "commit",
         "--only",
-        "--no-gpg-sign",
         "-m",
         f"Consume Telegram dispatch intent {nonce}",
         "--",
