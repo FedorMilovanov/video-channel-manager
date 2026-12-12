@@ -22,6 +22,7 @@ from video_channel_manager.telegram_presentation import (
     formatting_entities_match,
     verify_rendered_post,
 )
+from video_channel_manager.telegram_retry_policy import valid_retry_after
 from video_channel_manager.telegram_state import utc_now, verify_dispatch_against_queue, verify_persisted_intent
 
 READ_ONLY_TRANSPORT_RETRIES = 2
@@ -124,11 +125,8 @@ def _api_call(
 
         parameters = body.get("parameters")
         retry_after: int | None = None
-        if isinstance(parameters, dict) and parameters.get("retry_after") is not None:
-            try:
-                retry_after = int(parameters["retry_after"])
-            except (TypeError, ValueError):
-                retry_after = None
+        if isinstance(parameters, dict):
+            retry_after = valid_retry_after(parameters.get("retry_after"))
 
         if mutation:
             if error_code == 429:

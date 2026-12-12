@@ -61,6 +61,7 @@ from video_channel_manager.telegram_publication_freshness import (
     skip_expired_pending_by_freshness,
 )
 
+from video_channel_manager.telegram_retry_policy import valid_retry_after
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -317,6 +318,7 @@ def _failure_outcome(
     effect: GenericSendProviderEffect,
     retryable: bool,
     error: str,
+    retry_after_seconds: int | None = None,
 ) -> GenericProviderOutcome:
     return GenericProviderOutcome(
         schema_name="video-channel-manager.telegram-generic-provider-outcome",
@@ -326,6 +328,8 @@ def _failure_outcome(
         intent_id=envelope.intent_id,
         provider_effect=effect,
         retryable=retryable,
+        retry_after_seconds=valid_retry_after(retry_after_seconds) if retryable else None,
+        retry_observed_at_utc=datetime.now(tz=UTC) if retryable else None,
         error=error,
         receipt=None,
     )
@@ -388,6 +392,7 @@ def _send_exact_payload(
             effect=effect,
             retryable=retryable,
             error=_safe_error(exc),
+            retry_after_seconds=exc.retry_after_seconds,
         )
     except LocalMediaUnavailable as exc:
         # Only the actual pre-request media reader can prove this local error.

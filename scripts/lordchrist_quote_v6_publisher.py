@@ -23,6 +23,7 @@ from video_channel_manager.telegram_presentation import (
     _RenderBuilder,
     formatting_entities_match,
 )
+from video_channel_manager.telegram_retry_policy import valid_retry_after
 from video_channel_manager.telegram_state import (
     daily_slot_closed_reason,
     initialize_ledger,
@@ -425,9 +426,12 @@ def send(root: Path) -> int:
     token = os.environ["LORDCHRIST_TELEGRAM_BOT_TOKEN"].strip()
     if not token:
         raise RuntimeError("missing Telegram credential")
-    # Never retry sendMessage. If outcome is ambiguous, leave a blocking may_exist state.
+    # Never retry sendMessage. Capture evidence for a later separately admitted attempt.
     import httpx
 
+    retryable = False
+    retry_after_seconds = None
+    retry_observed_at = None
     try:
         with httpx.Client(timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15), trust_env=False) as client:
             msg = _api_call(
@@ -455,7 +459,7 @@ def send(root: Path) -> int:
         if msg.get("text") != plain or not formatting_entities_match(entities, msg.get("entities")):
             raise TelegramApiError("provider text or formatting differs", provider_effect="may_exist")
         mid = msg.get("message_id")
-        if not isinstance(mid, int) or mid < 1:
+        if type(mid) is not int or mid < 1:
             raise TelegramApiError("provider message id invalid", provider_effect="may_exist")
         entry.state = "published"
         entry.provider_effect = "verified"
@@ -465,6 +469,10 @@ def send(root: Path) -> int:
         entry.last_error = None
     except TelegramApiError as exc:
         entry.last_error = str(exc)[:800]
+        if exc.retryable and exc.provider_effect in {"not_dispatched", "confirmed_absent"}:
+            retryable = True
+            retry_after_seconds = valid_retry_after(exc.retry_after_seconds)
+            retry_observed_at = utc_now()
         if exc.provider_effect == "may_exist":
             entry.state = "unknown"
             entry.provider_effect = "may_exist"
@@ -481,8 +489,12 @@ def send(root: Path) -> int:
     outcome = {
         "publication_id": post.publication_id,
         "queue_digest": queue.digest,
+        "payload_sha256": envelope.payload_sha256,
         "state": entry.state,
         "provider_effect": entry.provider_effect,
+        "retryable": retryable,
+        "retry_after_seconds": retry_after_seconds,
+        "retry_observed_at_utc": retry_observed_at.isoformat() if retry_observed_at is not None else None,
         "message_id": entry.message_id,
         "message_url": entry.message_url,
         "intent_id": envelope.intent_id,
