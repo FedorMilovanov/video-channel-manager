@@ -54,6 +54,22 @@ def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -
     assert "cancel-in-progress: false" in data
 
 
+def test_scheduled_reissue_survives_main_advance_without_weakening_exact_main() -> None:
+    """Regression: main moving between trigger and step must not fail the run.
+
+    The guarded writer still requires refs/heads/main and an exact main-history
+    commit proved by CI; only live equality with the *current* tip is replaced by
+    lineage, and dispatch keeps strict equality.
+    """
+    data = (WORKFLOWS / "lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
+    assert "python -m video_channel_manager.github_main_lineage" in data
+    assert '--sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"' in data
+    assert '[[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]' not in data
+    assert "telegram_github_quality_gate" in data
+    assert '[[ "$GITHUB_REF" == "refs/heads/main" ]] || exit 3' in data
+    assert '[[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 3' in data
+
+
 def test_retired_rich_and_telegraph_jobs_do_not_resolve_scheduled_articles() -> None:
     rich = (WORKFLOWS / "lordchrist-telegram-poster.yml").read_text(encoding="utf-8")
     rich_job = rich.split("\n  charnock-rich:", 1)[1]
@@ -90,10 +106,13 @@ def test_daily_readback_is_not_a_second_sender():
         "matches=[i for i in entries", 1
     )[0]
     assert "select_sent_recovery(state,entries)" in daily and "raise SystemExit(0)" in daily
-    gate = workflow.split('if [[ "$RECOVERY_READBACK_ONLY" != "true" ]]; then', 1)[1].split('[[ "$(gh api', 1)[0]
+    gate = workflow.split('if [[ "$RECOVERY_READBACK_ONLY" != "true" ]]; then', 1)[1].split(
+        "python -m video_channel_manager.github_main_lineage", 1
+    )[0]
     assert '[[ "$ENABLED" == "true" ]]' in gate
     assert "APPROVED_MANIFEST_SHA256" in gate
-    assert gate.rstrip().endswith("fi")
+    gate_code = "\n".join(line for line in gate.splitlines() if not line.lstrip().startswith("#"))
+    assert gate_code.rstrip().endswith("fi")
     assert 'select_sent_recovery(state,[approved],publication_id=approved["publication_id"])' in workflow
     assert "steps.due.outputs.mode == 'send' && secrets." in workflow
     assert '&& "${RECOVERY_READBACK_ONLY:-false}" != "true"' in script

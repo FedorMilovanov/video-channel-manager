@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 import video_channel_manager.telegram_github_quality_gate as quality_gate
+from video_channel_manager.github_main_lineage import MainLineageError
 from video_channel_manager.telegram_github_quality_gate import (
     require_current_main_ref,
     require_successful_quality_run,
@@ -233,6 +234,72 @@ def test_cli_uses_bounded_wait_only_for_scheduled_execution(
     assert quality_gate.main() == 0
     assert captured["wait_seconds"] == expected_wait
     assert '"quality_proven": true' in capsys.readouterr().out
+
+
+def test_quality_gate_scheduled_run_tolerates_main_that_advanced(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: a main push between trigger and step must not fail a scheduled run."""
+    fake_time = _FakeTime()
+    run_reads = 0
+
+    def fake_github_json(url: str, *, token: str) -> dict[str, Any]:
+        nonlocal run_reads
+        run_reads += 1
+        if run_reads == 1:
+            return {"workflow_runs": []}
+        return {"workflow_runs": [_run(id=778)]}
+
+    monkeypatch.setattr(quality_gate, "_safe_github_json", fake_github_json)
+    monkeypatch.setattr(
+        quality_gate,
+        "fetch_main_lineage",
+        lambda **_kwargs: {"status": "ahead", "ahead_by": 44, "behind_by": 0},
+    )
+    monkeypatch.setattr(quality_gate, "time", fake_time)
+
+    selected = require_successful_quality_run(
+        api_url="https://api.github.test",
+        repository="owner/repo",
+        token="token",
+        workflow_file=WORKFLOW,
+        head_sha=SHA,
+        wait_seconds=30,
+        poll_seconds=10,
+        allow_advanced_main=True,
+    )
+
+    assert selected["id"] == 778
+    assert fake_time.sleeps == [10]
+
+
+def test_quality_gate_scheduled_run_still_rejects_diverged_main(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        quality_gate,
+        "fetch_main_lineage",
+        lambda **_kwargs: {"status": "diverged", "ahead_by": 2, "behind_by": 4},
+    )
+
+    with pytest.raises(MainLineageError, match="diverged from main"):
+        require_successful_quality_run(
+            api_url="https://api.github.test",
+            repository="owner/repo",
+            token="token",
+            workflow_file=WORKFLOW,
+            head_sha=SHA,
+            allow_advanced_main=True,
+        )
+
+
+def test_quality_gate_strict_mode_rejects_advanced_main(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(quality_gate, "_safe_github_json", lambda url, *, token: _main_ref("2" * 40))
+
+    with pytest.raises(ValueError, match="no longer the current main commit"):
+        require_successful_quality_run(
+            api_url="https://api.github.test",
+            repository="owner/repo",
+            token="token",
+            workflow_file=WORKFLOW,
+            head_sha=SHA,
+        )
 
 
 @pytest.mark.parametrize(

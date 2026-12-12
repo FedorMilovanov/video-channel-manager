@@ -9,6 +9,11 @@ import urllib.parse
 import urllib.request
 from typing import Any, cast
 
+from video_channel_manager.github_main_lineage import (
+    fetch_main_lineage,
+    require_main_lineage,
+)
+
 ALLOWED_QUALITY_EVENTS = frozenset({"push", "workflow_dispatch"})
 SCHEDULED_QUALITY_WAIT_SECONDS = 420.0
 
@@ -96,6 +101,7 @@ def require_successful_quality_run(
     head_sha: str,
     wait_seconds: float = 0,
     poll_seconds: float = 10,
+    allow_advanced_main: bool = False,
 ) -> dict[str, Any]:
     if re.fullmatch(r"[0-9a-f]{40}", head_sha) is None:
         raise ValueError("quality gate requires an exact 40-character GitHub SHA")
@@ -125,8 +131,20 @@ def require_successful_quality_run(
     deadline = time.monotonic() + wait_seconds
 
     while True:
-        main_ref = _safe_github_json(main_ref_url, token=token)
-        require_current_main_ref(main_ref, head_sha=head_sha)
+        if allow_advanced_main:
+            # A scheduled run checks out the main tip at trigger time.  Main may
+            # advance before the step runs; the exact commit is still main
+            # history, so prove ancestry instead of live equality.
+            compare = fetch_main_lineage(api_url=api_url, repository=repository, token=token, head_sha=head_sha)
+            require_main_lineage(
+                compare,
+                head_sha=head_sha,
+                ref="refs/heads/main",
+                allow_advanced_main=True,
+            )
+        else:
+            main_ref = _safe_github_json(main_ref_url, token=token)
+            require_current_main_ref(main_ref, head_sha=head_sha)
 
         payload = _safe_github_json(runs_url, token=token)
         try:
@@ -153,9 +171,10 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = parser().parse_args()
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     wait_seconds = args.wait_seconds
     if wait_seconds is None:
-        wait_seconds = SCHEDULED_QUALITY_WAIT_SECONDS if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else 0
+        wait_seconds = SCHEDULED_QUALITY_WAIT_SECONDS if event_name == "schedule" else 0
     run = require_successful_quality_run(
         api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
         repository=os.environ.get("GITHUB_REPOSITORY", ""),
@@ -164,12 +183,14 @@ def main() -> int:
         head_sha=args.sha,
         wait_seconds=wait_seconds,
         poll_seconds=args.poll_seconds,
+        allow_advanced_main=event_name == "schedule",
     )
     print(
         json.dumps(
             {
                 "quality_proven": True,
                 "current_main_proven": True,
+                "advanced_main_tolerated": event_name == "schedule",
                 "workflow": args.workflow,
                 "head_sha": args.sha,
                 "run_id": run.get("id"),
