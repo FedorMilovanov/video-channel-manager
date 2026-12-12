@@ -30,6 +30,10 @@ MUTATION_TRANSPORT_RETRIES = 0
 _PREVIEWABLE_URL_RE = re.compile(r"(?i)(?:https?://|www\.)\S+")
 
 
+class LocalMediaUnavailable(ValueError):
+    """Exact local bytes could not be loaded before any HTTP request."""
+
+
 class GenericTargetProof(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -684,11 +688,8 @@ def _verify_returned_chat(message: dict[str, Any], target: GenericTargetProof) -
 
 
 def _message_id(message: dict[str, Any]) -> int:
-    try:
-        message_id = int(message["message_id"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise TelegramApiError("Telegram returned an invalid message_id", provider_effect="may_exist") from exc
-    if message_id <= 0:
+    message_id = message.get("message_id")
+    if type(message_id) is not int or message_id <= 0:
         raise TelegramApiError("Telegram returned an invalid message_id", provider_effect="may_exist")
     return message_id
 
@@ -743,12 +744,12 @@ def _read_exact_photo_media(payload: GenericPhotoPayload | GenericIllustratedQui
     try:
         media = Path(payload.media_path).read_bytes()
     except OSError as exc:
-        raise ValueError(f"unable to read exact Telegram photo media: {payload.media_path}") from exc
+        raise LocalMediaUnavailable(f"unable to read exact Telegram photo media: {payload.media_path}") from exc
     if len(media) != payload.media_byte_size:
-        raise ValueError("Telegram photo media byte-size differs from reviewed payload")
+        raise LocalMediaUnavailable("Telegram photo media byte-size differs from reviewed payload")
     actual_sha256 = "sha256:" + hashlib.sha256(media).hexdigest()
     if actual_sha256 != payload.media_sha256:
-        raise ValueError("Telegram photo media SHA-256 differs from reviewed payload")
+        raise LocalMediaUnavailable("Telegram photo media SHA-256 differs from reviewed payload")
     return media
 
 
