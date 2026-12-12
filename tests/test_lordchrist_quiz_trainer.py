@@ -140,3 +140,8 @@ def test_receipt_rejects_noncanonical_expected_payload() -> None:
 def test_receipt_rejects_malformed_entity_object() -> None:
     text, entities = render_quiz_trainer_explanation("Текст.\n\nЕвр. 10:11–14.")
     assert not quiz_trainer_receipt_matches(text, entities, {"explanation": text, "explanation_entities": ["invalid"]})
+
+
+def test_scripture_reference_rejects_trailing_whitespace_before_cta() -> None:
+    with pytest.raises(ValueError, match="scripture reference"):
+        render_quiz_trainer_explanation("Текст.\\n\\nЕвр. 10:11–14. ")
