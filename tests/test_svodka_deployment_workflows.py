@@ -181,7 +181,9 @@ def test_skipped_send_reconciliation_is_provider_free_and_quality_proven() -> No
     _assert_materialized_release_contract(workflow)
     _assert_dual_current_main_quality(workflow)
     assert "provider send step is not proven skipped; reconciliation is forbidden" in workflow
-    assert 'provider_effect="confirmed_absent"' in workflow
+    assert 'provider_effect="not_dispatched"' in workflow
+    assert "retry_observed_at_utc=datetime.now(tz=UTC)" in workflow
+    assert "intent_id=envelope.intent_id," in workflow
     assert "retryable=True" in workflow
     assert "sendMessage" not in workflow
     assert "sendPoll" not in workflow

@@ -73,7 +73,7 @@ def test_reconciliation_requires_completed_matching_exact_github_attempt_and_pro
     assert "provider send step is not proven skipped; reconciliation is forbidden" in workflow
 
 
-def test_reconciliation_writes_confirmed_absent_outcome_only_after_proof() -> None:
+def test_reconciliation_writes_not_dispatched_outcome_only_after_proof() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
     proof_index = workflow.index("Prove original provider send step never ran")
@@ -88,8 +88,9 @@ def test_reconciliation_writes_confirmed_absent_outcome_only_after_proof() -> No
     assert '[[ "$parent_sha" == "$SVODKA_SKIPPED_STATE_BASE_SHA" ]]' in workflow
     assert '[[ "$remote_before" == "$parent_sha" ]]' in workflow
     assert '--sha "$GITHUB_SHA"' in workflow
-    assert 'provider_effect="confirmed_absent"' in workflow
+    assert 'provider_effect="not_dispatched"' in workflow
     assert "retryable=True" in workflow
+    assert "retry_observed_at_utc=datetime.now(tz=UTC)" in workflow
     assert "apply-outcome" in workflow
     assert "reconciliation-proof.json" in workflow
     assert "outcome.json" in workflow

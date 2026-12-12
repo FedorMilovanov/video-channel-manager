@@ -10,18 +10,27 @@ import argparse
 import hashlib
 import json
 import os
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
     require_no_cross_track_unresolved_effects,
 )
-from video_channel_manager.telegram_models import TelegramLedger
+from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX, consume_dispatch_claim
+from video_channel_manager.telegram_models import DispatchEnvelope, LedgerEntry, TelegramLedger
+from video_channel_manager.telegram_multichannel_cli import _require_state_origin, _state_git
 from video_channel_manager.telegram_presentation import (
     TelegramTextEntity,
     _RenderBuilder,
     formatting_entities_match,
+)
+from video_channel_manager.telegram_retry_policy import (
+    RetryAttempt,
+    RetryDecision,
+    plan_recorded_retry,
+    plan_retry,
+    valid_retry_after,
 )
 from video_channel_manager.telegram_state import (
     daily_slot_closed_reason,
@@ -330,6 +339,52 @@ def init(root: Path) -> None:
     print(json.dumps({"initialized": True, "entries": 30, "queue_digest": queue.digest}))
 
 
+def _v6_retry_window(mode: str, now: datetime) -> tuple[datetime, datetime]:
+    date = now.astimezone(MOSCOW).date()
+    if mode == "scheduled":
+        start = datetime.combine(date, time(10), tzinfo=MOSCOW)
+        return start, start + timedelta(minutes=660)
+    start = datetime.combine(date, time.min, tzinfo=MOSCOW)
+    return start, start + timedelta(days=1)
+
+
+def _v6_retry_admission(
+    queue_digest: str,
+    entry: LedgerEntry,
+    *,
+    mode: str,
+    now: datetime,
+    run_id: str,
+    run_attempt: str,
+    dispatching: bool = False,
+) -> RetryDecision:
+    if not entry.retry_history:
+        if dispatching or entry.provider_effect == "impossible":
+            return RetryDecision(True, "initial dispatch")
+        return RetryDecision(False, "no durable retry history; reconciliation required")
+    start, end = _v6_retry_window(mode, now)
+    return plan_recorded_retry(
+        entry.retry_history,
+        release_digest=queue_digest,
+        payload_digest=entry.payload_sha256,
+        dispatch_mode=mode,
+        provider_effect=entry.retry_history[-1].provider_effect if dispatching else entry.provider_effect,
+        now=now,
+        window_start=start,
+        window_end=end,
+        next_run_id=run_id,
+        next_run_attempt=run_attempt,
+    )
+
+
+def _require_v6_send_window(envelope: DispatchEnvelope, now: datetime) -> None:
+    start, end = _v6_retry_window(envelope.dispatch_mode, now)
+    age = now - envelope.prepared_at_utc
+    if not start <= envelope.prepared_at_utc <= now < end or age > timedelta(minutes=15):
+        raise ValueError("prepared v6 dispatch expired before provider call; reconcile without replay")
+    validate_schedule(envelope.dispatch_mode, now)
+
+
 def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     queue = dispatch_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
@@ -380,6 +435,17 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     # A blocked editorial release is never a due slot; an approved late run
     # still fails closed before any Telegram preflight or protected-state write.
     validate_schedule(mode, now)
+    retry = _v6_retry_admission(
+        queue.digest,
+        ledger.entries[post.publication_id],
+        mode=mode,
+        now=now,
+        run_id=os.environ["GITHUB_RUN_ID"],
+        run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+    )
+    if not retry.eligible:
+        print(json.dumps({"prepared": False, "reason": retry.reason}))
+        return 3
     proof, _token = target_from_provider()
     result = prepare_next(
         queue,
@@ -393,6 +459,7 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
         expected_publication_id=expected_id,
         scheduled_slot="morning" if mode == "scheduled" else None,
         now=now,
+        remote_claim_required=True,
     )
     if result.envelope is None:
         print(json.dumps({"prepared": False, "reason": result.reason}))
@@ -403,6 +470,52 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     save_ledger(path, ledger)
     print(json.dumps({"prepared": True, "publication_id": post.publication_id, "payload_sha256": post.payload_sha256}))
     return 0
+
+
+def _consume_v6_intent(
+    root: Path,
+    queue: QuoteV6NativeQueue,
+    ledger: TelegramLedger,
+    envelope: DispatchEnvelope,
+) -> None:
+    """Bind the existing V6 evidence directory to one protected-state CAS winner."""
+    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
+        raise ValueError("legacy quote-v6 intent is recovery-only; never resend")
+    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+    if any(not value.isascii() or not value.isdecimal() or value.startswith("0") for value in (run, attempt)):
+        raise ValueError("quote-v6 intent requires exact positive numeric run provenance")
+    state_root = root.resolve() / STATE_PATH
+    if state_root.resolve() != state_root:
+        raise ValueError("quote-v6 protected checkout must not be redirected")
+    if Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root:
+        raise ValueError("quote-v6 dispatch requires its canonical state checkout")
+    _require_state_origin(state_root)
+    evidence = Path("content/telegram/lordchrist/dispatches/v6") / f"{run}-{attempt}"
+    dispatch_rel = evidence / "dispatch.json"
+    base = _state_git(state_root, "rev-parse", "HEAD")
+    for path in (STATE_LEDGER, dispatch_rel):
+        relative = path.as_posix()
+        if (state_root / path).resolve() != state_root / path:
+            raise ValueError("quote-v6 ledger or dispatch path is redirected")
+        if _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError("quote-v6 requires tracked ledger and committed dispatch")
+    committed_ledger = TelegramLedger.model_validate_json(
+        _state_git(state_root, "show", f"{base}:{STATE_LEDGER.as_posix()}")
+    )
+    committed_dispatch = DispatchEnvelope.model_validate_json(
+        _state_git(state_root, "show", f"{base}:{dispatch_rel.as_posix()}")
+    )
+    if committed_ledger != ledger or committed_dispatch != envelope:
+        raise ValueError("quote-v6 runtime differs from committed ledger or dispatch")
+    verify_persisted_intent(queue, committed_ledger, committed_dispatch)
+    consume_dispatch_claim(
+        state_root,
+        "state/lordchrist-telegram",
+        state_root / evidence / "claim.json",
+        envelope.model_dump_json(),
+        base,
+        _state_git,
+    )
 
 
 def send(root: Path) -> int:
@@ -420,14 +533,30 @@ def send(root: Path) -> int:
     # Re-check the exact approved PR and digest before the irreversible POST.
     require_semantic_approval(root, queue, post)
     now = utc_now()
-    if now - envelope.prepared_at_utc.astimezone(UTC) > timedelta(minutes=15):
-        raise ValueError("prepared v6 dispatch expired before provider call")
+    _require_v6_send_window(envelope, now)
+    retry = _v6_retry_admission(
+        queue.digest,
+        entry,
+        mode=envelope.dispatch_mode,
+        now=envelope.prepared_at_utc,
+        run_id=envelope.workflow_run_id,
+        run_attempt=envelope.workflow_run_attempt,
+        dispatching=True,
+    )
+    if not retry.eligible:
+        raise ValueError(retry.reason)
     token = os.environ["LORDCHRIST_TELEGRAM_BOT_TOKEN"].strip()
     if not token:
         raise RuntimeError("missing Telegram credential")
-    # Never retry sendMessage. If outcome is ambiguous, leave a blocking may_exist state.
+    _consume_v6_intent(root, queue, ledger, envelope)
+    # A slow state transaction must not extend the approved dispatch lease.
+    _require_v6_send_window(envelope, utc_now())
+    # Never retry sendMessage. Capture evidence for a later separately admitted attempt.
     import httpx
 
+    retryable = False
+    retry_after_seconds = None
+    retry_observed_at = None
     try:
         with httpx.Client(timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15), trust_env=False) as client:
             msg = _api_call(
@@ -455,7 +584,7 @@ def send(root: Path) -> int:
         if msg.get("text") != plain or not formatting_entities_match(entities, msg.get("entities")):
             raise TelegramApiError("provider text or formatting differs", provider_effect="may_exist")
         mid = msg.get("message_id")
-        if not isinstance(mid, int) or mid < 1:
+        if type(mid) is not int or mid < 1:
             raise TelegramApiError("provider message id invalid", provider_effect="may_exist")
         entry.state = "published"
         entry.provider_effect = "verified"
@@ -465,6 +594,10 @@ def send(root: Path) -> int:
         entry.last_error = None
     except TelegramApiError as exc:
         entry.last_error = str(exc)[:800]
+        if exc.retryable and exc.provider_effect in {"not_dispatched", "confirmed_absent"}:
+            retryable = True
+            retry_after_seconds = valid_retry_after(exc.retry_after_seconds)
+            retry_observed_at = utc_now()
         if exc.provider_effect == "may_exist":
             entry.state = "unknown"
             entry.provider_effect = "may_exist"
@@ -472,6 +605,35 @@ def send(root: Path) -> int:
             entry.state = "failed"
             entry.provider_effect = exc.provider_effect
             entry.intent_id = None
+            if retryable and retry_observed_at is not None:
+                evidence = RetryAttempt(
+                    intent_id=envelope.intent_id,
+                    workflow_run_id=envelope.workflow_run_id,
+                    workflow_run_attempt=envelope.workflow_run_attempt,
+                    release_digest=envelope.queue_digest,
+                    payload_digest=envelope.payload_sha256,
+                    dispatch_mode=envelope.dispatch_mode,
+                    provider_effect="not_dispatched" if exc.provider_effect == "not_dispatched" else "confirmed_absent",
+                    attempted_at_utc=envelope.prepared_at_utc,
+                    observed_at_utc=retry_observed_at,
+                    retry_after_seconds=retry_after_seconds,
+                )
+                entry.retry_history = (*entry.retry_history, evidence)
+                start, end = _v6_retry_window(envelope.dispatch_mode, envelope.prepared_at_utc)
+                decision = plan_retry(
+                    provider_effect=evidence.provider_effect,
+                    retryable=True,
+                    retry_after_seconds=evidence.retry_after_seconds,
+                    attempts_completed=len(entry.retry_history),
+                    observed_at=retry_observed_at,
+                    now=retry_observed_at,
+                    window_start=start,
+                    window_end=end,
+                )
+                # Only a future eligible retry in this same window becomes pending.
+                # The outer workflow must still commit this outcome before a new intent.
+                if decision.reason == "retry delay has not elapsed":
+                    entry.state = "pending"
     except Exception as exc:
         # No duplicate after uncertain transport or provider parsing.
         entry.state = "unknown"
@@ -481,8 +643,12 @@ def send(root: Path) -> int:
     outcome = {
         "publication_id": post.publication_id,
         "queue_digest": queue.digest,
+        "payload_sha256": envelope.payload_sha256,
         "state": entry.state,
         "provider_effect": entry.provider_effect,
+        "retryable": retryable,
+        "retry_after_seconds": retry_after_seconds,
+        "retry_observed_at_utc": retry_observed_at.isoformat() if retry_observed_at is not None else None,
         "message_id": entry.message_id,
         "message_url": entry.message_url,
         "intent_id": envelope.intent_id,
