@@ -244,7 +244,24 @@ def test_every_new_lordchrist_quiz_gets_the_bible_bot_link_by_default() -> None:
     )
     one_off = quiz.build_quiz_candidate(profile, one_off_spec, binding).items[0].payload
     assert isinstance(one_off, transport.GenericTrainerQuizPayload)
+    assert one_off.description is None
     assert one_off.explanation.endswith(" Проверь себя ещё!")
+
+    # Default CTA must not erase the existing V1 pre-vote description.
+    one_off_v1_spec = one_off_spec.model_copy(
+        update={
+            "publication_id": "lordchrist-quiz-future-oneoff-v1",
+            "scheduled_at": one_off_spec.scheduled_at + timedelta(days=2),
+            "layout": "v1",
+            "hashtags": "#Библия #Викторина",
+        }
+    )
+    one_off_v1 = quiz.build_quiz_candidate(profile, one_off_v1_spec, binding).items[0].payload
+    assert isinstance(one_off_v1, transport.GenericTrainerQuizPayload)
+    assert one_off_v1.description == quiz.build_poll_description(one_off_v1_spec)
+    assert "Ответ и объяснение — сразу после голосования." in (one_off_v1.description or "")
+    assert "#Библия #Викторина" in (one_off_v1.description or "")
+    assert one_off_v1.explanation.endswith(" Проверь себя ещё!")
 
     future_items = [
         item.model_copy(

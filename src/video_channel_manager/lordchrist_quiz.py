@@ -691,6 +691,7 @@ def _render_spec_poll(
             options=spec.options,
             correct_option_ids=(spec.correct_option_index,),
             explanation=spec.explanation,
+            description=build_poll_description(spec),
         )
     return render_poll_payload(
         profile,
