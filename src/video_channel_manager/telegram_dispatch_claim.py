@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 Git = Callable[..., str]
+REMOTE_CLAIM_INTENT_PREFIX = "protected-git-v1-"
 
 
 def _remote_head(root: Path, branch: str, git: Git) -> str:
@@ -102,7 +103,9 @@ def dispatch_state_paths(
         return root / "publication-ledger.json", root / "dispatches" / run
     if project == "milovi-cake" and branch == "state/milovi-cake-telegram" and release_id == publication_id:
         root = Path("content/telegram/milovi-cake")
-        if publication_id.startswith("milovi-feed-") and all(c.isascii() and (c.isalnum() or c == "-") for c in publication_id):
+        if publication_id.startswith("milovi-feed-") and all(
+            c.isascii() and (c.isalnum() or c == "-") for c in publication_id
+        ):
             return root / "feed" / f"{publication_id}.json", root / "feed-dispatches" / run
     if project == "legendary-poet" and branch == "state/legendary-poet-telegram":
         if release_id == "legendary-poet-borodino-mamluks-quiz-20261209":

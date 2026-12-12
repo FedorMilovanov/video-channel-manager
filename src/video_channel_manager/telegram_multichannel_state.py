@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX
 from video_channel_manager.telegram_multichannel_release import GenericReleaseItem, GenericReleaseQueue, load_release
 from video_channel_manager.telegram_multichannel_audio import GenericAudioPayload
 from video_channel_manager.telegram_multichannel_video import GenericVideoPayload
@@ -821,6 +822,8 @@ def prepare_next(
 
     entry = ledger.entries[item.publication_id]
     intent_id = secrets.token_hex(16)
+    if not isinstance(item.payload, GenericAudioPayload):
+        intent_id = REMOTE_CLAIM_INTENT_PREFIX + intent_id
     entry.state = "dispatching"
     entry.provider_effect = "may_exist"
     entry.intent_id = intent_id

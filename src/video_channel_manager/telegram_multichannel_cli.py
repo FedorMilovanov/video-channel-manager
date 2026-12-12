@@ -15,6 +15,11 @@ from pydantic import BaseModel, ValidationError
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_dispatch_claim import (
+    REMOTE_CLAIM_INTENT_PREFIX,
+    consume_dispatch_claim,
+    dispatch_state_paths,
+)
 from video_channel_manager.telegram_multichannel_outcome import (
     GenericProviderOutcome,
     GenericSendProviderEffect,
@@ -702,6 +707,57 @@ def _recover_remote_audio_outcome(
     return outcome
 
 
+def _consume_protected_generic_intent(
+    profile: TelegramChannelProfile,
+    release: GenericReleaseQueue,
+    ledger_path: Path,
+    ledger: GenericPublicationLedger,
+    envelope: GenericDispatchEnvelope,
+) -> None:
+    # Old unresolved intents predate durable consumption evidence. They are
+    # recovery-only: absence of a claim file cannot prove absence of a POST.
+    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
+        raise ValueError("legacy Telegram intent is recovery-only; never resend")
+    ledger_rel, evidence_rel = dispatch_state_paths(
+        profile.project_key,
+        profile.state_branch,
+        release.release_id,
+        envelope.publication_id,
+        envelope.workflow_run_id,
+        envelope.workflow_run_attempt,
+    )
+    root = Path(_state_git(ledger_path.parent, "rev-parse", "--show-toplevel")).resolve()
+    _require_state_origin(root)
+    if ledger_path != root / ledger_rel:
+        raise ValueError("Telegram dispatch requires its canonical protected ledger path")
+    dispatch_rel = evidence_rel / "dispatch.json"
+    dispatch_path = root / dispatch_rel
+    if dispatch_path.resolve() != dispatch_path:
+        raise ValueError("Telegram committed dispatch path must not be redirected")
+    base = _state_git(root, "rev-parse", "HEAD")
+    for path in (ledger_rel, dispatch_rel):
+        relative = path.as_posix()
+        if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError("Telegram dispatch requires exact tracked ledger and envelope")
+    committed_ledger = GenericPublicationLedger.model_validate_json(
+        _state_git(root, "show", f"{base}:{ledger_rel.as_posix()}")
+    )
+    committed_dispatch = GenericDispatchEnvelope.model_validate_json(
+        _state_git(root, "show", f"{base}:{dispatch_rel.as_posix()}")
+    )
+    if committed_ledger != ledger or committed_dispatch != envelope:
+        raise ValueError("Telegram dispatch differs from committed ledger or envelope")
+    verify_persisted_intent(release, committed_ledger, committed_dispatch)
+    consume_dispatch_claim(
+        root,
+        profile.state_branch,
+        root / evidence_rel / "claim.json",
+        envelope.model_dump_json(),
+        base,
+        _state_git,
+    )
+
+
 def _send_persisted_once(
     profile: TelegramChannelProfile,
     release: GenericReleaseQueue,
@@ -709,7 +765,7 @@ def _send_persisted_once(
     envelope: GenericDispatchEnvelope,
     outcome_path: Path,
 ) -> GenericProviderOutcome:
-    """Consume a persisted intent once on the same canonical local ledger."""
+    """Consume a persisted intent once on its canonical protected state ref."""
     require_execution_not_held(release)
     _require_runtime_profile(profile, release)
     _require_release_target(release, envelope.target)
@@ -738,6 +794,8 @@ def _send_persisted_once(
             raise ValueError("audio dispatch requires the exact committed intent envelope")
         if intent_path.is_symlink() or _load_model(intent_path, GenericDispatchEnvelope) != envelope:
             raise ValueError("audio dispatch differs from the committed intent envelope")
+    if state_root is None:
+        _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
     claim.parent.mkdir(parents=True, exist_ok=True)
     try:
         with claim.open("x", encoding="utf-8", newline="\n") as handle:
