@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
+  "publication_id": "lordchrist-ryle-nature-of-sin",
+  "sequence": 17,
+  "intent_id": "f8b77f0dc4a6eaeff7f8efe84fa18d6a",
+  "workflow_run_id": "48992021517",
+  "workflow_run_attempt": "1",
+  "github_sha": "22d1efbfcca9b7aac54cccd34d8f77cca669552c",
+  "github_workflow_sha": "22d1efbfcca9b7aac54cccd34d8f77cca669552c",
+  "payload_sha256": "sha256:39ead488ccb23543cc14f531350660467af632bfa43d2a57426504bfde86a260",
+  "text": "Суть проста: правильное познание греха лежит в основании всего спасительного христианства. Без него такие учения, как оправдание, обращение и освящение, остаются для ума лишь словами и названиями, не несущими смысла. Поэтому, творя человека заново во Христе, Бог прежде всего озаряет его сердце и показывает ему, что он виновный грешник.\n\n— Дж. К. Райл, «Святость»\n\n#ДжонРайл #Грех #Покаяние",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-12T15:32:47.629667Z"
+  },
+  "prepared_at_utc": "2026-12-12T15:32:45.790143Z"
+}
