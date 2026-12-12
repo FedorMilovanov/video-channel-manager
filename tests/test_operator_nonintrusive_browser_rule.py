@@ -34,6 +34,14 @@ class NonintrusiveDesktopRuleTest(unittest.TestCase):
             with self.subTest(phrase=required):
                 self.assertIn(required, rule)
 
+    def test_authorized_connection_discovery_is_not_quota_evasion(self):
+        rule = (ROOT / CANON).read_text(encoding="utf-8")
+        self.assertIn("account switching to evade service limits", rule)
+        self.assertIn("read-only discovery of available authorized connections follows the shared protocol", rule)
+        self.assertIn("Use one reachable authorized device for the task", rule)
+        self.assertIn("no fixed account name or remembered device ID is mandatory", rule)
+        self.assertNotIn("account enumeration or account switching", rule)
+
     def test_old_handoff_instructions_never_launch_explorer(self):
         for relative in (
             ".github/copilot-instructions.md",

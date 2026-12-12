@@ -224,7 +224,7 @@
       "status": "owner_dispatch_only",
       "project_key": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "90cdaea350943fb57f7e87df6423e48801896b9d9c0738c78da0d153e6931e8d",
+      "sha256": "4ae0509f0eb00684bef18617a5f99a89381b1c5d96402378c51b9c626ad1f706",
       "reason": "Owner-approved Charnock 09-12 only; SHA-pinned manifest/workflow/ledger, fixed due Moscow slot, single GitHub workflow_dispatch; no Telegram provider client."
     },
     {
@@ -234,6 +234,14 @@
       "provider_write_capable": true,
       "sha256": "6a5b1f41f598f5c40a7d46b2510fc175f031c2d45777d7f10d802716810c473a",
       "reason": "Owner-login Windows one-date Charnock task registration, four read-only provider preflights and script hash pin; no direct Telegram provider call."
+    },
+    {
+      "path": "scripts/Invoke-LordchristQuizBackupClock.ps1",
+      "status": "owner_dispatch_only",
+      "project_key": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "4ed4d829078569bb4168bef84a5c8702a52cff6aa0c3f55d6f8955801b35a511",
+      "reason": "Bounded Series 04 backup clock; two exact authorized future slots, ledger-bound release and canonical workflow dispatch, no direct Telegram provider."
     }
   ],
   "test_files": [
@@ -256,6 +264,11 @@
       "path": "tests/powershell/resi-handoff.Tests.ps1",
       "sha256": "e44b6dce631d7e10f280cb1a45aa92ae0479be8ab9fbd26975b15d79e89a0bee",
       "reason": "Cross-platform parser and provider-free execution regression for generated Resi/DASH handoffs."
+    },
+    {
+      "path": "tests/powershell/LordchristQuizBackupClock.Tests.ps1",
+      "sha256": "8ec01a9d0e179a98ba0ef077982547f29981f54d3e3b6b9904537ff16b7332f7",
+      "reason": "Provider-free backup clock date, identity, pristine state and forged-time tests."
     }
   ]
 }

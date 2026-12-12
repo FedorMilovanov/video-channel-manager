@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate, initialize state, publish due quiz, or reconcile archived outcome
+        description: Validate, initialize state, publish due quiz, publish exact slot, or reconcile archived outcome
         required: true
         default: validate
         type: choice
@@ -23,9 +23,11 @@ on:
           - validate
           - initialize-state
           - publish
+          - publish-exact-slot
           - reconcile-outcome
+          - activate-trainer-successor
       confirm:
-        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>
+        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>, or ACTIVATE-TRAINER:@lordchrist:<candidate sha256>:<ledger snapshot sha256>
         required: false
         type: string
       source_run_id:
@@ -38,7 +40,7 @@ on:
         default: "1"
         type: string
       publication_id:
-        description: Exact unresolved Series 04 publication_id (reconcile-outcome only)
+        description: Exact Series 04 publication_id (publish-exact-slot or reconcile-outcome)
         required: false
         type: string
 
@@ -46,14 +48,93 @@ permissions:
   actions: read
   contents: write
 
-concurrency:
-  group: lordchrist-telegram-publisher
-  cancel-in-progress: false
-  queue: max
-
 jobs:
+  scheduled-admission:
+    # Provider-free, read-only snapshot. Never owns the shared writer lock.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: lordchrist-quiz-s04-admission-${{ github.run_id }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      requires_writer: ${{ steps.admission.outputs.requires_writer }}
+    env:
+      PYTHONPATH: src
+      MAX_PUBLICATION_LAG_MINUTES: "360"
+    steps:
+      - name: Check out scheduled runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal Telegram runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --only-binary=:all: \
+            -r requirements/telegram-publisher.txt
+
+      - name: Read protected state snapshot without write credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Decide whether scheduled work needs the serialized writer
+        id: admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          python -m video_channel_manager.lordchrist_quiz validate-series \
+            --series-id lordchrist-quiz-series-04 --require-execution-authorized
+          release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout .state/lordchrist)"
+          decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
+            --release "$release_path" \
+            --ledger .state/lordchrist/content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json \
+            --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          echo "$decision"
+          required="$(jq -er 'if .requires_writer == true then "true" elif .requires_writer == false then "false" else error("invalid admission") end' <<< "$decision")"
+          echo "requires_writer=$required" >> "$GITHUB_OUTPUT"
+          echo "### Read-only scheduled QUIZ admission" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n`%s`\n' "$decision" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$required" == "false" ]]; then
+            echo "::notice title=lordchrist-quiz-admission::No current writer work; shared lock not acquired"
+          fi
+
+      - name: Wait for exact current-main CI outside the writer lock
+        if: steps.admission.outputs.requires_writer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+
   exact-control-plane:
-    if: github.ref == 'refs/heads/main'
+    needs: scheduled-admission
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'schedule' && needs.scheduled-admission.result == 'success' &&
+            needs.scheduled-admission.outputs.requires_writer == 'true') ||
+           (github.event_name == 'workflow_dispatch' && needs.scheduled-admission.result == 'skipped')) }}
+    concurrency:
+      group: lordchrist-telegram-publisher
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -100,6 +181,15 @@ jobs:
             exit 3
           }
 
+      - name: Check out durable quiz state read-only for release selection
+        if: github.event_name == 'schedule' || inputs.operation == 'publish' || inputs.operation == 'publish-exact-slot' || inputs.operation == 'reconcile-outcome'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Resolve operation and authority gate
         id: gate
         env:
@@ -114,6 +204,7 @@ jobs:
           set -euo pipefail
           OPERATION="$INPUT_OPERATION"
           DISPATCH_MODE="manual"
+          EXACT_SLOT_ID=""
           if [[ "$EVENT_NAME" == "schedule" ]]; then
             OPERATION="publish"
             DISPATCH_MODE="scheduled"
@@ -142,6 +233,29 @@ jobs:
               python -m video_channel_manager.lordchrist_quiz validate-series \
                 --series-id "$SERIES_ID" \
                 --require-execution-authorized
+              ;;
+            publish-exact-slot)
+              [[ "$EVENT_NAME" == "workflow_dispatch" && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
+                echo "exact-slot dispatch requires one Series 04 publication_id" >&2
+                exit 3
+              }
+              [[ "$CONFIRM" == "PUBLISH-SLOT:@lordchrist:$SERIES_ID:$PUBLICATION_ID" ]] || {
+                echo "exact-slot confirmation is missing" >&2
+                exit 3
+              }
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$SERIES_ID" \
+                --require-execution-authorized
+              EXACT_SLOT_ID="$PUBLICATION_ID"
+              OPERATION="publish"
+              ;;
+            activate-trainer-successor)
+              [[ "$EVENT_NAME" == "workflow_dispatch" && "$CONFIRM" =~ ^ACTIVATE-TRAINER:@lordchrist:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || {
+                echo "exact successor and ledger confirmation required" >&2
+                exit 3
+              }
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$SERIES_ID" --require-execution-authorized
               ;;
             reconcile-outcome)
               [[ "$EVENT_NAME" == "workflow_dispatch" ]] || {
@@ -176,7 +290,12 @@ jobs:
           esac
           echo "operation=$OPERATION" >> "$GITHUB_OUTPUT"
           echo "dispatch_mode=$DISPATCH_MODE" >> "$GITHUB_OUTPUT"
-          echo "release_path=content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json" >> "$GITHUB_OUTPUT"
+          echo "exact_slot_id=$EXACT_SLOT_ID" >> "$GITHUB_OUTPUT"
+          release_path="content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json"
+          if [[ "$OPERATION" == "publish" || "$OPERATION" == "reconcile-outcome" ]]; then
+            release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout "$STATE_DIR")"
+          fi
+          echo "release_path=$release_path" >> "$GITHUB_OUTPUT"
           echo "ledger_relative_path=content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
           echo "ledger_path=$STATE_DIR/content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
 
@@ -185,7 +304,7 @@ jobs:
         run: echo "Exact lordchrist quiz series bundle is valid. This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main CI proof before state/provider path
-        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'activate-trainer-successor'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -193,16 +312,8 @@ jobs:
           set -euo pipefail
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
-            --sha "$GITHUB_SHA"
-
-      - name: Check out durable quiz state read-only for outcome proof
-        if: steps.gate.outputs.operation == 'reconcile-outcome'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: state/lordchrist-telegram
-          path: .state/lordchrist
-          fetch-depth: 0
-          persist-credentials: false
+            --sha "$GITHUB_SHA" \
+            --wait-seconds 0
 
       - name: Prove and download exact archived quiz provider outcome
         if: steps.gate.outputs.operation == 'reconcile-outcome'
@@ -247,6 +358,31 @@ jobs:
           path: .state/lordchrist
           fetch-depth: 0
           persist-credentials: true
+
+      - name: Activate separately authorized trainer successor without provider access
+        if: steps.gate.outputs.operation == 'activate-trainer-successor'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          python -m video_channel_manager.lordchrist_quiz activate-series04-trainer-successor \
+            --state-checkout "$STATE_DIR" --confirm "$CONFIRM"
+          git -C "$STATE_DIR" config user.name "lordchrist-quiz[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "${{ steps.gate.outputs.ledger_relative_path }}"
+          [[ "$(git -C "$STATE_DIR" diff --cached --name-only)" == "${{ steps.gate.outputs.ledger_relative_path }}" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          git -C "$STATE_DIR" commit -m "Activate exact Series 04 trainer successor [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$local_sha" ]]
+          python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout "$STATE_DIR"
 
       - name: Reconcile archived quiz outcome without provider access
         if: steps.gate.outputs.operation == 'reconcile-outcome'
@@ -340,8 +476,39 @@ jobs:
             exit 3
           }
 
+      - name: Prove requested exact slot is still due before changing state
+        if: steps.gate.outputs.operation == 'publish' && steps.gate.outputs.exact_slot_id != ''
+        id: exact_slot
+        env:
+          EXPECTED_PUBLICATION_ID: ${{ steps.gate.outputs.exact_slot_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$FRESHNESS_PATH")"
+          set +e
+          python -m video_channel_manager.telegram_publication_freshness next \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}" \
+            --publication-id "$EXPECTED_PUBLICATION_ID" \
+            --recover-stale-predecessors \
+            --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES" > "$FRESHNESS_PATH"
+          status=$?
+          set -e
+          cat "$FRESHNESS_PATH"
+          if [[ "$status" == "3" ]]; then
+            jq -e '.eligible == false' "$FRESHNESS_PATH" > /dev/null
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=lordchrist-quiz-exact-slot::Requested slot is not eligible; no state or provider write"
+            exit 0
+          fi
+          [[ "$status" == "0" ]]
+          jq -e --arg pid "$EXPECTED_PUBLICATION_ID" '.eligible == true and .publication_id == $pid' "$FRESHNESS_PATH" > /dev/null
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+
       - name: Require initialized series state and skip expired quizzes
-        if: steps.gate.outputs.operation == 'publish'
+        if: >-
+          steps.gate.outputs.operation == 'publish' &&
+          (steps.gate.outputs.exact_slot_id == '' || steps.exact_slot.outputs.eligible == 'true')
         shell: bash
         run: |
           set -euo pipefail
@@ -370,19 +537,30 @@ jobs:
           echo "::warning title=lordchrist-quiz-series-04::expired pending quiz item(s) transitioned to skipped in durable ledger"
 
       - name: Resolve the next due series quiz
-        if: steps.gate.outputs.operation == 'publish'
+        if: >-
+          steps.gate.outputs.operation == 'publish' &&
+          (steps.gate.outputs.exact_slot_id == '' || steps.exact_slot.outputs.eligible == 'true')
         id: due
+        env:
+          EXPECTED_PUBLICATION_ID: ${{ steps.gate.outputs.exact_slot_id }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$(dirname "$FRESHNESS_PATH")"
+          exact_args=()
+          if [[ -n "$EXPECTED_PUBLICATION_ID" ]]; then
+            exact_args=(--publication-id "$EXPECTED_PUBLICATION_ID")
+          fi
           set +e
           python -m video_channel_manager.telegram_publication_freshness next \
             --release "${{ steps.gate.outputs.release_path }}" \
             --ledger "${{ steps.gate.outputs.ledger_path }}" \
             --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES" \
+            "${exact_args[@]}" \
             > "$FRESHNESS_PATH"
+          status=$?
           set -e
+          [[ "$status" == "0" || "$status" == "3" ]]
           python - "$FRESHNESS_PATH" >> "$GITHUB_OUTPUT" <<'PY'
           import json, sys
           decision = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -498,7 +676,8 @@ jobs:
           }
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
-            --sha "$GITHUB_SHA"
+            --sha "$GITHUB_SHA" \
+            --wait-seconds 0
 
       - name: Send exactly once through the canonical generic Telegram runtime
         if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true'

@@ -795,3 +795,144 @@ def test_reply_update_cli_never_targets_another_reply_with_matching_text(
         _run_reply_update(path, plan, execute=True)
     writer.update_reply.assert_not_called()
     assert not list((tmp_path / "reports").glob("*.json"))
+
+
+def _retire_reply(path: Path, plan: dict[str, Any], *, record: bool = True) -> None:
+    youtube_cli.retire_comment_reply(
+        path,
+        account=ACCOUNT,
+        confirm_channel=CHANNEL,
+        confirm_plan_sha256=plan["plan_sha256"],
+        record=record,
+        client_secret=None,
+    )
+
+
+def _uncertain_reply(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, dict[str, Any], Mock, Path]:
+    path, _, writer, _ = _setup(tmp_path, monkeypatch)
+    plan = _reply_plan(path)
+    writer.reserve_guarded_reply_wave.side_effect = lambda **_: nullcontext()
+    writer.read_reply_context.return_value = []
+
+    def ambiguous(**kwargs: Any) -> None:
+        kwargs["before_dispatch"]()
+        raise ValueError("Unknown POST outcome")
+
+    writer.create_reply.side_effect = ambiguous
+    with pytest.raises(typer.Exit):
+        _run_reply(path, plan, execute=True)
+    intent = next((tmp_path / "reports").glob("*-intent.json"))
+    return path, plan, writer, intent
+
+
+def test_retire_uncertain_reply_preserves_intent_and_never_replays(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, plan, writer, intent = _uncertain_reply(tmp_path, monkeypatch)
+    frozen = intent.read_bytes()
+    reports = tmp_path / "reports"
+    _retire_reply(path, plan, record=False)
+    assert list(reports.glob("*.json")) == [intent]
+    _retire_reply(path, plan)
+    retirement = next(reports.glob("*-retirement.json"))
+    evidence = json.loads(retirement.read_text(encoding="utf-8"))
+    assert evidence["status"] == "retired_no_replay"
+    assert evidence["provider_outcome"] == "unknown"
+    assert evidence["provider_writes"] == 0
+    assert intent.read_bytes() == frozen
+    assert not list(reports.glob("*-result.json"))
+    with pytest.raises(typer.Exit):
+        _run_reply(path, plan, execute=True)
+    revised = _reply_plan(path, text="Different words, same parent")
+    with pytest.raises(typer.Exit):
+        _run_reply(path, revised, execute=True)
+    other = _reply_plan(path, parent="parent-2")
+    _run_reply(path, other)
+    writer.create_reply.assert_called_once()
+    writer.create_top_level_comment.assert_not_called()
+    assert intent.read_bytes() == frozen
+    assert not list(reports.glob("*-result.json"))
+    first = _replan(path, text="Top level")
+    with pytest.raises(typer.Exit):
+        _run(path, first)
+    assert retirement.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "drift", ["positive", "other-owner", "second-read", "wrong-digest", "no-intent", "result-exists"]
+)
+def test_retire_refuses_unproven_or_changed_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, drift: str) -> None:
+    path, plan, writer, intent = _uncertain_reply(tmp_path, monkeypatch)
+    item = _snapshot(plan["operations"][0]["comment_text"] if drift == "positive" else "Other owner text")
+    if drift in {"positive", "other-owner"}:
+        writer.read_reply_context.return_value = [item]
+    elif drift == "second-read":
+        writer.read_reply_context.side_effect = [[], [item]]
+    elif drift == "wrong-digest":
+        plan = {**plan, "plan_sha256": "sha256:" + "0" * 64}
+    elif drift == "no-intent":
+        intent.unlink()
+    elif drift == "result-exists":
+        intent.with_name(intent.name.replace("-intent.json", "-result.json")).write_text("{}", encoding="utf-8")
+    with pytest.raises(typer.Exit):
+        _retire_reply(path, plan)
+    assert not list((tmp_path / "reports").glob("*-retirement.json"))
+    writer.create_reply.assert_called_once()
+
+
+def test_corrupt_retirement_cannot_release_another_parent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path, plan, writer, _ = _uncertain_reply(tmp_path, monkeypatch)
+    _retire_reply(path, plan)
+    retirement = next((tmp_path / "reports").glob("*-retirement.json"))
+    data = json.loads(retirement.read_text(encoding="utf-8"))
+    data["parent_comment_id"] = "other"
+    retirement.write_text(json.dumps(data), encoding="utf-8")
+    other = _reply_plan(path, parent="parent-2")
+    with pytest.raises(typer.Exit):
+        _run_reply(path, other, execute=True)
+    writer.create_reply.assert_called_once()
+
+
+def test_retired_reply_allows_one_independent_post_and_late_positive_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, plan, writer, intent = _uncertain_reply(tmp_path, monkeypatch)
+    frozen = intent.read_bytes()
+    _retire_reply(path, plan)
+    reports = tmp_path / "reports"
+    retirement = next(reports.glob("*-retirement.json"))
+    retired_bytes = retirement.read_bytes()
+    by_parent: dict[str, list[Any]] = {"parent-1": [], "parent-2": []}
+    writer.read_reply_context.side_effect = lambda **kwargs: list(by_parent[kwargs["parent_id"]])
+
+    def make_reply(parent: str, text: str, comment_id: str) -> SimpleNamespace:
+        item = _snapshot(text)
+        item.comment_id = comment_id
+        item.raw = {"snippet": {"parentId": parent, "textOriginal": text}}
+        return item
+
+    def create(**kwargs: Any) -> SimpleNamespace:
+        assert kwargs["parent_id"] == "parent-2"
+        kwargs["before_dispatch"]()
+        item = make_reply("parent-2", kwargs["text"], "reply-2")
+        by_parent["parent-2"].append(item)
+        return item
+
+    writer.create_reply.side_effect = create
+    writer.read_comment.side_effect = lambda comment_id, **_: next(
+        item for items in by_parent.values() for item in items if item.comment_id == comment_id
+    )
+    other = _reply_plan(path, parent="parent-2", text="Independent reply")
+    _run_reply(path, other, execute=True)
+    assert writer.create_reply.call_count == 2
+    assert len(list(reports.glob("*-result.json"))) == 1
+
+    # A late provider observation may recover the original receipt, not replay.
+    by_parent["parent-1"].append(make_reply("parent-1", plan["operations"][0]["comment_text"], "late-reply"))
+    path.write_text(json.dumps(plan), encoding="utf-8")
+    _run_reply(path, plan, execute=True)
+    assert writer.create_reply.call_count == 2
+    receipt = intent.with_name(intent.name.replace("-intent.json", "-result.json"))
+    assert json.loads(receipt.read_text(encoding="utf-8"))["comment_id"] == "late-reply"
+    assert intent.read_bytes() == frozen
+    assert retirement.read_bytes() == retired_bytes
