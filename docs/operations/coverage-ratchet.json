@@ -1,7 +1,7 @@
 {
   "schema_name": "video-channel-manager.coverage-ratchet",
   "schema_version": 1,
-  "updated_at_utc": "2026-12-07T13:35:32Z",
+  "updated_at_utc": "2026-12-12T21:23:49Z",
   "measured_python": "3.11",
   "command": "python -m pytest --cov=video_channel_manager --cov-report=json:coverage.json",
   "total_floor": 90.0,
@@ -264,6 +264,7 @@
     "src/video_channel_manager/telegram_custom_emoji_catalog.py": 91.67,
     "src/video_channel_manager/telegram_custom_emoji_harvest.py": 95.0,
     "src/video_channel_manager/telegram_editorial_hold.py": 100.0,
+    "src/video_channel_manager/telegram_evidence.py": 100.0,
     "src/video_channel_manager/telegram_github_outcome_artifact.py": 85.12,
     "src/video_channel_manager/telegram_github_quality_gate.py": 93.61,
     "src/video_channel_manager/telegram_historical_archival_release.py": 98.0,

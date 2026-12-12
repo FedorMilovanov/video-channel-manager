@@ -298,3 +298,58 @@ def test_quality_gate_http_json_and_parameter_validation(monkeypatch: pytest.Mon
         params.update(kwargs)
         with pytest.raises(ValueError, match=match):
             require_successful_quality_run(**params)
+
+
+@pytest.mark.parametrize(
+    "newer", [_run(id=101, conclusion="failure"), _run(run_attempt=2, status="queued", conclusion=None)]
+)
+def test_no_fallback_to_stale_green(newer):
+    with pytest.raises(ValueError, match="exact current main SHA"):
+        select_successful_quality_run({"workflow_runs": [newer, _run()]}, workflow_file=WORKFLOW, head_sha=SHA)
+
+
+def test_successful_rerun_proves_only_its_own_attempt():
+    latest = _run(run_attempt=2)
+    assert (
+        select_successful_quality_run(
+            {"workflow_runs": [latest, _run(conclusion="failure")]}, workflow_file=WORKFLOW, head_sha=SHA
+        )
+        == latest
+    )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"workflow_runs": [_run()], "total_count": 101},
+        {"workflow_runs": [_run(), None]},
+        {"workflow_runs": [_run(), _run()]},
+        {"workflow_runs": [_run(id=True)]},
+        {"workflow_runs": [_run(run_attempt="1")]},
+        {"workflow_runs": [_run(path=f".github/workflows/{WORKFLOW}@other")]},
+        {},
+    ],
+)
+def test_incomplete_or_unbound_quality_evidence(payload):
+    with pytest.raises(ValueError):
+        select_successful_quality_run(payload, workflow_file=WORKFLOW, head_sha=SHA)
+
+
+def test_main_advances_during_successful_lookup(monkeypatch):
+    refs = iter([_main_ref(), _main_ref("2" * 40)])
+
+    def read(url, *, token):
+        if "/git/ref/" in url:
+            return next(refs)
+        assert "status=success" not in url and "branch=main" in url
+        return {"workflow_runs": [_run()]}
+
+    monkeypatch.setattr(quality_gate, "_safe_github_json", read)
+    with pytest.raises(ValueError, match="no longer"):
+        require_successful_quality_run(
+            api_url="https://api.github.test",
+            repository="owner/repo",
+            token="test",
+            workflow_file=WORKFLOW,
+            head_sha=SHA,
+        )
