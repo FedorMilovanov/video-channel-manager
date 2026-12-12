@@ -20,6 +20,7 @@ from video_channel_manager.telegram_transport import _api_call, _result_dict
 from video_channel_manager.telegram_multichannel_transport import (
     GenericSendReceipt,
     GenericTargetProof,
+    LocalMediaUnavailable,
     MUTATION_TRANSPORT_RETRIES,
     TelegramApiError,
     _message_id,
@@ -179,11 +180,11 @@ def _read_exact_file(path: str, length: int, digest: str, label: str) -> bytes:
     try:
         payload = Path(path).read_bytes()
     except OSError as exc:
-        raise ValueError(f"cannot read exact {label}: {path}") from exc
+        raise LocalMediaUnavailable(f"cannot read exact {label}: {path}") from exc
     if len(payload) != length:
-        raise ValueError(f"{label} byte-size differs from reviewed payload")
+        raise LocalMediaUnavailable(f"{label} byte-size differs from reviewed payload")
     if "sha256:" + hashlib.sha256(payload).hexdigest() != digest:
-        raise ValueError(f"{label} SHA-256 differs from reviewed payload")
+        raise LocalMediaUnavailable(f"{label} SHA-256 differs from reviewed payload")
     return payload
 
 

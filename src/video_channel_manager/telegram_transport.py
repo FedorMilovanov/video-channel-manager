@@ -95,6 +95,25 @@ def _api_call(
             provider_effect="may_exist" if mutation else "not_dispatched",
         )
 
+    if mutation:
+        # Only an explicit, internally consistent provider rejection proves
+        # absence. HTTP 200 without ok, mismatched codes, and responses that
+        # also carry a result cannot authorize replay of a possible send.
+        error_code = body.get("error_code")
+        consistent_success = response.is_success and body.get("ok") is True and "error_code" not in body
+        consistent_rejection = (
+            400 <= response.status_code <= 599
+            and body.get("ok") is False
+            and type(error_code) is int
+            and error_code == response.status_code
+            and "result" not in body
+        )
+        if not (consistent_success or consistent_rejection):
+            raise TelegramApiError(
+                "Telegram mutation response has missing or contradictory status fields",
+                provider_effect="may_exist",
+            )
+
     if not response.is_success or body.get("ok") is not True:
         description = str(body.get("description") or f"HTTP {response.status_code}")[:500]
         error_code_raw = body.get("error_code", response.status_code)
