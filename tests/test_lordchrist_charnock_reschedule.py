@@ -348,7 +348,6 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
     monkeypatch.setattr(m, "save_ledger", lambda *a: writes.append(copy.deepcopy(a[1])))
     result = _announcement_result(rendered, defect)
 
-
     class Transport:
         def read_json(self, url, body):
             if url.endswith("/getMe"):
@@ -393,6 +392,69 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
     with pytest.raises(RuntimeError, match="already attempted"):
         m.execute(args)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("envelope", [{"ok": "false"}, {"ok": True, "error_code": 429}, {"ok": False}, {}])
+@pytest.mark.parametrize("chat_id", [CHAT, str(CHAT), float(CHAT), CHAT + 1])
+def test_contradictory_acknowledgement_preserves_id_without_verifying(monkeypatch, tmp_path, envelope, chat_id):
+    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "test-only-token")
+    monkeypatch.setattr(
+        m,
+        "load_channel_profile",
+        lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN"),
+    )
+    monkeypatch.setattr(
+        m,
+        "load_target_binding",
+        lambda *a, **k: SimpleNamespace(bot_id=8716602202, chat_id=CHAT),
+    )
+    rendered = _announcement_fixture()
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **k: rendered)
+    calls = []
+    writes = []
+    monkeypatch.setattr(m, "save_ledger", lambda *a: writes.append(copy.deepcopy(a[1])))
+    result = _announcement_result(rendered)
+    result["chat"]["id"] = chat_id
+
+    class Transport:
+        def read_json(self, url, body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            if url.endswith("/getChat"):
+                return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+            raise AssertionError(url)
+
+        def post_json(self, url, body):
+            calls.append((url, body))
+            return {**envelope, "result": result}
+
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    if type(chat_id) is not int or chat_id != CHAT:
+        with pytest.raises(RuntimeError, match="mismatched message identity"):
+            m.execute(args)
+        assert not writes
+        assert original["scheduled_reissue"]["state"] == "claimed"
+        assert len(calls) == 1
+        return
+
+    outcome = m.execute(args)
+    receipt = original["scheduled_reissue"]
+    assert outcome["stage"] == "unknown"
+    assert receipt["state"] == "unknown"
+    assert receipt["provider_effect"] == "may_exist_until_reconciled"
+    assert receipt["new_message_id"] == 1701
+    assert receipt["presentation_status"] == "unconfirmed"
+    assert writes[0]["entries"][ARTICLE]["scheduled_reissue"] == receipt
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **_: pytest.fail("No false public verification"))
+    args.stage = "verify"
+    with pytest.raises(RuntimeError, match="provider-acknowledged"):
+        m.execute(args)
+    args.stage = "send"
+    with pytest.raises(RuntimeError, match="already attempted"):
+        m.execute(args)
+    assert len(calls) == 1 and len(writes) == 1
 
 
 @pytest.mark.parametrize(

@@ -1130,17 +1130,37 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             },
         )
         result = sent.get("result")
-        if not sent.get("ok") or not isinstance(result, dict):
+        if not isinstance(result, dict):
             raise RuntimeError("Telegram provider did not acknowledge a durable new message")
         new_id = result.get("message_id")
+        returned_chat = result.get("chat")
+        returned_chat_id = returned_chat.get("id") if isinstance(returned_chat, dict) else None
         if (
             type(new_id) is not int
             or new_id <= 0
             or new_id == source["deleted_telegram_message_id"]
-            or int((result.get("chat") or {}).get("id", 0)) != binding.chat_id
+            or type(returned_chat_id) is not int
+            or returned_chat_id != binding.chat_id
         ):
             raise RuntimeError("Telegram provider acknowledged a mismatched message identity")
         _require_unique_replacement_message(ledger, args.publication_id, new_id)
+        if sent.get("ok") is not True or "error_code" in sent:
+            # The exact-channel ID is a reconciliation lead, not proof of
+            # acceptance. Persist it before the shell's verify stage rejects
+            # the ambiguous receipt. Neither this run nor a later one may replay.
+            receipt.update(
+                state="unknown",
+                provider_effect="may_exist_until_reconciled",
+                new_message_id=new_id,
+                presentation_status="unconfirmed",
+            )
+            save_ledger(ledger_path, ledger)
+            return {
+                "stage": "unknown",
+                "publication_id": args.publication_id,
+                "message_id": new_id,
+                "presentation_status": "unconfirmed",
+            }
         # Preserve the acknowledged identity even if the body or formatting
         # differs. The send stage must return normally so its caller persists
         # the receipt before the verify stage can report the presentation defect.
