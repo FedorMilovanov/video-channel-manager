@@ -244,3 +244,86 @@ strengthens — not weakens — the requirement that it must never weaken the ga
   do not claim a cause.
 - **Read-only throughout:** no workflow dispatch, no re-run, no state write, no
   provider call. All evidence from the GitHub API and the merged tree at `3c09387`.
+
+---
+
+## 8. CORRECTION (same session, after review): the funnel is attributed, and two claims change
+
+I re-derived §1 from a source I had not used: **check-run annotations** carry the
+publisher's exact refusal reason
+(`GET /check-runs/{job_id}/annotations`). That replaces inference with attribution,
+and it contradicts two things I published above. Recording them rather than editing
+them away.
+
+### 8.1 The corrected funnel (n = 92, exact reasons)
+
+| outcome | runs | share | source |
+|---|---:|---:|---|
+| **A. refused — before 10:00 MSK** (`scheduled_slot_not_open_yet`) | 29 | 31.5 % | annotation |
+| **B. refused — slot already verified today** | 29 | 31.5 % | annotation |
+| **C. killed by the CI gate** (exit 1, no publisher reasoning) | 10 | 10.9 % | annotation |
+| **D. green, no annotation, no send** | 13 | 14.1 % | annotation absent |
+| **E. published** | 11 | 12.0 % | ledger match |
+| refusals by design (A+B) | **58** | **63.0 %** | |
+
+**The headline survives and sharpens:** 63 % of runs are refused by the publisher
+*by design*, and **not one of the 92 attempts ever reached the 10:00–10:59 MSK
+window**. Earliest arrival inside the allowed band: 12-04 at 10:04 MSK; next 12-03
+at 11:40 MSK. Every other post-slot arrival was 15:xx or later. This is now a
+measured statement, not an inference.
+
+### 8.2 Correction 1 — "the later crons are not backup triggers" is now proven
+
+§2.1 inferred this from 7 cases. It is exact: **29 runs** were refused with
+`scheduled slot morning is already verified for <date>`. The `12:00Z` cron can never
+recover a missed day in this lane; it can only confirm a delivered one.
+
+### 8.3 Correction 2 — the era boundary is 2026-11-30, and the pre-era lane was silent
+
+`.github/workflows/lordchrist-quote-v6-publisher.yml` had **5 crons + a silent
+no-op path** until `bf04e166` (2026-11-30T20:48Z, PR #1162 added
+`::notice`/`::warning` to the prepare step) and **7 crons** from `333a07e0`
+(2026-12-02T17:25Z, PR #1165 added `0 10` and `0 12`). Splitting correctly:
+
+| era | runs | CI gate | silent (green, no send) | refused by design |
+|---|---:|---:|---:|---:|
+| A: 5 crons, no annotations (to 30.11) | 17 | 4 | **13** | 0 |
+| B: 7 crons, annotated (from 01.12) | 75 | 6 | 11 | **58** |
+
+**13 of 17 era-A runs were green and silent** — no send, no annotation, exit 0.
+That population is why the "82 green runs" framing was misleading, and it matters
+because it is the only place a run can complete successfully without the operator
+learning *anything* about why nothing was published.
+
+### 8.4 Correction 3 — a scheduled re-run is a hard trap, not a soft risk
+
+`scripts/lordchrist_quote_v6_publisher.py:202-203` raises `scheduled re-run forbidden`
+whenever `GITHUB_RUN_ATTEMPT != "1"`. Re-running a failed scheduled job therefore
+**cannot** recover it — the second attempt dies at the same instant the first did.
+
+This compounds F3 (§2.2) badly: when `main` had no green CI proof, the failing run
+needed a *whole new dispatch*, not a re-run, and the only thing that fixes the CI
+side is a human re-running **CI** (observed: 8 h 19 m). On this lane, therefore,
+`scheduled re-run forbidden` removes the one recovery lever an operator would reach
+for first. I have not observed a re-run here (all 100 runs are attempt 1), so this is
+a **mechanism proven by code, not by incident** — flagged, not claimed as observed.
+
+### 8.5 Correction 4 — `validate_schedule` already permits ~11 h of lateness
+
+`:200-201` refuses only outside `[10:00, 21:00) MSK` — a **660-minute** window. So
+the code's tolerance for lateness is eleven hours, while the owner's stated intent is
+punctuality and regularity. The narrow window is not the gate; the gate is the
+schedule shape. Any narrowing discussion must start here, because this number — not
+the cron list — is what currently defines "on time".
+
+### 8.6 What remains unproven
+
+- **13 era-B silent greens** (D): all 11 era-B publications are among them, so D is
+  probably "published, annotation not emitted on the success path". I could **not**
+  confirm that for the other 2 (neither matches a ledger row), so they stay
+  **UNKNOWN**, not explained.
+- The **10-day ledger gap 19.11 → 30.11** is consistent with era-A silent refusals,
+  but no era-A run carries a reason, so the cause is **UNKNOWN**. What *is* directly
+  observable: `content/telegram/lordchrist/dispatches/v6/` has no evidence directory
+  at all between `44564265425-1` (19.11) and `46499473942-1` (30.11) — the publisher
+  wrote no intent, hence reached `send` never.
