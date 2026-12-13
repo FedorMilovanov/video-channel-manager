@@ -111,6 +111,8 @@ jobs:
             --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
           echo "$decision"
           required="$(jq -er 'if .requires_writer == true then "true" elif .requires_writer == false then "false" else error("invalid admission") end' <<< "$decision")"
+          deadline="$(jq -er '.deadline_utc // ""' <<< "$decision")"
+          echo "deadline=$deadline" >> "$GITHUB_OUTPUT"
           echo "requires_writer=$required" >> "$GITHUB_OUTPUT"
           echo "### Read-only scheduled QUIZ admission" >> "$GITHUB_STEP_SUMMARY"
           printf '\n`%s`\n' "$decision" >> "$GITHUB_STEP_SUMMARY"
@@ -121,10 +123,11 @@ jobs:
       - name: Wait for exact current-main CI outside the writer lock
         if: steps.admission.outputs.requires_writer == 'true'
         env:
+          ADMISSION_DEADLINE: ${{ steps.admission.outputs.deadline }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 420 --admission-deadline "$ADMISSION_DEADLINE"
 
   exact-control-plane:
     needs: scheduled-admission

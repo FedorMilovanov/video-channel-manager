@@ -11,11 +11,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release
 from video_channel_manager.telegram_multichannel_state import (
     initialize_ledger,
     load_ledger,
+    GenericPublicationLedger,
+    verify_ledger_against_release,
     save_ledger,
 )
 from video_channel_manager.telegram_multichannel_transport import (
@@ -92,7 +95,7 @@ def _git_blob_sha1(value: bytes) -> str:
 
 def _read_json(path: Path) -> dict[str, Any]:
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"invalid Milovi feed JSON {path}: {exc}") from exc
     if not isinstance(value, dict):
@@ -389,7 +392,7 @@ class MiloviFeedIndexEntry(BaseModel):
     state: FeedStateName = "pending"
     provider_effect: FeedProviderEffect = "impossible"
     intent_id: str | None = None
-    message_id: int | None = None
+    message_id: int | None = Field(default=None, strict=True)
     message_url: str | None = None
     updated_at_utc: datetime | None = None
 
@@ -441,9 +444,9 @@ def _load_video(
 
 def _load_index(path: Path) -> MiloviFeedIndex:
     try:
-        return MiloviFeedIndex.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
-        raise ValueError(f"invalid Milovi feed index {path}: {exc}") from exc
+        return MiloviFeedIndex.model_validate(_read_json(path))
+    except ValueError as exc:
+        raise ValueError(f"invalid Milovi feed index {path}; reconcile without replay: {exc}") from exc
 
 
 def _save_index(path: Path, index: MiloviFeedIndex) -> None:
@@ -873,18 +876,57 @@ def _require_index_identity(
             raise ValueError(f"channel-wide Milovi duplicate guard collision on {field}")
 
 
+def _bound_ledger(path: Path, release: GenericReleaseQueue) -> GenericPublicationLedger:
+    try:
+        return load_ledger(path, release)
+    except ValueError as exc:
+        raise ValueError(f"invalid Milovi receipt target or message identity; reconcile without replay: {exc}") from exc
+
+
+def verify_index_receipt(
+    existing: MiloviFeedIndexEntry, release: GenericReleaseQueue, ledger: GenericPublicationLedger
+) -> None:
+    """Check both sides of the duplicate guard, without updating either."""
+    verify_ledger_against_release(ledger, release)
+    publication_id = existing.publication_id
+    if (
+        release.project_key != PROJECT_KEY
+        or release.channel_username != CHANNEL_USERNAME
+        or release.chat_id != EXPECTED_CHAT_ID
+        or release.release_id != publication_id
+        or set(ledger.entries) != {publication_id}
+    ):
+        raise ValueError("unbound Milovi release target or coverage")
+    _require_index_identity(existing, release, exact_paths(publication_id)["ledger"])
+    ledger_entry = ledger.entries[publication_id]
+    if any(
+        getattr(existing, field) != getattr(ledger_entry, field)
+        for field in ("state", "provider_effect", "intent_id", "message_id", "message_url")
+    ):
+        raise ValueError("channel-wide Milovi feed index differs from exact durable release ledger")
+
+
+def _require_inventory(index: MiloviFeedIndex, directory: Path) -> None:
+    files = list(directory.glob("milovi-feed-*.json"))
+    recorded = {file.stem for file in files}
+    if set(index.entries) - recorded:
+        raise ValueError("incomplete Milovi feed inventory: ledger is missing; reconcile without replay")
+    if set(index.entries) != recorded or any(file.is_symlink() or not file.is_file() for file in files):
+        raise ValueError("incomplete Milovi feed inventory; reconcile without reinitializing")
+    for pid, entry in index.entries.items():
+        if entry.publication_id != pid or entry.ledger_relative_path != exact_paths(pid)["ledger"].as_posix():
+            raise ValueError("misbound Milovi feed inventory")
+    messages = [entry.message_id for entry in index.entries.values() if entry.message_id is not None]
+    if len(messages) != len(set(messages)):
+        raise ValueError("duplicate Milovi feed message_id")
+
+
 def state_init(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
     validate_bundle(publication_id, require_release_authorized=True)
     paths = exact_paths(publication_id)
     release = load_release(paths["release"])
     ledger_path = state_checkout / paths["ledger"]
     index_path = state_checkout / paths["index"]
-    if ledger_path.exists():
-        load_ledger(ledger_path, release)
-    else:
-        ledger = initialize_ledger(release)
-        save_ledger(ledger_path, ledger)
-
     if index_path.exists():
         index = _load_index(index_path)
     else:
@@ -896,11 +938,15 @@ def state_init(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
             entries={},
         )
     existing = index.entries.get(publication_id)
+    # Never reconstruct one side as pristine when history exists on the other.
+    _require_inventory(index, ledger_path.parent)
     if existing is None:
+        ledger = initialize_ledger(release)
         index.entries[publication_id] = _index_entry(release, paths["ledger"])
+        save_ledger(ledger_path, ledger)
+        _save_index(index_path, index)
     else:
-        _require_index_identity(existing, release, paths["ledger"])
-    _save_index(index_path, index)
+        verify_index_receipt(existing, release, _bound_ledger(ledger_path, release))
     return {
         "initialized": True,
         "publication_id": publication_id,
@@ -915,21 +961,15 @@ def state_check(publication_id: str, *, state_checkout: Path, require_publishabl
         validate_bundle(publication_id, require_execution_authorized=True)
     paths = exact_paths(publication_id)
     release = load_release(paths["release"])
-    ledger = load_ledger(state_checkout / paths["ledger"], release)
+    ledger = _bound_ledger(state_checkout / paths["ledger"], release)
     index = _load_index(state_checkout / paths["index"])
     existing = index.entries.get(publication_id)
     if existing is None:
         raise ValueError("channel-wide Milovi feed index has no exact publication registration")
-    _require_index_identity(existing, release, paths["ledger"])
-    ledger_entry = ledger.entries[publication_id]
-    if (
-        existing.state != ledger_entry.state
-        or existing.provider_effect != ledger_entry.provider_effect
-        or existing.intent_id != ledger_entry.intent_id
-        or existing.message_id != ledger_entry.message_id
-        or existing.message_url != ledger_entry.message_url
-    ):
-        raise ValueError("channel-wide Milovi feed index differs from exact durable release ledger")
+    _require_inventory(index, state_checkout / STATE_ROOT)
+    verify_index_receipt(existing, release, ledger)
+    if require_publishable and existing.state == "pending" and existing.provider_effect == "impossible":
+        require_never_attempted_pending(publication_id, state_checkout=state_checkout)
     if require_publishable and (
         existing.state != "pending"
         or existing.provider_effect not in {"impossible", "not_dispatched", "confirmed_absent"}
@@ -947,7 +987,7 @@ def state_check(publication_id: str, *, state_checkout: Path, require_publishabl
 def sync_index(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
     paths = exact_paths(publication_id)
     release = load_release(paths["release"])
-    ledger = load_ledger(state_checkout / paths["ledger"], release)
+    ledger = _bound_ledger(state_checkout / paths["ledger"], release)
     index_path = state_checkout / paths["index"]
     index = _load_index(index_path)
     existing = index.entries.get(publication_id)
@@ -955,12 +995,17 @@ def sync_index(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
         raise ValueError("refusing to auto-register publication during dispatch; initialize state explicitly first")
     _require_index_identity(existing, release, paths["ledger"])
     ledger_entry = ledger.entries[publication_id]
+    if existing.state == "published" or existing.message_id is not None or existing.message_url is not None:
+        verify_index_receipt(existing, release, ledger)
+    if existing.provider_effect == "may_exist" and ledger_entry.state == "pending":
+        raise ValueError("cannot overwrite unresolved Milovi dispatch with pending state")
     existing.state = ledger_entry.state
     existing.provider_effect = ledger_entry.provider_effect
     existing.intent_id = ledger_entry.intent_id
     existing.message_id = ledger_entry.message_id
     existing.message_url = ledger_entry.message_url
     existing.updated_at_utc = datetime.now(tz=UTC)
+    _require_inventory(index, index_path.parent)
     _save_index(index_path, index)
     return {
         "synced": True,

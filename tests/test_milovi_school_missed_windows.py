@@ -203,6 +203,7 @@ def test_verified_receipt_with_wrong_target_and_index_ledger_drift_fail_closed(t
 
     ledger["entries"][CROISSANT]["actual_chat_id"] = -1002215328390
     ledger["entries"][CROISSANT]["message_id"] = 51  # index remains 50
+    ledger["entries"][CROISSANT]["message_url"] = "https://t.me/MiloviCake/51"
     ledger_path.write_text(json.dumps(ledger), encoding="utf-8")
     with pytest.raises(ValueError, match="differs from exact durable release ledger"):
         school.audit_expired(datetime(2026, 11, 22, 0, 35, tzinfo=LOCAL), checkout=tmp_path)
@@ -478,3 +479,103 @@ def test_first_ten_and_predecessors_require_exact_protected_receipts(
     monkeypatch.setattr(school, "require_first_ten_real_cake_videos", lambda *_args: None)
     with pytest.raises(ValueError, match="reconcile without replay"):
         school.due(tmp_path, now=datetime(2026, 11, 25, 12, 37, tzinfo=LOCAL))
+
+
+@pytest.mark.parametrize("missing", ["ledger", "index"])
+def test_init_cannot_recreate_missing_half_of_feed_state(tmp_path, missing):
+    state_init(EARLY, state_checkout=tmp_path)
+    _set_state(tmp_path, EARLY, state="published", message_id=27)
+    (tmp_path / feed.exact_paths(EARLY)[missing]).unlink()
+    before = _snapshot(tmp_path)
+    with pytest.raises(ValueError, match="incomplete Milovi feed inventory"):
+        state_init(EARLY, state_checkout=tmp_path)
+    assert _snapshot(tmp_path) == before
+
+
+@pytest.mark.parametrize("state", ["published", "unknown"])
+def test_sync_does_not_erase_prior_provider_evidence(tmp_path, state):
+    state_init(EARLY, state_checkout=tmp_path)
+    path = tmp_path / feed.exact_paths(EARLY)["ledger"]
+    pristine = path.read_bytes()
+    _set_state(tmp_path, EARLY, state=state, message_id=27 if state == "published" else None)
+    path.write_bytes(pristine)
+    before = _snapshot(tmp_path)
+    with pytest.raises(ValueError, match=r"differs|unresolved"):
+        feed.sync_index(EARLY, state_checkout=tmp_path)
+    assert _snapshot(tmp_path) == before
+
+
+def test_milovi_report_uses_bound_child_ledger_not_index_update_time(tmp_path, monkeypatch):
+    from scripts import lordchrist_telegraph_backlog as backlog
+
+    state_init(EARLY, state_checkout=tmp_path)
+    before = _snapshot(tmp_path)
+
+    def read(root, ref, path):
+        return json.loads(((ROOT if ref == "HEAD" else tmp_path) / path).read_text())
+
+    ROOT = Path(__file__).resolve().parents[1]
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read)
+
+    def report():
+        return backlog.summarize_external_channels(ROOT, milovi_ref="state", today=datetime(2026, 12, 12).date())[
+            "milovi_cake"
+        ]["feed_index"]
+
+    assert report()["pending_window_status"] == "expired"
+    assert _snapshot(tmp_path) == before
+    _set_state(tmp_path, EARLY, state="published", message_id=27)
+    assert report()["published"] == 1
+    path = tmp_path / feed.exact_paths(EARLY)["ledger"]
+    raw = json.loads(path.read_text())
+    raw["entries"][EARLY]["message_id"] = 28
+    path.write_text(json.dumps(raw))
+    assert report()["ambiguous"] == 1
+
+
+@pytest.mark.parametrize("target", ["index", "ledger"])
+def test_duplicate_keys_in_feed_history_do_not_hide_a_claim(tmp_path, target):
+    state_init(EARLY, state_checkout=tmp_path)
+    path = tmp_path / feed.exact_paths(EARLY)[target]
+    path.write_text(path.read_text().replace('"state": "pending"', '"state": "unknown", "state": "pending"'))
+    before = _snapshot(tmp_path)
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        feed.state_check(EARLY, state_checkout=tmp_path)
+    assert _snapshot(tmp_path) == before
+
+
+def test_orphan_sibling_blocks_check_sync_and_is_visible_in_report(tmp_path, monkeypatch):
+    from scripts import lordchrist_telegraph_backlog as backlog
+
+    state_init(EARLY, state_checkout=tmp_path)
+    orphan = tmp_path / FEED / f"{CROISSANT}.json"
+    orphan.write_text("{}")
+    before = _snapshot(tmp_path)
+    for action in (feed.state_check, feed.sync_index):
+        with pytest.raises(ValueError, match="incomplete Milovi feed inventory"):
+            action(EARLY, state_checkout=tmp_path)
+
+    def read(root, ref, path):
+        return json.loads(((root if ref == "HEAD" else tmp_path) / path).read_text())
+
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read)
+    monkeypatch.setattr(
+        backlog.subprocess,
+        "check_output",
+        lambda *a, **k: b"".join(f"100644 blob {'a' * 40}\t{p.name}\0".encode() for p in orphan.parent.iterdir()),
+    )
+    stats = backlog.summarize_external_channels(Path.cwd(), milovi_ref="state")["milovi_cake"]["feed_index"]
+    assert stats["source_status"] == "invalid_entries"
+    assert stats["diagnostics"][CROISSANT] == "unbound_feed_index_or_ledger"
+    assert stats["pending"] == 1 and stats["ambiguous"] == 1
+    assert _snapshot(tmp_path) == before
+
+
+def test_duplicate_message_across_index_children_is_not_a_second_delivery(tmp_path):
+    for pid in (EARLY, CROISSANT):
+        state_init(pid, state_checkout=tmp_path)
+        _set_state(tmp_path, pid, state="published", message_id=27)
+    before = _snapshot(tmp_path)
+    with pytest.raises(ValueError, match="duplicate Milovi feed message_id"):
+        feed.state_check(CROISSANT, state_checkout=tmp_path)
+    assert _snapshot(tmp_path) == before

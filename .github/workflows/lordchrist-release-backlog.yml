@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: lordchrist-release-backlog
@@ -44,6 +45,19 @@ jobs:
             +refs/heads/state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram \
             +refs/heads/state/milovi-cake-telegram:refs/remotes/origin/state/milovi-cake-telegram \
             +refs/heads/state/svodka-telegram:refs/remotes/origin/state/svodka-telegram
+      - name: Read scheduled quiz starts (not evidence of dispatch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          since=$(date -u -d '21 days ago' +%F)
+          if ! gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/lordchrist-quiz-series-04-poster.yml/runs?event=schedule&branch=main&created=%3E%3D$since&per_page=100" \
+            | jq -s '.' > "$RUNNER_TEMP/quiz-runs.json"; then
+            echo '[]' > "$RUNNER_TEMP/quiz-runs.json"
+            echo '::warning::Quiz run coverage unavailable'
+          fi
       - name: Report what is waiting and which dates keep releases apart
         shell: bash
         run: |
@@ -53,6 +67,7 @@ jobs:
             --ledger-ref refs/remotes/origin/state/lordchrist-telegram \
             --milovi-ledger-ref refs/remotes/origin/state/milovi-cake-telegram \
             --svodka-ledger-ref refs/remotes/origin/state/svodka-telegram \
+            --quiz-runs "$RUNNER_TEMP/quiz-runs.json" \
             --out artifacts/lordchrist-release-backlog.json > artifacts/report.txt
           cat artifacts/report.txt
           {
@@ -63,7 +78,11 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           summary="$(head -n 1 artifacts/report.txt | cut -c1-900)"
-          echo "::notice title=lordchrist-release-backlog::${summary}"
+          if [[ "$summary" =~ calendar_at_risk_7d=[1-9] ]]; then
+            echo "::warning title=lordchrist-release-backlog::${summary}"
+          else
+            echo "::notice title=lordchrist-release-backlog::${summary}"
+          fi
       - name: Upload the backlog plan
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

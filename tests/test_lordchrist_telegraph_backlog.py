@@ -710,8 +710,8 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
                 "wrong_channel": {
                     "state": "published",
                     "provider_effect": "verified",
-                    "message_id": 1,
-                    "message_url": "https://t.me/other/1",
+                    "message_id": 2,
+                    "message_url": "https://t.me/other/2",
                     "published_at_utc": "2026-11-30T19:50:11Z",
                 },
                 "false_pending": {"state": "pending", "provider_effect": "impossible", "message_id": 8},
@@ -752,7 +752,8 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
     assert summary["quiz_s03"] == {"source_status": "unavailable"}
     assert summary["quiz_s04"] == {"source_status": "invalid_json"}
     assert summary["shorts_v1"]["pending"] == 1
-    assert summary["research_v2"]["retired"] == 1
+    assert summary["research_v2"]["retirement_source_status"] == "invalid_schema_or_binding"
+    assert summary["research_v2"]["ambiguous"] == 1
     assert summary["research_v2"]["pending"] == 1
     assert "counts=unknown" in backlog._render_lane("quiz_s03", summary["quiz_s03"])
 
@@ -799,16 +800,16 @@ def test_summarize_external_channels_reads_milovi_and_svodka_readonly(monkeypatc
     monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda _root, ref, path: docs.get((ref, path)))
     ext = backlog.summarize_external_channels(tmp_path, milovi_ref="milovi-ref", svodka_ref="svodka-ref")
     assert ext is not None
-    assert ext["milovi_cake"]["feed_index"]["published"] == 1
+    assert ext["milovi_cake"]["feed_index"]["ambiguous"] == 2  # no paired ledger or runtime
     assert ext["milovi_cake"]["feed_index"]["entry_count"] == 2
     assert ext["svodka"]["lanes"]["pilot"]["skipped"] == 1
     assert ext["svodka"]["lanes"]["pilot"]["blocked"] == 0
     assert ext["svodka"]["lanes"]["rich_v4"]["published"] == 1
-    assert ext["svodka"]["lanes"]["rich_v4"]["latest_published_on_moscow"] == "2026-08-18"
+    assert ext["svodka"]["lanes"]["rich_v4"]["latest_published_on_moscow"] is None
     assert ext["svodka"]["lanes"]["rich_v3"] == {"source_status": "unavailable"}
     plan = _plan(tmp_path, external_channels=ext)
     rendered = backlog.render(plan)
-    assert "@MiloviCake (feed_index): published=1, pending=1" in rendered
+    assert "@MiloviCake (feed_index): published=0, pending=0" in rendered
     assert "@deep_info_life (rich_v4): published=1, pending=0" in rendered
     assert "@deep_info_life (rich_v3): source_status=unavailable; counts=unknown" in rendered
 
@@ -1084,6 +1085,68 @@ jobs:
     assert "lifecycle=execution=retired;activation=authorized;authority_consistency=mismatch" in rendered
 
 
+@pytest.mark.parametrize(
+    ("condition", "registry_state", "execution", "activation_status", "consistency"),
+    [
+        ("false && github.ref == 'refs/heads/main'", "valid", "retired", "historical_authorization", "consistent"),
+        ("false || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        ("false && true\n      || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        (">-\n      false && true\n      || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        (None, "valid", "enabled", "historical_authorization", "mismatch"),
+        ("true", "valid", "enabled", "historical_authorization", "mismatch"),
+        ("false && true\n     || true", "valid", "enabled", "historical_authorization", "mismatch"),
+        ("false", "boolean_version", "retired", "authorized", "mismatch"),
+        ("false", "duplicate", "retired", "authorized", "mismatch"),
+        ("false", "invalid", "retired", "authorized", "mismatch"),
+        ("false", "missing", "retired", "authorized", "mismatch"),
+    ],
+)
+def test_successor_depth_retirement_registry_preserves_history_without_current_authority(
+    monkeypatch,
+    tmp_path: Path,
+    condition: str | None,
+    registry_state: str,
+    execution: str,
+    activation_status: str,
+    consistency: str,
+) -> None:
+    gate = f"    if: {condition}\n" if condition is not None else ""
+    workflow = f"jobs:\n  publish-next:\n{gate}    runs-on: ubuntu-latest\n"
+    entry = {
+        "id": "lordchrist-successor-depth-v2-v3",
+        "status": "retired_non_executable",
+        "execution_prohibited": True,
+        "replacement": ".github/workflows/lordchrist-quote-v6-publisher.yml",
+    }
+    registry = {
+        "schema_name": "video-manager.retirement-registry",
+        "schema_version": 1,
+        "execution_authority": False,
+        "provider_writes_authorized": False,
+        "retired_families": [entry, entry] if registry_state == "duplicate" else [entry],
+    }
+    activation = {"release_id": "lordchrist-successor-depth-v3", "provider_writes_authorized": True}
+    if registry_state == "boolean_version":
+        registry["schema_version"] = True
+    if registry_state == "invalid":
+        registry["provider_writes_authorized"] = True
+
+    def read_json(_root, _ref, path):
+        if path == backlog.SUCCESSOR_DEPTH_V3_ACTIVATION_PATH:
+            return activation
+        if path == backlog.RETIREMENT_REGISTRY_PATH:
+            return None if registry_state == "missing" else registry
+        return None
+
+    monkeypatch.setattr(backlog, "_read_optional_text_from_ref", lambda *_args: workflow)
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read_json)
+    result = backlog._successor_depth_v3_lifecycle(tmp_path)
+    assert result["execution_status"] == execution
+    assert result["activation_status"] == activation_status
+    assert result["authority_consistency"] == consistency
+    assert activation["provider_writes_authorized"] is True
+
+
 def test_backlog_render_does_not_equate_pending_with_send_authority(tmp_path):
     assert "Pending — состояние ledger, а не разрешённая к отправке очередь." in backlog.render(_plan(tmp_path))
 
@@ -1165,3 +1228,161 @@ def test_lifecycle_view_monitors_instagram_instead_of_calling_it_absent() -> Non
     assert "queue_absent" in by_id["lord-god-vk-postponed-wave"]["reasons"][0]
     assert by_id["lord-god-youtube-release"]["consistency"] == "blocked"
     assert instagram["consistency"] != "unmonitored"
+
+
+@pytest.mark.parametrize(
+    "field", ["error", "scheduled_slot", "reconciliation_note", "retry_history", "resolved_at_utc", "document_sha256"]
+)
+def test_pending_lane_residual_evidence_is_not_pristine(field):
+    stats = backlog._summarize_entries_dict(
+        {"x": {"publication_id": "x", "state": "pending", "provider_effect": "impossible", field: ""}},
+        channel="@lordchrist",
+    )
+    assert stats["ambiguous"] == 1 and not stats["pending"]
+
+
+def test_collision_and_claim_dates_across_ledger(tmp_path):
+    _, path, _ = _fixture(tmp_path)
+    data = json.loads(path.read_text())
+    data["entries"]["c-done"]["telegram_claimed_at_utc"] = "2026-11-21T21:10:00Z"
+    _write(path, data)
+    plan = _plan_files(tmp_path, gap=1)
+    assert plan["proposal"][0]["proposed_date"] == "2026-11-23"
+    assert plan["calendar_at_risk"]["within_days"] == {"1": 0, "3": 1, "7": 1}
+    assert "calendar_at_risk_7d=1 next=2026-11-24" in backlog.render(plan).splitlines()[0]
+    data["entries"]["c-done"]["telegram_message_id"] = 1630
+    _write(path, data)
+    plan = _plan_files(tmp_path)
+    assert not plan["proposal"] and any("message_identity_collision" in s for s in plan["proposal_suppressed_by"])
+
+
+def test_partial_inventory_cannot_imply_free_days(tmp_path):
+    plan = _plan(tmp_path, channel_lanes={})
+    assert not plan["proposal"]
+    assert "quote_v6:occupancy_unresolved" in plan["proposal_suppressed_by"]
+
+
+@pytest.mark.parametrize("drift", [None, "release_digest", "release_id", "payload", "coverage"])
+def test_runtime_binds_exact_ids_and_payloads_before_deriving_slots(monkeypatch, drift):
+    from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+    from video_channel_manager.telegram_multichannel_state import initialize_ledger
+
+    path = backlog.QUIZ_S04_LEDGER_PATH
+    runtime = path.with_name("lordchrist-quiz-series-04-runtime.json")
+    raw = json.loads((backlog.ROOT / runtime).read_text())
+    doc = initialize_ledger(GenericReleaseQueue.model_validate(raw)).model_dump(mode="json")
+    if drift == "coverage":
+        doc["entries"].popitem()
+    elif drift == "payload":
+        next(iter(doc["entries"].values()))["provider_payload_sha256"] = "sha256:" + "a" * 64
+    elif drift:
+        doc[drift] = "unbound"
+    monkeypatch.setattr(
+        backlog, "_read_optional_json_from_ref", lambda root, ref, p: raw if p == runtime and ref == "HEAD" else None
+    )
+    stats = backlog._summarize_entries_dict(doc["entries"], channel="@lordchrist")
+    backlog._bound_schedule(backlog.ROOT, path, doc, stats)
+    if drift:
+        assert stats["runtime_status"] == "unresolved" and "slots" not in stats
+    else:
+        assert stats["runtime_status"] == "bound"
+        assert stats["slots"]["lordchrist-quiz-s04-faith-and-works"] == {
+            "scheduled_at": "2026-12-13T13:00:00+03:00",
+            "deadline": "2026-12-13T19:00:00+03:00",
+        }
+
+
+@pytest.mark.parametrize(
+    ("middle", "expected"), [("10:00", "schedule_start_observed"), ("16:00", "no_schedule_start_observed")]
+)
+def test_run_observation_not_success_or_dispatch(tmp_path, middle, expected):
+    quiz = {
+        "expired_skips": ["q"],
+        "slots": {"q": {"scheduled_at": "2026-12-11T13:00:00+03:00", "deadline": "2026-12-11T19:00:00+03:00"}},
+    }
+    runs = [
+        {
+            "id": i,
+            "run_attempt": 1,
+            "conclusion": "success",
+            "event": "schedule",
+            "path": ".github/workflows/lordchrist-quiz-series-04-poster.yml",
+            "head_branch": "main",
+            "run_started_at": f"2026-12-11T{stamp}:00Z",
+        }
+        for i, stamp in enumerate(["09:59", middle, "17:00"], 1)
+    ]
+    path = tmp_path / "runs.json"
+    path.write_text(json.dumps([{"total_count": 3, "workflow_runs": runs}]))
+    assert backlog._quiz_coverage(quiz, path) == {"q": expected}
+    for total, attempt in [(4, 1), (3, 2)]:
+        runs[0]["run_attempt"] = attempt
+        path.write_text(json.dumps([{"total_count": total, "workflow_runs": runs}]))
+        assert backlog._quiz_coverage(quiz, path) == {"q": "schedule_coverage_unknown"}
+
+
+def test_svodka_overlaps_preserve_individual_receipts(monkeypatch, tmp_path):
+    def ledger(entry):
+        return _bound_ledger(
+            {"same-id": entry},
+            project="svodka",
+            channel="@deep_info_life",
+            schema="video-channel-manager.svodka-rich-production-ledger",
+        )
+
+    docs = {
+        backlog.SVODKA_RICH_PRODUCTION_LEDGER_PATH: ledger({"state": "pending", "provider_effect": "impossible"}),
+        backlog.SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH: ledger(
+            {
+                "state": "published",
+                "provider_effect": "verified",
+                "message_id": 29,
+                "message_url": "https://t.me/deep_info_life/29",
+            }
+        ),
+    }
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda root, ref, p: docs.get(p))
+    result = backlog.summarize_external_channels(tmp_path, svodka_ref="test")["svodka"]
+    assert result["cross_release_review"]["same-id"] == {
+        "pending_lanes": ["rich_v1"],
+        "verified_messages": {"rich_v4": 29},
+    }
+    assert result["inventory_complete"] is False
+    assert result["lanes"]["rich_v1"]["pending"] == 1
+
+
+def test_duplicate_message_identity_with_different_publications_is_not_two_successes():
+    entries = {
+        pid: {
+            "publication_id": pid,
+            "state": "published",
+            "provider_effect": "verified",
+            "message_id": 42,
+            "message_url": "https://t.me/lordchrist/42",
+            "published_at_utc": "2026-12-11T11:45:00Z",
+        }
+        for pid in ("one", "two")
+    }
+    stats = backlog._summarize_entries_dict(entries, channel="@lordchrist")
+    assert stats["ambiguous"] == 2 and not stats["published_messages"]
+
+
+def test_adjacent_verified_days_and_pending_slots_block_proposals(tmp_path):
+    lanes = {name: backlog._summarize_entries_dict({}, channel="@lordchrist") for name, *_ in backlog._CHANNEL_LANES}
+    lanes["quiz_s04"].update(
+        pending=1, pending_ids=["quiz"], slots={"quiz": {"scheduled_at": "2026-11-22T13:00:00+03:00"}}
+    )
+    lanes["quote_v6"].update(published_dates_moscow=["2026-11-23"], published_messages={"quote": 24})
+    plan = _plan(tmp_path, gap=1, channel_lanes=lanes)
+    assert plan["proposal"][0]["proposed_date"] == "2026-11-25"
+    lanes["quote_v6"]["published_messages"]["quote"] = 1630
+    assert not _plan_files(tmp_path, gap=1, channel_lanes=lanes)["proposal"]
+
+
+def test_unknown_retirement_authority_never_releases_calendar_capacity(tmp_path):
+    lanes = {name: backlog._summarize_entries_dict({}, channel="@lordchrist") for name, *_ in backlog._CHANNEL_LANES}
+    lanes["successor_depth_v3"].update(execution_status="retired", authority_consistency="unknown")
+    plan = _plan(tmp_path, gap=1, channel_lanes=lanes)
+    assert "successor_depth_v3:occupancy_unresolved" in plan["proposal_suppressed_by"]
+    assert not plan["proposal"]
+    assert "Календарь не подтверждает запуск или отправку" in backlog.render(plan)

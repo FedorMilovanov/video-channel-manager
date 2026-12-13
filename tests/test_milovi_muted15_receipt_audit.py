@@ -135,9 +135,13 @@ def test_inconsistent_published_receipt_never_silently_clears_a_video_slot(
     row = two_rows[0]
     _record_synthetic_verified(tmp_path, row, changes=changes)
     before = _snapshot(tmp_path)
-    # Generic ledger/index consistency alone does not check the target, link,
-    # JSON identity types or the reviewed two-hour window.
-    assert state_check(row["publication_id"], state_checkout=tmp_path)["state"] == "published"
+    # Identity failures now stop at the common guard. The reviewed two-hour
+    # window remains a separate responsibility of both audit surfaces.
+    if "attempted_at_utc" in changes:
+        assert state_check(row["publication_id"], state_checkout=tmp_path)["state"] == "published"
+    else:
+        with pytest.raises(ValueError, match="reconcile without replay"):
+            state_check(row["publication_id"], state_checkout=tmp_path)
     call = (
         (lambda: due.exact_state_decision(row, checkout=tmp_path))
         if surface == "due"
@@ -318,7 +322,8 @@ def test_boolean_index_message_identity_is_not_a_raw_integer_receipt(
     index["entries"][row["publication_id"]]["message_id"] = True
     index_path.write_text(json.dumps(index), encoding="utf-8")
     before = _snapshot(tmp_path)
-    assert state_check(row["publication_id"], state_checkout=tmp_path)["state"] == "published"
+    with pytest.raises(ValueError, match="reconcile without replay"):
+        state_check(row["publication_id"], state_checkout=tmp_path)
     call = (
         (lambda: due.exact_state_decision(row, checkout=tmp_path))
         if surface == "due"
