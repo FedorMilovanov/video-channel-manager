@@ -246,6 +246,17 @@ jobs:
           if [[ "$status" == "3" ]]; then
             echo "fresh=false" >> "$GITHUB_OUTPUT"
             echo "Strict-next Svodka legacy item is not inside the bounded publication freshness window."
+            # "Not due yet" and "queue wedged" both exit 3. Only the second one is an
+            # incident: a terminal state blocks every later item, forever, and reporting
+            # it as a green no-op is how such a stall stays invisible for days.
+            decision="$(python -m video_channel_manager.telegram_publication_freshness next \
+              --release "$RELEASE_PATH" \
+              --ledger "$LEDGER_PATH" \
+              --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES" 2>/dev/null || true)"
+            if [[ "$decision" == *"strict queue blocked by"* ]]; then
+              echo "::error::Svodka strict queue is blocked; reconcile the blocked item without replay"
+              exit 1
+            fi
             exit 0
           fi
           [[ "$status" == "0" ]] || exit "$status"
@@ -305,6 +316,13 @@ jobs:
           if [[ "$status" == "3" ]]; then
             echo "prepared=false" >> "$GITHUB_OUTPUT"
             echo "No legacy provider dispatch is eligible in this run."
+            # Distinguish "nothing to do" from "the queue is wedged". prepare only
+            # prints a JSON reason; a terminal (failed/unknown) head blocks every
+            # later item, so it must fail the run instead of reporting success.
+            if [[ "$prepare_json" == *"strict queue blocked by"* ]]; then
+              echo "::error::Svodka strict queue is blocked; reconcile the blocked item without replay"
+              exit 1
+            fi
             exit 0
           fi
           [[ "$status" == "0" ]] || exit "$status"

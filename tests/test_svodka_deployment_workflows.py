@@ -251,3 +251,34 @@ def test_review_receipt_materializes_exact_authorized_release(tmp_path: Path) ->
     assert release.chat_id == binding.chat_id
     assert release.bot_id == binding.bot_id
     assert release.bot_username == binding.bot_username
+
+
+def test_a_blocked_strict_queue_fails_the_run_instead_of_reporting_success() -> None:
+    """A wedged queue and an idle slot both exit 3; only one of them is an incident.
+
+    `strict_next_item` returns a terminal `failed`/`unknown` head as
+    "strict queue blocked by <id> in state <state>". Every later item is stalled for as
+    long as that entry stays terminal, so swallowing the signal into `exit 0` makes an
+    indefinite publication outage look like a healthy no-op run. Both exit-3 handlers in
+    the legacy scheduler must route the blocked reason to a failing step.
+    """
+
+    workflow = _workflow(SCHEDULED_WORKFLOW)
+
+    blocked_marker = '"$decision" == *"strict queue blocked by"*'
+    prepare_marker = '"$prepare_json" == *"strict queue blocked by"*'
+    error_line = "::error::Svodka strict queue is blocked; reconcile the blocked item without replay"
+
+    assert workflow.count(blocked_marker) == 1, "freshness exit-3 handler must inspect the reason"
+    assert workflow.count(prepare_marker) == 1, "prepare exit-3 handler must inspect the reason"
+    assert workflow.count(error_line) == 2, "both blocked paths must emit an error annotation"
+
+    for marker in (blocked_marker, prepare_marker):
+        tail = workflow[workflow.index(marker) :]
+        assert tail.index("exit 1") < tail.index("\n          fi\n"), (
+            "a blocked queue must exit non-zero before the handler returns"
+        )
+
+    # The idle-slot path must stay a successful no-op: one publication window per run.
+    freshness_tail = workflow[workflow.index(blocked_marker) :]
+    assert "exit 0" in freshness_tail[: freshness_tail.index("\n          fi\n")]
