@@ -290,9 +290,10 @@
       "ledger_path": null,
       "lifecycle": "blocked",
       "recovery": "none",
-      "digest_binding": null,
+      "digest_binding": "docs/operations/black-man-youtube-live-state-2026-08-09.json",
       "owner": "FedorMilovanov",
-      "report_key": "lord-god-youtube-release"
+      "report_key": "lord-god-youtube-release",
+      "terminal_disposition": null
     }
   ]
 }
