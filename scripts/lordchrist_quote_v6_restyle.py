@@ -14,6 +14,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from video_channel_manager.telegram_evidence import parse_evidence
+
 from scripts.lordchrist_quote_v6_native_readonly import SOURCE_PATH, build_quote_v6_native_queue
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,7 +83,7 @@ def _emphasize(excerpt: str, bold: str | None, italic: str | None) -> str:
 
 def build_restyle_preview(root: Path = ROOT, *, manifest_path: Path = MANIFEST_PATH) -> dict[str, Any]:
     original = build_quote_v6_native_queue(root / SOURCE_PATH)
-    manifest = json.loads((root / manifest_path).read_text(encoding="utf-8"))
+    manifest = parse_evidence((root / manifest_path).read_text(encoding="utf-8"))
     if manifest_path == MANIFEST_PATH and (
         manifest.get("editorial_revision") != 2
         or manifest.get("previous_queue_digest")

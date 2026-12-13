@@ -6,8 +6,9 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_models import (
     CHANNEL_USERNAME,
     PROJECT_KEY,
@@ -351,8 +352,8 @@ class DepthActiveSelection(BaseModel):
 
 def _load_model(path: Path, model: type[BaseModel], label: str) -> BaseModel:
     try:
-        return model.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return model.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid LordChrist {label} {path}: {exc}") from exc
 
 
@@ -701,8 +702,8 @@ def _raw_source_first_sentence(candidate_path: Path, sequence: int) -> tuple[str
     """Return the first sentence and exact fragment of the sealed raw source-v1 card."""
 
     try:
-        payload = json.loads(candidate_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        payload = parse_evidence(candidate_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid successor source corpus {candidate_path}: {exc}") from exc
     posts = payload.get("posts") if isinstance(payload, dict) else None
     if not isinstance(posts, list):

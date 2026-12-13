@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_models import SHA256_PATTERN
 
 SOURCE_PATH = Path("docs/audits/2026-11-06-lordchrist-quote-v6-provider-payload-candidate-inert.json")
@@ -155,7 +156,7 @@ class QuoteV6NativeQueue(BaseModel):
 def build_quote_v6_native_queue(source_path: Path) -> QuoteV6NativeQueue:
     """In-memory adapter only: no file/state/API writes and no approval promotion."""
 
-    raw = json.loads(source_path.read_text(encoding="utf-8"))
+    raw = parse_evidence(source_path.read_text(encoding="utf-8"))
     if (
         raw.get("schema_name") != "video-channel-manager.lordchrist-quote-v6-payload-candidate-inert"
         or raw.get("project_key") != "lord-god-strength"
@@ -448,7 +449,7 @@ def build_editorial_v3_quote_v6_native_queue(
     from scripts.lordchrist_quote_v6_restyle import MANIFEST_PATH as V2_MANIFEST_PATH
 
     v2_queue = build_restyled_quote_v6_native_queue(root, manifest_path=V2_MANIFEST_PATH)
-    preview = json.loads((root / bilingual_preview_path).read_text(encoding="utf-8"))
+    preview = parse_evidence((root / bilingual_preview_path).read_text(encoding="utf-8"))
     entries = preview.get("entries")
     if (
         preview.get("schema_name") != "lordchrist-v6-18-pending-selected-lexical-checkpoints-and-format-previews"
@@ -548,7 +549,7 @@ def build_editorial_v4_quote_v6_native_queue(
 ) -> QuoteV6NativeQueue:
     """Build the 30-card queue preserving 28 v3 cards verbatim and rebinding #28/#29 to 1908 Dutch originals."""
     v3_queue = build_editorial_v3_quote_v6_native_queue(root)
-    manifest = json.loads((root / dutch_manifest_path).read_text(encoding="utf-8"))
+    manifest = parse_evidence((root / dutch_manifest_path).read_text(encoding="utf-8"))
     entries = manifest.get("entries")
     if (
         manifest.get("schema_name") != "lordchrist-quote-v6-dutch-primary-retranslation-manifest"
@@ -651,7 +652,7 @@ def build_editorial_v5_quote_v6_native_queue(
     from video_channel_manager.telegram_presentation import _RenderBuilder
 
     previous = build_editorial_v4_quote_v6_native_queue(root)
-    manifest = json.loads((root / manifest_path).read_text(encoding="utf-8"))
+    manifest = parse_evidence((root / manifest_path).read_text(encoding="utf-8"))
     entries = manifest.get("entries")
     if (
         manifest.get("schema_name") != "lordchrist-quote-v6-quote-only-editorial-v5-candidate"
@@ -799,7 +800,7 @@ SPACING_V6_IDS = frozenset(
 def build_attribution_spacing_v6_queue(root: Path) -> QuoteV6NativeQueue:
     """Rebuild the exact whitespace-only revision; no provider or ledger operations."""
     previous = build_editorial_v5_quote_v6_native_queue(root)
-    manifest = json.loads((root / SPACING_V6_CANDIDATE_PATH).read_text(encoding="utf-8"))
+    manifest = parse_evidence((root / SPACING_V6_CANDIDATE_PATH).read_text(encoding="utf-8"))
     entries = manifest.get("entries")
     if (
         previous.digest != SPACING_V6_PREDECESSOR_DIGEST
