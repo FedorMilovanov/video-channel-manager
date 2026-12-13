@@ -50,6 +50,7 @@
     "src/video_channel_manager/cli/instagram_production.py": 97.0,
     "src/video_channel_manager/cli/milovi.py": 100.0,
     "src/video_channel_manager/cli/resi.py": 97.32,
+    "src/video_channel_manager/cli/stories.py": 79.59,
     "src/video_channel_manager/cli/vk.py": 90.5,
     "src/video_channel_manager/cli/vk_postponed_text.py": 93.5,
     "src/video_channel_manager/cli/youtube.py": 86.0,
