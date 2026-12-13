@@ -203,7 +203,7 @@ class GenericDispatchEnvelope(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-dispatch"]
-    schema_version: Literal[1]
+    schema_version: int = Field(strict=True, ge=1, le=1)
     release_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     release_id: str
     project_key: str

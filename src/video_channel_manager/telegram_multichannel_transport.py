@@ -38,7 +38,7 @@ class GenericTargetProof(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-target-proof"]
-    schema_version: Literal[1]
+    schema_version: int = Field(strict=True, ge=1, le=1)
     project_key: str
     channel_username: str
     profile_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
@@ -210,7 +210,7 @@ class GenericSendReceipt(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-send-receipt"]
-    schema_version: Literal[1]
+    schema_version: int = Field(strict=True, ge=1, le=1)
     project_key: str
     publication_id: str
     provider_payload_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")

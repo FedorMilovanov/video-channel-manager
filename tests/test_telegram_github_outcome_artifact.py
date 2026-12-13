@@ -864,3 +864,28 @@ def test_module_entrypoint_exits_with_cli_status(tmp_path: Path, monkeypatch: py
 
     assert raised.value.code == 0
     assert '"valid": true' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("invalid", [True, 1.0, "1"])
+def test_proof_requires_typed_counters_and_metadata(invalid):
+    request = _valid_proof_request()
+    request["run_payload"]["run_attempt"] = invalid
+    with pytest.raises(ValueError, match="run attempt differs"):
+        prove_provider_outcome_artifact(**request)
+    for field in ("id", "size_in_bytes", "expired"):
+        request = _valid_proof_request()
+        request["artifacts_payload"]["artifacts"][0][field] = invalid
+        with pytest.raises(ValueError, match=r"metadata is invalid|expired"):
+            prove_provider_outcome_artifact(**request)
+
+
+def test_proof_response_rejects_duplicate_nested_json_keys(monkeypatch):
+    import io
+
+    monkeypatch.setattr(
+        outcome_artifact.urllib.request,
+        "urlopen",
+        lambda *_args, **_kwargs: io.BytesIO(b'{"artifacts":[{"expired":true,"expired":false}]}'),
+    )
+    with pytest.raises(RuntimeError, match="proof unavailable"):
+        outcome_artifact._safe_github_json("https://api.github.test/x", token="fixture")

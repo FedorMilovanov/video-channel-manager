@@ -327,6 +327,7 @@ jobs:
           from pathlib import Path
 
           from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
+          from video_channel_manager.telegram_evidence import parse_evidence
           from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
 
           evidence_dir = (
@@ -334,8 +335,8 @@ jobs:
               / "content/telegram/svodka/dispatches"
               / f"{os.environ['SOURCE_RUN_ID']}-{os.environ['SOURCE_RUN_ATTEMPT']}"
           )
-          envelope = GenericDispatchEnvelope.model_validate_json(
-              (evidence_dir / "dispatch.json").read_text(encoding="utf-8")
+          envelope = GenericDispatchEnvelope.model_validate(
+              parse_evidence((evidence_dir / "dispatch.json").read_text(encoding="utf-8"))
           )
           outcome = GenericProviderOutcome(
               schema_name="video-channel-manager.telegram-generic-provider-outcome",
