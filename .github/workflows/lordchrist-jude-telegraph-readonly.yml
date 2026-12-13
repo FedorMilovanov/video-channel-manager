@@ -40,8 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 3
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
       - name: Read the existing durable ledger without a worktree or state write
         shell: bash
@@ -64,8 +63,7 @@ jobs:
           set -euo pipefail
           python -m video_channel_manager.lordchrist_jude_telegraph_readonly \
             --ledger "$RUNNER_TEMP/lordchrist-telegraph-ledger.json" > "$RUNNER_TEMP/jude-account-report.json"
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
           remote_state="$(git ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
           [[ "$remote_state" == "$LEDGER_SHA" ]] || exit 3
           report="$(cat "$RUNNER_TEMP/jude-account-report.json")"

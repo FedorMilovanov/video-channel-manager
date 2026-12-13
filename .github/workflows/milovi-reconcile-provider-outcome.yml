@@ -76,8 +76,8 @@ jobs:
           [[ "$PUBLICATION_ID" =~ ^milovi-feed-[0-9]{8}-[0-9]{3}$ ]] || { echo "publication_id is invalid" >&2; exit 2; }
           expected="RECOVER-MILOVI-OUTCOME:$SOURCE_RUN_ID:$SOURCE_RUN_ATTEMPT:$PUBLICATION_ID"
           [[ "$CONFIRMATION" == "$expected" ]] || { echo "recovery requires exact confirmation: $expected" >&2; exit 2; }
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          [[ "$remote_main" == "$GITHUB_SHA" ]] || { echo "recovery runtime is not exact current main" >&2; exit 3; }
           # Provider-free archived-outcome recovery matches Lordchrist/Svodka:
           # exact current-main SHA is required, without blocking state reconciliation
           # on an unrelated quality-workflow failure.

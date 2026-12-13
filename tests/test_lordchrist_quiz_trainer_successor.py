@@ -296,8 +296,8 @@ def test_cutover_is_same_writer_no_provider_and_selection_is_ledger_bound():
     assert "secrets." not in json.dumps(cutover)
     assert "send-once" not in cutover["run"]
     assert cutover["run"].count("ls-remote") == 3
-    assert cutover["run"].count("github_main_lineage") == 2
-    assert "commits/main" not in cutover["run"]
+    assert "github_main_lineage" not in cutover["run"]
+    assert cutover["run"].count("commits/main") == 2
     assert 'git -C "$STATE_DIR" push origin' in cutover["run"]
     assert "--force" not in cutover["run"]
     assert "activate-trainer-successor" in next(
@@ -477,19 +477,17 @@ def test_v1_payload_copy_is_not_whole_release_authority():
             require_execution_not_held(changed)
 
 
-def test_scheduled_quiz_writer_proves_main_lineage_not_live_equality() -> None:
-    """Regression: main advancing after a scheduled trigger must not fail the run.
+def test_scheduled_quiz_writer_keeps_exact_main_without_ancestry_substitute() -> None:
+    """HOLD: the scheduled quiz writer keeps live equality with the main tip.
 
-    Every main guard in the scheduled quiz writer is the lineage proof, which
-    tolerates an ancestor tip for ``schedule`` and keeps strict equality for a
-    manual dispatch.  A raw ``commits/main`` equality would silently kill the
-    serialized writer whenever main moves between trigger and step.
+    Ancestry classification is a diagnostic only.  A live gate must not
+    substitute an ancestor tip for the exact main commit.
     """
     root = Path(__file__).resolve().parents[1]
     text = (root / ".github/workflows/lordchrist-quiz-series-04-poster.yml").read_text(encoding="utf-8")
-    assert "commits/main" not in text
-    assert text.count("github_main_lineage") == 6
-    assert text.count('--event "$GITHUB_EVENT_NAME"') == 6
+    assert "github_main_lineage" not in text
+    assert text.count("commits/main") == 6
+    assert '--event "$GITHUB_EVENT_NAME"' not in text
     assert "github.event_name == 'schedule'" in text
 
     sha = "a" * 40

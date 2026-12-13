@@ -44,8 +44,8 @@ def test_owner_main_and_exact_head_gate_are_preserved() -> None:
     assert "github.repository == 'FedorMilovanov/video-channel-manager'" in text
     assert "github.ref == 'refs/heads/main'" in text
     assert '"$GITHUB_RUN_ATTEMPT" == "1"' in text
-    assert "python -m video_channel_manager.github_main_lineage" in text
-    assert 'gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha' not in text
+    assert 'gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha' in text
+    assert "github_main_lineage" not in text
 
 
 def test_no_edit_secrets_provider_mutation_or_write_permissions() -> None:

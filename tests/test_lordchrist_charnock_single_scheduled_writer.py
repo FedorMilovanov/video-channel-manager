@@ -54,17 +54,16 @@ def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -
     assert "cancel-in-progress: false" in data
 
 
-def test_scheduled_reissue_survives_main_advance_without_weakening_exact_main() -> None:
-    """Regression: main moving between trigger and step must not fail the run.
+def test_scheduled_reissue_keeps_exact_main_and_never_substitutes_ancestry() -> None:
+    """HOLD: a scheduled run must keep the exact-main proof, not an ancestry substitute.
 
-    The guarded writer still requires refs/heads/main and an exact main-history
-    commit proved by CI; only live equality with the *current* tip is replaced by
-    lineage, and dispatch keeps strict equality.
+    The guarded writer requires refs/heads/main and live equality with the main
+    tip, plus the CI proof for that exact SHA.  Ancestry classification is a
+    diagnostic only and must not appear in a live gate.
     """
     data = (WORKFLOWS / "lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
-    assert "python -m video_channel_manager.github_main_lineage" in data
-    assert '--sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"' in data
-    assert '[[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]' not in data
+    assert '[[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]' in data
+    assert "github_main_lineage" not in data
     assert "telegram_github_quality_gate" in data
     assert '[[ "$GITHUB_REF" == "refs/heads/main" ]] || exit 3' in data
     assert '[[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 3' in data
@@ -107,7 +106,7 @@ def test_daily_readback_is_not_a_second_sender():
     )[0]
     assert "select_sent_recovery(state,entries)" in daily and "raise SystemExit(0)" in daily
     gate = workflow.split('if [[ "$RECOVERY_READBACK_ONLY" != "true" ]]; then', 1)[1].split(
-        "python -m video_channel_manager.github_main_lineage", 1
+        '[[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]', 1
     )[0]
     assert '[[ "$ENABLED" == "true" ]]' in gate
     assert "APPROVED_MANIFEST_SHA256" in gate

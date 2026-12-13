@@ -126,8 +126,8 @@ def test_video_artifact_workflow_installs_exact_toolchain_and_preserves_main_no_
     assert text.count("sudo apt-get install -y --no-install-recommends ffmpeg") == 2
     assert "ffmpeg -version | head -n 1" in text
     assert "ffprobe -version | head -n 1" in text
-    assert text.count("python -m video_channel_manager.github_main_lineage") == 2
-    assert 'gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha' not in text
+    assert "github_main_lineage" not in text
+    assert text.count('gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha') == 2
     # "No overwrite" is now structural: the workflow holds `contents: read`, delegates the
     # proof to a tested module, and fails on any difference.
     assert "contents: read" in text

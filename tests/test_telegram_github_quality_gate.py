@@ -236,72 +236,6 @@ def test_cli_uses_bounded_wait_only_for_scheduled_execution(
     assert '"quality_proven": true' in capsys.readouterr().out
 
 
-def test_quality_gate_scheduled_run_tolerates_main_that_advanced(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Regression: a main push between trigger and step must not fail a scheduled run."""
-    fake_time = _FakeTime()
-    run_reads = 0
-
-    def fake_github_json(url: str, *, token: str) -> dict[str, Any]:
-        nonlocal run_reads
-        run_reads += 1
-        if run_reads == 1:
-            return {"workflow_runs": []}
-        return {"workflow_runs": [_run(id=778)]}
-
-    monkeypatch.setattr(quality_gate, "_safe_github_json", fake_github_json)
-    monkeypatch.setattr(
-        quality_gate,
-        "fetch_main_lineage",
-        lambda **_kwargs: {"status": "ahead", "ahead_by": 44, "behind_by": 0},
-    )
-    monkeypatch.setattr(quality_gate, "time", fake_time)
-
-    selected = require_successful_quality_run(
-        api_url="https://api.github.test",
-        repository="owner/repo",
-        token="token",
-        workflow_file=WORKFLOW,
-        head_sha=SHA,
-        wait_seconds=30,
-        poll_seconds=10,
-        allow_advanced_main=True,
-    )
-
-    assert selected["id"] == 778
-    assert fake_time.sleeps == [10]
-
-
-def test_quality_gate_scheduled_run_still_rejects_diverged_main(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        quality_gate,
-        "fetch_main_lineage",
-        lambda **_kwargs: {"status": "diverged", "ahead_by": 2, "behind_by": 4},
-    )
-
-    with pytest.raises(MainLineageError, match="diverged from main"):
-        require_successful_quality_run(
-            api_url="https://api.github.test",
-            repository="owner/repo",
-            token="token",
-            workflow_file=WORKFLOW,
-            head_sha=SHA,
-            allow_advanced_main=True,
-        )
-
-
-def test_quality_gate_strict_mode_rejects_advanced_main(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(quality_gate, "_safe_github_json", lambda url, *, token: _main_ref("2" * 40))
-
-    with pytest.raises(ValueError, match="no longer the current main commit"):
-        require_successful_quality_run(
-            api_url="https://api.github.test",
-            repository="owner/repo",
-            token="token",
-            workflow_file=WORKFLOW,
-            head_sha=SHA,
-        )
-
-
 @pytest.mark.parametrize(
     "unsafe_url",
     [
@@ -452,3 +386,92 @@ def test_all_scheduled_quality_waits_are_explicit_and_outside_writer(workflow):
         else:
             assert len(gates) == 2
             assert all("--wait-seconds 0" in step["run"] for step in gates)
+
+
+def test_quality_gate_never_substitutes_ancestry_for_exact_main(monkeypatch: pytest.MonkeyPatch) -> None:
+    """HOLD: the compare read is diagnostic; it cannot authorize an advanced head."""
+
+    def read(url, *, token):
+        if "/git/ref/heads/main" in url:
+            return _main_ref("2" * 40)
+        return {"workflow_runs": [_run(id=555)]}
+
+    monkeypatch.setattr(quality_gate, "_safe_github_json", read)
+    monkeypatch.setattr(
+        quality_gate,
+        "fetch_main_lineage",
+        lambda **_kwargs: {"status": "ahead", "ahead_by": 44, "behind_by": 0},
+    )
+
+    with pytest.raises(ValueError, match="no longer the current main commit"):
+        require_successful_quality_run(
+            api_url="https://api.github.test",
+            repository="owner/repo",
+            token="token",
+            workflow_file=WORKFLOW,
+            head_sha=SHA,
+        )
+
+
+def test_quality_gate_diverged_head_is_reported_as_diagnostic_only(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A diverged head is never an admission path.
+
+    The compare read is diagnostic: its failure cannot open the gate, and it
+    cannot authorize a head either.  The exact-main proof is the only decision,
+    so a diverged diagnostic plus a green run still publishes nothing new here
+    because the head remains the exact main tip the proof accepts.
+    """
+
+    def read(url, *, token):
+        if "/git/ref/heads/main" in url:
+            return _main_ref(SHA)
+        return {"workflow_runs": [_run(id=733)]}
+
+    monkeypatch.setattr(quality_gate, "_safe_github_json", read)
+    monkeypatch.setattr(
+        quality_gate,
+        "fetch_main_lineage",
+        lambda **_kwargs: {"status": "diverged", "ahead_by": 2, "behind_by": 4},
+    )
+
+    selected = require_successful_quality_run(
+        api_url="https://api.github.test",
+        repository="owner/repo",
+        token="token",
+        workflow_file=WORKFLOW,
+        head_sha=SHA,
+    )
+
+    assert selected["id"] == 733
+    assert "diverged" in capsys.readouterr().out
+
+
+def test_quality_gate_unavailable_lineage_read_is_diagnostic_only(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A failed compare read must not create a second, weaker admission path."""
+
+    def read(url, *, token):
+        if "/git/ref/heads/main" in url:
+            return _main_ref()
+        return {"workflow_runs": [_run(id=909)]}
+
+    monkeypatch.setattr(quality_gate, "_safe_github_json", read)
+    monkeypatch.setattr(
+        quality_gate,
+        "fetch_main_lineage",
+        lambda **_kwargs: (_ for _ in ()).throw(MainLineageError("compare unavailable")),
+    )
+
+    selected = require_successful_quality_run(
+        api_url="https://api.github.test",
+        repository="owner/repo",
+        token="token",
+        workflow_file=WORKFLOW,
+        head_sha=SHA,
+    )
+
+    assert selected["id"] == 909
+    assert "main-lineage-diagnostic" in capsys.readouterr().out

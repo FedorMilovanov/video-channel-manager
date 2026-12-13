@@ -674,6 +674,61 @@ def test_lifecycle_view_reports_terminal_drift_and_unmonitored_platforms() -> No
     assert any("unmonitored" in line for line in view["lines"])
 
 
+def test_lifecycle_view_consumes_drained_and_countdown_lanes() -> None:
+    """`DRAINED` has a consequence: never-again and the pending countdown."""
+
+    plan = {
+        "counts": {
+            "published": 0,
+            "overdue": 0,
+            "upcoming": 0,
+            "undated": 0,
+            "ledger_only": 0,
+            "calendar_owned": 0,
+            "needs_reconciliation": 0,
+        },
+        "calendar_owned": [],
+        "calendar_expired_counts": {
+            "total": 0,
+            "approval_present": 0,
+            "approval_missing": 0,
+            "editorial_hold": 0,
+            "approval_missing_or_held": 0,
+        },
+        "channel_lanes": {
+            "quote_v6": {
+                "source_status": "complete",
+                "published": 30,
+                "pending": 0,
+                "pending_window_status": "none",
+            },
+            "quiz_s04": {
+                "source_status": "complete",
+                "published": 18,
+                "pending": 6,
+                "pending_window_status": "open",
+            },
+        },
+        "external_channels": {},
+    }
+    view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=date(2026, 12, 12))
+    drains = {row["queue_id"]: row for row in view["drain_lanes"]}
+    assert drains["lordchrist-quote-v6"] == {
+        "queue_id": "lordchrist-quote-v6",
+        "report_key": "quote_v6",
+        "pending": 0,
+        "state": "never_again",
+    }
+    assert drains["lordchrist-quiz-s04"]["state"] == "not_yet"
+    assert drains["lordchrist-quiz-s04"]["pending"] == 6
+    assert view["never_again_count"] >= 1
+    assert view["near_drain_count"] >= 1
+    text = "\n".join(view["lines"])
+    assert "never again" in text
+    assert "not yet" in text
+    assert "pending=6" in text
+
+
 def _bound_ledger(
     entries,
     *,
@@ -1160,6 +1215,7 @@ def test_catchup_view_proves_missed_charnock_slots_without_authorizing_a_send() 
             "state": "published",
             "provider_effect": "verified",
             "telegram_message_id": slot["original_deleted_telegram_message_id"],
+            "telegram_chat_id": -1001295216957,
         }
         for slot in json.loads(
             (

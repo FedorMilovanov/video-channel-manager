@@ -47,13 +47,13 @@
       "severity": "P0",
       "fixed_by": "6477658d",
       "root_cause_class": "branch_sha_compared_to_main_is_not_lineage",
-      "architectural_invariant": "a gate on main must prove ancestry, never that a branch tip equals the moving main tip",
+      "architectural_invariant": "a live gate must prove the exact current main commit; ancestry is a read-only diagnostic and never a substitute for the exact-main proof before intent or POST",
       "evidence": [
         "github_main_lineage fetch_main_lineage/classify_main_lineage/require_main_lineage compares the compare API ahead_by/behind_by",
-        "ahead_by == 0 (strict main) and behind_by == 0 (descendant of main) replace equality; equality alone now fails",
-        "scheduled runs tolerate advanced main only when the head is a descendant, never an unrelated branch tip",
-        "0 commits/main remain in .github/workflows/ and in the two shell release gates",
-        "regressions tests/test_github_main_lineage.py (22), tests/test_telegram_github_quality_gate.py (42), tests/test_main_lineage_workflow_contract.py (4)"
+        "all 15 workflow gates and both shell release gates keep the exact commits/main equality; no live gate substitutes an ancestor",
+        "telegram_github_quality_gate keeps require_current_main_ref as the only decision and reads the compare API once as a diagnostic notice",
+        "a diverged or unavailable lineage read can never open or close the gate; the exact-main proof governs",
+        "regressions tests/test_github_main_lineage.py, tests/test_telegram_github_quality_gate.py, tests/test_main_lineage_workflow_contract.py"
       ]
     },
     {
@@ -125,6 +125,38 @@
         "legendary-poet-instagram-reels holds 6 items in rights_review and no visual/editorial pass is recorded",
         "youtube release retrospective docs/operations/black-man-youtube-release-retrospective-2026-08-09.md has no recorded visual pass",
         "no provider write is authorized by this record"
+      ]
+    },
+    {
+      "defect_id": "LCT-CATCHUP-BINDING-022",
+      "previous_status": null,
+      "status": "fixed",
+      "severity": "P1",
+      "root_cause_class": "misbound_or_malformed_receipt_read_as_never_reissued",
+      "architectural_invariant": "a catch-up proof must bind the ledger receipt to the exact calendar slot and the canonical channel; a wrong type or a wrong value is unprovable, never an absent reissue",
+      "evidence": [
+        "slot_evidence now checks publication_id, telegram_message_id, telegram_chat_id, telegram_provider_effect, state and provider_effect before any never_reissued verdict",
+        "a non-dict scheduled_reissue is malformed_reissue_receipt, not an absent reissue; the original message is recorded as deleted_per_calendar and liveness_proven=false",
+        "four independent negative cases (scheduled_reissue=corrupt, telegram_chat_id=-1234, telegram_provider_effect=may_exist, publication_id=wrong) all return unprovable and are excluded from missed_slots",
+        "the real state ledger still proves the same four missed slots (charnock-11/12/06/07) as never_reissued",
+        "plan_catchup suppresses date proposals unless the caller proves reported occupancy complete; the digest-bound CatchupApproval remains the only resolution path",
+        "regressions tests/test_charnock_catchup.py (11) and tests/test_lordchrist_telegraph_backlog.py"
+      ]
+    },
+    {
+      "defect_id": "LCT-DRAIN-OBSERVABILITY-023",
+      "previous_status": null,
+      "status": "fixed",
+      "severity": "P2",
+      "root_cause_class": "drained_lane_indistinguishable_from_an_idle_lane",
+      "architectural_invariant": "a lane that has drained must be distinguishable from a lane that has not opened yet, and the transition must be loud once rather than quiet forever",
+      "evidence": [
+        "queue_lifecycle.drain_state consumes DRAINED: pending=0 is never_again, 0<pending<=7 is not_yet, terminal queues are out of scope",
+        "the daily report publishes [never again] and [not yet] lines plus never_again_count/near_drain_count, and the release-backlog workflow warns when either is present",
+        "quote-v6 scheduled admission warns once on the transition (last publication after the previous run start) and notices afterwards; the countdown fires at pending<=7",
+        "quote-v6 prepare maps queue complete to a warning and scheduled_slot_not_open_yet to a notice, so not-yet and never-again no longer share one annotation",
+        "the drained read is derived from the durable ledger and the previous run start; no protected state is written",
+        "regressions tests/test_quote_v6_drain_notice.py, tests/test_queue_lifecycle.py, tests/test_lordchrist_telegraph_backlog.py"
       ]
     }
   ]

@@ -14,10 +14,12 @@ from video_channel_manager.queue_lifecycle import (
     DRIFT_EXPIRED_CALENDAR,
     DRIFT_TERMINAL_WITH_PENDING,
     DRIFT_UNREADABLE,
+    NEAR_DRAIN_THRESHOLD,
     UNMONITORED,
     LifecycleRegistry,
     QueueDeclaration,
     QueueLifecycleError,
+    drain_state,
     evaluate_queue,
     evaluate_registry,
     load_registry,
@@ -90,6 +92,65 @@ def test_active_queue_fully_published_is_drained() -> None:
         today=TODAY,
     )
     assert status.consistency == DRAINED
+
+
+def test_drain_state_separates_never_again_from_the_countdown() -> None:
+    empty = evaluate_queue(
+        _declaration(),
+        {"source_status": "complete", "published": 8, "pending": 0, "pending_window_status": "none"},
+        today=TODAY,
+    )
+    assert drain_state(empty) == {
+        "queue_id": "test-queue",
+        "report_key": "test_lane",
+        "pending": 0,
+        "state": "never_again",
+    }
+
+    countdown = evaluate_queue(
+        _declaration(),
+        {
+            "source_status": "complete",
+            "published": 20,
+            "pending": NEAR_DRAIN_THRESHOLD,
+            "pending_window_status": "open",
+        },
+        today=TODAY,
+    )
+    assert drain_state(countdown) == {
+        "queue_id": "test-queue",
+        "report_key": "test_lane",
+        "pending": NEAR_DRAIN_THRESHOLD,
+        "state": "not_yet",
+    }
+
+    healthy = evaluate_queue(
+        _declaration(),
+        {
+            "source_status": "complete",
+            "published": 2,
+            "pending": NEAR_DRAIN_THRESHOLD + 1,
+            "pending_window_status": "open",
+        },
+        today=TODAY,
+    )
+    assert drain_state(healthy) is None
+
+    # A blocked lane that already emptied is still a never-again lane.
+    blocked_empty = evaluate_queue(
+        _declaration(lifecycle="blocked", executor=None),
+        {"source_status": "complete", "published": 8, "pending": 0, "pending_window_status": "none"},
+        today=TODAY,
+    )
+    assert drain_state(blocked_empty)["state"] == "never_again"
+
+    # A terminal queue is out of scope for the drain countdown.
+    terminal = evaluate_queue(
+        _declaration(lifecycle="retired", executor=None, terminal_disposition="retired"),
+        {"source_status": "complete", "published": 8, "pending": 0, "pending_window_status": "none"},
+        today=TODAY,
+    )
+    assert drain_state(terminal) is None
 
 
 def test_unreadable_evidence_is_drift() -> None:

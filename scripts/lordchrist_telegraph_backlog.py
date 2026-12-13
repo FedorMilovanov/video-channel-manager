@@ -26,8 +26,10 @@ from video_channel_manager.charnock_catchup import (
     render as render_catchup,
 )
 from video_channel_manager.queue_lifecycle import (
+    NEAR_DRAIN_THRESHOLD,
     REGISTRY_PATH,
     QueueLifecycleError,
+    drain_state,
     evaluate_registry,
     load_registry,
     render as render_lifecycle,
@@ -930,6 +932,19 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
     }
 
     statuses = evaluate_registry(registry, observed, today=today)
+    drains = [drain for drain in (drain_state(status) for status in statuses) if drain is not None]
+    lines = render_lifecycle(statuses)
+    for drain in drains:
+        if drain["state"] == "never_again":
+            lines.append(
+                f"  [never again] {drain['queue_id']}: pending=0 — очередь опустела, "
+                "публикаций больше не будет; нужен новый контент, а не повторная отправка"
+            )
+        else:
+            lines.append(
+                f"  [not yet] {drain['queue_id']}: pending={drain['pending']} — "
+                f"отсчёт до опустения (порог {NEAR_DRAIN_THRESHOLD})"
+            )
     return {
         "source_status": "complete",
         "as_of_date": registry.as_of_date,
@@ -938,21 +953,36 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
         "drift_count": sum(status.consistency.startswith("drift_") for status in statuses),
         "unmonitored_count": sum(status.consistency == "unmonitored" for status in statuses),
         "terminal_count": sum(status.terminal for status in statuses),
-        "lines": render_lifecycle(statuses),
+        "drain_lanes": drains,
+        "never_again_count": sum(drain["state"] == "never_again" for drain in drains),
+        "near_drain_count": sum(drain["state"] == "not_yet" for drain in drains),
+        "lines": lines,
     }
 
 
-def build_catchup_view(repo_root: Path, ledger: dict[str, Any] | None, *, today: date) -> dict[str, Any]:
+def build_catchup_view(
+    repo_root: Path,
+    ledger: dict[str, Any] | None,
+    *,
+    today: date,
+    occupancy_complete: bool = False,
+) -> dict[str, Any]:
     """Read-only catch-up plan for Charnock slots whose reviewed date has passed.
 
-    The plan proves non-publication and proposes dates; it never authorizes a
-    send.  Any unavailable calendar or ledger is reported, never invented.
+    The plan proves non-publication; it never authorizes a send.  Date proposals
+    are suppressed unless the caller proves the reported occupancy is complete.
+    Any unavailable calendar or ledger is reported, never invented.
     """
 
     if ledger is None:
         return {"source_status": "unavailable", "detail": "ledger_unavailable", "missed": []}
     try:
-        plan = plan_catchup(repo_root=repo_root, ledger=ledger, today=today)
+        plan = plan_catchup(
+            repo_root=repo_root,
+            ledger=ledger,
+            today=today,
+            occupancy_complete=occupancy_complete,
+        )
     except (CharnockCatchupError, RuntimeError, OSError, ValueError) as exc:
         return {"source_status": "unavailable", "detail": str(exc), "missed": []}
     return plan
@@ -1538,7 +1568,14 @@ def build_plan(
     if external_channels is not None:
         result_plan["external_channels"] = external_channels
     result_plan["queue_lifecycle"] = build_lifecycle_view(repo_root, result_plan, today=today)
-    result_plan["charnock_catchup"] = build_catchup_view(repo_root, ledger, today=today)
+    # Date proposals stay suppressed while any reported lane's occupancy is
+    # unresolved; the catch-up approval artifact remains the only resolution path.
+    result_plan["charnock_catchup"] = build_catchup_view(
+        repo_root,
+        ledger,
+        today=today,
+        occupancy_complete=not result_plan.get("proposal_suppressed_by"),
+    )
     return result_plan
 
 

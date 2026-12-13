@@ -21,8 +21,8 @@ def test_manual_owner_main_only_and_no_state_write_permission() -> None:
     assert "persist-credentials: false" in text
     assert "state/lordchrist-telegram" in text
     assert "telegram_github_quality_gate" in text
-    assert text.count("github_main_lineage") >= 2
-    assert "repos/$GITHUB_REPOSITORY/commits/main" not in text
+    assert "github_main_lineage" not in text
+    assert text.count("repos/$GITHUB_REPOSITORY/commits/main") >= 2
     assert "git ls-remote" in text
     assert "python -m video_channel_manager.lordchrist_jude_telegraph_readonly" in text
     assert "LORDCHRIST_TELEGRAPH_ACCESS_TOKEN" in text

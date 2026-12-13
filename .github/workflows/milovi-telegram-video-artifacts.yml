@@ -201,8 +201,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          [[ "$remote_main" == "$GITHUB_SHA" ]] || {
+            echo "main advanced before Milovi video artifact build" >&2
+            exit 3
+          }
 
       - name: Require reviewed provider-free conversion execution gate
         shell: python
@@ -300,8 +303,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          [[ "$remote_main" == "$GITHUB_SHA" ]] || {
+            echo "main advanced during Milovi video artifact build; refusing stale artifact branch" >&2
+            exit 3
+          }
 
       - name: Prove the rebuilt artifacts reproduce the accepted evidence commit
         id: persist

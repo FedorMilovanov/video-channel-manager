@@ -92,12 +92,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
-          python - <<'PY'
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          previous_run_started_at="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lordchrist-quote-v6-publisher.yml/runs?per_page=5" \
+            --jq '[.workflow_runs[] | select(.id != '"$GITHUB_RUN_ID"')][0].run_started_at // ""' 2>/dev/null || true)"
+          PREVIOUS_RUN_STARTED_AT="$previous_run_started_at" python - <<'PY'
           import os
           from pathlib import Path
           from scripts import lordchrist_quote_v6_publisher as publisher
+          from video_channel_manager.quote_v6_drain_notice import (
+              COUNTDOWN_TITLE,
+              DRAIN_TITLE,
+              NEAR_DRAIN_THRESHOLD,
+              drain_notice_level,
+              last_published_at,
+              near_drain,
+              parse_utc_timestamp,
+              pending_count,
+          )
 
           root = Path(".")
           queue = publisher.dispatch_release_and_queue(root)
@@ -105,17 +116,30 @@ jobs:
           publisher.guard_cross_track(root)
           now = publisher.utc_now()
           post, reason = publisher.strict_next_post(queue, ledger)
+          pending = pending_count(ledger.entries)
 
-          def report(status, detail):
+          def report(status, detail, annotation=None):
               # Reasons come from the validated queue and local schedule gates.
               line = f"Quote V6 admission: {status}: {detail}"
               print(line)
-              if status in {"blocked", "expired"}:
+              if annotation:
+                  print(annotation)
+              elif status in {"blocked", "expired"}:
                   print(f"::warning::{line}")
               summary = os.environ.get("GITHUB_STEP_SUMMARY")
               if summary:
                   with open(summary, "a", encoding="utf-8") as out:
                       print(line, file=out)
+
+          if near_drain(pending):
+              report(
+                  "countdown",
+                  f"pending={pending} из очереди quote-v6 (порог {NEAR_DRAIN_THRESHOLD})",
+                  annotation=(
+                      f"::notice title={COUNTDOWN_TITLE}::quote-v6: отсчёт до опустения — "
+                      f"осталось {pending} публикаций"
+                  ),
+              )
 
           if post is not None:
               reason = publisher.daily_slot_closed_reason(
@@ -142,12 +166,25 @@ jobs:
               if reason != "queue complete":
                   report("blocked", reason)
                   raise ValueError("Quote V6 queue blocked; reconcile without replay")
-              report("complete", reason)
+              # "never again": the lane is empty.  Warn once, on the transition;
+              # later runs are the steady state and stay quiet.
+              drain_level = drain_notice_level(
+                  drained=True,
+                  last_published_at=last_published_at(ledger.entries),
+                  previous_run_started_at=parse_utc_timestamp(os.environ.get("PREVIOUS_RUN_STARTED_AT", "")),
+              )
+              report(
+                  "complete",
+                  reason,
+                  annotation=(
+                      f"::{drain_level} title={DRAIN_TITLE}::quote-v6: очередь опустела "
+                      "(queue complete); публикаций больше не будет — нужен новый контент"
+                  ),
+              )
           else:
               report("closed", f"{post.publication_id}: {reason}")
           PY
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
 
       - name: Wait for exact current-main CI outside the writer lock
         if: steps.admission.outputs.requires_writer == 'true'
@@ -284,8 +321,7 @@ jobs:
         run: |
           set -euo pipefail
           parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
           echo "V6_MIGRATION_PARENT_SHA=$parent_sha" >> "$GITHUB_ENV"
           # shellcheck disable=SC2086
@@ -300,8 +336,7 @@ jobs:
           set -euo pipefail
           [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$V6_MIGRATION_PARENT_SHA" ]]
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$V6_MIGRATION_PARENT_SHA" ]]
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
           git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
           git -C "$STATE_DIR" add -- "$STATE_LEDGER"
@@ -358,7 +393,13 @@ jobs:
           [[ -z "$prepare_json" ]] || printf '%s\n' "$prepare_json"
           if [[ "$result" -eq 3 ]]; then
             reason="$(PREPARE_JSON="$prepare_json" python -c 'import json, os; data = json.loads(os.environ.get("PREPARE_JSON") or "{}"); reason = str(data.get("reason") or "no_op"); detail = str(data.get("detail") or ""); print((f"{reason}: {detail}" if detail else reason)[:500])' 2>/dev/null || echo "no_op")"
-            echo "::notice title=lordchrist-quote-v6-prepare::${reason}"
+            if [[ "$reason" == "queue complete"* ]]; then
+              # "never again": the lane is empty.  Distinct from an early
+              # scheduled run ("not yet"), which stays a notice.
+              echo "::warning title=lordchrist-quote-v6-drained::${reason}"
+            else
+              echo "::notice title=lordchrist-quote-v6-prepare::${reason}"
+            fi
             if [[ "$reason" == editorial_hold* || "$reason" == *"blocked"* ]]; then
               echo "::warning title=lordchrist-quote-v6-hold::${reason}"
             fi

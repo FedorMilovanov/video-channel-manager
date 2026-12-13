@@ -24,11 +24,7 @@ PY
   elif [[ "$GITHUB_EVENT_NAME" != "schedule" ]]; then
     exit 3
   fi
-  # Exact main history, not live tip equality: a scheduled run may start after
-  # main advanced, and the triggered commit stays provably in main history.
-  # Manual dispatch keeps strict equality because the operator chose the head.
-  python -m video_channel_manager.github_main_lineage \
-    --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+  [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
   python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
 }
 

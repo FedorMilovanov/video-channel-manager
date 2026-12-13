@@ -36,7 +36,7 @@ def _copy_contract(root: Path) -> None:
         target.write_bytes(source.read_bytes())
 
 
-def _ledger(entries: dict[str, dict] | None = None) -> dict:
+def _ledger(entries: dict[str, dict | None] | None = None) -> dict:
     slots = json.loads(CALENDAR.read_text(encoding="utf-8"))["slots"]
     rows = {}
     for slot in slots:
@@ -47,7 +47,11 @@ def _ledger(entries: dict[str, dict] | None = None) -> dict:
             "telegram_message_id": slot["original_deleted_telegram_message_id"],
             "telegram_chat_id": -1001295216957,
         }
-    rows.update(entries or {})
+    for publication_id, override in (entries or {}).items():
+        if override is None:
+            rows.pop(publication_id, None)
+            continue
+        rows.setdefault(publication_id, {"publication_id": publication_id}).update(override)
     return {"schema_name": "video-channel-manager.telegram-generic-publication-ledger", "entries": rows}
 
 
@@ -84,22 +88,62 @@ def test_real_calendar_missed_slots_are_provable_and_dated(tmp_path: Path) -> No
     }
     # 13 is an editorial hold, not a missed slot; 08 and 10 are still in the future.
     assert all(row["evidence"]["status"] == "never_reissued" for row in missed)
+    # The calendar records the original as deleted; the ledger never proves liveness.
+    assert all(row["evidence"]["liveness_proven"] is False for row in missed)
 
+    # Without proven occupancy the plan is a diagnostic only: no date proposals.
     plan = plan_catchup(repo_root=tmp_path, ledger=_ledger(), today=TODAY)
     assert plan["read_only"] is True and plan["sends_authorized"] is False
     assert plan["missed_count"] == 4
     assert plan["held_slots_excluded"] == ["lordchrist-telegraph-charnock-13"]
-    proposed = {row["publication_id"]: row["proposed_scheduled_on_moscow"] for row in plan["missed"]}
+    assert plan["proposals_suppressed_by"] == ["reported_occupancy_unproven"]
+    assert all(row["proposed_scheduled_on_moscow"] is None for row in plan["missed"])
+    text = render(plan)
+    assert "отправка не разрешена" in text
+    assert "дата не предлагается" in text
+    assert "предложения дат подавлены" in text
+
+    # A caller that proves occupancy complete may still see the proposal dates;
+    # the approval artifact remains the only way to apply them.
+    proven = plan_catchup(repo_root=tmp_path, ledger=_ledger(), today=TODAY, occupancy_complete=True)
+    assert proven["proposals_suppressed_by"] == []
+    proposed = {row["publication_id"]: row["proposed_scheduled_on_moscow"] for row in proven["missed"]}
     # 08 keeps 15.12 and 10 keeps 18.12, so the catch-up moves around them and
     # preserves the original slot order.
     assert proposed["lordchrist-telegraph-charnock-11"] == "2026-12-22"
     assert proposed["lordchrist-telegraph-charnock-12"] == "2026-12-25"
     assert proposed["lordchrist-telegraph-charnock-06"] == "2026-12-29"
     assert proposed["lordchrist-telegraph-charnock-07"] == "2027-01-01"
-    text = render(plan)
-    assert "отправка не разрешена" in text
-    assert "2027-01-01" in text
-    assert "2026-12-22" in text
+    assert "2027-01-01" in render(proven)
+
+
+@pytest.mark.parametrize(
+    ("substitution", "reason", "mismatch"),
+    [
+        ({"scheduled_reissue": "corrupt"}, "malformed_reissue_receipt", None),
+        ({"telegram_chat_id": -1234}, "original_receipt_unbound", "telegram_chat_id"),
+        ({"telegram_provider_effect": "may_exist"}, "original_receipt_unbound", "telegram_provider_effect"),
+        ({"publication_id": "lordchrist-telegraph-charnock-99"}, "original_receipt_unbound", "publication_id"),
+    ],
+)
+def test_misbound_or_malformed_receipt_is_never_read_as_never_reissued(
+    tmp_path: Path, substitution: dict, reason: str, mismatch: str | None
+) -> None:
+    """HOLD: a wrong type or a wrong value is not an absent reissue."""
+
+    _copy_contract(tmp_path)
+    calendar = m.load_recovery_calendar_v3(tmp_path)
+    slot = next(row for row in calendar if row["publication_id"] == "lordchrist-telegraph-charnock-06")
+    ledger = _ledger()
+    ledger["entries"]["lordchrist-telegraph-charnock-06"].update(substitution)
+    evidence = slot_evidence(slot, ledger)
+    assert evidence["status"] == "unprovable"
+    assert evidence["reason"] == reason
+    if mismatch is not None:
+        assert mismatch in evidence["binding_mismatches"]
+    assert "lordchrist-telegraph-charnock-06" not in {
+        row["publication_id"] for row in missed_slots(calendar, ledger, today=TODAY)
+    }
 
 
 def test_terminal_or_ambiguous_receipts_are_never_missed(tmp_path: Path) -> None:
@@ -135,7 +179,6 @@ def test_terminal_or_ambiguous_receipts_are_never_missed(tmp_path: Path) -> None
     assert slot_evidence(calendar[0], partial)["status"] == "ambiguous"
 
     orphan = _ledger({"lordchrist-telegraph-charnock-11": None})
-    del orphan["entries"]["lordchrist-telegraph-charnock-11"]
     assert slot_evidence(calendar[0], orphan)["status"] == "unprovable"
 
     # A deletion without a replacement is an incident, not a catch-up candidate.

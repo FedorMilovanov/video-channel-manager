@@ -36,6 +36,7 @@ DRIFT_EXPIRED_CALENDAR = "drift_expired_calendar"
 DRAINED = "drained"
 BLOCKED = "blocked"
 UNMONITORED = "unmonitored"
+NEAR_DRAIN_THRESHOLD = 7
 
 
 class QueueLifecycleError(ValueError):
@@ -213,6 +214,33 @@ def evaluate_registry(
     today: date,
 ) -> list[QueueStatus]:
     return [evaluate_queue(queue, observed.get(queue.report_key), today=today) for queue in registry.queues]
+
+
+def drain_state(status: QueueStatus) -> dict[str, Any] | None:
+    """Classify remaining occupancy: ``never_again`` vs ``not_yet`` (countdown).
+
+    A terminal queue is out of scope.  A lane with no pending cards will never
+    publish again; a lane with a small remaining backlog is on a countdown.
+    This is the consequence of ``DRAINED``: the state is named and acted on.
+    """
+
+    if status.terminal or status.pending is None:
+        return None
+    if status.pending == 0:
+        return {
+            "queue_id": status.queue_id,
+            "report_key": status.report_key,
+            "pending": 0,
+            "state": "never_again",
+        }
+    if status.pending <= NEAR_DRAIN_THRESHOLD:
+        return {
+            "queue_id": status.queue_id,
+            "report_key": status.report_key,
+            "pending": status.pending,
+            "state": "not_yet",
+        }
+    return None
 
 
 def render(statuses: list[QueueStatus]) -> list[str]:

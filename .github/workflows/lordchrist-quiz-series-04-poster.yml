@@ -98,8 +98,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           python -m video_channel_manager.lordchrist_quiz validate-series \
             --series-id lordchrist-quiz-series-04 --require-execution-authorized
           release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout .state/lordchrist)"
@@ -107,8 +106,7 @@ jobs:
             --release "$release_path" \
             --ledger .state/lordchrist/content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json \
             --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           echo "$decision"
           required="$(jq -er 'if .requires_writer == true then "true" elif .requires_writer == false then "false" else error("invalid admission") end' <<< "$decision")"
           deadline="$(jq -er '.deadline_utc // ""' <<< "$decision")"
@@ -180,10 +178,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Exact main history, not live tip equality: a schedule may start after
-          # main advanced, and the triggered commit stays provably in main history.
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          [[ "$remote_main" == "$GITHUB_SHA" ]] || {
+            echo "main advanced after this run started; refusing stale control-plane execution" >&2
+            exit 3
+          }
 
       - name: Check out durable quiz state read-only for release selection
         if: github.event_name == 'schedule' || inputs.operation == 'publish' || inputs.operation == 'publish-exact-slot' || inputs.operation == 'reconcile-outcome'
@@ -372,8 +371,7 @@ jobs:
         run: |
           set -euo pipefail
           parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
           python -m video_channel_manager.lordchrist_quiz activate-series04-trainer-successor \
             --state-checkout "$STATE_DIR" --confirm "$CONFIRM"
@@ -381,8 +379,7 @@ jobs:
           git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"
           git -C "$STATE_DIR" add -- "${{ steps.gate.outputs.ledger_relative_path }}"
           [[ "$(git -C "$STATE_DIR" diff --cached --name-only)" == "${{ steps.gate.outputs.ledger_relative_path }}" ]]
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
           git -C "$STATE_DIR" commit -m "Activate exact Series 04 trainer successor [skip ci]"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
@@ -675,11 +672,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Exact main history immediately before mutation: the durable intent is
-          # idempotent, so an ancestor tip is safe, while a diverged or ahead
-          # commit is rejected.
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          remote_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          [[ "$remote_main" == "$GITHUB_SHA" ]] || {
+            echo "main advanced after durable intent; do not send and do not replay this intent" >&2
+            exit 3
+          }
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
             --sha "$GITHUB_SHA" \

@@ -114,8 +114,11 @@ jobs:
             echo "Public Telegraph mutation requires current main, not a PR or stale branch." >&2
             exit 3
           }
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          current_main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          [[ "$current_main" == "$GITHUB_SHA" ]] || {
+            echo "main moved after checkout; reject a stale public Telegraph mutation." >&2
+            exit 3
+          }
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
 
           [[ "$LORDCHRIST_TELEGRAPH_POSTING_ENABLED" == "true" ]] || {
@@ -222,8 +225,7 @@ jobs:
           LORDCHRIST_TELEGRAPH_ACCESS_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAPH_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
           local_sha="$(git -C .state/lordchrist rev-parse HEAD)"
           remote_sha="$(git -C .state/lordchrist ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
@@ -290,8 +292,7 @@ jobs:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         run: |
           set -euo pipefail
-          python -m video_channel_manager.github_main_lineage \
-            --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
           local_sha="$(git -C .state/lordchrist rev-parse HEAD)"
           remote_sha="$(git -C .state/lordchrist ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"

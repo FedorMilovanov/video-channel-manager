@@ -600,7 +600,7 @@ def test_read_only_admission_executes_without_provider_or_state_write(
     output = tmp_path / "output"
     summary = tmp_path / "summary"
     now = datetime(2026, 12, 12, hour, tzinfo=publisher.MOSCOW)
-    queue, ledger = object(), object()
+    queue, ledger = object(), SimpleNamespace(entries={})
     post = SimpleNamespace(publication_id="lordchrist-quote-test")
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))

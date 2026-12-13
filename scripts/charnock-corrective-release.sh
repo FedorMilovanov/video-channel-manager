@@ -6,9 +6,10 @@ ledger_rel="content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
 
 check_main_ci() {
   [[ "$GITHUB_REF" == "refs/heads/main" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 3
-  # Exact main history, not live tip equality; a dispatch keeps strict equality.
-  python -m video_channel_manager.github_main_lineage \
-    --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
+  [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || {
+    echo "main moved since correction dispatch; block provider effect" >&2
+    exit 3
+  }
   python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
 }
 

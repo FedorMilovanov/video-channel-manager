@@ -43,6 +43,7 @@ CATCHUP_SCHEMA = "video-channel-manager.lordchrist-charnock-catchup"
 CATCHUP_REGISTRY_PATH = Path("content/telegram/lordchrist/telegraph-v1/charnock/charnock-catchup-v1.json")
 ALLOWED_WEEKDAYS = (1, 4)  # Tuesday, Friday -- the reviewed Charnock calendar
 TERMINAL_RECEIPT_STATES = {("verified", "verified"), ("sent", "verified_by_api")}
+CANONICAL_CHANNEL_ID = -1001295216957
 
 
 class CharnockCatchupError(ValueError):
@@ -118,29 +119,78 @@ def _entry(ledger: dict[str, Any], publication_id: str) -> dict[str, Any] | None
     return entry if isinstance(entry, dict) else None
 
 
+def _binding_mismatches(calendar_entry: dict[str, Any], original: dict[str, Any]) -> tuple[str, ...]:
+    """Every way a ledger receipt fails to bind to the exact calendar slot.
+
+    A receipt is evidence about *this* slot only when its identity fields match
+    the reviewed calendar entry.  A missing field, a wrong type or a wrong value
+    is a mismatch -- never an absence that can be read as "no reissue".
+    """
+
+    mismatches: list[str] = []
+    if original.get("publication_id") != calendar_entry["publication_id"]:
+        mismatches.append("publication_id")
+    message_id = original.get("telegram_message_id")
+    if type(message_id) is not int or message_id != calendar_entry["original_deleted_telegram_message_id"]:
+        mismatches.append("telegram_message_id")
+    chat_id = original.get("telegram_chat_id")
+    if type(chat_id) is not int or chat_id != CANONICAL_CHANNEL_ID:
+        mismatches.append("telegram_chat_id")
+    # Absence keeps the historical default; any other recorded effect is a
+    # mismatch, because "may_exist" is an unresolved effect, not a verified one.
+    if original.get("telegram_provider_effect", "verified") != "verified":
+        mismatches.append("telegram_provider_effect")
+    if original.get("state") != "published":
+        mismatches.append("state")
+    if original.get("provider_effect") != "verified":
+        mismatches.append("provider_effect")
+    return tuple(mismatches)
+
+
 def slot_evidence(calendar_entry: dict[str, Any], ledger: dict[str, Any]) -> dict[str, Any]:
-    """Prove whether a slot was never reissued, or why that cannot be proven."""
+    """Prove whether a slot was never reissued, or why that cannot be proven.
+
+    The proof is bound to the exact calendar slot and to the canonical channel.
+    A malformed or misbound receipt is ``unprovable``; it is never read as
+    "never reissued".  ``never_reissued`` also never claims the original message
+    is still live: the calendar records it as deleted.
+    """
 
     publication_id = calendar_entry["publication_id"]
     original = _entry(ledger, publication_id)
-    receipt = original.get("scheduled_reissue") if original else None
     if not isinstance(original, dict):
         return {"publication_id": publication_id, "status": "unprovable", "reason": "original_receipt_missing"}
+
+    receipt_present = "scheduled_reissue" in original
+    receipt = original.get("scheduled_reissue")
+    if receipt_present and not isinstance(receipt, dict):
+        # A non-dict reissue receipt is malformed evidence, not an absent one.
+        return {
+            "publication_id": publication_id,
+            "status": "unprovable",
+            "reason": "malformed_reissue_receipt",
+        }
+
+    mismatches = _binding_mismatches(calendar_entry, original)
+    if mismatches:
+        return {
+            "publication_id": publication_id,
+            "status": "unprovable",
+            "reason": "original_receipt_unbound",
+            "binding_mismatches": list(mismatches),
+        }
+
     if not isinstance(receipt, dict):
-        # No reissue intent at all.  The original must still be the live receipt,
-        # otherwise a deletion without a replacement is an unresolved incident.
-        if (
-            original.get("state") == "published"
-            and original.get("provider_effect") == "verified"
-            and type(original.get("telegram_message_id")) is int
-            and original["telegram_message_id"] == calendar_entry["original_deleted_telegram_message_id"]
-        ):
-            return {
-                "publication_id": publication_id,
-                "status": "never_reissued",
-                "original_message_id": original["telegram_message_id"],
-            }
-        return {"publication_id": publication_id, "status": "unprovable", "reason": "original_receipt_not_live"}
+        # No reissue intent at all, and the receipt is bound to this slot.  The
+        # original message is the calendar's deleted message, so this proves
+        # "never reissued", not that a message is currently live.
+        return {
+            "publication_id": publication_id,
+            "status": "never_reissued",
+            "original_message_id": original["telegram_message_id"],
+            "original_message_state": "deleted_per_calendar",
+            "liveness_proven": False,
+        }
     state = (receipt.get("state"), receipt.get("provider_effect"))
     if state in TERMINAL_RECEIPT_STATES and type(receipt.get("new_message_id")) is int:
         return {
@@ -211,12 +261,22 @@ def plan_catchup(
     repo_root: Path,
     ledger: dict[str, Any],
     today: date,
+    occupancy_complete: bool = False,
 ) -> dict[str, Any]:
-    """Read-only catch-up plan; never authorizes a send and never writes."""
+    """Read-only catch-up plan; never authorizes a send and never writes.
+
+    Date proposals are suppressed unless the caller proves the surrounding
+    calendar occupancy is fully resolved.  A plan is a diagnostic of missed
+    slots, not a resolution path: the only way to move a date is the separate
+    digest-bound :class:`CatchupApproval`.
+    """
 
     calendar = load_recovery_calendar_v3(repo_root)
     missed = missed_slots(calendar, ledger, today=today)
-    proposals = propose_catchup_dates(calendar, missed, today=today)
+    suppressed_by: list[str] = []
+    if not occupancy_complete:
+        suppressed_by.append("reported_occupancy_unproven")
+    proposals = propose_catchup_dates(calendar, missed, today=today) if not suppressed_by else {}
     held = sorted(CHARNOCK_EDITORIAL_HOLDS)
     return {
         "schema_name": "video-channel-manager.lordchrist-charnock-catchup-plan",
@@ -225,11 +285,14 @@ def plan_catchup(
         "as_of_date": today.isoformat(),
         "calendar_digest": calendar_digest(repo_root),
         "missed_count": len(missed),
+        "proposals_suppressed_by": suppressed_by,
         "missed": [
             {
                 "publication_id": entry["publication_id"],
                 "previous_scheduled_on_moscow": entry["scheduled_on_moscow"],
-                "proposed_scheduled_on_moscow": proposals[entry["publication_id"]].isoformat(),
+                "proposed_scheduled_on_moscow": (
+                    proposals[entry["publication_id"]].isoformat() if entry["publication_id"] in proposals else None
+                ),
                 "evidence": entry["evidence"],
             }
             for entry in missed
@@ -330,11 +393,16 @@ def render(plan: dict[str, Any]) -> str:
         f"ПРОПУЩЕННЫЕ СЛОТЫ ЧАРНОКА: {plan['missed_count']} "
         f"(календарь {plan['calendar_digest']}, только чтение, отправка не разрешена)"
     ]
+    suppressed_by = plan.get("proposals_suppressed_by") or []
     for row in plan["missed"]:
+        proposed = row.get("proposed_scheduled_on_moscow")
+        target = proposed if proposed else "дата не предлагается"
         lines.append(
             f"  {row['publication_id']}: {row['previous_scheduled_on_moscow']} -> "
-            f"{row['proposed_scheduled_on_moscow']} ({row['evidence']['status']})"
+            f"{target} ({row['evidence']['status']})"
         )
+    if suppressed_by:
+        lines.append(f"  предложения дат подавлены: {', '.join(suppressed_by)}")
     if plan["held_slots_excluded"]:
         lines.append(f"  исключены редакционные HOLD: {', '.join(plan['held_slots_excluded'])}")
     lines.append(f"  артефакт разрешения: {plan['approval_artifact']}")
