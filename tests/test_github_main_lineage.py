@@ -1,20 +1,18 @@
 from __future__ import annotations
 
 import io
+import json
+import runpy
 import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 import video_channel_manager.github_main_lineage as lineage
-from video_channel_manager.github_main_lineage import (
-    MainLineageError,
-    classify_main_lineage,
-    require_main_lineage,
-)
+from video_channel_manager.github_main_lineage import MainLineageError, classify_main_lineage
 
 SHA = "a" * 40
-OLD = "b" * 40
 
 
 def _compare(status: str, ahead_by: int, behind_by: int) -> dict[str, Any]:
@@ -49,48 +47,9 @@ def test_classify_accepts_payload_without_status() -> None:
         {"behind_by": 0},
     ],
 )
-def test_classify_fails_closed_on_contradictory_or_malformed_payload(payload: dict[str, Any]) -> None:
+def test_classify_rejects_contradictory_or_malformed_payload(payload: dict[str, Any]) -> None:
     with pytest.raises(MainLineageError):
         classify_main_lineage(payload)
-
-
-def test_require_accepts_identical_on_main() -> None:
-    assert (
-        require_main_lineage(
-            _compare("identical", 0, 0),
-            head_sha=SHA,
-            ref="refs/heads/main",
-            allow_advanced_main=False,
-        )
-        == "identical"
-    )
-
-
-def test_require_tolerates_advanced_main_only_for_scheduled_execution() -> None:
-    payload = _compare("ahead", 44, 0)
-    assert require_main_lineage(payload, head_sha=SHA, ref="refs/heads/main", allow_advanced_main=True) == "ancestor"
-    with pytest.raises(MainLineageError, match="no longer the current main commit"):
-        require_main_lineage(payload, head_sha=SHA, ref="refs/heads/main", allow_advanced_main=False)
-
-
-@pytest.mark.parametrize(
-    ("payload", "match"),
-    [
-        (_compare("behind", 0, 3), "ahead of main"),
-        (_compare("diverged", 2, 4), "diverged from main"),
-    ],
-)
-def test_require_rejects_non_main_history(payload: dict[str, Any], match: str) -> None:
-    with pytest.raises(MainLineageError, match=match):
-        require_main_lineage(payload, head_sha=SHA, ref="refs/heads/main", allow_advanced_main=True)
-
-
-def test_require_rejects_non_main_ref_and_malformed_sha() -> None:
-    payload = _compare("identical", 0, 0)
-    with pytest.raises(MainLineageError, match="not on refs/heads/main"):
-        require_main_lineage(payload, head_sha=SHA, ref="refs/heads/feature", allow_advanced_main=True)
-    with pytest.raises(MainLineageError, match="40-character"):
-        require_main_lineage(payload, head_sha="abc", ref="refs/heads/main", allow_advanced_main=True)
 
 
 def test_fetch_rejects_unsafe_url_and_missing_token() -> None:
@@ -130,11 +89,28 @@ def test_fetch_builds_exact_compare_url(monkeypatch: pytest.MonkeyPatch) -> None
     assert classify_main_lineage(payload) == "ancestor"
 
 
-def test_fetch_fails_closed_on_non_object_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_safe_request_returns_object(monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = _compare("identical", 0, 0)
+    monkeypatch.setattr(
+        lineage.urllib.request, "urlopen", lambda req, timeout=30: io.BytesIO(json.dumps(payload).encode())
+    )
+    assert lineage._safe_github_json("https://api.github.com/test", token="token") == payload
+
+
+def test_safe_request_wraps_network_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(req, timeout=30):
+        raise OSError("offline")
+
+    monkeypatch.setattr(lineage.urllib.request, "urlopen", fail)
+    with pytest.raises(MainLineageError, match="request failed: offline"):
+        lineage._safe_github_json("https://api.github.com/test", token="token")
+
+
+def test_fetch_rejects_non_object_payload(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(lineage.urllib.request, "urlopen", lambda req, timeout=30: io.BytesIO(b"[1]"))
     with pytest.raises(MainLineageError, match="non-object"):
         lineage.fetch_main_lineage(
-            api_url="https://api.github.test",
+            api_url="https://api.github.com",
             repository="owner/repo",
             token="token",
             head_sha=SHA,
@@ -142,39 +118,38 @@ def test_fetch_fails_closed_on_non_object_payload(monkeypatch: pytest.MonkeyPatc
 
 
 @pytest.mark.parametrize(
-    ("event", "expected_code", "expected_lineage"),
-    [("schedule", 0, "ancestor"), ("workflow_dispatch", 3, None)],
+    ("event", "payload", "expected"),
+    [
+        ("schedule", _compare("ahead", 44, 0), "ancestor"),
+        ("workflow_dispatch", _compare("ahead", 44, 0), "ancestor"),
+        ("workflow_dispatch", _compare("diverged", 2, 4), "diverged"),
+    ],
 )
-def test_cli_tolerates_advanced_main_only_for_schedule(
+def test_cli_is_diagnostic_only_for_every_event(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     event: str,
-    expected_code: int,
-    expected_lineage: str | None,
+    payload: dict[str, Any],
+    expected: str,
 ) -> None:
-    monkeypatch.setattr(
-        lineage,
-        "fetch_main_lineage",
-        lambda **kwargs: _compare("ahead", 44, 0),
-    )
+    monkeypatch.setattr(lineage, "fetch_main_lineage", lambda **kwargs: payload)
     monkeypatch.setattr(
         sys,
         "argv",
         ["main-lineage", "--sha", SHA, "--ref", "refs/heads/main", "--event", event],
     )
 
-    assert lineage.main() == expected_code
+    assert lineage.main() == 0
     out = capsys.readouterr().out
-    if expected_lineage is None:
-        assert out == ""
-    else:
-        assert f'"main_lineage": "{expected_lineage}"' in out
-        assert '"advanced_main_tolerated": true' in out
+    assert f'"main_lineage": "{expected}"' in out
+    assert '"diagnostic_only": true' in out
 
 
-def test_cli_reports_failure_on_stderr(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_diagnostic_error_never_changes_exit_status(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     def boom(**kwargs: Any) -> dict[str, Any]:
-        raise MainLineageError("proof unavailable: boom")
+        raise MainLineageError("diagnostic unavailable: boom")
 
     monkeypatch.setattr(lineage, "fetch_main_lineage", boom)
     monkeypatch.setattr(
@@ -183,5 +158,21 @@ def test_cli_reports_failure_on_stderr(monkeypatch: pytest.MonkeyPatch, capsys: 
         ["main-lineage", "--sha", SHA, "--ref", "refs/heads/main", "--event", "schedule"],
     )
 
-    assert lineage.main() == 3
-    assert "proof unavailable: boom" in capsys.readouterr().err
+    assert lineage.main() == 0
+    output = capsys.readouterr()
+    assert '"main_lineage": "unavailable"' in output.out
+    assert "diagnostic unavailable: boom" in output.out
+    assert output.err == ""
+
+
+def test_module_entrypoint_returns_diagnostic_zero(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    payload = _compare("ahead", 1, 0)
+    monkeypatch.setattr(sys, "argv", ["github_main_lineage", "--sha", SHA, "--token", "test-token"])
+    monkeypatch.setattr(
+        lineage.urllib.request, "urlopen", lambda req, timeout=30: io.BytesIO(json.dumps(payload).encode())
+    )
+    with pytest.raises(SystemExit, match="0"):
+        runpy.run_path(str(Path(lineage.__file__)), run_name="__main__")
+    assert '"diagnostic_only": true' in capsys.readouterr().out

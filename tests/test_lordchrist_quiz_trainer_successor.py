@@ -11,11 +11,7 @@ import pytest
 import yaml
 
 from video_channel_manager import lordchrist_quiz as quiz
-from video_channel_manager.github_main_lineage import (
-    MainLineageError,
-    classify_main_lineage,
-    require_main_lineage,
-)
+from video_channel_manager.github_main_lineage import classify_main_lineage
 from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold, require_execution_not_held
 from video_channel_manager.telegram_release_review import authorize_release_candidate
 from video_channel_manager.telegram_channel_profile import load_channel_profile
@@ -490,12 +486,7 @@ def test_scheduled_quiz_writer_keeps_exact_main_without_ancestry_substitute() ->
     assert '--event "$GITHUB_EVENT_NAME"' not in text
     assert "github.event_name == 'schedule'" in text
 
-    sha = "a" * 40
     ancestor = {"status": "ahead", "ahead_by": 44, "behind_by": 0}
     assert classify_main_lineage(ancestor) == "ancestor"
-    assert require_main_lineage(ancestor, head_sha=sha, ref="refs/heads/main", allow_advanced_main=True) == "ancestor"
-    with pytest.raises(MainLineageError, match="no longer the current main commit"):
-        require_main_lineage(ancestor, head_sha=sha, ref="refs/heads/main", allow_advanced_main=False)
     diverged = {"status": "diverged", "ahead_by": 2, "behind_by": 3}
-    with pytest.raises(MainLineageError, match="diverged"):
-        require_main_lineage(diverged, head_sha=sha, ref="refs/heads/main", allow_advanced_main=True)
+    assert classify_main_lineage(diverged) == "diverged"

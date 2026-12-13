@@ -49,7 +49,7 @@
       "root_cause_class": "branch_sha_compared_to_main_is_not_lineage",
       "architectural_invariant": "a live gate must prove the exact current main commit; ancestry is a read-only diagnostic and never a substitute for the exact-main proof before intent or POST",
       "evidence": [
-        "github_main_lineage fetch_main_lineage/classify_main_lineage/require_main_lineage compares the compare API ahead_by/behind_by",
+        "github_main_lineage fetch_main_lineage/classify_main_lineage reads compare API ahead_by/behind_by as diagnostics only; no require_main_lineage admission API remains",
         "all 15 workflow gates and both shell release gates keep the exact commits/main equality; no live gate substitutes an ancestor",
         "telegram_github_quality_gate keeps require_current_main_ref as the only decision and reads the compare API once as a diagnostic notice",
         "a diverged or unavailable lineage read can never open or close the gate; the exact-main proof governs",

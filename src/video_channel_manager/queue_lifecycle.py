@@ -213,7 +213,14 @@ def evaluate_registry(
     *,
     today: date,
 ) -> list[QueueStatus]:
-    return [evaluate_queue(queue, observed.get(queue.report_key), today=today) for queue in registry.queues]
+    return [
+        evaluate_queue(
+            queue,
+            observed.get(queue.report_key) if queue.report_key is not None else None,
+            today=today,
+        )
+        for queue in registry.queues
+    ]
 
 
 def drain_state(status: QueueStatus) -> dict[str, Any] | None:

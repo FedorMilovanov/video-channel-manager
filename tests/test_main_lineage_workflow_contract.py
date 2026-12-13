@@ -15,8 +15,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 LIVE_SHELLS = (
@@ -52,15 +50,6 @@ def test_ancestry_remains_a_diagnostic_not_an_admission_path() -> None:
 
     import video_channel_manager.github_main_lineage as lineage
 
-    sha = "b" * 40
     ancestor = {"status": "ahead", "ahead_by": 12, "behind_by": 0}
     assert lineage.classify_main_lineage(ancestor) == "ancestor"
-    with pytest.raises(lineage.MainLineageError, match="no longer the current main commit"):
-        lineage.require_main_lineage(ancestor, head_sha=sha, ref="refs/heads/main", allow_advanced_main=False)
-    with pytest.raises(lineage.MainLineageError, match="diverged"):
-        lineage.require_main_lineage(
-            {"status": "diverged", "ahead_by": 2, "behind_by": 3},
-            head_sha=sha,
-            ref="refs/heads/main",
-            allow_advanced_main=True,
-        )
+    assert lineage.parser().description == "Print read-only commit lineage diagnostics; never gates execution"
