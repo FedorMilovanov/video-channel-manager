@@ -202,9 +202,9 @@ the diff count alone passes in both the good and the bad case.
 *process*, not of the change. `#1246` is merged and correct; `#1244` and `#1245` are
 correct relative to the base they chose; and the composition silently weakens the one
 boundary that decides whether a byte reaches the publication channel. The same shape
-already produced one real loss in this lane — the refusal reasons that existed only as
-`::notice` annotations (§ earlier docs) — and one guard-tat vanished from `github_scoring`
-(see VID-2 note). Worth an owner-side rule: **any PR touching a boundary file must state
+already produced one real loss in this lane: the refusal reasons that existed only as
+`::notice` annotations, which is why the funnel had to be rebuilt on check-run
+annotations. Worth an owner-side rule: **any PR touching a boundary file must state
 the `git grep` count of its guards before and after.**
 
 ### Correction recorded against myself
