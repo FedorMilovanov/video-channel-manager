@@ -1,0 +1,202 @@
+"""One-shot read-only check for an external clock. Zero never means permission to send."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import tempfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from scripts.lordchrist_quote_v6_native_readonly import build_attribution_spacing_v6_queue
+from video_channel_manager import telegram_state as quotes
+from video_channel_manager import telegram_multichannel_state as generic
+from video_channel_manager.telegram_evidence import parse_evidence
+from video_channel_manager.telegram_multichannel_release import load_release
+from video_channel_manager.telegram_publication_freshness import publication_deadline
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = "FedorMilovanov/video-channel-manager"
+MOSCOW = ZoneInfo("Europe/Moscow")
+STATE = "state/lordchrist-telegram"
+QUIZ = "quiz/lordchrist-quiz-series-04"
+QUIZ_DIGEST = "sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df"
+WORKFLOWS = {
+    "quote": ("lordchrist-quote-v6-publisher.yml", 408915962),
+    "quiz": ("lordchrist-quiz-series-04-poster.yml", 436263350),
+}
+GRACE = timedelta(minutes=30)
+READ_ERRORS = (ValueError, TypeError, KeyError, OSError, OverflowError, subprocess.SubprocessError)
+
+
+def _get(path: str) -> str:
+    response = subprocess.run(
+        ["gh", "api", "--method", "GET", "-H", "Accept: application/vnd.github.raw+json", f"repos/{REPO}/{path}"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    return response.stdout.decode("utf-8")
+
+
+def _ref(branch: str) -> str:
+    ref = parse_evidence(_get(f"git/ref/heads/{branch}"))
+    sha = ref["object"]["sha"]
+    if (
+        ref["ref"] != f"refs/heads/{branch}"
+        or ref["object"]["type"] != "commit"
+        or not re.fullmatch("[0-9a-f]{40}", sha)
+    ):
+        raise ValueError("invalid ref")
+    return sha
+
+
+def _check_main() -> str:
+    head = _ref("main")
+    if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=normal"], cwd=ROOT, timeout=10):
+        raise ValueError("use a clean checkout")
+    if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, timeout=10, text=True).strip() != head:
+        raise ValueError("checkout differs from main")
+    return head
+
+
+def _created_runs(lane: str, start: datetime, end: datetime, now: datetime) -> list[int]:
+    """Count only visible schedule records created in-window. Never infer jobs from them."""
+    name, wid = WORKFLOWS[lane]
+    day = start.astimezone(UTC).date()
+    page = parse_evidence(_get(f"actions/workflows/{name}/runs?branch=main&event=schedule&created={day}&per_page=100"))
+    rows = page["workflow_runs"]
+    if not isinstance(rows, list) or type(page["total_count"]) is not int or page["total_count"] != len(rows):
+        raise ValueError("partial run inventory")
+    seen = set()
+    matching = []
+    for row in rows:
+        rid = row["id"]
+        if (
+            type(rid) is not int
+            or rid <= 0
+            or rid in seen
+            or row["event"] != "schedule"
+            or row["head_branch"] != "main"
+            or row["path"] != f".github/workflows/{name}"
+            or type(row["workflow_id"]) is not int
+            or row["workflow_id"] != wid
+            or row["repository"]["full_name"] != REPO
+            or type(row["run_attempt"]) is not int
+            or row["run_attempt"] != 1
+        ):
+            raise ValueError("ambiguous run inventory")
+        seen.add(rid)
+        stamp = datetime.fromisoformat(row["created_at"])
+        if stamp.utcoffset() is None or stamp > now or stamp.astimezone(UTC).date() != day:
+            raise ValueError("ambiguous creation time")
+        if start <= stamp < end:
+            matching.append(rid)
+    return sorted(matching)
+
+
+def _quiz_slot(path: Path, now: datetime) -> dict:
+    local = now.astimezone(MOSCOW)
+    release = load_release(ROOT / "content/telegram/lordchrist" / f"{QUIZ}-runtime.json")
+    if release.digest != QUIZ_DIGEST:
+        raise ValueError("unreviewed calendar")
+    ledger = generic.load_ledger(path, release)
+    if any(e.published_at_utc and e.published_at_utc > now for e in ledger.entries.values()):
+        raise ValueError("future receipt")
+    item, reason = generic.strict_next_item(release, ledger)
+    if item is None and reason != "release complete":
+        return {"status": "blocked"}
+    today = next((i for i in release.items if i.scheduled_at.astimezone(MOSCOW).date() == local.date()), None)
+    if today and ledger.entries[today.publication_id].state in {"published", "skipped"}:
+        entry = ledger.entries[today.publication_id]
+        if item and item.sequence < today.sequence:
+            raise ValueError("unresolved predecessor")
+        return {"status": entry.state, "publication_id": today.publication_id}
+    if item is None:
+        return {"status": "complete"}
+    start = item.scheduled_at
+    end = publication_deadline(release, item.publication_id, max_lag_minutes=360)
+    return {"publication_id": item.publication_id, "start": start, "end": end}
+
+
+def _quote_slot(path: Path, now: datetime) -> dict:
+    local = now.astimezone(MOSCOW)
+    queue = build_attribution_spacing_v6_queue(ROOT)
+    ledger = quotes.load_ledger(path, queue)
+    item, reason = quotes.strict_next_post(queue, ledger)
+    if item is None and reason != "queue complete":
+        return {"status": "blocked"}
+    for entry in ledger.entries.values():
+        if entry.state == "published" and (
+            entry.published_at_utc > now or entry.actual_chat_id != -1001295216957 or entry.bot_id != 8716602202
+        ):
+            raise ValueError("unbound quote receipt")
+    if quotes.daily_slot_closed_reason(ledger, mode="scheduled", scheduled_slot="morning", now=now):
+        return {"status": "daily_budget_closed"}
+    if item is None:
+        return {"status": "complete"}
+    start = local.replace(hour=10, minute=0, second=0, microsecond=0)
+    end = start.replace(hour=21)
+    return {"publication_id": item.publication_id, "start": start, "end": end}
+
+
+def observe(lane: str, sha: str, now: datetime) -> dict:
+    filename = "quote-v6-publication-ledger.json" if lane == "quote" else f"{QUIZ}-ledger.json"
+    raw = _get(f"contents/content/telegram/lordchrist/{filename}?ref={sha}")
+    if type(parse_evidence(raw)["schema_version"]) is not int:
+        raise ValueError("invalid schema")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "snapshot.json"
+        path.write_bytes(raw.encode("utf-8"))
+        slot = _quiz_slot(path, now) if lane == "quiz" else _quote_slot(path, now)
+    if "status" in slot:
+        return slot
+    start, end = slot["start"], slot["end"]
+    result = {
+        "publication_id": slot["publication_id"],
+        "opens": start.astimezone(MOSCOW).isoformat(),
+        "deadline": end.astimezone(MOSCOW).isoformat(),
+    }
+    if now < start + GRACE:
+        return dict(result, status="not_due" if now < start else "grace")
+    result["status"] = "expired_pending" if now >= end else "pending_without_receipt"
+    try:
+        runs = _created_runs(lane, start, end, now)
+    except READ_ERRORS:
+        return dict(result, coverage="unknown")
+    return dict(result, coverage="created_in_window" if runs else "no_creation_observed", run_ids=runs)
+
+
+def main() -> int:
+    now = datetime.now(UTC)
+    report = {"observed_at": now.isoformat(), "read_only": True}
+    try:
+        report["main"] = _check_main()
+        sha = report["state"] = _ref(STATE)
+        lanes = report["lanes"] = {}
+        for lane in WORKFLOWS:
+            try:
+                lanes[lane] = observe(lane, sha, now)
+            except READ_ERRORS:
+                lanes[lane] = {"status": "unknown"}
+        if _ref(STATE) != sha or _ref("main") != report["main"]:
+            raise ValueError("snapshot moved")
+    except READ_ERRORS:
+        print(json.dumps({"observed_at": now.isoformat(), "read_only": True, "status": "snapshot_unavailable"}))
+        return 2
+    print(json.dumps(report, sort_keys=True))
+    if any(r["status"] == "unknown" or r.get("coverage") == "unknown" for r in lanes.values()):
+        return 2
+    return int(
+        any(
+            r["status"] not in {"not_due", "grace", "daily_budget_closed", "published", "complete"}
+            for r in lanes.values()
+        )
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
