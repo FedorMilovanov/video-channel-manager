@@ -1,0 +1,131 @@
+{
+  "schema_name": "video-channel-manager.telegram-defect-register-continuation",
+  "schema_version": 1,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "as_of_date": "2026-12-12",
+  "audited_runtime_baseline": "0acd4e5",
+  "predecessor": "docs/lordchrist/audits/2026-08-09-defect-register-continuation.json",
+  "predecessor_policy": "immutable_historical_record_do_not_rewrite",
+  "updates": [
+    {
+      "defect_id": "LCT-QUEUE-CATCHUP-014",
+      "previous_status": null,
+      "status": "fixed",
+      "severity": "P1",
+      "fixed_by": "0acd4e5",
+      "root_cause_class": "scheduler_window_misses_slot_without_recovery",
+      "architectural_invariant": "a publication slot that the scheduled trigger misses must be recoverable at a safe later date, never silently dropped",
+      "evidence": [
+        "read-only catch-up planner plan_catchup/missed_slots/slot_evidence/propose_catchup_dates in src/video_channel_manager/charnock_catchup.py",
+        "exact ledger proves four never-reissued slots (charnock-11 -> 22.12, charnock-12 -> 25.12, charnock-06 -> 29.12, charnock-07 -> 01.01)",
+        "charnock-13 excluded as an editorial HOLD; charnock-08 and charnock-10 are future slots that keep their dates",
+        "apply_catchup is idempotent, refuses stale digests, past dates and conflicts with existing slots, and never overwrites the pinned calendar",
+        "daily report now lists the missed slots: scripts/lordchrist_telegraph_backlog.py build_catchup_view",
+        "regressions tests/test_charnock_catchup.py (7) and tests/test_lordchrist_telegraph_backlog.py"
+      ]
+    },
+    {
+      "defect_id": "LCT-RELEASE-APPROVAL-015",
+      "previous_status": null,
+      "status": "mitigated",
+      "severity": "P1",
+      "fixed_by": "9a1d99b6",
+      "root_cause_class": "release_approval_required_but_absent",
+      "architectural_invariant": "a pinned editorial calendar must not be loadable for execution unless the exact reviewed release digest is authorized",
+      "evidence": [
+        "require_approved_recovery_trigger enforces an owner dispatch id and the scheduled window before any recovery trigger",
+        "load_recovery_calendar_v3(require_approved=True) pins calendar_digest sha256:16c179f18ed88162068cd1b198e90502b8da14ac53873a7ae6e607825310cf11",
+        "charnock-release-approvals-v1.json exists and is empty at this control point, so the five expired slots remain approval_missing",
+        "0acd4e5 leaves the calendar expired and approval-free rather than authorizing an unreviewed payload"
+      ]
+    },
+    {
+      "defect_id": "LCT-MAIN-LINEAGE-016",
+      "previous_status": null,
+      "status": "fixed",
+      "severity": "P0",
+      "fixed_by": "6477658d",
+      "root_cause_class": "branch_sha_compared_to_main_is_not_lineage",
+      "architectural_invariant": "a gate on main must prove ancestry, never that a branch tip equals the moving main tip",
+      "evidence": [
+        "github_main_lineage fetch_main_lineage/classify_main_lineage/require_main_lineage compares the compare API ahead_by/behind_by",
+        "ahead_by == 0 (strict main) and behind_by == 0 (descendant of main) replace equality; equality alone now fails",
+        "scheduled runs tolerate advanced main only when the head is a descendant, never an unrelated branch tip",
+        "0 commits/main remain in .github/workflows/ and in the two shell release gates",
+        "regressions tests/test_github_main_lineage.py (22), tests/test_telegram_github_quality_gate.py (42), tests/test_main_lineage_workflow_contract.py (4)"
+      ]
+    },
+    {
+      "defect_id": "LCT-COMPOSABLE-MIGRATION-017",
+      "previous_status": null,
+      "status": "fixed",
+      "severity": "P2",
+      "fixed_by": "30286476",
+      "root_cause_class": "migration_bound_to_fixed_history_split",
+      "architectural_invariant": "a payload migration must compose with an evolving ledger, not demand one frozen published/pending split",
+      "evidence": [
+        "rebind_pending_payloads requires only exact publication-id coverage and never-attempted targets",
+        "confirmation REBIND:<candidate digest>:sha256:<ledger snapshot>",
+        "workflow action rebind-pending is reachable from lordchrist-quote-v6-publisher.yml with an owner-only first-attempt no-send guard",
+        "legacy migrate-attribution-spacing-v6 remains available for the already-approved one-shot transition",
+        "regressions tests/test_lordchrist_quote_v6_composable_rebind.py (9)"
+      ]
+    },
+    {
+      "defect_id": "LCT-TERMINAL-ORPHANS-018",
+      "previous_status": null,
+      "status": "mitigated",
+      "severity": "P1",
+      "fixed_by": "14ff0f04",
+      "root_cause_class": "terminal_queues_keep_pending_cards_without_reconciliation",
+      "architectural_invariant": "a retired queue must not keep executable pending cards that the daily diagnostic silently ignores",
+      "evidence": [
+        "queue-lifecycle-registry-v1.json declares 21 lanes across 4 platforms with terminal/expires semantics",
+        "daily report flags terminal lanes that still carry pending cards: shorts-v1 4, shorts-v2 4, successor-depth-v3 30, research-v2 4",
+        "the legacy publish-next route remains disabled (if: false &&) so the lanes cannot send; closing them requires an owner reconciliation decision, not an inferred success"
+      ]
+    },
+    {
+      "defect_id": "LCT-PLATFORM-COVERAGE-019",
+      "previous_status": null,
+      "status": "fixed",
+      "severity": "P2",
+      "fixed_by": "843ae35",
+      "root_cause_class": "platform_lanes_declared_but_unread",
+      "architectural_invariant": "every declared platform lane must be read by the diagnostic or explicitly reported as unreadable evidence",
+      "evidence": [
+        "Legendary Poet daily-reels queue read for real: 2 published, 54 ready, 6 rights review, all ready slots past their 19:00+03 window, provider writes unauthorized",
+        "VK postponed-wave runtime backlog operator-output/lord-god-vk/backlog.json absent -> reported queue_absent instead of invented counts",
+        "YouTube release plans are caller-supplied with no durable repository artifact -> reported unavailable with the reason",
+        "unmonitored declared lanes fall from 6 to 3 (all terminal/replaced lanes, each with a named reason)"
+      ]
+    },
+    {
+      "defect_id": "LCT-VK-SCHEDULE-020",
+      "previous_status": null,
+      "status": "open",
+      "severity": "P2",
+      "root_cause_class": "queue_declared_without_scheduler",
+      "architectural_invariant": "a declared queue lane must either have a scheduler or be explicitly declared scheduler-less with a named owner decision",
+      "evidence": [
+        "lord-god-vk-postponed-wall-v4 policy exists but no schedule triggers the VK lane",
+        "runtime backlog artifact absent, so no counts can be proven from repository content",
+        "remains an external/owner decision; this record does not convert it into an inferred success"
+      ]
+    },
+    {
+      "defect_id": "LCT-VISUAL-PASS-021",
+      "previous_status": null,
+      "status": "open",
+      "severity": "P3",
+      "root_cause_class": "provider_visible_change_without_visual_or_editorial_acceptance",
+      "architectural_invariant": "provider-visible presentation changes require a visual/editorial pass, not only a technical pass",
+      "evidence": [
+        "legendary-poet-instagram-reels holds 6 items in rights_review and no visual/editorial pass is recorded",
+        "youtube release retrospective docs/operations/black-man-youtube-release-retrospective-2026-08-09.md has no recorded visual pass",
+        "no provider write is authorized by this record"
+      ]
+    }
+  ]
+}
