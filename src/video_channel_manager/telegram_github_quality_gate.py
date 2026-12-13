@@ -7,6 +7,7 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from video_channel_manager.telegram_evidence import unique_json_object
@@ -151,6 +152,19 @@ def require_successful_quality_run(
         return selected
 
 
+def admission_wait_seconds(deadline: str, *, now: datetime, requested: float) -> float:
+    """Limit polling only. A current green proof and the writer's own window remain mandatory."""
+    if not deadline:
+        return 0.0  # No proven slack, e.g. reconciliation of an unresolved intent.
+    end = datetime.fromisoformat(deadline)
+    if end.tzinfo is None or now.tzinfo is None:
+        raise ValueError("admission deadline and clock must be timezone-aware")
+    # Reserve 20 minutes for runner queue and setup (observed p90 ~18 minutes).
+    # This is a scheduling allowance, not an assertion that the writer will start.
+    slack = (end.astimezone(UTC) - now.astimezone(UTC)).total_seconds() - 1200
+    return min(requested, SCHEDULED_QUALITY_WAIT_SECONDS, max(0.0, slack))
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
         description="Require the current main SHA and its successful GitHub Actions quality proof"
@@ -158,6 +172,7 @@ def parser() -> argparse.ArgumentParser:
     root.add_argument("--workflow", required=True)
     root.add_argument("--sha", required=True)
     root.add_argument("--wait-seconds", type=float)
+    root.add_argument("--admission-deadline")
     root.add_argument("--poll-seconds", type=float, default=10)
     return root
 
@@ -167,6 +182,8 @@ def main() -> int:
     wait_seconds = args.wait_seconds
     if wait_seconds is None:
         wait_seconds = SCHEDULED_QUALITY_WAIT_SECONDS if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else 0
+    if args.admission_deadline is not None:
+        wait_seconds = admission_wait_seconds(args.admission_deadline, now=datetime.now(UTC), requested=wait_seconds)
     run = require_successful_quality_run(
         api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
         repository=os.environ.get("GITHUB_REPOSITORY", ""),

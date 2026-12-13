@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -444,6 +445,67 @@ def test_provider_write_workflows_are_an_exact_declared_inventory() -> None:
         assert "quality" not in name and "preflight" not in name and name != "ci.yml", relative
 
 
+# Only these explicitly reviewed splits may contain a provider-free admission job.
+_READ_ONLY_ADMISSION_WRITERS = {
+    ".github/workflows/lordchrist-quiz-series-04-poster.yml": "exact-control-plane",
+    ".github/workflows/lordchrist-quote-v6-publisher.yml": "quote-v6",
+}
+
+
+def _provider_writer_job_text(relative: str, text: str) -> str:
+    if relative not in _READ_ONLY_ADMISSION_WRITERS:
+        return text
+    writer = _READ_ONLY_ADMISSION_WRITERS[relative]
+    workflow = yaml.safe_load(text)
+    assert "concurrency" not in workflow
+    assert set(workflow["jobs"]) == {"scheduled-admission", writer}
+    admission = workflow["jobs"]["scheduled-admission"]
+    assert admission["permissions"] == {"contents": "read", "actions": "read"}
+    admission_text = yaml.safe_dump(admission)
+    assert "secrets." not in admission_text
+    assert "persist-credentials: true" not in admission_text
+    assert not PROVIDER_COMMAND.search(admission_text)
+    assert not re.search(r"\bgit\b[^\n]*\bpush\b", admission_text)
+    for step in admission["steps"]:
+        if step.get("uses", "").startswith("actions/checkout@"):
+            assert step.get("with", {}).get("persist-credentials") is False
+    return yaml.safe_dump(workflow["jobs"][writer])
+
+
+@pytest.mark.parametrize("relative", sorted(_READ_ONLY_ADMISSION_WRITERS))
+def test_reviewed_admission_extracts_only_the_serialized_writer(relative: str) -> None:
+    text = (ROOT / relative).read_text(encoding="utf-8")
+    writer = _provider_writer_job_text(relative, text)
+    groups = {match.group("group") for match in CONCURRENCY_GROUP.finditer(writer)}
+    assert groups == {"lordchrist-telegram-publisher"}
+    assert "cancel-in-progress: false" in writer
+    assert {match.group("ref") for match in STATE_REF.finditer(writer)} == {"state/lordchrist-telegram"}
+
+
+@pytest.mark.parametrize("relative", sorted(_READ_ONLY_ADMISSION_WRITERS))
+@pytest.mark.parametrize(
+    "violation", ["extra-job", "write-permission", "secret", "credentials", "provider", "git-push"]
+)
+def test_reviewed_admission_never_exempts_a_second_writer(relative: str, violation: str) -> None:
+    workflow = yaml.safe_load((ROOT / relative).read_text(encoding="utf-8"))
+    admission = workflow["jobs"]["scheduled-admission"]
+    if violation == "extra-job":
+        workflow["jobs"]["second-writer"] = workflow["jobs"][_READ_ONLY_ADMISSION_WRITERS[relative]]
+    elif violation == "write-permission":
+        admission["permissions"]["contents"] = "write"
+    elif violation == "secret":
+        admission["steps"].append({"run": "echo ${{ secrets.TEST_TOKEN }}"})
+    elif violation == "credentials":
+        checkout = next(step for step in admission["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+        checkout["with"].pop("persist-credentials")
+    elif violation == "provider":
+        admission["steps"].append({"run": "python -m video_channel_manager.telegram_multichannel_cli send-once"})
+    else:
+        admission["steps"].append({"run": "git -C .state push origin HEAD:state/lordchrist-telegram"})
+    with pytest.raises(AssertionError):
+        _provider_writer_job_text(relative, yaml.safe_dump(workflow))
+
+
 def test_declared_provider_writers_share_one_serialising_group_per_state_ref() -> None:
     """One durable state namespace must have exactly one serialising concurrency group.
 
@@ -457,20 +519,7 @@ def test_declared_provider_writers_share_one_serialising_group_per_state_ref() -
 
     for relative in payload["provider_write_workflows"]:
         text = (ROOT / str(relative)).read_text(encoding="utf-8")
-        if relative == ".github/workflows/lordchrist-quiz-series-04-poster.yml":
-            # The only reviewed split: a read-only admission job, never a state writer.
-            # Keep checking the actual mutation job against all other channel writers.
-            workflow = yaml.safe_load(text)
-            assert "concurrency" not in workflow
-            assert set(workflow["jobs"]) == {"scheduled-admission", "exact-control-plane"}
-            admission = workflow["jobs"]["scheduled-admission"]
-            assert admission["permissions"] == {"contents": "read", "actions": "read"}
-            admission_text = yaml.safe_dump(admission)
-            assert "secrets." not in admission_text
-            assert "persist-credentials: true" not in admission_text
-            assert not PROVIDER_COMMAND.search(admission_text)
-            assert "git push" not in admission_text
-            text = yaml.safe_dump(workflow["jobs"]["exact-control-plane"])
+        text = _provider_writer_job_text(str(relative), text)
         groups = {match.group("group").split("$")[0].rstrip("-") for match in CONCURRENCY_GROUP.finditer(text)}
         state_refs = {match.group("ref") for match in STATE_REF.finditer(text)}
         assert len(groups) == 1, {relative: sorted(groups)}

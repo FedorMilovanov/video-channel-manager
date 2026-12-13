@@ -353,3 +353,35 @@ def test_main_advances_during_successful_lookup(monkeypatch):
             workflow_file=WORKFLOW,
             head_sha=SHA,
         )
+
+
+@pytest.mark.parametrize(("remaining", "expected"), [(-1, 0), (0, 0), (1200, 0), (1260, 60), (1620, 420), (3600, 420)])
+def test_admission_wait_preserves_writer_budget(remaining, expected):
+    from datetime import UTC, datetime, timedelta
+
+    end = datetime.fromisoformat("2026-12-12T21:00:00+03:00")
+    now = end.astimezone(UTC) - timedelta(seconds=remaining)
+    assert quality_gate.admission_wait_seconds(end.isoformat(), now=now, requested=420) == expected
+    assert quality_gate.admission_wait_seconds("", now=now, requested=420) == 0
+    with pytest.raises(ValueError, match="timezone-aware"):
+        quality_gate.admission_wait_seconds("2026-12-12T21:00", now=now, requested=420)
+
+
+@pytest.mark.parametrize("workflow", ["lordchrist-quote-v6-publisher", "lordchrist-quiz-series-04-poster"])
+def test_all_scheduled_quality_waits_are_explicit_and_outside_writer(workflow):
+    from pathlib import Path
+    import yaml
+
+    jobs = yaml.safe_load(
+        (Path(__file__).parents[1] / ".github/workflows" / f"{workflow}.yml").read_text(encoding="utf-8")
+    )["jobs"]
+    for name, job in jobs.items():
+        gates = [step for step in job["steps"] if "telegram_github_quality_gate" in step.get("run", "")]
+        if name == "scheduled-admission":
+            assert len(gates) == 1
+            assert gates[0]["env"]["ADMISSION_DEADLINE"] == "${{ steps.admission.outputs.deadline }}"
+            assert '--wait-seconds 420 --admission-deadline "$ADMISSION_DEADLINE"' in gates[0]["run"]
+            assert "deadline=" in next(step["run"] for step in job["steps"] if step.get("id") == "admission")
+        else:
+            assert len(gates) == 2
+            assert all("--wait-seconds 0" in step["run"] for step in gates)
