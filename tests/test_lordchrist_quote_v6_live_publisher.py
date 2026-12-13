@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -900,11 +902,56 @@ def test_v6_inventory_warning_never_requests_a_writer_for_a_closed_slot(
     assert ledger.model_dump_json() == before
     report = summary.read_text(encoding="utf-8")
     warnings = capsys.readouterr().out
-    assert warnings.count("::warning::") == int(blocked or 0 < remaining <= 7)
-    assert warnings.count("title=lordchrist-quote-v6-drained") == int(remaining == 0 and not blocked)
+    assert warnings.count("::warning::") == int(blocked or remaining <= 7)
+    assert "lordchrist-quote-v6-drained" not in warnings
     assert ("admission: blocked:" in report) == blocked
     assert ("admission: complete:" in report) == (remaining == 0 and not blocked)
     assert ("admission: low:" in report) == (0 < remaining <= 7)
     assert ("scheduled_slot_not_open_yet" in report) == (remaining > 0)
     if remaining <= 7 and not blocked:
         assert f"{remaining} pending" in report and "reviewed successor" in report
+
+
+@pytest.mark.parametrize("action", ["rebind-pending", "migrate-attribution-spacing-v6"])
+def test_state_only_invocation_cannot_fall_through_into_prepare(tmp_path, monkeypatch, action):
+    from scripts import lordchrist_quote_v6_publisher as publisher
+
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    dispatch = next(
+        step for step in workflow[True]["workflow_dispatch"]["inputs"].values() if step.get("type") == "choice"
+    )
+    assert action in dispatch["options"]
+    job = workflow["jobs"]["quote-v6"]
+    invocation = next(step for step in job["steps"] if step.get("id") == "invocation")
+    prepare_step = next(step for step in job["steps"] if step.get("id") == "prepare")
+    assert "steps.invocation.outputs.mode == 'scheduled'" in prepare_step["if"]
+    assert "steps.invocation.outputs.mode == 'manual'" in prepare_step["if"]
+    assert "mode == 'none'" not in prepare_step["if"]
+
+    output = tmp_path / "invocation-output"
+    env = os.environ | {
+        "GITHUB_OUTPUT": str(output),
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_ACTOR": "FedorMilovanov",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "V6_ACTION": action,
+        "V6_PUBLICATION_ID": "",
+        "V6_CONFIRM": (
+            "REBIND:sha256:" + "a" * 64 + ":sha256:" + "b" * 64
+            if action == "rebind-pending"
+            else "MIGRATE:attribution-spacing-v6:sha256:" + "a" * 64 + ":sha256:" + "b" * 64
+        ),
+        "V6_REASON": "",
+    }
+    result = subprocess.run(["bash", "-c", invocation["run"]], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert values["mode"] == "none"
+
+    monkeypatch.setattr(
+        publisher,
+        "dispatch_release_and_queue",
+        lambda *_: pytest.fail("mode=none reached queue preparation"),
+    )
+    with pytest.raises(ValueError, match="only for the publish modes"):
+        publisher.prepare(tmp_path, mode=values["mode"], expected_id=None)

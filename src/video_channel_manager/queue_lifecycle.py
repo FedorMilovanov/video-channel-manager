@@ -158,16 +158,31 @@ def evaluate_queue(
         )
 
     source_status = observed.get("source_status")
+    if source_status != "complete":
+        unreadable_reasons = [f"evidence unreadable: {source_status}"]
+        consistency = DRIFT_UNREADABLE
+        if declaration.lifecycle == "blocked":
+            consistency = BLOCKED
+            unreadable_reasons.append("declared blocked by an editorial or provider gate")
+        return QueueStatus(
+            queue_id=declaration.queue_id,
+            report_key=declaration.report_key,
+            channel=declaration.channel,
+            platform=declaration.platform,
+            executor=declaration.executor,
+            declared_lifecycle=declaration.lifecycle,
+            terminal=declaration.lifecycle in TERMINAL_LIFECYCLES,
+            observed_state=str(source_status),
+            consistency=consistency,
+            reasons=tuple(unreadable_reasons),
+        )
+
     published = _observed_int(observed, "published")
     pending = _observed_int(observed, "pending")
     window = observed.get("pending_window_status")
     window = window if isinstance(window, str) else None
     reasons: list[str] = []
     consistency = CONSISTENT
-
-    if source_status != "complete":
-        consistency = DRIFT_UNREADABLE
-        reasons.append(f"evidence unreadable: {source_status}")
     if declaration.lifecycle in TERMINAL_LIFECYCLES:
         if pending:
             consistency = DRIFT_TERMINAL_WITH_PENDING
@@ -231,7 +246,7 @@ def drain_state(status: QueueStatus) -> dict[str, Any] | None:
     This is the consequence of ``DRAINED``: the state is named and acted on.
     """
 
-    if status.terminal or status.pending is None:
+    if status.terminal or status.pending is None or status.observed_state != "complete":
         return None
     if status.pending == 0:
         return {

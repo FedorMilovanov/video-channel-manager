@@ -34,10 +34,9 @@
       "root_cause_class": "release_approval_required_but_absent",
       "architectural_invariant": "a pinned editorial calendar must not be loadable for execution unless the exact reviewed release digest is authorized",
       "evidence": [
-        "require_approved_recovery_trigger enforces an owner dispatch id and the scheduled window before any recovery trigger",
-        "load_recovery_calendar_v3(require_approved=True) pins calendar_digest sha256:16c179f18ed88162068cd1b198e90502b8da14ac53873a7ae6e607825310cf11",
-        "charnock-release-approvals-v1.json exists and is empty at this control point, so the five expired slots remain approval_missing",
-        "0acd4e5 leaves the calendar expired and approval-free rather than authorizing an unreviewed payload"
+        "require_v3_release validates the existing in-calendar rights_receipt and editorial_receipt and remains the only live authorization check",
+        "the separate approval registry/module was removed after offline false-accept cases; it is not a prepare/send authorization source",
+        "the five expired slots remain approval_missing; no release dates or publication rights are inferred"
       ]
     },
     {
@@ -65,11 +64,13 @@
       "root_cause_class": "migration_bound_to_fixed_history_split",
       "architectural_invariant": "a payload migration must compose with an evolving ledger, not demand one frozen published/pending split",
       "evidence": [
-        "rebind_pending_payloads requires only exact publication-id coverage and never-attempted targets",
-        "confirmation REBIND:<candidate digest>:sha256:<ledger snapshot>",
-        "workflow action rebind-pending is reachable from lordchrist-quote-v6-publisher.yml with an owner-only first-attempt no-send guard",
-        "legacy migrate-attribution-spacing-v6 remains available for the already-approved one-shot transition",
-        "regressions tests/test_lordchrist_quote_v6_composable_rebind.py (9)"
+        "rebind is restricted to the exact reviewed EXPECTED_DIGEST -> SPACING_V6_DIGEST predecessor/candidate pair; arbitrary source digests are refused",
+        "ledger bytes are parsed once with unique_json_object and strict integer schema_version validation; confirmation binds those exact bytes",
+        "every publication ID payload must match the predecessor or candidate payload for that same ID; published history must match both and remain verified",
+        "targets must be pending with provider_effect=impossible and every attempt/provenance field empty; unknown or foreign payload hashes are rejected",
+        "the complete proposed ledger is validated before write, then exact persisted equality and full candidate payload binding are verified",
+        "workflow prepare is allowlisted to manual/scheduled publish modes; state-only migration actions cannot fall through to prepare/send",
+        "regressions tests/test_lordchrist_quote_v6_composable_rebind.py covers duplicate keys, boolean schema version, arbitrary digest/hash, attempt traces, concurrent content binding and persisted equality"
       ]
     },
     {
@@ -149,14 +150,13 @@
       "status": "fixed",
       "severity": "P2",
       "root_cause_class": "drained_lane_indistinguishable_from_an_idle_lane",
-      "architectural_invariant": "a lane that has drained must be distinguishable from a lane that has not opened yet, and the transition must be loud once rather than quiet forever",
+      "architectural_invariant": "complete occupancy evidence distinguishes a drained lane from a small active backlog; unreadable evidence stays unknown, and diagnostics do not infer transitions from unrelated workflow timestamps",
       "evidence": [
-        "queue_lifecycle.drain_state consumes DRAINED: pending=0 is never_again, 0<pending<=7 is not_yet, terminal queues are out of scope",
-        "the daily report publishes [never again] and [not yet] lines plus never_again_count/near_drain_count, and the release-backlog workflow warns when either is present",
-        "quote-v6 scheduled admission warns once on the transition (last publication after the previous run start) and notices afterwards; the countdown fires at pending<=7",
-        "quote-v6 prepare maps queue complete to a warning and scheduled_slot_not_open_yet to a notice, so not-yet and never-again no longer share one annotation",
-        "the drained read is derived from the durable ledger and the previous run start; no protected state is written",
-        "regressions tests/test_quote_v6_drain_notice.py, tests/test_queue_lifecycle.py, tests/test_lordchrist_telegraph_backlog.py"
+        "queue_lifecycle.drain_state reports never_again/not_yet only from source_status=complete; unavailable, failed, and unknown evidence stays unreadable and produces no drain state",
+        "the daily report publishes [never again] and [not yet] lines plus counts, and the release-backlog workflow warns when complete occupancy evidence supports either status",
+        "quote-v6 low/complete reporting remains owned by the already-merged #1252 admission path; the duplicate previous-run heuristic/countdown and prepare warning were removed",
+        "a previous workflow start timestamp is not treated as proof that its run observed an empty ledger",
+        "regressions tests/test_queue_lifecycle.py, tests/test_lordchrist_quote_v6_live_publisher.py, tests/test_lordchrist_telegraph_backlog.py"
       ]
     }
   ]

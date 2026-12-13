@@ -93,22 +93,10 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
-          previous_run_started_at="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lordchrist-quote-v6-publisher.yml/runs?per_page=5" \
-            --jq '[.workflow_runs[] | select(.id != '"$GITHUB_RUN_ID"')][0].run_started_at // ""' 2>/dev/null || true)"
-          PREVIOUS_RUN_STARTED_AT="$previous_run_started_at" python - <<'PY'
+          python - <<'PY'
           import os
           from pathlib import Path
           from scripts import lordchrist_quote_v6_publisher as publisher
-          from video_channel_manager.quote_v6_drain_notice import (
-              COUNTDOWN_TITLE,
-              DRAIN_TITLE,
-              NEAR_DRAIN_THRESHOLD,
-              drain_notice_level,
-              last_published_at,
-              near_drain,
-              parse_utc_timestamp,
-              pending_count,
-          )
           from video_channel_manager.telegram_quote_status import REPLENISHMENT_THRESHOLD
 
           root = Path(".")
@@ -117,30 +105,17 @@ jobs:
           publisher.guard_cross_track(root)
           now = publisher.utc_now()
           post, reason = publisher.strict_next_post(queue, ledger)
-          pending = pending_count(ledger.entries)
 
-          def report(status, detail, annotation=None):
+          def report(status, detail):
               # Reasons come from the validated queue and local schedule gates.
               line = f"Quote V6 admission: {status}: {detail}"
               print(line)
-              if annotation:
-                  print(annotation)
-              elif status in {"blocked", "expired", "low", "complete"}:
+              if status in {"blocked", "expired", "low", "complete"}:
                   print(f"::warning::{line}")
               summary = os.environ.get("GITHUB_STEP_SUMMARY")
               if summary:
                   with open(summary, "a", encoding="utf-8") as out:
                       print(line, file=out)
-
-          if near_drain(pending):
-              report(
-                  "countdown",
-                  f"pending={pending} из очереди quote-v6 (порог {NEAR_DRAIN_THRESHOLD})",
-                  annotation=(
-                      f"::notice title={COUNTDOWN_TITLE}::quote-v6: отсчёт до опустения — "
-                      f"осталось {pending} публикаций"
-                  ),
-              )
 
           if post is not None:
               # Inventory is not an eligibility forecast or an authorization.
@@ -173,21 +148,7 @@ jobs:
                   timing = f"; not before {retry.not_before.isoformat()}" if retry.not_before else ""
                   report("blocked", f"{reason}; {retry.disposition}: {retry.reason}{timing}; no automatic retry")
                   raise ValueError("Quote V6 queue blocked; reconcile without replay")
-              # "never again": the lane is empty.  Warn once, on the transition;
-              # later runs are the steady state and stay quiet.
-              drain_level = drain_notice_level(
-                  drained=True,
-                  last_published_at=last_published_at(ledger.entries),
-                  previous_run_started_at=parse_utc_timestamp(os.environ.get("PREVIOUS_RUN_STARTED_AT", "")),
-              )
-              report(
-                  "complete",
-                  f"{reason}; 0 pending; a reviewed successor release is required",
-                  annotation=(
-                      f"::{drain_level} title={DRAIN_TITLE}::quote-v6: очередь опустела "
-                      "(queue complete); публикаций больше не будет — нужен новый контент"
-                  ),
-              )
+              report("complete", f"{reason}; 0 pending; a reviewed successor release is required")
           else:
               report("closed", f"{post.publication_id}: {reason}")
           PY
@@ -381,7 +342,7 @@ jobs:
 
       - name: Preflight exact Telegram bot and prepare one quote (no provider write)
         id: prepare
-        if: steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
+        if: (steps.invocation.outputs.mode == 'scheduled' || steps.invocation.outputs.mode == 'manual') && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
         shell: bash
         env:
           EXPECTED_V6_PUBLICATION_ID: ${{ inputs.publication_id }}
@@ -400,13 +361,7 @@ jobs:
           [[ -z "$prepare_json" ]] || printf '%s\n' "$prepare_json"
           if [[ "$result" -eq 3 ]]; then
             reason="$(PREPARE_JSON="$prepare_json" python -c 'import json, os; data = json.loads(os.environ.get("PREPARE_JSON") or "{}"); reason = str(data.get("reason") or "no_op"); detail = str(data.get("detail") or ""); print((f"{reason}: {detail}" if detail else reason)[:500])' 2>/dev/null || echo "no_op")"
-            if [[ "$reason" == "queue complete"* ]]; then
-              # "never again": the lane is empty.  Distinct from an early
-              # scheduled run ("not yet"), which stays a notice.
-              echo "::warning title=lordchrist-quote-v6-drained::${reason}"
-            else
-              echo "::notice title=lordchrist-quote-v6-prepare::${reason}"
-            fi
+            echo "::notice title=lordchrist-quote-v6-prepare::${reason}"
             if [[ "$reason" == editorial_hold* || "$reason" == *"blocked"* ]]; then
               echo "::warning title=lordchrist-quote-v6-hold::${reason}"
             fi

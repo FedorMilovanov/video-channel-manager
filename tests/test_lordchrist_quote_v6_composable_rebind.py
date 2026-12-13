@@ -76,7 +76,9 @@ def _ledger_at_current_shape() -> TelegramLedger:
 @pytest.fixture
 def patched(monkeypatch: pytest.MonkeyPatch):
     candidate = publisher.active_release_and_queue(ROOT)
+    predecessor = publisher.release_and_queue(ROOT)
     monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: candidate)
+    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: predecessor)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "_api_call", lambda *_args, **_kwargs: pytest.fail("rebind called Telegram"))
     monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("rebind called Telegram preflight"))
@@ -131,7 +133,10 @@ def test_rebind_refuses_a_subset_that_would_desync_the_candidate_digest(tmp_path
     assert path.read_bytes() == saved
 
 
-@pytest.mark.parametrize("contamination", ["attempt", "published", "unknown", "history"])
+@pytest.mark.parametrize(
+    "contamination",
+    ["attempt", "attempted_at", "run_id", "published", "unknown", "history", "queue_digest", "pending_hash"],
+)
 def test_rebind_fails_closed_on_unsafe_targets(tmp_path, patched, contamination):
     candidate = patched.active_release_and_queue(ROOT)
     ledger = _ledger_at_current_shape()
@@ -139,7 +144,15 @@ def test_rebind_fails_closed_on_unsafe_targets(tmp_path, patched, contamination)
     target = targets[0]
     if contamination == "attempt":
         ledger.entries[target] = ledger.entries[target].model_copy(update={"provider_effect": "not_dispatched"})
-        match = "attempt evidence"
+        match = "provider-attempt evidence"
+    elif contamination == "attempted_at":
+        ledger.entries[target] = ledger.entries[target].model_copy(
+            update={"attempted_at_utc": datetime(2026, 12, 12, tzinfo=UTC)}
+        )
+        match = "provider-attempt evidence"
+    elif contamination == "run_id":
+        ledger.entries[target] = ledger.entries[target].model_copy(update={"workflow_run_id": "orphaned-run"})
+        match = "provider-attempt evidence"
     elif contamination == "published":
         ledger.entries[target] = _publish(
             ledger.entries[target],
@@ -148,16 +161,22 @@ def test_rebind_fails_closed_on_unsafe_targets(tmp_path, patched, contamination)
             message_id=19999,
             index=99,
         )
-        match = "not pending"
+        match = "candidate-bound verified history|not pending"
     elif contamination == "unknown":
         ledger.entries["lordchrist-not-in-candidate"] = ledger.entries[target].model_copy(
             update={"publication_id": "lordchrist-not-in-candidate"}
         )
         match = "coverage differs"
-    else:
+    elif contamination == "history":
         victim = sorted(set(candidate.post_ids) - set(targets))[0]
         ledger.entries[victim] = ledger.entries[victim].model_copy(update={"payload_sha256": "sha256:" + "0" * 64})
-        match = "preserve the exact verified history"
+        match = "reviewed predecessor/candidate binding|candidate-bound verified history"
+    elif contamination == "queue_digest":
+        ledger.queue_digest = "sha256:" + "9" * 64
+        match = "not a recognized predecessor or candidate"
+    else:
+        ledger.entries[target] = ledger.entries[target].model_copy(update={"payload_sha256": "sha256:" + "8" * 64})
+        match = "reviewed predecessor/candidate binding"
     path = tmp_path / patched.STATE_PATH / patched.STATE_LEDGER
     save_ledger(path, ledger)
     saved = path.read_bytes()
@@ -222,3 +241,57 @@ def test_composable_rebind_is_reachable_from_the_publisher_workflow() -> None:
             "Persist checked queue rebind", 1
         )[0]
     )
+
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    [
+        ("duplicate", "duplicate JSON key"),
+        ("boolean-version", "schema_version must be an integer"),
+    ],
+)
+def test_rebind_rejects_ambiguous_json_even_with_exact_snapshot_confirmation(tmp_path, patched, mutation, message):
+    candidate = patched.active_release_and_queue(ROOT)
+    ledger = _ledger_at_current_shape()
+    path = tmp_path / patched.STATE_PATH / patched.STATE_LEDGER
+    save_ledger(path, ledger)
+    raw = path.read_bytes()
+    if mutation == "duplicate":
+        raw = raw.replace(
+            b'"queue_digest": ',
+            b'"queue_digest": "sha256:' + b"c" * 64 + b'", "queue_digest": ',
+            1,
+        )
+    else:
+        raw = raw.replace(b'"schema_version": 3', b'"schema_version": true', 1)
+    path.write_bytes(raw)
+    confirm = _confirm(candidate, path)
+
+    with pytest.raises(ValueError, match=message):
+        patched.rebind_pending_payloads(
+            tmp_path,
+            pending_ids=tuple(sorted(patched.SPACING_V6_IDS)),
+            confirm=confirm,
+        )
+    assert path.read_bytes() == raw
+
+
+def test_rebind_compare_and_swap_refuses_a_concurrent_ledger_change(tmp_path, patched, monkeypatch):
+    candidate = patched.active_release_and_queue(ROOT)
+    ledger = _ledger_at_current_shape()
+    path = tmp_path / patched.STATE_PATH / patched.STATE_LEDGER
+    save_ledger(path, ledger)
+    original = path.read_bytes()
+    concurrent = original + b"\n"
+
+    def concurrent_writer(_root):
+        path.write_bytes(concurrent)
+
+    monkeypatch.setattr(patched, "guard_cross_track", concurrent_writer)
+    with pytest.raises(ValueError, match="changed during rebind preparation"):
+        patched.rebind_pending_payloads(
+            tmp_path,
+            pending_ids=tuple(sorted(patched.SPACING_V6_IDS)),
+            confirm=_confirm(candidate, path),
+        )
+    assert path.read_bytes() == concurrent

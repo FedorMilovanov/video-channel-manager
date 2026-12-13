@@ -94,6 +94,25 @@ def test_active_queue_fully_published_is_drained() -> None:
     assert status.consistency == DRAINED
 
 
+@pytest.mark.parametrize("source_status", ["unavailable", "failed", "unknown"])
+def test_unreadable_zero_counts_never_prove_a_drained_lane(source_status: str) -> None:
+    status = evaluate_queue(
+        _declaration(),
+        {
+            "source_status": source_status,
+            "published": 0,
+            "pending": 0,
+            "unknown": 1,
+            "pending_window_status": "none",
+        },
+        today=TODAY,
+    )
+    assert status.consistency == DRIFT_UNREADABLE
+    assert status.pending is None
+    assert status.published is None
+    assert drain_state(status) is None
+
+
 def test_drain_state_separates_never_again_from_the_countdown() -> None:
     empty = evaluate_queue(
         _declaration(),
