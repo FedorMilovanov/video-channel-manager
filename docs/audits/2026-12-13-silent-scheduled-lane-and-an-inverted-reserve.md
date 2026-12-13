@@ -214,3 +214,16 @@ diff deletes nothing. I re-checked with
 `git diff origin/main...pr1244 -- <file> | grep -c '^-.*unique_json_object'` → `0` and
 posted the correction. Stating the mechanism imprecisely would have sent the author to
 the wrong fix, and this is the second time today the same discipline caught me.
+
+---
+
+## 9. Поправка к §8: правило переформулировано
+
+Правило §8 («указывать `git grep`-счётчик гарда до и после PR») **неточно** и на #1251 дало бы
+ложное срабатывание. Актуальная формулировка — в
+`2026-12-13-nobody-was-on-time-and-the-trigger-is-why.md` §12:
+
+> каждое чтение защищённого артефакта проходит через `object_pairs_hook=unique_json_object`;
+> считать надо чтения, а не идентификаторы.
+
+Три различимых случая (удаление строк / дедупликация чтений / потеря из-за устаревшей базы) там же.
