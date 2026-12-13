@@ -15,7 +15,7 @@ from video_channel_manager import telegram_state as quotes
 from video_channel_manager import telegram_multichannel_state as generic
 from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_models import LedgerEntry, TelegramLedger
-from video_channel_manager.telegram_multichannel_release import load_release
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release
 from video_channel_manager.telegram_publication_freshness import publication_deadline
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +24,8 @@ MOSCOW = ZoneInfo("Europe/Moscow")
 STATE = "state/lordchrist-telegram"
 QUIZ = "quiz/lordchrist-quiz-series-04"
 QUIZ_DIGEST = "sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df"
+QUIZ_V2_DIGEST = "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
+QUIZ_LAG_MINUTES = 360
 WORKFLOWS = {
     "quote": ("lordchrist-quote-v6-publisher.yml", 408915962),
     "quiz": ("lordchrist-quiz-series-04-poster.yml", 436263350),
@@ -100,14 +102,69 @@ def _created_runs(lane: str, start: datetime, end: datetime, now: datetime) -> l
     return sorted(matching)
 
 
-def _quiz_slot(path: Path, now: datetime) -> dict:
-    local = now.astimezone(MOSCOW)
-    release = load_release(ROOT / "content/telegram/lordchrist" / f"{QUIZ}-runtime.json")
-    if release.digest != QUIZ_DIGEST:
+def _quiz_recovery(release: GenericReleaseQueue, ledger: generic.GenericPublicationLedger, now: datetime) -> dict:
+    """Project the whole bound series, independently of today's slot. Never authorize a retry."""
+    items = []
+    for item in release.items:
+        pid = item.publication_id
+        entry = ledger.entries[pid]
+        if entry.state == "published":
+            continue
+        deadline = publication_deadline(release, pid, max_lag_minutes=QUIZ_LAG_MINUTES)
+        clean = generic.GenericLedgerEntry(publication_id=pid, provider_payload_sha256=entry.provider_payload_sha256)
+        # Do not infer absence from optional defaults or a free-form last_error alone.
+        complete = clean.model_dump().keys() <= entry.model_fields_set
+        reason: str = entry.state
+        action = "reconcile_first"
+        if complete and entry == clean:
+            if now < deadline:
+                continue
+            reason = "expired_pending"
+            action = "review_missed_slot"
+        elif entry.state == "skipped" and complete and now >= deadline:
+            expected = clean.model_copy(
+                update={
+                    "state": "skipped",
+                    "last_error": f"publication freshness deadline expired at {deadline.isoformat()} before dispatch",
+                }
+            )
+            if entry == expected:
+                reason = "expired_before_dispatch"
+                action = "review_missed_slot"
+        items.append(
+            {
+                "publication_id": pid,
+                "provider_payload_sha256": entry.provider_payload_sha256,
+                "deadline": deadline.astimezone(MOSCOW).isoformat(),
+                "overdue_seconds": max(0, int((now - deadline).total_seconds())),
+                "reason": reason,
+                "provider_effect": entry.provider_effect,
+                "next_action": action,
+            }
+        )
+    return {"release_id": ledger.release_id, "release_digest": ledger.release_digest, "items": items}
+
+
+def _quiz_slot(raw: dict, now: datetime) -> dict:
+    ledger = generic.GenericPublicationLedger.model_validate(raw)
+    # Only the two fixed runtime artifacts known to the backlog. Never derive a path from state.
+    directory = ROOT / "content/telegram/lordchrist"
+    successor = ledger.release_digest == QUIZ_V2_DIGEST
+    release = load_release(directory / (f"{QUIZ}-v2-runtime.json" if successor else f"{QUIZ}-runtime.json"))
+    if release.digest != (QUIZ_V2_DIGEST if successor else QUIZ_DIGEST):
         raise ValueError("unreviewed calendar")
-    ledger = generic.load_ledger(path, release)
+    generic.verify_ledger_against_release(ledger, release)
     if any(e.published_at_utc and e.published_at_utc > now for e in ledger.entries.values()):
         raise ValueError("future receipt")
+    recovery = _quiz_recovery(release, ledger, now)
+    # A bound but inactive successor can show retained history, never a healthy live window.
+    if successor:
+        return {"status": "unknown", "recovery": recovery}
+    return dict(_quiz_window(release, ledger, now), recovery=recovery)
+
+
+def _quiz_window(release: GenericReleaseQueue, ledger: generic.GenericPublicationLedger, now: datetime) -> dict:
+    local = now.astimezone(MOSCOW)
     item, reason = generic.strict_next_item(release, ledger)
     if item is None and reason != "release complete":
         return {"status": "blocked"}
@@ -115,12 +172,12 @@ def _quiz_slot(path: Path, now: datetime) -> dict:
     if today and ledger.entries[today.publication_id].state in {"published", "skipped"}:
         entry = ledger.entries[today.publication_id]
         if item and item.sequence < today.sequence:
-            raise ValueError("unresolved predecessor")
+            return {"status": "unknown"}
         return {"status": entry.state, "publication_id": today.publication_id}
     if item is None:
         return {"status": "complete"}
     start = item.scheduled_at
-    end = publication_deadline(release, item.publication_id, max_lag_minutes=360)
+    end = publication_deadline(release, item.publication_id, max_lag_minutes=QUIZ_LAG_MINUTES)
     return {"publication_id": item.publication_id, "start": start, "end": end}
 
 
@@ -163,12 +220,16 @@ def _quote_slot(path: Path, now: datetime) -> dict:
 def observe(lane: str, sha: str, now: datetime) -> dict:
     filename = "quote-v6-publication-ledger.json" if lane == "quote" else f"{QUIZ}-ledger.json"
     raw = _get(f"contents/content/telegram/lordchrist/{filename}?ref={sha}")
-    if type(parse_evidence(raw)["schema_version"]) is not int:
+    doc = parse_evidence(raw)
+    if type(doc["schema_version"]) is not int:
         raise ValueError("invalid schema")
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "snapshot.json"
-        path.write_bytes(raw.encode("utf-8"))
-        slot = _quiz_slot(path, now) if lane == "quiz" else _quote_slot(path, now)
+    if lane == "quiz":
+        slot = _quiz_slot(doc, now)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "snapshot.json"
+            path.write_bytes(raw.encode("utf-8"))
+            slot = _quote_slot(path, now)
     if "status" in slot:
         return slot
     start, end = slot["start"], slot["end"]
@@ -179,6 +240,8 @@ def observe(lane: str, sha: str, now: datetime) -> dict:
     }
     if lane == "quote":
         result["stock"] = slot["stock"]
+    else:
+        result["recovery"] = slot["recovery"]
     if now < start + GRACE:
         return dict(result, status="not_due" if now < start else "grace")
     result["status"] = "expired_pending" if now >= end else "pending_without_receipt"
@@ -218,6 +281,7 @@ def incomplete(row: dict) -> bool:
         row["status"] == "unknown"
         or row.get("coverage") == "unknown"
         or row.get("stock", {}).get("status") == "unknown"
+        or any(i["next_action"] == "reconcile_first" for i in row.get("recovery", {}).get("items", []))
     )
 
 
@@ -227,7 +291,7 @@ def main() -> int:
     lanes = report.get("lanes", {})
     if lanes.keys() != WORKFLOWS.keys() or any(incomplete(r) for r in lanes.values()):
         return 2
-    return int(any(needs_attention(r) for r in lanes.values()))
+    return int(any(needs_attention(r) for r in lanes.values()) or bool(lanes["quiz"].get("recovery", {}).get("items")))
 
 
 if __name__ == "__main__":

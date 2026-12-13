@@ -37,7 +37,10 @@ def quiz():
     release = watch.load_release(watch.ROOT / "content/telegram/lordchrist" / f"{watch.QUIZ}-runtime.json")
     ledger = watch.generic.initialize_ledger(release)
     for item in release.items[:6]:
-        ledger.entries[item.publication_id].state = "skipped"
+        row = ledger.entries[item.publication_id]
+        row.state = "skipped"
+        deadline = watch.publication_deadline(release, item.publication_id, max_lag_minutes=360)
+        row.last_error = f"publication freshness deadline expired at {deadline.isoformat()} before dispatch"
     return ledger
 
 
@@ -113,7 +116,9 @@ def test_attempted_and_skipped_heads_are_not_missing_runs(monkeypatch, quiz):
     _stub(monkeypatch, quiz, [])
     row = list(quiz.entries.values())[6]
     row.provider_effect = "not_dispatched"
-    assert watch.observe("quiz", SHA, NOW) == {"status": "blocked"}
+    blocked = watch.observe("quiz", SHA, NOW)
+    assert blocked["status"] == "blocked"
+    assert blocked["recovery"]["items"][-1]["next_action"] == "reconcile_first"
     row.provider_effect = "impossible"
     row.state = "skipped"
     assert watch.observe("quiz", SHA, NOW)["status"] == "skipped"
@@ -215,7 +220,8 @@ def test_backlog_sample_warns_without_hiding_the_rest(tmp_path, rc, marker, stoc
     step = next(s for s in workflow["jobs"]["report"]["steps"] if "scripts.lordchrist_slot_watch" in s.get("run", ""))
     binary = tmp_path / "lordchrist-backlog-runtime/bin/python"
     binary.parent.mkdir(parents=True)
-    payload = json.dumps({"lanes": {"quote": {"stock": {"status": stock}}}})
+    recovery = {"items": [{"publication_id": "private-id"}]} if rc else {}
+    payload = json.dumps({"lanes": {"quote": {"stock": {"status": stock}}, "quiz": {"recovery": recovery}}})
     binary.write_text(f"#!/bin/bash\necho '{payload}'\nexit {rc}\n")
     binary.chmod(0o700)
     result = subprocess.run(
@@ -227,6 +233,8 @@ def test_backlog_sample_warns_without_hiding_the_rest(tmp_path, rc, marker, stoc
         text=True,
     )
     assert payload in (tmp_path / "summary").read_text()
+    assert ("lordchrist-quiz-recovery" in result.stdout) == bool(rc)
+    assert "private-id" not in result.stdout
     assert ("lordchrist-quote-stock" in result.stdout) == (stock in {"low", "empty"})
     assert (marker in result.stdout) if marker else "lordchrist-slot-watch" not in result.stdout
 
@@ -308,3 +316,134 @@ def test_expiry_metric_follows_exact_slot_boundary(monkeypatch, quiz, stock_queu
         assert f'vcm_slot_attention_required{{lane="{lane}"}} 1' in lines
         assert f'vcm_slot_expired_pending{{lane="{lane}"}} {int(offset >= 0)}' in lines
         assert f'vcm_slot_evidence_unknown{{lane="{lane}"}} {int(inventory == "incomplete")}' in lines
+
+
+def _receipts(quiz):
+    release = watch.load_release(watch.ROOT / "content/telegram/lordchrist" / f"{watch.QUIZ}-runtime.json")
+    for i, item in enumerate(release.items):
+        if i in (0, 5):
+            continue
+        quiz.entries[item.publication_id] = quiz.entries[item.publication_id].model_copy(
+            update={
+                "state": "published",
+                "provider_effect": "verified",
+                "intent_id": f"test-unique-intent-{i}",
+                "dispatch_mode": "scheduled",
+                "workflow_run_id": str(100 + i),
+                "workflow_run_attempt": "1",
+                "github_sha": SHA,
+                "github_workflow_sha": SHA,
+                "attempted_at_utc": item.scheduled_at,
+                "published_at_utc": item.scheduled_at,
+                "message_id": 100 + i,
+                "message_url": f"https://t.me/lordchrist/{100 + i}",
+                "actual_chat_id": release.chat_id,
+                "actual_chat_username": "lordchrist",
+                "bot_id": release.bot_id,
+                "bot_username": release.bot_username,
+                "last_error": None,
+            }
+        )
+
+
+@pytest.mark.parametrize("day,status", [(15, "published"), (16, "complete")])
+def test_misses_survive_success_and_calendar_end(monkeypatch, quiz, day, status):
+    _receipts(quiz)
+    _stub(monkeypatch, quiz, [])
+    now = NOW.replace(day=day)
+    row = watch.observe("quiz", SHA, now)
+    assert row["status"] == status and not watch.needs_attention(row)
+    items = row["recovery"]["items"]
+    assert [i["publication_id"] for i in items] == [
+        "lordchrist-quiz-s04-melchizedek-greater",
+        "lordchrist-quiz-s04-one-sacrifice",
+    ]
+    for i, d in zip(items, (1, 11), strict=True):
+        assert i["reason"] == "expired_before_dispatch" and i["next_action"] == "review_missed_slot"
+        assert i["deadline"] == f"2026-12-{d:02d}T19:00:00+03:00"
+        assert i["overdue_seconds"] == (now - NOW.replace(day=d, hour=16)).total_seconds()
+    report = {"observed_at": now.isoformat(), "lanes": {"quote": {"status": "complete"}, "quiz": row}}
+    monkeypatch.setattr(watch, "sample", lambda: report)
+    assert watch.main() == 1
+    text = metrics.render(report)
+    assert 'vcm_slot_recovery_open{lane="quiz"} 2\n' in text and "melchizedek" not in text
+    assert 'vcm_slot_attention_required{lane="quiz"} 0' in text
+
+
+@pytest.mark.parametrize("change", ["attempt", "missing", "error", "tail"])
+def test_incomplete_history_never_becomes_no_effect(monkeypatch, quiz, change):
+    doc = quiz.model_dump(mode="json")
+    rows = list(doc["entries"].values())
+    if change == "attempt":
+        rows[0]["workflow_run_id"] = "123"
+    elif change == "missing":
+        del rows[0]["provider_effect"]
+    elif change == "error":
+        rows[0]["last_error"] = "private error before dispatch"
+    else:
+        rows[-1]["provider_effect"] = "confirmed_absent"
+    monkeypatch.setattr(watch, "_get", lambda path: json.dumps(doc))
+    monkeypatch.setattr(watch, "_created_runs", lambda *args: [])
+    row = watch.observe("quiz", SHA, NOW)
+    assert watch.incomplete(row) and "private error" not in str(row)
+    assert row["recovery"]["items"][-1 if change == "tail" else 0]["next_action"] == "reconcile_first"
+    monkeypatch.setattr(watch, "sample", lambda: {"lanes": {"quiz": row, "quote": {"status": "complete"}}})
+    assert watch.main() == 2
+
+
+def test_deadline_and_unknown_inventory_preserve_misses(monkeypatch, quiz):
+    _stub(monkeypatch, quiz, [], 1)
+    before = watch.observe("quiz", SHA, NOW.replace(hour=15, minute=59))
+    after = watch.observe("quiz", SHA, NOW.replace(hour=16))
+    assert len(before["recovery"]["items"]) == 6
+    assert after["coverage"] == "unknown" and after["status"] == "expired_pending"
+    assert len(after["recovery"]["items"]) == 7
+    last = after["recovery"]["items"][-1]
+    assert last["reason"] == "expired_pending" and last["overdue_seconds"] == 0
+
+
+def test_pinned_successor_preserves_skips_but_is_not_live(quiz):
+    release = watch.load_release(watch.ROOT / "content/telegram/lordchrist" / f"{watch.QUIZ}-v2-runtime.json")
+    new = quiz.model_copy(deep=True, update={"release_id": release.release_id, "release_digest": release.digest})
+    for item in release.items:
+        row = new.entries[item.publication_id]
+        if row.state == "pending":
+            row.provider_payload_sha256 = item.payload.provider_payload_sha256
+    row = watch._quiz_slot(new.model_dump(mode="json"), NOW)
+    assert row["status"] == "unknown" and watch.incomplete(row)
+    assert row["recovery"]["items"] == watch._quiz_slot(quiz.model_dump(mode="json"), NOW)["recovery"]["items"]
+    new.release_digest = watch.QUIZ_DIGEST
+    with pytest.raises(ValueError, match="ledger identity"):
+        watch._quiz_slot(new.model_dump(mode="json"), NOW)
+
+
+def test_empty_history_is_not_missing_evidence(monkeypatch):
+    release = watch.load_release(watch.ROOT / "content/telegram/lordchrist" / f"{watch.QUIZ}-runtime.json")
+    ledger = watch.generic.initialize_ledger(release)
+    _stub(monkeypatch, ledger, [])
+    now = NOW.replace(day=1, hour=9)
+    row = watch.observe("quiz", SHA, now)
+    assert row["recovery"]["items"] == [] and row["status"] == "not_due"
+    report = {"observed_at": now.isoformat(), "lanes": {"quiz": row}}
+    assert 'vcm_slot_recovery_open{lane="quiz"} 0\n' in metrics.render(report)
+    ledger.entries.popitem()
+    with pytest.raises(ValueError, match="coverage"):
+        watch.observe("quiz", SHA, now)
+    report["lanes"]["quiz"] = {"status": "unknown"}
+    assert "vcm_slot_recovery_open" not in metrics.render(report)
+
+
+def test_unknown_effect_keeps_other_skips_visible(monkeypatch, quiz):
+    _receipts(quiz)
+    row = list(quiz.entries.values())[-1]
+    row.state = "unknown"
+    row.provider_effect = "may_exist"
+    row.published_at_utc = row.message_id = row.message_url = None
+    _stub(monkeypatch, quiz, [])
+    result = watch.observe("quiz", SHA, NOW.replace(day=16))
+    assert result["status"] == "blocked" and watch.incomplete(result)
+    assert [item["next_action"] for item in result["recovery"]["items"]] == [
+        "review_missed_slot",
+        "review_missed_slot",
+        "reconcile_first",
+    ]

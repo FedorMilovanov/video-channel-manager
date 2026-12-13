@@ -35,6 +35,8 @@ def render(report: dict) -> str:
         remaining = row.get("stock", {}).get("remaining")
         if lane == "quote" and type(remaining) is int and remaining >= 0:
             values["stock_remaining"] = remaining
+        if lane == "quiz" and "recovery" in row:
+            values["recovery_open"] = len(row["recovery"]["items"])
         for name, value in values.items():
             lines.append(f'vcm_slot_{name}{{lane="{lane}"}} {value}\n')
     return "".join(lines)

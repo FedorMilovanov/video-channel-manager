@@ -132,7 +132,8 @@ def test_independent_rules_cover_first_absence_stale_and_future_clock():
     assert (
         "time() - vcm_slot_observed_timestamp_seconds" in missing and "> 2100" in missing and "> time() + 60" in missing
     )
-    assert rules["VcmSlotEvidenceUnknown"] == 'vcm_slot_evidence_unknown{job="vcm-slot-watch"} == 1'
+    assert 'vcm_slot_evidence_unknown{job="vcm-slot-watch"} == 1' in rules["VcmSlotEvidenceUnknown"]
+    assert 'unless vcm_slot_recovery_open{job="vcm-slot-watch",lane="quiz"}' in rules["VcmSlotEvidenceUnknown"]
     expired = 'vcm_slot_expired_pending{job="vcm-slot-watch"} == 1'
     assert rules["VcmSlotExpiredPending"] == expired
     assert rules["VcmSlotNeedsReview"].splitlines() == [
@@ -159,7 +160,7 @@ def test_promtool_expected_notifications_match_operator_rules():
                 assert labels["job"] == "vcm-slot-watch"
                 assert alert["exp_annotations"]["summary"] == rule["annotations"]["summary"].replace(
                     "{{ $labels.lane }}", labels["lane"]
-                )
+                ).replace("{{ $value }}", "2")
 
 
 @pytest.mark.parametrize("remaining", [0, 6, 7, 8, None])
