@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -907,3 +908,38 @@ def test_v6_inventory_warning_never_requests_a_writer_for_a_closed_slot(
     assert ("scheduled_slot_not_open_yet" in report) == (remaining > 0)
     if remaining <= 7 and not blocked:
         assert f"{remaining} pending" in report and "reviewed successor" in report
+
+
+def test_dispatch_rejects_repeated_queue_digest_instead_of_taking_the_last(tmp_path):
+    """A duplicated queue_digest must fail closed, not silently pick a release gate.
+
+    `queue_digest` decides which queue the publisher branches on. Plain json decoding
+    keeps the last value, so an appended duplicate would switch the gate with no
+    validation error. The loader must reject the bytes instead, which is why it decodes
+    with `object_pairs_hook=unique_json_object` rather than `model_validate_json`.
+    """
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.telegram_state import save_ledger
+
+    # Build a genuinely valid ledger, then duplicate only the gating key.
+    ledger = initialize_ledger(publisher.release_and_queue(ROOT))
+    path = tmp_path / publisher.STATE_PATH / publisher.STATE_LEDGER
+    save_ledger(path, ledger)
+    valid = path.read_bytes()
+    assert b'"queue_digest"' in valid
+
+    (occurrence,) = [m.start() for m in re.finditer(b'"queue_digest"', valid)]
+    end = valid.index(b",", occurrence) if b"," in valid[occurrence:] else valid.index(b"}", occurrence)
+    original = valid[occurrence:end]
+    duplicate = b'"queue_digest": "sha256:' + b"0" * 64 + b'"'
+    tampered = valid[:occurrence] + duplicate + b"," + original + valid[end:]
+    assert tampered.count(b'"queue_digest"') == 2
+    path.write_bytes(tampered)
+
+    # Decoding must fail on the bytes. If it does not, the duplicate is silently
+    # resolved to the last value and the loader goes on to select a release gate,
+    # which raises something else entirely further down.
+    with pytest.raises(ValueError, match="duplicate JSON key: queue_digest"):
+        publisher.dispatch_release_and_queue(tmp_path)
+
+    assert path.read_bytes() == tampered
