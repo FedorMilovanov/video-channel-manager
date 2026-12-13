@@ -579,3 +579,90 @@ def test_duplicate_message_across_index_children_is_not_a_second_delivery(tmp_pa
     with pytest.raises(ValueError, match="duplicate Milovi feed message_id"):
         feed.state_check(CROISSANT, state_checkout=tmp_path)
     assert _snapshot(tmp_path) == before
+
+
+@pytest.fixture
+def paired_backlog(tmp_path, monkeypatch):
+    from scripts import lordchrist_telegraph_backlog as backlog
+    from scripts import milovi_muted15_due as videos
+
+    _initialized(tmp_path)
+    _verified_early(tmp_path)
+    for row in videos.reviewed_items():
+        _state_init_synthetic(row["publication_id"], tmp_path)
+    for pid in ("milovi-feed-20261107-002", "milovi-feed-20261124-001"):
+        _state_init_synthetic(pid, tmp_path)
+    _set_state(tmp_path, "milovi-feed-20261124-001", state="published", message_id=30)
+    read = backlog._read_optional_json_from_ref
+
+    def read_pinned(root, ref, path):
+        if ref == "HEAD":
+            return read(root, ref, path)
+        assert ref == "pinned"
+        return json.loads((tmp_path / path).read_bytes()) if (tmp_path / path).exists() else None
+
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read_pinned)
+    monkeypatch.setattr(
+        backlog, "_milovi_inventory", lambda root, ref: {p.stem for p in (tmp_path / FEED).glob("milovi-feed-*.json")}
+    )
+    monkeypatch.setattr(socket.socket, "connect", lambda *args: pytest.fail("no provider access"))
+    now = datetime(2026, 12, 13, tzinfo=UTC)
+
+    def run():
+        before = _snapshot(tmp_path)
+        channel = backlog.summarize_external_channels(backlog.ROOT, milovi_ref="pinned", today=now.date())[
+            "milovi_cake"
+        ]
+        review = backlog._milovi_subsets(backlog.ROOT, "pinned", channel["feed_index"], now)
+        assert _snapshot(tmp_path) == before
+        return review
+
+    return run
+
+
+def test_backlog_subsets_keep_missed_slots_separate_from_verified_media(paired_backlog):
+    result = paired_backlog()
+    assert result["status"] == "complete" and not result["execution_authorized"]
+    video = result["lanes"]["milovi_muted15"]
+    reading = result["lanes"]["milovi_school"]
+    assert video["pending"] == len(video["missed_windows"]) == 15
+    assert reading["pending"] == 3 and reading["missed_windows"] == [CROISSANT, STOHRER]
+    assert reading["suppressed_early_duplicate"] == [ORIGINAL]
+    assert result["outside_subset_pending_ids"] == ["milovi-feed-20261107-002"]
+    assert len(result["editorial_blockers"]) == 15
+    (match,) = result["media_overlaps"]["milovi-feed-20261108-001"]
+    assert match["message_id"] == 30 and not match["same_caption"]
+    (early,) = result["media_overlaps"][ORIGINAL]
+    assert early["publication_id"] == EARLY and early["message_id"] == 27 and early["same_caption"]
+
+
+@pytest.mark.parametrize(
+    "case", ["unknown", "missing", "lost_pair", "future", "wrong_message", "double", "stale_pending", "inventory"]
+)
+def test_backlog_subsets_stop_on_incomplete_evidence(tmp_path, paired_backlog, case):
+    sibling = "milovi-feed-20261124-001"
+    index = tmp_path / FEED / "index.json"
+    if case == "unknown":
+        _set_state(tmp_path, CROISSANT, state="unknown")
+    if case in ("missing", "lost_pair"):
+        (tmp_path / FEED / f"{sibling}.json").unlink()
+        if case == "lost_pair":
+            doc = json.loads(index.read_bytes())
+            del doc["entries"][sibling]
+            index.write_text(json.dumps(doc))
+    if case in ("future", "stale_pending"):
+        pid = sibling if case == "future" else STOHRER
+        path = tmp_path / FEED / f"{pid}.json"
+        doc = json.loads(path.read_bytes())
+        if case == "future":
+            doc["entries"][pid]["published_at_utc"] = "2027-01-01T00:00:00Z"
+        else:
+            doc["entries"][pid]["last_error"] = "prior attempt"
+        path.write_text(json.dumps(doc))
+    if case == "wrong_message":
+        _set_state(tmp_path, sibling, state="published", message_id=31)
+    if case == "double":
+        _set_state(tmp_path, ORIGINAL, state="published", message_id=35)
+    if case == "inventory":
+        (tmp_path / FEED / "milovi-feed-20261130-009.json").write_text("{}")
+    assert paired_backlog() == {"status": "reconcile_first", "execution_authorized": False}
