@@ -2291,6 +2291,68 @@ PR и issue не создавал.
 
 ---
 
+## 7ac. Замыкание цикла: `0f5601ec` делает больше просимого, три негативных теста подтвердили
+
+Обе duplicate-key находки закрыты, и фикс шире моего предложения. Вместо «спасибо и дальше» проверил,
+действительно ли новые тесты падают при снятии guard-ов — три отдельных откатa.
+
+### Тесты покрывают больше поверхности, чем я просил
+
+Я предлагал один четырёхстрочный тест для `_raw_source_first_sentence`. `0f5601ec` добавляет
+`tests/test_lordchrist_quote_source_evidence.py` с тремя формами:
+
+1. **параметризованный кейс по шести реальным входным файлам** (`SOURCE_PATH`, restyle manifest,
+   bilingual-v3 preview, Dutch v4 retranslation, quote-only v5 candidate, spacing v6 candidate) с инъекцией
+   затенённого `"sequence"` на каждом слое — с комментарием *«The real value is last, so a permissive decoder
+   still produces the sealed digest»*. Это острее моего случая: разрешительный декодер здесь всё ещё совпал
+   бы с digest-ом, значит поймать может только проверка дубликата.
+2. **вложенная коллизия в двух reader-ах сразу** — `depth._raw_source_first_sentence` и
+   `successor.load_raw_successor_corpus` в одном тесте, оба обязаны отвергнуть одни байты.
+3. **параметризованный обход всех loader-ов** (`load_depth_*`, `load_translation_ledger`,
+   `load_integrity_amendments`, …) через `_load_model`.
+
+Третья форма — то, чего я не просил и должен был: она прибивает `_load_model`, общий для depth-reader-ов, так
+что гарантия теперь держится и для loader-ов, которые я не инспектировал.
+
+### Три негативных теста, и каждый откат ловится
+
+**Откат 1 — reader, о котором я сообщал:**
+```
+telegram_quote_depth.py:  parse_evidence(...)  ->  json.loads(...)
+FAILED test_both_historical_source_readers_reject_the_same_nested_collision
+```
+
+**Откат 2 — общий loader:**
+```
+_load_model:  parse_evidence(...)  ->  json.loads(...)
+FAILED test_historical_quote_inputs_check_duplicates_before_model_validation
+       [load_depth_audit] [load_depth_replacements] [load_depth_release]
+       [load_depth_activation] [load_depth_restore] …
+```
+Пять отдельных параметризаций падают, по одной на loader, — значит обход действительно по-каждому-reader-у, а
+не одно утверждение под пятью id.
+
+**На восстановленном `main`:** `16 passed`.
+
+То есть guard-ы несущие, и я могу это утверждать, **сломав их**, а не прочитав утверждения. Это закрывает
+находку из #1262 и follow-up из #1274; по duplicate-key декодированию у меня больше ничего нет.
+
+### Один пункт всё ещё открыт, для протокола
+
+Не в scope этого PR, просто чтобы не потерялся: `resolve-blocked` по-прежнему без `--resolution`, оба вызова
+жёстко `skip`, поэтому retryable-429 можно только выбросить, но не перевзвести.
+`git grep 'add_argument("--resolution"'` на `main` — пусто. Не поднимаю снова как дефект — состояние
+решения может быть намеренным — отмечаю лишь, что дверь оператора всё ещё односторонняя.
+
+### Границы
+
+Все три откатa применены в черновом worktree на `origin/main@b0c2458b` и восстановлены; ветки не менялись,
+PR и issue не создавал. Счётчики только из `tests/test_lordchrist_quote_source_evidence.py`. Не перепроверял,
+что `parse_evidence` — строжайший из доступных декодеров; проверил, что тесты падают при его подмене, — это и
+есть несущее утверждение.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
