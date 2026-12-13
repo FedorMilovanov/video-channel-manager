@@ -380,7 +380,7 @@ def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
     # PyYAML resolves the unquoted YAML 1.1 key `on` to True.
     triggers = workflow.get("on", workflow.get(True))
     options = triggers["workflow_dispatch"]["inputs"]["action"]["options"]
-    assert options == ["migrate-attribution-spacing-v6", "skip-blocked", "publish"]
+    assert options == ["rebind-pending", "migrate-attribution-spacing-v6", "skip-blocked", "publish"]
 
     text = WORKFLOW.read_text(encoding="utf-8")
     for action in RETIRED_MUTATIONS:
@@ -389,7 +389,7 @@ def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
     assert "Initialize exactly one separate v6 ledger" not in text
     assert "Persist new independent v6 ledger before canary" not in text
     assert (
-        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then'
+        'if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "rebind-pending" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then'
         in text
     )
 

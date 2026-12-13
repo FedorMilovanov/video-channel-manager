@@ -4,10 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: Publisher action (migrate-attribution-spacing-v6 rebinds seven pending cards without sending)
+        description: Publisher action (rebind-pending composably rebinds every pending card; migrate-attribution-spacing-v6 is the legacy one-shot path)
         required: true
         type: choice
         options:
+          - rebind-pending
           - migrate-attribution-spacing-v6
           - skip-blocked
           - publish
@@ -16,7 +17,7 @@ on:
         required: false
         type: string
       confirm:
-        description: Confirm with MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
+        description: Confirm with REBIND:<candidate sha256>:<ledger sha256>, MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
         required: false
         type: string
       reason:
@@ -108,11 +109,12 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
             echo "mode=scheduled" >> "$GITHUB_OUTPUT"
             echo "migrate=false" >> "$GITHUB_OUTPUT"
+            echo "rebind=false" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Only the current owner-approved action set is exposed; retired commands remain CLI-refused.
-          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then
+          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "rebind-pending" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then
             echo "::error::Retired v6 state mutation cannot run on the advanced production ledger" >&2
             exit 2
           fi
@@ -121,8 +123,22 @@ jobs:
             [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_ACTOR" == "FedorMilovanov" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 2
             [[ "$V6_CONFIRM" =~ ^MIGRATE:attribution-spacing-v6:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || exit 2
             echo "migrate=true" >> "$GITHUB_OUTPUT"
+            echo "rebind=false" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
             echo "migration_command=migrate-attribution-spacing-v6" >> "$GITHUB_OUTPUT"
+            echo "migration_args=" >> "$GITHUB_OUTPUT"
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$V6_ACTION" == "rebind-pending" ]]; then
+            [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
+            [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_ACTOR" == "FedorMilovanov" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 2
+            [[ "$V6_CONFIRM" =~ ^REBIND:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || exit 2
+            echo "migrate=false" >> "$GITHUB_OUTPUT"
+            echo "rebind=true" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
+            echo "migration_command=rebind-pending" >> "$GITHUB_OUTPUT"
+            echo "migration_args=--all-pending" >> "$GITHUB_OUTPUT"
             echo "mode=none" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -131,6 +147,7 @@ jobs:
             [[ "$V6_CONFIRM" == "SKIP:$V6_PUBLICATION_ID" ]] || exit 2
             [[ "${#V6_REASON}" -ge 20 ]] || exit 2
             echo "migrate=false" >> "$GITHUB_OUTPUT"
+            echo "rebind=false" >> "$GITHUB_OUTPUT"
             echo "skip_blocked=true" >> "$GITHUB_OUTPUT"
             echo "mode=none" >> "$GITHUB_OUTPUT"
             exit 0
@@ -141,11 +158,12 @@ jobs:
           [[ "$V6_CONFIRM" == "PUBLISH:$V6_PUBLICATION_ID" ]] || exit 2
           echo "initialize=false" >> "$GITHUB_OUTPUT"
           echo "migrate=false" >> "$GITHUB_OUTPUT"
+          echo "rebind=false" >> "$GITHUB_OUTPUT"
           echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
           echo "mode=manual" >> "$GITHUB_OUTPUT"
 
-      - name: Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)
-        if: steps.invocation.outputs.migrate == 'true'
+      - name: Guarded composable rebind or legacy migration of pending payloads (no send)
+        if: steps.invocation.outputs.migrate == 'true' || steps.invocation.outputs.rebind == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -157,10 +175,11 @@ jobs:
             --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --event "$GITHUB_EVENT_NAME"
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
           echo "V6_MIGRATION_PARENT_SHA=$parent_sha" >> "$GITHUB_ENV"
-          python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}" --confirm "$V6_CONFIRM"
+          # shellcheck disable=SC2086
+          python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}" ${{ steps.invocation.outputs.migration_args }} --confirm "$V6_CONFIRM"
 
       - name: Persist checked queue rebind in shared state before any future send
-        if: steps.invocation.outputs.migrate == 'true'
+        if: steps.invocation.outputs.migrate == 'true' || steps.invocation.outputs.rebind == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

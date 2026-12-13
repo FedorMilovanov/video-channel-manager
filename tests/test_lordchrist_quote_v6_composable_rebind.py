@@ -190,3 +190,35 @@ def test_cli_requires_exactly_one_target_selection(tmp_path, patched, monkeypatc
     )
     with pytest.raises(ValueError, match="exactly one of"):
         patched.main()
+
+
+def test_composable_rebind_is_reachable_from_the_publisher_workflow() -> None:
+    """The composable rebinder must be an operator-reachable action, not dead code."""
+
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load(
+        (root / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
+    )
+    options = workflow[True]["workflow_dispatch"]["inputs"]["action"]["options"]
+    assert "rebind-pending" in options
+
+    text = (root / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
+    assert 'if [[ "$V6_ACTION" == "rebind-pending" ]]; then' in text
+    assert '[[ "$V6_CONFIRM" =~ ^REBIND:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]]' in text
+    assert 'echo "migration_command=rebind-pending" >> "$GITHUB_OUTPUT"' in text
+    assert 'echo "migration_args=--all-pending" >> "$GITHUB_OUTPUT"' in text
+    assert 'echo "rebind=true" >> "$GITHUB_OUTPUT"' in text
+    # Owner-only, first attempt, and the same no-send guard as the legacy path.
+    assert (
+        '[[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_ACTOR" == "FedorMilovanov" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 2'
+        in text
+    )
+    assert "steps.invocation.outputs.rebind == 'true'" in text
+    assert (
+        "LORDCHRIST_TELEGRAM_BOT_TOKEN"
+        not in text.split("Guarded composable rebind or legacy migration of pending payloads (no send)", 1)[1].split(
+            "Persist checked queue rebind", 1
+        )[0]
+    )

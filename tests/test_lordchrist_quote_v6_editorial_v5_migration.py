@@ -134,13 +134,13 @@ def test_workflow_requires_explicit_no_send_spacing_v6_migration_confirmation() 
     assert "- migrate-attribution-spacing-v6" in workflow
     assert '[[ "$V6_CONFIRM" =~ ^MIGRATE:attribution-spacing-v6:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]]' in workflow
     assert '"$GITHUB_ACTOR" == "FedorMilovanov"' in workflow
-    assert "Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)" in workflow
+    assert "Guarded composable rebind or legacy migration of pending payloads (no send)" in workflow
     migration_step = workflow.split(
-        "      - name: Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)", 1
+        "      - name: Guarded composable rebind or legacy migration of pending payloads (no send)", 1
     )[1].split("      - name: Persist checked queue rebind in shared state before any future send", 1)[0]
     assert (
-        'python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}"'
-        in migration_step
+        'python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}" '
+        '${{ steps.invocation.outputs.migration_args }} --confirm "$V6_CONFIRM"' in migration_step
     )
     assert "target_from_provider" not in migration_step
     assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in migration_step
