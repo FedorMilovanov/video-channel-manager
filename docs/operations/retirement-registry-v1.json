@@ -40,6 +40,24 @@
   ],
   "retired_families": [
     {
+      "id": "lordchrist-successor-depth-v2-v3",
+      "kind": "historical_quote_runtime_activation_family",
+      "issues": [
+        692,
+        694
+      ],
+      "status": "retired_non_executable",
+      "execution_prohibited": true,
+      "replacement": ".github/workflows/lordchrist-quote-v6-publisher.yml",
+      "historical_evidence": [
+        "content/telegram/lordchrist/successor-depth-runtime-activation-v4.json",
+        "content/telegram/lordchrist/successor-depth-runtime-activation-v5.json",
+        "content/telegram/lordchrist/archived-old-queues/successor-depth-runtime-activation-v5.json",
+        "state/lordchrist-telegram:content/telegram/lordchrist/successor-depth-v3-publication-ledger.json"
+      ],
+      "reason": "The successor depth releases and legacy publish-next job are retired. Original activation flags and sealed payloads remain historical evidence only. The runtime checkpoint rejects provider-write authority, even when the archived flag is true. Read-only render and historical verification remain supported; never replay the unpublished suffix."
+    },
+    {
       "id": "lordchrist-charnock-qc-page-edit-20261121",
       "kind": "repository_provider_mutation_mode",
       "issues": [997],

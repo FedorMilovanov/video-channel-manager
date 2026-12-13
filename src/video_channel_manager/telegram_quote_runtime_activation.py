@@ -106,6 +106,13 @@ class RuntimeActivation(BaseModel):
             )
         return self
 
+    def authority_evidence(self) -> dict[str, bool]:
+        """Historical activation is evidence, never present-day send authority."""
+        return {
+            "provider_writes_authorized": False,
+            "historical_provider_writes_authorized": self.provider_writes_authorized,
+        }
+
 
 def load_runtime_activation(path: Path) -> RuntimeActivation:
     try:
@@ -199,8 +206,8 @@ def validate_runtime_checkpoint(
         raise ValueError("runtime activation presentation policy id differs from the loaded policy")
     if activation.presentation_policy_sha256 != policy.digest:
         raise ValueError("runtime activation presentation policy digest differs from the loaded policy")
-    if require_provider_writes and not activation.provider_writes_authorized:
-        raise ValueError("quote provider writes are not authorized by the rolling runtime activation")
+    if require_provider_writes:
+        raise ValueError("quote provider writes are not authorized: successor depth runtime is retired")
 
     if activation.schema_version == 3:
         restore_path = restore_path or candidate_path.with_name(DEPTH_RESTORE_FILENAME)
@@ -281,7 +288,7 @@ def validate_runtime_checkpoint(
         "exact_future_source_urls": len(set(exact_sources.values())),
         "web_pages_reviewed": web_audit.research_pages_reviewed,
         "live_urls_succeeded": live_probe["succeeded"],
-        "provider_writes_authorized": activation.provider_writes_authorized,
+        **activation.authority_evidence(),
     }
 
 

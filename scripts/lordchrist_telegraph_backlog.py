@@ -49,6 +49,7 @@ SHORTS_V2_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v2-publication-
 SUCCESSOR_DEPTH_V3_LEDGER_PATH = Path("content/telegram/lordchrist/successor-depth-v3-publication-ledger.json")
 SUCCESSOR_DEPTH_V3_ACTIVATION_PATH = Path("content/telegram/lordchrist/successor-depth-runtime-activation-v5.json")
 LORDCHRIST_TELEGRAM_POSTER_WORKFLOW_PATH = Path(".github/workflows/lordchrist-telegram-poster.yml")
+RETIREMENT_REGISTRY_PATH = Path("docs/operations/retirement-registry-v1.json")
 RESEARCH_V2_LEDGER_PATH = Path("content/telegram/lordchrist/research-v2/publication-ledger.json")
 RESEARCH_V2_RETIREMENT_PATH = Path("content/telegram/lordchrist/research-v2/retirement.json")
 MILOVI_FEED_INDEX_PATH = Path("content/telegram/milovi-cake/feed/index.json")
@@ -159,6 +160,34 @@ def _read_optional_text_from_ref(root: Path, ref: str, path: Path) -> str | None
         raise ValueError("invalid UTF-8 source") from exc
 
 
+def _successor_depth_retirement_registered(root: Path) -> bool:
+    try:
+        registry = _read_optional_json_from_ref(root, "HEAD", RETIREMENT_REGISTRY_PATH)
+    except ValueError:
+        return False
+    if (
+        registry is None
+        or registry.get("schema_name") != "video-manager.retirement-registry"
+        or type(registry.get("schema_version")) is not int
+        or registry["schema_version"] != 1
+        or registry.get("execution_authority") is not False
+        or registry.get("provider_writes_authorized") is not False
+    ):
+        return False
+    families = registry.get("retired_families")
+    if not isinstance(families, list):
+        return False
+    matches = [
+        item for item in families if isinstance(item, dict) and item.get("id") == "lordchrist-successor-depth-v2-v3"
+    ]
+    return (
+        len(matches) == 1
+        and matches[0].get("status") == "retired_non_executable"
+        and matches[0].get("execution_prohibited") is True
+        and matches[0].get("replacement") == ".github/workflows/lordchrist-quote-v6-publisher.yml"
+    )
+
+
 def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
     """Report the current publisher gate separately from historical ledger counts."""
     try:
@@ -176,21 +205,26 @@ def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
             workflow,
         )
         if job_match:
+            # A present job without an explicit condition is enabled by default.
+            execution_status = "enabled"
             lines = job_match.group("body").splitlines()
             for index, line in enumerate(lines):
                 condition_match = re.match(r"^    if:\s*(.*)$", line)
                 if not condition_match:
                     continue
                 condition = condition_match.group(1).strip()
-                if condition in {">-", ">", "|"}:
-                    condition_lines: list[str] = []
-                    for continuation in lines[index + 1 :]:
-                        if continuation.strip() and len(continuation) - len(continuation.lstrip()) < 6:
-                            break
-                        if continuation.strip():
-                            condition_lines.append(continuation.strip())
-                    condition = " ".join(condition_lines)
-                execution_status = "retired" if condition.startswith("false") else "enabled"
+                # YAML folds indented continuation lines in both plain and
+                # folded scalars. Inspect them before accepting a false gate.
+                condition_lines = [] if condition in {">-", ">", "|"} else [condition]
+                for continuation in lines[index + 1 :]:
+                    if continuation.strip() and len(continuation) - len(continuation.lstrip()) <= 4:
+                        break
+                    if continuation.strip():
+                        condition_lines.append(continuation.strip())
+                condition = " ".join(condition_lines)
+                # A false operand followed by OR is not proof of a disabled job.
+                disabled = condition == "false" or (condition.startswith("false &&") and "||" not in condition)
+                execution_status = "retired" if disabled else "enabled"
                 break
 
     try:
@@ -209,11 +243,15 @@ def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
         else:
             activation_status = "authorized" if activation["provider_writes_authorized"] else "not_authorized"
 
+    retirement_registered = _successor_depth_retirement_registered(root)
+    if retirement_registered and activation_status == "authorized":
+        activation_status = "historical_authorization"
     consistency = (
         "mismatch"
-        if execution_status == "retired" and activation_status == "authorized"
+        if (execution_status == "retired" and activation_status == "authorized")
+        or (execution_status == "enabled" and retirement_registered)
         else "consistent"
-        if execution_status == "retired" and activation_status == "not_authorized"
+        if execution_status == "retired" and activation_status in {"not_authorized", "historical_authorization"}
         else "unknown"
     )
     return {
@@ -1229,7 +1267,7 @@ def build_plan(
                 or stats.get("ambiguous")
                 or stats.get("retirement_source_status", "complete") != "complete"
                 or stats.get("runtime_status") == "unresolved"
-                or stats.get("authority_consistency") == "mismatch"
+                or stats.get("authority_consistency", "consistent") != "consistent"
                 or not isinstance(stats.get("published_dates_moscow"), list)
                 or not isinstance(stats.get("pending_ids"), list)
                 or stats.get("pending") != len(stats["pending_ids"])
@@ -1361,6 +1399,9 @@ def render(plan: dict[str, Any]) -> str:
         lines[0] += (
             f" | quiz_next={quiz.get('pending_schedule', {}).get('earliest') or '?'} missed={len(quiz.get('expired_skips', []))}"
         )
+    lines.append(
+        "Календарь не подтверждает запуск или отправку. Для Quiz показаны старты schedule, не резервного запуска."
+    )
     if plan["overdue"]:
         lines.append("\nПРОСРОЧЕНО (не разрешение на выпуск):")
         for r in plan["overdue"]:

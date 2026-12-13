@@ -117,10 +117,10 @@ def test_render_proof_confirms_exact_next_publication_and_tight_reading_unit(tmp
     assert proof["next_publication_id"] == "lordchrist-successor-depth-v2-16-spurgeon-sovereignty-comfort"
     assert proof["entity_layout"] == ["bold", "blockquote", "italic"]
     assert proof["attribution_line_immediately_follows_quotation"] is True
-    # The proof reports the reviewed authorization state of the checkpoint it was bound
-    # to; it never dispatches, so building it stays read-only in either state.
+    # Historical approval remains visible without granting current write authority.
+    assert proof["provider_writes_authorized"] is False
     assert (
-        proof["provider_writes_authorized"]
+        proof["historical_provider_writes_authorized"]
         == json.loads(ACTIVATION.read_text(encoding="utf-8"))["provider_writes_authorized"]
     )
     assert proof["rendered_text_length"] < 4096
@@ -137,7 +137,8 @@ def test_render_proof_is_read_only_for_an_authorized_checkpoint(tmp_path: Path) 
         activation_path=tmp_path / ACTIVATION.name,
     )
 
-    assert proof["provider_writes_authorized"] is True
+    assert proof["provider_writes_authorized"] is False
+    assert proof["historical_provider_writes_authorized"] is True
     assert proof["next_sequence"] == 16
     assert ledger_path.read_bytes() == before
 
@@ -269,7 +270,7 @@ def test_continuous_checkpoint_migration_and_render_allow_every_verified_boundar
 
     queue_path, ledger_path = _state_paths(tmp_path, published_prefix=boundary)
     before = ledger_path.read_bytes()
-    checkpoint = validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path), require_provider_writes=True)
+    checkpoint = validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path))
     proof = build_render_proof(
         queue_path=queue_path,
         ledger_path=ledger_path,
@@ -304,7 +305,7 @@ def test_verified_canary_requires_exact_durable_v4_render_before_next_send(tmp_p
     with pytest.raises(
         ValueError, match=r"invalid rendered Telegram post|differs from the reviewed presentation policy"
     ):
-        validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path), require_provider_writes=True)
+        validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path))
 
 
 @pytest.mark.parametrize("damage", ["target", "bot", "duplicate_message", "history", "gap", "payload", "pending_trace"])
@@ -343,7 +344,7 @@ def test_continuous_progress_never_weakens_integrity_or_no_replay(tmp_path: Path
         entries[20]["workflow_run_id"] = "12345"
     ledger_path.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match=errors[damage]):
-        validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path), require_provider_writes=True)
+        validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path))
 
 
 def test_schema_v1_checkpoint_does_not_silently_acquire_continuous_authority(tmp_path: Path) -> None:
@@ -352,13 +353,15 @@ def test_schema_v1_checkpoint_does_not_silently_acquire_continuous_authority(tmp
     _, ledger_path = _state_paths(tmp_path, published_prefix=16)
     _activation_copy(tmp_path, schema_version=1, progress_policy="exact_checkpoint", published_history_sha256=None)
     with pytest.raises(ValueError, match="published prefix is 16, checkpoint requires 15"):
-        validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path), require_provider_writes=True)
+        validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path))
 
 
 def test_continuous_authority_cannot_be_inferred_from_schedule_or_credentials(tmp_path: Path) -> None:
     from video_channel_manager.telegram_quote_runtime_activation import validate_runtime_checkpoint
 
     _, ledger_path = _state_paths(tmp_path)
+    with pytest.raises(ValueError, match="successor depth runtime is retired"):
+        validate_runtime_checkpoint(**_checkpoint_kwargs(tmp_path, ledger_path), require_provider_writes=True)
     payload = json.loads((tmp_path / ACTIVATION.name).read_text())
     payload["provider_writes_authorized"] = False
     (tmp_path / ACTIVATION.name).write_text(json.dumps(payload))
