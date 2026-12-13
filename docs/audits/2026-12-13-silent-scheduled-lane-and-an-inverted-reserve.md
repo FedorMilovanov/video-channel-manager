@@ -160,3 +160,57 @@ silent; era-A 0/17 scheduled publications; `46499473942` is `dispatch_mode: manu
 missing `10:00` cron or the publisher's silent path is the primary cause; whether the
 reserve has ever actually rejected a run that had budget left — no such run is observed.
 **Read-only throughout.**
+
+---
+
+## 8. Addendum: a guard that disappears through a silent merge (three open PRs)
+
+While reviewing open work I found a failure mode that no PR author is responsible for
+and that no reviewer would see in a diff review.
+
+`unique_json_object` (`src/video_channel_manager/telegram_evidence.py:6-12`) raises on
+duplicate JSON keys. It was introduced into `scripts/lordchrist_quote_v6_publisher.py`
+by **`ff72fde0`**, which landed on `main` inside `#1246` at 05:48Z on 2026-12-13, at five
+untrusted boundaries — release manifest (`:120`, `:159`), the publication ledger
+(`:179`), and two reads from the **state branch** (`:443`, `:448`).
+
+| commit | date | guard present |
+|---|---|---|
+| `22d1efbf` | 12-12 08:43 | **no** — merge-base of #1244, #1245, #1248 |
+| `ff72fde0` | 12-13 05:48 | yes (via #1246) |
+| `884fced5` | 12-13 06:05 | yes (current tip) |
+
+Every open PR touching that file branches from `22d1efbf`. So the merge of each one
+takes "the branch never had the guard" over "main added it" — **there is no conflict
+marker, and the resolution is unsafe**. `git diff origin/main...<branch> | grep -c '^-.*unique_json_object'`
+returns **0**: nobody deletes the line, and it disappears anyway.
+
+**Verified per PR:**
+
+| PR | merge-base | branch snapshot | diff deletes guard | outcome if merged as-is |
+|---|---|---|---|---|
+| #1244 | `22d1efbf` | 0 occurrences | 0 | **guard lost** |
+| #1245 | `22d1efbf` | 0 occurrences | 0 | **guard lost** |
+| #1248 | `884fced5` | 6 occurrences | 0 | fine |
+
+**Fix direction (no patch):** rebase onto `884fced5`; after rebasing,
+`git diff origin/main...HEAD | grep -c '^-.*unique_json_object'` must be `0` **and** the
+five call sites must still be present. That second check is the one that catches this —
+the diff count alone passes in both the good and the bad case.
+
+**Why this belongs in this audit rather than a PR thread:** it is a property of the
+*process*, not of the change. `#1246` is merged and correct; `#1244` and `#1245` are
+correct relative to the base they chose; and the composition silently weakens the one
+boundary that decides whether a byte reaches the publication channel. The same shape
+already produced one real loss in this lane — the refusal reasons that existed only as
+`::notice` annotations (§ earlier docs) — and one guard-tat vanished from `github_scoring`
+(see VID-2 note). Worth an owner-side rule: **any PR touching a boundary file must state
+the `git grep` count of its guards before and after.**
+
+### Correction recorded against myself
+
+My first comment on `#1244` said the branch "removes" the guard. That was wrong: its
+diff deletes nothing. I re-checked with
+`git diff origin/main...pr1244 -- <file> | grep -c '^-.*unique_json_object'` → `0` and
+posted the correction. Stating the mechanism imprecisely would have sent the author to
+the wrong fix, and this is the second time today the same discipline caught me.
