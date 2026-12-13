@@ -1,4 +1,4 @@
-"""Build a blind, offline first-reading form or check an unsigned response. Never approve a release."""
+"""Offline first reading: build the form, check an unsigned response or verify source bytes. Never approve a release."""
 
 import argparse
 from datetime import datetime
@@ -19,8 +19,7 @@ def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def cards():
-    result = []
+def reserve_pairs():
     for name, expected in [
         ("evidence.json", "b65dd47e9d69881d537b25020c1e795c2c8a5984ebfdfcd3d44b313667c0fb12"),
         ("evidence-DEF.json", "63a0ff8336a7d78e0196ecc4774b152b2fa3a5acd872b09009d8c8b6cb2893f0"),
@@ -34,7 +33,53 @@ def cards():
             body = preview.decode().split("\n\n")[0].replace("**", "")
             if sha(preview) != item["preview_sha256"] or sha(body.encode()) != item["translation_sha256"]:
                 raise ValueError("preview changed")
-            result.append(dict(id=key, text=body, options=[]))
+            yield item, body
+
+
+def verify_book(item, data):
+    """Validate the full edition before interpreting its byte offsets. No text normalization."""
+    mode = "raw"
+    if sha(data) != item["file_sha256"] and item["id"] in ("B", "C"):
+        # Some clients deliver these two ISO-8859-1 books transcoded to UTF-8.
+        data = data.decode("utf-8").encode("latin-1")
+        mode = "restored_latin1"
+    blob = hashlib.sha1(f"blob {len(data)}\0".encode() + data, usedforsecurity=False).hexdigest()
+    if sha(data) != item["file_sha256"] or blob != item["git_blob"]:
+        raise ValueError("edition mismatch")
+    start, end = item["byte_start"], item["byte_end_exclusive"]
+    span = item["source_span"].encode()
+    if not (0 <= start < end <= len(data)) or data[start:end] != span or sha(span) != item["span_sha256"]:
+        raise ValueError("span mismatch")
+    if data.find(span) != start or data.rfind(span) != start:
+        raise ValueError("ambiguous span")
+    first = data.count(b"\n", 0, start) + 1
+    last = data.count(b"\n", 0, end - 1) + 1
+    if not item["source_url"].endswith(f"#L{first}-L{last}"):
+        raise ValueError("line mismatch")
+    return f"{item['id']} {mode} bytes={len(data)} lines={first}-{last} span_sha256={sha(span)}"
+
+
+def verify_books(directory):
+    results = []
+    for key, (item, _) in zip("ABCDEF", reserve_pairs(), strict=True):
+        if item["id"] != key:
+            raise ValueError("unexpected reserve order")
+        path = directory / (item["id"] + ".txt")
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"{item['id']}: regular file required")
+        with path.open("rb") as stream:
+            data = stream.read(1_000_001)
+        if len(data) > 1_000_000:
+            raise ValueError(f"{item['id']}: oversized book")
+        try:
+            results.append(verify_book(item, data))
+        except ValueError as exc:
+            raise ValueError(f"{item['id']}: invalid edition or excerpt") from exc
+    return results
+
+
+def cards():
+    result = [dict(id=item["id"], text=body, options=[]) for item, body in reserve_pairs()]
     raw = QUIZ.read_bytes().replace(b"\r\n", b"\n")
     if sha(raw) != "0cc4b177ff46509016e6323d1afad79141f42130e417bd12c32d124d6cb39fbc":
         raise ValueError("quiz evidence changed")
@@ -86,8 +131,19 @@ def check(raw):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", type=Path)
+    mode.add_argument("--verify-books", type=Path, help="Local directory containing A.txt through F.txt")
     args = parser.parse_args()
+    if args.verify_books is not None:
+        try:
+            results = verify_books(args.verify_books)
+        except OSError:
+            parser.error("Cannot read local editions. HOLD.")
+        except ValueError as exc:
+            parser.error(f"{exc}. HOLD.")
+        print(*results, "6/6 SOURCE_BYTES_ONLY rights_unverified HOLD", sep="\n")
+        return
     if args.check is not None:
         try:
             with args.check.open("rb") as stream:
