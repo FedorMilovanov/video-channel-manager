@@ -94,6 +94,22 @@ jobs:
             echo '[]' > "$RUNNER_TEMP/quiz-runs.json"
             echo '::warning::Quiz run coverage unavailable'
           fi
+      - name: Read pinned historical VK apply archives (no VK access)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/vk-history"
+          mkdir -p "$dir"
+          for id in 12581117859 12600507194 12601491686 12603643949; do
+            if ! timeout 25s gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dir/$id.zip" 2>/dev/null; then
+              rm -f "$dir/$id.zip"
+              echo "::warning title=VK history::Archive $id unavailable; do not infer delivery or replay"
+            fi
+          done
       - name: Report what is waiting and which dates keep releases apart
         shell: bash
         run: |
@@ -103,6 +119,7 @@ jobs:
             --ledger-ref refs/remotes/origin/state/lordchrist-telegram \
             --milovi-ledger-ref refs/remotes/origin/state/milovi-cake-telegram \
             --svodka-ledger-ref refs/remotes/origin/state/svodka-telegram \
+            --vk-archive-dir "$RUNNER_TEMP/vk-history" \
             --quiz-runs "$RUNNER_TEMP/quiz-runs.json" \
             --out artifacts/lordchrist-release-backlog.json > artifacts/report.txt
           cat artifacts/report.txt
