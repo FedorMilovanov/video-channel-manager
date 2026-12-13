@@ -32,6 +32,27 @@ def test_unquoted_pip_binary_selector_reproduces_the_original_yaml_error() -> No
         yaml.compose(invalid)
 
 
+def test_generic_telegram_send_steps_supply_readable_github_token_to_runtime() -> None:
+    """The shared runtime re-reads exact main at the intent and dispatch boundary."""
+    command = re.compile(r"(?m)^\s*python\s+-m\s+video_channel_manager\.telegram_multichannel_cli\s+send-once(?:\s|$)")
+    writers = []
+    for path in WORKFLOWS:
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for job_name, job in (workflow.get("jobs") or {}).items():
+            for step in job.get("steps") or []:
+                if not command.search(step.get("run", "") or ""):
+                    continue
+                permissions = job.get("permissions", workflow.get("permissions", {}))
+                assert isinstance(permissions, dict) and permissions.get("contents") in {"read", "write"}, (
+                    f"{path.name}:{job_name} must grant contents read for the live-main runtime proof"
+                )
+                assert (step.get("env") or {}).get("GH_TOKEN") == "${{ github.token }}", (
+                    f"{path.name}:{job_name}:{step.get('name')} must pass the workflow token to send-once"
+                )
+                writers.append((path.name, job_name, step.get("name")))
+    assert writers, "expected at least one generic Telegram send-once workflow"
+
+
 def test_charnock_editorial_plan_has_no_write_token_or_gh_token() -> None:
     workflow_path = REPO_ROOT / ".github" / "workflows" / "lordchrist-charnock-editorial-correction.yml"
     workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))

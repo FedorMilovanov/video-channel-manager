@@ -118,6 +118,59 @@ def test_rebind_is_composable_across_changing_published_pending_split(tmp_path, 
     assert json.loads(capsys.readouterr().out.splitlines()[-1])["kind"] == "composable-pending-rebind"
 
 
+def test_rebind_accepts_verified_24_6_candidate_history_without_rewriting_receipt(tmp_path, patched):
+    candidate = patched.active_release_and_queue(ROOT)
+    predecessor = patched.release_and_queue(ROOT)
+    ledger = _ledger_at_current_shape()
+    publication_id = "lordchrist-ryle-nature-of-sin"
+    assert publication_id in publisher.SPACING_V6_IDS
+    assert predecessor.post_by_id[publication_id].payload_sha256 != candidate.post_by_id[publication_id].payload_sha256
+    ledger.entries[publication_id] = _publish(
+        ledger.entries[publication_id],
+        publication_id=publication_id,
+        payload_sha256=candidate.post_by_id[publication_id].payload_sha256,
+        message_id=1628,
+        index=24,
+    )
+    assert sum(entry.state == "published" for entry in ledger.entries.values()) == 24
+    assert sum(entry.state == "pending" for entry in ledger.entries.values()) == 6
+    path = tmp_path / patched.STATE_PATH / patched.STATE_LEDGER
+    save_ledger(path, ledger)
+    published_before = ledger.entries[publication_id].model_copy(deep=True)
+    targets = tuple(sorted(set(publisher.SPACING_V6_IDS) - {publication_id}))
+
+    result = patched.rebind_pending_payloads(tmp_path, pending_ids=targets, confirm=_confirm(candidate, path))
+
+    after = load_ledger(path, candidate)
+    assert result["pending_payload_rebound"] == 6
+    assert result["digest_rebound"] is True
+    assert after.entries[publication_id] == published_before
+    assert after.entries[publication_id].payload_sha256 == candidate.post_by_id[publication_id].payload_sha256
+    assert all(after.entries[pid].state == "pending" for pid in targets)
+
+
+def test_rebind_rejects_verified_history_still_bound_to_changed_predecessor(tmp_path, patched):
+    candidate = patched.active_release_and_queue(ROOT)
+    predecessor = patched.release_and_queue(ROOT)
+    ledger = _ledger_at_current_shape()
+    publication_id = "lordchrist-ryle-nature-of-sin"
+    ledger.entries[publication_id] = _publish(
+        ledger.entries[publication_id],
+        publication_id=publication_id,
+        payload_sha256=candidate.post_by_id[publication_id].payload_sha256,
+        message_id=1628,
+        index=24,
+    ).model_copy(update={"payload_sha256": predecessor.post_by_id[publication_id].payload_sha256})
+    path = tmp_path / patched.STATE_PATH / patched.STATE_LEDGER
+    save_ledger(path, ledger)
+    saved = path.read_bytes()
+    targets = tuple(sorted(set(publisher.SPACING_V6_IDS) - {publication_id}))
+
+    with pytest.raises(ValueError, match="candidate-bound verified history"):
+        patched.rebind_pending_payloads(tmp_path, pending_ids=targets, confirm=_confirm(candidate, path))
+    assert path.read_bytes() == saved
+
+
 def test_rebind_refuses_a_subset_that_would_desync_the_candidate_digest(tmp_path, patched):
     """A partial rebind would leave pending payloads behind a candidate digest."""
 

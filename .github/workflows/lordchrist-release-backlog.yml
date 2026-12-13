@@ -53,6 +53,9 @@ jobs:
             cat "$RUNNER_TEMP/slot-watch.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if jq -e '.lanes.quote.stock.status | . == "low" or . == "empty"' "$RUNNER_TEMP/slot-watch.json" >/dev/null; then
+            echo '::warning title=lordchrist-quote-stock::Review Quote V6 successor; seven or fewer cards remain. No automatic activation.'
+          fi
           case "$rc" in
             0) ;;
             1) echo '::warning title=lordchrist-slot-watch::Check pending, skipped or blocked slot in summary; do not replay' ;;
@@ -100,7 +103,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           summary="$(head -n 1 artifacts/report.txt | cut -c1-900)"
           drain_warning="$(python3 -c 'import json,sys; d=json.load(open("artifacts/lordchrist-release-backlog.json")); lc=d.get("queue_lifecycle") or {}; rows=[r for r in (lc.get("drain_lanes") or []) if r["state"]=="never_again"]; rows+=[r for r in (lc.get("drain_lanes") or []) if r["state"]=="not_yet"]; print("; ".join(f"{r['queue_id']}={r['state']}(pending={r['pending']})" for r in rows))' 2>/dev/null || true)"
-          if [[ "$summary" =~ calendar_at_risk_7d=[1-9] || -n "$drain_warning" ]]; then
+          if [[ "$summary" =~ calendar_at_risk_7d=[1-9] || "$summary" =~ v3_expired_review=[1-9] || -n "$drain_warning" ]]; then
             echo "::warning title=lordchrist-release-backlog::${summary}${drain_warning:+ | отсчёт: ${drain_warning}}"
           else
             echo "::notice title=lordchrist-release-backlog::${summary}"

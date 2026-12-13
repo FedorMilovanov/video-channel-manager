@@ -784,6 +784,9 @@ def test_remote_audio_claim_allows_only_one_sender(tmp_path, monkeypatch, race_a
 
     # Use an isolated local bare Git repository, never a live provider.
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._require_state_origin", lambda root: None)
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli._require_current_main_before_dispatch", lambda: None
+    )
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._send_exact_payload", send)
 
     def winner():
@@ -896,6 +899,9 @@ def test_publish_audio_command_uses_single_durable_executor(tmp_path, monkeypatc
             return send_audio_once(profile_arg, target, payload_arg, token=token, client=client, now=NOW)
 
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._require_state_origin", lambda root: None)
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli._require_current_main_before_dispatch", lambda: None
+    )
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._preflight_release_target", preflight)
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli.send_audio_once", send)
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_state.utc_now", lambda: NOW)

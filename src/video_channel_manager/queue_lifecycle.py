@@ -32,6 +32,7 @@ CONSISTENT = "consistent"
 DRIFT_TERMINAL_WITH_PENDING = "drift_terminal_with_pending"
 DRIFT_NO_EXECUTOR = "drift_no_executor"
 DRIFT_UNREADABLE = "drift_unreadable_evidence"
+DRIFT_UNRESOLVED_EFFECT = "drift_unresolved_provider_effect"
 DRIFT_EXPIRED_CALENDAR = "drift_expired_calendar"
 DRAINED = "drained"
 BLOCKED = "blocked"
@@ -105,6 +106,9 @@ class QueueStatus(BaseModel):
     observed_state: str
     published: int | None = None
     pending: int | None = None
+    unknown: int | None = None
+    ambiguous: int | None = None
+    runtime_status: str | None = None
     pending_window_status: str | None = None
     consistency: str
     reasons: tuple[str, ...] = ()
@@ -179,19 +183,60 @@ def evaluate_queue(
 
     published = _observed_int(observed, "published")
     pending = _observed_int(observed, "pending")
+    unknown = _observed_int(observed, "unknown")
+    ambiguous = _observed_int(observed, "ambiguous")
+    runtime_status = observed.get("runtime_status")
+    runtime_status = runtime_status if isinstance(runtime_status, str) else None
+    if published is not None and published < 0:
+        published = None
+    if pending is not None and pending < 0:
+        pending = None
+    if unknown is not None and unknown < 0:
+        unknown = None
+    if ambiguous is not None and ambiguous < 0:
+        ambiguous = None
     window = observed.get("pending_window_status")
     window = window if isinstance(window, str) else None
     reasons: list[str] = []
     consistency = CONSISTENT
-    if declaration.lifecycle in TERMINAL_LIFECYCLES:
+    if declaration.lifecycle == "blocked":
+        consistency = BLOCKED
+        reasons.append("declared blocked by an editorial or provider gate")
+        if unknown is None:
+            reasons.append("unresolved provider-effect count is missing or invalid")
+        elif unknown > 0:
+            reasons.append(f"{unknown} unresolved provider effect(s) remain")
+        if ambiguous is None:
+            reasons.append("ambiguous receipt count is missing or invalid")
+        elif ambiguous > 0:
+            reasons.append(f"{ambiguous} ambiguous receipt(s) remain")
+    elif unknown is None:
+        consistency = DRIFT_UNREADABLE
+        reasons.append("unresolved provider-effect count is missing or invalid")
+    elif unknown > 0:
+        consistency = DRIFT_UNRESOLVED_EFFECT
+        reasons.append(f"{unknown} unresolved provider effect(s) prevent a drained conclusion")
+    elif ambiguous is None:
+        consistency = DRIFT_UNREADABLE
+        reasons.append("ambiguous receipt count is missing or invalid")
+    elif ambiguous > 0:
+        consistency = DRIFT_UNRESOLVED_EFFECT
+        reasons.append(f"{ambiguous} ambiguous receipt(s) prevent a drained conclusion")
+    elif published is None or pending is None:
+        consistency = DRIFT_UNREADABLE
+        reasons.append("published/pending counts are missing or invalid")
+    elif (pending == 0 and window not in (None, "none")) or (pending > 0 and window == "none"):
+        consistency = DRIFT_UNREADABLE
+        reasons.append("pending count contradicts the reported schedule window")
+    elif runtime_status is not None and runtime_status != "bound":
+        consistency = DRIFT_UNREADABLE
+        reasons.append("runtime schedule/ledger binding is unresolved")
+    elif declaration.lifecycle in TERMINAL_LIFECYCLES:
         if pending:
             consistency = DRIFT_TERMINAL_WITH_PENDING
             reasons.append(f"terminal queue still carries {pending} pending cards")
         else:
             reasons.append(f"terminal: {declaration.terminal_disposition}")
-    elif declaration.lifecycle == "blocked":
-        consistency = BLOCKED
-        reasons.append("declared blocked by an editorial or provider gate")
     elif declaration.lifecycle == "active":
         if not declaration.executor:
             consistency = DRIFT_NO_EXECUTOR
@@ -216,6 +261,9 @@ def evaluate_queue(
         observed_state="complete" if source_status == "complete" else str(source_status),
         published=published,
         pending=pending,
+        unknown=unknown,
+        ambiguous=ambiguous,
+        runtime_status=runtime_status,
         pending_window_status=window,
         consistency=consistency,
         reasons=tuple(reasons),
@@ -246,7 +294,16 @@ def drain_state(status: QueueStatus) -> dict[str, Any] | None:
     This is the consequence of ``DRAINED``: the state is named and acted on.
     """
 
-    if status.terminal or status.pending is None or status.observed_state != "complete":
+    if (
+        status.terminal
+        or status.published is None
+        or status.pending is None
+        or status.unknown != 0
+        or status.ambiguous != 0
+        or status.runtime_status == "unresolved"
+        or status.consistency not in {CONSISTENT, DRAINED, BLOCKED}
+        or status.observed_state != "complete"
+    ):
         return None
     if status.pending == 0:
         return {

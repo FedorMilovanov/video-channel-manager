@@ -151,6 +151,13 @@ def test_quote_daily_limit_real_queue_and_target_binding(monkeypatch):
     ).items():
         setattr(row, field, value)
     assert watch.observe("quote", SHA, NOW)["status"] == "daily_budget_closed"
+    for other in ledger.entries.values():
+        if other is not row:
+            other.state = "skipped"
+    assert watch.observe("quote", SHA, NOW) == {
+        "status": "daily_budget_closed",
+        "stock": {"remaining": 0, "status": "empty"},
+    }
     row.actual_chat_id = -9
     with pytest.raises(ValueError, match="unbound"):
         watch.observe("quote", SHA, NOW)
@@ -200,13 +207,15 @@ def test_get_only_and_reject_duplicate_json(monkeypatch):
 
 
 @pytest.mark.parametrize("rc,marker", [(0, None), (1, "Check pending"), (2, "Incomplete evidence")])
-def test_backlog_sample_warns_without_hiding_the_rest(tmp_path, rc, marker):
+@pytest.mark.parametrize("stock", ["low", "empty", "above_threshold", "unknown"])
+def test_backlog_sample_warns_without_hiding_the_rest(tmp_path, rc, marker, stock):
     workflow = yaml.safe_load((watch.ROOT / ".github/workflows/lordchrist-release-backlog.yml").read_text())
     assert workflow["permissions"] == {"contents": "read", "actions": "read"}
     step = next(s for s in workflow["jobs"]["report"]["steps"] if "scripts.lordchrist_slot_watch" in s.get("run", ""))
     binary = tmp_path / "lordchrist-backlog-runtime/bin/python"
     binary.parent.mkdir(parents=True)
-    binary.write_text(f'#!/bin/bash\necho "{{}}"\nexit {rc}\n')
+    payload = json.dumps({"lanes": {"quote": {"stock": {"status": stock}}}})
+    binary.write_text(f"#!/bin/bash\necho '{payload}'\nexit {rc}\n")
     binary.chmod(0o700)
     result = subprocess.run(
         ["bash", "-c", step["run"]],
@@ -216,5 +225,65 @@ def test_backlog_sample_warns_without_hiding_the_rest(tmp_path, rc, marker):
         capture_output=True,
         text=True,
     )
-    assert "{}" in (tmp_path / "summary").read_text()
-    assert (marker in result.stdout) if marker else not result.stdout
+    assert payload in (tmp_path / "summary").read_text()
+    assert ("lordchrist-quote-stock" in result.stdout) == (stock in {"low", "empty"})
+    assert (marker in result.stdout) if marker else "lordchrist-slot-watch" not in result.stdout
+
+
+@pytest.fixture(scope="module")
+def stock_queue():
+    return watch.build_attribution_spacing_v6_queue(watch.ROOT)
+
+
+@pytest.mark.parametrize("remaining,level", [(0, "empty"), (1, "low"), (6, "low"), (7, "low"), (8, "above_threshold")])
+@pytest.mark.parametrize("hour", [5, 7, 11, 18])
+def test_stock_is_independent_of_window_and_skips(monkeypatch, stock_queue, remaining, level, hour):
+    monkeypatch.setattr(watch, "build_attribution_spacing_v6_queue", lambda root: stock_queue)
+    ledger = watch.quotes.initialize_ledger(stock_queue)
+    for entry in list(ledger.entries.values())[remaining:]:
+        entry.state = "skipped"
+    _stub(monkeypatch, ledger, [])
+    row = watch.observe("quote", SHA, NOW.replace(hour=hour))
+    assert row["stock"] == {"status": level, "remaining": remaining}
+    assert row["status"] == (
+        {5: "not_due", 7: "grace", 11: "pending_without_receipt", 18: "expired_pending"}[hour]
+        if remaining
+        else "complete"
+    )
+    assert watch.needs_attention(row) == (remaining > 0 and hour >= 11)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"provider_effect": "not_dispatched"},
+        {"provider_effect": "confirmed_absent"},
+        {"workflow_run_id": "9"},
+        {"attempted_at_utc": NOW.isoformat()},
+        {},
+    ],
+)
+def test_unresolved_tail_never_reports_usable_stock(monkeypatch, stock_queue, change):
+    monkeypatch.setattr(watch, "build_attribution_spacing_v6_queue", lambda root: stock_queue)
+    doc = watch.quotes.initialize_ledger(stock_queue).model_dump(mode="json")
+    tail = list(doc["entries"].values())[-1]
+    if change:
+        tail.update(change)
+    else:
+        del tail["intent_id"]
+    monkeypatch.setattr(watch, "_get", lambda path: json.dumps(doc))
+    row = watch.observe("quote", SHA, NOW.replace(hour=5))
+    assert row["status"] == "not_due" and row["stock"] == {"status": "unknown"}
+    assert watch.incomplete(row)
+
+
+def test_failed_last_card_is_not_an_empty_release(monkeypatch, stock_queue):
+    monkeypatch.setattr(watch, "build_attribution_spacing_v6_queue", lambda root: stock_queue)
+    ledger = watch.quotes.initialize_ledger(stock_queue)
+    for entry in ledger.entries.values():
+        entry.state = "skipped"
+    tail = list(ledger.entries.values())[-1]
+    tail.state = "failed"
+    tail.provider_effect = "confirmed_absent"
+    _stub(monkeypatch, ledger, [])
+    assert watch.observe("quote", SHA, NOW) == {"status": "blocked", "stock": {"status": "unknown"}}

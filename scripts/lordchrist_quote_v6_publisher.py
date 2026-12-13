@@ -22,6 +22,7 @@ from video_channel_manager.lordchrist_cross_track_effect_guard import (
 )
 from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX, consume_dispatch_claim
 from video_channel_manager.telegram_evidence import unique_json_object
+from video_channel_manager.telegram_github_quality_gate import require_exact_current_main_ref
 from video_channel_manager.telegram_models import DispatchEnvelope, TelegramLedger
 from video_channel_manager.telegram_multichannel_cli import _require_state_origin, _state_git
 from video_channel_manager.telegram_presentation import (
@@ -497,6 +498,15 @@ def _consume_v6_intent(
     )
 
 
+def _require_current_main_before_mutation() -> None:
+    require_exact_current_main_ref(
+        api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
+        repository=os.environ.get("GITHUB_REPOSITORY", ""),
+        token=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", ""),
+        head_sha=os.environ.get("GITHUB_SHA", ""),
+    )
+
+
 def _require_v6_send_window(envelope: DispatchEnvelope, now: datetime) -> None:
     prepared = envelope.prepared_at_utc
     if (
@@ -526,9 +536,12 @@ def send(root: Path) -> int:
     token = os.environ["LORDCHRIST_TELEGRAM_BOT_TOKEN"].strip()
     if not token:
         raise RuntimeError("missing Telegram credential")
+    _require_current_main_before_mutation()
     _consume_v6_intent(root, queue, ledger, envelope)
-    # A slow state transaction must not extend the publication lease.
+    # The claim push is a separate mutation: re-read exact main after that
+    # transaction and immediately before the provider call, without accepting ancestry.
     _require_v6_send_window(envelope, utc_now())
+    _require_current_main_before_mutation()
     # Never retry sendMessage. If outcome is ambiguous, leave a blocking may_exist state.
     import httpx
 
@@ -1040,11 +1053,13 @@ def _load_rebindable_ledger(
         if entry.payload_sha256 not in {previous_hash, candidate_hash}:
             raise ValueError("ledger payload has no reviewed predecessor/candidate binding: " + publication_id)
         if entry.state == "published":
-            if (
-                previous_hash != candidate_hash
-                or entry.payload_sha256 != candidate_hash
-                or entry.provider_effect != "verified"
-            ):
+            # Published history is immutable, but a verified row may already
+            # carry the reviewed candidate payload even when its predecessor
+            # payload differs (for example, a candidate item published before
+            # the remaining pending rows were rebound). Do not normalize that
+            # row to the predecessor or rewrite its receipt; require its exact
+            # persisted hash to be the candidate hash.
+            if entry.payload_sha256 != candidate_hash or entry.provider_effect != "verified":
                 raise ValueError("rebind must preserve the exact candidate-bound verified history: " + publication_id)
         elif entry.state != "pending":
             raise ValueError("rebind accepts only immutable verified history and pending targets: " + publication_id)

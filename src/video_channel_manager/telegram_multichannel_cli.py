@@ -43,6 +43,7 @@ from video_channel_manager.telegram_multichannel_state import (
     verify_dispatch_against_release,
     verify_persisted_intent,
 )
+from video_channel_manager.telegram_github_quality_gate import require_exact_current_main_ref
 from video_channel_manager.telegram_multichannel_transport import (
     GenericMessagePayload,
     GenericPhotoPayload,
@@ -499,6 +500,15 @@ def _require_state_origin(root: Path) -> None:
             raise ValueError("audio state origin must be the exact canonical repository")
 
 
+def _require_current_main_before_dispatch() -> None:
+    require_exact_current_main_ref(
+        api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
+        repository=os.environ.get("GITHUB_REPOSITORY", ""),
+        token=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", ""),
+        head_sha=os.environ.get("GITHUB_SHA", ""),
+    )
+
+
 def _remote_state_head(root: Path, branch: str) -> str:
     ref = f"refs/heads/{branch}"
     expected = _state_git(root, "ls-remote", "--exit-code", "origin", ref).split()
@@ -804,6 +814,7 @@ def _send_persisted_once(
             raise ValueError("audio dispatch requires the exact committed intent envelope")
         if intent_path.is_symlink() or _load_model(intent_path, GenericDispatchEnvelope) != envelope:
             raise ValueError("audio dispatch differs from the committed intent envelope")
+    _require_current_main_before_dispatch()
     if state_root is None:
         _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
     claim.parent.mkdir(parents=True, exist_ok=True)
@@ -819,6 +830,7 @@ def _send_persisted_once(
     # An interrupted or losing process retains its claim and cannot send again.
     if state_root is not None:
         _persist_remote_audio_state(state_root, profile, "claim", claim)
+    _require_current_main_before_dispatch()
     outcome = _send_exact_payload(profile, release, ledger, envelope)
     if outcome.intent_id != envelope.intent_id:
         raise ValueError("new Telegram outcome is not bound to the consumed intent")

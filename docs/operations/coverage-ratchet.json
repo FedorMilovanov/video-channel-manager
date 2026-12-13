@@ -32,7 +32,6 @@
     "src/video_channel_manager/application/operation_reasoning.py": 86.66,
     "src/video_channel_manager/application/plan_guard.py": 94.44,
     "src/video_channel_manager/application/plan_preview.py": 82.35,
-    "src/video_channel_manager/charnock_catchup.py": 95.21,
     "src/video_channel_manager/cli/__init__.py": 100.0,
     "src/video_channel_manager/cli/_content_commands.py": 100.0,
     "src/video_channel_manager/cli/_content_io.py": 88.37,

@@ -20,11 +20,6 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from video_channel_manager.charnock_catchup import (
-    CharnockCatchupError,
-    plan_catchup,
-    render as render_catchup,
-)
 from video_channel_manager.queue_lifecycle import (
     NEAR_DRAIN_THRESHOLD,
     REGISTRY_PATH,
@@ -294,6 +289,7 @@ def _summarize_entries_dict(
         row["message_id"] for row in entries.values() if isinstance(row, dict) and _positive_int(row.get("message_id"))
     )
     latest: datetime | None = None
+    unknown_count = 0
     pending_ids: list[str] = []
     published_ids: dict[str, int] = {}
     published_dates: set[str] = set()
@@ -313,6 +309,15 @@ def _summarize_entries_dict(
             continue
         state = entry.get("state")
         effect = entry.get("provider_effect")
+        if (
+            isinstance(state, str)
+            and isinstance(effect, str)
+            and (
+                state in {"unknown", "dispatching"}
+                or effect not in {"verified", "impossible", "not_dispatched", "confirmed_absent"}
+            )
+        ):
+            unknown_count += 1
         if not isinstance(state, str) or not isinstance(effect, str):
             counts["ambiguous"] += 1
             diagnostics[pid] = "invalid_receipt_state_or_effect"
@@ -417,12 +422,14 @@ def _summarize_entries_dict(
             counts["blocked"] += 1
         else:
             counts["ambiguous"] += 1
+            diagnostics[pid] = "unrecognized_state_effect_pair"
     assert sum(counts.values()) == len(entries)
     if not counts["retired"]:
         del counts["retired"]
     return {
         **counts,
         "entry_count": len(entries),
+        "unknown": unknown_count,
         "pending_ids": pending_ids,
         "published_messages": published_ids,
         "published_dates_moscow": sorted(published_dates),
@@ -598,6 +605,32 @@ def _milovi_receipts(root: Path, ref: str, entries: dict[str, Any]) -> dict[str,
     return result
 
 
+def _validate_quote_v6_ledger(root: Path, document: dict[str, Any]) -> None:
+    """Require the durable Quote V6 ledger to cover one exact immutable candidate."""
+    from scripts.lordchrist_quote_v6_publisher import active_release_and_queue, release_and_queue
+    from video_channel_manager.telegram_models import TelegramLedger
+
+    ledger = TelegramLedger.model_validate(document)
+    queue = release_and_queue(root)
+    if ledger.queue_digest != queue.digest:
+        queue = active_release_and_queue(root)
+    if ledger.queue_digest != queue.digest:
+        raise ValueError("Quote V6 ledger digest is not a recognized immutable queue")
+
+    expected = {post.publication_id: post.payload_sha256 for post in queue.posts}
+    if set(ledger.entries) != set(expected):
+        missing = sorted(set(expected) - set(ledger.entries))
+        extra = sorted(set(ledger.entries) - set(expected))
+        raise ValueError(f"Quote V6 ledger coverage differs from its immutable queue; missing={missing}, extra={extra}")
+    mismatched = sorted(
+        publication_id
+        for publication_id, entry in ledger.entries.items()
+        if entry.payload_sha256 != expected[publication_id]
+    )
+    if mismatched:
+        raise ValueError("Quote V6 ledger payload binding differs from its immutable queue: " + ", ".join(mismatched))
+
+
 def _lane_summary(
     root: Path,
     ref: str,
@@ -626,6 +659,11 @@ def _lane_summary(
         or not isinstance(entries, dict)
     ):
         return _unavailable_lane("invalid_schema_or_binding")
+    if path == QUOTE_V6_LEDGER_PATH:
+        try:
+            _validate_quote_v6_ledger(root, doc)
+        except (ImportError, IndexError, KeyError, OSError, TypeError, ValueError):
+            return _unavailable_lane("invalid_ledger_binding")
     retired_publication_ids: frozenset[str] = frozenset()
     if retirement is not None:
         try:
@@ -828,10 +866,13 @@ def summarize_instagram_lanes(root: Path, *, today: date) -> dict[str, Any]:
             window = "future"
         else:
             window = "mixed"
+        known_statuses = {"published", "ready", "rights_review"}
+        unknown = sum(not isinstance(item, dict) or item.get("status") not in known_statuses for item in items)
         return {
-            "source_status": "complete",
+            "source_status": "invalid_entries" if unknown else "complete",
             "published": published,
             "pending": pending,
+            "unknown": unknown,
             "blocked": rights_review,
             "pending_window_status": window,
             "provider_writes_authorized": bool(doc.get("provider_writes_authorized")),
@@ -856,10 +897,13 @@ def summarize_vk_lanes(root: Path) -> dict[str, Any]:
         items = doc.get("items") if isinstance(doc, dict) else None
         if not isinstance(items, list):
             return _unavailable_lane("invalid_schema_or_binding")
+        known_statuses = {"published", "ready", "pending", "blocked", "rights_review"}
+        unknown = sum(not isinstance(item, dict) or item.get("status") not in known_statuses for item in items)
         return {
-            "source_status": "complete",
+            "source_status": "invalid_entries" if unknown else "complete",
             "published": sum(1 for item in items if isinstance(item, dict) and item.get("status") == "published"),
             "pending": sum(1 for item in items if isinstance(item, dict) and item.get("status") != "published"),
+            "unknown": unknown,
             "pending_window_status": "undated",
         }
 
@@ -920,6 +964,7 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
         "source_status": "complete",
         "published": counts.get("published", 0),
         "pending": counts.get("overdue", 0) + counts.get("upcoming", 0) + counts.get("undated", 0),
+        "unknown": counts.get("needs_reconciliation", 0) + counts.get("ledger_only", 0),
         "pending_window_status": "undated" if counts.get("undated") else "open",
     }
     calendar_owned = plan.get("calendar_owned") or []
@@ -958,34 +1003,6 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
         "near_drain_count": sum(drain["state"] == "not_yet" for drain in drains),
         "lines": lines,
     }
-
-
-def build_catchup_view(
-    repo_root: Path,
-    ledger: dict[str, Any] | None,
-    *,
-    today: date,
-    occupancy_complete: bool = False,
-) -> dict[str, Any]:
-    """Read-only catch-up plan for Charnock slots whose reviewed date has passed.
-
-    The plan proves non-publication; it never authorizes a send.  Date proposals
-    are suppressed unless the caller proves the reported occupancy is complete.
-    Any unavailable calendar or ledger is reported, never invented.
-    """
-
-    if ledger is None:
-        return {"source_status": "unavailable", "detail": "ledger_unavailable", "missed": []}
-    try:
-        plan = plan_catchup(
-            repo_root=repo_root,
-            ledger=ledger,
-            today=today,
-            occupancy_complete=occupancy_complete,
-        )
-    except (CharnockCatchupError, RuntimeError, OSError, ValueError) as exc:
-        return {"source_status": "unavailable", "detail": str(exc), "missed": []}
-    return plan
 
 
 def load_calendar_manifest(path: Path) -> dict[str, dict[str, Any]]:
@@ -1129,10 +1146,10 @@ def _calendar_receipt_status(entry: Any, calendar: dict[str, Any]) -> tuple[str,
         or entry.get("article_sha256")
         != calendar.get("historical_source_article_sha256", calendar["source_article_sha256"])
         or (
-            calendar.get("report_calendar_version") == 3
+            ("original_github_sha" in calendar or "original_cover_sha256" in calendar)
             and (
-                entry.get("github_sha") != calendar["original_github_sha"]
-                or entry.get("cover_sha256") != calendar["original_cover_sha256"]
+                entry.get("github_sha") != calendar.get("original_github_sha")
+                or entry.get("cover_sha256") != calendar.get("original_cover_sha256")
             )
         )
     ):
@@ -1166,6 +1183,13 @@ def _calendar_receipt_status(entry: Any, calendar: dict[str, Any]) -> tuple[str,
 def _calendar_source_blockers(item: dict[str, Any], calendar: dict[str, Any], root: Path) -> list[str]:
     """Check queue/manifest/file bindings, not live page or rendered payload."""
     blockers: list[str] = []
+    if calendar.get("report_calendar_version") == 3:
+        from video_channel_manager.lordchrist_charnock_reschedule import read_v3_source
+
+        try:
+            read_v3_source(root, calendar)
+        except (OSError, RuntimeError):
+            blockers.append("v3_reviewed_source_unbound")
     if item.get("scheduled_on_moscow") != calendar.get("previous_scheduled_on_moscow", calendar["scheduled_on_moscow"]):
         blockers.append("queue_calendar_date_mismatch")
     article = item.get("article")
@@ -1263,6 +1287,7 @@ def classify(
 
                 record["calendar_release_approval_present"] = has_v3_release_evidence(binding)
                 record["calendar_version"] = 3
+                record["binding_git_blob_sha"] = binding["binding_git_blob_sha"]
                 record["proposal_blockers"].append("v3_calendar_owned_no_automatic_reschedule")
                 if not record["calendar_release_approval_present"]:
                     record["proposal_blockers"].append("v3_release_approval_missing")
@@ -1377,6 +1402,24 @@ def propose_slots(
     return proposal
 
 
+def _expired_v3_review(expired: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Triage expired slots only. Absence of a claim in this snapshot is not proof of non-delivery."""
+    review: dict[str, list[str]] = {"reconcile": [], "editorial_hold": [], "unclaimed_in_snapshot": []}
+    expected_blocks = {"v3_calendar_owned_no_automatic_reschedule", "v3_release_approval_missing", "editorial_hold"}
+    for row in expired:
+        if row.get("calendar_version") != 3:
+            continue
+        pid = row["publication_id"]
+        if row["receipt_status"] != "unclaimed" or set(row["proposal_blockers"]) - expected_blocks:
+            bucket = "reconcile"
+        elif row["held"]:
+            bucket = "editorial_hold"
+        else:
+            bucket = "unclaimed_in_snapshot"
+        review[bucket].append(pid)
+    return review
+
+
 def build_plan(
     *,
     queue_path: Path,
@@ -1406,6 +1449,9 @@ def build_plan(
     calendar = load_report_calendar(manifest_path, repo_root)
     if set(calendar) - {item["publication_id"] for item in items}:
         raise SystemExit("calendar contains publication identities missing from the queue")
+    from video_channel_manager.lordchrist_charnock_reschedule import CHARNOCK_EDITORIAL_HOLDS, article_receipt_days
+
+    holds = holds | (CHARNOCK_EDITORIAL_HOLDS & calendar.keys())
     groups = classify(items, ledger, calendar, today=today, root=repo_root, holds=holds)
 
     # Reserve even held, ambiguous and already-sent dates. A local Git ref can
@@ -1464,15 +1510,17 @@ def build_plan(
         )
     # The writer and planner must agree on claim days (also for ledger-only
     # entries). Never turn missing history or two claims on one ID into a free day.
-    from video_channel_manager.lordchrist_charnock_reschedule import article_receipt_days
 
     message_owners: dict[int, str] = {}
+    collisions: set[int] = set()
+    unresolved_days: set[str] = set()
     for pid, entry in (ledger or {}).items():
         if not isinstance(entry, dict):
             continue
         try:
             occupied.update(article_receipt_days(entry))
         except RuntimeError:
+            unresolved_days.add(pid)
             suppressed_by.append(f"{pid}:receipt_day_unresolved")
         replacement = entry.get("scheduled_reissue")
         for mid in (
@@ -1481,6 +1529,7 @@ def build_plan(
         ):
             if _positive_int(mid):
                 if mid in message_owners:
+                    collisions.add(mid)
                     suppressed_by.append(f"{message_owners[mid]}:{pid}:message_identity_collision")
                 message_owners[mid] = pid
     # Explicit offline fixtures cover articles only. A production snapshot
@@ -1504,6 +1553,7 @@ def build_plan(
                 continue
             for pid, mid in stats.get("published_messages", {}).items():
                 if mid in message_owners:
+                    collisions.add(mid)
                     suppressed_by.append(f"{message_owners[mid]}:{lane}:{pid}:message_identity_collision")
                 message_owners[mid] = f"{lane}:{pid}"
             occupied.update(date.fromisoformat(day) for day in stats["published_dates_moscow"])
@@ -1536,6 +1586,17 @@ def build_plan(
         "editorial_holds": sorted(holds),
     }
     expired = [record for record in groups["calendar_owned"] if record.get("calendar_overdue_days")]
+    for record in expired:
+        if record.get("calendar_version") != 3:
+            continue
+        entry = (ledger or {}).get(record["publication_id"])
+        if isinstance(entry, dict) and entry.get("telegram_provider_effect") != "verified":
+            record["proposal_blockers"].append("telegram_effect_unverified")
+        if record["deleted_telegram_message_id"] in collisions:
+            record["proposal_blockers"].append("message_identity_collision")
+        if record["publication_id"] in unresolved_days:
+            record["proposal_blockers"].append("receipt_day_unresolved")
+    result_plan["expired_v3_review"] = _expired_v3_review(expired)
     result_plan["calendar_expired_counts"] = {
         "total": len(expired),
         # Approval status partitions the expired set; editorial hold is an independent flag.
@@ -1568,14 +1629,6 @@ def build_plan(
     if external_channels is not None:
         result_plan["external_channels"] = external_channels
     result_plan["queue_lifecycle"] = build_lifecycle_view(repo_root, result_plan, today=today)
-    # Date proposals stay suppressed while any reported lane's occupancy is
-    # unresolved; the catch-up approval artifact remains the only resolution path.
-    result_plan["charnock_catchup"] = build_catchup_view(
-        repo_root,
-        ledger,
-        today=today,
-        occupancy_complete=not result_plan.get("proposal_suppressed_by"),
-    )
     return result_plan
 
 
@@ -1639,6 +1692,17 @@ def render(plan: dict[str, Any]) -> str:
     lines.append(
         "Календарь не подтверждает запуск или отправку. Для Quiz показаны старты schedule, не резервного запуска."
     )
+    review = plan["expired_v3_review"]
+    if any(review.values()):
+        lines[0] += f" | v3_expired_review={sum(map(len, review.values()))}"
+        lines.append("\nИСТЁКШИЕ СЛОТЫ ЧАРНОКА V3 (только сверка; даты не перенесены):")
+        for key, label in (
+            ("reconcile", "Сначала проверить доказательства"),
+            ("editorial_hold", "Редакционный запрет"),
+            ("unclaimed_in_snapshot", "В снимке нет заявки на перевыпуск; это не доказательство отсутствия отправки"),
+        ):
+            if review[key]:
+                lines.append(f"  {label}: {', '.join(review[key])}")
     if plan["overdue"]:
         lines.append("\nПРОСРОЧЕНО (не разрешение на выпуск):")
         for r in plan["overdue"]:
@@ -1718,12 +1782,6 @@ def render(plan: dict[str, Any]) -> str:
         lines.extend(lifecycle.get("lines") or [])
     elif lifecycle.get("source_status") == "unavailable":
         lines.append(f"\nЖИЗНЕННЫЙ ЦИКЛ ОЧЕРЕДЕЙ: реестр недоступен — {lifecycle.get('detail')}")
-    catchup = plan.get("charnock_catchup") or {}
-    if catchup.get("source_status") is None:
-        lines.append("")
-        lines.append(render_catchup(catchup))
-    elif catchup.get("source_status") == "unavailable":
-        lines.append(f"\nВОССТАНОВЛЕНИЕ ПРОПУЩЕННЫХ СЛОТОВ ЧАРНОКА: недоступно — {catchup.get('detail')}")
     if plan["ledger_source"] == "absent":
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(

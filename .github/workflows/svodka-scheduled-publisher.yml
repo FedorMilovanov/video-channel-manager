@@ -361,6 +361,7 @@ jobs:
         if: steps.prepare.outputs.prepared == 'true'
         id: send
         env:
+          GH_TOKEN: ${{ github.token }}
           SVODKA_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         shell: bash
         run: |

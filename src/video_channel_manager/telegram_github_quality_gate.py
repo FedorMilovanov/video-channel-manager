@@ -57,6 +57,20 @@ def require_current_main_ref(payload: dict[str, Any], *, head_sha: str) -> None:
         raise ValueError("writer SHA is no longer the current main commit")
 
 
+def require_exact_current_main_ref(*, api_url: str, repository: str, token: str, head_sha: str) -> None:
+    """Re-read exact main immediately before a writer-side mutation."""
+    if re.fullmatch(r"[0-9a-f]{40}", head_sha) is None:
+        raise ValueError("current-main proof requires an exact 40-character SHA")
+    if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None or any(
+        part in {".", ".."} for part in repository.split("/")
+    ):
+        raise ValueError("current-main proof requires an exact owner/repository name")
+    if not token.strip():
+        raise ValueError("current-main proof requires GitHub Actions read credentials")
+    url = f"{api_url.rstrip('/')}/repos/{repository}/git/ref/heads/main"
+    require_current_main_ref(_safe_github_json(url, token=token), head_sha=head_sha)
+
+
 def select_successful_quality_run(
     payload: dict[str, Any],
     *,

@@ -388,6 +388,7 @@ jobs:
         if: steps.intent.outputs.evidence != ''
         id: send
         env:
+          GH_TOKEN: ${{ github.token }}
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         run: |
           set +e

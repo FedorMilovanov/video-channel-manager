@@ -428,6 +428,9 @@ def _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope
     from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
     from video_channel_manager.telegram_multichannel_cli import _state_git
 
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli._require_current_main_before_dispatch", lambda: None
+    )
     origin = tmp_path / "offline-state.git"
     origin.mkdir()
     _state_git(origin, "init", "--bare")
@@ -502,6 +505,30 @@ def test_persisted_send_claim_blocks_replay_even_with_new_output_path(
         _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "other-outcome.json")
     assert len(calls) == 1
     assert load_ledger(ledger_path, release).entries[envelope.publication_id].provider_effect == "may_exist"
+
+
+def test_generic_send_rechecks_exact_main_after_remote_claim_before_provider(monkeypatch, tmp_path: Path) -> None:
+    import video_channel_manager.telegram_multichannel_cli as cli
+
+    profile, release, ledger, envelope = _prepared_runtime()
+    root, _origin, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
+    gate_calls = 0
+    provider_calls = []
+
+    def exact_main_gate() -> None:
+        nonlocal gate_calls
+        gate_calls += 1
+        if gate_calls == 2:
+            raise ValueError("writer SHA is no longer the current main commit")
+
+    monkeypatch.setattr(cli, "_require_current_main_before_dispatch", exact_main_gate)
+    monkeypatch.setattr(cli, "_send_exact_payload", lambda *_args: provider_calls.append("send"))
+    with pytest.raises(ValueError, match="no longer the current main"):
+        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "outcome.json")
+    assert gate_calls == 2
+    assert provider_calls == []
+    assert list(root.rglob("claim.json"))
+    assert load_ledger(ledger_path, release).entries[envelope.publication_id].state == "dispatching"
 
 
 def test_persisted_send_rejects_wrong_intent_before_claim(monkeypatch, tmp_path: Path) -> None:

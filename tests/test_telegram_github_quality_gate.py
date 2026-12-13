@@ -64,6 +64,24 @@ def test_current_main_ref_rejects_writer_sha_after_main_advances() -> None:
         require_current_main_ref(_main_ref("2" * 40), head_sha=SHA)
 
 
+def test_exact_main_helper_reads_the_live_ref_and_refuses_an_ancestor(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, str]] = []
+
+    def read_ref(url: str, *, token: str) -> dict[str, object]:
+        calls.append((url, token))
+        return _main_ref("2" * 40)
+
+    monkeypatch.setattr(quality_gate, "_safe_github_json", read_ref)
+    with pytest.raises(ValueError, match="no longer the current main commit"):
+        quality_gate.require_exact_current_main_ref(
+            api_url="https://api.github.com",
+            repository="owner/repo",
+            token="offline-test-token",
+            head_sha=SHA,
+        )
+    assert calls == [("https://api.github.com/repos/owner/repo/git/ref/heads/main", "offline-test-token")]
+
+
 def test_current_main_ref_rejects_wrong_reference() -> None:
     payload = _main_ref()
     payload["ref"] = "refs/heads/other"

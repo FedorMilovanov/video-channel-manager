@@ -14,6 +14,7 @@ from video_channel_manager.queue_lifecycle import (
     DRIFT_EXPIRED_CALENDAR,
     DRIFT_TERMINAL_WITH_PENDING,
     DRIFT_UNREADABLE,
+    DRIFT_UNRESOLVED_EFFECT,
     NEAR_DRAIN_THRESHOLD,
     UNMONITORED,
     LifecycleRegistry,
@@ -57,7 +58,14 @@ def test_terminal_queue_requires_disposition_and_pending_cards_are_drift() -> No
     declaration = _declaration(lifecycle="retired", executor=None, terminal_disposition="executor retired")
     status = evaluate_queue(
         declaration,
-        {"source_status": "complete", "published": 30, "pending": 30, "pending_window_status": "undated"},
+        {
+            "source_status": "complete",
+            "published": 30,
+            "pending": 30,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": "undated",
+        },
         today=TODAY,
     )
     assert status.terminal is True
@@ -69,7 +77,14 @@ def test_terminal_queue_without_pending_is_consistent() -> None:
     declaration = _declaration(lifecycle="archived", executor=None, terminal_disposition="superseded")
     status = evaluate_queue(
         declaration,
-        {"source_status": "complete", "published": 12, "pending": 0, "pending_window_status": "none"},
+        {
+            "source_status": "complete",
+            "published": 12,
+            "pending": 0,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": "none",
+        },
         today=TODAY,
     )
     assert status.consistency == CONSISTENT
@@ -79,7 +94,14 @@ def test_terminal_queue_without_pending_is_consistent() -> None:
 def test_active_queue_with_expired_calendar_is_drift() -> None:
     status = evaluate_queue(
         _declaration(),
-        {"source_status": "complete", "published": 0, "pending": 12, "pending_window_status": "expired"},
+        {
+            "source_status": "complete",
+            "published": 0,
+            "pending": 12,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": "expired",
+        },
         today=TODAY,
     )
     assert status.consistency == DRIFT_EXPIRED_CALENDAR
@@ -88,7 +110,14 @@ def test_active_queue_with_expired_calendar_is_drift() -> None:
 def test_active_queue_fully_published_is_drained() -> None:
     status = evaluate_queue(
         _declaration(),
-        {"source_status": "complete", "published": 8, "pending": 0, "pending_window_status": "none"},
+        {
+            "source_status": "complete",
+            "published": 8,
+            "pending": 0,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": "none",
+        },
         today=TODAY,
     )
     assert status.consistency == DRAINED
@@ -113,10 +142,101 @@ def test_unreadable_zero_counts_never_prove_a_drained_lane(source_status: str) -
     assert drain_state(status) is None
 
 
+@pytest.mark.parametrize(
+    ("unknown", "expected_consistency"),
+    [(1, DRIFT_UNRESOLVED_EFFECT), (None, DRIFT_UNREADABLE), (True, DRIFT_UNREADABLE), (-1, DRIFT_UNREADABLE)],
+)
+def test_unknown_or_unproven_effect_inventory_never_proves_drained(unknown, expected_consistency) -> None:
+    observed = {
+        "source_status": "complete",
+        "published": 24,
+        "pending": 0,
+        "ambiguous": 0,
+        "pending_window_status": "none",
+    }
+    if unknown is not None:
+        observed["unknown"] = unknown
+    status = evaluate_queue(_declaration(), observed, today=TODAY)
+    assert status.consistency == expected_consistency
+    assert drain_state(status) is None
+
+
+@pytest.mark.parametrize(
+    ("ambiguous", "expected_consistency"),
+    [(None, DRIFT_UNREADABLE), (True, DRIFT_UNREADABLE), (-1, DRIFT_UNREADABLE), (1, DRIFT_UNRESOLVED_EFFECT)],
+)
+def test_ambiguous_inventory_never_proves_drained(ambiguous, expected_consistency) -> None:
+    observed = {
+        "source_status": "complete",
+        "published": 24,
+        "pending": 0,
+        "unknown": 0,
+        "pending_window_status": "none",
+    }
+    if ambiguous is not None:
+        observed["ambiguous"] = ambiguous
+    status = evaluate_queue(_declaration(), observed, today=TODAY)
+    assert status.consistency == expected_consistency
+    assert drain_state(status) is None
+
+
+@pytest.mark.parametrize(
+    ("published", "pending", "window"),
+    [(-1, 0, "none"), (8, -1, "none"), (8, 0, "expired"), (8, 1, "none")],
+)
+def test_invalid_counts_or_contradictory_schedule_never_prove_drained(published, pending, window) -> None:
+    status = evaluate_queue(
+        _declaration(),
+        {
+            "source_status": "complete",
+            "published": published,
+            "pending": pending,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": window,
+        },
+        today=TODAY,
+    )
+    assert status.consistency == DRIFT_UNREADABLE
+    assert drain_state(status) is None
+
+
+def test_incomplete_counts_and_unresolved_runtime_binding_never_prove_drained() -> None:
+    missing_published = evaluate_queue(
+        _declaration(),
+        {"source_status": "complete", "pending": 0, "unknown": 0, "ambiguous": 0},
+        today=TODAY,
+    )
+    assert missing_published.consistency == DRIFT_UNREADABLE
+    assert drain_state(missing_published) is None
+
+    unresolved_runtime = evaluate_queue(
+        _declaration(),
+        {
+            "source_status": "complete",
+            "published": 24,
+            "pending": 0,
+            "unknown": 0,
+            "ambiguous": 0,
+            "runtime_status": "unresolved",
+        },
+        today=TODAY,
+    )
+    assert unresolved_runtime.consistency == DRIFT_UNREADABLE
+    assert drain_state(unresolved_runtime) is None
+
+
 def test_drain_state_separates_never_again_from_the_countdown() -> None:
     empty = evaluate_queue(
         _declaration(),
-        {"source_status": "complete", "published": 8, "pending": 0, "pending_window_status": "none"},
+        {
+            "source_status": "complete",
+            "published": 8,
+            "pending": 0,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": "none",
+        },
         today=TODAY,
     )
     assert drain_state(empty) == {
@@ -130,7 +250,9 @@ def test_drain_state_separates_never_again_from_the_countdown() -> None:
         _declaration(),
         {
             "source_status": "complete",
+            "ambiguous": 0,
             "published": 20,
+            "unknown": 0,
             "pending": NEAR_DRAIN_THRESHOLD,
             "pending_window_status": "open",
         },
@@ -147,7 +269,9 @@ def test_drain_state_separates_never_again_from_the_countdown() -> None:
         _declaration(),
         {
             "source_status": "complete",
+            "ambiguous": 0,
             "published": 2,
+            "unknown": 0,
             "pending": NEAR_DRAIN_THRESHOLD + 1,
             "pending_window_status": "open",
         },
@@ -158,7 +282,14 @@ def test_drain_state_separates_never_again_from_the_countdown() -> None:
     # A blocked lane that already emptied is still a never-again lane.
     blocked_empty = evaluate_queue(
         _declaration(lifecycle="blocked", executor=None),
-        {"source_status": "complete", "published": 8, "pending": 0, "pending_window_status": "none"},
+        {
+            "source_status": "complete",
+            "published": 8,
+            "pending": 0,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": "none",
+        },
         today=TODAY,
     )
     assert drain_state(blocked_empty)["state"] == "never_again"
@@ -166,7 +297,14 @@ def test_drain_state_separates_never_again_from_the_countdown() -> None:
     # A terminal queue is out of scope for the drain countdown.
     terminal = evaluate_queue(
         _declaration(lifecycle="retired", executor=None, terminal_disposition="retired"),
-        {"source_status": "complete", "published": 8, "pending": 0, "pending_window_status": "none"},
+        {
+            "source_status": "complete",
+            "published": 8,
+            "pending": 0,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": "none",
+        },
         today=TODAY,
     )
     assert drain_state(terminal) is None
@@ -189,7 +327,14 @@ def test_unreadable_evidence_is_drift() -> None:
 def test_blocked_and_unmonitored_states() -> None:
     blocked = evaluate_queue(
         _declaration(lifecycle="blocked", executor=None),
-        {"source_status": "complete", "published": 2, "pending": 8, "pending_window_status": "undated"},
+        {
+            "source_status": "complete",
+            "published": 2,
+            "pending": 8,
+            "unknown": 0,
+            "ambiguous": 0,
+            "pending_window_status": "undated",
+        },
         today=TODAY,
     )
     assert blocked.consistency == BLOCKED
@@ -282,7 +427,16 @@ def test_evaluate_registry_keeps_declaration_order_and_renders() -> None:
     )
     statuses = evaluate_registry(
         registry,
-        {"alpha_lane": {"source_status": "complete", "published": 3, "pending": 4, "pending_window_status": "undated"}},
+        {
+            "alpha_lane": {
+                "source_status": "complete",
+                "ambiguous": 0,
+                "published": 3,
+                "pending": 4,
+                "unknown": 0,
+                "pending_window_status": "undated",
+            }
+        },
         today=TODAY,
     )
     assert [status.queue_id for status in statuses] == ["alpha", "beta"]

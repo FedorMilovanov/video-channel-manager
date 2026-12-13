@@ -686,6 +686,7 @@ jobs:
         if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true'
         id: send
         env:
+          GH_TOKEN: ${{ github.token }}
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         shell: bash
         run: |

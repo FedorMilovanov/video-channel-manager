@@ -223,6 +223,10 @@ def test_shared_writer_lock_and_state_first_send_last() -> None:
     assert "Persist immutable pre-send intent" in workflow
     assert "Send exactly one v6 message" in workflow
     assert workflow.index("Persist immutable pre-send intent") < workflow.index("Send exactly one v6 message")
+    intent_step = workflow.split("Persist immutable pre-send intent", 1)[1].split(
+        "Re-prove exact current-main CI before Telegram sendMessage", 1
+    )[0]
+    assert 'gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha' in intent_step
     assert workflow.index("Send exactly one v6 message") < workflow.index("Persist verified publication")
     assert "quote-v6-publication-ledger.json" in workflow
     assert "lordchrist-ryle-religion-cost" in workflow
@@ -312,6 +316,7 @@ def _prepared_v6_fault_fixture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda _root: None)
     monkeypatch.setattr(publisher, "require_semantic_approval", lambda *_args: None)
+    monkeypatch.setattr(publisher, "_require_current_main_before_mutation", lambda: None)
     monkeypatch.setattr(publisher, "load_dispatch", lambda _path: prepared.envelope)
     monkeypatch.setattr(publisher, "utc_now", lambda: attempt_at + timedelta(minutes=1))
     monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token-not-a-real-credential")
@@ -334,6 +339,29 @@ def test_quote_v6_fault_before_dispatch_rejects_unverified_intent(
     durable = state.load_ledger(ledger_path, queue)
     assert durable.entries[FIRST_ID].state == "dispatching"
     assert strict_next_post(queue, durable)[0] is None
+
+
+def test_quote_v6_rechecks_exact_main_after_claim_before_provider_post(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    publisher, queue, ledger_path, _envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    gate_calls = 0
+    provider_calls: list[str] = []
+
+    def exact_main_gate() -> None:
+        nonlocal gate_calls
+        gate_calls += 1
+        if gate_calls == 2:
+            raise ValueError("writer SHA is no longer the current main commit")
+
+    monkeypatch.setattr(publisher, "_require_current_main_before_mutation", exact_main_gate)
+    monkeypatch.setattr(publisher, "_api_call", lambda *args, **kwargs: provider_calls.append("send"))
+    with pytest.raises(ValueError, match="no longer the current main"):
+        publisher.send(tmp_path)
+    assert gate_calls == 2
+    assert provider_calls == []
+    assert publisher.load_ledger(ledger_path, queue).entries[FIRST_ID].state == "dispatching"
+    assert (ledger_path.parent / "dispatches/v6/777-1/claim.json").is_file()
 
 
 def test_quote_v6_fault_after_dispatch_before_response_is_unknown_without_replay(
@@ -574,6 +602,11 @@ def test_scheduled_admission_is_read_only_and_writer_rechecks_quality_without_wa
     gates = [step["run"] for step in writer["steps"] if "telegram_github_quality_gate" in step.get("run", "")]
     assert len(gates) == 2
     assert all("--wait-seconds 0" in gate for gate in gates)
+    intent = next(
+        step for step in writer["steps"] if step.get("name") == "Persist immutable pre-send intent in shared state"
+    )
+    assert intent["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert 'gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha' in intent["run"]
     persist = next(step for step in writer["steps"] if step.get("name", "").startswith("Persist verified publication"))
     assert persist["if"] == "${{ !cancelled() && steps.send.outcome == 'success' }}"
 

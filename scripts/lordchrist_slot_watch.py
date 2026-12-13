@@ -14,6 +14,7 @@ from scripts.lordchrist_quote_v6_native_readonly import build_attribution_spacin
 from video_channel_manager import telegram_state as quotes
 from video_channel_manager import telegram_multichannel_state as generic
 from video_channel_manager.telegram_evidence import parse_evidence
+from video_channel_manager.telegram_models import LedgerEntry, TelegramLedger
 from video_channel_manager.telegram_multichannel_release import load_release
 from video_channel_manager.telegram_publication_freshness import publication_deadline
 
@@ -27,6 +28,7 @@ WORKFLOWS = {
     "quote": ("lordchrist-quote-v6-publisher.yml", 408915962),
     "quiz": ("lordchrist-quiz-series-04-poster.yml", 436263350),
 }
+QUOTE_REVIEW_THRESHOLD = 7
 GRACE = timedelta(minutes=30)
 READ_ERRORS = (ValueError, TypeError, KeyError, OSError, OverflowError, subprocess.SubprocessError)
 
@@ -122,25 +124,40 @@ def _quiz_slot(path: Path, now: datetime) -> dict:
     return {"publication_id": item.publication_id, "start": start, "end": end}
 
 
+def _quote_stock(ledger: TelegramLedger) -> dict:
+    """Count untouched cards, not days or authorizations. Check beyond the strict head."""
+    remaining = 0
+    for entry in ledger.entries.values():
+        if entry.state in {"published", "skipped"}:
+            continue
+        template = LedgerEntry(publication_id=entry.publication_id, payload_sha256=entry.payload_sha256)
+        if entry != template or entry.model_fields_set != set(LedgerEntry.model_fields):
+            return {"status": "unknown"}
+        remaining += 1
+    status = "empty" if not remaining else "low" if remaining <= QUOTE_REVIEW_THRESHOLD else "above_threshold"
+    return {"remaining": remaining, "status": status}
+
+
 def _quote_slot(path: Path, now: datetime) -> dict:
     local = now.astimezone(MOSCOW)
     queue = build_attribution_spacing_v6_queue(ROOT)
     ledger = quotes.load_ledger(path, queue)
-    item, reason = quotes.strict_next_post(queue, ledger)
-    if item is None and reason != "queue complete":
-        return {"status": "blocked"}
     for entry in ledger.entries.values():
         if entry.state == "published" and (
             entry.published_at_utc > now or entry.actual_chat_id != -1001295216957 or entry.bot_id != 8716602202
         ):
             raise ValueError("unbound quote receipt")
+    stock = _quote_stock(ledger)
+    item, reason = quotes.strict_next_post(queue, ledger)
+    if item is None and reason != "queue complete":
+        return {"status": "blocked", "stock": stock}
     if quotes.daily_slot_closed_reason(ledger, mode="scheduled", scheduled_slot="morning", now=now):
-        return {"status": "daily_budget_closed"}
+        return {"status": "daily_budget_closed", "stock": stock}
     if item is None:
-        return {"status": "complete"}
+        return {"status": "complete", "stock": stock}
     start = local.replace(hour=10, minute=0, second=0, microsecond=0)
     end = start.replace(hour=21)
-    return {"publication_id": item.publication_id, "start": start, "end": end}
+    return {"publication_id": item.publication_id, "start": start, "end": end, "stock": stock}
 
 
 def observe(lane: str, sha: str, now: datetime) -> dict:
@@ -160,6 +177,8 @@ def observe(lane: str, sha: str, now: datetime) -> dict:
         "opens": start.astimezone(MOSCOW).isoformat(),
         "deadline": end.astimezone(MOSCOW).isoformat(),
     }
+    if lane == "quote":
+        result["stock"] = slot["stock"]
     if now < start + GRACE:
         return dict(result, status="not_due" if now < start else "grace")
     result["status"] = "expired_pending" if now >= end else "pending_without_receipt"
@@ -170,7 +189,8 @@ def observe(lane: str, sha: str, now: datetime) -> dict:
     return dict(result, coverage="created_in_window" if runs else "no_creation_observed", run_ids=runs)
 
 
-def main() -> int:
+def sample() -> dict:
+    """Observe both lanes once; never combine readings across a moving snapshot."""
     now = datetime.now(UTC)
     report = {"observed_at": now.isoformat(), "read_only": True}
     try:
@@ -185,17 +205,29 @@ def main() -> int:
         if _ref(STATE) != sha or _ref("main") != report["main"]:
             raise ValueError("snapshot moved")
     except READ_ERRORS:
-        print(json.dumps({"observed_at": now.isoformat(), "read_only": True, "status": "snapshot_unavailable"}))
-        return 2
-    print(json.dumps(report, sort_keys=True))
-    if any(r["status"] == "unknown" or r.get("coverage") == "unknown" for r in lanes.values()):
-        return 2
-    return int(
-        any(
-            r["status"] not in {"not_due", "grace", "daily_budget_closed", "published", "complete"}
-            for r in lanes.values()
-        )
+        return {"observed_at": now.isoformat(), "read_only": True, "status": "snapshot_unavailable"}
+    return report
+
+
+def needs_attention(row: dict) -> bool:
+    return row["status"] not in {"not_due", "grace", "daily_budget_closed", "published", "complete", "unknown"}
+
+
+def incomplete(row: dict) -> bool:
+    return (
+        row["status"] == "unknown"
+        or row.get("coverage") == "unknown"
+        or row.get("stock", {}).get("status") == "unknown"
     )
+
+
+def main() -> int:
+    report = sample()
+    print(json.dumps(report, sort_keys=True))
+    lanes = report.get("lanes", {})
+    if lanes.keys() != WORKFLOWS.keys() or any(incomplete(r) for r in lanes.values()):
+        return 2
+    return int(any(needs_attention(r) for r in lanes.values()))
 
 
 if __name__ == "__main__":

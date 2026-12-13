@@ -17,12 +17,11 @@
       "root_cause_class": "scheduler_window_misses_slot_without_recovery",
       "architectural_invariant": "a publication slot that the scheduled trigger misses must be recoverable at a safe later date, never silently dropped",
       "evidence": [
-        "read-only catch-up planner plan_catchup/missed_slots/slot_evidence/propose_catchup_dates in src/video_channel_manager/charnock_catchup.py",
-        "exact ledger proves four never-reissued slots (charnock-11 -> 22.12, charnock-12 -> 25.12, charnock-06 -> 29.12, charnock-07 -> 01.01)",
-        "charnock-13 excluded as an editorial HOLD; charnock-08 and charnock-10 are future slots that keep their dates",
-        "apply_catchup is idempotent, refuses stale digests, past dates and conflicts with existing slots, and never overwrites the pinned calendar",
-        "daily report now lists the missed slots: scripts/lordchrist_telegraph_backlog.py build_catchup_view",
-        "regressions tests/test_charnock_catchup.py (7) and tests/test_lordchrist_telegraph_backlog.py"
+        "Current main backlog uses the existing expired_v3_review diagnostic to triage expired V3 slots into reconcile, editorial_hold, and unclaimed_in_snapshot; it does not propose new dates or create release authority.",
+        "An unclaimed_in_snapshot result is expressly not proof of non-delivery; malformed, misbound, collided, unresolved-source, or otherwise blocked rows route to reconcile, and charnock-13 remains under its independent editorial HOLD.",
+        "The report stays on the existing canonical V3 receipt and require_v3_release model; no parallel catch-up approval/apply path or amended calendar output exists.",
+        "Expired-slot review is read-only and does not send, mutate provider state, alter the durable ledger, or edit the protected calendar.",
+        "Regressions tests/test_lordchrist_telegraph_backlog.py::test_expired_v3_review_only_partitions_snapshot_never_reschedules and test_v3_review_reconciles_collisions_and_reviewed_projection_drift."
       ]
     },
     {
@@ -52,7 +51,10 @@
         "all 15 workflow gates and both shell release gates keep the exact commits/main equality; no live gate substitutes an ancestor",
         "telegram_github_quality_gate keeps require_current_main_ref as the only decision and reads the compare API once as a diagnostic notice",
         "a diverged or unavailable lineage read can never open or close the gate; the exact-main proof governs",
-        "regressions tests/test_github_main_lineage.py, tests/test_telegram_github_quality_gate.py, tests/test_main_lineage_workflow_contract.py"
+        "regressions tests/test_github_main_lineage.py, tests/test_telegram_github_quality_gate.py, tests/test_main_lineage_workflow_contract.py",
+        "canonical Quote V6 and generic send call sites re-read the exact live commits/main ref immediately before consuming protected intent claims and again after the claim transaction, immediately before provider POST; a stale main preserves the non-replayable claim and prevents POST",
+        "Regression tests/test_telegram_multichannel_cli.py prove that main advancing after the claim preserves the durable dispatching blocker and prevents provider invocation; publisher workflows provide GH_TOKEN for the runtime live-ref checks",
+        "tests/test_github_workflow_yaml_integrity.py discovers every actual generic send-once workflow step and requires the same step to pass github.token plus contents read/write permission for the live-ref API proof"
       ]
     },
     {
@@ -66,11 +68,14 @@
       "evidence": [
         "rebind is restricted to the exact reviewed EXPECTED_DIGEST -> SPACING_V6_DIGEST predecessor/candidate pair; arbitrary source digests are refused",
         "ledger bytes are parsed once with unique_json_object and strict integer schema_version validation; confirmation binds those exact bytes",
-        "every publication ID payload must match the predecessor or candidate payload for that same ID; published history must match both and remain verified",
         "targets must be pending with provider_effect=impossible and every attempt/provenance field empty; unknown or foreign payload hashes are rejected",
         "the complete proposed ledger is validated before write, then exact persisted equality and full candidate payload binding are verified",
         "workflow prepare is allowlisted to manual/scheduled publish modes; state-only migration actions cannot fall through to prepare/send",
-        "regressions tests/test_lordchrist_quote_v6_composable_rebind.py covers duplicate keys, boolean schema version, arbitrary digest/hash, attempt traces, concurrent content binding and persisted equality"
+        "regressions tests/test_lordchrist_quote_v6_composable_rebind.py covers duplicate keys, boolean schema version, arbitrary digest/hash, attempt traces, concurrent content binding and persisted equality",
+        "verified published rows remain byte-for-byte immutable and are accepted only when their persisted payload hash is the exact reviewed candidate hash, even if that candidate hash differs from the predecessor for the same publication ID",
+        "tests/test_lordchrist_quote_v6_composable_rebind.py constructs the exact 24-published/6-pending edge case for lordchrist-ryle-nature-of-sin, permits only the six untouched pending payloads, and refuses predecessor-bound history with byte-identical no-write",
+        "Local working-tree regressions are not hosted CI, independent review, merge, provider/state change, or owner/editorial HOLD clearance",
+        "PR #1250 author HOLD remains on exact head 6ecc694: valid/stale Quote V6 rebind semantics remain under review; local tests do not clear the HOLD."
       ]
     },
     {
@@ -136,12 +141,12 @@
       "root_cause_class": "misbound_or_malformed_receipt_read_as_never_reissued",
       "architectural_invariant": "a catch-up proof must bind the ledger receipt to the exact calendar slot and the canonical channel; a wrong type or a wrong value is unprovable, never an absent reissue",
       "evidence": [
-        "slot_evidence now checks publication_id, telegram_message_id, telegram_chat_id, telegram_provider_effect, state and provider_effect before any never_reissued verdict",
-        "a non-dict scheduled_reissue is malformed_reissue_receipt, not an absent reissue; the original message is recorded as deleted_per_calendar and liveness_proven=false",
-        "four independent negative cases (scheduled_reissue=corrupt, telegram_chat_id=-1234, telegram_provider_effect=may_exist, publication_id=wrong) all return unprovable and are excluded from missed_slots",
-        "the real state ledger still proves the same four missed slots (charnock-11/12/06/07) as never_reissued",
-        "plan_catchup suppresses date proposals unless the caller proves reported occupancy complete; the digest-bound CatchupApproval remains the only resolution path",
-        "regressions tests/test_charnock_catchup.py (11) and tests/test_lordchrist_telegraph_backlog.py"
+        "The existing canonical _calendar_receipt_status remains the sole Charnock receipt classifier; V3 identity includes original message/chat, provider effect/state, article SHA-256, exact Telegraph URL, GitHub source SHA and cover SHA-256 when bound in the calendar.",
+        "V3 source bytes are checked through lordchrist_charnock_reschedule.read_v3_source and the calendar binding_git_blob_sha; source drift or incomplete original/reissue identity is reconciled as ambiguous rather than absence.",
+        "expired_v3_review partitions only; an unclaimed snapshot is not treated as proof of non-delivery, and no alternate catch-up classifier, date proposal, approval, or apply route remains in the local merge result.",
+        "Regressions tests/test_lordchrist_telegraph_backlog.py::test_v3_review_does_not_treat_misbound_history_as_absence covers article, cover, GitHub SHA, URL, provider-effect, chat, malformed/partial reissue and negative message ID cases; test_v3_review_reconciles_collisions_and_reviewed_projection_drift covers identity collisions and source drift.",
+        "PR #1250 comment https://github.com/FedorMilovanov/video-channel-manager/pull/1250#issuecomment-7672745673 documented the retired apply path at remote head 6ecc694. The local branch is now syncing current main and removes that alternate module; remote delivery remains pending until the validated update is pushed.",
+        "PR #1250 author HOLD remains on the reported 6ecc694 head: canonical Charnock receipt-identity counterexample remains under review; local validation does not clear the HOLD."
       ]
     },
     {
@@ -152,11 +157,16 @@
       "root_cause_class": "drained_lane_indistinguishable_from_an_idle_lane",
       "architectural_invariant": "complete occupancy evidence distinguishes a drained lane from a small active backlog; unreadable evidence stays unknown, and diagnostics do not infer transitions from unrelated workflow timestamps",
       "evidence": [
-        "queue_lifecycle.drain_state reports never_again/not_yet only from source_status=complete; unavailable, failed, and unknown evidence stays unreadable and produces no drain state",
         "the daily report publishes [never again] and [not yet] lines plus counts, and the release-backlog workflow warns when complete occupancy evidence supports either status",
         "quote-v6 low/complete reporting remains owned by the already-merged #1252 admission path; the duplicate previous-run heuristic/countdown and prepare warning were removed",
         "a previous workflow start timestamp is not treated as proof that its run observed an empty ledger",
-        "regressions tests/test_queue_lifecycle.py, tests/test_lordchrist_quote_v6_live_publisher.py, tests/test_lordchrist_telegraph_backlog.py"
+        "regressions tests/test_queue_lifecycle.py, tests/test_lordchrist_quote_v6_live_publisher.py, tests/test_lordchrist_telegraph_backlog.py",
+        "Backlog source status now remains complete for Quote V6 only after validating the typed ledger against the exact recognized immutable predecessor/candidate digest, complete 30-ID coverage and each payload hash; malformed, stale, partial or foreign ledgers are unreadable.",
+        "Read-only validation of state/lordchrist-telegram at 8fb49bd8 found 30 entries (24 published / 6 pending), unknown=0 and ambiguous=0, bound to the recognized queue digest; no state or provider data was changed.",
+        "Lifecycle drain classification requires non-negative published/pending counts, unknown=0, ambiguous=0, complete source status, no unresolved runtime binding, and no contradiction between pending counts and schedule window. Missing/invalid counts and ambiguous state/effect pairs suppress drain conclusions.",
+        "Regressions tests/test_queue_lifecycle.py cover missing/invalid/positive ambiguous counts, unresolved runtime binding, absent/negative counts and contradictory windows; tests/test_lordchrist_telegraph_backlog.py cover exact queue coverage/payload binding and unclassified state/effect pairs.",
+        "Local coverage-enabled full suite on the merge result combining PR head 6ecc694a with origin/main ccdaafa0: 7102 passed, 5 skipped, 27 subtests; coverage ratchet passed for all 353 remaining source modules (90.66% total); Ruff check/format, mypy (353 source files), and git diff --check passed. These are local checks, not hosted acceptance.",
+        "PR #1250 author HOLD remains on exact head 6ecc694: pending=0 with unknown=1 must remain unresolved. The current local sync does not itself clear the HOLD or authorize provider/state/calendar mutations."
       ]
     }
   ]

@@ -654,8 +654,10 @@ def test_lifecycle_view_reports_terminal_drift_and_unmonitored_platforms() -> No
         "channel_lanes": {
             "successor_depth_v3": {
                 "source_status": "complete",
+                "ambiguous": 0,
                 "published": 30,
                 "pending": 30,
+                "unknown": 0,
                 "pending_window_status": "undated",
             }
         },
@@ -698,14 +700,18 @@ def test_lifecycle_view_consumes_drained_and_countdown_lanes() -> None:
         "channel_lanes": {
             "quote_v6": {
                 "source_status": "complete",
+                "ambiguous": 0,
                 "published": 30,
                 "pending": 0,
+                "unknown": 0,
                 "pending_window_status": "none",
             },
             "quiz_s04": {
                 "source_status": "complete",
+                "ambiguous": 0,
                 "published": 18,
                 "pending": 6,
+                "unknown": 0,
                 "pending_window_status": "open",
             },
         },
@@ -729,6 +735,38 @@ def test_lifecycle_view_consumes_drained_and_countdown_lanes() -> None:
     assert "pending=6" in text
 
 
+def test_lifecycle_never_reports_never_again_with_unresolved_effects() -> None:
+    plan = {
+        "counts": {
+            "published": 24,
+            "overdue": 0,
+            "upcoming": 0,
+            "undated": 0,
+            "ledger_only": 0,
+            "needs_reconciliation": 0,
+        },
+        "calendar_owned": [],
+        "calendar_expired_counts": {"approval_missing_or_held": 0},
+        "channel_lanes": {
+            "quote_v6": {
+                "source_status": "complete",
+                "ambiguous": 0,
+                "published": 24,
+                "pending": 0,
+                "unknown": 1,
+                "pending_window_status": "none",
+            }
+        },
+        "external_channels": {},
+    }
+    view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=date(2026, 12, 12))
+    quote = next(row for row in view["queues"] if row["queue_id"] == "lordchrist-quote-v6")
+    assert quote["consistency"] == "blocked"
+    assert quote["unknown"] == 1
+    assert any("unresolved provider effect" in reason for reason in quote["reasons"])
+    assert all(row["queue_id"] != "lordchrist-quote-v6" for row in view["drain_lanes"])
+
+
 def _bound_ledger(
     entries,
     *,
@@ -744,6 +782,64 @@ def _bound_ledger(
         "channel_username": channel,
         "entries": {pid: {"publication_id": pid, **row} for pid, row in entries.items()},
     }
+
+
+def test_quote_v6_lane_requires_exact_ledger_coverage_and_payload_binding(monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace
+
+    from scripts import lordchrist_quote_v6_publisher as publisher
+
+    digest = "sha256:" + "1" * 64
+    posts = [
+        SimpleNamespace(publication_id="lordchrist-test-card-a", payload_sha256="sha256:" + "a" * 64),
+        SimpleNamespace(publication_id="lordchrist-test-card-b", payload_sha256="sha256:" + "b" * 64),
+    ]
+    queue = SimpleNamespace(digest=digest, posts=posts)
+    monkeypatch.setattr(publisher, "release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "active_release_and_queue", lambda _root: queue)
+    valid = {
+        "schema_name": "video-channel-manager.telegram-publication-ledger",
+        "schema_version": 3,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "queue_digest": digest,
+        "entries": {
+            post.publication_id: {
+                "publication_id": post.publication_id,
+                "payload_sha256": post.payload_sha256,
+                "state": "pending",
+                "provider_effect": "impossible",
+            }
+            for post in posts
+        },
+    }
+    backlog._validate_quote_v6_ledger(tmp_path, valid)
+
+    missing_row = json.loads(json.dumps(valid))
+    missing_row["entries"].pop(posts[1].publication_id)
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda *_args: missing_row)
+    assert backlog._lane_summary(
+        tmp_path,
+        "state",
+        backlog.QUOTE_V6_LEDGER_PATH,
+        project="lord-god-strength",
+        channel="@lordchrist",
+        schema="video-channel-manager.telegram-publication-ledger",
+        version=3,
+    ) == {"source_status": "invalid_ledger_binding"}
+
+    foreign_payload = json.loads(json.dumps(valid))
+    foreign_payload["entries"][posts[0].publication_id]["payload_sha256"] = "sha256:" + "f" * 64
+    with pytest.raises(ValueError, match="payload binding"):
+        backlog._validate_quote_v6_ledger(tmp_path, foreign_payload)
+
+    stale_digest = json.loads(json.dumps(valid))
+    stale_digest["queue_digest"] = "sha256:" + "2" * 64
+    monkeypatch.setattr(
+        publisher, "active_release_and_queue", lambda _root: SimpleNamespace(digest=digest, posts=posts)
+    )
+    with pytest.raises(ValueError, match="not a recognized immutable queue"):
+        backlog._validate_quote_v6_ledger(tmp_path, stale_digest)
 
 
 def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(monkeypatch, tmp_path: Path):
@@ -795,13 +891,15 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
         return docs.get(path)
 
     monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read)
+    monkeypatch.setattr(backlog, "_validate_quote_v6_ledger", lambda _root, _document: None)
     summary = backlog.summarize_channel_lanes(tmp_path, "state")
     assert len(summary) == 8
     q = summary["quote_v6"]
     assert (q["published"], q["pending"], q["skipped"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 1, 5)
     assert q["entry_count"] == 9
+    assert q["unknown"] == 1
     assert "skipped=1" in backlog._render_lane("quote_v6", q)
-    assert set(q["diagnostics"]) == {"false_receipt", "wrong_channel", "false_pending", "corrupt"}
+    assert set(q["diagnostics"]) == {"d", "false_receipt", "wrong_channel", "false_pending", "corrupt"}
     assert q["source_status"] == "invalid_entries"
     assert q["latest_published_on_moscow"] == "2026-11-30"
     assert summary["quiz_s03"] == {"source_status": "unavailable"}
@@ -811,6 +909,22 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
     assert summary["research_v2"]["ambiguous"] == 1
     assert summary["research_v2"]["pending"] == 1
     assert "counts=unknown" in backlog._render_lane("quiz_s03", summary["quiz_s03"])
+
+
+def test_unclassified_state_effect_pair_invalidates_complete_inventory() -> None:
+    summary = backlog._summarize_entries_dict(
+        {
+            "lordchrist-test-pending": {
+                "publication_id": "lordchrist-test-pending",
+                "state": "pending",
+                "provider_effect": "not_dispatched",
+            }
+        },
+        channel="@lordchrist",
+    )
+    assert summary["ambiguous"] == 1
+    assert summary["source_status"] == "invalid_entries"
+    assert summary["diagnostics"] == {"lordchrist-test-pending": "unrecognized_state_effect_pair"}
 
 
 def test_summarize_external_channels_reads_milovi_and_svodka_readonly(monkeypatch, tmp_path: Path):
@@ -1206,36 +1320,6 @@ def test_backlog_render_does_not_equate_pending_with_send_authority(tmp_path):
     assert "Pending — состояние ledger, а не разрешённая к отправке очередь." in backlog.render(_plan(tmp_path))
 
 
-def test_catchup_view_proves_missed_charnock_slots_without_authorizing_a_send() -> None:
-    import json
-
-    entries = {
-        slot["publication_id"]: {
-            "publication_id": slot["publication_id"],
-            "state": "published",
-            "provider_effect": "verified",
-            "telegram_message_id": slot["original_deleted_telegram_message_id"],
-            "telegram_chat_id": -1001295216957,
-        }
-        for slot in json.loads(
-            (
-                backlog.ROOT
-                / "content/telegram/lordchrist/telegraph-v1/charnock"
-                / "charnock-recovery-calendar-v3-20261124.json"
-            ).read_text(encoding="utf-8")
-        )["slots"]
-    }
-    view = backlog.build_catchup_view(backlog.ROOT, entries, today=date(2026, 12, 12))
-    assert view["read_only"] is True and view["sends_authorized"] is False
-    assert view["missed_count"] == 4
-    assert "lordchrist-telegraph-charnock-13" in view["held_slots_excluded"]
-    assert "отправка не разрешена" in backlog.render_catchup(view)
-
-    missing = backlog.build_catchup_view(backlog.ROOT, None, today=date(2026, 12, 12))
-    assert missing["source_status"] == "unavailable"
-    assert missing["detail"] == "ledger_unavailable"
-
-
 def test_non_telegram_platform_lanes_report_real_or_missing_evidence() -> None:
     instagram = backlog.summarize_instagram_lanes(backlog.ROOT, today=date(2026, 12, 12))
     lane = instagram["legendary-poet-instagram-reels"]
@@ -1442,3 +1526,100 @@ def test_unknown_retirement_authority_never_releases_calendar_capacity(tmp_path)
     assert "successor_depth_v3:occupancy_unresolved" in plan["proposal_suppressed_by"]
     assert not plan["proposal"]
     assert "Календарь не подтверждает запуск или отправку" in backlog.render(plan)
+
+
+@pytest.fixture
+def original_v3_receipts():
+    calendar = backlog.load_report_calendar(backlog.ROOT / backlog.MANIFEST_PATH, backlog.ROOT)
+    return {
+        pid: dict(
+            publication_id=pid,
+            state="published",
+            provider_effect="verified",
+            telegram_provider_effect="verified",
+            telegram_chat_id=backlog.LORDCHRIST_CHAT_ID,
+            telegram_message_id=slot["deleted_telegram_message_id"],
+            telegraph_url=slot["verified_telegraph_url"],
+            article_sha256=slot["historical_source_article_sha256"],
+            github_sha=slot["original_github_sha"],
+            cover_sha256=slot["original_cover_sha256"],
+            telegram_published_at_utc="2026-11-05T04:15:13Z",
+        )
+        for pid, slot in calendar.items()
+        if slot.get("report_calendar_version") == 3
+    }
+
+
+def _review_plan(ledger, **kwargs):
+    today = date(2026, 12, 13)
+    return backlog.build_plan(
+        queue_path=backlog.ROOT / backlog.QUEUE_PATH,
+        ledger_path=backlog.ROOT / backlog.LEDGER_PATH,
+        manifest_path=backlog.ROOT / backlog.MANIFEST_PATH,
+        today=today,
+        start=today,
+        gap_days=2,
+        ledger_entries=ledger,
+        **kwargs,
+    )
+
+
+def test_expired_v3_review_only_partitions_snapshot_never_reschedules(original_v3_receipts):
+    ledger = original_v3_receipts
+    before = json.dumps(ledger)
+    plan = _review_plan(ledger)
+    assert plan["expired_v3_review"] == {
+        "reconcile": [],
+        "editorial_hold": ["lordchrist-telegraph-charnock-13"],
+        "unclaimed_in_snapshot": [f"lordchrist-telegraph-charnock-{n:02}" for n in (11, 12, 6, 7)],
+    }
+    assert plan["read_only"] and not plan["proposal"]
+    assert "v3_expired_review=5" in backlog.render(plan).splitlines()[0]
+    assert json.dumps(ledger) == before
+    assert _review_plan(ledger, holds=frozenset())["expired_v3_review"]["editorial_hold"] == [
+        "lordchrist-telegraph-charnock-13"
+    ]
+    assert len(_review_plan({}, ledger_source="absent")["expired_v3_review"]["reconcile"]) == 5
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("article_sha256", "sha256:" + "0" * 64),
+        ("cover_sha256", "sha256:" + "0" * 64),
+        ("github_sha", "0" * 40),
+        ("telegraph_url", "https://example.invalid"),
+        ("telegram_provider_effect", "may_exist"),
+        ("telegram_provider_effect", None),
+        ("telegram_chat_id", -1),
+        ("telegram_intent_at_utc", "bad"),
+        ("scheduled_reissue", None),
+        ("scheduled_reissue", {"state": "verified", "provider_effect": "verified", "new_message_id": -1}),
+    ],
+)
+def test_v3_review_does_not_treat_misbound_history_as_absence(original_v3_receipts, field, value):
+    pid = "lordchrist-telegraph-charnock-06"
+    original_v3_receipts[pid][field] = value
+    review = _review_plan(original_v3_receipts)["expired_v3_review"]
+    assert review["reconcile"] == [pid] and pid not in review["unclaimed_in_snapshot"]
+
+
+def test_v3_review_reconciles_collisions_and_reviewed_projection_drift(original_v3_receipts, monkeypatch):
+    from video_channel_manager import lordchrist_charnock_reschedule as calendar
+
+    pid = "lordchrist-telegraph-charnock-06"
+    ledger = original_v3_receipts
+    ledger["orphan"] = {"telegram_message_id": ledger[pid]["telegram_message_id"]}
+    assert _review_plan(ledger)["expired_v3_review"]["reconcile"] == [pid]
+    del ledger["orphan"]
+    original = calendar.read_v3_source
+
+    def drift(root, slot):
+        if slot["publication_id"] == pid:
+            return original(root, {**slot, "source_sha256": "sha256:" + "0" * 64})
+        return original(root, slot)
+
+    monkeypatch.setattr(calendar, "read_v3_source", drift)
+    plan = _review_plan(ledger)
+    assert plan["expired_v3_review"]["reconcile"] == [pid]
+    assert "v3_reviewed_source_unbound" in _record(plan, "calendar_owned", pid)["proposal_blockers"]

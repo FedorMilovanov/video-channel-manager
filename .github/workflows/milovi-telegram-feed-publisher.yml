@@ -407,6 +407,7 @@ jobs:
         if: inputs.operation == 'publish'
         id: send
         env:
+          GH_TOKEN: ${{ github.token }}
           MILOVI_CAKE_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         shell: bash
         run: |
