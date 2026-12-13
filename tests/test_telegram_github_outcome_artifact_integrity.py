@@ -222,3 +222,30 @@ def test_artifact_download_rejects_unsafe_initial_api_url(tmp_path: Path, unsafe
             proof=proof_for(archive),
             output=tmp_path / "svodka-outcome.json",
         )
+
+
+@pytest.mark.parametrize("case", ["duplicate", "retryable", "schema", "valid"])
+def test_all_three_archives_reject_ambiguous_json_even_with_matching_digest(case):
+    from video_channel_manager import telegram_lordchrist_quiz_outcome_artifact as quiz
+    from video_channel_manager import telegram_milovi_outcome_artifact as milovi
+
+    original = outcome_bytes()
+    data = {
+        "duplicate": original.replace(b"{", b'{"provider_effect":"may_exist",', 1),
+        "retryable": original.replace(b'"retryable": true', b'"retryable": "yes"'),
+        "schema": original.replace(b'"schema_version": 1', b'"schema_version": true'),
+        "valid": original,
+    }[case]
+    for module, filename in [
+        (outcome_artifact, "svodka-outcome.json"),
+        (milovi, milovi.OUTCOME_FILENAME),
+        (quiz, quiz.OUTCOME_FILENAME),
+    ]:
+        archive = archive_bytes(filename=filename, payload=data)
+        proof = proof_for(archive)
+        if case == "valid":
+            assert module.verify_provider_outcome_archive(archive, proof) == original
+        else:
+            assert data != original
+            with pytest.raises(ValueError, match="valid outcome JSON"):
+                module.verify_provider_outcome_archive(archive, proof)
