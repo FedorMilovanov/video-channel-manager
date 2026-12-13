@@ -1477,3 +1477,25 @@ def test_claim_with_outcome_cannot_dispatch_again(monkeypatch, tmp_path, field):
     with pytest.raises(RuntimeError, match="dispatch outcome evidence"):
         m.execute(args)
     assert ledger == before
+
+
+@pytest.mark.parametrize("case", ["version", "exclusion", "original", "duplicate"])
+def test_exact_calendar_digest_cannot_resolve_ambiguous_json(tmp_path, monkeypatch, case):
+    data = _copy_v3_contract(tmp_path)
+    if case == "version":
+        data["schema_version"] = 3.0
+    if case == "exclusion":
+        data["verified_exclusion"]["telegram_message_id"] = 1630.0
+    if case == "original":
+        slot = data["slots"][0]
+        slot["original_deleted_telegram_message_id"] = float(slot["original_deleted_telegram_message_id"])
+    raw = json.dumps(data).encode()
+    if case == "duplicate":
+        raw = raw.replace(b'"release_approval": null', b'"release_approval": {}, "release_approval": null', 1)
+    (tmp_path / m.V3_CALENDAR).write_bytes(raw)
+    monkeypatch.setenv("ENABLED", "true")
+    monkeypatch.setenv("APPROVED_MANIFEST_SHA256", hashlib.sha256((tmp_path / m.MANIFEST).read_bytes()).hexdigest())
+    monkeypatch.setenv(m.V3_APPROVAL_ENV, hashlib.sha256(raw).hexdigest())
+    for approved in (False, True):
+        with pytest.raises((ValueError, RuntimeError), match=r"duplicate JSON key|Malformed V3|identity drifted"):
+            m.load_recovery_calendar_v3(tmp_path, require_approved=approved)
