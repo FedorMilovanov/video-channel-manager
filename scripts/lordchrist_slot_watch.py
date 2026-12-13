@@ -170,7 +170,8 @@ def observe(lane: str, sha: str, now: datetime) -> dict:
     return dict(result, coverage="created_in_window" if runs else "no_creation_observed", run_ids=runs)
 
 
-def main() -> int:
+def sample() -> dict:
+    """Observe both lanes once; never combine readings across a moving snapshot."""
     now = datetime.now(UTC)
     report = {"observed_at": now.isoformat(), "read_only": True}
     try:
@@ -185,17 +186,25 @@ def main() -> int:
         if _ref(STATE) != sha or _ref("main") != report["main"]:
             raise ValueError("snapshot moved")
     except READ_ERRORS:
-        print(json.dumps({"observed_at": now.isoformat(), "read_only": True, "status": "snapshot_unavailable"}))
-        return 2
+        return {"observed_at": now.isoformat(), "read_only": True, "status": "snapshot_unavailable"}
+    return report
+
+
+def needs_attention(row: dict) -> bool:
+    return row["status"] not in {"not_due", "grace", "daily_budget_closed", "published", "complete", "unknown"}
+
+
+def incomplete(row: dict) -> bool:
+    return row["status"] == "unknown" or row.get("coverage") == "unknown"
+
+
+def main() -> int:
+    report = sample()
     print(json.dumps(report, sort_keys=True))
-    if any(r["status"] == "unknown" or r.get("coverage") == "unknown" for r in lanes.values()):
+    lanes = report.get("lanes", {})
+    if lanes.keys() != WORKFLOWS.keys() or any(incomplete(r) for r in lanes.values()):
         return 2
-    return int(
-        any(
-            r["status"] not in {"not_due", "grace", "daily_budget_closed", "published", "complete"}
-            for r in lanes.values()
-        )
-    )
+    return int(any(needs_attention(r) for r in lanes.values()))
 
 
 if __name__ == "__main__":

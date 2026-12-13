@@ -1523,14 +1523,27 @@
     },
     {
       "callers": [
-        ".github/workflows/lordchrist-release-backlog.yml"
+        ".github/workflows/lordchrist-release-backlog.yml",
+        "scripts/lordchrist_slot_metrics.py"
       ],
       "direct_entrypoint": true,
       "path": "scripts/lordchrist_slot_watch.py",
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
-      "sha256": "7bc8bf54ffe3bdf02c15518a9d6292fe8b90e9512ae4fb104b88db6eecbc129e",
+      "sha256": "cad821875c588c6398a4f2c4a44cca37c35c743ed8242d70bb49894697780291",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [
+        "ops/lordchrist-slot-watch/vcm-slot-watch.service"
+      ],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_slot_metrics.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "592350f08ba5b2cc619f4c67f7e84596eba573910bbe383bda06186adba9bb1f",
       "status": "independent_tool"
     },
     {
