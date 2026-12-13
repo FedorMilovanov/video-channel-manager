@@ -224,6 +224,8 @@ def test_outcome_from_previous_attempt_cannot_resolve_new_intent() -> None:
     profile, _, release, ledger, first = _runtime()
     prior = _failure(first, effect="confirmed_absent", retryable=True).model_copy(update={"intent_id": first.intent_id})
     apply_provider_outcome(ledger, first, prior)
+    # Simulate a different authorized dispatch independently of retry admission.
+    ledger = initialize_ledger(release)
     prepared = prepare_next(
         profile,
         release,
@@ -249,6 +251,8 @@ def test_legacy_outcome_cannot_mutate_new_attempt(effect: str) -> None:
     profile, _, release, ledger, first = _runtime()
     prior = _failure(first, effect="confirmed_absent", retryable=True)
     apply_provider_outcome(ledger, first, prior)
+    # Simulate a different authorized dispatch independently of retry admission.
+    ledger = initialize_ledger(release)
     prepared = prepare_next(
         profile,
         release,

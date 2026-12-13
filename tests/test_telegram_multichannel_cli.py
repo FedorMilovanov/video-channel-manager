@@ -976,8 +976,9 @@ def test_local_media_failure_is_proven_no_effect_and_survives_reload(monkeypatch
     path = tmp_path / "ledger.json"
     save_ledger(path, ledger)
     reloaded = load_ledger(path, release)
-    item, _ = strict_next_item(release, reloaded)
-    assert item is not None and item.publication_id == envelope.publication_id
+    item, reason = strict_next_item(release, reloaded)
+    assert item is None and envelope.publication_id in reason and "reconciliation" in reason
+    assert reloaded.entries[envelope.publication_id].retry_evidence.intent_id == envelope.intent_id
 
 
 @pytest.mark.parametrize("restore_media", [False, True])

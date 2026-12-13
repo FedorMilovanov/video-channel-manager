@@ -102,7 +102,7 @@ def skip_expired_pending_by_freshness(
         entry = ledger.entries[item.publication_id]
         if entry.state in {"published", "skipped"}:
             continue
-        if entry.state != "pending":
+        if entry.pending_blocker():
             break
 
         deadline = publication_deadline(
@@ -135,10 +135,10 @@ def _freshness_after_recoverable_stale_predecessors(
         entry = ledger.entries[item.publication_id]
         if entry.state in {"published", "skipped"}:
             continue
-        if entry.state != "pending":
+        if blocker := entry.pending_blocker():
             return FreshnessDecision(
                 False,
-                f"strict queue blocked by {item.publication_id} in state {entry.state}",
+                blocker,
                 item.publication_id,
                 item.scheduled_at.astimezone(UTC),
                 None,
