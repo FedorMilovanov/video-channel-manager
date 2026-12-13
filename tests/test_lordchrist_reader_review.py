@@ -1,5 +1,6 @@
 """First reading must not disclose the key or turn unsigned feedback into approval."""
 
+import hashlib
 import json
 import shutil
 import sys
@@ -109,3 +110,83 @@ def test_cli_no_overwrite_or_identity_claim(response, tmp_path, monkeypatch, cap
         path.write_bytes(raw)
         with pytest.raises(SystemExit, match="2"):
             review.main()
+
+
+def edition(key="A", prefix=b"one\r\n", span=b"two\r\nthree", suffix=b" end"):
+    data = prefix + span + suffix
+    item = dict(
+        id=key,
+        file_sha256=review.sha(data),
+        git_blob=hashlib.sha1(f"blob {len(data)}\0".encode() + data, usedforsecurity=False).hexdigest(),
+        source_span=span.decode(),
+        byte_start=len(prefix),
+        byte_end_exclusive=len(prefix + span),
+        span_sha256=review.sha(span),
+        source_url="book#L2-L3",
+    )
+    return item, data
+
+
+@pytest.mark.parametrize("key", list("ABCDEF"))
+def test_only_latin1_editions_allow_reversible_transport(key):
+    item, data = edition(key, prefix=b"caf\xe9\r\n")
+    assert " raw " in review.verify_book(item, data)
+    transport = data.decode("latin-1").encode()
+    if key in "BC":
+        assert " restored_latin1 " in review.verify_book(item, transport)
+    else:
+        with pytest.raises(ValueError):
+            review.verify_book(item, transport)
+    for wrong in (transport + b"x", data.replace(b"\r\n", b"\n"), data[:-1], b"\xef\xbb\xbf" + data):
+        with pytest.raises(ValueError):
+            review.verify_book(item, wrong)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("byte_start", -1),
+        ("byte_end_exclusive", 100),
+        ("span_sha256", "bad"),
+        ("file_sha256", "bad"),
+        ("git_blob", "bad"),
+        ("source_span", "other"),
+        ("source_url", "book#L2-L4"),
+    ],
+)
+def test_edition_and_span_identity(field, value):
+    item, data = edition(prefix=b"\xef\xbb\xbfone\r\n", span="a—b\r\nc".encode())
+    assert "lines=2-3" in review.verify_book(item, data)
+    with pytest.raises(ValueError):
+        review.verify_book({**item, field: value}, data)
+
+
+def test_ambiguous_even_when_overlapping():
+    item, data = edition(span=b"aaa", suffix=b"a")
+    with pytest.raises(ValueError, match="ambiguous"):
+        review.verify_book(item, data)
+
+
+def test_books_cli_all_or_nothing(monkeypatch, tmp_path, capsys):
+    pairs = []
+    for key in "ABCDEF":
+        item, data = edition(key)
+        pairs.append((item, "preview"))
+        (tmp_path / f"{key}.txt").write_bytes(data)
+    monkeypatch.setattr(review, "reserve_pairs", lambda: pairs)
+    monkeypatch.setattr(sys, "argv", ["reader", "--verify-books", str(tmp_path)])
+    review.main()
+    result = capsys.readouterr().out
+    assert "6/6 SOURCE_BYTES_ONLY rights_unverified HOLD" in result and "three" not in result
+    last = tmp_path / "F.txt"
+    last.unlink()
+    for bad in (None, b"x" * 1_000_001, b"wrong edition"):
+        if bad:
+            last.write_bytes(bad)
+        with pytest.raises(SystemExit, match="2"):
+            review.main()
+        output = capsys.readouterr()
+        assert not output.out and "F:" in output.err and "HOLD" in output.err
+    sys.argv.extend(["--check", "sample.json"])
+    with pytest.raises(SystemExit, match="2"):
+        review.main()
