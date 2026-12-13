@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -600,7 +602,7 @@ def test_read_only_admission_executes_without_provider_or_state_write(
     output = tmp_path / "output"
     summary = tmp_path / "summary"
     now = datetime(2026, 12, 12, hour, tzinfo=publisher.MOSCOW)
-    queue, ledger = object(), object()
+    queue, ledger = object(), SimpleNamespace(entries={i: SimpleNamespace(state="pending") for i in range(8)})
     post = SimpleNamespace(publication_id="lordchrist-quote-test")
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
@@ -637,43 +639,62 @@ def test_read_only_admission_executes_without_provider_or_state_write(
     assert ("::warning::" in capsys.readouterr().out) == (status in {"blocked", "expired"})
 
 
-def test_resolve_blocked_clears_a_terminal_entry_and_lets_the_queue_advance(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A terminal head stops every later card; the operator unblock must actually unstick it.
+def _record_v6_rejection(monkeypatch, tmp_path, code=400, **extras):
+    import httpx
 
-    `strict_next_post` returns None for any state outside {published, skipped, pending}, and
-    `skip-blocked` refuses cleared cards - which is exactly what a non-retryable content fault
-    (400 message is too long, unparseable entities, chat not found) leaves behind. Without a
-    deliberate unblock the lane stays down until someone hand-edits protected state.
-    """
-    from video_channel_manager.telegram_state import strict_next_post
+    publisher, queue, path, _ = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    calls = []
 
-    publisher, queue, ledger_path, _envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    def reject(_client, url, **kwargs):
+        calls.append(1)
+        return httpx.Response(code, json={"ok": False, "error_code": code, **extras})
+
+    monkeypatch.setattr(httpx.Client, "post", reject)
+    assert publisher.send(tmp_path) == 6
+    assert calls == [1]
+    state = tmp_path / publisher.STATE_PATH
+    outcome = state / "content/telegram/lordchrist/dispatches/v6/777-1/outcome.json"
+    outcome.write_bytes((tmp_path / ".runtime/lordchrist-v6-outcome.json").read_bytes())
+    publisher._state_git(state, "add", ".")
+    publisher._state_git(state, "commit", "-m", "Offline rejection and ledger")
+    return publisher, queue, path, outcome
+
+
+def test_resolve_blocked_clears_a_terminal_entry_and_lets_the_queue_advance(monkeypatch, tmp_path):
+    publisher, queue, ledger_path, _ = _record_v6_rejection(monkeypatch, tmp_path)
     ledger = publisher.load_ledger(ledger_path, queue)
-    entry = ledger.entries[FIRST_ID]
-    entry.state = "failed"
-    entry.provider_effect = "confirmed_absent"
-    entry.intent_id = None
-    publisher.save_ledger(ledger_path, ledger)
-
     assert strict_next_post(queue, ledger) == (
         None,
         f"strict queue blocked by {FIRST_ID} in state failed",
     )
 
-    publisher.resolve_blocked_item(
-        tmp_path,
-        publication_id=FIRST_ID,
-        reason="provider rejected with 400 message is too long; no provider effect is possible",
-        resolved_by="operator:test",
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "v6",
+            "resolve-blocked",
+            "--root",
+            str(tmp_path),
+            "--publication-id",
+            FIRST_ID,
+            "--reason",
+            "operator reviewed the exact 400 response and chose isolation",
+            "--resolved-by",
+            "operator:test",
+        ],
     )
-
+    assert publisher.main() == 0
     resolved = publisher.load_ledger(ledger_path, queue)
+    assert resolved.entries[FIRST_ID].resolved_by == "operator:test"
     assert resolved.entries[FIRST_ID].state == "skipped"
     assert resolved.entries[FIRST_ID].provider_effect == "impossible"
     post, _reason = strict_next_post(queue, resolved)
     assert post is not None, "the queue must advance past a resolved terminal entry"
+    before = ledger_path.read_bytes()
+    with pytest.raises(ValueError, match="terminal entry"):
+        _skip_terminal(publisher, tmp_path)
+    assert ledger_path.read_bytes() == before
 
 
 def test_resolve_blocked_refuses_everything_that_is_not_a_proven_no_effect(
@@ -722,10 +743,166 @@ def test_resolve_blocked_refuses_everything_that_is_not_a_proven_no_effect(
     entry.bot_username = "preaching_mp3_bot"
     publisher.save_ledger(ledger_path, ledger)
 
-    with pytest.raises(ValueError, match="skip is forbidden while a provider effect is unresolved"):
+    before = ledger_path.read_bytes()
+    with pytest.raises(TypeError, match="resolution"):
+        publisher.resolve_blocked_item(
+            tmp_path,
+            publication_id=FIRST_ID,
+            reason="unknown cannot be requeued",
+            resolved_by="test",
+            resolution="confirmed_absent",
+        )
+    with pytest.raises(ValueError, match="requires a terminal entry"):
         publisher.resolve_blocked_item(
             tmp_path,
             publication_id=FIRST_ID,
             reason="must not skip an entry whose message may exist",
             resolved_by="operator:test",
         )
+    assert ledger_path.read_bytes() == before
+
+
+def _skip_terminal(publisher, root, pid=FIRST_ID):
+    publisher.resolve_blocked_item(
+        root, publication_id=pid, reason="reviewed terminal rejection in offline test", resolved_by="test:operator"
+    )
+
+
+@pytest.mark.parametrize(
+    "code,extras",
+    [
+        (429, {}),
+        (429, {"parameters": {"retry_after": 7}}),
+        (403, {}),
+        (400, {"parameters": {"retry_after": "invalid"}}),
+    ],
+)
+def test_resolver_rejects_transient_or_unclassified_response(monkeypatch, tmp_path, code, extras):
+    publisher, queue, path, outcome = _record_v6_rejection(monkeypatch, tmp_path, code, **extras)
+    before = path.read_bytes()
+    rejection = json.loads(outcome.read_bytes())["rejection"]
+    assert rejection["retryable"] is (code == 429)
+    with pytest.raises(ValueError, match="non-retryable"):
+        _skip_terminal(publisher, tmp_path)
+    with pytest.raises(ValueError, match="pending publication"):
+        publisher.skip_rights_blocked_item(
+            tmp_path, publication_id=FIRST_ID, reason="cannot bypass the terminal blocker", resolved_by="test"
+        )
+    assert path.read_bytes() == before
+    assert strict_next_post(queue, publisher.load_ledger(path, queue))[0] is None
+
+
+def test_resolver_refuses_malformed_or_unbound_committed_evidence(monkeypatch, tmp_path):
+    p, _, path, outcome = _record_v6_rejection(monkeypatch, tmp_path)
+    raw = outcome.read_bytes()
+    original = json.loads(raw)
+    state = tmp_path / p.STATE_PATH
+    before = path.read_bytes()
+    for payload in [
+        raw.replace(b"{", b'{"state":"unknown",', 1),
+        *[
+            json.dumps({**original, **change}).encode()
+            for change in (
+                {"intent_id": "other"},
+                {"run_id": "778"},
+                {"publication_id": "other"},
+                {"message_id": 12},
+                {"rejection": None},
+                {"rejection": {**original["rejection"], "code": 400.0}},
+                {"rejection": {**original["rejection"], "retryable": 0}},
+            )
+        ],
+    ]:
+        outcome.write_bytes(payload)
+        p._state_git(state, "commit", "-am", "Changed fixture evidence")
+        outcome.write_bytes(raw)  # valid working copy cannot substitute for committed evidence
+        with pytest.raises(ValueError, match=r"duplicate|non-retryable"):
+            _skip_terminal(p, tmp_path)
+        assert path.read_bytes() == before
+
+
+def test_resolver_requires_explicit_identity_and_exact_blocker(monkeypatch, tmp_path):
+    p, q, path, _ = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    ledger = p.load_ledger(path, q)
+    second = q.posts[1].publication_id
+    entry = ledger.entries[second]
+    entry.state = "failed"
+    entry.provider_effect = "confirmed_absent"
+    p.save_ledger(path, ledger)
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="strict blocker"):
+        _skip_terminal(p, tmp_path, second)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "v6",
+            "resolve-blocked",
+            "--root",
+            str(tmp_path),
+            "--publication-id",
+            second,
+            "--reason",
+            "not the current blocker here",
+        ],
+    )
+    with pytest.raises(ValueError, match="resolved-by"):
+        p.main()
+    assert before == path.read_bytes()
+    fresh = initialize_ledger(q)
+    assert p.blocking_publication_id(q, fresh) is None
+    fresh.entries[second] = entry
+    assert p.blocking_publication_id(q, fresh) is None
+    monkeypatch.setattr("video_channel_manager.telegram_state._requires_editorial_author_rotation", lambda *_: True)
+    assert p.blocking_publication_id(q, fresh) == second
+    assert second in strict_next_post(q, fresh)[1]
+    for item in fresh.entries.values():
+        item.state = "skipped"
+    assert p.blocking_publication_id(q, fresh) is None
+
+
+@pytest.mark.parametrize(("remaining", "blocked"), [(8, False), (7, False), (1, False), (0, False), (0, True)])
+def test_v6_inventory_warning_never_requests_a_writer_for_a_closed_slot(
+    monkeypatch, tmp_path, capsys, remaining, blocked
+):
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    import runpy
+
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    step = next(s for s in workflow["jobs"]["scheduled-admission"]["steps"] if s.get("id") == "admission")
+    script = tmp_path / "admission.py"
+    script.write_text(step["run"].split("python - <<'PY'\n", 1)[1].split("\nPY", 1)[0], encoding="utf-8")
+    queue = publisher.release_and_queue(ROOT)
+    ledger = initialize_ledger(queue)
+    for index, entry in enumerate(ledger.entries.values()):
+        if index >= remaining:
+            entry.state = "skipped"
+    if blocked:
+        ledger.entries[FIRST_ID].state = "failed"
+        ledger.entries[FIRST_ID].provider_effect = "confirmed_absent"
+    before = ledger.model_dump_json()
+    output, summary = tmp_path / "output", tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _: queue)
+    monkeypatch.setattr(publisher, "load_ledger", lambda *_: ledger)
+    monkeypatch.setattr(publisher, "guard_cross_track", lambda _: None)
+    monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 12, 13, 9, tzinfo=publisher.MOSCOW))
+    monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("unexpected provider"))
+    monkeypatch.setattr(publisher, "save_ledger", lambda *_: pytest.fail("unexpected write"))
+    if blocked:
+        with pytest.raises(ValueError, match="reconcile without replay"):
+            runpy.run_path(str(script))
+    else:
+        runpy.run_path(str(script))
+    assert output.read_text() == "requires_writer=false\n"
+    assert ledger.model_dump_json() == before
+    report = summary.read_text(encoding="utf-8")
+    warnings = capsys.readouterr().out.count("::warning::")
+    assert warnings == int(remaining <= 7)
+    assert ("admission: blocked:" in report) == blocked
+    assert ("admission: complete:" in report) == (remaining == 0 and not blocked)
+    assert ("admission: low:" in report) == (0 < remaining <= 7)
+    assert ("scheduled_slot_not_open_yet" in report) == (remaining > 0)
+    if remaining <= 7 and not blocked:
+        assert f"{remaining} pending" in report and "reviewed successor" in report
