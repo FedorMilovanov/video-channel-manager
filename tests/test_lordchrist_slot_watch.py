@@ -436,7 +436,7 @@ def test_pinned_successor_preserves_skips_but_is_not_live(quiz):
     row = watch._quiz_slot(new.model_dump(mode="json"), NOW)
     assert row["status"] == "unknown" and watch.incomplete(row)
     assert row["recovery"]["items"] == watch._quiz_slot(quiz.model_dump(mode="json"), NOW)["recovery"]["items"]
-    new.release_digest = watch.QUIZ_DIGEST
+    new.release_digest = quiz.release_digest
     with pytest.raises(ValueError, match="ledger identity"):
         watch._quiz_slot(new.model_dump(mode="json"), NOW)
 
