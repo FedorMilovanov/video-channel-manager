@@ -45,7 +45,7 @@ from video_channel_manager.telegram_transport import (
     preflight_target,
 )
 
-from scripts.lordchrist_quote_v6_semantic_gate import SemanticApprovalHold, require_semantic_approval
+from scripts.lordchrist_quote_v6_semantic_gate import SemanticApprovalHold, bound_review, require_semantic_approval
 
 from scripts.lordchrist_quote_v6_native_readonly import (
     SOURCE_PATH,
@@ -116,8 +116,23 @@ FIRST_ID = "lordchrist-ryle-religion-cost"
 MOSCOW = ZoneInfo("Europe/Moscow")
 
 
-def release_and_queue(root: Path) -> QuoteV6NativeQueue:
+def _read_release(root: Path) -> dict[str, object]:
     release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    if not isinstance(release, dict):
+        raise ValueError("v6 owner release must be an object")
+    return release
+
+
+def _matches_fields(document: dict[str, object], fields: dict[str, object]) -> bool:
+    # JSON booleans are not counters, nor can numbers grant owner authority.
+    return all(type(document.get(k)) is type(v) and document[k] == v for k, v in fields.items())
+
+
+def release_and_queue(root: Path) -> QuoteV6NativeQueue:
+    return _validated_predecessor(root, _read_release(root))
+
+
+def _validated_predecessor(root: Path, release: dict[str, object]) -> QuoteV6NativeQueue:
     queue = build_editorial_v5_quote_v6_native_queue(root)
     required = {
         "schema_name": "video-channel-manager.lordchrist-v6-owner-requested-release",
@@ -140,7 +155,7 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
         "max_posts_per_run": 1,
         "new_state_ledger_relative_path": STATE_LEDGER.as_posix(),
     }
-    if any(release.get(k) != v for k, v in required.items()) or queue.digest != EXPECTED_DIGEST:
+    if not _matches_fields(release, required) or queue.digest != EXPECTED_DIGEST:
         raise ValueError("v6 owner release and exact frozen 30-card candidate differ")
     # The v4 job and its timers must remain disabled; this checks production
     # code instead of treating the old hold as a revocable approval switch.
@@ -155,8 +170,8 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
 
 def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
     """Validate the exact reviewed successor candidate, without selecting live state."""
-    previous = release_and_queue(root)
-    release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    release = _read_release(root)
+    previous = _validated_predecessor(root, release)
     required = {
         "editorial_revision": 6,
         "owner_spacing_requested_on": "2026-12-09",
@@ -166,7 +181,8 @@ def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
         "preserve_historical_publications": 23,
         "restyle_pending_publications": 7,
     }
-    if release.get("attribution_spacing_revision") != required:
+    revision = release.get("attribution_spacing_revision")
+    if not isinstance(revision, dict) or revision.keys() != required.keys() or not _matches_fields(revision, required):
         raise ValueError("missing exact owner attribution-spacing release binding")
     return build_attribution_spacing_v6_queue(root)
 
@@ -957,11 +973,10 @@ def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, re
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     guard_cross_track(root)
-    card = json.loads(
-        (root / "content/telegram/lordchrist/quote-v6-semantic-review-v1.json").read_text(encoding="utf-8")
-    )
-    row = next((x for x in card.get("entries", []) if x.get("publication_id") == publication_id), None)
-    if not isinstance(row, dict) or row.get("rights_clearance") == "documented_cleared":
+    # Rights evidence is bound to the pre-spacing candidate, just as for send.
+    previous = release_and_queue(root)
+    post = next((item for item in previous.posts if item.publication_id == publication_id), None)
+    if post is None or bound_review(root, previous, post).get("rights_clearance") != "not_cleared":
         raise ValueError(
             f"cannot skip cleared or unknown publication {publication_id}: requires evidenced rights blocker"
         )
