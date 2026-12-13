@@ -263,6 +263,7 @@
     "src/video_channel_manager/telegram_cli.py": 97.03,
     "src/video_channel_manager/telegram_custom_emoji_catalog.py": 91.67,
     "src/video_channel_manager/telegram_custom_emoji_harvest.py": 95.0,
+    "src/video_channel_manager/telegram_dispatch_claim.py": 90.0,
     "src/video_channel_manager/telegram_editorial_hold.py": 100.0,
     "src/video_channel_manager/telegram_evidence.py": 100.0,
     "src/video_channel_manager/telegram_github_outcome_artifact.py": 85.12,
