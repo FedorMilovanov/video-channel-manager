@@ -143,7 +143,9 @@ jobs:
               report("eligible", post.publication_id)
           elif post is None:
               if reason != "queue complete":
-                  report("blocked", reason)
+                  retry = publisher.review_failed_retry(root, queue, ledger, now)
+                  timing = f"; not before {retry.not_before.isoformat()}" if retry.not_before else ""
+                  report("blocked", f"{reason}; {retry.disposition}: {retry.reason}{timing}; no automatic retry")
                   raise ValueError("Quote V6 queue blocked; reconcile without replay")
               report("complete", f"{reason}; 0 pending; a reviewed successor release is required")
           else:
