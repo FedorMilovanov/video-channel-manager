@@ -167,3 +167,53 @@ def build_runs(payload: Sequence[Mapping[str, Any]]) -> list[RunFunnel]:
             )
         )
     return out
+
+
+@dataclass(frozen=True)
+class LaneShape:
+    """The job topology a lane's runs can take, and the stage each job covers.
+
+    The quote-v6 lane gained an admission job that runs *before* the writer and
+    may legitimately skip the writer entirely. A funnel that assumes one job per
+    run reports a closed day as a broken pipeline, so the topology is declared
+    rather than inferred.
+    """
+
+    writes: frozenset[str]
+    admission_only: frozenset[str]
+
+
+def classify_lane(
+    *,
+    job_names: Iterable[str],
+    write_job_names: Iterable[str] = ("quote-v6",),
+    admission_job_names: Iterable[str] = ("scheduled-admission",),
+) -> str:
+    """Name the shape of a run from the jobs that actually executed.
+
+    `admission_only` is the closed-day / too-early path: the admission job ran and
+    correctly decided the shared writer was not needed. It is a *successful* shape
+    and must not be counted as a run that reached the publisher.
+    """
+    ran = set(job_names)
+    if ran & set(write_job_names):
+        return "writer"
+    if ran & set(admission_job_names):
+        return "admission_only"
+    return "no_jobs"
+
+
+def admission_refused(
+    *,
+    shape: str,
+    reason: str,
+) -> bool:
+    """Whether an admission-only run was a deliberate refusal rather than a fault.
+
+    Only reasons the publisher produces on purpose count. An unrecognised reason
+    is not a refusal: calling it one would hide a real failure behind a benign
+    label, which is the mistake this whole measurement exists to avoid.
+    """
+    if shape != "admission_only":
+        return False
+    return reason in {"too_early", "slot_done", "queue complete"}

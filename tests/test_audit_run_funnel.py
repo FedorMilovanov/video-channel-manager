@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from tools.audit_run_funnel import (
+    admission_refused,
+    classify_lane,
     classify_refusal,
     RunFunnel,
     build_runs,
@@ -97,3 +99,27 @@ def test_unrecognised_annotation_is_other_not_a_known_bucket() -> None:
 def test_refused_by_design_counts_only_deliberate_refusals() -> None:
     reasons = ["too_early", "slot_done", "other", "too_early"]
     assert refused_by_design(reasons) == 3
+
+
+def test_two_job_lane_separates_admission_from_writer() -> None:
+    assert classify_lane(job_names=["scheduled-admission"]) == "admission_only"
+    assert classify_lane(job_names=["quote-v6"]) == "writer"
+    assert classify_lane(job_names=["scheduled-admission", "quote-v6"]) == "writer"
+
+
+def test_run_with_no_jobs_is_its_own_shape() -> None:
+    assert classify_lane(job_names=[]) == "no_jobs"
+
+
+def test_admission_only_refusal_is_not_a_failure() -> None:
+    assert admission_refused(shape="admission_only", reason="slot_done") is True
+    assert admission_refused(shape="admission_only", reason="too_early") is True
+
+
+def test_unrecognised_reason_is_never_called_a_refusal() -> None:
+    # An unknown reason must surface as a fault, not hide behind a benign label.
+    assert admission_refused(shape="admission_only", reason="something_new") is False
+
+
+def test_writer_shape_is_never_admission_refused() -> None:
+    assert admission_refused(shape="writer", reason="slot_done") is False
