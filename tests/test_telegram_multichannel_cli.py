@@ -1056,3 +1056,54 @@ def test_pre_protocol_intent_is_recovery_only_even_in_a_fresh_state_clone(monkey
     with pytest.raises(ValueError, match="legacy Telegram intent is recovery-only"):
         _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "outcome.json")
     assert load_ledger(ledger_path, release) == ledger
+
+
+@pytest.mark.parametrize("state", ["dispatching", "unknown", "failed"])
+def test_blocking_head_cannot_be_reported_as_an_ineligible_tick(tmp_path, monkeypatch, capsys, state):
+    from video_channel_manager import telegram_publication_freshness as freshness
+
+    _, release, ledger, envelope = _prepared_runtime()
+    entry = ledger.entries[envelope.publication_id]
+    entry.state = state
+    if state == "failed":
+        entry.intent_id = None
+        entry.provider_effect = "confirmed_absent"
+    path = tmp_path / "ledger.json"
+    runtime = tmp_path / "release.json"
+    save_release(runtime, release)
+    save_ledger(path, ledger)
+    before = path.read_bytes()
+    common = ["--release", str(runtime), "--ledger", str(path)]
+    for args in ([], ["--publication-id", envelope.publication_id, "--recover-stale-predecessors"]):
+        monkeypatch.setattr(sys, "argv", ["freshness", "next", *common, *args])
+        assert freshness.main() == 5
+        assert f"strict queue blocked by {envelope.publication_id} in state {state}" in capsys.readouterr().out
+    output = tmp_path / "unreachable.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generic",
+            "prepare",
+            *common,
+            "--mode",
+            "scheduled",
+            "--profile",
+            str(PROFILE_PATH),
+            "--target-proof",
+            str(tmp_path / "missing.json"),
+            "--run-id",
+            "999",
+            "--run-attempt",
+            "1",
+            "--github-sha",
+            GITHUB_SHA,
+            "--github-workflow-sha",
+            WORKFLOW_SHA,
+            "--envelope-output",
+            str(output),
+        ],
+    )
+    assert main() == 5
+    assert "strict queue blocked" in capsys.readouterr().out
+    assert not output.exists() and path.read_bytes() == before

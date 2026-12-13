@@ -26,6 +26,7 @@ class FreshnessDecision:
     publication_id: str | None
     scheduled_at_utc: datetime | None
     deadline_utc: datetime | None
+    reconciliation_required: bool = False
 
 
 def publication_deadline(
@@ -141,6 +142,7 @@ def _freshness_after_recoverable_stale_predecessors(
                 item.publication_id,
                 item.scheduled_at.astimezone(UTC),
                 None,
+                reconciliation_required=True,
             )
 
         decision = publication_freshness(
@@ -186,7 +188,7 @@ def next_publication_freshness(
 
     item, reason = strict_next_item(release, ledger)
     if item is None:
-        return FreshnessDecision(False, reason, None, None, None)
+        return FreshnessDecision(False, reason, None, None, None, reconciliation_required=reason != "release complete")
     if expected_publication_id is not None and item.publication_id != expected_publication_id:
         return FreshnessDecision(
             False,
@@ -311,6 +313,10 @@ def main() -> int:
         raise AssertionError(f"unhandled freshness command: {args.command}")
 
     print(_decision_json(decision))
+    # Workflows intentionally turn status 3 into success for a benign no-op.
+    # A blocked strict head must never look like a future or completed slot.
+    if decision.reconciliation_required:
+        return 5
     return 0 if decision.eligible else 3
 
 

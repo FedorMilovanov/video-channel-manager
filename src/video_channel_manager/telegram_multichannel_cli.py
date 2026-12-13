@@ -945,6 +945,9 @@ def main() -> int:
             recover_stale_predecessors=args.recover_stale_predecessors,
         )
         next_item, reason = strict_next_item(release, ledger)
+        if next_item is None and reason != "release complete":
+            print(json.dumps({"prepared": False, "reason": reason}, ensure_ascii=False))
+            return 5  # Reconciliation required; do not preflight or report a benign no-op.
         if args.command == "publish-audio":
             _require_runtime_profile(profile, release)
             if next_item is None:
