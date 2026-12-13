@@ -119,3 +119,6 @@ f081442d046b48db22937a6e13487806d406319f:docs/operations/instagram-production-pu
 
 # Same public queue label as 14ff0f04 above, now at line 112 in the read-only integration.
 d4a0ee8c7e288210102f28e201cf324356ff8862:docs/operations/queue-lifecycle-registry-v1.json:generic-api-key:112
+
+# Public lifecycle report label for the muted video subset, not a credential.
+f46747a0b46b6aa465515fea4a083599658b9346:docs/operations/queue-lifecycle-registry-v1.json:generic-api-key:166
