@@ -1362,3 +1362,107 @@ def test_v3_review_reconciles_collisions_and_reviewed_projection_drift(original_
     plan = _review_plan(ledger)
     assert plan["expired_v3_review"]["reconcile"] == [pid]
     assert "v3_reviewed_source_unbound" in _record(plan, "calendar_owned", pid)["proposal_blockers"]
+
+
+def test_daily_lifecycle_and_slot_history_survive_a_finished_calendar(tmp_path, monkeypatch):
+    from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+    from video_channel_manager.telegram_multichannel_state import initialize_ledger
+
+    path = backlog.QUIZ_S04_LEDGER_PATH
+    runtime = path.with_name("lordchrist-quiz-series-04-runtime.json")
+    raw = json.loads((backlog.ROOT / runtime).read_text())
+    doc = initialize_ledger(GenericReleaseQueue.model_validate(raw)).model_dump(mode="json")
+    for row in doc["entries"].values():
+        row["state"] = "skipped"
+    monkeypatch.setattr(
+        backlog,
+        "_read_optional_json_from_ref",
+        lambda root, ref, p: raw if p == runtime else doc if p == path else None,
+    )
+    today = date(2026, 12, 16)
+    lanes = backlog.summarize_channel_lanes(backlog.ROOT, "state", today=today)
+    quiz = lanes["quiz_s04"]
+    assert quiz["review_days"]["lordchrist-quiz-s04-melchizedek-greater"] == 15
+    assert quiz["review_days"]["lordchrist-quiz-s04-one-sacrifice"] == 5
+    assert len(quiz["review_ids"]) == 8 and not quiz["expired_skips"]
+    plan = _plan(tmp_path, channel_lanes=lanes)
+    assert "lifecycle_review=unknown" in backlog.render(plan)
+    view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=today)
+    assert len(view["queues"]) == 22
+    by_key = {q["report_key"]: q for q in view["queues"]}
+    assert by_key["quiz_s04"]["consistency"] == "recovery_open"
+    assert by_key["quiz_s04"]["pending"] == 0
+    assert not view["drain_lanes"]
+    assert by_key["lord-god-youtube-release"]["pending"] is None
+    assert by_key["legendary-poet-instagram-reels"]["consistency"] == "blocked"
+    assert view == backlog.build_lifecycle_view(backlog.ROOT, plan, today=today)
+    plan["queue_lifecycle"] = view
+    assert "[recovery_open] lordchrist-quiz-s04" in backlog.render(plan)
+    doc["release_digest"] = "sha256:" + "0" * 64
+    plan["channel_lanes"] = backlog.summarize_channel_lanes(backlog.ROOT, "state", today=today)
+    assert "missed=unknown" in backlog.render(plan)
+    assert "review_days" not in plan["channel_lanes"]["quiz_s04"]
+
+
+def test_same_id_failed_or_unknown_is_only_a_cross_release_lead(monkeypatch, tmp_path):
+    def ledger(state, effect, **extra):
+        return _bound_ledger(
+            {"one-card": {"state": state, "provider_effect": effect, **extra}},
+            project="svodka",
+            channel="@deep_info_life",
+            schema="video-channel-manager.svodka-rich-production-ledger",
+        )
+
+    docs = {
+        backlog.SVODKA_RICH_PRODUCTION_LEDGER_PATH: ledger("unknown", "may_exist"),
+        backlog.SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH: ledger(
+            "failed_no_effect", "confirmed_absent", document_sha256="a" * 64
+        ),
+        backlog.SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH: ledger(
+            "published",
+            "verified",
+            document_sha256="b" * 64,
+            message_id=29,
+            message_url="https://t.me/deep_info_life/29",
+        ),
+    }
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda root, ref, p: docs.get(p))
+    external = backlog.summarize_external_channels(tmp_path, svodka_ref="test")
+    result = external["svodka"]
+    assert result["cross_release_review"]["one-card"] == {
+        "pending_lanes": [],
+        "reconcile_lanes": ["rich_v1", "rich_v3"],
+        "verified_messages": {"rich_v4": 29},
+    }
+    assert result["lanes"]["rich_v1"]["unknown_ids"] == ["one-card"]
+    plan = _plan(tmp_path, external_channels=external)
+    view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=date(2026, 12, 13))
+    assert not view["drain_lanes"]
+    assert "reconcile=rich_v1,rich_v3" in backlog.render(plan)
+
+
+@pytest.mark.parametrize("bad", ["{", "{}", '{"schema_version":1,"schema_version":1}'])
+def test_corrupt_secondary_platform_does_not_hide_telegram(tmp_path, bad):
+    target = tmp_path / backlog.INSTAGRAM_REELS_QUEUE_PATH
+    target.parent.mkdir(parents=True)
+    target.write_text(bad)
+    reg = tmp_path / backlog.REGISTRY_PATH
+    reg.parent.mkdir(parents=True)
+    reg.write_bytes((backlog.ROOT / backlog.REGISTRY_PATH).read_bytes())
+    plan = _plan(tmp_path)
+    rows = plan["queue_lifecycle"]["queues"]
+    assert len(rows) == 22
+    assert next(q for q in rows if q["platform"] == "instagram")["pending"] is None
+    assert "lifecycle_review=unknown" not in backlog.render(plan)
+
+
+def test_wrong_queue_mapping_degrades_instead_of_reporting_success(tmp_path):
+    reg = tmp_path / backlog.REGISTRY_PATH
+    reg.parent.mkdir(parents=True)
+    registry = json.loads((backlog.ROOT / backlog.REGISTRY_PATH).read_text())
+    quiz = next(row for row in registry["queues"] if row.get("report_key") == "quiz_s04")
+    quiz["ledger_path"] = "another.json"
+    _write(reg, registry)
+    plan = _plan(tmp_path, channel_lanes={"quiz_s04": {"source_status": "unavailable"}})
+    assert plan["queue_lifecycle"]["source_status"] == "unavailable"
+    assert "lifecycle_review=unknown" in backlog.render(plan)

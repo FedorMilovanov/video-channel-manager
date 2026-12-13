@@ -20,6 +20,14 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from video_channel_manager.queue_lifecycle import (
+    REGISTRY_PATH,
+    QueueLifecycleError,
+    drain_state,
+    evaluate_registry,
+    load_registry,
+    render as render_lifecycle,
+)
 from video_channel_manager.telegram_evidence import unique_json_object as _unique_json_object
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,6 +66,7 @@ SVODKA_RICH_PRODUCTION_LEDGER_PATH = Path("content/telegram/svodka/rich-producti
 SVODKA_RICH_SUCCESSOR_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-ledger.json")
 SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-v3-ledger.json")
 SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-v4-ledger.json")
+INSTAGRAM_REELS_QUEUE_PATH = Path("content/instagram/legendary-poet-daily-reels-queue-20260913.json")
 DEFAULT_STATE_REF = "state/lordchrist-telegram"
 DEFAULT_STATE_REMOTE_REF = f"refs/remotes/origin/{DEFAULT_STATE_REF}"
 
@@ -281,6 +290,8 @@ def _summarize_entries_dict(
     pending_ids: list[str] = []
     published_ids: dict[str, int] = {}
     published_dates: set[str] = set()
+    review_ids: list[str] = []
+    unknown_ids: list[str] = []
     expired_skips: list[str] = []
     pending_dates: list[str] = []
     pending_undated = 0
@@ -301,6 +312,13 @@ def _summarize_entries_dict(
             counts["ambiguous"] += 1
             diagnostics[pid] = "invalid_receipt_state_or_effect"
             continue
+        if state in {"unknown", "dispatching"} or effect not in {
+            "impossible",
+            "verified",
+            "confirmed_absent",
+            "not_dispatched",
+        }:
+            unknown_ids.append(pid)
         if pid in retired_publication_ids and state == "unknown" and effect == "may_exist":
             counts["retired"] += 1
         elif state == "published" and effect == "verified":
@@ -365,6 +383,7 @@ def _summarize_entries_dict(
                     "document_sha256",
                     "attempt_history",
                     "retry_history",
+                    "retry_evidence",
                     "telegram_message_id",
                     "telegram_claimed_at_utc",
                 )
@@ -391,6 +410,7 @@ def _summarize_entries_dict(
             diagnostics[pid] = "contradictory_terminal_evidence"
         elif state == "skipped" and effect in {"impossible", "not_dispatched", "confirmed_absent"}:
             counts["skipped"] += 1
+            review_ids.append(pid)
             if str(entry.get("last_error")).startswith("publication freshness deadline expired at "):
                 expired_skips.append(pid)
         elif state in {"skipped_blocked", "failed", "failed_no_effect"} and effect in {
@@ -399,6 +419,7 @@ def _summarize_entries_dict(
             "confirmed_absent",
         }:
             counts["blocked"] += 1
+            review_ids.append(pid)
         else:
             counts["ambiguous"] += 1
     assert sum(counts.values()) == len(entries)
@@ -407,6 +428,9 @@ def _summarize_entries_dict(
     return {
         **counts,
         "entry_count": len(entries),
+        "unknown": len(unknown_ids),
+        "unknown_ids": unknown_ids,
+        "review_ids": review_ids,
         "pending_ids": pending_ids,
         "published_messages": published_ids,
         "published_dates_moscow": sorted(published_dates),
@@ -483,7 +507,7 @@ def _bound_schedule(root: Path, path: Path, doc: dict[str, Any], stats: dict[str
                 .isoformat(),
             }
             for item in release.items
-            if item.publication_id in stats["pending_ids"] + stats["expired_skips"]
+            if ledger.entries[item.publication_id].state != "published"
         }
     except (KeyError, ValueError, OverflowError):
         stats["runtime_status"] = "unresolved"
@@ -631,6 +655,9 @@ def _lane_summary(
                 stats["diagnostics"][pid] = "unbound_feed_index_or_ledger"
     stats["queue_digest"] = doc.get("queue_digest") or doc.get("release_digest") or doc.get("release_sha256")
     stats["release_id"] = doc.get("release_id")
+    if path in (QUOTE_V6_LEDGER_PATH, SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH):
+        # Counts from a ledger alone cannot prove complete release coverage.
+        stats["runtime_status"] = "ledger_only"
     if retirement is not None:
         if retired_publication_ids:
             stats["execution_status"] = "retired_no_replay"
@@ -639,6 +666,13 @@ def _lane_summary(
     if path in _RUNTIME:
         _bound_schedule(root, path, doc, stats)
     if today is not None:
+        if stats.get("runtime_status") == "bound":
+            # Day-level backlog: today's exact expiry is handled by the clock-based observer.
+            stats["review_days"] = {
+                pid: max(0, (today - date.fromisoformat(slot["deadline"][:10])).days)
+                for pid, slot in stats["slots"].items()
+                if pid not in stats["pending_ids"] or slot["deadline"][:10] < today.isoformat()
+            }
         stats["pending_window_status"] = _pending_window_status(stats, today)
         if path in (SHORTS_V1_LEDGER_PATH, SHORTS_V2_LEDGER_PATH) and stats["pending_window_status"] == "expired":
             stats["execution_status"] = "windows_elapsed"
@@ -691,6 +725,15 @@ def summarize_channel_lanes(root: Path, ref: str, *, today: date | None = None) 
     return lanes
 
 
+_SVODKA_LANES = (
+    ("pilot", SVODKA_PILOT_LEDGER_PATH),
+    ("rich_v1", SVODKA_RICH_PRODUCTION_LEDGER_PATH),
+    ("rich_v2", SVODKA_RICH_SUCCESSOR_LEDGER_PATH),
+    ("rich_v3", SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH),
+    ("rich_v4", SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH),
+)
+
+
 def summarize_external_channels(
     root: Path,
     *,
@@ -716,13 +759,7 @@ def summarize_external_channels(
         }
     if svodka_ref:
         svodka_lanes: dict[str, Any] = {}
-        for lane_name, rel_path in (
-            ("pilot", SVODKA_PILOT_LEDGER_PATH),
-            ("rich_v1", SVODKA_RICH_PRODUCTION_LEDGER_PATH),
-            ("rich_v2", SVODKA_RICH_SUCCESSOR_LEDGER_PATH),
-            ("rich_v3", SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH),
-            ("rich_v4", SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH),
-        ):
+        for lane_name, rel_path in _SVODKA_LANES:
             schema = (
                 "video-channel-manager.telegram-generic-publication-ledger"
                 if lane_name == "pilot"
@@ -740,16 +777,18 @@ def summarize_external_channels(
         # Same target + ID is a reconciliation lead, not proof of identical content.
         overlaps: dict[str, Any] = {}
         for lane, stats in svodka_lanes.items():
-            for pid in stats.get("pending_ids", []):
+            for pid in dict.fromkeys(
+                stats.get("pending_ids", []) + stats.get("review_ids", []) + stats.get("unknown_ids", [])
+            ):
                 other_messages = {
                     name: other["published_messages"][pid]
                     for name, other in svodka_lanes.items()
                     if pid in other.get("published_messages", {})
                 }
                 if other_messages:
-                    overlaps.setdefault(pid, {"pending_lanes": [], "verified_messages": other_messages})[
-                        "pending_lanes"
-                    ].append(lane)
+                    overlap = overlaps.setdefault(pid, {"pending_lanes": [], "verified_messages": other_messages})
+                    bucket = "pending_lanes" if pid in stats.get("pending_ids", []) else "reconcile_lanes"
+                    overlap.setdefault(bucket, []).append(lane)
         channels["svodka"] = {
             "cross_release_review": overlaps,
             "inventory_complete": all(lane["source_status"] == "complete" for lane in svodka_lanes.values()),
@@ -758,6 +797,165 @@ def summarize_external_channels(
             "lanes": svodka_lanes,
         }
     return channels or None
+
+
+def _instagram_lane(root: Path, *, today: date) -> dict[str, Any]:
+    """Local inventory, not live provider receipts. Never use paths supplied by registry data."""
+    target = root / INSTAGRAM_REELS_QUEUE_PATH
+    if not target.is_file():
+        return _unavailable_lane("queue_absent")
+    try:
+        doc = json.loads(target.read_bytes(), object_pairs_hook=_unique_json_object)
+    except (OSError, ValueError):
+        return _unavailable_lane("invalid_json")
+    if (
+        not isinstance(doc, dict)
+        or doc.get("schema_name") != "video-manager.instagram-daily-reels-queue"
+        or type(doc.get("schema_version")) is not int
+        or doc["schema_version"] != 1
+        or not isinstance(doc.get("items"), list)
+    ):
+        return _unavailable_lane("invalid_schema_or_binding")
+    if (
+        doc.get("project_key") != "legendary-poet"
+        or doc.get("account_id") != "17841435926122104"
+        or type(doc.get("item_count")) is not int
+        or doc.get("item_count") != len(doc["items"])
+    ):
+        return _unavailable_lane("invalid_schema_or_binding")
+    allowed = ("published", "ready", "rights_review")
+    counts: Counter[str] = Counter()
+    dates = []
+    for item in doc["items"]:
+        if not isinstance(item, dict) or item.get("status") not in allowed:
+            return _unavailable_lane("invalid_entries")
+        counts[item["status"]] += 1
+        if item["status"] == "ready" and item.get("scheduled_at") is not None:
+            scheduled = _published_date(item["scheduled_at"])
+            if scheduled is None:
+                return _unavailable_lane("invalid_entries")
+            dates.append(scheduled)
+    if any(doc.get(f"{key}_count") != counts[key] for key in allowed):
+        return _unavailable_lane("invalid_entries")
+    pending = counts["ready"]
+    stats = {
+        "source_status": "complete",
+        "published": counts["published"],
+        "pending": pending,
+        "unknown": 0,
+        "ambiguous": 0,
+        "skipped": 0,
+        "blocked": counts["rights_review"],
+        "pending_schedule": {
+            "dated": len(dates),
+            "undated": pending - len(dates),
+            "earliest": min(dates, default=None),
+            "latest": max(dates, default=None),
+        },
+    }
+    stats["pending_window_status"] = _pending_window_status(stats, today)
+    return stats
+
+
+def _article_window(total: int, overdue: int) -> str:
+    if not total:
+        return "none"
+    if overdue == total:
+        return "expired"
+    return "mixed" if overdue else "open"
+
+
+def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) -> dict[str, Any]:
+    """Join the reviewed inventory to the same snapshot; never schedule from a declaration."""
+    try:
+        registry = load_registry(repo_root)
+    except (QueueLifecycleError, OSError, UnicodeError):
+        return {"source_status": "unavailable", "detail": "missing or invalid lifecycle registry", "queues": []}
+    observed = dict(plan.get("channel_lanes") or {})
+    external = plan.get("external_channels") or {}
+    if "feed_index" in external.get("milovi_cake", {}):
+        observed["milovi_feed"] = external["milovi_cake"]["feed_index"]
+    observed.update(external.get("svodka", {}).get("lanes", {}))
+    observed["legendary-poet-instagram-reels"] = _instagram_lane(repo_root, today=today)
+    # VK's generated drafts and caller-supplied YouTube plans are not durable receipts.
+    observed["lord-god-vk-postponed-wave"] = _unavailable_lane("unavailable")
+    observed["lord-god-youtube-release"] = _unavailable_lane("unavailable")
+
+    # The two article views share a ledger, not a denominator. Keep the calendar
+    # group out of ordinary receipts; its missing approvals are not fresh claims.
+    counts = plan["counts"]
+    source = "unavailable" if plan["ledger_source"] == "absent" else "complete"
+    pending = counts["overdue"] + counts["upcoming"] + counts["undated"]
+    observed["telegraph_v1"] = {
+        "source_status": source,
+        "published": counts["published"],
+        "pending": pending,
+        "unknown": sum(r.get("receipt_status") == "ambiguous" for r in plan["ledger_only"]),
+        "ambiguous": counts["needs_reconciliation"],
+        "skipped": 0,
+        "blocked": 0,
+        "entry_count": pending + counts["published"],
+        "runtime_status": "calendar_owned" if counts["calendar_owned"] else "historical_receipts",
+        "pending_window_status": _article_window(pending, counts["overdue"]),
+    }
+    calendar = plan["calendar_owned"]
+    observed["charnock_recovery_v3"] = {
+        "source_status": source,
+        "published": 0,
+        "pending": len(calendar),
+        "unknown": len(plan["expired_v3_review"]["reconcile"]),
+        "ambiguous": sum(r["receipt_status"] != "unclaimed" for r in calendar),
+        "skipped": 0,
+        "blocked": sum(bool(r["proposal_blockers"]) for r in calendar),
+        "pending_window_status": _article_window(len(calendar), plan["calendar_expired_counts"]["total"]),
+    }
+    declarations = registry.by_report_key()
+    if observed.keys() - declarations.keys():
+        return {"source_status": "unavailable", "detail": "unregistered report lane", "queues": []}
+    # A syntactically valid registry must not relabel one Telegram source as another.
+    targets = [
+        (
+            "@lordchrist",
+            "state/lordchrist-telegram",
+            [(k, p) for k, p, *_ in _CHANNEL_LANES]
+            + [("telegraph_v1", LEDGER_PATH), ("charnock_recovery_v3", LEDGER_PATH)],
+        ),
+        ("@deep_info_life", "state/svodka-telegram", _SVODKA_LANES),
+        ("@MiloviCake", "state/milovi-cake-telegram", [("milovi_feed", MILOVI_FEED_INDEX_PATH)]),
+    ]
+    for channel, state, lanes in targets:
+        for key, path in lanes:
+            lane = declarations.get(key)
+            if not lane or (lane.channel, lane.platform, lane.ledger_path, lane.state_ref) != (
+                channel,
+                "telegram",
+                path.as_posix(),
+                state,
+            ):
+                return {"source_status": "unavailable", "detail": "lane binding mismatch", "queues": []}
+    statuses = evaluate_registry(registry, observed, today=today)
+    review = [
+        status.queue_id
+        for status in statuses
+        if not status.terminal
+        and (
+            status.consistency.startswith("drift_")
+            or status.consistency == "recovery_open"
+            or status.blocked
+            or status.skipped
+            or status.pending_window_status == "expired"
+        )
+    ]
+    return {
+        "source_status": "complete",
+        "as_of_date": registry.as_of_date.isoformat(),
+        "observed_for": today.isoformat(),
+        "registry_path": str(REGISTRY_PATH),
+        "queues": [status.model_dump(mode="json") for status in statuses],
+        "review_lanes": review,
+        "drain_lanes": [d for status in statuses if (d := drain_state(status)) is not None],
+        "lines": render_lifecycle(statuses),
+    }
 
 
 def load_calendar_manifest(path: Path) -> dict[str, dict[str, Any]]:
@@ -1383,6 +1581,7 @@ def build_plan(
         result_plan["channel_lanes"] = channel_lanes
     if external_channels is not None:
         result_plan["external_channels"] = external_channels
+    result_plan["queue_lifecycle"] = build_lifecycle_view(repo_root, result_plan, today=today)
     return result_plan
 
 
@@ -1393,6 +1592,8 @@ def _render_lane(label: str, stats: dict[str, Any]) -> str:
         if stats.get(key):
             lifecycle.append(f"{key.removesuffix('_status')}={stats[key]}")
     lifecycle_note = f", lifecycle={';'.join(lifecycle)}" if lifecycle else ""
+    if stats.get("review_days"):
+        lifecycle_note += f", review_days_moscow={stats['review_days']}"
     if stats.get("runtime_status"):
         lifecycle_note += f", runtime={stats['runtime_status']}"
     if stats.get("expired_skips"):
@@ -1412,6 +1613,9 @@ def _render_lane(label: str, stats: dict[str, Any]) -> str:
     last = stats.get("latest_published_on_moscow") or "-"
     retired_note = f", retired={stats['retired']}" if stats.get("retired") else ""
     diagnostics = stats.get("diagnostics", {})
+    for field in ("review_ids", "unknown_ids"):
+        if stats.get(field):
+            lifecycle_note += f", {field}={','.join(stats[field])}"
     detail = f", invalid_ids={','.join(sorted(diagnostics))}" if diagnostics else ""
     retirement = stats.get("retirement_source_status")
     retirement_note = f", retirement_source_status={retirement}" if retirement and retirement != "complete" else ""
@@ -1440,9 +1644,12 @@ def render(plan: dict[str, Any]) -> str:
     quiz = plan.get("channel_lanes", {}).get("quiz_s04", {})
     lines[0] += f" | calendar_at_risk_7d={risks['within_days']['7']} next={risks['next_date'] or '-'}"
     if quiz:
-        lines[0] += (
-            f" | quiz_next={quiz.get('pending_schedule', {}).get('earliest') or '?'} missed={len(quiz.get('expired_skips', []))}"
+        missed = (
+            len(quiz["expired_skips"])
+            if quiz.get("runtime_status") == "bound" and quiz.get("source_status") == "complete"
+            else "unknown"
         )
+        lines[0] += f" | quiz_next={quiz.get('pending_schedule', {}).get('earliest') or '?'} missed={missed}"
     lines.append(
         "Календарь не подтверждает запуск или отправку. Для Quiz показаны старты schedule, не резервного запуска."
     )
@@ -1522,10 +1729,18 @@ def render(plan: dict[str, Any]) -> str:
         if isinstance(svodka, dict) and isinstance(svodka.get("lanes"), dict):
             for pid, evidence in svodka.get("cross_release_review", {}).items():
                 lines.append(
-                    f"  {pid}: pending={','.join(evidence['pending_lanes'])}, verified={evidence['verified_messages']}; сверить, не повторять"
+                    f"  {pid}: pending={','.join(evidence['pending_lanes'])}, reconcile={','.join(evidence.get('reconcile_lanes', []))}, verified={evidence['verified_messages']}; сверить, не повторять"
                 )
             for lane_key, s in svodka["lanes"].items():
                 lines.append(_render_lane(f"{svodka.get('channel_username', '@deep_info_life')} ({lane_key})", s))
+    lifecycle = plan.get("queue_lifecycle", {})
+    if lifecycle.get("source_status") == "complete":
+        lines[0] += f" | lifecycle_review={len(lifecycle['review_lanes'])}"
+        lines.append("\nСОСТОЯНИЕ ОЧЕРЕДЕЙ (не разрешение на отправку; завершение календаря не отменяет карточки):")
+        lines.extend(lifecycle["lines"])
+    else:
+        lines[0] += " | lifecycle_review=unknown"
+        lines.append("Реестр очередей недоступен; нужна независимая сверка.")
     if plan["ledger_source"] == "absent":
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(
