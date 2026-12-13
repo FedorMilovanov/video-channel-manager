@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 import yaml
 
+from scripts import lordchrist_slot_metrics as metrics
 from scripts import lordchrist_slot_watch as watch
 
 NOW = datetime(2026, 12, 13, 11, tzinfo=UTC)
@@ -287,3 +288,23 @@ def test_failed_last_card_is_not_an_empty_release(monkeypatch, stock_queue):
     tail.provider_effect = "confirmed_absent"
     _stub(monkeypatch, ledger, [])
     assert watch.observe("quote", SHA, NOW) == {"status": "blocked", "stock": {"status": "unknown"}}
+
+
+@pytest.mark.parametrize("lane,end_hour", [("quiz", 16), ("quote", 18)])
+@pytest.mark.parametrize("inventory", ["empty", "success", "incomplete"])
+def test_expiry_metric_follows_exact_slot_boundary(monkeypatch, quiz, stock_queue, lane, end_hour, inventory):
+    monkeypatch.setattr(watch, "build_attribution_spacing_v6_queue", lambda root: stock_queue)
+    ledger = quiz if lane == "quiz" else watch.quotes.initialize_ledger(stock_queue)
+    name, wid = watch.WORKFLOWS[lane]
+    rows = [_run(workflow_id=wid, path=f".github/workflows/{name}")] if inventory == "success" else []
+    _stub(monkeypatch, ledger, rows, 1 if inventory == "incomplete" else None)
+    deadline = NOW.replace(hour=end_hour)
+    for offset in (-1, 0, 1):
+        now = deadline + timedelta(microseconds=offset)
+        result = watch.observe(lane, SHA, now)
+        assert result["status"] == ("expired_pending" if offset >= 0 else "pending_without_receipt")
+        report = {"observed_at": now.isoformat(), "lanes": {lane: result}}
+        lines = metrics.render(report).splitlines()
+        assert f'vcm_slot_attention_required{{lane="{lane}"}} 1' in lines
+        assert f'vcm_slot_expired_pending{{lane="{lane}"}} {int(offset >= 0)}' in lines
+        assert f'vcm_slot_evidence_unknown{{lane="{lane}"}} {int(inventory == "incomplete")}' in lines
