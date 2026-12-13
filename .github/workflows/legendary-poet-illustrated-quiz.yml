@@ -230,6 +230,8 @@ jobs:
           status=$?
           set -e
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          # Fail the job on a non-zero quiz provider exit instead of reporting success.
+          [[ "$status" == "0" ]] || exit "$status"
           exit 0
 
       - name: Archive provider outcome before state transition
