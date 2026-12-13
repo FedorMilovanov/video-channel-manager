@@ -20,9 +20,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
+from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_editorial_hold import (
     EDITORIAL_HOLD_SERIES_IDS,
     RETIRED_ONE_OFF_IDS,
@@ -147,8 +148,8 @@ class LordchristQuizSeriesSpec(BaseModel):
 
 def load_quiz_series(path: Path) -> LordchristQuizSeriesSpec:
     try:
-        return LordchristQuizSeriesSpec.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return LordchristQuizSeriesSpec.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid lordchrist quiz series spec {path}: {exc}") from exc
 
 
@@ -249,8 +250,8 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
         return
     path = QUIZ_DIR / f"{series.series_id}-editorial-signoff.json"
     try:
-        signoff = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        signoff = parse_evidence(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
         raise ValueError("future quiz release requires per-item independent editorial signoff") from exc
     if not isinstance(signoff, dict):
         raise ValueError("future quiz editorial signoff must be a JSON object")
@@ -431,6 +432,14 @@ def validate_series(
     }
 
 
+def _parse_quiz_ledger(snapshot: bytes) -> GenericPublicationLedger:
+    # An exact digest binds bytes; it cannot disambiguate two states for a slot.
+    data = parse_evidence(snapshot.decode("utf-8"))
+    if not isinstance(data, dict) or type(data.get("schema_version")) is not int:
+        raise ValueError("quiz ledger requires an integer schema version")
+    return GenericPublicationLedger.model_validate(data)
+
+
 def preview_series04_trainer_successor(
     ledger_snapshot: bytes, *, expected_ledger_sha256: str, as_of: datetime
 ) -> tuple[GenericReleaseQueue, GenericPublicationLedger]:
@@ -450,7 +459,7 @@ def preview_series04_trainer_successor(
     series, old = _load_series_bundle(series_id)
     if old.digest != "sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df":
         raise ValueError("quiz successor requires the exact original Series 04 v1")
-    ledger = GenericPublicationLedger.model_validate_json(ledger_snapshot)
+    ledger = _parse_quiz_ledger(ledger_snapshot)
     verify_ledger_against_release(ledger, old)
     profile = load_channel_profile(PROFILE_PATH)
     binding = load_target_binding(BINDING_PATH, profile)
@@ -538,7 +547,7 @@ def series04_trainer_successor_path() -> Path:
 def select_series04_runtime(state_checkout: Path) -> Path:
     """Select the immutable release by the durable ledger, never by file presence."""
     ledger_path = state_checkout / series_ledger_relative_path("lordchrist-quiz-series-04")
-    ledger = GenericPublicationLedger.model_validate_json(ledger_path.read_text(encoding="utf-8"))
+    ledger = _parse_quiz_ledger(ledger_path.read_bytes())
     if ledger.release_id == "lordchrist-quiz-series-04-v1":
         path = series_runtime_path("lordchrist-quiz-series-04")
     elif ledger.release_id == "lordchrist-quiz-series-04-v2":
@@ -630,15 +639,15 @@ def ledger_relative_path(publication_id: str) -> str:
 
 def load_quiz_spec(path: Path) -> LordchristQuizSpec:
     try:
-        return LordchristQuizSpec.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return LordchristQuizSpec.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid lordchrist quiz spec {path}: {exc}") from exc
 
 
 def load_quiz_release(path: Path) -> GenericReleaseQueue:
     try:
-        return GenericReleaseQueue.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return GenericReleaseQueue.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid lordchrist quiz release {path}: {exc}") from exc
 
 
@@ -830,39 +839,28 @@ def validate_quiz(
     }
 
 
-def _ledger_is_untouched(ledger: GenericPublicationLedger) -> bool:
-    """True only when the ledger proves no provider effect ever happened."""
-    return bool(ledger.entries) and all(
-        entry.state == "pending"
-        and entry.provider_effect == "impossible"
-        and entry.intent_id is None
-        and entry.message_id is None
-        for entry in ledger.entries.values()
-    )
-
-
 def state_init(publication_id: str, state_checkout: Path) -> Path:
     _, release = _load_bundle(publication_id)
     require_execution_not_held(release)
     ledger_path = state_checkout / ledger_relative_path(publication_id)
+    if ledger_path.is_symlink():
+        raise ValueError("quiz initialization requires a regular ledger path")
+    pristine = initialize_ledger(release)
     if ledger_path.exists():
-        try:
-            load_ledger(ledger_path, release)
+        snapshot = ledger_path.read_bytes()
+        existing = _parse_quiz_ledger(snapshot)
+        if existing.release_digest == release.digest:
+            verify_ledger_against_release(existing, release)
             return ledger_path
-        except ValueError:
-            # A reviewed release correction (e.g. moving the scheduled time
-            # before any dispatch) invalidates the initialized ledger digest.
-            # Re-initialization is safe only when the stale ledger proves
-            # that nothing was ever dispatched or published.
-            existing = GenericPublicationLedger.model_validate_json(ledger_path.read_text(encoding="utf-8"))
-            if not _ledger_is_untouched(existing):
-                raise ValueError(
-                    "quiz publication ledger belongs to a different release and is not "
-                    "provably untouched; refusing to re-initialize state"
-                ) from None
-    ledger: GenericPublicationLedger = initialize_ledger(release)
-    ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    ledger_path.write_text(ledger.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        # A schedule-only correction may change the release digest, never the
+        # card, payload, target identity, or any attempt or receipt evidence.
+        if existing.model_copy(update={"release_digest": release.digest}) != pristine:
+            raise ValueError("stale quiz ledger is not provably untouched for this publication")
+        if ledger_path.read_bytes() != snapshot:
+            raise ValueError("quiz ledger changed during initialization")
+    if ledger_path.with_suffix(ledger_path.suffix + ".tmp").is_symlink():
+        raise ValueError("quiz initialization refuses a linked temporary path")
+    save_ledger(ledger_path, pristine)
     return ledger_path
 
 

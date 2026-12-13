@@ -469,3 +469,26 @@ def test_v1_payload_copy_is_not_whole_release_authority():
     ):
         with pytest.raises(EditorialExecutionHold):
             require_execution_not_held(changed)
+
+
+@pytest.mark.parametrize("change", ["duplicate", "version"])
+def test_exact_snapshot_hash_does_not_authorize_ambiguous_evidence(tmp_path, change):
+    _, ledger = _snapshot()
+    raw = ledger.model_dump_json().encode()
+    if change == "duplicate":
+        raw = raw.replace(b'"state":"pending"', b'"state":"unknown","state":"pending"', 1)
+    else:
+        raw = raw.replace(b'"schema_version":1', b'"schema_version":true', 1)
+    path = tmp_path / quiz.series_ledger_relative_path(SERIES)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(raw)
+    expected = "duplicate JSON key|integer schema version"
+    with pytest.raises(ValueError, match=expected):
+        quiz.select_series04_runtime(tmp_path)
+    with pytest.raises(ValueError, match=expected):
+        quiz.preview_series04_trainer_successor(raw, expected_ledger_sha256=_digest(raw), as_of=NOW)
+    with pytest.raises(ValueError, match=expected):
+        quiz.activate_series04_trainer_successor(
+            tmp_path, confirm=f"ACTIVATE-TRAINER:@lordchrist:sha256:{'0' * 64}:{_digest(raw)}"
+        )
+    assert path.read_bytes() == raw
