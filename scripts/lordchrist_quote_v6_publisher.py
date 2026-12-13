@@ -10,14 +10,17 @@ import argparse
 import hashlib
 import json
 import os
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
     require_no_cross_track_unresolved_effects,
 )
-from video_channel_manager.telegram_models import TelegramLedger
+from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX, consume_dispatch_claim
+from video_channel_manager.telegram_evidence import unique_json_object
+from video_channel_manager.telegram_models import DispatchEnvelope, TelegramLedger
+from video_channel_manager.telegram_multichannel_cli import _require_state_origin, _state_git
 from video_channel_manager.telegram_presentation import (
     TelegramTextEntity,
     _RenderBuilder,
@@ -114,7 +117,7 @@ MOSCOW = ZoneInfo("Europe/Moscow")
 
 
 def release_and_queue(root: Path) -> QuoteV6NativeQueue:
-    release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"))
+    release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
     queue = build_editorial_v5_quote_v6_native_queue(root)
     required = {
         "schema_name": "video-channel-manager.lordchrist-v6-owner-requested-release",
@@ -153,7 +156,7 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
 def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
     """Validate the exact reviewed successor candidate, without selecting live state."""
     previous = release_and_queue(root)
-    release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"))
+    release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
     required = {
         "editorial_revision": 6,
         "owner_spacing_requested_on": "2026-12-09",
@@ -173,7 +176,7 @@ def dispatch_release_and_queue(root: Path) -> QuoteV6NativeQueue:
     path = root / STATE_PATH / STATE_LEDGER
     if not path.is_file():
         raise ValueError(f"Telegram ledger is missing: {path}; production state must never be auto-initialized")
-    ledger = TelegramLedger.model_validate_json(path.read_bytes())
+    ledger = TelegramLedger.model_validate(json.loads(path.read_bytes(), object_pairs_hook=unique_json_object))
     if ledger.queue_digest == EXPECTED_DIGEST:
         return release_and_queue(root)
     if ledger.queue_digest == SPACING_V6_DIGEST:
@@ -338,6 +341,8 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     now = utc_now()
     post, reason = strict_next_post(queue, ledger)
     if post is None:
+        if reason != "queue complete":
+            raise ValueError(f"{reason}; reconcile without replay")
         print(json.dumps({"prepared": False, "reason": reason}))
         return 3
     if mode == "manual" and not expected_id:
@@ -393,6 +398,7 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
         expected_publication_id=expected_id,
         scheduled_slot="morning" if mode == "scheduled" else None,
         now=now,
+        remote_claim_required=True,
     )
     if result.envelope is None:
         print(json.dumps({"prepared": False, "reason": result.reason}))
@@ -403,6 +409,67 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     save_ledger(path, ledger)
     print(json.dumps({"prepared": True, "publication_id": post.publication_id, "payload_sha256": post.payload_sha256}))
     return 0
+
+
+def _consume_v6_intent(
+    root: Path,
+    queue: QuoteV6NativeQueue,
+    ledger: TelegramLedger,
+    envelope: DispatchEnvelope,
+) -> None:
+    """Bind the existing V6 evidence directory to one protected-state CAS winner."""
+    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
+        raise ValueError("legacy quote-v6 intent is recovery-only; never resend")
+    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+    if any(not value.isascii() or not value.isdecimal() or value.startswith("0") for value in (run, attempt)):
+        raise ValueError("quote-v6 intent requires exact positive numeric run provenance")
+    state_root = root.resolve() / STATE_PATH
+    if state_root.resolve() != state_root:
+        raise ValueError("quote-v6 protected checkout must not be redirected")
+    if Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root:
+        raise ValueError("quote-v6 dispatch requires its canonical state checkout")
+    _require_state_origin(state_root)
+    evidence = Path("content/telegram/lordchrist/dispatches/v6") / f"{run}-{attempt}"
+    dispatch_rel = evidence / "dispatch.json"
+    base = _state_git(state_root, "rev-parse", "HEAD")
+    for path in (STATE_LEDGER, dispatch_rel):
+        relative = path.as_posix()
+        if (state_root / path).resolve() != state_root / path:
+            raise ValueError("quote-v6 ledger or dispatch path is redirected")
+        if _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError("quote-v6 requires tracked ledger and committed dispatch")
+    committed_ledger = TelegramLedger.model_validate(
+        json.loads(
+            _state_git(state_root, "show", f"{base}:{STATE_LEDGER.as_posix()}"), object_pairs_hook=unique_json_object
+        )
+    )
+    committed_dispatch = DispatchEnvelope.model_validate(
+        json.loads(
+            _state_git(state_root, "show", f"{base}:{dispatch_rel.as_posix()}"), object_pairs_hook=unique_json_object
+        )
+    )
+    if committed_ledger != ledger or committed_dispatch != envelope:
+        raise ValueError("quote-v6 runtime differs from committed ledger or dispatch")
+    verify_persisted_intent(queue, committed_ledger, committed_dispatch)
+    consume_dispatch_claim(
+        state_root,
+        "state/lordchrist-telegram",
+        state_root / evidence / "claim.json",
+        envelope.model_dump_json(),
+        base,
+        _state_git,
+    )
+
+
+def _require_v6_send_window(envelope: DispatchEnvelope, now: datetime) -> None:
+    prepared = envelope.prepared_at_utc
+    if (
+        not timedelta(0) <= now - prepared <= timedelta(minutes=15)
+        or prepared.astimezone(MOSCOW).date() != now.astimezone(MOSCOW).date()
+    ):
+        raise ValueError("prepared v6 dispatch expired before provider call; reconcile without replay")
+    validate_schedule(envelope.dispatch_mode, prepared)
+    validate_schedule(envelope.dispatch_mode, now)
 
 
 def send(root: Path) -> int:
@@ -419,12 +486,13 @@ def send(root: Path) -> int:
         raise ValueError("persisted dispatch does not bind exact native v6 content")
     # Re-check the exact approved PR and digest before the irreversible POST.
     require_semantic_approval(root, queue, post)
-    now = utc_now()
-    if now - envelope.prepared_at_utc.astimezone(UTC) > timedelta(minutes=15):
-        raise ValueError("prepared v6 dispatch expired before provider call")
+    _require_v6_send_window(envelope, utc_now())
     token = os.environ["LORDCHRIST_TELEGRAM_BOT_TOKEN"].strip()
     if not token:
         raise RuntimeError("missing Telegram credential")
+    _consume_v6_intent(root, queue, ledger, envelope)
+    # A slow state transaction must not extend the publication lease.
+    _require_v6_send_window(envelope, utc_now())
     # Never retry sendMessage. If outcome is ambiguous, leave a blocking may_exist state.
     import httpx
 
@@ -447,7 +515,8 @@ def send(root: Path) -> int:
             raise TelegramApiError("provider message identity missing", provider_effect="may_exist")
         chat = msg["chat"]
         if (
-            chat.get("id") != EXPECTED_CHAT_ID
+            type(chat.get("id")) is not int
+            or chat.get("id") != EXPECTED_CHAT_ID
             or str(chat.get("username", "")).casefold() != "lordchrist"
             or chat.get("type") != "channel"
         ):
@@ -455,7 +524,7 @@ def send(root: Path) -> int:
         if msg.get("text") != plain or not formatting_entities_match(entities, msg.get("entities")):
             raise TelegramApiError("provider text or formatting differs", provider_effect="may_exist")
         mid = msg.get("message_id")
-        if not isinstance(mid, int) or mid < 1:
+        if type(mid) is not int or mid < 1 or any(other.message_id == mid for other in ledger.entries.values()):
             raise TelegramApiError("provider message id invalid", provider_effect="may_exist")
         entry.state = "published"
         entry.provider_effect = "verified"
