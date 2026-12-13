@@ -1207,14 +1207,24 @@ def resolve_blocked_item(
         "intent_id": dispatch.intent_id,
         "run_id": run,
         "attempt": attempt,
-        "rejection": {"code": 400, "retryable": False, "retry_after_seconds": None},
     }
+    rejection = outcome.get("rejection")
+    code = rejection.get("code") if isinstance(rejection, dict) else None
+    # Any non-429 client rejection lands in `failed`: transport classifies every 4xx
+    # other than 429 as confirmed_absent and non-retryable (429 is retryable and stays
+    # pending, >=500 becomes may_exist/unknown). Pinning this to 400 left an operator
+    # with a `403 bot was blocked` entry permanently unresolvable, which is the wedge
+    # this command exists to clear. The code stays a positive int and must be a
+    # 4xx, so a provider/network ambiguity can never be skipped as if it were absent.
     if (
-        outcome != expected
-        or type(outcome["rejection"]["code"]) is not int
-        or outcome["rejection"]["retryable"] is not False
+        {k: v for k, v in outcome.items() if k != "rejection"} != expected
+        or type(code) is not int
+        or not 400 <= code < 500
+        or code == 429
+        or rejection.get("retryable") is not False
+        or rejection.get("retry_after_seconds") is not None
     ):
-        raise ValueError("missing exact non-retryable 400 outcome; reconcile without replay")
+        raise ValueError("missing exact non-retryable client rejection outcome; reconcile without replay")
     if _state_git(state_root, "rev-parse", "HEAD") != base or load_ledger(path, queue) != ledger:
         raise ValueError("state changed during local reconciliation")
     entry = resolve_entry(

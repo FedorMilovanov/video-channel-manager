@@ -773,9 +773,10 @@ def _skip_terminal(publisher, root, pid=FIRST_ID):
 @pytest.mark.parametrize(
     "code,extras",
     [
+        # 429 is retryable, so it stays `pending` and never becomes a terminal blocker.
         (429, {}),
         (429, {"parameters": {"retry_after": 7}}),
-        (403, {}),
+        # A 4xx carrying an unparseable retry_after is not an unambiguous rejection.
         (400, {"parameters": {"retry_after": "invalid"}}),
     ],
 )
@@ -943,3 +944,38 @@ def test_dispatch_rejects_repeated_queue_digest_instead_of_taking_the_last(tmp_p
         publisher.dispatch_release_and_queue(tmp_path)
 
     assert path.read_bytes() == tampered
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 404])
+def test_resolver_clears_every_client_rejection_that_transport_marks_failed(monkeypatch, tmp_path, code):
+    """Transport puts every non-429 4xx into `failed`, so all of them must be resolvable.
+
+    Pinning this to 400 left an operator with a `403 bot was blocked` entry permanently
+    wedged: the command that exists to clear terminal entries refused it, and no other
+    path accepts a terminal state.
+    """
+    publisher, queue, path, _outcome = _record_v6_rejection(monkeypatch, tmp_path, code)
+    assert publisher.load_ledger(path, queue).entries[FIRST_ID].state == "failed"
+    _skip_terminal(publisher, tmp_path)
+    ledger = publisher.load_ledger(path, queue)
+    assert ledger.entries[FIRST_ID].state == "skipped"
+    # Clearing the blocker must advance the queue to the next post, not leave it stuck.
+    following = strict_next_post(queue, ledger)[0]
+    assert following is not None and following.publication_id != FIRST_ID
+
+
+def test_resolver_refuses_a_rejection_that_carries_a_retry_after(monkeypatch, tmp_path):
+    """A retry_after on the outcome means timing evidence exists; that is ambiguous."""
+    publisher, _queue, path, outcome = _record_v6_rejection(monkeypatch, tmp_path, 403)
+    raw = json.loads(outcome.read_bytes())
+    raw["rejection"]["retry_after_seconds"] = 12
+    outcome.write_bytes(json.dumps(raw).encode())
+    # The resolver reads the committed blob, not the worktree, so the tampered
+    # evidence has to be committed for this to be the case under test.
+    state = tmp_path / publisher.STATE_PATH
+    publisher._state_git(state, "add", ".")
+    publisher._state_git(state, "commit", "-m", "Ambiguous rejection with retry_after")
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="non-retryable client rejection"):
+        _skip_terminal(publisher, tmp_path)
+    assert path.read_bytes() == before
