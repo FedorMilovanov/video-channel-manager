@@ -666,7 +666,7 @@ def test_lifecycle_view_reports_terminal_drift_and_unmonitored_platforms() -> No
     by_id = {queue["queue_id"]: queue for queue in view["queues"]}
     assert by_id["lordchrist-successor-depth-v3"]["consistency"] == "drift_terminal_with_pending"
     assert by_id["lordchrist-charnock-recovery-v3"]["consistency"] == "blocked"
-    assert by_id["lord-god-vk-postponed-wave"]["consistency"] == "unmonitored"
+    assert by_id["lord-god-vk-postponed-wave"]["consistency"] == "blocked"
     assert by_id["legendary-poet-instagram-reels"]["platform"] == "instagram"
     assert view["drift_count"] >= 1
     assert view["unmonitored_count"] >= 3
@@ -1115,3 +1115,53 @@ def test_catchup_view_proves_missed_charnock_slots_without_authorizing_a_send() 
     missing = backlog.build_catchup_view(backlog.ROOT, None, today=date(2026, 12, 12))
     assert missing["source_status"] == "unavailable"
     assert missing["detail"] == "ledger_unavailable"
+
+
+def test_non_telegram_platform_lanes_report_real_or_missing_evidence() -> None:
+    instagram = backlog.summarize_instagram_lanes(backlog.ROOT, today=date(2026, 12, 12))
+    lane = instagram["legendary-poet-instagram-reels"]
+    assert lane["source_status"] == "complete"
+    assert lane["published"] == 2
+    assert lane["pending"] == 54
+    assert lane["blocked"] == 6
+    assert lane["pending_window_status"] == "expired"
+    assert lane["provider_writes_authorized"] is False
+
+    vk = backlog.summarize_vk_lanes(backlog.ROOT)["lord-god-vk-postponed-wave"]
+    assert vk["source_status"] == "queue_absent"
+    youtube = backlog.summarize_youtube_lanes(backlog.ROOT)["lord-god-youtube-release"]
+    assert youtube["source_status"] == "unavailable"
+    assert "caller-supplied" in youtube["detail"]
+
+
+def test_lifecycle_view_monitors_instagram_instead_of_calling_it_absent() -> None:
+    plan = {
+        "counts": {
+            "published": 11,
+            "overdue": 0,
+            "upcoming": 0,
+            "undated": 0,
+            "calendar_owned": 0,
+            "needs_reconciliation": 0,
+            "ledger_only": 0,
+        },
+        "calendar_owned": [],
+        "calendar_expired_counts": {
+            "total": 0,
+            "approval_present": 0,
+            "approval_missing": 0,
+            "editorial_hold": 0,
+            "approval_missing_or_held": 0,
+        },
+        "channel_lanes": {},
+        "external_channels": {},
+    }
+    view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=date(2026, 12, 12))
+    by_id = {queue["queue_id"]: queue for queue in view["queues"]}
+    instagram = by_id["legendary-poet-instagram-reels"]
+    assert instagram["consistency"] == "blocked"
+    assert instagram["published"] == 2 and instagram["pending"] == 54
+    assert by_id["lord-god-vk-postponed-wave"]["consistency"] == "blocked"
+    assert "queue_absent" in by_id["lord-god-vk-postponed-wave"]["reasons"][0]
+    assert by_id["lord-god-youtube-release"]["consistency"] == "blocked"
+    assert instagram["consistency"] != "unmonitored"

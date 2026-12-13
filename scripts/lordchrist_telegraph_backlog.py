@@ -67,6 +67,8 @@ SVODKA_RICH_PRODUCTION_LEDGER_PATH = Path("content/telegram/svodka/rich-producti
 SVODKA_RICH_SUCCESSOR_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-ledger.json")
 SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-v3-ledger.json")
 SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH = Path("content/telegram/svodka/rich-successor-v4-ledger.json")
+INSTAGRAM_REELS_QUEUE_PATH = Path("content/instagram/legendary-poet-daily-reels-queue-20260913.json")
+VK_POSTPONED_WAVE_BACKLOG_PATH = Path("operator-output/lord-god-vk/backlog.json")
 DEFAULT_STATE_REF = "state/lordchrist-telegram"
 DEFAULT_STATE_REMOTE_REF = f"refs/remotes/origin/{DEFAULT_STATE_REF}"
 
@@ -507,6 +509,116 @@ def summarize_external_channels(
     return channels or None
 
 
+def _platform_lane_summary(
+    root: Path,
+    rel_path: Path,
+    *,
+    schema: str,
+    version: int,
+    summarize: Any,
+) -> dict[str, Any]:
+    """Read one non-Telegram platform queue; an absent artifact is reported, not invented."""
+
+    path = root / rel_path
+    if not path.is_file():
+        return _unavailable_lane("queue_absent")
+    try:
+        doc = _read_json(path)
+    except ValueError:
+        return _unavailable_lane("invalid_json")
+    if (
+        not isinstance(doc, dict)
+        or doc.get("schema_name") != schema
+        or type(doc.get("schema_version")) is not int
+        or doc["schema_version"] != version
+    ):
+        return _unavailable_lane("invalid_schema_or_binding")
+    return summarize(doc)
+
+
+def summarize_instagram_lanes(root: Path, *, today: date) -> dict[str, Any]:
+    """The Legendary Poet daily-reels queue is provider-inert; report its real counts."""
+
+    def summarize(doc: dict[str, Any]) -> dict[str, Any]:
+        items = doc.get("items")
+        if not isinstance(items, list):
+            return _unavailable_lane("invalid_schema_or_binding")
+        published = sum(1 for item in items if isinstance(item, dict) and item.get("status") == "published")
+        pending = sum(1 for item in items if isinstance(item, dict) and item.get("status") == "ready")
+        rights_review = sum(1 for item in items if isinstance(item, dict) and item.get("status") == "rights_review")
+        ready_dates = [
+            datetime.fromisoformat(item["scheduled_at"]).date()
+            for item in items
+            if isinstance(item, dict) and item.get("status") == "ready" and item.get("scheduled_at")
+        ]
+        if pending == 0:
+            window = "none"
+        elif len(ready_dates) != pending:
+            window = "undated"
+        elif max(ready_dates) < today:
+            window = "expired"
+        elif min(ready_dates) >= today:
+            window = "future"
+        else:
+            window = "mixed"
+        return {
+            "source_status": "complete",
+            "published": published,
+            "pending": pending,
+            "blocked": rights_review,
+            "pending_window_status": window,
+            "provider_writes_authorized": bool(doc.get("provider_writes_authorized")),
+            "queue_status": doc.get("status"),
+        }
+
+    return {
+        "legendary-poet-instagram-reels": _platform_lane_summary(
+            root,
+            INSTAGRAM_REELS_QUEUE_PATH,
+            schema="video-manager.instagram-daily-reels-queue",
+            version=1,
+            summarize=summarize,
+        )
+    }
+
+
+def summarize_vk_lanes(root: Path) -> dict[str, Any]:
+    """The postponed VK wave keeps its backlog as a runtime artifact; absence is a finding."""
+
+    def summarize(doc: dict[str, Any]) -> dict[str, Any]:
+        items = doc.get("items") if isinstance(doc, dict) else None
+        if not isinstance(items, list):
+            return _unavailable_lane("invalid_schema_or_binding")
+        return {
+            "source_status": "complete",
+            "published": sum(1 for item in items if isinstance(item, dict) and item.get("status") == "published"),
+            "pending": sum(1 for item in items if isinstance(item, dict) and item.get("status") != "published"),
+            "pending_window_status": "undated",
+        }
+
+    return {
+        "lord-god-vk-postponed-wave": _platform_lane_summary(
+            root,
+            VK_POSTPONED_WAVE_BACKLOG_PATH,
+            schema="video-manager.lord-god-vk-backlog",
+            version=1,
+            summarize=summarize,
+        )
+    }
+
+
+def summarize_youtube_lanes(root: Path) -> dict[str, Any]:
+    """YouTube release plans are caller-supplied; the absence of one is a finding."""
+
+    del root
+    return {
+        "lord-god-youtube-release": {
+            "source_status": "unavailable",
+            "detail": "no durable repository release plan; plans are caller-supplied at run time",
+        }
+    }
+
+
 def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) -> dict[str, Any]:
     """Unified active/blocked/terminal view across every declared platform queue.
 
@@ -528,6 +640,12 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
         observed["milovi_feed"] = milovi["feed_index"]
     svodka = external.get("svodka") or {}
     for key, stats in (svodka.get("lanes") or {}).items():
+        observed[key] = stats
+    for key, stats in summarize_instagram_lanes(repo_root, today=today).items():
+        observed[key] = stats
+    for key, stats in summarize_vk_lanes(repo_root).items():
+        observed[key] = stats
+    for key, stats in summarize_youtube_lanes(repo_root).items():
         observed[key] = stats
 
     counts = plan.get("counts") or {}
