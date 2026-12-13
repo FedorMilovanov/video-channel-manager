@@ -398,6 +398,11 @@ jobs:
           status=$?
           set -e
           echo "result=$status" >> "$GITHUB_OUTPUT"
+          # A non-zero publisher exit must fail the job. Previously any status was
+          # swallowed: the outcome file exists even for a failed send, so the script
+          # reached `exit 0` and the workflow reported success for a publish that
+          # never happened. Only status 0 continues.
+          [[ "$status" == "0" ]] || exit "$status"
           [[ -f .runtime/lordchrist-v6-outcome.json ]] || exit 3
           exit 0
 
