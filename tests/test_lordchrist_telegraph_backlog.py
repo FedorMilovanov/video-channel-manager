@@ -1826,3 +1826,260 @@ def test_quiz_unreliable_history_does_not_report_zero_misses(recovery_plan):
     assert "missed=unknown" in text and "quiz_overlap=unknown" in text
     assert "исходные ID: first, second" in text
     assert not plan["quiz_recovery_review"]["windows"]
+
+
+@pytest.fixture
+def rich_archive(monkeypatch):
+    """Real versioned manifests with synthetic evidence; never read a state branch."""
+    root = backlog._SVODKA_RICH_DIR
+    docs = {}
+    blobs = {}
+    code = {}
+    rows = {}
+    paths = dict(backlog._SVODKA_LANES)
+    for lane, (stem, _folder) in backlog._RICH_RELEASES.items():
+        path = root / f"{stem}-2026-08.json"
+        release = json.loads((backlog.ROOT / path).read_text(encoding="utf-8"))
+        docs[path] = release
+        entries = {}
+        for item in release["items"]:
+            pid = item["publication_id"]
+            code[item["article"]["path"]] = item["article"]["git_blob_sha"]
+            entries[pid] = dict(
+                publication_id=pid,
+                scheduled_at=item["scheduled_at"],
+                state="pending",
+                provider_effect="impossible",
+                dispatch_mode=None,
+                workflow_run_id=None,
+                workflow_run_attempt=None,
+                document_sha256=None,
+                message_id=None,
+                message_url=None,
+                error=None,
+            )
+        docs[paths[lane]] = dict(
+            _bound_ledger(
+                entries,
+                project="svodka",
+                channel="@deep_info_life",
+                schema="video-channel-manager.svodka-rich-production-ledger",
+            ),
+            release_id=release["release_id"],
+            release_sha256=backlog._RICH_DIGESTS[lane],
+        )
+        blobs[paths[lane].as_posix()] = "a" * 40
+        rows[lane] = list(docs[paths[lane]]["entries"].values())
+    for lane, idx, mid, run, effect in [
+        ("rich_v1", 0, 26, "1", "may_exist"),
+        ("rich_v1", 1, 27, "2", "may_exist"),
+        ("rich_v2", 0, 28, "32147454449", "verified"),
+        ("rich_v3", 0, None, "4", "confirmed_absent"),
+        ("rich_v4", 0, 29, "5", "verified"),
+    ]:
+        row = rows[lane][idx]
+        mode = "canary" if mid in (26, 27, 28) else "scheduled"
+        proof = dict(
+            publication_id=row["publication_id"],
+            document_sha256="sha256:" + "d" * 64,
+            target_proof_sha256="sha256:" + "e" * 64,
+        )
+        base = root.parent / backlog._RICH_RELEASES[lane][1] / f"{run}-1"
+        error = (
+            docs[root / "successor-v4-cdn-finalizer-2026-08.json"]["confirmed_absent_predecessor"]["required_error"]
+            if mid is None
+            else None
+        )
+        url = f"https://t.me/deep_info_life/{mid}" if effect == "verified" else None
+        row.update(
+            state="published" if effect == "verified" else "may_exist" if effect == "may_exist" else "failed_no_effect",
+            provider_effect=effect,
+            workflow_run_id=run,
+            workflow_run_attempt="1",
+            document_sha256=proof["document_sha256"],
+            dispatch_mode=mode,
+            error=error,
+            message_url=url,
+            message_id=mid if url else None,
+        )
+        docs[base / "intent.json"] = dict(
+            proof,
+            workflow_run_id=run,
+            workflow_run_attempt="1",
+            dispatch_mode=mode,
+            release_sha256=backlog._RICH_DIGESTS[lane],
+        )
+        docs[base / "outcome.json"] = dict(
+            proof,
+            observed_message_id=mid,
+            observed_chat_id=-1003527567039,
+            observed_chat_username="deep_info_life",
+            expected_chat_id=-1003527567039,
+            channel_username="@deep_info_life",
+            exact_target_binding_verified=True,
+            automatic_retry_allowed=False,
+            provider_effect="may_exist" if mid == 28 else effect,
+            message_id=mid if mid == 29 else None,
+            message_url=url if mid == 29 else None,
+            error=error,
+        )
+        for name in ("intent.json", "outcome.json"):
+            blobs[(base / name).as_posix()] = "b" * 40
+        if mid == 28:
+            code[(root / "reconcile-message-28.json").as_posix()] = "46b0cd010cdc094e35f0bdb7a3199bab6416d42c"
+            blobs[(base / "intent.json").as_posix()] = "c644b71a6f59a2faf761d6cd914eb737099a3a3f"
+            blobs[(base / "outcome.json").as_posix()] = "a1641011b80eb6b709cbaa00ff065ce8895925d5"
+            blobs[(base / "reconciliation.json").as_posix()] = "2d6ef5220d94e12ff031698dd404e92358203d0e"
+    monkeypatch.setattr(backlog, "_svodka_blobs", lambda root, ref, path: code if ref == "HEAD" else blobs)
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda root, ref, path: docs.get(path))
+    return docs, blobs, code, rows
+
+
+def test_svodka_final_receipt_does_not_drain_earlier_releases(rich_archive, tmp_path):
+    review = backlog._svodka_lineage(tmp_path, "tip", date(2026, 12, 13))
+    assert review["status"] == "complete" and not review["execution_authorized"]
+    assert review["counts"] == {
+        "review_elapsed_pending": 10,
+        "reconcile_first": 2,
+        "review_verified_overlap_no_replay": 2,
+    }
+    first, second, fish, wombat, *rest = review["items"]
+    assert first["next_action"] == second["next_action"] == "reconcile_first"
+    assert second["history"][0]["observed_message_id"] == 27
+    assert fish["history"][-1]["proof"] == "archived_reconciliation"
+    assert [s["provider_effect"] for s in wombat["history"]] == [
+        "impossible",
+        "impossible",
+        "confirmed_absent",
+        "verified",
+    ]
+    assert wombat["days_since_first_slot"] == 122
+    assert all(item["next_action"] == "review_elapsed_pending" for item in rest)
+    early = backlog._svodka_lineage(tmp_path, "tip", date(2026, 8, 11))
+    assert early["counts"]["review_on_hold"] == 10
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "missing",
+        "rebound",
+        "article",
+        "lost",
+        "extra",
+        "stale",
+        "intent",
+        "orphan",
+        "reconciliation",
+        "absent",
+        "collision",
+        "target",
+        "receipt",
+        "error",
+        "retry",
+        "invalid_run",
+        "schedule",
+    ],
+)
+def test_svodka_incomplete_lineage_never_returns_partial_totals(rich_archive, tmp_path, case):
+    docs, blobs, code, rows = rich_archive
+    entry = rows["rich_v4"][0]
+    path = backlog._SVODKA_RICH_DIR.parent / "rich-successor-v4-dispatches/5-1"
+    if case == "missing":
+        del docs[backlog.SVODKA_RICH_PRODUCTION_LEDGER_PATH]
+    if case == "rebound":
+        docs[backlog.SVODKA_RICH_SUCCESSOR_LEDGER_PATH]["release_sha256"] = "sha256:" + "0" * 64
+    if case == "article":
+        code[next(iter(code))] = "0" * 40
+    if case == "lost":
+        docs[backlog.SVODKA_RICH_PRODUCTION_LEDGER_PATH]["entries"].popitem()
+    if case == "extra":
+        blobs["rich-v5-ledger.json"] = "x"
+    if case == "stale":
+        rows["rich_v1"][-1]["intent_id"] = "prior-attempt"
+    if case == "intent":
+        docs[path / "intent.json"]["document_sha256"] = "other"
+    if case == "orphan":
+        blobs["rich-dispatches/6-1/intent.json"] = "x"
+    if case == "reconciliation":
+        del blobs[next(k for k in blobs if k.endswith("reconciliation.json"))]
+    if case == "absent":
+        rows["rich_v3"][0]["message_id"] = 11
+    if case == "collision":
+        docs[path / "outcome.json"]["observed_message_id"] = 27
+    if case == "target":
+        docs[path / "outcome.json"]["observed_chat_id"] = -1
+    if case == "receipt":
+        entry["message_url"] = "https://t.me/other/29"
+    if case == "error":
+        rows["rich_v3"][0]["error"] = "different"
+    if case == "retry":
+        docs[path / "outcome.json"]["automatic_retry_allowed"] = True
+    if case == "invalid_run":
+        entry["workflow_run_id"] = "../run"
+    if case == "schedule":
+        entry["scheduled_at"] = "2026-12-01T14:00:00+03:00"
+    review = backlog._svodka_lineage(tmp_path, "tip", date(2026, 12, 13))
+    assert review["status"] == "reconcile_first" and not review["execution_authorized"]
+    assert not review["items"] and "counts" not in review
+
+
+@pytest.mark.parametrize("channel", ["svodka", "milovi-cake"])
+def test_external_state_must_stay_pinned(channel, monkeypatch):
+    refs = iter(["a" * 40, "b" * 40])
+    monkeypatch.setattr(backlog, "_state_commit", lambda root, ref=backlog.DEFAULT_STATE_REMOTE_REF: next(refs))
+    monkeypatch.setattr(backlog, "load_ledger_from_ref", lambda *args: {})
+    monkeypatch.setattr(backlog, "summarize_channel_lanes", lambda *args, **kwargs: {})
+    flag = "--svodka-ledger-ref" if channel == "svodka" else "--milovi-ledger-ref"
+    with pytest.raises(SystemExit, match="protected state moved"):
+        backlog.main(["--ledger-ref", "offline", flag, f"origin/state/{channel}-telegram"])
+
+
+def test_milovi_review_days_use_verified_moscow_dates_only(monkeypatch, tmp_path):
+    doc = _bound_ledger(
+        {
+            pid: dict(state="pending", provider_effect="impossible", scheduled_at=s)
+            for pid, s in [("old", "2026-12-10T20:59:59Z"), ("today", "2026-12-10T21:00:00Z")]
+        },
+        project="milovi-cake",
+        channel="@MiloviCake",
+        schema="video-channel-manager.milovi-telegram-feed-index",
+    )
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda *args: doc)
+    monkeypatch.setattr(backlog, "_milovi_inventory", lambda *args: set(doc["entries"]))
+    monkeypatch.setattr(backlog, "_milovi_receipts", lambda root, ref, entries: entries)
+
+    def feed():
+        return backlog.summarize_external_channels(tmp_path, milovi_ref="tip", today=date(2026, 12, 11))["milovi_cake"][
+            "feed_index"
+        ]
+
+    assert feed()["review_days"] == {"old": 1}
+    monkeypatch.setattr(backlog, "_milovi_inventory", lambda *args: None)
+    assert "review_days" not in feed()
+
+
+def test_svodka_unbound_source_visible_in_summary(tmp_path):
+    plan = _plan(tmp_path)
+    plan["external_channels"] = {
+        "svodka": {
+            "lanes": {
+                "rich_v4": dict(
+                    source_status="complete",
+                    published=1,
+                    pending=0,
+                    skipped=0,
+                    blocked=0,
+                    unknown=0,
+                    ambiguous=0,
+                    entry_count=1,
+                    runtime_status="ledger_only",
+                    pending_window_status="none",
+                )
+            },
+            "rich_lineage": {"status": "reconcile_first", "items": []},
+        }
+    }
+    view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=date(2026, 12, 13))
+    assert "svodka-rich-v4" in view["review_lanes"]
+    assert "svodka_rich_elapsed=unknown" in backlog.render(plan).splitlines()[0]
