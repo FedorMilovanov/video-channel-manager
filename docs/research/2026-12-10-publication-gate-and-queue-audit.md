@@ -2135,6 +2135,91 @@ payload = json.loads(
 
 ---
 
+## 7aa. Интегрированный lifecycle-реестр (`d4a0ee8`) сверен с живым state: держится
+
+`d4a0ee8` заявляет интеграцию #1250 «without conflating drain and recovery». Это и есть то, что стоит
+проверять, — сверил с тремя реальными state-ветками, а не с самосогласованностью реестра. Держится.
+
+### Каждый объявленный ledger существует на своём `state_ref`
+
+Первый проход выглядел ошибочным, и стоит записать почему — это ровно та ошибка, что рождает ложный репорт.
+В реестре 22 очереди по **трём** state-веткам, `state_ref` — на запись:
+
+```
+state/lordchrist-telegram : 12   state/svodka-telegram : 5
+state/milovi-cake-telegram: 3    None : 2
+```
+
+Пять `svodka`-очередей на `state/lordchrist-telegram` дают «missing» — ровно как и должно быть, они живут на
+`state/svodka-telegram`. Резолв каждого пути против **своего** `state_ref`:
+
+```
+ACTIVE  lordchrist-telegraph-v1   entries=18
+ACTIVE  lordchrist-quote-v6       entries=30
+ACTIVE  lordchrist-quiz-s04       entries=8
+ACTIVE  svodka-rich-v4            entries=1
+```
+
+Все четыре `active` резолвятся в реальные разбираемые ledger-ы с ненулевым числом записей. Два `None`-пути —
+`lordchrist-quote-v4` (`replaced`, вытеснен quote-v6) и `lord-god-youtube-release` (`blocked`, ledger-а по
+построению нет) — оба верны как null. Висячих ссылок нет; проверил до того, как сообщить о них.
+
+### Разделение drain/recovery реально и обеспечено в нужном месте
+
+`drain_state` не может сработать для терминальной очереди: `or status.terminal` в guard-е, а docstring
+формулирует инвариант верно — *«Describe only the bound release, never the future of a channel»*. Прогнал
+реальный `evaluate_queue` на тяжёлом случае `lordchrist-successor-depth-v3`, чей собственный
+`terminal_disposition` гласит *«publish-next executor retired 2026-11-06; 30 cards remain pending in the
+durable ledger»*:
+
+```
+RETIRED + 30 pending + execution_status
+  consistency: drift_terminal_with_pending   reason: 30 pending cards; no replay
+  terminal   : True                          drain_state: None
+```
+
+Правильный ответ. 30 неотвеченных карточек остаются видимыми как `pending`, несогласованность названа
+дрейфом, а не сглажена в «drained», и near-drain уведомление не выдаётся. «Retired» не превращается в «empty».
+
+### Нюанс: `terminal` вычисляется до `blocked`, и это отбрасывает `execution_status`
+
+Порядок ветвей в `evaluate_queue`: `… unresolved effects … → terminal → blocked → …`. Для **терминальной**
+очереди `stats["execution_status"]` не доходит до ветки `BLOCKED`:
+
+```
+ACTIVE + execution_status "on hold" -> consistency=blocked, reason="executor on hold; review…"
+RETIRED + то же                     -> consistency=drift_terminal_with_pending,
+                                       reason="30 pending cards; no replay"
+```
+
+Для `successor-depth-v3` безвредно — очередь всё равно retired, `pending` сообщается как 30, `drain_state`
+корректно отказывает. Но общее утверждение: **«executor on hold» не является сообщаемым фактом для
+терминальной очереди**; отчёт говорит «drift_terminal_with_pending» и оставляет читателю выводить причину.
+Поскольку `terminal_disposition` — свободный текст, уже говорящий «executor retired 2026-11-06», здесь ничего
+не потеряно. Поднимаю только потому, что если будущая терминальная очередь понесёт *активный* hold, который
+кому-то нужно отработать, этот порядок ветвей спрячет его за меткой дрейфа. Не дефект в текущих 22 — форма,
+которую стоит знать до роста реестра.
+
+### Что проверено и признано по-настоящему хорошим
+
+- guard `NEAR_DRAIN_THRESHOLD` в `drain_state`: очередь с большим pending-бэклогом нельзя объявить «near
+  drain» только за то, что она *consistent*.
+- `RECOVERY_OPEN` на skipped/blocked с причиной *«calendar exhaustion does not close them»* — верный отказ:
+  истёкший календарь не значит, что контент отработан.
+- `runtime == "ledger_only"`, `historical_receipts`, `calendar_owned` все понижаются до `inventory_only` с
+  *«verify full release before inferring completion»*, значит один инвентарный счёт никогда не даёт `DRAINED`.
+- `tests/test_queue_lifecycle.py`: **52 passed** на этом head.
+
+### Границы
+
+Read-only. Реестр загружен реальным `load_registry`, `evaluate_queue` прогнан на сконструированных
+наблюдениях, повторяющих форму ledger-ов трёх state-веток (наблюдения синтетические; ledger-ы, которые они
+отражают, — нет). Записей нет, PR и issue не создавал. `state/milovi-cake-telegram` не тянул, поэтому её три
+очереди против живых данных не сверены — объявлены `blocked` с `new_release`, что безопасно по направлению,
+но я не заявляю, что подтвердил существование их ledger-ов.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
