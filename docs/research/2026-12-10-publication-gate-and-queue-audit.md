@@ -2220,6 +2220,77 @@ Read-only. Реестр загружен реальным `load_registry`, `eval
 
 ---
 
+## 7ab. Оба моих duplicate-key находки закрыты; первый проверен негативным тестом
+
+`ee32a2b` (#1274) добавляет ровно нужное. Проверил так, как и следует проверять guard-тест: **сделал
+дефект**, который он должен ловить, и убедился, что тест падает.
+
+### Негативный тест на `ee32a2b`: падает по верной причине
+
+Применил rewrite из #1245:
+
+```python
+- ledger = TelegramLedger.model_validate(json.loads(path.read_bytes(), object_pairs_hook=unique_json_object))
++ ledger = TelegramLedger.model_validate_json(path.read_bytes())
+```
+
+```
+с model_validate_json :  FAILED test_dispatch_rejects_repeated_queue_digest_…
+на main (guarded)     :  76 passed
+```
+
+Утверждение несущее, не описательное. Стоит отметить форму отказа: под rewrite дубликат `queue_digest`
+остаётся последним значением, загрузчик выбирает **другой** release-гейт, и отказ всплывает ниже как
+`FileNotFoundError` на `quote-v6-owner-release.json` — подменённый digest направил вызов в ветку, читающую
+release-файл, которого тест не создавал. Комментарий теста это предвидит («which raises something else
+entirely further down») и прибивает ожидаемый `ValueError` через `match`, поэтому подмена даёт чистый отказ,
+а не ложный проход. Это и делает тест корректным: без `match=` `FileNotFoundError` можно было бы прочитать
+как «какая-то ошибка, значит защищено».
+
+### Вторая находка исправлена, но не прибита
+
+`telegram_quote_depth.py:705` теперь `parse_evidence(...)`. Перепрогнал ровно тот случай, о котором
+сообщал, — корректная карточка с дублированным `quote_ru`:
+
+```
+refused: invalid successor source corpus …/c.json: duplicate JSON key: quote_ru
+```
+
+Раньше тот же вход **принимался** и возвращал перезаписанное предложение, тогда как `source.exact_fragment`
+всё ещё указывал на отревьюенный текст. Фикс реален и полон для этого reader-а.
+
+Но ничто не защищает от регрессии: `git grep duplicate` по depth-тестам (`test_lordchrist_depth_restore_694.py`,
+`test_lordchrist_depth_rollout_678.py`) — **пусто**. Тест #1274 покрывает чтение ledger-а в
+`dispatch_release_and_queue`; corpus-reader он не трогает. Будущий рефакторинг `_raw_source_first_sentence`
+обратно на `json.loads` прошёл бы весь набор, молча вернув рассогласование предложения и фрагмента.
+
+Если намерение — что `parse_evidence` единственный разрешённый декодер (а два фикса вместе это предполагают),
+стоит прибить его там, где это наименее очевидно. Тест — четыре строки, зеркалит только что написанный:
+
+```python
+def test_depth_corpus_reader_rejects_a_duplicate_quote_key(tmp_path):
+    card = ('{"posts":[{"sequence":1,"quote_ru":"a. b.","quote_ru":"c. b.",'
+            '"source":{"exact_fragment":"a."}}]}')
+    path = tmp_path / "corpus.json"; path.write_text(card, encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate JSON key: quote_ru"):
+        _raw_source_first_sentence(path, 1)
+```
+
+### И: у #1245 обе проблемы на собственном head
+
+Независимо от этого PR — #1245 на `c9635304` всё ещё CONFLICTING и всё ещё содержит rewrite
+`model_validate_json`, который `ee32a2b` теперь блокирует. Если его перебазируют и смержат без откатa этой
+строки, новый тест упадёт, и причина будет видна, — правильный исход. Отмечаю, чтобы merge не выглядел
+неожиданным.
+
+### Границы
+
+Read-only. Эксперимент с rewrite применён в черновом worktree на `origin/main` и откачен; ветки не менялись.
+Счётчики из `tests/test_lordchrist_quote_v6_live_publisher.py` (76 passed guarded, 1 failed под rewrite).
+PR и issue не создавал.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
