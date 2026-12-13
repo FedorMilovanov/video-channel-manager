@@ -271,3 +271,17 @@ def test_legacy_outcome_cannot_mutate_new_attempt(effect: str) -> None:
     with pytest.raises(ValueError, match="no intent binding"):
         apply_provider_outcome(ledger, prepared.envelope, legacy)
     assert ledger.model_dump_json() == before
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("retryable", v) for v in [1, 0, "yes", "true", "false"]] + [("schema_version", True), ("schema_version", 1.0)],
+)
+def test_untyped_retry_evidence_never_resolves_live_intent(key, value):
+    _, _, _, ledger, envelope = _runtime()
+    before = ledger.model_dump_json()
+    raw = _failure(envelope, effect="confirmed_absent", retryable=False).model_dump(mode="json")
+    raw[key] = value
+    with pytest.raises(ValidationError):
+        GenericProviderOutcome.model_validate(raw)
+    assert ledger.model_dump_json() == before

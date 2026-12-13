@@ -20,13 +20,13 @@ class GenericProviderOutcome(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-provider-outcome"]
-    schema_version: Literal[1]
+    schema_version: int = Field(strict=True, ge=1, le=1)
     publication_id: str = Field(min_length=5, max_length=96)
     provider_payload_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     # Older archived outcomes lack this field; newly emitted outcomes bind the attempt.
     intent_id: str | None = Field(default=None, min_length=16, max_length=128)
     provider_effect: GenericSendProviderEffect
-    retryable: bool = False
+    retryable: bool = Field(default=False, strict=True)
     error: str | None = Field(default=None, max_length=1000)
     receipt: GenericSendReceipt | None = None
 

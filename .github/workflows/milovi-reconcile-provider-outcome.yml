@@ -113,12 +113,13 @@ jobs:
           python - <<'PY'
           import os
           from pathlib import Path
+          from video_channel_manager.telegram_evidence import parse_evidence
           from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
 
           path = Path(os.environ["STATE_DIR"]) / "content/telegram/milovi-cake/feed-dispatches" / (
               f"{os.environ['SOURCE_RUN_ID']}-{os.environ['SOURCE_RUN_ATTEMPT']}"
           ) / "dispatch.json"
-          dispatch = GenericDispatchEnvelope.model_validate_json(path.read_text(encoding="utf-8"))
+          dispatch = GenericDispatchEnvelope.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
           if dispatch.workflow_run_id != os.environ["SOURCE_RUN_ID"]:
               raise SystemExit("durable dispatch run id differs from recovery request")
           if dispatch.workflow_run_attempt != os.environ["SOURCE_RUN_ATTEMPT"]:
