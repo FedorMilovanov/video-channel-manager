@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from tools.audit_run_funnel import (
+    classify_refusal,
     RunFunnel,
     build_runs,
     classify_steps,
@@ -10,6 +11,7 @@ from tools.audit_run_funnel import (
     dominant_stage,
     funnel,
     publications_per_successful_run,
+    refused_by_design,
     slot_closed_by_design,
 )
 
@@ -80,3 +82,18 @@ def test_build_runs_ignores_missing_steps() -> None:
     assert runs[0].run_id == 7
     assert runs[0].stage == "gate"
     assert runs[0].produced_publication is False
+
+
+def test_refusal_markers_are_distinct_buckets() -> None:
+    assert classify_refusal("scheduled_slot_not_open_yet: opens at 10:00") == "too_early"
+    assert classify_refusal("scheduled slot morning is already verified for 2026-12-12") == "slot_done"
+
+
+def test_unrecognised_annotation_is_other_not_a_known_bucket() -> None:
+    # "Process completed with exit code 1." arrives when the CI gate kills the run.
+    assert classify_refusal("Process completed with exit code 1.") == "other"
+
+
+def test_refused_by_design_counts_only_deliberate_refusals() -> None:
+    reasons = ["too_early", "slot_done", "other", "too_early"]
+    assert refused_by_design(reasons) == 3

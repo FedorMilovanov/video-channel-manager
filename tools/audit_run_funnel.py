@@ -58,6 +58,37 @@ def classify_steps(step_names: Iterable[str]) -> str:
     return "gate"
 
 
+# Refusal reasons are emitted as check-run annotations and are the only place the
+# publisher's own words survive a completed run. Matching is deliberately narrow:
+# an unrecognised message is `other`, never silently folded into a known bucket.
+REFUSAL_MARKERS: tuple[tuple[str, str], ...] = (
+    ("scheduled_slot_not_open_yet", "too_early"),
+    ("is already verified for", "slot_done"),
+)
+
+
+def classify_refusal(message: str) -> str:
+    """Classify a single check-run annotation into a funnel bucket.
+
+    A run killed by the CI gate emits an unrelated message and lands in `other`;
+    a run that completed with no annotation at all is *not* passed here, because
+    "no reason given" and "reason we do not recognise" are different facts.
+    """
+    for marker, bucket in REFUSAL_MARKERS:
+        if marker in message:
+            return bucket
+    return "other"
+
+
+def refused_by_design(reasons: Iterable[str]) -> int:
+    """Runs the publisher refused on purpose, which is not the same as failure.
+
+    These are the runs that make a green tick meaningless: they cost a runner,
+    they are counted as attempts, and they cannot publish by construction.
+    """
+    return sum(1 for reason in reasons if reason in {"too_early", "slot_done"})
+
+
 def funnel(runs: Iterable[RunFunnel]) -> dict[str, int]:
     """Count runs by deepest stage reached, keeping zeroes visible."""
     counts = {"total": 0, "job_started": 0, "gate": 0, "prepare": 0, "intent": 0, "send": 0}
