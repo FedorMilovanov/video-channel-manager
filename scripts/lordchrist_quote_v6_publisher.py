@@ -1003,6 +1003,55 @@ def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, re
     )
 
 
+def resolve_blocked_item(
+    root: Path,
+    *,
+    publication_id: str,
+    reason: str,
+    resolved_by: str,
+    resolution: str = "skip",
+) -> None:
+    """Clear one terminal entry so the strict queue can advance again.
+
+    `strict_next_post` treats any state outside {published, skipped, pending} as a hard
+    barrier, so a single `failed` (or unresolved `unknown`) entry stops every later card
+    indefinitely. `skip-blocked` cannot help there: it refuses cleared cards, which is
+    exactly what a content-fault failure leaves behind. This command is the deliberate,
+    evidenced counterweight -- it never sends, never touches an item that could have
+    reached the provider, and never relaxes the may_exist barrier.
+    """
+    queue = dispatch_release_and_queue(root)
+    path = root / STATE_PATH / STATE_LEDGER
+    ledger = load_ledger(path, queue)
+    guard_cross_track(root)
+    entry = ledger.entries.get(publication_id)
+    if entry is None:
+        raise ValueError(f"unknown publication_id: {publication_id}")
+    if entry.state not in {"failed", "unknown"}:
+        raise ValueError(f"resolve-blocked requires a terminal entry; {publication_id} is in state {entry.state}")
+    entry = resolve_entry(
+        ledger,
+        publication_id,
+        resolution=resolution,  # type: ignore[arg-type]
+        evidence_note=reason,
+        resolved_by=resolved_by,
+        now=utc_now(),
+    )
+    save_ledger(path, ledger)
+    print(
+        json.dumps(
+            {
+                "resolved": True,
+                "publication_id": publication_id,
+                "state": entry.state,
+                "provider_effect": entry.provider_effect,
+                "reconciliation_note": entry.reconciliation_note,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -1017,6 +1066,7 @@ def main() -> int:
             "migrate-editorial-v5",
             "migrate-attribution-spacing-v6",
             "skip-blocked",
+            "resolve-blocked",
             "prepare",
             "send",
         ),
@@ -1054,6 +1104,16 @@ def main() -> int:
         if not args.publication_id or not args.reason:
             raise ValueError("skip-blocked requires --publication-id and --reason")
         skip_rights_blocked_item(
+            root,
+            publication_id=args.publication_id,
+            reason=args.reason,
+            resolved_by=args.resolved_by,
+        )
+        return 0
+    if args.command == "resolve-blocked":
+        if not args.publication_id or not args.reason:
+            raise ValueError("resolve-blocked requires --publication-id and --reason")
+        resolve_blocked_item(
             root,
             publication_id=args.publication_id,
             reason=args.reason,
