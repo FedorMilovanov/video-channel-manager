@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import re
 import zipfile
 import zlib
@@ -138,3 +139,42 @@ def review_history(directory: Path, *, today: date) -> dict[str, Any]:
         accepted=sorted(accepted, key=lambda r: r["scheduled_at"]),
     )
     return review
+
+
+def acceptance_snapshot(directory: Path) -> dict[str, Any]:
+    """Export only validated, time-independent evidence. Never consume a caller-supplied report."""
+    # The calendar classification is discarded; the same four archives always yield identical bytes.
+    review = review_history(directory, today=date(2026, 10, 25))
+    if review["status"] != "historical_only":
+        raise ValueError("incomplete VK archive evidence; no snapshot")
+    return {
+        "schema_name": "video-channel-manager.vk-postponed-acceptance",
+        "schema_version": 1,
+        "project_key": "lord-god-strength",
+        "owner_id": -60805374,
+        "wall_visibility": "unknown",
+        "execution_authorized": False,
+        "missing_apply_run": review["missing_apply_run"],
+        "runs": [dict(run, archive_sha256=pin.digest) for run, pin in zip(review["runs"], ARCHIVES, strict=True)],
+        "accepted": [
+            {
+                key: row[key]
+                for key in ("run_id", "operation_id", "source_id", "remote_id", "scheduled_at", "archived_readback")
+            }
+            for row in review["accepted"]
+        ],
+    }
+
+
+def export_acceptance(directory: Path) -> tuple[bytes, list[str]]:
+    """Return reproducible JSON and numbered, single-line parts for the Checks API."""
+    snapshot = acceptance_snapshot(directory)
+    data = (json.dumps(snapshot, sort_keys=True, indent=2) + "\n").encode("ascii")
+    digest = hashlib.sha256(data).hexdigest()
+    rows = snapshot.pop("accepted")
+    parts = [snapshot] + [rows[i : i + 10] for i in range(0, len(rows), 10)]
+    messages = []
+    for i, part in enumerate(parts, 1):
+        payload = json.dumps(part, sort_keys=True, separators=(",", ":"))
+        messages.append(f"VK_ACCEPTANCE_V1 {digest} {i}/{len(parts)} {payload}")
+    return data, messages

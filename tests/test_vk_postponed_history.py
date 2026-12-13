@@ -188,3 +188,34 @@ def test_cli_does_not_use_historical_receipts_as_current_wall_evidence(tmp_path,
     assert json.loads(capsys.readouterr().out) == plan
     with pytest.raises(SystemExit, match="cannot overwrite"):
         backlog.main(args + ["--out", str(tmp_path / f"{history.ARCHIVES[0].artifact}.zip")])
+
+
+def test_export_is_opt_in_and_reproducible_from_checks(tmp_path, monkeypatch):
+    workflow = yaml.safe_load(Path(".github/workflows/lordchrist-release-backlog.yml").read_text())
+    assert workflow[True]["workflow_dispatch"]["inputs"]["export_vk_acceptance"]["default"] is False
+    step = next(s for s in workflow["jobs"]["report"]["steps"] if "export_acceptance" in s.get("run", ""))
+    assert (
+        step["if"]
+        == "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.export_vk_acceptance"
+    )
+    assert "GH_TOKEN" not in str(step)
+    archive = tmp_path / "vk-history"
+    archive.mkdir()
+    with pytest.raises(ValueError, match="no snapshot"):
+        history.acceptance_snapshot(archive)
+    _fixtures(archive, monkeypatch)
+    out, notices = history.export_acceptance(archive)
+    digest = hashlib.sha256(out).hexdigest()
+    parts = []
+    for i, line in enumerate(notices, 1):
+        prefix = f"VK_ACCEPTANCE_V1 {digest} {i}/7 "
+        assert line.startswith(prefix) and len(line) < 5000
+        parts.append(json.loads(line.removeprefix(prefix)))
+    assert len(parts) == 7
+    rebuilt = dict(parts[0], accepted=[row for part in parts[1:] for row in part])
+    assert out == (json.dumps(rebuilt, sort_keys=True, indent=2) + "\n").encode("ascii")
+    assert rebuilt == history.acceptance_snapshot(archive)
+    assert len(rebuilt["accepted"]) == 57 and not rebuilt["execution_authorized"]
+    assert rebuilt["wall_visibility"] == "unknown" and rebuilt["missing_apply_run"] == 40146004759
+    assert b"must-not-leak" not in out and b"slot_day" not in out
+    assert [r["archive_sha256"] for r in rebuilt["runs"]] == [p.digest for p in history.ARCHIVES]
