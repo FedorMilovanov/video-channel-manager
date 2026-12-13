@@ -6,11 +6,20 @@ import re
 import secrets
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+    model_serializer,
+    SerializerFunctionWrapHandler,
+)
 
+from video_channel_manager.telegram_retry_policy import RetryAttempt
 from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
@@ -47,6 +56,27 @@ class GenericLedgerEntry(BaseModel):
     bot_id: int | None = Field(default=None, strict=True)
     bot_username: str | None = None
     last_error: str | None = None
+
+    # One consumed attempt, not an active intent. No retry writer exists.
+    retry_evidence: RetryAttempt | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_entry(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.retry_evidence is None:
+            data.pop("retry_evidence", None)
+        return data
+
+    def pending_blocker(self) -> str | None:
+        if self.state != "pending":
+            return f"strict queue blocked by {self.publication_id} in state {self.state}"
+        # Only an untouched row can enter the first-dispatch or expiry path.
+        pristine = GenericLedgerEntry(
+            publication_id=self.publication_id, provider_payload_sha256=self.provider_payload_sha256
+        )
+        if self != pristine:
+            return f"strict queue blocked by {self.publication_id}: prior attempt requires reconciliation"
+        return None
 
     def _require_dispatch_provenance(self) -> None:
         if not self.intent_id or len(self.intent_id) < 16:
@@ -125,6 +155,18 @@ class GenericPublicationLedger(BaseModel):
                 if entry.message_id in message_ids:
                     raise ValueError("receipt identity differs: duplicate Telegram message within the channel")
                 message_ids.add(entry.message_id)
+            evidence = entry.retry_evidence
+            if evidence is not None:
+                if (
+                    entry.state != "pending"
+                    or not evidence.retryable
+                    or evidence.provider_effect != entry.provider_effect
+                    or evidence.payload_digest != entry.provider_payload_sha256
+                    or evidence.release_digest != self.release_digest
+                    or evidence.observed_at_utc is None
+                ):
+                    raise ValueError("retry evidence differs from pending no-effect entry")
+                intents.append(evidence.intent_id)
             if entry.intent_id is not None:
                 intents.append(entry.intent_id)
         if len(intents) != len(set(intents)):
@@ -286,7 +328,7 @@ def skip_expired_pending(
         entry = ledger.entries[item.publication_id]
         if entry.state in {"published", "skipped"}:
             continue
-        if entry.state != "pending":
+        if entry.pending_blocker():
             break
         _, end = publication_window(release, item.publication_id)
         if effective_now < end:
@@ -638,8 +680,8 @@ def strict_next_item(
         entry = ledger.entries[item.publication_id]
         if entry.state in {"published", "skipped"}:
             continue
-        if entry.state != "pending":
-            return None, f"strict queue blocked by {item.publication_id} in state {entry.state}"
+        if blocker := entry.pending_blocker():
+            return None, blocker
         return item, "next pending publication"
     return None, "release complete"
 
