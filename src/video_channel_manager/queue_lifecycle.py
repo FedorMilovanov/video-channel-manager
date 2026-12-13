@@ -153,6 +153,19 @@ def evaluate_queue(
     published, pending, skipped, blocked, unknown, ambiguous = map(
         count, ("published", "pending", "skipped", "blocked", "unknown", "ambiguous")
     )
+    # A mixed window can start today (no missed date yet) or in the past.
+    # Only classify it when the dated range actually straddles the report day.
+    if window == "mixed" and pending:
+        schedule = stats.get("pending_schedule")
+        if isinstance(schedule, dict):
+            try:
+                first = date.fromisoformat(schedule["earliest"])
+                last = date.fromisoformat(schedule["latest"])
+            except (KeyError, TypeError, ValueError):
+                pass
+            else:
+                if first <= today <= last and first < last:
+                    window = "expired" if first < today else "today"
     consistency = DRIFT_UNREADABLE
     if observed is None:
         consistency, reason = UNMONITORED, "no observation for this queue"
@@ -206,7 +219,7 @@ def evaluate_queue(
         unknown=unknown,
         ambiguous=ambiguous,
         runtime_status=runtime if isinstance(runtime, str) else None,
-        pending_window_status=window if isinstance(window, str) else None,
+        pending_window_status=stats.get("pending_window_status") if isinstance(window, str) else None,
         consistency=consistency,
         reasons=(reason,),
     )

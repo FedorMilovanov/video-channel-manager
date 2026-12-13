@@ -560,3 +560,25 @@ def test_registry_cannot_redirect_or_duplicate_a_report_key():
 )
 def test_contradictory_ids_or_unbound_coverage_never_imply_drain(patch):
     assert drain_state(_series(published=8, skipped=0, expired_skips=[], **patch)) is None
+
+
+@pytest.mark.parametrize(
+    "first,expected",
+    [
+        ("2026-12-12", CONSISTENT),
+        ("2026-12-11", DRIFT_EXPIRED_CALENDAR),
+        (None, DRIFT_UNREADABLE),
+        ("2026-12-13", DRIFT_UNREADABLE),
+    ],
+)
+def test_mixed_calendar_distinguishes_today_from_past_slots(first, expected):
+    status = _series(
+        published=0,
+        pending=8,
+        skipped=0,
+        expired_skips=[],
+        pending_window_status="mixed",
+        pending_schedule={"earliest": first, "latest": "2026-12-15"},
+    )
+    assert status.consistency == expected
+    assert drain_state(status) is None
