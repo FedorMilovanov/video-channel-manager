@@ -37,6 +37,27 @@ jobs:
             --disable-pip-version-check --only-binary=:all: \
             -r requirements/telegram-publisher.txt
           "$runtime/bin/python" -m pip check
+      - name: Sample current slot health without acquiring a writer
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rc=0
+          PYTHONPATH=src "$RUNNER_TEMP/lordchrist-backlog-runtime/bin/python" -m scripts.lordchrist_slot_watch \
+            > "$RUNNER_TEMP/slot-watch.json" || rc=$?
+          {
+            echo '## Publication windows (read-only sample)'
+            echo '```json'
+            cat "$RUNNER_TEMP/slot-watch.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$rc" in
+            0) ;;
+            1) echo '::warning title=lordchrist-slot-watch::Check pending, skipped or blocked slot in summary; do not replay' ;;
+            *) echo '::warning title=lordchrist-slot-watch::Incomplete evidence; verify independently before drawing conclusions' ;;
+          esac
       - name: Fetch durable Telegram ledger refs read-only
         shell: bash
         run: |
