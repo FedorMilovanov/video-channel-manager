@@ -14,7 +14,7 @@ Before changing provider-facing, workflow, state, release, or artifact code, rea
 1. `docs/operations/current-state.md` — current operational interpretation and provider boundaries.
 2. `docs/operations/project-identity-registry.md` — canonical project/provider identities.
 3. The exact owning issue for the requested scope.
-4. The relevant runbook/contract, especially:
+4. The relevant runbook/contract, especially (for personal Telegram Stories research, documentary photos, design, caption or manual handoff, first read [docs/operations/telegram-premium-stories.md](docs/operations/telegram-premium-stories.md); local-only, not an @lordchrist target or publication authority):
    - `docs/operations/operational-artifact-standard.md`
    - `docs/operations/operational-package-acceptance.md`
    - `docs/operations/retirement-registry-v1.json`
