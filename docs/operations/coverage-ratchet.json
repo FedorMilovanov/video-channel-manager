@@ -1,7 +1,7 @@
 {
   "schema_name": "video-channel-manager.coverage-ratchet",
   "schema_version": 1,
-  "updated_at_utc": "2026-12-12T22:17:17Z",
+  "updated_at_utc": "2026-12-13T05:58:48Z",
   "measured_python": "3.11",
   "command": "python -m pytest --cov=video_channel_manager --cov-report=json:coverage.json",
   "total_floor": 90.0,
@@ -32,6 +32,7 @@
     "src/video_channel_manager/application/operation_reasoning.py": 86.66,
     "src/video_channel_manager/application/plan_guard.py": 94.44,
     "src/video_channel_manager/application/plan_preview.py": 82.35,
+    "src/video_channel_manager/charnock_catchup.py": 95.53,
     "src/video_channel_manager/charnock_release_approval.py": 97.36,
     "src/video_channel_manager/cli/__init__.py": 100.0,
     "src/video_channel_manager/cli/_content_commands.py": 100.0,

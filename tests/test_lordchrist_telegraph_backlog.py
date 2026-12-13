@@ -1086,3 +1086,32 @@ jobs:
 
 def test_backlog_render_does_not_equate_pending_with_send_authority(tmp_path):
     assert "Pending — состояние ledger, а не разрешённая к отправке очередь." in backlog.render(_plan(tmp_path))
+
+
+def test_catchup_view_proves_missed_charnock_slots_without_authorizing_a_send() -> None:
+    import json
+
+    entries = {
+        slot["publication_id"]: {
+            "publication_id": slot["publication_id"],
+            "state": "published",
+            "provider_effect": "verified",
+            "telegram_message_id": slot["original_deleted_telegram_message_id"],
+        }
+        for slot in json.loads(
+            (
+                backlog.ROOT
+                / "content/telegram/lordchrist/telegraph-v1/charnock"
+                / "charnock-recovery-calendar-v3-20261124.json"
+            ).read_text(encoding="utf-8")
+        )["slots"]
+    }
+    view = backlog.build_catchup_view(backlog.ROOT, entries, today=date(2026, 12, 12))
+    assert view["read_only"] is True and view["sends_authorized"] is False
+    assert view["missed_count"] == 4
+    assert "lordchrist-telegraph-charnock-13" in view["held_slots_excluded"]
+    assert "отправка не разрешена" in backlog.render_catchup(view)
+
+    missing = backlog.build_catchup_view(backlog.ROOT, None, today=date(2026, 12, 12))
+    assert missing["source_status"] == "unavailable"
+    assert missing["detail"] == "ledger_unavailable"

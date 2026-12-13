@@ -19,6 +19,11 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from video_channel_manager.charnock_catchup import (
+    CharnockCatchupError,
+    plan_catchup,
+    render as render_catchup,
+)
 from video_channel_manager.queue_lifecycle import (
     REGISTRY_PATH,
     QueueLifecycleError,
@@ -554,6 +559,22 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
     }
 
 
+def build_catchup_view(repo_root: Path, ledger: dict[str, Any] | None, *, today: date) -> dict[str, Any]:
+    """Read-only catch-up plan for Charnock slots whose reviewed date has passed.
+
+    The plan proves non-publication and proposes dates; it never authorizes a
+    send.  Any unavailable calendar or ledger is reported, never invented.
+    """
+
+    if ledger is None:
+        return {"source_status": "unavailable", "detail": "ledger_unavailable", "missed": []}
+    try:
+        plan = plan_catchup(repo_root=repo_root, ledger=ledger, today=today)
+    except (CharnockCatchupError, RuntimeError, OSError, ValueError) as exc:
+        return {"source_status": "unavailable", "detail": str(exc), "missed": []}
+    return plan
+
+
 def load_calendar_manifest(path: Path) -> dict[str, dict[str, Any]]:
     """Read exact reviewed incident bindings, never a proposal file."""
     document = _read_json(path)
@@ -1035,6 +1056,7 @@ def build_plan(
     if external_channels is not None:
         result_plan["external_channels"] = external_channels
     result_plan["queue_lifecycle"] = build_lifecycle_view(repo_root, result_plan, today=today)
+    result_plan["charnock_catchup"] = build_catchup_view(repo_root, ledger, today=today)
     return result_plan
 
 
@@ -1154,6 +1176,12 @@ def render(plan: dict[str, Any]) -> str:
         lines.extend(lifecycle.get("lines") or [])
     elif lifecycle.get("source_status") == "unavailable":
         lines.append(f"\nЖИЗНЕННЫЙ ЦИКЛ ОЧЕРЕДЕЙ: реестр недоступен — {lifecycle.get('detail')}")
+    catchup = plan.get("charnock_catchup") or {}
+    if catchup.get("source_status") is None:
+        lines.append("")
+        lines.append(render_catchup(catchup))
+    elif catchup.get("source_status") == "unavailable":
+        lines.append(f"\nВОССТАНОВЛЕНИЕ ПРОПУЩЕННЫХ СЛОТОВ ЧАРНОКА: недоступно — {catchup.get('detail')}")
     if plan["ledger_source"] == "absent":
         lines.append("\nВНИМАНИЕ: ledger не прочитан; все предложения дат отключены.")
     lines.append(
