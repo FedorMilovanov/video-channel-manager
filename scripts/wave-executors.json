@@ -1526,6 +1526,18 @@
         ".github/workflows/lordchrist-release-backlog.yml"
       ],
       "direct_entrypoint": true,
+      "path": "scripts/lordchrist_slot_watch.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "7bc8bf54ffe3bdf02c15518a9d6292fe8b90e9512ae4fb104b88db6eecbc129e",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [
+        ".github/workflows/lordchrist-release-backlog.yml"
+      ],
+      "direct_entrypoint": true,
       "path": "scripts/lordchrist_telegraph_backlog.py",
       "private_imports": [],
       "project_owner": "lord-god-strength",
