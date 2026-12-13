@@ -15,7 +15,10 @@ groups:
         annotations:
           summary: 'VCM {{ $labels.lane }}: нет свежего замера. Проверить таймер, часы и сбор метрик.'
       - alert: VcmSlotEvidenceUnknown
-        expr: vcm_slot_evidence_unknown{job="vcm-slot-watch"} == 1
+        expr: |
+          (vcm_slot_evidence_unknown{job="vcm-slot-watch"} == 1)
+          or (vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch",lane="quiz"}
+              unless vcm_slot_recovery_open{job="vcm-slot-watch",lane="quiz"})
         labels:
           severity: warning
         annotations:
@@ -41,3 +44,9 @@ groups:
           severity: warning
         annotations:
           summary: 'Quote V6: осталось карточек — {{ $value }}. Подготовить следующую серию к проверке, не запускать автоматически.'
+      - alert: VcmQuizRecoveryOpen
+        expr: vcm_slot_recovery_open{job="vcm-slot-watch",lane="quiz"} > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Quiz S04: незакрытых карточек — {{ $value }}. Сверить recovery.items и решения владельца. Не повторять отправку.'

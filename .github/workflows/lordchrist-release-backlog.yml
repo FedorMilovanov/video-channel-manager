@@ -56,6 +56,9 @@ jobs:
           if jq -e '.lanes.quote.stock.status | . == "low" or . == "empty"' "$RUNNER_TEMP/slot-watch.json" >/dev/null; then
             echo '::warning title=lordchrist-quote-stock::Review Quote V6 successor; seven or fewer cards remain. No automatic activation.'
           fi
+          if jq -e '.lanes.quiz.recovery.items | length > 0' "$RUNNER_TEMP/slot-watch.json" >/dev/null; then
+            echo '::warning title=lordchrist-quiz-recovery::Review unresolved S04 cards in recovery.items even after a successful slot. Reconcile first; no replay.'
+          fi
           case "$rc" in
             0) ;;
             1) echo '::warning title=lordchrist-slot-watch::Check pending, skipped or blocked slot in summary; do not replay' ;;
