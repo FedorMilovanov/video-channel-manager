@@ -597,6 +597,7 @@ def test_read_only_admission_executes_without_provider_or_state_write(
     import runpy
     from types import SimpleNamespace
 
+    monkeypatch.setattr(publisher, "blocking_publication_id", lambda *_: None)
     admission_script = tmp_path / "scheduled_admission.py"
     admission_script.write_text(script, encoding="utf-8")
     output = tmp_path / "output"

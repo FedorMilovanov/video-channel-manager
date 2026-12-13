@@ -26,6 +26,7 @@ from video_channel_manager.telegram_presentation import (
     _RenderBuilder,
     formatting_entities_match,
 )
+from video_channel_manager.telegram_retry_policy import RetryAttempt, RetryDecision, plan_recorded_retry
 from video_channel_manager.telegram_state import (
     blocking_publication_id,
     daily_slot_closed_reason,
@@ -577,6 +578,10 @@ def send(root: Path) -> int:
                 "retryable": exc.retryable,
                 "retry_after_seconds": exc.retry_after_seconds,
             }
+            if exc.retryable is True:
+                # Anchor the delay at the response, never at intent preparation.
+                rejection["observed_at_utc"] = utc_now().isoformat()
+                rejection["payload_sha256"] = envelope.payload_sha256
     except Exception as exc:
         # No duplicate after uncertain transport or provider parsing.
         entry.state = "unknown"
@@ -1027,26 +1032,10 @@ def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, re
     )
 
 
-def resolve_blocked_item(
-    root: Path,
-    *,
-    publication_id: str,
-    reason: str,
-    resolved_by: str,
-) -> None:
-    """Local skip only: no requeue, ambiguous reconciliation or implicit retry."""
-    queue = dispatch_release_and_queue(root)
-    path = root / STATE_PATH / STATE_LEDGER
-    ledger = load_ledger(path, queue)
-    guard_cross_track(root)
-    entry = ledger.entries.get(publication_id)
-    if entry is None:
-        raise ValueError(f"unknown publication_id: {publication_id}")
-    if entry.state != "failed" or entry.provider_effect != "confirmed_absent":
-        raise ValueError("resolve-blocked requires a terminal entry with confirmed absence")
-    if blocking_publication_id(queue, ledger) != publication_id:
-        raise ValueError("resolution must name the exact strict blocker")
-
+def _bound_v6_failure(
+    root: Path, queue: QuoteV6NativeQueue, ledger: TelegramLedger, publication_id: str
+) -> tuple[Path, Path, str, DispatchEnvelope]:
+    entry = ledger.entries[publication_id]
     # The local ledger alone cannot distinguish a retryable 429 from a 400.
     # Bind the persisted outcome and dispatch to the same committed state snapshot.
     run, attempt = entry.workflow_run_id or "", entry.workflow_run_attempt or ""
@@ -1067,6 +1056,143 @@ def resolve_blocked_item(
         or dispatch.prepared_at_utc != entry.attempted_at_utc
     ):
         raise ValueError("terminal dispatch evidence differs from the failed entry")
+    return state_root, evidence, base, dispatch
+
+
+def _retry_history(
+    state_root: Path, base: str, queue: QuoteV6NativeQueue, latest: DispatchEnvelope
+) -> tuple[RetryAttempt, ...]:
+    """Read only committed artifacts. Missing attempts cannot reset the budget."""
+    directory = "content/telegram/lordchrist/dispatches/v6"
+    paths = _state_git(state_root, "ls-tree", "-r", "--name-only", base, "--", directory).splitlines()
+    folders = {Path(path).parent for path in paths}
+    history: list[RetryAttempt] = []
+
+    def read(folder: Path, name: str) -> dict:
+        raw = _state_git(state_root, "show", f"{base}:{folder.as_posix()}/{name}.json")
+        data = json.loads(raw, object_pairs_hook=unique_json_object)
+        if not isinstance(data, dict):
+            raise ValueError("malformed V6 evidence")
+        return data
+
+    for folder in folders:
+        raw = read(folder, "dispatch")
+        if not isinstance(raw.get("publication_id"), str):
+            raise ValueError("unidentified V6 dispatch")
+        if raw["publication_id"] != latest.publication_id:
+            continue
+        dispatch = DispatchEnvelope.model_validate(raw)
+        verify_dispatch_against_queue(queue, dispatch)
+        if (
+            folder != Path(directory) / f"{dispatch.workflow_run_id}-{dispatch.workflow_run_attempt}"
+            or dispatch.dispatch_mode != "scheduled"
+            or dispatch.scheduled_slot != "morning"
+            or dispatch.target.chat_id != latest.target.chat_id
+            or dispatch.target.bot_id != latest.target.bot_id
+            or not dispatch.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX)
+            or DispatchEnvelope.model_validate(read(folder, "claim")) != dispatch
+        ):
+            raise ValueError("unbound scheduled dispatch")
+        outcome = read(folder, "outcome")
+        rejection = outcome.pop("rejection", None)
+        effect = outcome.get("provider_effect")
+        if (
+            outcome
+            != {
+                "publication_id": dispatch.publication_id,
+                "queue_digest": dispatch.queue_digest,
+                "intent_id": dispatch.intent_id,
+                "run_id": dispatch.workflow_run_id,
+                "attempt": dispatch.workflow_run_attempt,
+                "state": "failed",
+                "provider_effect": effect,
+                "message_id": None,
+                "message_url": None,
+            }
+            or not isinstance(rejection, dict)
+            or set(rejection) != {"code", "retryable", "retry_after_seconds", "observed_at_utc", "payload_sha256"}
+        ):
+            raise ValueError("missing exact V6 failure outcome")
+        code = rejection["code"]
+        if effect == "confirmed_absent":
+            if type(code) is not int or code != 429:
+                raise ValueError("not an explicit throttle")
+        elif effect != "not_dispatched" or code is not None or rejection["retry_after_seconds"] is not None:
+            raise ValueError("unproven transport failure")
+        observed = rejection["observed_at_utc"]
+        if rejection["payload_sha256"] != dispatch.payload_sha256 or not isinstance(observed, str):
+            raise ValueError("missing retry observation or mismatched payload")
+        history.append(
+            RetryAttempt(
+                intent_id=dispatch.intent_id,
+                workflow_run_id=dispatch.workflow_run_id,
+                workflow_run_attempt=dispatch.workflow_run_attempt,
+                release_digest=dispatch.queue_digest,
+                payload_digest=dispatch.payload_sha256,
+                dispatch_mode=dispatch.dispatch_mode,
+                attempted_at_utc=dispatch.prepared_at_utc,
+                observed_at_utc=datetime.fromisoformat(observed),
+                provider_effect=effect,
+                retryable=rejection["retryable"],
+                retry_after_seconds=rejection["retry_after_seconds"],
+            )
+        )
+    history.sort(key=lambda item: item.attempted_at_utc)
+    if not history or history[-1].intent_id != latest.intent_id:
+        raise ValueError("ledger is not the final recorded attempt")
+    return tuple(history)
+
+
+def review_failed_retry(root: Path, queue: QuoteV6NativeQueue, ledger: TelegramLedger, now: datetime) -> RetryDecision:
+    """Diagnostic only: every disposition leaves the writer blocked."""
+    publication_id = blocking_publication_id(queue, ledger)
+    if publication_id is None or ledger.entries[publication_id].state != "failed":
+        return RetryDecision("RECONCILE_REQUIRED", "no proven failed head")
+    try:
+        state, _, base, latest = _bound_v6_failure(root, queue, ledger, publication_id)
+        history = _retry_history(state, base, queue, latest)
+        if _state_git(state, "rev-parse", "HEAD") != base:
+            raise ValueError("state changed during review")
+        start = datetime.combine(now.astimezone(MOSCOW).date(), time(10), tzinfo=MOSCOW)
+        return plan_recorded_retry(
+            history,
+            release_digest=queue.digest,
+            payload_digest=latest.payload_sha256,
+            dispatch_mode="scheduled",
+            provider_effect=ledger.entries[publication_id].provider_effect,
+            now=now,
+            window_start=start,
+            window_end=start + timedelta(minutes=660),
+            next_run_id=os.environ.get("GITHUB_RUN_ID", ""),
+            next_run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT", ""),
+        )
+    except (ValueError, OverflowError, OSError):
+        # Do not forward untrusted evidence or Git output into Actions annotations.
+        return RetryDecision("RECONCILE_REQUIRED", "missing or inconsistent committed retry evidence")
+
+
+def resolve_blocked_item(
+    root: Path,
+    *,
+    publication_id: str,
+    reason: str,
+    resolved_by: str,
+) -> None:
+    """Local skip only: no requeue, ambiguous reconciliation or implicit retry."""
+    queue = dispatch_release_and_queue(root)
+    path = root / STATE_PATH / STATE_LEDGER
+    ledger = load_ledger(path, queue)
+    guard_cross_track(root)
+    entry = ledger.entries.get(publication_id)
+    if entry is None:
+        raise ValueError(f"unknown publication_id: {publication_id}")
+    if entry.state != "failed" or entry.provider_effect != "confirmed_absent":
+        raise ValueError("resolve-blocked requires a terminal entry with confirmed absence")
+    if blocking_publication_id(queue, ledger) != publication_id:
+        raise ValueError("resolution must name the exact strict blocker")
+
+    state_root, evidence, base, dispatch = _bound_v6_failure(root, queue, ledger, publication_id)
+    run, attempt = dispatch.workflow_run_id, dispatch.workflow_run_attempt
     outcome = json.loads(
         _state_git(state_root, "show", f"{base}:{evidence.as_posix()}/outcome.json"),
         object_pairs_hook=unique_json_object,
