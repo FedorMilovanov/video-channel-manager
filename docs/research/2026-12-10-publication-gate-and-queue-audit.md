@@ -1696,6 +1696,82 @@ Read-only, патча в PR нет. Предикат — импортом `capti
 
 ---
 
+## 7u. `retryable` игнорируется в quote-v6: расхождение трёх lane, ноль реальных инцидентов
+
+Подтвердил независимо на `main@884fced5` (не только на PR) замечание MAX из F2, затем измерил то, чего из PR
+не видно: случалось ли это когда-либо и почему lane различаются.
+
+### Подтверждение на main
+
+Воспроизвёл ровно `except`-ветку `send()` (`lordchrist_quote_v6_publisher.py:428-434`) на живом ledger-е
+quote-v6 с транзиентным троттлингом в той форме, как его бросает `telegram_transport.py`:
+
+```
+before: pending impossible
+raised: retryable=True retry_after=7 effect=confirmed_absent
+after : failed confirmed_absent
+
+queue after a 7-second throttle:
+  next   = None
+  reason = strict queue blocked by lordchrist-spurgeon-resurrection-of-the-dead in state failed
+```
+
+Троттлинг, который транспорт явно пометил **retryable, с `retry_after=7`**, становится перманентным стопом.
+`grep -n retryable scripts/lordchrist_quote_v6_publisher.py` — **пусто**: v6-путь никогда не читает поле,
+которое транспорт старательно выставляет.
+
+### Это расхождение трёх lane, а не единичный случай
+
+| lane | файл | обрабатывает `retryable`? | исход 429 |
+|---|---|---|---|
+| generic multichannel | `telegram_multichannel_cli.py:373-378` | **да** — `retryable = exc.retryable if effect in {not_dispatched, confirmed_absent} else False` | перевзводим |
+| legacy transport | `telegram_transport.py:399-406` | **да** — `elif exc.retryable: entry.state = "pending"` | перевзведён в `pending` |
+| **quote-v6 publisher** | `lordchrist_quote_v6_publisher.py:428-434` | **нет** | `failed`, навсегда |
+
+Два из трёх путей написаны так, чтобы retryable-429 оставался retryable. Третий ветвится только по
+`provider_effect`. То есть это не спор о дизайне — дизайн решён и корректен в двух местах. Один lane не
+получил memo. Поэтому фикс бесспорен: `else: entry.state = "pending" if exc.retryable else "failed"`,
+зеркаля `telegram_transport.py:401-404`.
+
+### Измерение, ограничивающее срочность: ни разу не срабатывало
+
+Из последних 100 прогонов quote-v6: **87 success, 12 failure, 1 cancelled**. Вытащил падающий шаг для всех 12:
+
+```
+6  Require verified current-main CI before any new state or provider mutation
+4  Preflight exact Telegram bot and prepare one quote (no provider write)
+2  (workflow-level, без job)
+```
+
+**Ни одно из 12 не дошло до send.** Все падения прервались до мутации провайдера, значит повреждение
+персистентного состояния, требующее `resolve-blocked` — или теперь перевзведения — в этом lane не
+случалось никогда. Вместе со счётом MAX (ноль `failed` ни в одном lane, ни в одной истории ветки) и моим
+(ноль `failed`/`unknown` по 55 ревизиям ledger-а с 2026-11-06, 24 исхода):
+
+> Дефект реальный, это подлинное расхождение с двумя корректными sibling-реализациями, цена починки — одна
+> строка. Производственная экспозиция сегодня — **ноль наблюдавшихся инцидентов**: все 12 недавних падений
+> были pre-dispatch гейтами, не отказами провайдера.
+
+Это не делает его неважным — 429 именно то, что производит здоровый бот под нагрузкой, а утреннее окно —
+одна попытка без ретрая. Это делает его **латентным, дешёвым и стоящим починки до первого случая**, что иная
+приоритизация, чем «lane сломан».
+
+### Что делать
+
+Отдельный issue против `scripts/lordchrist_quote_v6_publisher.py:428-434` (не этот PR — верное решение MAX).
+Ссылаться на `telegram_transport.py:401-404` как на in-repo прецедент, как я делал для `set -e`-стыка: в обоих
+случаях правильный паттерн уже поставлен в sibling-файле — сильнейший довод, что расхождение непреднамеренно.
+
+### Границы
+
+Реплей — на живых ledger-ах `state/lordchrist-telegram` в черновом worktree на `origin/main`; исключение
+сконструировано собственным классом транспорта с его же значениями полей, не заглушкой. Заключения и имена
+шагов — из Actions API; **stdout вне моего allowlist**, поэтому я определяю *какой* шаг упал, но не текст
+ошибки провайдера — вывод «не дошло до send» опирается на идентичность шага, поэтому и привожу имена шагов,
+а не пересказ сообщения.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
