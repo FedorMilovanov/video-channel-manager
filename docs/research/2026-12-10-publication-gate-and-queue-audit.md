@@ -1925,6 +1925,86 @@ hatch.
 
 ---
 
+## 7x. Ре-проверка через ~6 часов и 189 коммитов: моё ревью `resolve-blocked` перекрыто, `retryable` открыт в суженной форме
+
+Живое состояние: `main@77ba23f` (`Merge #1260`), на 189 коммитов впереди того, против чего я ревьюил. `#1244`
+MERGEABLE; `#1245` и `#1250` CONFLICTING; `#1249` выпал из открытых. Оба PR, которые я ревьюил исполнением
+(`#1249`, `#1248`), разрешились — один смержен, другой закрыт; ни один не пере-обсуждаю.
+
+### Моё ревью `resolve-blocked` перекрыто — main уже сделал то ужесточение, о котором я просил
+
+На `77ba23f`:
+
+```python
+if entry.state != "failed" or entry.provider_effect != "confirmed_absent":
+    raise ValueError("resolve-blocked requires a terminal entry with confirmed absence")
+if blocking_publication_id(queue, ledger) != publication_id:
+    raise ValueError("resolution must name the exact strict blocker")
+```
+
+Строго лучше того, что я ревьюил: allowlist `{"failed", "unknown"}` убран, `unknown` отвергается outright,
+эффект обязан быть `confirmed_absent`, а не просто не-`may_exist`, и id обязан называть **точный strict
+блокер**. Плюс проверяется committed outcome-артефакт и `resolution="skip"` связывается в обоих местах.
+Моя просьба «сузить до `{"failed"}` и сформулировать реальный инвариант» реализована тщательнее, чем я
+предлагал. Эту часть снимаю как ожидающую.
+
+### Но односторонний путь оператора остался
+
+```
+$ grep -n "resolution" scripts/lordchrist_quote_v6_publisher.py
+1015:        resolution="skip",
+1223:        resolution="skip",
+$ grep add_argument | grep -i resolution     -> ничего
+```
+
+Интроспекция `resolve_blocked_item` — список параметров **без `resolution`**; в CLI нет `--resolution`; оба
+вызова `skip` жёсткие. А `review_failed_retry`, новая функция, потребляющая персистентное retry-доказательство,
+документирована и реализована как:
+
+```python
+"""Diagnostic only: every disposition leaves the writer blocked."""
+```
+
+То есть архитектура теперь: 429 персистится как `failed` с полной записью `rejection` (`code=429`,
+`retryable=True`, `retry_after_seconds`, `observed_at_utc`, `payload_sha256`), `review_failed_retry` умеет
+**классифицировать**, безопасен ли re-arm, а `resolve_blocked_item` умеет только **skip**. Доказательство для
+requeue существует и валидируется; кода, который действует по нему утвердительно, нет.
+
+Дефектом не называю: docstring прямо говорит, что это намеренно — «diagnostic only» это решение дизайна, не
+недосмотр. Но дверь оператора по-прежнему односторонняя: на вероятнейшем транзиентном отказе единственное
+доступное разрешение выбрасывает отревьюенную цитату навсегда. Если requeue планируется автоматически в
+следующей фазе — хорошо; если оператор должен уметь — примитива всё ещё нет.
+
+### `retryable`: открыт, и моё описание было слишком сильным
+
+`send()` на `main` по-прежнему ветвится только по `provider_effect` для состояния, троттлинг становится
+`failed`. Изменилось то, что `retryable` и `retry_after_seconds` теперь **персистятся** в валидированном
+пятиключевом `rejection`, а `_retry_history` реконструирует `RetryAttempt` из committed outcome-артефактов
+state-ветки. Потеря информации, которую я описывал («транспорт ставит флаг, который никто не читает»), теперь
+верна лишь наполовину: `send()` по-прежнему не действует по нему, но система больше его не отбрасывает.
+Это меняет фикс: пробел теперь в **решении**, а не в **доказательстве**.
+
+Отзываю точно: я говорил, что v6-lane «никогда не читает `retryable`». Это верно про `send()` и больше не
+верно про lane. Исправлено.
+
+### Что бы я спросил
+
+Честный открытый вопрос: `RECONCILE_REQUIRED` в `review_failed_retry` — заглушка или конечное состояние?
+Docstring «every disposition leaves the writer blocked» читается как намеренная фазовая граница. Если
+следующая фаза должна потреблять положительный `RetryDecision` и requeue, то ожидающая работа ровно такая:
+действовать по disposition и дать `resolve_blocked_item` `--resolution` для ручного случая. Если следующей
+фазы нет, то 429 — перманентная потеря по дизайну, и это надо записать там, где оператор найдёт, потому что
+из CLI-help и из docstring `send()` это неочевидно.
+
+### Границы
+
+Читал против `origin/main@77ba23f` в черновом worktree с живым ledger-ом quote-v6 (24 published, 6 pending,
+по-прежнему ноль `failed`). Метод-интроспекция импортированного модуля, чтобы подтвердить список параметров, а
+не читать текст сигнатуры. Провайдер не вызывался, записей в защищённые ветки нет, PR и issue не создавал —
+действующая инструкция — read-only review.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
