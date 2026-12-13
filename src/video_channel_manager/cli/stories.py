@@ -16,7 +16,8 @@ import typer
 
 stories_app = typer.Typer(no_args_is_help=True, help="Prepare and check personal Telegram Stories offline.")
 BASELINE_LIMIT = 2048
-WATCH_CHARACTERS = "\u00a0\u200b\u200c\u200d\u2060\u2800\ufeff\ufe0f"
+BLANK_GLYPHS = "\u115f\u1160\u3164\uffa0\u2800"
+WATCH_CHARACTERS = BLANK_GLYPHS + "\u00a0\u200b\u200c\u200d\u2060\ufeff\ufe0f"
 
 
 def caption_metrics(text: str, limit: int) -> dict[str, object]:
@@ -54,12 +55,7 @@ def caption_metrics(text: str, limit: int) -> dict[str, object]:
             "PASS"
             if 0 < count <= limit
             and "\x00" not in final
-            and any(
-                not char.isspace()
-                and char not in WATCH_CHARACTERS
-                and unicodedata.category(char) not in {"Cc", "Cf", "Cs"}
-                for char in final
-            )
+            and any(unicodedata.category(char)[0] in "LNPS" and char not in BLANK_GLYPHS for char in final)
             else "FAIL"
         ),
         "watched_characters": dict(sorted(watched.items())),

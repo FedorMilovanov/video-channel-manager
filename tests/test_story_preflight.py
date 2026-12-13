@@ -196,3 +196,16 @@ def test_stories_command_is_registered_in_main_cli() -> None:
     result = CliRunner().invoke(app, ["content", "stories", "check", "--help"])
     assert result.exit_code == 0, result.output
     assert "Observed Story limit" in result.output
+
+
+@pytest.mark.parametrize(
+    "blank",
+    ["\u115f", "\u1160", "\u3164", "\uffa0", "\u2800", "\u0301", "\u093e", "\u20dd", "\ufe0e", "\U000e0100", "\ue000"],
+)
+def test_story_requires_a_base_character_without_stripping_marks(blank: str) -> None:
+    assert caption_metrics(blank * 3 + "\n", 2048)["status"] == "FAIL"
+    for base in ("한", "7", "!", "😀"):
+        text = base + blank
+        report = caption_metrics(text, 2048)
+        assert report["status"] == "PASS"
+        assert report["sha256"] == hashlib.sha256(text.encode()).hexdigest()

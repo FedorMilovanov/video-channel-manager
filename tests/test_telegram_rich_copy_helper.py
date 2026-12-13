@@ -366,19 +366,21 @@ async function main() {
   }
   await reject(message, 'строка\x00текст');
 
-  // Story-only nonempty check: match Python isspace() and WATCH_CHARACTERS.
+  // Story-only: marks, private use and blank fillers cannot supply the base character.
   const blankCodePoints = [
     0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x85,
     0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
     0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
+    0x115f, 0x1160, 0x3164, 0xffa0, 0x0301, 0x093e, 0x20dd, 0xfe0e, 0xe0100, 0xe000,
     0x01, 0x200e, 0x202e, 0x2066, 0x2069, 0x200b, 0x200c, 0x200d, 0x2060, 0x2800, 0xfeff, 0xfe0f
   ];
   for (const variant of ['plain', 'rich', 'markers']) {
     const story = harness({variant});
     for (const blank of [...blankCodePoints.map(c => String.fromCodePoint(c)), '\u200b\u2800', '']) {
       await reject(story, blank);
+      await reject(story, blank.repeat(3) + '\n');
     }
-    for (const visible of ['История', '👨‍👩‍👧‍👦', '✈️', 'А\u2060Б']) {
+    for (const visible of ['한', '7', '!', 'e\u0301', 'История', '👨‍👩‍👧‍👦', '✈️', 'А\u2060Б']) {
       const prior = story.writes.length;
       await story.click(visible);
       assert.equal(story.writes.length, prior + 1);
