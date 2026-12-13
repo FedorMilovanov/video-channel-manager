@@ -59,6 +59,9 @@ def test_expired_v3_warning_survives_last_future_slot(tmp_path):
     for summary, level in [
         ("calendar_at_risk_7d=0 | v3_expired_review=5", "warning"),
         ("calendar_at_risk_7d=1", "warning"),
+        ("lifecycle_review=unknown", "warning"),
+        ("lifecycle_review=12", "warning"),
+        ("lifecycle_review=0", "notice"),
         ("calendar_at_risk_7d=0", "notice"),
     ]:
         (tmp_path / "artifacts/report.txt").write_text(summary + "\n", encoding="utf-8")
