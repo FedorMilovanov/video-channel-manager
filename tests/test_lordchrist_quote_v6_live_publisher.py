@@ -635,3 +635,97 @@ def test_read_only_admission_executes_without_provider_or_state_write(
     assert f"Quote V6 admission: {status}:" in detail
     assert "lordchrist-quote-test" in detail
     assert ("::warning::" in capsys.readouterr().out) == (status in {"blocked", "expired"})
+
+
+def test_resolve_blocked_clears_a_terminal_entry_and_lets_the_queue_advance(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A terminal head stops every later card; the operator unblock must actually unstick it.
+
+    `strict_next_post` returns None for any state outside {published, skipped, pending}, and
+    `skip-blocked` refuses cleared cards - which is exactly what a non-retryable content fault
+    (400 message is too long, unparseable entities, chat not found) leaves behind. Without a
+    deliberate unblock the lane stays down until someone hand-edits protected state.
+    """
+    from video_channel_manager.telegram_state import strict_next_post
+
+    publisher, queue, ledger_path, _envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    ledger = publisher.load_ledger(ledger_path, queue)
+    entry = ledger.entries[FIRST_ID]
+    entry.state = "failed"
+    entry.provider_effect = "confirmed_absent"
+    entry.intent_id = None
+    publisher.save_ledger(ledger_path, ledger)
+
+    assert strict_next_post(queue, ledger) == (
+        None,
+        f"strict queue blocked by {FIRST_ID} in state failed",
+    )
+
+    publisher.resolve_blocked_item(
+        tmp_path,
+        publication_id=FIRST_ID,
+        reason="provider rejected with 400 message is too long; no provider effect is possible",
+        resolved_by="operator:test",
+    )
+
+    resolved = publisher.load_ledger(ledger_path, queue)
+    assert resolved.entries[FIRST_ID].state == "skipped"
+    assert resolved.entries[FIRST_ID].provider_effect == "impossible"
+    post, _reason = strict_next_post(queue, resolved)
+    assert post is not None, "the queue must advance past a resolved terminal entry"
+
+
+def test_resolve_blocked_refuses_everything_that_is_not_a_proven_no_effect(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The unblock must never become a way to skip an item that might have been sent."""
+    publisher, queue, ledger_path, _envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    ledger = publisher.load_ledger(ledger_path, queue)
+    assert ledger.entries[FIRST_ID].state == "dispatching"
+    ledger.entries[FIRST_ID].state = "pending"
+    ledger.entries[FIRST_ID].provider_effect = "impossible"
+    ledger.entries[FIRST_ID].intent_id = None
+    publisher.save_ledger(ledger_path, ledger)
+
+    with pytest.raises(ValueError, match="requires a terminal entry"):
+        publisher.resolve_blocked_item(
+            tmp_path,
+            publication_id=FIRST_ID,
+            reason="should be refused while the entry is still pending",
+            resolved_by="operator:test",
+        )
+
+    with pytest.raises(ValueError, match="unknown publication_id"):
+        publisher.resolve_blocked_item(
+            tmp_path,
+            publication_id="no-such-card",
+            reason="should be refused for an id that does not exist",
+            resolved_by="operator:test",
+        )
+
+    # An unresolved provider effect must stay blocking: skipping it could hide a real message.
+    ledger = publisher.load_ledger(ledger_path, queue)
+    entry = ledger.entries[FIRST_ID]
+    entry.state = "unknown"
+    entry.provider_effect = "may_exist"
+    entry.intent_id = "protected-git-v1-" + "c" * 32
+    entry.dispatch_mode = "manual"
+    entry.workflow_run_id = "778"
+    entry.workflow_run_attempt = "1"
+    entry.attempted_at_utc = publisher.utc_now()
+    entry.github_sha = "b" * 40
+    entry.github_workflow_sha = "b" * 40
+    entry.actual_chat_id = -1001295216957
+    entry.actual_chat_username = "lordchrist"
+    entry.bot_id = 8716602202
+    entry.bot_username = "preaching_mp3_bot"
+    publisher.save_ledger(ledger_path, ledger)
+
+    with pytest.raises(ValueError, match="skip is forbidden while a provider effect is unresolved"):
+        publisher.resolve_blocked_item(
+            tmp_path,
+            publication_id=FIRST_ID,
+            reason="must not skip an entry whose message may exist",
+            resolved_by="operator:test",
+        )
