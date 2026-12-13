@@ -219,3 +219,24 @@ def test_export_is_opt_in_and_reproducible_from_checks(tmp_path, monkeypatch):
     assert rebuilt["wall_visibility"] == "unknown" and rebuilt["missing_apply_run"] == 40146004759
     assert b"must-not-leak" not in out and b"slot_day" not in out
     assert [r["archive_sha256"] for r in rebuilt["runs"]] == [p.digest for p in history.ARCHIVES]
+
+
+def test_retained_acceptance_matches_export_and_archive_inventory():
+    path = Path(__file__).resolve().parents[1] / "docs/audits/2026-12-13-vk-postponed-acceptance-v1.json"
+    raw = path.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == "0ee34bf8f0e5d5945d96de012600d2dc61144570f57cc5924d687e0b0c36873c"
+    snapshot = json.loads(raw)
+    assert snapshot["execution_authorized"] is False
+    assert snapshot["wall_visibility"] == "unknown"
+    assert snapshot["missing_apply_run"] == 40146004759
+    assert snapshot["owner_id"] == -60805374
+    rows = snapshot["accepted"]
+    assert len(rows) == 57
+    for field in ("operation_id", "source_id", "remote_id", "scheduled_at"):
+        assert len({row[field] for row in rows}) == len(rows)
+    assert {row["archived_readback"] for row in rows} == {"unavailable"}
+    for run, pin in zip(snapshot["runs"], history.ARCHIVES, strict=True):
+        assert run["status"] == "validated"
+        assert (run["run_id"], run["artifact_id"], run["archive_sha256"]) == (pin.run, pin.artifact, pin.digest)
+        assert sum(row["run_id"] == pin.run for row in rows) == run["accepted"] == pin.accepted
+        assert (run["provider_rejected"], run["not_attempted"]) == (pin.rejected, pin.not_attempted)
