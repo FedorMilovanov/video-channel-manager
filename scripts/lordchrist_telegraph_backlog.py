@@ -2311,6 +2311,22 @@ def render(plan: dict[str, Any]) -> str:
                 )
             for lane_key, s in svodka["lanes"].items():
                 lines.append(_render_lane(f"{svodka.get('channel_username', '@deep_info_life')} ({lane_key})", s))
+    if vk := plan.get("vk_postponed_history"):
+        count = vk.get("accepted_count", "unknown")
+        lines[0] += f" | vk_historical_accepted={count}"
+        if vk["status"] == "historical_only":
+            lines[0] += (
+                f" vk_future_dates={vk['slot_days'].get('future', 0)} vk_archived_readback={vk['archived_readbacks']}"
+            )
+        lines.append(
+            f"\nVK 60805374: архивные принятия в отложенные — {count}. Журнал apply {vk['missing_apply_run']} недоступен. Видимость на стене неизвестна; не повторять."
+        )
+        for run in vk["runs"]:
+            lines.append(f"  {run['run_id']}/1: {run['status']}")
+        for item in vk.get("accepted", []):
+            lines.append(
+                f"  {item['scheduled_at']} — {item['remote_id']} — {item['source_id']} ({item['slot_day']}; архивная проверка: {item['archived_readback']})"
+            )
     lifecycle = plan.get("queue_lifecycle", {})
     if lifecycle.get("source_status") == "complete":
         lines[0] += f" | lifecycle_review={len(lifecycle['review_lanes'])}"
@@ -2616,6 +2632,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--milovi-ledger-ref", help="optional git ref for read-only @MiloviCake state summary")
     parser.add_argument("--svodka-ledger-ref", help="optional git ref for read-only @deep_info_life state summary")
     parser.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
+    parser.add_argument("--vk-archive-dir", type=Path, help="Local pinned VK apply ZIPs; historical acceptance only")
     parser.add_argument("--quiz-runs", type=Path, help="Read-only scheduled run pages (gh api --paginate | jq -s)")
     parser.add_argument("--today", help="override for tests: YYYY-MM-DD")
     parser.add_argument("--start", help="first proposed date: YYYY-MM-DD (default: today's remaining midday slot)")
@@ -2695,6 +2712,13 @@ def main(argv: list[str] | None = None) -> int:
         channel_lanes=channel_lanes,
         external_channels=external_channels,
     )
+    archive_inputs: tuple[Path, ...] = ()
+    if args.vk_archive_dir:
+        from video_channel_manager.vk_postponed_history import ARCHIVES, review_history
+
+        directory = resolve(args.vk_archive_dir)
+        archive_inputs = tuple(directory / f"{pin.artifact}.zip" for pin in ARCHIVES)
+        plan["vk_postponed_history"] = review_history(directory, today=today)
     if state_commit:
         if _state_commit(root) != state_commit:
             raise SystemExit("protected state moved during report; repeat the observation")
@@ -2716,7 +2740,8 @@ def main(argv: list[str] | None = None) -> int:
             root,
             requested_out,
             (resolve(args.queue), resolve(args.ledger), resolve(args.manifest))
-            + ((args.quiz_runs,) if args.quiz_runs else ()),
+            + ((args.quiz_runs,) if args.quiz_runs else ())
+            + archive_inputs,
         )
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(plan, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
