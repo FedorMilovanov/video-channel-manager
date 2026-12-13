@@ -14,13 +14,14 @@ import hashlib
 import json
 import re
 import subprocess
+import unicodedata
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from video_channel_manager.lordchrist_quiz import QUIZ_DIGEST, QUIZ_LAG_MINUTES, series04_recovery
+from video_channel_manager.lordchrist_quiz import QUIZ_DIGEST, QUIZ_LAG_MINUTES, QUIZ_V2_DIGEST, series04_recovery
 from video_channel_manager.queue_lifecycle import (
     REGISTRY_PATH,
     QueueLifecycleError,
@@ -1389,6 +1390,11 @@ def _quiz_recovery_review(plan: dict[str, Any]) -> dict[str, Any]:
     evidence = quiz.get("recovery")
     blocks: list[str] = []
     review: dict[str, Any] = {"suppressed_by": blocks, "windows": [], "execution_authorized": False}
+    duplicates = quiz.get("duplicate_review", {})
+    if duplicates.get("status") != "complete":
+        blocks.append("quiz_s04:duplicate_inventory_unresolved")
+    if duplicates.get("matches"):
+        blocks.append("quiz_s04:possible_duplicate")
     history = quiz.get("skip_history", {})
     if history.get("status") != "continuous":
         blocks.append("quiz_s04:history_reconciliation_required")
@@ -1416,6 +1422,7 @@ def _quiz_recovery_review(plan: dict[str, Any]) -> dict[str, Any]:
     ids = {row["publication_id"] for row in rows}
     if (
         quiz["published"] + quiz["skipped"] + quiz["pending"] != quiz["entry_count"]
+        or ids != set(duplicates.get("original_ids", []))
         or ids != set(history.get("skip_commits", {}))
         or ids != set(quiz["expired_skips"])
         or len(ids) != quiz["skipped"]
@@ -1754,9 +1761,15 @@ def render(plan: dict[str, Any]) -> str:
     if quiz:
         missed = (
             len(quiz["expired_skips"])
-            if quiz.get("runtime_status") == "bound" and quiz.get("source_status") == "complete"
+            if quiz.get("runtime_status") == "bound"
+            and quiz.get("source_status") == "complete"
+            and quiz.get("skip_history", {}).get("status") != "reconcile_first"
             else "unknown"
         )
+        duplicates = quiz.get("duplicate_review")
+        if duplicates:
+            count = len(duplicates["matches"]) if duplicates["status"] == "complete" else "unknown"
+            lines[0] += f" | quiz_overlap={count}"
         lines[0] += f" | quiz_next={quiz.get('pending_schedule', {}).get('earliest') or '?'} missed={missed}"
     lines.append(
         "Календарь не подтверждает запуск или отправку. Для Quiz показаны старты schedule, не резервного запуска."
@@ -1825,6 +1838,15 @@ def render(plan: dict[str, Any]) -> str:
     quiz_review = plan.get("quiz_recovery_review")
     if quiz_review:
         lines.append("\nQUIZ S04 — только разбор исходных карточек; не расписание и не разрешение на повтор.")
+        duplicates = quiz.get("duplicate_review", {})
+        if duplicates:
+            lines.append(
+                f"  Сверка Quiz: {duplicates['status']}, карточек: {duplicates['checked_items']}; исходные ID: {', '.join(duplicates['original_ids'])}"
+            )
+            for match in duplicates["matches"]:
+                lines.append(
+                    f"  {match['original_id']} ↔ {match['release_id']}/{match['publication_id']} ({match['state']}, {', '.join(match['matched_on'])}) — сверить, не повторять"
+                )
         for pid, sha in quiz.get("skip_history", {}).get("skip_commits", {}).items():
             lines.append(f"  {pid} — запись о пропуске {sha}")
         for row in quiz.get("recovery", {}).get("items", []):
@@ -1948,6 +1970,126 @@ _QUIZ_INITIAL_STATE = "b9e56913316079bd768aadca58dd587b47a37bed"
 
 # A rewind before the second documented miss cannot silently erase either case.
 _QUIZ_HISTORY_FLOOR = "778347519fe75ad8995b2cb425f6aeef412c9668"
+
+
+def _quiz_paths(root: Path, ref: str, suffix: str) -> set[Path]:
+    raw = subprocess.check_output(
+        ["git", "-C", str(root), "ls-tree", "-rz", "--name-only", ref, "--", QUIZ_S04_LEDGER_PATH.parent.as_posix()],
+        stderr=subprocess.PIPE,
+        timeout=15,
+    )
+    paths = {Path(name) for name in raw.decode().split("\0") if name.endswith(suffix)}
+    if not paths or len(paths) > 64:
+        raise ValueError("missing or oversized quiz inventory")
+    return paths
+
+
+def _quiz_text_keys(payload: Any) -> dict[str, Any]:
+    """Review hints, not identity proofs. Both existing digests include the publication ID."""
+
+    def normalize(text: str) -> str:
+        return "".join(c for c in unicodedata.normalize("NFKC", text).casefold() if c.isalnum())
+
+    question = normalize(payload.question)
+    options = tuple(sorted(normalize(option) for option in payload.options))
+    if not question or not all(options) or payload.poll_type != "quiz":
+        raise ValueError("uncomparable quiz")
+    return {"question": question, "options": options}
+
+
+def _quiz_duplicate_review(root: Path, tip: str, quiz: dict[str, Any]) -> dict[str, Any]:
+    """Compare original misses with bound polls, including retired releases. Never close a case."""
+    from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+    from video_channel_manager.telegram_multichannel_state import (
+        GenericPublicationLedger,
+        verify_ledger_against_release,
+    )
+
+    result: dict[str, Any] = {
+        "status": "reconcile_first",
+        "original_ids": [],
+        "matches": [],
+        "checked_items": 0,
+        "checked_releases": [],
+    }
+    try:
+        # Preserve documented misses even if a later snapshot loses or replaces the S04 ledger.
+        floor = GenericPublicationLedger.model_validate(
+            _read_optional_json_from_ref(root, _QUIZ_HISTORY_FLOOR, QUIZ_S04_LEDGER_PATH)
+        )
+        if floor.release_digest != QUIZ_DIGEST:
+            return result
+        ids = {pid for pid, e in floor.entries.items() if e.state == "skipped"}
+        ids.update(quiz.get("expired_skips", []))
+        result["original_ids"] = sorted(ids)
+        releases = {}
+        for path in sorted(_quiz_paths(root, "HEAD", "-runtime.json")):
+            release = GenericReleaseQueue.model_validate(_read_optional_json_from_ref(root, "HEAD", path))
+            if (
+                release.chat_id != LORDCHRIST_CHAT_ID
+                or release.channel_username != "@lordchrist"
+                or release.digest in releases
+            ):
+                return result
+            releases[release.digest] = release
+        original = releases[QUIZ_DIGEST]
+        verify_ledger_against_release(floor, original)
+        sources = {
+            item.publication_id: _quiz_text_keys(item.payload) for item in original.items if item.publication_id in ids
+        }
+        if sources.keys() != ids:
+            return result
+        paths = _quiz_paths(root, tip, "-ledger.json")
+        baseline_paths = _quiz_paths(root, _QUIZ_HISTORY_FLOOR, "-ledger.json")
+        complete = baseline_paths <= paths
+        for path in sorted(paths):
+            ledger = GenericPublicationLedger.model_validate(_read_optional_json_from_ref(root, tip, path))
+            if path in baseline_paths:
+                baseline = (
+                    floor
+                    if path == QUIZ_S04_LEDGER_PATH
+                    else GenericPublicationLedger.model_validate(
+                        _read_optional_json_from_ref(root, _QUIZ_HISTORY_FLOOR, path)
+                    )
+                )
+                if baseline.release_digest != ledger.release_digest:
+                    complete = False
+            release = releases.pop(ledger.release_digest)
+            verify_ledger_against_release(ledger, release)
+            if release.release_id in result["checked_releases"]:
+                complete = False
+            result["checked_releases"].append(release.release_id)
+            for item in release.items:
+                result["checked_items"] += 1
+                keys = _quiz_text_keys(item.payload)
+                pid = item.publication_id
+                for source_id, source in sources.items():
+                    if ledger.release_digest == QUIZ_DIGEST and pid == source_id:
+                        continue
+                    reasons = [k for k in keys if keys[k] == source[k]]
+                    if pid == source_id:
+                        reasons.append("publication_id")
+                    if reasons:
+                        entry = ledger.entries[pid]
+                        result["matches"].append(
+                            {
+                                "original_id": source_id,
+                                "publication_id": pid,
+                                "release_id": ledger.release_id,
+                                "release_digest": ledger.release_digest,
+                                "state": entry.state,
+                                "provider_effect": entry.provider_effect,
+                                "message_id": entry.message_id,
+                                "matched_on": reasons,
+                                "next_action": "reconcile_first",
+                            }
+                        )
+        # Only the exact known inert trainer preview may lack its own ledger.
+        if complete and QUIZ_DIGEST not in releases and set(releases) <= {QUIZ_V2_DIGEST}:
+            result["status"] = "complete"
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError, TypeError, OverflowError):
+        pass
+    return result
 
 
 def _quiz_history(root: Path, tip: str, quiz: dict[str, Any]) -> dict[str, Any]:
@@ -2080,6 +2222,7 @@ def main(argv: list[str] | None = None) -> int:
         quiz["schedule_coverage"] = _quiz_coverage(quiz, args.quiz_runs)
         if state_commit:
             quiz["skip_history"] = _quiz_history(root, state_commit, quiz)
+            quiz["duplicate_review"] = _quiz_duplicate_review(root, state_commit, quiz)
     external_channels = summarize_external_channels(
         root,
         milovi_ref=args.milovi_ledger_ref,

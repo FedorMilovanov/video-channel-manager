@@ -1558,6 +1558,7 @@ def recovery_plan(tmp_path):
         entry_count=8,
         skipped=2,
         expired_skips=["first", "second"],
+        duplicate_review=dict(status="complete", matches=[], original_ids=["first", "second"], checked_items=8),
         skip_history=dict(status="continuous", skip_commits={"first": "a" * 40, "second": "b" * 40}),
         recovery=dict(release_digest=backlog.QUIZ_DIGEST, calendar_end="2026-12-15T13:00:00+03:00", items=rows),
     )
@@ -1675,3 +1676,153 @@ def test_quiz_review_render_blockers_and_candidate_identity(recovery_plan):
     assert "на рассмотрение 2026-12-20T13:00:00+03:00" in backlog.render(plan)
     plan["queue_lifecycle"]["source_status"] = "unavailable"
     assert backlog._quiz_recovery_review(plan)["suppressed_by"] == ["quiz_s04:lifecycle_not_ready"]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "distinct",
+        "question",
+        "options",
+        "same_id",
+        "lost",
+        "unbound",
+        "rebound",
+        "orphan",
+        "wrong_chat",
+        "ambiguous",
+        "no_floor",
+        "no_runtime",
+    ],
+)
+def test_duplicate_review_across_quiz_ids(monkeypatch, recovery_plan, case):
+    from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release
+    from video_channel_manager.telegram_multichannel_state import initialize_ledger
+
+    path = backlog.QUIZ_S04_LEDGER_PATH
+    runtime = path.with_name("lordchrist-quiz-series-04-runtime.json")
+    preview = path.with_name("lordchrist-quiz-series-04-v2-runtime.json")
+    original = load_release(backlog.ROOT / runtime)
+    ledger = initialize_ledger(original).model_dump(mode="json")
+    pid = original.items[0].publication_id
+    ledger["entries"][pid]["state"] = "skipped"
+    floor = backlog._QUIZ_HISTORY_FLOOR
+    tip = "d" * 40
+    docs = {
+        ("HEAD", runtime): original.model_dump(mode="json"),
+        ("HEAD", preview): json.loads((backlog.ROOT / preview).read_text()),
+        (floor, path): ledger,
+        (tip, path): ledger,
+    }
+    # A differently scheduled, differently identified quiz; neither hash is copied.
+    other = original.model_dump(mode="json")
+    other.update(
+        release_id="another-series",
+        release_authorized=False,
+        reviewed_at=None,
+        reviewed_by=None,
+        reviewed_candidate_sha256=None,
+        reviewed_publication_id=None,
+    )
+    item = other["items"][1]
+    other["items"] = [item]
+    new_id = pid if case == "same_id" else "another-publication-id"
+    item.update(publication_id=new_id, sequence=1, source_sha256="sha256:" + "8" * 64)
+    payload = item["payload"]
+    payload.update(publication_id=new_id, provider_payload_sha256="sha256:" + "9" * 64)
+    if case == "question":
+        payload["question"] = original.items[0].payload.question.upper().replace(" ", "\u200b ").rstrip("?") + "!"
+    if case == "options":
+        payload["options"] = list(reversed(original.items[0].payload.options))
+    if case == "wrong_chat":
+        other["chat_id"] = -10
+    release = GenericReleaseQueue.model_validate(other)
+    new_path = path.with_name("other-ledger.json")
+    new_runtime = runtime.with_name("other-runtime.json")
+    docs["HEAD", new_runtime] = other
+    row = dict(
+        ledger["entries"][original.items[1].publication_id],
+        publication_id=new_id,
+        provider_payload_sha256=payload["provider_payload_sha256"],
+    )
+    docs[tip, new_path] = dict(
+        ledger, release_id=release.release_id, release_digest=release.digest, entries={new_id: row}
+    )
+    if case == "lost":
+        del docs[tip, path]
+    if case == "unbound":
+        row["provider_payload_sha256"] = "sha256:" + "0" * 64
+    if case == "rebound":
+        docs[tip, path], docs[tip, new_path] = docs[tip, new_path], docs[tip, path]
+    if case == "orphan":
+        del docs[tip, new_path]
+    if case == "ambiguous":
+        docs[tip, path.with_name("copy-ledger.json")] = ledger
+    if case == "no_floor":
+        del docs[floor, path]
+    if case == "no_runtime":
+        del docs["HEAD", new_runtime]
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda root, ref, p: docs.get((ref, p)))
+    monkeypatch.setattr(
+        backlog,
+        "_quiz_paths",
+        lambda root, ref, suffix: {p for key, p in docs if key == ref and p.name.endswith(suffix)},
+    )
+    review = backlog._quiz_duplicate_review(backlog.ROOT, tip, {})
+    if case != "no_floor":
+        assert review["original_ids"] == [pid]
+    if case in {"distinct", "question", "options", "same_id"}:
+        assert review["status"] == "complete" and review["checked_items"] == 9
+        if case == "distinct":
+            assert not review["matches"]
+            return
+        (match,) = review["matches"]
+        assert match["matched_on"] == ["publication_id" if case == "same_id" else case]
+        assert (
+            match["publication_id"] == new_id
+            and match["original_id"] == pid
+            and match["next_action"] == "reconcile_first"
+        )
+    else:
+        assert review["status"] == "reconcile_first"
+    recovery_plan["channel_lanes"]["quiz_s04"]["duplicate_review"] = review
+    result = backlog._quiz_recovery_review(recovery_plan)
+    assert result["windows"] == []
+    assert (
+        "quiz_s04:possible_duplicate" if review["matches"] else "quiz_s04:duplicate_inventory_unresolved"
+    ) in result["suppressed_by"]
+
+
+def test_quiz_inventory_reads_archives_and_limits_discovery(monkeypatch, tmp_path):
+    archive = b"quiz/archived-old-queues/test-runtime.json"
+    monkeypatch.setattr(backlog.subprocess, "check_output", lambda *a, **kw: archive + b"\0quiz/notes.json\0")
+    assert backlog._quiz_paths(tmp_path, "HEAD", "-runtime.json") == {Path(archive.decode())}
+    with pytest.raises(ValueError):
+        backlog._quiz_paths(tmp_path, "HEAD", "-ledger.json")
+    monkeypatch.setattr(
+        backlog.subprocess,
+        "check_output",
+        lambda *a, **kw: b"".join(str(i).encode() + archive + b"\0" for i in range(65)),
+    )
+    with pytest.raises(ValueError):
+        backlog._quiz_paths(tmp_path, "HEAD", "-runtime.json")
+
+
+def test_quiz_unreliable_history_does_not_report_zero_misses(recovery_plan):
+    plan = recovery_plan
+    quiz = plan["channel_lanes"]["quiz_s04"]
+    quiz.update(
+        blocked=0,
+        ambiguous=0,
+        latest_published_on_moscow=None,
+        queue_digest=backlog.QUIZ_DIGEST,
+        expired_skips=[],
+        skip_history={"status": "reconcile_first"},
+    )
+    quiz["duplicate_review"]["status"] = "reconcile_first"
+    plan["proposal"] = []
+    plan["quiz_recovery_review"] = backlog._quiz_recovery_review(plan)
+    text = backlog.render(plan)
+    assert "missed=unknown" in text and "quiz_overlap=unknown" in text
+    assert "исходные ID: first, second" in text
+    assert not plan["quiz_recovery_review"]["windows"]
