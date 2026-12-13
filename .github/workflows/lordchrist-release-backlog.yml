@@ -47,6 +47,13 @@ jobs:
           rc=0
           PYTHONPATH=src "$RUNNER_TEMP/lordchrist-backlog-runtime/bin/python" -m scripts.lordchrist_slot_watch \
             > "$RUNNER_TEMP/slot-watch.json" || rc=$?
+          # A crashed process may also return 1. jq -e alone can succeed on empty input.
+          if ! jq -se 'length == 1 and (.[0].lanes | (.quote | type == "object") and (.quiz | type == "object"))' \
+              "$RUNNER_TEMP/slot-watch.json" >/dev/null; then
+            echo '::warning title=lordchrist-slot-watch::Incomplete evidence; verify independently before drawing conclusions'
+            echo 'Publication windows: incomplete observer snapshot.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           {
             echo '## Publication windows (read-only sample)'
             echo '```json'

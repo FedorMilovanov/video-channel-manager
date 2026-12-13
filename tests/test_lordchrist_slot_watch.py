@@ -215,16 +215,45 @@ def test_get_only_and_reject_duplicate_json(monkeypatch):
 @pytest.mark.parametrize("rc,marker", [(0, None), (1, "Check pending"), (2, "Incomplete evidence")])
 @pytest.mark.parametrize("stock", ["low", "empty", "above_threshold", "unknown"])
 def test_backlog_sample_warns_without_hiding_the_rest(tmp_path, rc, marker, stock):
+    recovery = {"items": [{"publication_id": "private-id"}]} if rc else {}
+    payload = json.dumps({"lanes": {"quote": {"stock": {"status": stock}}, "quiz": {"recovery": recovery}}})
+    result = _run_sample_step(tmp_path, payload, rc)
+    assert payload in (tmp_path / "summary").read_text()
+    assert ("lordchrist-quiz-recovery" in result.stdout) == bool(rc)
+    assert "private-id" not in result.stdout
+    assert ("lordchrist-quote-stock" in result.stdout) == (stock in {"low", "empty"})
+    assert (marker in result.stdout) if marker else "lordchrist-slot-watch" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    "payload,rc",
+    [
+        ("", 1),
+        ("  ", 0),
+        ("broken", 1),
+        ("{} {}", 0),
+        ("null", 0),
+        ("{}", 1),
+        ('{"lanes":{}}', 0),
+        ('{"status":"snapshot_unavailable"}', 2),
+    ],
+)
+def test_missing_report_is_not_a_slot_or_stock_warning(tmp_path, payload, rc):
+    result = _run_sample_step(tmp_path, payload, rc)
+    assert "Incomplete evidence" in result.stdout
+    assert result.stdout.count("::warning") == 1
+    assert "Check pending" not in result.stdout
+
+
+def _run_sample_step(tmp_path, payload, rc):
     workflow = yaml.safe_load((watch.ROOT / ".github/workflows/lordchrist-release-backlog.yml").read_text())
     assert workflow["permissions"] == {"contents": "read", "actions": "read"}
     step = next(s for s in workflow["jobs"]["report"]["steps"] if "scripts.lordchrist_slot_watch" in s.get("run", ""))
     binary = tmp_path / "lordchrist-backlog-runtime/bin/python"
     binary.parent.mkdir(parents=True)
-    recovery = {"items": [{"publication_id": "private-id"}]} if rc else {}
-    payload = json.dumps({"lanes": {"quote": {"stock": {"status": stock}}, "quiz": {"recovery": recovery}}})
     binary.write_text(f"#!/bin/bash\necho '{payload}'\nexit {rc}\n")
     binary.chmod(0o700)
-    result = subprocess.run(
+    return subprocess.run(
         ["bash", "-c", step["run"]],
         cwd=tmp_path,
         env={"RUNNER_TEMP": str(tmp_path), "GITHUB_STEP_SUMMARY": "summary", "PATH": "/usr/bin:/bin"},
@@ -232,11 +261,6 @@ def test_backlog_sample_warns_without_hiding_the_rest(tmp_path, rc, marker, stoc
         capture_output=True,
         text=True,
     )
-    assert payload in (tmp_path / "summary").read_text()
-    assert ("lordchrist-quiz-recovery" in result.stdout) == bool(rc)
-    assert "private-id" not in result.stdout
-    assert ("lordchrist-quote-stock" in result.stdout) == (stock in {"low", "empty"})
-    assert (marker in result.stdout) if marker else "lordchrist-slot-watch" not in result.stdout
 
 
 @pytest.fixture(scope="module")
