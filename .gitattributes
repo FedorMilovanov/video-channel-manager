@@ -25,3 +25,6 @@ content/telegram/lordchrist/telegraph-v1/charnock/charnock-recovery-calendar-v3-
 content/telegram/lordchrist/telegraph-v1/charnock/lordchrist-telegraph-charnock-06.json text eol=lf
 content/telegram/lordchrist/telegraph-v1/charnock/lordchrist-telegraph-charnock-07.json text eol=lf
 content/telegram/lordchrist/telegraph-v1/charnock/lordchrist-telegraph-charnock-08.json text eol=lf
+
+# Inert bilingual reserve: reader previews and evidence are hashed as LF bytes.
+docs/audits/2026-12-13-lordchrist-quote-reserve/* text eol=lf
