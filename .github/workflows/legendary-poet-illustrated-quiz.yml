@@ -215,8 +215,14 @@ jobs:
         if: inputs.operation == 'publish'
         id: send
         env:
+          GH_TOKEN: ${{ github.token }}
           LEGENDARY_POET_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth" >&2
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
           set +e
           python -m video_channel_manager.telegram_multichannel_cli send-once \
             --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
@@ -251,10 +257,13 @@ jobs:
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
           }
           [[ -f "$OUTCOME_PATH" ]] || { echo "Ambiguous intent remains blocking. Do not retry."; exit 4; }
-          [[ "$INTENT_SHA" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          evidence="$RELEASE_RELATIVE_DIR/dispatches/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          claim_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$claim_sha" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ "$(git -C "$STATE_DIR" rev-parse "$claim_sha^")" == "$INTENT_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" diff-tree --no-commit-id --name-only -r "$claim_sha")" == "$evidence/claim.json" ]]
           python -m video_channel_manager.telegram_multichannel_cli apply-outcome \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" --envelope "$ENVELOPE_PATH" --outcome "$OUTCOME_PATH"
-          evidence="$RELEASE_RELATIVE_DIR/dispatches/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           cp "$OUTCOME_PATH" "$STATE_DIR/$evidence/outcome.json"
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$evidence/outcome.json"
           git -C "$STATE_DIR" commit -m "Record Legendary Poet quiz outcome $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"

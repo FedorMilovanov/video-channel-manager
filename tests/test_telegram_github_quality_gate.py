@@ -298,3 +298,90 @@ def test_quality_gate_http_json_and_parameter_validation(monkeypatch: pytest.Mon
         params.update(kwargs)
         with pytest.raises(ValueError, match=match):
             require_successful_quality_run(**params)
+
+
+@pytest.mark.parametrize(
+    "newer", [_run(id=101, conclusion="failure"), _run(run_attempt=2, status="queued", conclusion=None)]
+)
+def test_no_fallback_to_stale_green(newer):
+    with pytest.raises(ValueError, match="exact current main SHA"):
+        select_successful_quality_run({"workflow_runs": [newer, _run()]}, workflow_file=WORKFLOW, head_sha=SHA)
+
+
+def test_successful_rerun_proves_only_its_own_attempt():
+    latest = _run(run_attempt=2)
+    assert (
+        select_successful_quality_run(
+            {"workflow_runs": [latest, _run(conclusion="failure")]}, workflow_file=WORKFLOW, head_sha=SHA
+        )
+        == latest
+    )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"workflow_runs": [_run()], "total_count": 101},
+        {"workflow_runs": [_run(), None]},
+        {"workflow_runs": [_run(), _run()]},
+        {"workflow_runs": [_run(id=True)]},
+        {"workflow_runs": [_run(run_attempt="1")]},
+        {"workflow_runs": [_run(path=f".github/workflows/{WORKFLOW}@other")]},
+        {},
+    ],
+)
+def test_incomplete_or_unbound_quality_evidence(payload):
+    with pytest.raises(ValueError):
+        select_successful_quality_run(payload, workflow_file=WORKFLOW, head_sha=SHA)
+
+
+def test_main_advances_during_successful_lookup(monkeypatch):
+    refs = iter([_main_ref(), _main_ref("2" * 40)])
+
+    def read(url, *, token):
+        if "/git/ref/" in url:
+            return next(refs)
+        assert "status=success" not in url and "branch=main" in url
+        return {"workflow_runs": [_run()]}
+
+    monkeypatch.setattr(quality_gate, "_safe_github_json", read)
+    with pytest.raises(ValueError, match="no longer"):
+        require_successful_quality_run(
+            api_url="https://api.github.test",
+            repository="owner/repo",
+            token="test",
+            workflow_file=WORKFLOW,
+            head_sha=SHA,
+        )
+
+
+@pytest.mark.parametrize(("remaining", "expected"), [(-1, 0), (0, 0), (1200, 0), (1260, 60), (1620, 420), (3600, 420)])
+def test_admission_wait_preserves_writer_budget(remaining, expected):
+    from datetime import UTC, datetime, timedelta
+
+    end = datetime.fromisoformat("2026-12-12T21:00:00+03:00")
+    now = end.astimezone(UTC) - timedelta(seconds=remaining)
+    assert quality_gate.admission_wait_seconds(end.isoformat(), now=now, requested=420) == expected
+    assert quality_gate.admission_wait_seconds("", now=now, requested=420) == 0
+    with pytest.raises(ValueError, match="timezone-aware"):
+        quality_gate.admission_wait_seconds("2026-12-12T21:00", now=now, requested=420)
+
+
+@pytest.mark.parametrize("workflow", ["lordchrist-quote-v6-publisher", "lordchrist-quiz-series-04-poster"])
+def test_all_scheduled_quality_waits_are_explicit_and_outside_writer(workflow):
+    from pathlib import Path
+    import yaml
+
+    jobs = yaml.safe_load(
+        (Path(__file__).parents[1] / ".github/workflows" / f"{workflow}.yml").read_text(encoding="utf-8")
+    )["jobs"]
+    for name, job in jobs.items():
+        gates = [step for step in job["steps"] if "telegram_github_quality_gate" in step.get("run", "")]
+        if name == "scheduled-admission":
+            assert len(gates) == 1
+            assert gates[0]["env"]["ADMISSION_DEADLINE"] == "${{ steps.admission.outputs.deadline }}"
+            assert '--wait-seconds 420 --admission-deadline "$ADMISSION_DEADLINE"' in gates[0]["run"]
+            assert "deadline=" in next(step["run"] for step in job["steps"] if step.get("id") == "admission")
+        else:
+            assert len(gates) == 2
+            assert all("--wait-seconds 0" in step["run"] for step in gates)

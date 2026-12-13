@@ -423,3 +423,23 @@ def test_scheduled_workflow_rerun_attempt_is_forbidden_but_separate_catch_up_can
     assert rerun.envelope is None
     assert rerun.reason == "scheduled workflow re-runs are forbidden"
     assert ledger.entries[release.items[1].publication_id].state == "pending"
+
+
+def test_verified_message_cannot_satisfy_two_publications(tmp_path):
+    from video_channel_manager.telegram_multichannel_state import load_ledger
+    import json
+
+    profile, binding, release = _authorized_release()
+    ledger = initialize_ledger(release)
+    _publish_first_manual_canary(profile, binding, release, ledger)
+    raw = ledger.model_dump(mode="json")
+    first, second = list(raw["entries"].values())[:2]
+    second.update({k: v for k, v in first.items() if k not in {"publication_id", "provider_payload_sha256"}})
+    second["intent_id"] = "b" * 32
+    path = tmp_path / "ledger.json"
+    path.write_text(json.dumps(raw))
+    with pytest.raises(ValueError, match="duplicate Telegram message"):
+        load_ledger(path, release)
+    path.write_text(ledger.model_dump_json().replace('"state":"pending"', '"state":"unknown","state":"pending"', 1))
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        load_ledger(path, release)

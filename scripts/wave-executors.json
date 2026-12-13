@@ -798,7 +798,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "20f6a1c277b8a7301f6ed1d35ee9ab3c032928f1a56d98265d7e38a7a0b2f08f",
+      "sha256": "e0d192d3996b9d3740812a507eec602ea73db1c1e250e0ce7b2921d3f7a1e4f4",
       "status": "independent_tool"
     },
     {
@@ -1530,7 +1530,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
-      "sha256": "021215436f9c23cd700a56abadf28bd84b09e279b9e228cea158cf0518d2980e",
+      "sha256": "ebff6dfd8da10ad63c3c987934ba122c51f84fc1d33fccb505f9deeb3feb397c",
       "status": "independent_tool"
     },
     {

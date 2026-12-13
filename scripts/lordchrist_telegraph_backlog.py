@@ -14,10 +14,13 @@ import hashlib
 import json
 import re
 import subprocess
+from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from video_channel_manager.telegram_evidence import unique_json_object as _unique_json_object
 
 ROOT = Path(__file__).resolve().parents[1]
 QUEUE_PATH = Path("content/telegram/lordchrist/telegraph-v1/article-queue.json")
@@ -46,6 +49,7 @@ SHORTS_V2_LEDGER_PATH = Path("content/telegram/lordchrist/shorts-v2-publication-
 SUCCESSOR_DEPTH_V3_LEDGER_PATH = Path("content/telegram/lordchrist/successor-depth-v3-publication-ledger.json")
 SUCCESSOR_DEPTH_V3_ACTIVATION_PATH = Path("content/telegram/lordchrist/successor-depth-runtime-activation-v5.json")
 LORDCHRIST_TELEGRAM_POSTER_WORKFLOW_PATH = Path(".github/workflows/lordchrist-telegram-poster.yml")
+RETIREMENT_REGISTRY_PATH = Path("docs/operations/retirement-registry-v1.json")
 RESEARCH_V2_LEDGER_PATH = Path("content/telegram/lordchrist/research-v2/publication-ledger.json")
 RESEARCH_V2_RETIREMENT_PATH = Path("content/telegram/lordchrist/research-v2/retirement.json")
 MILOVI_FEED_INDEX_PATH = Path("content/telegram/milovi-cake/feed/index.json")
@@ -102,6 +106,7 @@ def _ledger_entries(document: Any, *, source: str) -> dict[str, Any]:
         or type(document.get("schema_version")) is not int
         or document.get("schema_version") != 1
         or document.get("project_key") != "lord-god-strength"
+        or document.get("channel_username", "@lordchrist") != "@lordchrist"
         or not isinstance(document.get("entries"), dict)
     ):
         raise SystemExit(f"{source}: invalid or unbound LordChrist ledger; no safe proposal")
@@ -124,15 +129,6 @@ def load_ledger(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     return _ledger_entries(_read_json(path), source=str(path))
-
-
-def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON key: {key}")
-        result[key] = value
-    return result
 
 
 def _read_optional_json_from_ref(root: Path, ref: str, path: Path) -> dict[str, Any] | None:
@@ -164,6 +160,34 @@ def _read_optional_text_from_ref(root: Path, ref: str, path: Path) -> str | None
         raise ValueError("invalid UTF-8 source") from exc
 
 
+def _successor_depth_retirement_registered(root: Path) -> bool:
+    try:
+        registry = _read_optional_json_from_ref(root, "HEAD", RETIREMENT_REGISTRY_PATH)
+    except ValueError:
+        return False
+    if (
+        registry is None
+        or registry.get("schema_name") != "video-manager.retirement-registry"
+        or type(registry.get("schema_version")) is not int
+        or registry["schema_version"] != 1
+        or registry.get("execution_authority") is not False
+        or registry.get("provider_writes_authorized") is not False
+    ):
+        return False
+    families = registry.get("retired_families")
+    if not isinstance(families, list):
+        return False
+    matches = [
+        item for item in families if isinstance(item, dict) and item.get("id") == "lordchrist-successor-depth-v2-v3"
+    ]
+    return (
+        len(matches) == 1
+        and matches[0].get("status") == "retired_non_executable"
+        and matches[0].get("execution_prohibited") is True
+        and matches[0].get("replacement") == ".github/workflows/lordchrist-quote-v6-publisher.yml"
+    )
+
+
 def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
     """Report the current publisher gate separately from historical ledger counts."""
     try:
@@ -181,21 +205,26 @@ def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
             workflow,
         )
         if job_match:
+            # A present job without an explicit condition is enabled by default.
+            execution_status = "enabled"
             lines = job_match.group("body").splitlines()
             for index, line in enumerate(lines):
                 condition_match = re.match(r"^    if:\s*(.*)$", line)
                 if not condition_match:
                     continue
                 condition = condition_match.group(1).strip()
-                if condition in {">-", ">", "|"}:
-                    condition_lines: list[str] = []
-                    for continuation in lines[index + 1 :]:
-                        if continuation.strip() and len(continuation) - len(continuation.lstrip()) < 6:
-                            break
-                        if continuation.strip():
-                            condition_lines.append(continuation.strip())
-                    condition = " ".join(condition_lines)
-                execution_status = "retired" if condition.startswith("false") else "enabled"
+                # YAML folds indented continuation lines in both plain and
+                # folded scalars. Inspect them before accepting a false gate.
+                condition_lines = [] if condition in {">-", ">", "|"} else [condition]
+                for continuation in lines[index + 1 :]:
+                    if continuation.strip() and len(continuation) - len(continuation.lstrip()) <= 4:
+                        break
+                    if continuation.strip():
+                        condition_lines.append(continuation.strip())
+                condition = " ".join(condition_lines)
+                # A false operand followed by OR is not proof of a disabled job.
+                disabled = condition == "false" or (condition.startswith("false &&") and "||" not in condition)
+                execution_status = "retired" if disabled else "enabled"
                 break
 
     try:
@@ -214,11 +243,15 @@ def _successor_depth_v3_lifecycle(root: Path) -> dict[str, str]:
         else:
             activation_status = "authorized" if activation["provider_writes_authorized"] else "not_authorized"
 
+    retirement_registered = _successor_depth_retirement_registered(root)
+    if retirement_registered and activation_status == "authorized":
+        activation_status = "historical_authorization"
     consistency = (
         "mismatch"
-        if execution_status == "retired" and activation_status == "authorized"
+        if (execution_status == "retired" and activation_status == "authorized")
+        or (execution_status == "enabled" and retirement_registered)
         else "consistent"
-        if execution_status == "retired" and activation_status == "not_authorized"
+        if execution_status == "retired" and activation_status in {"not_authorized", "historical_authorization"}
         else "unknown"
     )
     return {
@@ -241,11 +274,24 @@ def _summarize_entries_dict(
 ) -> dict[str, Any]:
     counts = dict.fromkeys(("published", "pending", "skipped", "blocked", "ambiguous", "retired"), 0)
     diagnostics: dict[str, str] = {}
+    message_counts = Counter(
+        row["message_id"] for row in entries.values() if isinstance(row, dict) and _positive_int(row.get("message_id"))
+    )
     latest: datetime | None = None
+    pending_ids: list[str] = []
+    published_ids: dict[str, int] = {}
+    published_dates: set[str] = set()
+    expired_skips: list[str] = []
     pending_dates: list[str] = []
     pending_undated = 0
     for pid, entry in entries.items():
-        if not isinstance(entry, dict) or not pid or entry.get("publication_id") != pid:
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(pid, str)
+            or not pid
+            or pid.strip() != pid
+            or entry.get("publication_id") != pid
+        ):
             counts["ambiguous"] += 1
             diagnostics[pid] = "invalid_receipt_identity"
             continue
@@ -260,17 +306,33 @@ def _summarize_entries_dict(
         elif state == "published" and effect == "verified":
             message_id = entry.get("message_id")
             url = entry.get("message_url")
-            ts = entry.get("published_at_utc") or entry.get("updated_at_utc") or entry.get("scheduled_at")
+            ts = entry.get("published_at_utc")
+            # The Milovi index and Svodka schedule are not send timestamps.
+            username = entry.get("actual_chat_username")
+            chat = entry.get("actual_chat_id")
             published_on = _published_date(ts)
             if (
                 not _positive_int(message_id)
+                or message_counts[message_id] > 1
                 or url != f"https://t.me/{channel.lstrip('@')}/{message_id}"
-                or published_on is None
+                or (ts is not None and published_on is None)
+                or (
+                    channel == "@lordchrist"
+                    and (
+                        published_on is None
+                        or (chat is not None and (type(chat) is not int or chat != LORDCHRIST_CHAT_ID))
+                    )
+                )
+                or (username is not None and username not in (channel, channel.lstrip("@")))
             ):
                 counts["ambiguous"] += 1
                 diagnostics[pid] = "invalid_published_receipt"
                 continue
             counts["published"] += 1
+            published_ids[pid] = message_id
+            if published_on is None:
+                continue
+            published_dates.add(published_on)
             stamp = datetime.fromisoformat(ts)
             if latest is None or stamp > latest:
                 latest = stamp
@@ -295,19 +357,42 @@ def _summarize_entries_dict(
                     "bot_id",
                     "bot_username",
                     "last_error",
+                    "error",
+                    "scheduled_slot",
+                    "resolved_at_utc",
+                    "resolved_by",
+                    "reconciliation_note",
+                    "document_sha256",
+                    "attempt_history",
+                    "retry_history",
+                    "telegram_message_id",
+                    "telegram_claimed_at_utc",
                 )
             ):
                 counts["ambiguous"] += 1
                 diagnostics[pid] = "pending_receipt_has_attempt_evidence"
             else:
                 counts["pending"] += 1
+                pending_ids.append(pid)
                 scheduled_on = _published_date(entry.get("scheduled_at"))
+                if "scheduled_date_moscow" in entry and "scheduled_at" not in entry:
+                    try:
+                        scheduled_on = date.fromisoformat(entry["scheduled_date_moscow"]).isoformat()
+                    except (TypeError, ValueError):
+                        scheduled_on = None
                 if scheduled_on is None:
                     pending_undated += 1
                 else:
                     pending_dates.append(scheduled_on)
+        elif state in ("skipped", "skipped_blocked", "failed", "failed_no_effect") and any(
+            entry.get(field) is not None for field in ("message_id", "message_url", "published_at_utc", "intent_id")
+        ):
+            counts["ambiguous"] += 1
+            diagnostics[pid] = "contradictory_terminal_evidence"
         elif state == "skipped" and effect in {"impossible", "not_dispatched", "confirmed_absent"}:
             counts["skipped"] += 1
+            if str(entry.get("last_error")).startswith("publication freshness deadline expired at "):
+                expired_skips.append(pid)
         elif state in {"skipped_blocked", "failed", "failed_no_effect"} and effect in {
             "impossible",
             "not_dispatched",
@@ -322,6 +407,10 @@ def _summarize_entries_dict(
     return {
         **counts,
         "entry_count": len(entries),
+        "pending_ids": pending_ids,
+        "published_messages": published_ids,
+        "published_dates_moscow": sorted(published_dates),
+        "expired_skips": expired_skips,
         "source_status": "invalid_entries" if diagnostics else "complete",
         "diagnostics": diagnostics,
         "latest_published_on_moscow": latest.astimezone(MOSCOW).date().isoformat() if latest else None,
@@ -348,9 +437,149 @@ def _pending_window_status(stats: dict[str, Any], today: date) -> str:
         return "undated"
     if latest < today.isoformat():
         return "expired"
-    if earliest >= today.isoformat():
+    if earliest == latest == today.isoformat():
+        return "today"
+    if earliest > today.isoformat():
         return "future"
     return "mixed"
+
+
+# Runtime filenames are a closed mapping: never use a ledger-supplied path.
+_RUNTIME = {
+    QUIZ_S03_LEDGER_PATH: {"lordchrist-quiz-series-03-v1": "lordchrist-quiz-series-03-runtime.json"},
+    QUIZ_S04_LEDGER_PATH: {
+        "lordchrist-quiz-series-04-v1": "lordchrist-quiz-series-04-runtime.json",
+        "lordchrist-quiz-series-04-v2": "lordchrist-quiz-series-04-v2-runtime.json",
+    },
+    SHORTS_V1_LEDGER_PATH: {"lordchrist-shorts-v1-20261106": "shorts-v1-release.json"},
+    SHORTS_V2_LEDGER_PATH: {"lordchrist-shorts-v2-20261106": "shorts-v2-release.json"},
+}
+
+
+def _bound_schedule(root: Path, path: Path, doc: dict[str, Any], stats: dict[str, Any]) -> None:
+    from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+    from video_channel_manager.telegram_multichannel_state import (
+        GenericPublicationLedger,
+        verify_ledger_against_release,
+    )
+    from video_channel_manager.telegram_publication_freshness import publication_deadline
+    from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold, require_execution_not_held
+
+    try:
+        ledger = GenericPublicationLedger.model_validate(doc)
+        runtime = path.with_name(_RUNTIME[path][ledger.release_id])
+        raw = _read_optional_json_from_ref(root, "HEAD", runtime)
+        release = GenericReleaseQueue.model_validate(raw)
+        verify_ledger_against_release(ledger, release)
+        if release.chat_id != LORDCHRIST_CHAT_ID:
+            raise ValueError("wrong runtime target")
+        slots = {
+            item.publication_id: {
+                "scheduled_at": item.scheduled_at.astimezone(MOSCOW).isoformat(),
+                "deadline": publication_deadline(
+                    release, item.publication_id, max_lag_minutes=360 if path == QUIZ_S04_LEDGER_PATH else 120
+                )
+                .astimezone(MOSCOW)
+                .isoformat(),
+            }
+            for item in release.items
+            if item.publication_id in stats["pending_ids"] + stats["expired_skips"]
+        }
+    except (KeyError, ValueError, OverflowError):
+        stats["runtime_status"] = "unresolved"
+        stats["pending_schedule"] = {"dated": 0, "undated": stats["pending"], "earliest": None, "latest": None}
+        return
+    try:
+        require_execution_not_held(release)
+    except EditorialExecutionHold:
+        stats["execution_status"] = "editorial_hold"
+    dates = [slot["scheduled_at"][:10] for pid, slot in slots.items() if pid in stats["pending_ids"]]
+    stats.update(
+        runtime_status="bound",
+        slots=slots,
+        pending_schedule={
+            "dated": len(dates),
+            "undated": 0,
+            "earliest": min(dates, default=None),
+            "latest": max(dates, default=None),
+        },
+    )
+
+
+def _research_retirement(doc: dict[str, Any], retirement: dict[str, Any]) -> str:
+    from video_channel_manager.lordchrist_research_retirement import (
+        LordchristResearchRetirement,
+        verify_research_retirement,
+    )
+    from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger
+
+    proof = LordchristResearchRetirement.model_validate(retirement)
+    return verify_research_retirement(proof, GenericPublicationLedger.model_validate(doc)).publication_id
+
+
+def _milovi_inventory(root: Path, ref: str) -> set[str] | None:
+    # An index cannot prove its own completeness. Read the sibling blobs at the same ref.
+    try:
+        data = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                str(root),
+                "ls-tree",
+                "-z",
+                "--end-of-options",
+                f"{ref}:{MILOVI_FEED_INDEX_PATH.parent.as_posix()}",
+            ],
+            stderr=subprocess.PIPE,
+        )
+        recorded = set()
+        for row in data.split(b"\0"):
+            if not row:
+                continue
+            meta, name = row.decode("utf-8").split("\t", 1)
+            if name.startswith("milovi-feed-") and name.endswith(".json"):
+                if not meta.startswith(("100644 blob ", "100755 blob ")):
+                    return None
+                recorded.add(name[:-5])
+        return recorded
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        return None
+
+
+def _milovi_receipts(root: Path, ref: str, entries: dict[str, Any]) -> dict[str, Any]:
+    from video_channel_manager.milovi_telegram_feed import (
+        MiloviFeedIndexEntry,
+        exact_paths,
+        verify_index_receipt,
+        PENDING_NULL_ATTEMPT_FIELDS,
+    )
+    from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+    from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger
+
+    result: dict[str, Any] = {}
+    for pid, raw in entries.items():
+        try:
+            paths = exact_paths(pid)
+            existing = MiloviFeedIndexEntry.model_validate(raw)
+            ledger_doc = _read_optional_json_from_ref(root, ref, paths["ledger"])
+            release = GenericReleaseQueue.model_validate(_read_optional_json_from_ref(root, "HEAD", paths["release"]))
+            ledger = GenericPublicationLedger.model_validate(ledger_doc)
+            verify_index_receipt(existing, release, ledger)
+            entry = ledger_doc["entries"][pid]
+            if entry.get("state") == "pending" and any(field not in entry for field in PENDING_NULL_ATTEMPT_FIELDS):
+                raise ValueError("missing provenance")
+            if entry.get("state") == "published" and (
+                type(raw.get("message_id")) is not int
+                or type(entry.get("actual_chat_id")) is not int
+                or entry["actual_chat_id"] != release.chat_id
+                or type(entry.get("bot_id")) is not int
+                or entry["bot_id"] != release.bot_id
+            ):
+                raise ValueError("invalid target")
+            result[pid] = {**entry, "scheduled_at": release.items[0].scheduled_at.isoformat()}
+        except (ValueError, KeyError, TypeError):
+            result[pid] = None
+    return result
 
 
 def _lane_summary(
@@ -362,7 +591,7 @@ def _lane_summary(
     channel: str,
     schema: str,
     version: int = 1,
-    retired_publication_ids: frozenset[str] = frozenset(),
+    retirement: dict[str, Any] | None = None,
     today: date | None = None,
 ) -> dict[str, Any]:
     try:
@@ -381,12 +610,53 @@ def _lane_summary(
         or not isinstance(entries, dict)
     ):
         return _unavailable_lane("invalid_schema_or_binding")
+    retired_publication_ids: frozenset[str] = frozenset()
+    if retirement is not None:
+        try:
+            retired_publication_ids = frozenset({_research_retirement(doc, retirement)})
+        except ValueError:
+            pass
+    if path == MILOVI_FEED_INDEX_PATH:
+        recorded = _milovi_inventory(root, ref)
+        entries = _milovi_receipts(root, ref, entries)
+        if recorded is not None:
+            for pid in recorded - entries.keys():
+                entries[pid] = None
     stats = _summarize_entries_dict(entries, channel=channel, retired_publication_ids=retired_publication_ids)
+    if path == MILOVI_FEED_INDEX_PATH:
+        if recorded is None:
+            stats["source_status"] = "inventory_unavailable"
+        for pid, entry in entries.items():
+            if entry is None:
+                stats["diagnostics"][pid] = "unbound_feed_index_or_ledger"
     stats["queue_digest"] = doc.get("queue_digest") or doc.get("release_digest") or doc.get("release_sha256")
     stats["release_id"] = doc.get("release_id")
+    if retirement is not None:
+        if retired_publication_ids:
+            stats["execution_status"] = "retired_no_replay"
+        else:
+            stats["retirement_source_status"] = "invalid_schema_or_binding"
+    if path in _RUNTIME:
+        _bound_schedule(root, path, doc, stats)
     if today is not None:
         stats["pending_window_status"] = _pending_window_status(stats, today)
+        if path in (SHORTS_V1_LEDGER_PATH, SHORTS_V2_LEDGER_PATH) and stats["pending_window_status"] == "expired":
+            stats["execution_status"] = "windows_elapsed"
     return stats
+
+
+_GENERIC_SCHEMA = "video-channel-manager.telegram-generic-publication-ledger"
+_QUOTE_SCHEMA = "video-channel-manager.telegram-publication-ledger"
+_CHANNEL_LANES = (
+    ("quote_v6", QUOTE_V6_LEDGER_PATH, _QUOTE_SCHEMA, 3),
+    ("quiz_s03", QUIZ_S03_LEDGER_PATH, _GENERIC_SCHEMA, 1),
+    ("quiz_s04", QUIZ_S04_LEDGER_PATH, _GENERIC_SCHEMA, 1),
+    ("historical", HISTORICAL_LEDGER_PATH, "video-channel-manager.telegram-historical-production-ledger", 1),
+    ("shorts_v1", SHORTS_V1_LEDGER_PATH, _GENERIC_SCHEMA, 1),
+    ("shorts_v2", SHORTS_V2_LEDGER_PATH, _GENERIC_SCHEMA, 1),
+    ("successor_depth_v3", SUCCESSOR_DEPTH_V3_LEDGER_PATH, _QUOTE_SCHEMA, 3),
+    ("research_v2", RESEARCH_V2_LEDGER_PATH, _GENERIC_SCHEMA, 1),
+)
 
 
 def summarize_channel_lanes(root: Path, ref: str, *, today: date | None = None) -> dict[str, Any]:
@@ -397,30 +667,11 @@ def summarize_channel_lanes(root: Path, ref: str, *, today: date | None = None) 
     except ValueError:
         retirement_doc = None
         retirement_status = "invalid_json"
-    retired_research_ids: frozenset[str] = frozenset()
-    if (
-        isinstance(retirement_doc, dict)
-        and retirement_doc.get("schema_name") == "video-channel-manager.lordchrist-research-retirement"
-        and retirement_doc.get("disposition") == "retired_no_replay"
-        and retirement_doc.get("publication_id") == "lordchrist-research-three-preachers-numbers"
-    ):
-        retired_research_ids = frozenset({retirement_doc["publication_id"]})
-    elif retirement_status == "complete":
-        retirement_status = "unavailable" if retirement_doc is None else "invalid_schema_or_binding"
+    if retirement_doc is None and retirement_status == "complete":
+        retirement_status = "unavailable"
 
-    generic = "video-channel-manager.telegram-generic-publication-ledger"
-    quote = "video-channel-manager.telegram-publication-ledger"
     lanes: dict[str, Any] = {}
-    for lane_name, rel_path, schema, version in (
-        ("quote_v6", QUOTE_V6_LEDGER_PATH, quote, 3),
-        ("quiz_s03", QUIZ_S03_LEDGER_PATH, generic, 1),
-        ("quiz_s04", QUIZ_S04_LEDGER_PATH, generic, 1),
-        ("historical", HISTORICAL_LEDGER_PATH, "video-channel-manager.telegram-historical-production-ledger", 1),
-        ("shorts_v1", SHORTS_V1_LEDGER_PATH, generic, 1),
-        ("shorts_v2", SHORTS_V2_LEDGER_PATH, generic, 1),
-        ("successor_depth_v3", SUCCESSOR_DEPTH_V3_LEDGER_PATH, quote, 3),
-        ("research_v2", RESEARCH_V2_LEDGER_PATH, generic, 1),
-    ):
+    for lane_name, rel_path, schema, version in _CHANNEL_LANES:
         stats = _lane_summary(
             root,
             ref,
@@ -429,11 +680,11 @@ def summarize_channel_lanes(root: Path, ref: str, *, today: date | None = None) 
             channel="@lordchrist",
             schema=schema,
             version=version,
-            retired_publication_ids=retired_research_ids if lane_name == "research_v2" else frozenset(),
+            retirement=retirement_doc if lane_name == "research_v2" else None,
             today=today,
         )
         if lane_name == "research_v2":
-            stats["retirement_source_status"] = retirement_status
+            stats.setdefault("retirement_source_status", retirement_status)
         if lane_name == "successor_depth_v3":
             stats.update(_successor_depth_v3_lifecycle(root))
         lanes[lane_name] = stats
@@ -486,7 +737,22 @@ def summarize_external_channels(
                 schema=schema,
                 today=today,
             )
+        # Same target + ID is a reconciliation lead, not proof of identical content.
+        overlaps: dict[str, Any] = {}
+        for lane, stats in svodka_lanes.items():
+            for pid in stats.get("pending_ids", []):
+                other_messages = {
+                    name: other["published_messages"][pid]
+                    for name, other in svodka_lanes.items()
+                    if pid in other.get("published_messages", {})
+                }
+                if other_messages:
+                    overlaps.setdefault(pid, {"pending_lanes": [], "verified_messages": other_messages})[
+                        "pending_lanes"
+                    ].append(lane)
         channels["svodka"] = {
+            "cross_release_review": overlaps,
+            "inventory_complete": all(lane["source_status"] == "complete" for lane in svodka_lanes.values()),
             "channel_username": "@deep_info_life",
             "state_ref": svodka_ref,
             "lanes": svodka_lanes,
@@ -501,6 +767,7 @@ def load_calendar_manifest(path: Path) -> dict[str, dict[str, Any]]:
     if (
         not isinstance(document, dict)
         or document.get("schema_name") != "video-channel-manager.lordchrist-charnock-2026-reissue-v1"
+        or type(document.get("schema_version")) is not int
         or document.get("schema_version") != 1
         or document.get("channel") != "@lordchrist"
         or document.get("timezone") != "Europe/Moscow"
@@ -584,6 +851,7 @@ def _ordinary_receipt_status(entry: Any, pid: str) -> tuple[str, str | None]:
     published_on = _published_date(entry.get("telegram_published_at_utc"))
     if (
         not _positive_int(message_id)
+        or type(entry.get("telegram_chat_id")) is not int
         or entry.get("telegram_chat_id") != LORDCHRIST_CHAT_ID
         or not isinstance(url, str)
         or not url.startswith("https://telegra.ph/")
@@ -596,7 +864,21 @@ def _ordinary_receipt_status(entry: Any, pid: str) -> tuple[str, str | None]:
     telegram_effect = entry.get("telegram_provider_effect")
     if state == "published" and effect == "verified" and telegram_effect == "verified":
         return "verified_receipt", published_on
-    if state is None and effect is None and telegram_effect is None:
+    if not any(
+        key in entry
+        for key in (
+            "state",
+            "provider_effect",
+            "telegram_provider_effect",
+            "run_id",
+            "run_attempt",
+            "page_intent_at_utc",
+            "page_attempted_at_utc",
+            "telegram_intent_at_utc",
+            "telegram_attempted_at_utc",
+            "telegram_claimed_at_utc",
+        )
+    ):
         # Pre-staged legacy schema: message + exact target + page + timestamp.
         return "legacy_receipt", published_on
     return "ambiguous", None
@@ -610,7 +892,10 @@ def _calendar_receipt_status(entry: Any, calendar: dict[str, Any]) -> tuple[str,
         entry.get("publication_id") != calendar["publication_id"]
         or entry.get("state") != "published"
         or entry.get("provider_effect") != "verified"
+        or type(entry.get("telegram_chat_id")) is not int
         or entry.get("telegram_chat_id") != LORDCHRIST_CHAT_ID
+        or entry.get("telegram_provider_effect", "verified") != "verified"
+        or not _positive_int(entry.get("telegram_message_id"))
         or entry.get("telegram_message_id") != calendar["deleted_telegram_message_id"]
         or entry.get("telegraph_url") != calendar["verified_telegraph_url"]
         or entry.get("article_sha256")
@@ -640,6 +925,7 @@ def _calendar_receipt_status(entry: Any, calendar: dict[str, Any]) -> tuple[str,
         and receipt.get("state") == "verified"
         and receipt.get("provider_effect") == "verified"
         and _positive_int(receipt.get("new_message_id"))
+        and _positive_int(receipt.get("original_deleted_message_id"))
         and receipt.get("new_message_id") != calendar["deleted_telegram_message_id"]
         and all(receipt.get(key) == value for key, value in expected.items())
     ):
@@ -745,9 +1031,12 @@ def classify(
             record["calendar_release_approval_present"] = bool(binding.get("release_approval"))
             record["deleted_telegram_message_id"] = binding["deleted_telegram_message_id"]
             if binding.get("report_calendar_version") == 3:
+                from video_channel_manager.lordchrist_charnock_reschedule import has_v3_release_evidence
+
+                record["calendar_release_approval_present"] = has_v3_release_evidence(binding)
                 record["calendar_version"] = 3
                 record["proposal_blockers"].append("v3_calendar_owned_no_automatic_reschedule")
-                if not binding.get("release_approval"):
+                if not record["calendar_release_approval_present"]:
                     record["proposal_blockers"].append("v3_release_approval_missing")
             record["proposal_blockers"].extend(_calendar_source_blockers(item, binding, root))
             if ledger is None:
@@ -945,6 +1234,61 @@ def build_plan(
             for record in groups["ledger_only"]
             if record["receipt_status"] == "ambiguous"
         )
+    # The writer and planner must agree on claim days (also for ledger-only
+    # entries). Never turn missing history or two claims on one ID into a free day.
+    from video_channel_manager.lordchrist_charnock_reschedule import article_receipt_days
+
+    message_owners: dict[int, str] = {}
+    for pid, entry in (ledger or {}).items():
+        if not isinstance(entry, dict):
+            continue
+        try:
+            occupied.update(article_receipt_days(entry))
+        except RuntimeError:
+            suppressed_by.append(f"{pid}:receipt_day_unresolved")
+        replacement = entry.get("scheduled_reissue")
+        for mid in (
+            entry.get("telegram_message_id"),
+            replacement.get("new_message_id") if isinstance(replacement, dict) else None,
+        ):
+            if _positive_int(mid):
+                if mid in message_owners:
+                    suppressed_by.append(f"{message_owners[mid]}:{pid}:message_identity_collision")
+                message_owners[mid] = pid
+    # Explicit offline fixtures cover articles only. A production snapshot
+    # must never imply complete occupancy when adjacent sources are absent.
+    canonical = queue_path.resolve() == (repo_root / QUEUE_PATH).resolve()
+    if canonical or channel_lanes is not None:
+        expected_lanes = {spec[0] for spec in _CHANNEL_LANES}
+        for lane in sorted(expected_lanes | set(channel_lanes or {})):
+            stats = (channel_lanes or {}).get(lane, {})
+            if (
+                stats.get("source_status") != "complete"
+                or stats.get("ambiguous")
+                or stats.get("retirement_source_status", "complete") != "complete"
+                or stats.get("runtime_status") == "unresolved"
+                or stats.get("authority_consistency", "consistent") != "consistent"
+                or not isinstance(stats.get("published_dates_moscow"), list)
+                or not isinstance(stats.get("pending_ids"), list)
+                or stats.get("pending") != len(stats["pending_ids"])
+            ):
+                suppressed_by.append(f"{lane}:occupancy_unresolved")
+                continue
+            for pid, mid in stats.get("published_messages", {}).items():
+                if mid in message_owners:
+                    suppressed_by.append(f"{message_owners[mid]}:{lane}:{pid}:message_identity_collision")
+                message_owners[mid] = f"{lane}:{pid}"
+            occupied.update(date.fromisoformat(day) for day in stats["published_dates_moscow"])
+            if stats.get("execution_status") in ("retired", "retired_no_replay", "editorial_hold", "windows_elapsed"):
+                continue
+            if stats.get("pending_window_status") == "expired":
+                continue
+            for pid in stats["pending_ids"]:
+                slot = stats.get("slots", {}).get(pid)
+                if slot is None:
+                    suppressed_by.append(f"{lane}:schedule_unresolved")
+                    break
+                occupied.add(date.fromisoformat(slot["scheduled_at"][:10]))
     proposal = propose_slots(waiting, start=start, gap_days=gap_days, busy=occupied) if not suppressed_by else []
     result_plan: dict[str, Any] = {
         "schema_name": "video-channel-manager.lordchrist-telegraph-backlog-plan",
@@ -959,6 +1303,8 @@ def build_plan(
         **groups,
         "proposal_suppressed_by": suppressed_by,
         "proposal": proposal,
+        "occupancy_scope": "reported_channel_lanes" if channel_lanes is not None else "articles_only",
+        "occupied_dates_moscow": sorted(day.isoformat() for day in occupied),
         "editorial_holds": sorted(holds),
     }
     expired = [record for record in groups["calendar_owned"] if record.get("calendar_overdue_days")]
@@ -969,6 +1315,25 @@ def build_plan(
         "approval_missing": sum(not r["calendar_release_approval_present"] for r in expired),
         "editorial_hold": sum(bool(r["held"]) for r in expired),
         "approval_missing_or_held": sum(not r["calendar_release_approval_present"] or r["held"] for r in expired),
+    }
+    risks = [
+        r
+        for r in groups["calendar_owned"]
+        if 0 <= (date.fromisoformat(r["calendar_date"]) - today).days <= 7
+        and (
+            not r["calendar_release_approval_present"]
+            or r["held"]
+            or r["receipt_status"] != "unclaimed"
+            or any(blocker != "v3_calendar_owned_no_automatic_reschedule" for blocker in r["proposal_blockers"])
+        )
+    ]
+    result_plan["calendar_at_risk"] = {
+        "within_days": {
+            str(limit): sum((date.fromisoformat(r["calendar_date"]) - today).days <= limit for r in risks)
+            for limit in (1, 3, 7)
+        },
+        "next_date": risks[0]["calendar_date"] if risks else None,
+        "publication_ids": [r["publication_id"] for r in risks],
     }
     if channel_lanes is not None:
         result_plan["channel_lanes"] = channel_lanes
@@ -984,6 +1349,15 @@ def _render_lane(label: str, stats: dict[str, Any]) -> str:
         if stats.get(key):
             lifecycle.append(f"{key.removesuffix('_status')}={stats[key]}")
     lifecycle_note = f", lifecycle={';'.join(lifecycle)}" if lifecycle else ""
+    if stats.get("runtime_status"):
+        lifecycle_note += f", runtime={stats['runtime_status']}"
+    if stats.get("expired_skips"):
+        lifecycle_note += ", missed_before_dispatch=" + str(len(stats["expired_skips"]))
+    for pid, slot in stats.get("slots", {}).items():
+        if pid in stats["pending_ids"] and label == "quiz_s04":
+            lifecycle_note += f", {pid}={slot['scheduled_at']}..{slot['deadline']}"
+    for pid, coverage in stats.get("schedule_coverage", {}).items():
+        lifecycle_note += f", {pid}={coverage}"
     window_status = stats.get("pending_window_status")
     pending_schedule = stats.get("pending_schedule", {})
     if window_status and window_status != "none":
@@ -1017,6 +1391,16 @@ def render(plan: dict[str, Any]) -> str:
         f" (approval_present={expired['approval_present']}, approval_missing={expired['approval_missing']}); "
         f"editorial_hold={expired['editorial_hold']} (independent); "
         f"approval_missing_or_held={expired['approval_missing_or_held']}"
+    )
+    risks = plan["calendar_at_risk"]
+    quiz = plan.get("channel_lanes", {}).get("quiz_s04", {})
+    lines[0] += f" | calendar_at_risk_7d={risks['within_days']['7']} next={risks['next_date'] or '-'}"
+    if quiz:
+        lines[0] += (
+            f" | quiz_next={quiz.get('pending_schedule', {}).get('earliest') or '?'} missed={len(quiz.get('expired_skips', []))}"
+        )
+    lines.append(
+        "Календарь не подтверждает запуск или отправку. Для Quiz показаны старты schedule, не резервного запуска."
     )
     if plan["overdue"]:
         lines.append("\nПРОСРОЧЕНО (не разрешение на выпуск):")
@@ -1081,6 +1465,10 @@ def render(plan: dict[str, Any]) -> str:
             )
         svodka = plan["external_channels"].get("svodka")
         if isinstance(svodka, dict) and isinstance(svodka.get("lanes"), dict):
+            for pid, evidence in svodka.get("cross_release_review", {}).items():
+                lines.append(
+                    f"  {pid}: pending={','.join(evidence['pending_lanes'])}, verified={evidence['verified_messages']}; сверить, не повторять"
+                )
             for lane_key, s in svodka["lanes"].items():
                 lines.append(_render_lane(f"{svodka.get('channel_username', '@deep_info_life')} ({lane_key})", s))
     if plan["ledger_source"] == "absent":
@@ -1118,6 +1506,53 @@ def _safe_output_path(root: Path, out: Path, inputs: tuple[Path, ...]) -> Path:
     return out
 
 
+def _quiz_coverage(quiz: dict[str, Any], runs_path: Path | None) -> dict[str, str]:
+    """Run starts are not admission, a provider attempt, or backup-clock proof."""
+    missed = quiz.get("expired_skips", [])
+    unknown = dict.fromkeys(missed, "schedule_coverage_unknown")
+    if runs_path is None or not missed:
+        return unknown
+    try:
+        pages = json.loads(runs_path.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
+        if not isinstance(pages, list) or not pages:
+            return unknown
+        starts: dict[int, datetime] = {}
+        for page in pages:
+            for run in page["workflow_runs"]:
+                if (
+                    run["head_branch"] != "main"
+                    or run["event"] != "schedule"
+                    or run["path"] != ".github/workflows/lordchrist-quiz-series-04-poster.yml"
+                    or type(run["id"]) is not int
+                    or run["id"] <= 0
+                    or run["id"] in starts
+                    or type(run["run_attempt"]) is not int
+                    or run["run_attempt"] != 1
+                ):
+                    return unknown
+                stamp = datetime.fromisoformat(run["run_started_at"])
+                if stamp.tzinfo is None:
+                    return unknown
+                starts[run["id"]] = stamp
+        if not starts or any(
+            type(page["total_count"]) is not int or page["total_count"] != len(starts) for page in pages
+        ):
+            return unknown
+    except (ValueError, TypeError, KeyError, OSError):
+        return unknown
+    for pid in missed:
+        slot = quiz.get("slots", {}).get(pid)
+        if slot:
+            begin, end = datetime.fromisoformat(slot["scheduled_at"]), datetime.fromisoformat(slot["deadline"])
+            if min(starts.values()) <= begin and max(starts.values()) >= end:
+                unknown[pid] = (
+                    "schedule_start_observed"
+                    if any(begin <= stamp < end for stamp in starts.values())
+                    else "no_schedule_start_observed"
+                )
+    return unknown
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=ROOT)
@@ -1127,6 +1562,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--milovi-ledger-ref", help="optional git ref for read-only @MiloviCake state summary")
     parser.add_argument("--svodka-ledger-ref", help="optional git ref for read-only @deep_info_life state summary")
     parser.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
+    parser.add_argument("--quiz-runs", type=Path, help="Read-only scheduled run pages (gh api --paginate | jq -s)")
     parser.add_argument("--today", help="override for tests: YYYY-MM-DD")
     parser.add_argument("--start", help="first proposed date: YYYY-MM-DD (default: today's remaining midday slot)")
     parser.add_argument("--gap", type=int, default=2, help="minimum days between proposal and every occupied slot")
@@ -1157,6 +1593,9 @@ def main(argv: list[str] | None = None) -> int:
         except SystemExit:
             ledger_source = "absent"
 
+    if channel_lanes and "quiz_s04" in channel_lanes:
+        quiz = channel_lanes["quiz_s04"]
+        quiz["schedule_coverage"] = _quiz_coverage(quiz, args.quiz_runs)
     external_channels = summarize_external_channels(
         root,
         milovi_ref=args.milovi_ledger_ref,
@@ -1181,7 +1620,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         requested_out = args.out if args.out.is_absolute() else root / args.out
         out = _safe_output_path(
-            root, requested_out, (resolve(args.queue), resolve(args.ledger), resolve(args.manifest))
+            root,
+            requested_out,
+            (resolve(args.queue), resolve(args.ledger), resolve(args.manifest))
+            + ((args.quiz_runs,) if args.quiz_runs else ()),
         )
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(plan, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

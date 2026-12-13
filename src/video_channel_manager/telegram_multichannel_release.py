@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_multichannel_payloads import GenericProviderPayload as GenericProviderPayload
 
 
@@ -140,7 +141,7 @@ class GenericReleaseQueue(BaseModel):
 
 def load_release(path: Path) -> GenericReleaseQueue:
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
         return GenericReleaseQueue.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Telegram release queue {path}: {exc}") from exc

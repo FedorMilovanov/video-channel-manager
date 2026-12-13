@@ -28,6 +28,7 @@ import httpx
 
 from video_channel_manager.lordchrist_telegraph_publisher import (
     DEFAULT_BINDING_PATH,
+    _telegram_identity,
     DEFAULT_PROFILE_PATH,
     DEFAULT_QUEUE_PATH,
     DEFAULT_TELEGRAM_API_BASE,
@@ -280,14 +281,18 @@ def load_recovery_calendar_v3(repo_root: Path, *, require_approved: bool = False
     return entries
 
 
+def has_v3_release_evidence(entry: dict[str, Any]) -> bool:
+    approval = entry.get("release_approval")
+    return isinstance(approval, dict) and all(
+        isinstance(approval.get(field), str) and approval[field].strip()
+        for field in ("rights_receipt", "editorial_receipt")
+    )
+
+
 def require_v3_release(entry: dict[str, Any]) -> None:
     if entry["publication_id"] in CHARNOCK_EDITORIAL_HOLDS:
         raise RuntimeError("Charnock 13 TELEGRAM SEND HOLD remains independent of the calendar")
-    approval = entry.get("release_approval")
-    if not isinstance(approval, dict) or any(
-        not isinstance(approval.get(field), str) or not approval[field].strip()
-        for field in ("rights_receipt", "editorial_receipt")
-    ):
+    if not has_v3_release_evidence(entry):
         raise RuntimeError("V3 recovery awaits separate rights and editorial release evidence")
 
 
@@ -299,21 +304,46 @@ def _require_v3_day_available(queue: list[Any], ledger: dict[str, Any], publicat
     for other_id, other in ledger["entries"].items():
         if other_id == publication_id:
             continue
-        reissue = other.get("scheduled_reissue")
-        if isinstance(reissue, dict) and reissue.get("scheduled_on_moscow") == day.isoformat():
+        replacement = other.get("scheduled_reissue")
+        if isinstance(replacement, dict) and replacement.get("scheduled_on_moscow") == day.isoformat():
             raise RuntimeError("V3 recovery date already claimed by another article")
-        for field in ("telegram_published_at_utc", "telegram_claimed_at_utc"):
-            stamp = other.get(field)
+        if day in article_receipt_days(other):
+            raise RuntimeError("V3 recovery date already occupied by another article")
+
+
+def article_receipt_days(entry: dict[str, Any]) -> set[date]:
+    """Reserve actual sends and claims as well as the intended replacement date."""
+    days: set[date] = set()
+    stamps = [
+        entry.get(key)
+        for key in (
+            "telegram_published_at_utc",
+            "telegram_claimed_at_utc",
+            "telegram_intent_at_utc",
+            "telegram_attempted_at_utc",
+        )
+    ]
+    try:
+        if "scheduled_reissue" in entry:
+            receipt = entry["scheduled_reissue"]
+            if not isinstance(receipt, dict):
+                raise ValueError("invalid replacement")
+            days.add(date.fromisoformat(receipt["scheduled_on_moscow"]))
+            if (
+                receipt.get("new_message_id") is not None or receipt.get("state") in ("sent", "verified")
+            ) and not receipt.get("sent_at_moscow"):
+                raise ValueError("missing send date")
+            stamps.extend([receipt.get("claimed_at_moscow"), receipt.get("sent_at_moscow")])
+        for stamp in stamps:
             if stamp is None:
                 continue
-            try:
-                parsed = datetime.fromisoformat(stamp)
-                if parsed.tzinfo is None:
-                    raise ValueError("Timestamp lacks timezone")
-            except (TypeError, ValueError) as exc:
-                raise RuntimeError("Unverifiable article receipt date; reconcile calendar") from exc
-            if parsed.astimezone(MOSCOW).date() == day:
-                raise RuntimeError("V3 recovery date already occupied by another article")
+            parsed = datetime.fromisoformat(stamp)
+            if parsed.tzinfo is None:
+                raise ValueError("Timestamp lacks timezone")
+            days.add(parsed.astimezone(MOSCOW).date())
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise RuntimeError("Unverifiable article receipt date; reconcile calendar") from exc
+    return days
 
 
 def _render_v3_payload(repo_root: Path, item: Any, entry: dict[str, Any], *, media_url: str) -> Any:
@@ -400,7 +430,7 @@ def scheduled_reissue_preflight_status(ledger: dict[str, Any], manifest_entry: d
     if not isinstance(original, dict):
         raise RuntimeError("Charnock original publication receipt missing")
     receipt = original.get("scheduled_reissue")
-    if receipt is None:
+    if "scheduled_reissue" not in original:
         return "unclaimed"
     if not isinstance(receipt, dict):
         raise RuntimeError("Malformed Charnock scheduled reissue; reconcile, do not replay")
@@ -624,6 +654,8 @@ def _select_due(
         or original.get("provider_effect") != "verified"
         or type(original.get("telegram_message_id")) is not int
         or original.get("telegram_message_id") != entry["deleted_telegram_message_id"]
+        or type(original.get("telegram_chat_id")) is not int
+        or original.get("telegram_provider_effect", "verified") != "verified"
         or original.get("telegram_chat_id") != -1001295216957
         or original.get("telegraph_url") != entry["verified_telegraph_url"]
         or original.get("article_sha256")
@@ -1075,6 +1107,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         raise RuntimeError("No durable reissue intent; cannot contact provider")
     if (
         receipt.get("run_id") != args.run_id
+        or type(receipt.get("run_attempt")) is not int
         or receipt.get("run_attempt") != 1
         or receipt.get("github_sha") != args.github_sha
         or receipt.get("source_article_sha256") != payload.article_sha256
@@ -1090,6 +1123,11 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             raise RuntimeError("Send-once already attempted; no replay")
         if receipt.get("provider_effect") != "may_exist_until_reconciled":
             raise RuntimeError("Claimed Telegram provider effect drifted; reconcile without resend")
+        if any(
+            field in receipt
+            for field in ("new_message_id", "sent_at_moscow", "verified_at_moscow", "presentation_status")
+        ):
+            raise RuntimeError("Claim already contains dispatch outcome evidence; reconcile without resend")
         _prove_owner_deletion(source, args.repo_root)
         _proof_page(source, payload)
         profile = load_channel_profile(args.repo_root / DEFAULT_PROFILE_PATH)
@@ -1102,11 +1140,9 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         me = transport.read_json(f"{base}/getMe", {})
         chat = transport.read_json(f"{base}/getChat", {"chat_id": binding.chat_id})
         if (
-            not me.get("ok")
-            or int((me.get("result") or {}).get("id", 0)) != binding.bot_id
+            not _telegram_identity(me, binding.bot_id)
             or (me.get("result") or {}).get("username") != "preaching_mp3_bot"
-            or not chat.get("ok")
-            or int((chat.get("result") or {}).get("id", 0)) != binding.chat_id
+            or not _telegram_identity(chat, binding.chat_id)
             or (chat.get("result") or {}).get("username") != "lordchrist"
             or (chat.get("result") or {}).get("type") != "channel"
         ):

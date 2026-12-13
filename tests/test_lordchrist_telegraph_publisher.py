@@ -62,12 +62,13 @@ class FakeTransport:
         if url.endswith("/getChat"):
             return {"ok": True, "result": {"id": -1001295216957, "username": "lordchrist"}}
         if url.endswith("/sendMessage"):
-            return {"ok": True, "result": {"message_id": 4421}}
+            return {"ok": True, "result": {"message_id": 4421, "chat": {"id": -1001295216957}}}
         if url.endswith("/editMessageText"):
             return {
                 "ok": True,
                 "result": {
                     "message_id": 4421,
+                    "chat": {"id": -1001295216957},
                     "link_preview_options": {
                         "url": copied["link_preview_options"]["url"],
                         "prefer_large_media": True,
@@ -415,9 +416,8 @@ def test_due_item_resolves_tue_fri_schedule_and_refuses_duplicates() -> None:
                 "2026-10-30T12:00:00+03:00",
             ]
         )
-    assert rc == 0
-    out = json.loads(buf.getvalue())
-    assert out["due"] == "lordchrist-telegraph-charnock-03"
+    assert rc == 2
+    assert json.loads(buf.getvalue()) == {"due": None, "blocked": True, "reason": "ledger_unavailable_or_invalid"}
 
 
 def test_telegraph_workflow_is_manual_only_after_charnock_reissue_cutover() -> None:
@@ -1181,3 +1181,20 @@ def test_telegraph_transport_channel_post_and_queue_validation_guards(tmp_path: 
         qp.write_text(json.dumps(q_doc), encoding="utf-8")
         with pytest.raises(ValueError, match=msg):
             load_telegraph_queue(qp, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"ok": 1},
+        {"error_code": 429},
+        {"result": {"message_id": True, "chat": {"id": -1001295216957}}},
+        {"result": {"message_id": 42, "chat": {"id": -123}}},
+        {"result": {"message_id": "42", "chat": {"id": -1001295216957}}},
+        {"result": {"message_id": 42}},
+    ],
+)
+def test_reject_ambiguous_message_evidence(patch):
+    response = {"ok": True, "result": {"message_id": 42, "chat": {"id": -1001295216957}}, **patch}
+    with pytest.raises(RuntimeError, match="Ambiguous Telegram"):
+        publisher._telegram_message(response, -1001295216957)
