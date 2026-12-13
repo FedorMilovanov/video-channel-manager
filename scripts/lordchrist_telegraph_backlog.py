@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from video_channel_manager.lordchrist_quiz import QUIZ_DIGEST, QUIZ_LAG_MINUTES, series04_recovery
 from video_channel_manager.queue_lifecycle import (
     REGISTRY_PATH,
     QueueLifecycleError,
@@ -480,7 +481,9 @@ _RUNTIME = {
 }
 
 
-def _bound_schedule(root: Path, path: Path, doc: dict[str, Any], stats: dict[str, Any]) -> None:
+def _bound_schedule(
+    root: Path, path: Path, doc: dict[str, Any], stats: dict[str, Any], *, observed_at: datetime | None = None
+) -> None:
     from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
     from video_channel_manager.telegram_multichannel_state import (
         GenericPublicationLedger,
@@ -494,14 +497,30 @@ def _bound_schedule(root: Path, path: Path, doc: dict[str, Any], stats: dict[str
         runtime = path.with_name(_RUNTIME[path][ledger.release_id])
         raw = _read_optional_json_from_ref(root, "HEAD", runtime)
         release = GenericReleaseQueue.model_validate(raw)
-        verify_ledger_against_release(ledger, release)
+        if path == QUIZ_S04_LEDGER_PATH:
+            # A reason prefix alone is not proof. Share the observer's exact entry check.
+            stats["expired_skips"] = []
+            observed = observed_at or datetime.now(MOSCOW)
+            inventory = series04_recovery(release, ledger, observed)
+            stats["recovery"] = {
+                **inventory,
+                "observed_at": observed.isoformat(),
+                "calendar_end": release.items[-1].scheduled_at.astimezone(MOSCOW).isoformat(),
+            }
+            stats["expired_skips"] = [
+                row["publication_id"] for row in inventory["items"] if row["reason"] == "expired_before_dispatch"
+            ]
+        else:
+            verify_ledger_against_release(ledger, release)
         if release.chat_id != LORDCHRIST_CHAT_ID:
             raise ValueError("wrong runtime target")
         slots = {
             item.publication_id: {
                 "scheduled_at": item.scheduled_at.astimezone(MOSCOW).isoformat(),
                 "deadline": publication_deadline(
-                    release, item.publication_id, max_lag_minutes=360 if path == QUIZ_S04_LEDGER_PATH else 120
+                    release,
+                    item.publication_id,
+                    max_lag_minutes=QUIZ_LAG_MINUTES if path == QUIZ_S04_LEDGER_PATH else 120,
                 )
                 .astimezone(MOSCOW)
                 .isoformat(),
@@ -510,6 +529,7 @@ def _bound_schedule(root: Path, path: Path, doc: dict[str, Any], stats: dict[str
             if ledger.entries[item.publication_id].state != "published"
         }
     except (KeyError, ValueError, OverflowError):
+        stats["expired_skips"] = []
         stats["runtime_status"] = "unresolved"
         stats["pending_schedule"] = {"dated": 0, "undated": stats["pending"], "earliest": None, "latest": None}
         return
@@ -616,6 +636,7 @@ def _lane_summary(
     schema: str,
     version: int = 1,
     retirement: dict[str, Any] | None = None,
+    observed_at: datetime | None = None,
     today: date | None = None,
 ) -> dict[str, Any]:
     try:
@@ -664,7 +685,7 @@ def _lane_summary(
         else:
             stats["retirement_source_status"] = "invalid_schema_or_binding"
     if path in _RUNTIME:
-        _bound_schedule(root, path, doc, stats)
+        _bound_schedule(root, path, doc, stats, observed_at=observed_at)
     if today is not None:
         if stats.get("runtime_status") == "bound":
             # Day-level backlog: today's exact expiry is handled by the clock-based observer.
@@ -693,7 +714,9 @@ _CHANNEL_LANES = (
 )
 
 
-def summarize_channel_lanes(root: Path, ref: str, *, today: date | None = None) -> dict[str, Any]:
+def summarize_channel_lanes(
+    root: Path, ref: str, *, today: date | None = None, observed_at: datetime | None = None
+) -> dict[str, Any]:
     """Every expected lane is represented, even if its evidence cannot be read."""
     retirement_status = "complete"
     try:
@@ -715,6 +738,7 @@ def summarize_channel_lanes(root: Path, ref: str, *, today: date | None = None) 
             schema=schema,
             version=version,
             retirement=retirement_doc if lane_name == "research_v2" else None,
+            observed_at=observed_at,
             today=today,
         )
         if lane_name == "research_v2":
@@ -872,6 +896,9 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
     except (QueueLifecycleError, OSError, UnicodeError):
         return {"source_status": "unavailable", "detail": "missing or invalid lifecycle registry", "queues": []}
     observed = dict(plan.get("channel_lanes") or {})
+    quiz = observed.get("quiz_s04", {})
+    if quiz.get("skip_history", {}).get("status") == "reconcile_first":
+        observed["quiz_s04"] = {**quiz, "runtime_status": "unresolved"}
     external = plan.get("external_channels") or {}
     if "feed_index" in external.get("milovi_cake", {}):
         observed["milovi_feed"] = external["milovi_cake"]["feed_index"]
@@ -1355,6 +1382,87 @@ def propose_slots(
     return proposal
 
 
+def _quiz_recovery_review(plan: dict[str, Any]) -> dict[str, Any]:
+    """Draft non-executable windows for exact pre-dispatch misses, never a second queue."""
+    lanes = plan["channel_lanes"]
+    quiz = lanes.get("quiz_s04", {})
+    evidence = quiz.get("recovery")
+    blocks: list[str] = []
+    review: dict[str, Any] = {"suppressed_by": blocks, "windows": [], "execution_authorized": False}
+    history = quiz.get("skip_history", {})
+    if history.get("status") != "continuous":
+        blocks.append("quiz_s04:history_reconciliation_required")
+    if not evidence or quiz.get("runtime_status") != "bound" or quiz.get("source_status") != "complete":
+        blocks.append("quiz_s04:unbound_snapshot")
+        return review
+    rows = evidence["items"]
+    if not rows:
+        return review
+    lifecycle = plan["queue_lifecycle"]
+    status = next((s for s in lifecycle["queues"] if s["report_key"] == "quiz_s04"), None)
+    if (
+        lifecycle.get("source_status") != "complete"
+        or not status
+        or status["declared_lifecycle"] != "active"
+        or status["consistency"] != "recovery_open"
+    ):
+        blocks.append("quiz_s04:lifecycle_not_ready")
+    if evidence["release_digest"] != QUIZ_DIGEST or quiz.get("execution_status"):
+        blocks.append("quiz_s04:release_on_hold")
+    if quiz["pending"]:
+        blocks.append("quiz_s04:original_calendar_pending")
+    if any(row["reason"] != "expired_before_dispatch" or row["provider_effect"] != "impossible" for row in rows):
+        blocks.append("quiz_s04:reconcile_first")
+    ids = {row["publication_id"] for row in rows}
+    if (
+        quiz["published"] + quiz["skipped"] + quiz["pending"] != quiz["entry_count"]
+        or ids != set(history.get("skip_commits", {}))
+        or ids != set(quiz["expired_skips"])
+        or len(ids) != quiz["skipped"]
+        or len(ids) != len(rows)
+    ):
+        blocks.append("quiz_s04:incomplete_skip_evidence")
+    for lane, stats in lanes.items():
+        if lane == "quiz_s04":
+            continue
+        if any(
+            ids.intersection(stats.get(key, ()))
+            for key in ("published_messages", "pending_ids", "review_ids", "unknown_ids")
+        ):
+            blocks.append(f"{lane}:cross_release_review")
+    # Include article drafts in addition to all historical and scheduled occupancy.
+    blocks.extend(plan["proposal_suppressed_by"])
+    if blocks:
+        return review
+    busy = {date.fromisoformat(day) for day in plan["occupied_dates_moscow"]}
+    busy.update(date.fromisoformat(slot["proposed_date"]) for slot in plan["proposal"])
+    last = datetime.fromisoformat(evidence["calendar_end"])
+    today = date.fromisoformat(plan["generated_for"])
+    start = max(date.fromisoformat(plan["proposal_start"]), today + timedelta(days=1), last.date() + timedelta(days=2))
+    # Reuse the report's two-sided spacing. A smaller CLI gap cannot relax Quiz cadence.
+    waiting = [{"publication_id": row["publication_id"], "source": "quiz_s04"} for row in rows]
+    slots = propose_slots(waiting, start=start, gap_days=max(2, plan["gap_days"]), busy=busy)
+    if len(slots) != len(rows):
+        blocks.append("quiz_s04:insufficient_horizon")
+        return review
+    for row, slot in zip(rows, slots, strict=True):
+        opens = datetime.combine(date.fromisoformat(slot["proposed_date"]), last.timetz())
+        review["windows"].append(
+            {
+                "publication_id": row["publication_id"],
+                "source_sha256": row["source_sha256"],
+                "provider_payload_sha256": row["provider_payload_sha256"],
+                "original_scheduled_at": row["scheduled_at"],
+                "skip_commit": history["skip_commits"][row["publication_id"]],
+                "state_commit": plan["state_commit"],
+                "release_digest": evidence["release_digest"],
+                "opens": opens.isoformat(),
+                "deadline": (opens + timedelta(minutes=QUIZ_LAG_MINUTES)).isoformat(),
+            }
+        )
+    return review
+
+
 def _expired_v3_review(expired: list[dict[str, Any]]) -> dict[str, list[str]]:
     """Triage expired slots only. Absence of a claim in this snapshot is not proof of non-delivery."""
     review: dict[str, list[str]] = {"reconcile": [], "editorial_hold": [], "unclaimed_in_snapshot": []}
@@ -1714,6 +1822,17 @@ def render(plan: dict[str, Any]) -> str:
         lines.append(f"\nЧЕРНОВИК ДАТ (зазор {plan['gap_days']} дн. от занятых дат; не разрешение):")
         for slot in plan["proposal"]:
             lines.append(f"  {slot['proposed_date']} — {slot['publication_id']} (было {slot['was_scheduled_for']})")
+    quiz_review = plan.get("quiz_recovery_review")
+    if quiz_review:
+        lines.append("\nQUIZ S04 — только разбор исходных карточек; не расписание и не разрешение на повтор.")
+        for pid, sha in quiz.get("skip_history", {}).get("skip_commits", {}).items():
+            lines.append(f"  {pid} — запись о пропуске {sha}")
+        for row in quiz.get("recovery", {}).get("items", []):
+            lines.append(f"  {row['publication_id']} — {row['reason']}; {row['next_action']}")
+        if quiz_review["suppressed_by"]:
+            lines.append("  Подбор окон остановлен: " + ", ".join(quiz_review["suppressed_by"]))
+        for slot in quiz_review["windows"]:
+            lines.append(f"  {slot['publication_id']} — на рассмотрение {slot['opens']} .. {slot['deadline']}")
     if plan.get("channel_lanes"):
         lines.append("\nСОСЕДНИЕ ЛЕЙНЫ @lordchrist (из того же state ref, только чтение):")
         for lane_key, stats in plan["channel_lanes"].items():
@@ -1823,6 +1942,92 @@ def _quiz_coverage(quiz: dict[str, Any], runs_path: Path | None) -> dict[str, st
     return unknown
 
 
+# First protected S04 ledger, not a release or a permission to publish.
+_QUIZ_INITIAL_STATE = "b9e56913316079bd768aadca58dd587b47a37bed"
+
+
+# A rewind before the second documented miss cannot silently erase either case.
+_QUIZ_HISTORY_FLOOR = "778347519fe75ad8995b2cb425f6aeef412c9668"
+
+
+def _quiz_history(root: Path, tip: str, quiz: dict[str, Any]) -> dict[str, Any]:
+    """Prove continuous pristine -> skipped history; disappearance is not cancellation."""
+    commits: dict[str, str] = {}
+    result = {"status": "reconcile_first", "initial_state": _QUIZ_INITIAL_STATE, "skip_commits": commits}
+
+    def git_lines(*args: str) -> list[str]:
+        return subprocess.check_output(
+            ["git", "-C", str(root), *args], text=True, stderr=subprocess.PIPE, timeout=15
+        ).splitlines()
+
+    try:
+        # Refuse truncated or non-linear history, including a merge of an older state.
+        parents = git_lines("rev-list", "--parents", "--first-parent", "--max-count=128", tip)
+        seen_floor = False
+        for line in parents:
+            sha, *previous = line.split()
+            if sha == _QUIZ_HISTORY_FLOOR:
+                seen_floor = True
+            if sha == _QUIZ_INITIAL_STATE:
+                break
+            if len(previous) != 1:
+                return result
+        else:
+            return result
+        if not seen_floor:
+            return result
+        revisions = git_lines("log", "--format=%H %ct", "--max-count=64", tip, "--", QUIZ_S04_LEDGER_PATH.as_posix())
+        if not revisions or revisions[-1].split()[0] != _QUIZ_INITIAL_STATE:
+            return result
+        baseline = _read_optional_json_from_ref(root, _QUIZ_INITIAL_STATE, QUIZ_S04_LEDGER_PATH)
+        if not baseline or baseline["release_digest"] != QUIZ_DIGEST:
+            return result
+        original = baseline["entries"]
+        changed = set()
+        frozen = {}
+        for revision in reversed(revisions[:-1]):
+            sha, stamp = revision.split()
+            doc = _read_optional_json_from_ref(root, sha, QUIZ_S04_LEDGER_PATH)
+            if not doc or doc != {**baseline, "entries": doc["entries"]} or doc["entries"].keys() != original.keys():
+                return result
+            for pid, initial in original.items():
+                entry = doc["entries"][pid]
+                if pid in frozen:
+                    if entry != frozen[pid]:
+                        return result
+                elif entry["state"] == "skipped":
+                    deadline = datetime.fromisoformat(quiz["slots"][pid]["deadline"])
+                    if (
+                        pid in changed
+                        or int(stamp) < deadline.timestamp()
+                        or entry != {**initial, "state": "skipped", "last_error": entry["last_error"]}
+                    ):
+                        return result
+                    commits[pid] = sha
+                    frozen[pid] = entry
+                elif entry != initial:
+                    changed.add(pid)
+        if set(commits) == set(quiz["expired_skips"]):
+            result["status"] = "continuous"
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError, AttributeError, IndexError):
+        pass
+    return result
+
+
+def _state_commit(root: Path) -> str:
+    try:
+        sha = subprocess.check_output(
+            ["git", "-C", str(root), "rev-parse", "--verify", DEFAULT_STATE_REMOTE_REF + "^{commit}"],
+            text=True,
+            stderr=subprocess.PIPE,
+        ).strip()
+    except (subprocess.CalledProcessError, OSError) as exc:
+        raise SystemExit("protected state unavailable") from exc
+    if not re.fullmatch("[0-9a-f]{40}", sha):
+        raise SystemExit("invalid protected state identity")
+    return sha
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=ROOT)
@@ -1851,21 +2056,30 @@ def main(argv: list[str] | None = None) -> int:
     ledger_entries: dict[str, Any] | None = None
     channel_lanes: dict[str, Any] | None = None
     ledger_source = "file"
+    state_commit = None
     if args.ledger_ref:
-        ledger_entries = load_ledger_from_ref(root, args.ledger_ref, args.ledger)
-        channel_lanes = summarize_channel_lanes(root, args.ledger_ref, today=today)
+        ref = args.ledger_ref
+        if ref in {DEFAULT_STATE_REMOTE_REF, "origin/" + DEFAULT_STATE_REF}:
+            state_commit = _state_commit(root)
+            ref = state_commit
+        ledger_entries = load_ledger_from_ref(root, ref, args.ledger)
+        channel_lanes = summarize_channel_lanes(root, ref, today=today, observed_at=local_now)
         ledger_source = args.ledger_ref
     elif not resolve(args.ledger).is_file():
         try:
-            ledger_entries = load_ledger_from_ref(root, DEFAULT_STATE_REMOTE_REF, args.ledger)
-            channel_lanes = summarize_channel_lanes(root, DEFAULT_STATE_REMOTE_REF, today=today)
+            state_commit = _state_commit(root)
+            ledger_entries = load_ledger_from_ref(root, state_commit, args.ledger)
+            channel_lanes = summarize_channel_lanes(root, state_commit, today=today, observed_at=local_now)
             ledger_source = DEFAULT_STATE_REF
         except SystemExit:
+            state_commit = None
             ledger_source = "absent"
 
     if channel_lanes and "quiz_s04" in channel_lanes:
         quiz = channel_lanes["quiz_s04"]
         quiz["schedule_coverage"] = _quiz_coverage(quiz, args.quiz_runs)
+        if state_commit:
+            quiz["skip_history"] = _quiz_history(root, state_commit, quiz)
     external_channels = summarize_external_channels(
         root,
         milovi_ref=args.milovi_ledger_ref,
@@ -1887,6 +2101,18 @@ def main(argv: list[str] | None = None) -> int:
         channel_lanes=channel_lanes,
         external_channels=external_channels,
     )
+    if state_commit:
+        if _state_commit(root) != state_commit:
+            raise SystemExit("protected state moved during report; repeat the observation")
+        plan["state_commit"] = state_commit
+        if (
+            root.resolve() == ROOT
+            and args.queue == QUEUE_PATH
+            and args.ledger == LEDGER_PATH
+            and args.manifest == MANIFEST_PATH
+            and today == local_now.date()
+        ):
+            plan["quiz_recovery_review"] = _quiz_recovery_review(plan)
     if args.out:
         requested_out = args.out if args.out.is_absolute() else root / args.out
         out = _safe_output_path(

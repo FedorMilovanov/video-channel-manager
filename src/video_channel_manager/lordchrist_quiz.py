@@ -18,7 +18,8 @@ import json
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -28,6 +29,7 @@ from video_channel_manager.telegram_editorial_hold import (
     EDITORIAL_HOLD_SERIES_IDS,
     RETIRED_ONE_OFF_IDS,
     RETIRED_SERIES_IDS,
+    SERIES04_SUCCESSOR_CANDIDATE_DIGEST,
     require_execution_not_held,
     require_not_historical_quiz,
 )
@@ -440,6 +442,64 @@ def _parse_quiz_ledger(snapshot: bytes) -> GenericPublicationLedger:
     return GenericPublicationLedger.model_validate(data)
 
 
+QUIZ_DIGEST = "sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df"
+QUIZ_V2_DIGEST = SERIES04_SUCCESSOR_CANDIDATE_DIGEST
+QUIZ_LAG_MINUTES = 360
+
+
+def series04_recovery(release: GenericReleaseQueue, ledger: GenericPublicationLedger, now: datetime) -> dict[str, Any]:
+    """Project the whole bound series, independently of today's slot. Never authorize a retry."""
+    from video_channel_manager.telegram_publication_freshness import publication_deadline
+
+    if now.utcoffset() is None or release.digest not in {QUIZ_DIGEST, QUIZ_V2_DIGEST}:
+        raise ValueError("unreviewed calendar or missing observer timezone")
+    verify_ledger_against_release(ledger, release)
+    if any(e.published_at_utc and e.published_at_utc > now for e in ledger.entries.values()):
+        raise ValueError("future receipt")
+    zone = ZoneInfo(release.timezone)
+    items = []
+    for item in release.items:
+        pid = item.publication_id
+        entry = ledger.entries[pid]
+        if entry.state == "published":
+            continue
+        deadline = publication_deadline(release, pid, max_lag_minutes=QUIZ_LAG_MINUTES)
+        clean = GenericLedgerEntry(publication_id=pid, provider_payload_sha256=entry.provider_payload_sha256)
+        # Do not infer absence from optional defaults or a free-form last_error alone.
+        complete = clean.model_dump().keys() <= entry.model_fields_set
+        reason: str = entry.state
+        action = "reconcile_first"
+        if complete and entry == clean:
+            if now < deadline:
+                continue
+            reason = "expired_pending"
+            action = "review_missed_slot"
+        elif entry.state == "skipped" and complete and now >= deadline:
+            expected = clean.model_copy(
+                update={
+                    "state": "skipped",
+                    "last_error": f"publication freshness deadline expired at {deadline.isoformat()} before dispatch",
+                }
+            )
+            if entry == expected:
+                reason = "expired_before_dispatch"
+                action = "review_missed_slot"
+        items.append(
+            {
+                "publication_id": pid,
+                "source_sha256": item.source_sha256,
+                "scheduled_at": item.scheduled_at.astimezone(zone).isoformat(),
+                "provider_payload_sha256": entry.provider_payload_sha256,
+                "deadline": deadline.astimezone(zone).isoformat(),
+                "overdue_seconds": max(0, int((now - deadline).total_seconds())),
+                "reason": reason,
+                "provider_effect": entry.provider_effect,
+                "next_action": action,
+            }
+        )
+    return {"release_id": ledger.release_id, "release_digest": ledger.release_digest, "items": items}
+
+
 def preview_series04_trainer_successor(
     ledger_snapshot: bytes, *, expected_ledger_sha256: str, as_of: datetime
 ) -> tuple[GenericReleaseQueue, GenericPublicationLedger]:
@@ -457,7 +517,7 @@ def preview_series04_trainer_successor(
 
     validate_series(series_id, require_execution_authorized=True)
     series, old = _load_series_bundle(series_id)
-    if old.digest != "sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df":
+    if old.digest != QUIZ_DIGEST:
         raise ValueError("quiz successor requires the exact original Series 04 v1")
     ledger = _parse_quiz_ledger(ledger_snapshot)
     verify_ledger_against_release(ledger, old)

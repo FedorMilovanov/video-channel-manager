@@ -604,6 +604,8 @@ def test_output_cannot_overwrite_repo_content_or_input(tmp_path: Path) -> None:
 def test_main_falls_back_to_state_ref_without_claiming_freshness(tmp_path: Path, monkeypatch) -> None:
     seen: list[str] = []
 
+    monkeypatch.setattr(backlog, "_state_commit", lambda root: "a" * 40)
+
     def fake_load(root, ref, ledger):
         seen.append(ref)
         return {}
@@ -625,7 +627,7 @@ def test_main_falls_back_to_state_ref_without_claiming_freshness(tmp_path: Path,
     )
     out = tmp_path / "plan.json"
     assert backlog.main(["--today", "2026-11-21", "--out", str(out), "--json"]) == 0
-    assert seen == [backlog.DEFAULT_STATE_REMOTE_REF]
+    assert seen == ["a" * 40]
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert "not_proven" in saved["ledger_freshness"]
     assert saved["channel_lanes"]["quote_v6"]["published"] == 13
@@ -1466,3 +1468,210 @@ def test_wrong_queue_mapping_degrades_instead_of_reporting_success(tmp_path):
     plan = _plan(tmp_path, channel_lanes={"quiz_s04": {"source_status": "unavailable"}})
     assert plan["queue_lifecycle"]["source_status"] == "unavailable"
     assert "lifecycle_review=unknown" in backlog.render(plan)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "continuous",
+        "truncated",
+        "rewound",
+        "merge",
+        "prior_attempt",
+        "reset",
+        "rewrite",
+        "early",
+        "deleted",
+        "rebound",
+        "invalid",
+        "unmatched",
+    ],
+)
+def test_quiz_history_follows_every_ledger_change(monkeypatch, tmp_path, case):
+    init, floor = backlog._QUIZ_INITIAL_STATE, backlog._QUIZ_HISTORY_FLOOR
+    before, tip = "a" * 40, "b" * 40
+    deadline = datetime(2026, 12, 1, 16, tzinfo=UTC)
+    base = {"state": "pending", "intent_id": None}
+    skip = {**base, "state": "skipped", "last_error": "deadline"}
+
+    def doc(row):
+        return {"entries": {"x": row}, "release_digest": backlog.QUIZ_DIGEST}
+
+    versions = {init: doc(base), before: doc(base), floor: doc(skip), tip: doc(skip)}
+    if case == "prior_attempt":
+        versions[before] = doc({**base, "intent_id": "attempt"})
+    if case == "reset":
+        versions[tip] = doc(base)
+    if case == "rewrite":
+        versions[tip] = doc({**skip, "last_error": "other"})
+    if case == "deleted":
+        versions[before] = None
+    if case == "rebound":
+        versions[before]["release_digest"] = "other"
+    if case == "invalid":
+        versions[before]["entries"] = []
+
+    def git(cmd, **kwargs):
+        if cmd[3] == "rev-list":
+            if case == "rewound":
+                return f"{tip} {init}\n{init}"
+            extra = " " + init if case == "merge" else ""
+            return f"{tip} {floor}{extra}\n{floor} {before}\n{before} {init}\n" + ("" if case == "truncated" else init)
+        assert cmd[3] == "log" and cmd[-1] == backlog.QUIZ_S04_LEDGER_PATH.as_posix()
+        stamp = int(deadline.timestamp()) - int(case == "early")
+        return f"{tip} {stamp + 10}\n{floor} {stamp}\n{before} 2\n{init} 1"
+
+    monkeypatch.setattr(backlog.subprocess, "check_output", git)
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda root, sha, path: versions[sha])
+    history = backlog._quiz_history(
+        tmp_path,
+        tip,
+        {"slots": {"x": {"deadline": deadline.isoformat()}}, "expired_skips": [] if case == "unmatched" else ["x"]},
+    )
+    if case == "continuous":
+        assert history["skip_commits"] == {"x": floor}
+        assert history["status"] == "continuous"
+    else:
+        assert history["status"] == "reconcile_first"
+
+
+@pytest.fixture
+def recovery_plan(tmp_path):
+    plan = _plan(tmp_path)
+    rows = [
+        dict(
+            publication_id=pid,
+            provider_effect="impossible",
+            reason="expired_before_dispatch",
+            source_sha256="s",
+            provider_payload_sha256="p",
+            scheduled_at=f"2026-12-{day}T13:00:00+03:00",
+            next_action="review_missed_slot",
+        )
+        for pid, day in [("first", "01"), ("second", "11")]
+    ]
+    quiz = dict(
+        source_status="complete",
+        runtime_status="bound",
+        pending=0,
+        published=6,
+        entry_count=8,
+        skipped=2,
+        expired_skips=["first", "second"],
+        skip_history=dict(status="continuous", skip_commits={"first": "a" * 40, "second": "b" * 40}),
+        recovery=dict(release_digest=backlog.QUIZ_DIGEST, calendar_end="2026-12-15T13:00:00+03:00", items=rows),
+    )
+    plan.update(
+        channel_lanes={"quiz_s04": quiz},
+        state_commit="c" * 40,
+        queue_lifecycle={
+            "source_status": "complete",
+            "review_lanes": ["quiz_s04"],
+            "lines": [],
+            "queues": [dict(report_key="quiz_s04", declared_lifecycle="active", consistency="recovery_open")],
+        },
+        proposal_suppressed_by=[],
+        proposal=[dict(proposed_date="2026-12-20")],
+        occupied_dates_moscow=["2026-12-18"],
+        generated_for="2026-12-15",
+        proposal_start="2026-12-15",
+        gap_days=1,
+    )
+    return plan
+
+
+def test_quiz_drafts_respect_both_neighbours_and_article_drafts(recovery_plan):
+    plan = recovery_plan
+    before = json.dumps(plan)
+    review = backlog._quiz_recovery_review(plan)
+    assert json.dumps(plan) == before
+    assert review["execution_authorized"] is False and not review["suppressed_by"]
+    first, second = review["windows"]
+    assert first["opens"] == "2026-12-22T13:00:00+03:00"
+    assert second["deadline"] == "2026-12-24T19:00:00+03:00"
+    assert first["skip_commit"] == "a" * 40 and second["state_commit"] == plan["state_commit"]
+    plan.update(proposal=[], occupied_dates_moscow=[], generated_for="2026-12-23")
+    assert backlog._quiz_recovery_review(plan)["windows"][0]["opens"].startswith("2026-12-24")
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "pending",
+        "hold",
+        "unknown",
+        "unbound",
+        "missing",
+        "history",
+        "expired_pending",
+        "retry",
+        "duplicate",
+        "cross_lane",
+        "quote",
+        "horizon",
+        "registry",
+        "rebound",
+    ],
+)
+def test_quiz_no_partial_drafts(recovery_plan, case):
+    plan = recovery_plan
+    quiz = plan["channel_lanes"]["quiz_s04"]
+    recovery = quiz["recovery"]
+    if case == "pending":
+        quiz.update(pending=1, published=5)
+    if case == "hold":
+        quiz["execution_status"] = "editorial_hold"
+    if case == "unknown":
+        quiz.update(published=5, unknown=1)
+    if case == "unbound":
+        quiz["runtime_status"] = "unresolved"
+    if case == "missing":
+        del quiz["recovery"]
+    if case == "history":
+        quiz["skip_history"]["status"] = "reconcile_first"
+    if case == "expired_pending":
+        recovery["items"][0]["reason"] = "expired_pending"
+    if case == "retry":
+        recovery["items"][1]["provider_effect"] = "may_exist"
+    if case == "duplicate":
+        recovery["items"][1] = recovery["items"][0]
+    if case == "cross_lane":
+        plan["channel_lanes"]["other"] = {"pending_ids": ["first"]}
+    if case == "quote":
+        plan["proposal_suppressed_by"] = ["quote_v6:schedule_unresolved"]
+    if case == "horizon":
+        plan.update(gap_days=181, proposal=[], occupied_dates_moscow=[])
+    if case == "registry":
+        plan["queue_lifecycle"]["queues"] = []
+    if case == "rebound":
+        recovery["release_digest"] = "other"
+    result = backlog._quiz_recovery_review(plan)
+    assert result["suppressed_by"] and result["windows"] == [] and not result["execution_authorized"]
+
+
+def test_quiz_cli_rejects_moving_state(monkeypatch):
+    refs = iter(["a" * 40, "b" * 40])
+    monkeypatch.setattr(backlog, "_state_commit", lambda root: next(refs))
+    monkeypatch.setattr(backlog, "load_ledger_from_ref", lambda root, ref, path: {})
+    monkeypatch.setattr(backlog, "summarize_channel_lanes", lambda *a, **kw: {})
+    with pytest.raises(SystemExit, match="protected state moved"):
+        backlog.main(["--ledger-ref", backlog.DEFAULT_STATE_REMOTE_REF])
+
+
+def test_quiz_review_render_blockers_and_candidate_identity(recovery_plan):
+    plan = recovery_plan
+    plan["channel_lanes"]["quiz_s04"].update(
+        blocked=0, ambiguous=0, latest_published_on_moscow=None, queue_digest=backlog.QUIZ_DIGEST
+    )
+    plan["proposal"] = []
+    plan["proposal_suppressed_by"] = ["quote_v6:schedule_unresolved"]
+    plan["quiz_recovery_review"] = backlog._quiz_recovery_review(plan)
+    text = backlog.render(plan)
+    assert "запись о пропуске " + "a" * 40 in text
+    assert "Подбор окон остановлен: quote_v6:schedule_unresolved" in text
+    assert "на рассмотрение " not in text
+    plan["proposal_suppressed_by"] = []
+    plan["quiz_recovery_review"] = backlog._quiz_recovery_review(plan)
+    assert "на рассмотрение 2026-12-20T13:00:00+03:00" in backlog.render(plan)
+    plan["queue_lifecycle"]["source_status"] = "unavailable"
+    assert backlog._quiz_recovery_review(plan)["suppressed_by"] == ["quiz_s04:lifecycle_not_ready"]

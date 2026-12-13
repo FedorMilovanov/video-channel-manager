@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from scripts.lordchrist_quote_v6_native_readonly import build_attribution_spacing_v6_queue
 from video_channel_manager import telegram_state as quotes
 from video_channel_manager import telegram_multichannel_state as generic
+from video_channel_manager.lordchrist_quiz import QUIZ_LAG_MINUTES, QUIZ_V2_DIGEST, series04_recovery
 from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_models import LedgerEntry, TelegramLedger
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release
@@ -23,9 +24,6 @@ REPO = "FedorMilovanov/video-channel-manager"
 MOSCOW = ZoneInfo("Europe/Moscow")
 STATE = "state/lordchrist-telegram"
 QUIZ = "quiz/lordchrist-quiz-series-04"
-QUIZ_DIGEST = "sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df"
-QUIZ_V2_DIGEST = "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
-QUIZ_LAG_MINUTES = 360
 WORKFLOWS = {
     "quote": ("lordchrist-quote-v6-publisher.yml", 408915962),
     "quiz": ("lordchrist-quiz-series-04-poster.yml", 436263350),
@@ -102,61 +100,13 @@ def _created_runs(lane: str, start: datetime, end: datetime, now: datetime) -> l
     return sorted(matching)
 
 
-def _quiz_recovery(release: GenericReleaseQueue, ledger: generic.GenericPublicationLedger, now: datetime) -> dict:
-    """Project the whole bound series, independently of today's slot. Never authorize a retry."""
-    items = []
-    for item in release.items:
-        pid = item.publication_id
-        entry = ledger.entries[pid]
-        if entry.state == "published":
-            continue
-        deadline = publication_deadline(release, pid, max_lag_minutes=QUIZ_LAG_MINUTES)
-        clean = generic.GenericLedgerEntry(publication_id=pid, provider_payload_sha256=entry.provider_payload_sha256)
-        # Do not infer absence from optional defaults or a free-form last_error alone.
-        complete = clean.model_dump().keys() <= entry.model_fields_set
-        reason: str = entry.state
-        action = "reconcile_first"
-        if complete and entry == clean:
-            if now < deadline:
-                continue
-            reason = "expired_pending"
-            action = "review_missed_slot"
-        elif entry.state == "skipped" and complete and now >= deadline:
-            expected = clean.model_copy(
-                update={
-                    "state": "skipped",
-                    "last_error": f"publication freshness deadline expired at {deadline.isoformat()} before dispatch",
-                }
-            )
-            if entry == expected:
-                reason = "expired_before_dispatch"
-                action = "review_missed_slot"
-        items.append(
-            {
-                "publication_id": pid,
-                "provider_payload_sha256": entry.provider_payload_sha256,
-                "deadline": deadline.astimezone(MOSCOW).isoformat(),
-                "overdue_seconds": max(0, int((now - deadline).total_seconds())),
-                "reason": reason,
-                "provider_effect": entry.provider_effect,
-                "next_action": action,
-            }
-        )
-    return {"release_id": ledger.release_id, "release_digest": ledger.release_digest, "items": items}
-
-
 def _quiz_slot(raw: dict, now: datetime) -> dict:
     ledger = generic.GenericPublicationLedger.model_validate(raw)
     # Only the two fixed runtime artifacts known to the backlog. Never derive a path from state.
     directory = ROOT / "content/telegram/lordchrist"
     successor = ledger.release_digest == QUIZ_V2_DIGEST
     release = load_release(directory / (f"{QUIZ}-v2-runtime.json" if successor else f"{QUIZ}-runtime.json"))
-    if release.digest != (QUIZ_V2_DIGEST if successor else QUIZ_DIGEST):
-        raise ValueError("unreviewed calendar")
-    generic.verify_ledger_against_release(ledger, release)
-    if any(e.published_at_utc and e.published_at_utc > now for e in ledger.entries.values()):
-        raise ValueError("future receipt")
-    recovery = _quiz_recovery(release, ledger, now)
+    recovery = series04_recovery(release, ledger, now)
     # A bound but inactive successor can show retained history, never a healthy live window.
     if successor:
         return {"status": "unknown", "recovery": recovery}
