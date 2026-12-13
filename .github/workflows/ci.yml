@@ -304,11 +304,28 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
-            Register-PSRepository -Default
+          # Retry only dependency bootstrap; never retry or skip operator tests.
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+              if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+                Register-PSRepository -Default -ErrorAction Stop
+              }
+              $gallery = Get-PSRepository -Name PSGallery -ErrorAction Stop
+              if ($gallery.SourceLocation.TrimEnd('/') -ne 'https://www.powershellgallery.com/api/v2') {
+                throw 'Unexpected PSGallery source; refuse dependency installation'
+              }
+              Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction Stop
+              Install-Module -Name Pester -RequiredVersion 5.7.1 -Repository PSGallery -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop
+              if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -eq [version]'5.7.1' })) {
+                throw 'Exact Pester 5.7.1 is not installed'
+              }
+              break
+            } catch {
+              if ($attempt -eq 3) { throw }
+              Write-Warning "Pester bootstrap attempt $attempt failed; retrying only installation"
+              Start-Sleep -Seconds (5 * $attempt)
+            }
           }
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -AllowClobber
       - name: Run operator tests in Windows PowerShell 5.1
         if: needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true')
         shell: powershell
@@ -351,11 +368,28 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
-            Register-PSRepository -Default
+          # Retry only dependency bootstrap; never retry or skip operator tests.
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+              if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+                Register-PSRepository -Default -ErrorAction Stop
+              }
+              $gallery = Get-PSRepository -Name PSGallery -ErrorAction Stop
+              if ($gallery.SourceLocation.TrimEnd('/') -ne 'https://www.powershellgallery.com/api/v2') {
+                throw 'Unexpected PSGallery source; refuse dependency installation'
+              }
+              Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction Stop
+              Install-Module -Name Pester -RequiredVersion 5.7.1 -Repository PSGallery -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop
+              if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -eq [version]'5.7.1' })) {
+                throw 'Exact Pester 5.7.1 is not installed'
+              }
+              break
+            } catch {
+              if ($attempt -eq 3) { throw }
+              Write-Warning "Pester bootstrap attempt $attempt failed; retrying only installation"
+              Start-Sleep -Seconds (5 * $attempt)
+            }
           }
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -AllowClobber
       - name: Run operator tests in PowerShell 7 on Windows
         if: needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true')
         shell: pwsh
@@ -398,11 +432,28 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
-            Register-PSRepository -Default
+          # Retry only dependency bootstrap; never retry or skip operator tests.
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+              if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+                Register-PSRepository -Default -ErrorAction Stop
+              }
+              $gallery = Get-PSRepository -Name PSGallery -ErrorAction Stop
+              if ($gallery.SourceLocation.TrimEnd('/') -ne 'https://www.powershellgallery.com/api/v2') {
+                throw 'Unexpected PSGallery source; refuse dependency installation'
+              }
+              Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction Stop
+              Install-Module -Name Pester -RequiredVersion 5.7.1 -Repository PSGallery -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop
+              if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -eq [version]'5.7.1' })) {
+                throw 'Exact Pester 5.7.1 is not installed'
+              }
+              break
+            } catch {
+              if ($attempt -eq 3) { throw }
+              Write-Warning "Pester bootstrap attempt $attempt failed; retrying only installation"
+              Start-Sleep -Seconds (5 * $attempt)
+            }
           }
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -AllowClobber
       - name: Run operator tests in PowerShell 7 on Linux
         if: needs.fast-check.result == 'success' && (needs.fast-check.outputs.docs_only != 'true')
         shell: pwsh
