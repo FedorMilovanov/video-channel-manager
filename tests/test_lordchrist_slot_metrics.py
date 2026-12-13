@@ -132,3 +132,20 @@ def test_independent_rules_cover_first_absence_stale_and_future_clock():
     )
     assert rules["VcmSlotEvidenceUnknown"] == 'vcm_slot_evidence_unknown{job="vcm-slot-watch"} == 1'
     assert rules["VcmSlotNeedsReview"] == 'vcm_slot_attention_required{job="vcm-slot-watch"} == 1'
+
+
+@pytest.mark.parametrize("remaining", [0, 6, 7, 8, None])
+def test_quote_stock_is_separate_from_daily_budget_and_unknown_is_not_zero(remaining):
+    stock = {"status": "unknown"} if remaining is None else {"remaining": remaining}
+    text = metrics.render({"observed_at": STAMP, "lanes": {"quote": {"status": "daily_budget_closed", "stock": stock}}})
+    assert 'vcm_slot_attention_required{lane="quote"} 0\n' in text
+    if remaining is None:
+        assert "stock_remaining" not in text and 'vcm_slot_evidence_unknown{lane="quote"} 1' in text
+    else:
+        assert f'vcm_slot_stock_remaining{{lane="quote"}} {remaining}\n' in text
+    rules = yaml.safe_load((OPS / "alerts.yml").read_text())["groups"][0]["rules"]
+    rule = next(r for r in rules if r["alert"] == "VcmQuoteStockLow")
+    assert (
+        rule["expr"]
+        == f'vcm_slot_stock_remaining{{job="vcm-slot-watch",lane="quote"}} <= {metrics.watch.QUOTE_REVIEW_THRESHOLD}'
+    )

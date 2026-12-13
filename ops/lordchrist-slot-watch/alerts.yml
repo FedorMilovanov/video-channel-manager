@@ -26,3 +26,9 @@ groups:
           severity: warning
         annotations:
           summary: 'VCM {{ $labels.lane }}: проверить окно и квитанции. Не повторять отправку.'
+      - alert: VcmQuoteStockLow
+        expr: vcm_slot_stock_remaining{job="vcm-slot-watch",lane="quote"} <= 7
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Quote V6: осталось карточек — {{ $value }}. Подготовить следующую серию к проверке, не запускать автоматически.'

@@ -29,6 +29,10 @@ def render(report: dict) -> str:
             "evidence_unknown": int(watch.incomplete(row)),
             "no_creation_observed": int(row.get("coverage") == "no_creation_observed"),
         }
+        # Missing evidence is not an empty queue. Omit the gauge in this case.
+        remaining = row.get("stock", {}).get("remaining")
+        if lane == "quote" and type(remaining) is int and remaining >= 0:
+            values["stock_remaining"] = remaining
         for name, value in values.items():
             lines.append(f'vcm_slot_{name}{{lane="{lane}"}} {value}\n')
     return "".join(lines)
