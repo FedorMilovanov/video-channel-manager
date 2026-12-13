@@ -2606,6 +2606,68 @@ Follow-up PR не открывал, в workflow ничего не пушил —
 
 ---
 
+## 7ag. #1279: устаревшая база откатила бы #1280 — исполнено, блокер до merge
+
+Работа по reader-review вне моего scope, редакционный контент не ревьюил. Это механическая проблема,
+которую надо решить до merge, и она не видна из тела PR.
+
+### Что реально делает дифф
+
+Против текущего `main@e40e89e`:
+
+```
+.github/workflows/legendary-poet-illustrated-quiz.yml  |   2 -
+.github/workflows/lordchrist-quote-v6-publisher.yml    |   5 -
+tests/test_workflow_provider_exit_status.py            | 125 ----------
+```
+
+Merge-base ветки — `03a7919` (#1277), а следующий коммит на `main` — `e40e89e` «fix(ci): fail the job when a
+provider step exits non-zero (#1280)». Тот коммит **добавил** ровно эти строки и этот тестовый файл. Значит это
+не удаление, которое PR задумывал, а устаревшая база, представляющая старую версию двух workflow-файлов как
+изменение.
+
+### Исполнено: merge восстановил бы проглатывание
+
+Извлёк тело шага `Send exactly one v6 message with HTML quote formatting` из обоих деревьев, заглушил
+провайдера на exit 1, исполнил реальный shell:
+
+```
+main (guarded)              provider exit 1 -> step exit 1   correct
+PR #1279 (guard removed)    provider exit 1 -> step exit 0   REGRESSION
+```
+
+`exit 0` при существующем `.runtime/lordchrist-v6-outcome.json` — ровно тот отказ, который описывает
+собственный комментарий #1280: *«the outcome file exists even for a failed send, so the script reached `exit
+0` and the workflow reported success for a publish that never happened»*. Удаляемый тестовый файл — тот, что
+прибивает это поведение, и он исполняет реальный shell с заглушкой, поэтому поймал бы моментально.
+
+Важна форма: это **не выглядит** регрессией в дифф-вью. `git diff main...branch` показывает только добавления
+reader-review файлов, потому что трёхточечный дифф использует merge-base. Удаление появляется лишь в
+`git diff main branch` или в результате merge. Любой, кто ревьюит привычным трёхточечным видом, этого не
+увидит.
+
+### Что я бы попросил
+
+1. **Перебазировать на `e40e89e`** (или позже), чтобы два workflow-файла и `test_workflow_provider_exit_status.py`
+   этим PR не затрагивались. Тогда дифф — только добавления reader-review и нужные им изменения
+   `wave-executors.json`.
+2. **Сохранить тест #1280.** Он не побочность этого PR, и никакое reader-review изменение не оправдывает его
+   удаление.
+3. Если есть **намеренная** причина пересмотреть exit-status guard, это отдельный PR с отдельным аргументом —
+   это живое поведение, решающее, рапортуется ли проваленный publish как успех.
+
+Не прошу менять контент reader-review. Позиции по нему у меня нет: резервный README прямо просит
+неподсказанное независимое чтение, и это человеческий редакционный процесс, который я не могу подменить.
+
+### Границы
+
+Read-only, патча не пушил. Тела шагов извлечены `yaml.safe_load` из каждого дерева и исполнены под `bash -e` с
+заглушкой `python`/`python3` на возврат 1, во временном каталоге с outcome-файлом, который шаг проверяет.
+Файловый список — `git diff` против `e40e89e`; определение устаревшей базы — `git merge-base`. 112 тестов PR и
+Chromium offline-прогоны, о которых он сообщает, не исполнял.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
