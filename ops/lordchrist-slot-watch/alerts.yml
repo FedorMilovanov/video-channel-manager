@@ -21,11 +21,20 @@ groups:
         annotations:
           summary: 'VCM {{ $labels.lane }}: неполные данные. Проверить GitHub, main и реестр.'
       - alert: VcmSlotNeedsReview
-        expr: vcm_slot_attention_required{job="vcm-slot-watch"} == 1
+        # Preserve the original warning if the exporter has not been upgraded yet.
+        expr: |
+          (vcm_slot_attention_required{job="vcm-slot-watch"} == 1)
+          unless (vcm_slot_expired_pending{job="vcm-slot-watch"} == 1)
         labels:
           severity: warning
         annotations:
           summary: 'VCM {{ $labels.lane }}: проверить окно и квитанции. Не повторять отправку.'
+      - alert: VcmSlotExpiredPending
+        expr: vcm_slot_expired_pending{job="vcm-slot-watch"} == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: окно закрыто, квитанции нет. Сверить реестр и исход попытки. Не повторять отправку.'
       - alert: VcmQuoteStockLow
         expr: vcm_slot_stock_remaining{job="vcm-slot-watch",lane="quote"} <= 7
         labels:

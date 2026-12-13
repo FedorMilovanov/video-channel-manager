@@ -17,12 +17,12 @@ STAMP = "2026-12-13T14:35:00+03:00"
 
 def _values(report):
     text = metrics.render(report)
-    assert text.endswith("\n") and len(text.splitlines()) == 8
+    assert text.endswith("\n") and len(text.splitlines()) == 10
     values = {}
     for line in text.splitlines():
         name, value = line.split()
         values[name] = int(value)
-    assert len(values) == 8
+    assert len(values) == 10
     return values
 
 
@@ -48,6 +48,8 @@ def test_metrics_dont_confuse_health_with_collection(status, coverage, attention
     values = _values(report)
     assert values['vcm_slot_observed_timestamp_seconds{lane="quote"}'] == int(datetime.fromisoformat(STAMP).timestamp())
     assert values['vcm_slot_attention_required{lane="quote"}'] == attention
+    assert values['vcm_slot_expired_pending{lane="quote"}'] == int(status == "expired_pending")
+    assert values['vcm_slot_expired_pending{lane="quiz"}'] == 0
     assert values['vcm_slot_evidence_unknown{lane="quote"}'] == unknown
     assert values['vcm_slot_no_creation_observed{lane="quote"}'] == no_creation
     assert values['vcm_slot_attention_required{lane="quiz"}'] == 0
@@ -131,7 +133,33 @@ def test_independent_rules_cover_first_absence_stale_and_future_clock():
         "time() - vcm_slot_observed_timestamp_seconds" in missing and "> 2100" in missing and "> time() + 60" in missing
     )
     assert rules["VcmSlotEvidenceUnknown"] == 'vcm_slot_evidence_unknown{job="vcm-slot-watch"} == 1'
-    assert rules["VcmSlotNeedsReview"] == 'vcm_slot_attention_required{job="vcm-slot-watch"} == 1'
+    expired = 'vcm_slot_expired_pending{job="vcm-slot-watch"} == 1'
+    assert rules["VcmSlotExpiredPending"] == expired
+    assert rules["VcmSlotNeedsReview"].splitlines() == [
+        '(vcm_slot_attention_required{job="vcm-slot-watch"} == 1)',
+        f"unless ({expired})",
+    ]
+
+
+def test_promtool_expected_notifications_match_operator_rules():
+    # Offline contract check only. The time series are evaluated by promtool at acceptance.
+    group = yaml.safe_load((OPS / "alerts.yml").read_text())["groups"][0]
+    rules = {rule["alert"]: rule for rule in group["rules"]}
+    fixtures = yaml.safe_load((OPS / "alerts.test.yml").read_text())
+    assert fixtures["rule_files"] == ["alerts.yml"] and fixtures["evaluation_interval"] == group["interval"]
+    assert rules["VcmSlotObserverMissing"]["for"] == "2m"
+    assert rules["VcmSlotExpiredPending"]["labels"]["severity"] == "critical"
+    for case in fixtures["tests"]:
+        for check in case["alert_rule_test"]:
+            rule = rules[check["alertname"]]
+            for alert in check["exp_alerts"]:
+                labels = alert["exp_labels"]
+                assert labels["severity"] == rule["labels"]["severity"]
+                assert labels["lane"] in metrics.watch.WORKFLOWS
+                assert labels["job"] == "vcm-slot-watch"
+                assert alert["exp_annotations"]["summary"] == rule["annotations"]["summary"].replace(
+                    "{{ $labels.lane }}", labels["lane"]
+                )
 
 
 @pytest.mark.parametrize("remaining", [0, 6, 7, 8, None])

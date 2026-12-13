@@ -26,6 +26,8 @@ def render(report: dict) -> str:
         values = {
             "observed_timestamp_seconds": int(observed.timestamp()),
             "attention_required": int(watch.needs_attention(row)),
+            # Use the ledger-backed window decision, not scrape time or the existence of a run.
+            "expired_pending": int(row["status"] == "expired_pending"),
             "evidence_unknown": int(watch.incomplete(row)),
             "no_creation_observed": int(row.get("coverage") == "no_creation_observed"),
         }
