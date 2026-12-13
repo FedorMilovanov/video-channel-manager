@@ -1305,6 +1305,110 @@ Read-only: merge не делал, коммитов в PR не добавлял, 
 
 ---
 
+## 7p. Регрессия стыка в `cbf8fae6` (после моей сертификации): новый exit 5 недостижим из вызывающего workflow
+
+`main` = `884fced5` (#1246 слит). Ограниченное ожидание, которое я сертифицировал, на месте и корректно в
+обоих workflow. Но последний коммит того merge, `cbf8fae6`, добавил код возврата, который вызывающий
+workflow структурно не может получить.
+
+### Что задумывалось
+
+```python
+# Workflows intentionally turn status 3 into success for a benign no-op.
+# A blocked strict head must never look like a future or completed slot.
+if decision.reconciliation_required:
+    return 5
+```
+
+Намерение верное: заблокированная голова не должна выглядеть как benign no-op. С целью я согласен.
+
+### Почему не срабатывает
+
+Единственный вызывающий — шаг quiz admission:
+
+```yaml
+run: |
+  set -euo pipefail
+  decision="$(python -m video_channel_manager.telegram_publication_freshness admission ...)"
+```
+
+`set -e` **пробрасывает** ненулевой код из подстановки команды в объемлющий shell. Проверено:
+
+```
+set -euo pipefail
+decision="$(python3 -c '...;sys.exit(5)')"
+echo "REACHED"          ->  exit 5, "REACHED" не печатается
+```
+
+То есть заблокированная голова не даёт «мягкий `return 5`», который посмотрит следующий шаг — она обрывает
+шаг на присваивании. Шаг падает, что, вообще говоря, и есть желаемый громкий исход. **Здесь всё в порядке.**
+
+### Настоящая проблема — соседний путь, и он старше `cbf8fae6`
+
+`set -e` обрывает и на **exit 3**, а exit 3 — это документированный *benign* no-op: `return 0 if
+decision.eligible else 3`. Сегодня quiz-admission доходит до 0, потому что shipped runtime `due` — проверено
+на живом состоянии (`eligible: false, reason: publication_not_due, ... EXIT=0`).
+
+Но `eligible: false` с `publication_not_due` — benign-состояние, и если `main()` дойдёт до ветки exit 3 для
+него, шаг оборвётся вместо рапорта «no writer work». Комментарий в коде — «Workflows intentionally turn
+status 3 into success for a benign no-op» — описывает поведение, которого это присваивание `$( )`
+**не может** проявить. Строка внесена **#1220** (`9df75844`), тем же merge, чей admission split я
+ревьюил; `cbf8fae6` её не создал, только добавил рядом exit 5.
+
+### Охват, честно
+
+**Ноль наблюдаемых инцидентов.** Все 12 admission-job-ов quiz с момента merge #1220 успешны, три последних
+прогона зелёные. Все они вышли с 0, поэтому ни путь exit-3, ни exit-5 в проде в этом окне не исполнялся.
+
+Это **латентный** стык, не авария — третье место в этой подсистеме, где я обязан делать это различие, и я
+помечаю его явно, чтобы оно не читалось как impact: сегодняшний runtime на момент тика всегда `due`, а
+заблокированной головы с #1220 не случалось.
+
+### Дефект точно
+
+Ненулевой код, использованный как **сигнал управления** внутри `$( )` под `set -e`, не наблюдаем вызывающим.
+Выживает только `0`. `cbf8fae6` добавил второй недостижимый сигнал; существовавший exit 3 был недостижим
+так же.
+
+### Исправление (где ему место)
+
+Захватывать код явно, а не полагаться на `set -e`:
+
+```bash
+set -uo pipefail
+decision="$(python -m video_channel_manager.telegram_publication_freshness admission ...)"
+rc=$?
+set -e
+case "$rc" in
+  0) ;;
+  3) echo "::notice::benign no-op"; exit 0 ;;
+  5) echo "::error::queue blocked; reconcile"; exit 1 ;;
+  *) exit "$rc" ;;
+esac
+```
+
+Тест: нынешние тесты утверждают `main() == 5` — они не видят, что workflow этот код выбрасывает. Тест,
+исполняющий **тело шага** под `bash -e`, поймал бы это и покрыл бы также случай exit 3.
+
+### Проверка самого слитого фикса
+
+| Проверка | До merge `03152c82` | Merged `884fced5` |
+|---|---|---|
+| `admission_wait_seconds` присутствует | да | **да** |
+| `--admission-deadline` в quote workflow | 1 | **1** |
+| `--admission-deadline` в quiz workflow | 1 | **1** |
+| свип ограниченного ожидания, 2800 точек | 0 нарушений | без изменений |
+
+Сертифицированное мной переживает merge без изменений.
+
+### Границы
+
+Read-only, патча нет. Поведение shell проверено исполнением точных конструкций под bash 5.1. Живые прогоны —
+черновой worktree на `main` с реальными ledger-ами state-ветки. Достижимость exit-3/exit-5 выводится из
+семантики `set -e` и исходника и подтверждается отсутствием падающих admission-шагов в 12 прод-прогонах.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
