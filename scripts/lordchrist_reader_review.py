@@ -101,6 +101,8 @@ def main():
         return
     data = render()
     OUTPUT.parent.mkdir(exist_ok=True)
+    if sha(data) != "9dde0b4f6a84c112aee39916eba8e7c69e94d870fd93931903b62ef57fc6413f":
+        raise ValueError("first-reading form changed")
     if not OUTPUT.exists() or OUTPUT.read_bytes() != data:
         with OUTPUT.open("xb") as stream:
             stream.write(data)

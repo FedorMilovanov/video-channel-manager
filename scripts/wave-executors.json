@@ -839,6 +839,16 @@
     {
       "callers": [],
       "direct_entrypoint": true,
+      "path": "scripts/lordchrist_reader_review.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "fe30e14a65e71dffcd5bf916cc8288c634af01a1b0ffa46489cd96fb4f8884a8",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
       "path": "scripts/lordchrist_scripture_check.py",
       "private_imports": [],
       "project_owner": "lord-god-strength",
