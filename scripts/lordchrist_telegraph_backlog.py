@@ -688,6 +688,13 @@ def _lane_summary(
     if path in _RUNTIME:
         _bound_schedule(root, path, doc, stats, observed_at=observed_at)
     if today is not None:
+        if path == MILOVI_FEED_INDEX_PATH and stats["source_status"] == "complete":
+            # Paired release/index/ledger only; an elapsed date does not lift the feed hold.
+            stats["review_days"] = {
+                pid: (today - day).days
+                for pid in stats["pending_ids"]
+                if (day := datetime.fromisoformat(entries[pid]["scheduled_at"]).astimezone(MOSCOW).date()) < today
+            }
         if stats.get("runtime_status") == "bound":
             # Day-level backlog: today's exact expiry is handled by the clock-based observer.
             stats["review_days"] = {
@@ -757,6 +764,269 @@ _SVODKA_LANES = (
     ("rich_v3", SVODKA_RICH_SUCCESSOR_V3_LEDGER_PATH),
     ("rich_v4", SVODKA_RICH_SUCCESSOR_V4_LEDGER_PATH),
 )
+
+
+# Fixed historical releases, in predecessor order. No runtime path is taken from state.
+_SVODKA_RICH_DIR = SVODKA_PILOT_LEDGER_PATH.parent / "rich-v1"
+_RICH_RELEASES = {
+    "rich_v1": ("production-release", "rich-dispatches"),
+    "rich_v2": ("successor-release", "rich-successor-dispatches"),
+    "rich_v3": ("successor-v3-finalizer", "rich-successor-v3-dispatches"),
+    "rich_v4": ("successor-v4-cdn-finalizer", "rich-successor-v4-dispatches"),
+}
+
+
+# The historical denominator must not shrink when both a ledger and its release change.
+_RICH_DIGESTS = {
+    "rich_v1": "sha256:ca7a4047c4808c5800022aebd2a9e8334ad0751197a121aa1c54d707d36b7b9c",
+    "rich_v2": "sha256:4a76be3fd8c5ba492ba39a9b2f04c9237e7795768cc269cb048225a7e634763b",
+    "rich_v3": "sha256:4d92af8029b5a25c392376c6eac9e2dd4676ae0e0dabfd82ab3fdcda01f2b029",
+    "rich_v4": "sha256:67bdf422b9f205484a4b5642373989448ca397124b89394009b333b472791ace",
+}
+
+
+def _svodka_blobs(root: Path, ref: str, directory: Path) -> dict[str, str]:
+    data = subprocess.check_output(
+        ["git", "-C", str(root), "ls-tree", "-rz", ref, "--", directory.as_posix()], stderr=subprocess.PIPE, timeout=15
+    )
+    blobs = {}
+    for line in data.decode().split("\0"):
+        if line:
+            meta, path = line.split("\t", 1)
+            if meta.startswith(("100644 blob ", "100755 blob ")):
+                blobs[path] = meta.split()[-1]
+    return blobs
+
+
+def _svodka_attempt(
+    root: Path,
+    tip: str,
+    ledger: dict[str, Any],
+    entry: dict[str, Any],
+    folder: Path,
+    blobs: dict[str, str],
+    code: dict[str, str],
+) -> dict[str, Any]:
+    run, attempt = entry["workflow_run_id"], entry["workflow_run_attempt"]
+    if not all(re.fullmatch("[1-9][0-9]*", s) for s in (run, attempt)):
+        raise ValueError("invalid run")
+    base = folder / f"{run}-{attempt}"
+    intent = _read_optional_json_from_ref(root, tip, base / "intent.json")
+    outcome = _read_optional_json_from_ref(root, tip, base / "outcome.json")
+    if (
+        not intent
+        or not outcome
+        or any(
+            intent[k] != entry[k]
+            for k in ("publication_id", "document_sha256", "workflow_run_id", "workflow_run_attempt", "dispatch_mode")
+        )
+        or intent["release_sha256"] != ledger["release_sha256"]
+        or any(intent[k] != outcome[k] for k in ("publication_id", "document_sha256", "target_proof_sha256"))
+        or not re.fullmatch("sha256:[a-f0-9]{64}", entry["document_sha256"])
+        or not re.fullmatch("sha256:[a-f0-9]{64}", intent["target_proof_sha256"])
+    ):
+        raise ValueError("unbound attempt")
+    mid = outcome["observed_message_id"]
+    if (
+        outcome["expected_chat_id"] != -1003527567039
+        or outcome["channel_username"] != "@deep_info_life"
+        or outcome["exact_target_binding_verified"] is not True
+        or outcome["automatic_retry_allowed"] is not False
+        or (
+            mid is not None
+            and (
+                not _positive_int(mid)
+                or outcome["observed_chat_id"] != -1003527567039
+                or outcome["observed_chat_username"] != "deep_info_life"
+            )
+        )
+    ):
+        raise ValueError("unbound target")
+    effect = entry["provider_effect"]
+    proof = "outcome"
+    if effect == "verified":
+        if (
+            entry["state"] != "published"
+            or not _positive_int(entry["message_id"])
+            or mid != entry["message_id"]
+            or entry["message_url"] != f"https://t.me/deep_info_life/{mid}"
+            or entry["error"] is not None
+        ):
+            raise ValueError("invalid receipt")
+        if outcome["provider_effect"] == "may_exist":
+            # The only reviewed normalization exception. Bind both authorizing and archived evidence.
+            if (
+                mid != 28
+                or run != "32147454449"
+                or attempt != "1"
+                or code[(_SVODKA_RICH_DIR / "reconcile-message-28.json").as_posix()]
+                != "46b0cd010cdc094e35f0bdb7a3199bab6416d42c"
+                or blobs[(base / "reconciliation.json").as_posix()] != "2d6ef5220d94e12ff031698dd404e92358203d0e"
+                or blobs[(base / "intent.json").as_posix()] != "c644b71a6f59a2faf761d6cd914eb737099a3a3f"
+                or blobs[(base / "outcome.json").as_posix()] != "a1641011b80eb6b709cbaa00ff065ce8895925d5"
+            ):
+                raise ValueError("unbound reconciliation")
+            proof = "archived_reconciliation"
+        elif (
+            outcome["provider_effect"] != "verified"
+            or outcome["message_id"] != mid
+            or outcome["message_url"] != entry["message_url"]
+        ):
+            raise ValueError("contradictory receipt")
+    elif effect == "confirmed_absent":
+        if (
+            entry["state"] != "failed_no_effect"
+            or outcome["provider_effect"] != effect
+            or mid is not None
+            or entry["message_id"] is not None
+            or entry["message_url"] is not None
+            or outcome["message_id"] is not None
+            or outcome["message_url"] is not None
+            or entry["error"] != outcome["error"]
+        ):
+            raise ValueError("contradictory absence")
+    elif effect != "may_exist" or outcome["provider_effect"] != effect:
+        raise ValueError("unknown transition")
+    return {
+        "run": f"{run}/{attempt}",
+        "observed_message_id": mid,
+        "outcome_effect": outcome["provider_effect"],
+        "proof": proof,
+    }
+
+
+def _svodka_lineage(root: Path, tip: str, today: date) -> dict[str, Any]:
+    """Group the four rich ledgers by source, not by queue head. Never infer cancellation."""
+    review: dict[str, Any] = {"status": "reconcile_first", "execution_authorized": False, "items": []}
+    try:
+        code = _svodka_blobs(root, "HEAD", _SVODKA_RICH_DIR)
+        directory = SVODKA_PILOT_LEDGER_PATH.parent
+        blobs = _svodka_blobs(root, tip, directory)
+        ledgers = {}
+        cards = {}
+        attempts = set()
+        messages = set()
+        if {p for p in blobs if Path(p).name.startswith("rich-") and p.endswith("-ledger.json")} != {
+            path.as_posix() for lane, path in _SVODKA_LANES if lane in _RICH_RELEASES
+        }:
+            return review
+        for lane, (stem, dispatches) in _RICH_RELEASES.items():
+            review["check_locus"] = lane
+            release = _read_optional_json_from_ref(root, "HEAD", _SVODKA_RICH_DIR / f"{stem}-2026-08.json")
+            ledger = _read_optional_json_from_ref(root, tip, dict(_SVODKA_LANES)[lane])
+            canonical = json.dumps(release, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+            if (
+                not release
+                or not ledger
+                or ledger["release_sha256"] != _RICH_DIGESTS[lane]
+                or ledger["release_sha256"] != "sha256:" + hashlib.sha256(canonical).hexdigest()
+                or ledger["schema_name"] != "video-channel-manager.svodka-rich-production-ledger"
+                or type(ledger["schema_version"]) is not int
+                or ledger["schema_version"] != 1
+                or release["chat_id"] != -1003527567039
+                or release["state_branch"] != "state/svodka-telegram"
+                or release["project_key"] != "svodka"
+                or release["channel_username"] != "@deep_info_life"
+                or any(ledger[k] != release[k] for k in ("release_id", "project_key", "channel_username"))
+            ):
+                return review
+            entries = ledger["entries"]
+            if (
+                not entries
+                or len(entries) != len(release["items"])
+                or entries.keys() != {item["publication_id"] for item in release["items"]}
+            ):
+                return review
+            ledgers[lane] = ledger
+            for predecessor, key in [
+                ("rich_v2", "verified_predecessor_canary"),
+                ("rich_v3", "confirmed_absent_predecessor"),
+            ]:
+                if lane == "rich_v4" or (lane == "rich_v3" and predecessor == "rich_v2"):
+                    req = release[key]
+                    prior = ledgers[predecessor]
+                    row = prior["entries"][req["publication_id"]]
+                    if req["release_id"] != prior["release_id"] or any(
+                        row[k.removeprefix("required_")] != v for k, v in req.items() if k != "release_id"
+                    ):
+                        return review
+            for item in release["items"]:
+                pid = item["publication_id"]
+                review["check_locus"] = f"{lane}:{pid}"
+                entry = entries[pid]
+                article = item["article"]
+                blob = article["git_blob_sha"]
+                if (
+                    entry["publication_id"] != pid
+                    or entry["scheduled_at"] != item["scheduled_at"]
+                    or article["path"] != (_SVODKA_RICH_DIR / "articles" / f"{pid}.json").as_posix()
+                    or code[article["path"]] != blob
+                ):
+                    return review
+                card = cards.setdefault(pid, {"publication_id": pid, "article_blob": blob, "history": []})
+                if card["article_blob"] != blob:
+                    return review
+                step = {
+                    "lane": lane,
+                    "state": entry["state"],
+                    "provider_effect": entry["provider_effect"],
+                    "scheduled_at": item["scheduled_at"],
+                }
+                if entry["state"] == "pending":
+                    clean = {
+                        "publication_id": pid,
+                        "scheduled_at": item["scheduled_at"],
+                        "state": "pending",
+                        "provider_effect": "impossible",
+                        "dispatch_mode": None,
+                        "workflow_run_id": None,
+                        "workflow_run_attempt": None,
+                        "document_sha256": None,
+                        "message_id": None,
+                        "message_url": None,
+                        "error": None,
+                    }
+                    if entry != clean:
+                        return review
+                else:
+                    step.update(_svodka_attempt(root, tip, ledger, entry, directory / dispatches, blobs, code))
+                    base = directory / dispatches / step["run"].replace("/", "-")
+                    if (base / "intent.json").as_posix() in attempts:
+                        return review
+                    attempts.update((base / name).as_posix() for name in ("intent.json", "outcome.json"))
+                    if (mid := step["observed_message_id"]) is not None:
+                        if mid in messages:
+                            return review
+                        messages.add(mid)
+                card["history"].append(step)
+        review["check_locus"] = "dispatch_inventory"
+        if attempts != {
+            p for p in blobs if "-dispatches/" in p and Path(p).name in {"intent.json", "outcome.json"}
+        } or len({c["article_blob"] for c in cards.values()}) != len(cards):
+            return review
+        for card in cards.values():
+            history = card["history"]
+            first = datetime.fromisoformat(history[0]["scheduled_at"]).astimezone(MOSCOW)
+            card["days_since_first_slot"] = (today - first.date()).days
+            effects = [s["provider_effect"] for s in history]
+            if "may_exist" in effects or effects.count("verified") > 1:
+                action = "reconcile_first"
+            elif "verified" in effects:
+                action = "review_verified_overlap_no_replay"
+            elif all(e == "impossible" for e in effects) and first.date() < today:
+                action = "review_elapsed_pending"
+            else:
+                action = "review_on_hold"
+            card["next_action"] = action
+        del review["check_locus"]
+        review.update(
+            status="complete",
+            items=list(cards.values()),
+            counts=dict(Counter(c["next_action"] for c in cards.values())),
+        )
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError, TypeError, OverflowError):
+        pass
+    return review
 
 
 def summarize_external_channels(
@@ -903,7 +1173,10 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
     external = plan.get("external_channels") or {}
     if "feed_index" in external.get("milovi_cake", {}):
         observed["milovi_feed"] = external["milovi_cake"]["feed_index"]
-    observed.update(external.get("svodka", {}).get("lanes", {}))
+    svodka = external.get("svodka", {})
+    observed.update(svodka.get("lanes", {}))
+    if svodka.get("rich_lineage", {}).get("status") == "reconcile_first" and "rich_v4" in observed:
+        observed["rich_v4"] = {**observed["rich_v4"], "runtime_status": "unresolved"}
     observed["legendary-poet-instagram-reels"] = _instagram_lane(repo_root, today=today)
     # VK's generated drafts and caller-supplied YouTube plans are not durable receipts.
     observed["lord-god-vk-postponed-wave"] = _unavailable_lane("unavailable")
@@ -1868,6 +2141,20 @@ def render(plan: dict[str, Any]) -> str:
             )
         svodka = plan["external_channels"].get("svodka")
         if isinstance(svodka, dict) and isinstance(svodka.get("lanes"), dict):
+            if lineage := svodka.get("rich_lineage"):
+                elapsed = (
+                    lineage.get("counts", {}).get("review_elapsed_pending", 0)
+                    if lineage["status"] == "complete"
+                    else "unknown"
+                )
+                lines[0] += f" | svodka_rich_elapsed={elapsed}"
+                lines.append(
+                    f"  Сводка Rich V1–V4: {lineage['status']}; сверка исходных статей, не разрешение на повтор."
+                )
+                for card in lineage["items"]:
+                    lines.append(
+                        f"    {card['publication_id']} — {card['next_action']}, дней от первого слота: {card['days_since_first_slot']}"
+                    )
             for pid, evidence in svodka.get("cross_release_review", {}).items():
                 lines.append(
                     f"  {pid}: pending={','.join(evidence['pending_lanes'])}, reconcile={','.join(evidence.get('reconcile_lanes', []))}, verified={evidence['verified_messages']}; сверить, не повторять"
@@ -2156,10 +2443,10 @@ def _quiz_history(root: Path, tip: str, quiz: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def _state_commit(root: Path) -> str:
+def _state_commit(root: Path, ref: str = DEFAULT_STATE_REMOTE_REF) -> str:
     try:
         sha = subprocess.check_output(
-            ["git", "-C", str(root), "rev-parse", "--verify", DEFAULT_STATE_REMOTE_REF + "^{commit}"],
+            ["git", "-C", str(root), "rev-parse", "--verify", ref + "^{commit}"],
             text=True,
             stderr=subprocess.PIPE,
         ).strip()
@@ -2223,12 +2510,23 @@ def main(argv: list[str] | None = None) -> int:
         if state_commit:
             quiz["skip_history"] = _quiz_history(root, state_commit, quiz)
             quiz["duplicate_review"] = _quiz_duplicate_review(root, state_commit, quiz)
+    pinned = {}
+    refs = {"milovi_cake": args.milovi_ledger_ref, "svodka": args.svodka_ledger_ref}
+    for channel, ref in refs.items():
+        remote = f"origin/state/{channel.replace('_', '-')}-telegram"
+        if ref in (remote, "refs/remotes/" + remote):
+            pinned[channel] = _state_commit(root, "refs/remotes/" + remote)
     external_channels = summarize_external_channels(
         root,
-        milovi_ref=args.milovi_ledger_ref,
-        svodka_ref=args.svodka_ledger_ref,
+        milovi_ref=pinned.get("milovi_cake", args.milovi_ledger_ref),
+        svodka_ref=pinned.get("svodka", args.svodka_ledger_ref),
         today=today,
     )
+    if external_channels:
+        for channel, sha in pinned.items():
+            external_channels[channel].update(state_commit=sha, state_ref=refs[channel])
+        if "svodka" in pinned:
+            external_channels["svodka"]["rich_lineage"] = _svodka_lineage(root, pinned["svodka"], today)
 
     plan = build_plan(
         queue_path=resolve(args.queue),
@@ -2256,6 +2554,9 @@ def main(argv: list[str] | None = None) -> int:
             and today == local_now.date()
         ):
             plan["quiz_recovery_review"] = _quiz_recovery_review(plan)
+    for channel, sha in pinned.items():
+        if _state_commit(root, f"refs/remotes/origin/state/{channel.replace('_', '-')}-telegram") != sha:
+            raise SystemExit("protected state moved during report; repeat the observation")
     if args.out:
         requested_out = args.out if args.out.is_absolute() else root / args.out
         out = _safe_output_path(
