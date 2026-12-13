@@ -9,6 +9,9 @@ from pathlib import Path
 from video_channel_manager.telegram_models import TelegramLedger
 
 
+REPLENISHMENT_THRESHOLD = 7
+
+
 def publication_status(
     ledger: TelegramLedger | None,
     *,
@@ -52,7 +55,7 @@ def publication_status(
         "published": len(published),
         "pending": len(pending),
         "message_url": url,
-        "replenishment_required": ledger is not None and len(pending) <= 7,
+        "replenishment_required": ledger is not None and len(pending) <= REPLENISHMENT_THRESHOLD,
     }
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -505,6 +506,10 @@ def test_spacing_revision_reuses_only_exact_predecessor_source_and_rights_eviden
 
     queue = publisher.active_release_and_queue(ROOT)
     previous = publisher.release_and_queue(ROOT)
+    monkeypatch.setattr(
+        "scripts.lordchrist_quote_v6_semantic_gate.OWNER_DECISION_SHA256",
+        hashlib.sha256(b"publish-first editorial acceptance").hexdigest(),
+    )
     monkeypatch.setenv("GITHUB_TOKEN", "fixture-github-read-only-token")
     activation = json.loads((ROOT / ACTIVATION_PATH).read_text(encoding="utf-8"))
 
@@ -536,3 +541,49 @@ def test_spacing_revision_reuses_only_exact_predecessor_source_and_rights_eviden
             assert post == next(item for item in previous.posts if item.publication_id == post.publication_id)
             with pytest.raises(SemanticApprovalHold, match="pending-only"):
                 require_semantic_approval(ROOT, queue, post, github_get=github_get)
+
+
+@pytest.mark.parametrize("relative", [REVIEW_PATH, ACTIVATION_PATH])
+@pytest.mark.parametrize("tamper", ["duplicate", "schema_bool"])
+def test_semantic_json_never_discards_ambiguous_evidence(example, relative, tamper):
+    root, queue, post = example
+    path = root / relative
+    raw = path.read_text(encoding="utf-8")
+    if tamper == "duplicate":
+        raw = raw.replace("{", '{"schema_version": 0,', 1)
+    else:
+        raw = json.dumps({**json.loads(raw), "schema_version": True})
+    path.write_text(raw, encoding="utf-8")
+    with pytest.raises(SemanticApprovalHold, match=r"missing/invalid semantic evidence|stale/mismatched"):
+        require_semantic_approval(root, queue, post, github_get=lambda *_: pytest.fail("invalid local evidence"))
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("writes_authorized_by_owner_request", 1),
+        ("writes_authorized_by_owner_request", False),
+        ("quote_v4_replay_authorized", 0),
+        ("max_posts_per_run", True),
+        ("schema_version", True),
+        ("editorial_revision", 5.0),
+        ("attribution_spacing_revision.editorial_revision", 6.0),
+    ],
+)
+def test_active_release_revalidates_exact_json_types_after_success(monkeypatch, tmp_path, key, value):
+    queue = publisher.release_and_queue(ROOT)
+    active = publisher.active_release_and_queue(ROOT)
+    monkeypatch.setattr(publisher, "build_editorial_v5_quote_v6_native_queue", lambda _: queue)
+    monkeypatch.setattr(publisher, "build_attribution_spacing_v6_queue", lambda _: active)
+    for rel in (publisher.RELEASE_PATH, Path(".github/workflows/lordchrist-telegram-poster.yml")):
+        dest = tmp_path / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes((ROOT / rel).read_bytes())
+    path = tmp_path / publisher.RELEASE_PATH
+    assert publisher.active_release_and_queue(tmp_path) == active
+    release = json.loads(path.read_bytes())
+    parent, _, field = key.rpartition(".")
+    (release[parent] if parent else release)[field] = value
+    path.write_text(json.dumps(release), encoding="utf-8")
+    with pytest.raises(ValueError, match="release"):
+        publisher.active_release_and_queue(tmp_path)

@@ -29,7 +29,9 @@ from video_channel_manager.telegram_presentation import (
     _RenderBuilder,
     formatting_entities_match,
 )
+from video_channel_manager.telegram_retry_policy import RetryAttempt, RetryDecision, plan_recorded_retry
 from video_channel_manager.telegram_state import (
+    blocking_publication_id,
     daily_slot_closed_reason,
     initialize_ledger,
     load_dispatch,
@@ -40,6 +42,7 @@ from video_channel_manager.telegram_state import (
     save_model,
     strict_next_post,
     utc_now,
+    verify_dispatch_against_queue,
     verify_persisted_intent,
 )
 from video_channel_manager.telegram_transport import (
@@ -48,7 +51,7 @@ from video_channel_manager.telegram_transport import (
     preflight_target,
 )
 
-from scripts.lordchrist_quote_v6_semantic_gate import SemanticApprovalHold, require_semantic_approval
+from scripts.lordchrist_quote_v6_semantic_gate import SemanticApprovalHold, bound_review, require_semantic_approval
 
 from scripts.lordchrist_quote_v6_native_readonly import (
     SOURCE_PATH,
@@ -119,8 +122,23 @@ FIRST_ID = "lordchrist-ryle-religion-cost"
 MOSCOW = ZoneInfo("Europe/Moscow")
 
 
-def release_and_queue(root: Path) -> QuoteV6NativeQueue:
+def _read_release(root: Path) -> dict[str, object]:
     release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    if not isinstance(release, dict):
+        raise ValueError("v6 owner release must be an object")
+    return release
+
+
+def _matches_fields(document: dict[str, object], fields: dict[str, object]) -> bool:
+    # JSON booleans are not counters, nor can numbers grant owner authority.
+    return all(type(document.get(k)) is type(v) and document[k] == v for k, v in fields.items())
+
+
+def release_and_queue(root: Path) -> QuoteV6NativeQueue:
+    return _validated_predecessor(root, _read_release(root))
+
+
+def _validated_predecessor(root: Path, release: dict[str, object]) -> QuoteV6NativeQueue:
     queue = build_editorial_v5_quote_v6_native_queue(root)
     required = {
         "schema_name": "video-channel-manager.lordchrist-v6-owner-requested-release",
@@ -143,7 +161,7 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
         "max_posts_per_run": 1,
         "new_state_ledger_relative_path": STATE_LEDGER.as_posix(),
     }
-    if any(release.get(k) != v for k, v in required.items()) or queue.digest != EXPECTED_DIGEST:
+    if not _matches_fields(release, required) or queue.digest != EXPECTED_DIGEST:
         raise ValueError("v6 owner release and exact frozen 30-card candidate differ")
     # The v4 job and its timers must remain disabled; this checks production
     # code instead of treating the old hold as a revocable approval switch.
@@ -158,8 +176,8 @@ def release_and_queue(root: Path) -> QuoteV6NativeQueue:
 
 def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
     """Validate the exact reviewed successor candidate, without selecting live state."""
-    previous = release_and_queue(root)
-    release = json.loads((root / RELEASE_PATH).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    release = _read_release(root)
+    previous = _validated_predecessor(root, release)
     required = {
         "editorial_revision": 6,
         "owner_spacing_requested_on": "2026-12-09",
@@ -169,7 +187,8 @@ def active_release_and_queue(root: Path) -> QuoteV6NativeQueue:
         "preserve_historical_publications": 23,
         "restyle_pending_publications": 7,
     }
-    if release.get("attribution_spacing_revision") != required:
+    revision = release.get("attribution_spacing_revision")
+    if not isinstance(revision, dict) or revision.keys() != required.keys() or not _matches_fields(revision, required):
         raise ValueError("missing exact owner attribution-spacing release binding")
     return build_attribution_spacing_v6_queue(root)
 
@@ -414,16 +433,9 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     return 0
 
 
-def _consume_v6_intent(
-    root: Path,
-    queue: QuoteV6NativeQueue,
-    ledger: TelegramLedger,
-    envelope: DispatchEnvelope,
-) -> None:
-    """Bind the existing V6 evidence directory to one protected-state CAS winner."""
-    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
-        raise ValueError("legacy quote-v6 intent is recovery-only; never resend")
-    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+def _committed_v6_dispatch(
+    root: Path, ledger: TelegramLedger, run: str, attempt: str
+) -> tuple[Path, Path, str, DispatchEnvelope]:
     if any(not value.isascii() or not value.isdecimal() or value.startswith("0") for value in (run, attempt)):
         raise ValueError("quote-v6 intent requires exact positive numeric run provenance")
     state_root = root.resolve() / STATE_PATH
@@ -451,9 +463,28 @@ def _consume_v6_intent(
             _state_git(state_root, "show", f"{base}:{dispatch_rel.as_posix()}"), object_pairs_hook=unique_json_object
         )
     )
-    if committed_ledger != ledger or committed_dispatch != envelope:
+    if committed_ledger != ledger or (committed_dispatch.workflow_run_id, committed_dispatch.workflow_run_attempt) != (
+        run,
+        attempt,
+    ):
         raise ValueError("quote-v6 runtime differs from committed ledger or dispatch")
-    verify_persisted_intent(queue, committed_ledger, committed_dispatch)
+    return state_root, evidence, base, committed_dispatch
+
+
+def _consume_v6_intent(
+    root: Path,
+    queue: QuoteV6NativeQueue,
+    ledger: TelegramLedger,
+    envelope: DispatchEnvelope,
+) -> None:
+    """Bind the existing V6 evidence directory to one protected-state CAS winner."""
+    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
+        raise ValueError("legacy quote-v6 intent is recovery-only; never resend")
+    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+    state_root, evidence, base, committed_dispatch = _committed_v6_dispatch(root, ledger, run, attempt)
+    if committed_dispatch != envelope:
+        raise ValueError("quote-v6 runtime differs from committed ledger or dispatch")
+    verify_persisted_intent(queue, ledger, committed_dispatch)
     consume_dispatch_claim(
         state_root,
         "state/lordchrist-telegram",
@@ -499,6 +530,7 @@ def send(root: Path) -> int:
     # Never retry sendMessage. If outcome is ambiguous, leave a blocking may_exist state.
     import httpx
 
+    rejection = None
     try:
         with httpx.Client(timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15), trust_env=False) as client:
             msg = _api_call(
@@ -544,6 +576,15 @@ def send(root: Path) -> int:
             entry.state = "failed"
             entry.provider_effect = exc.provider_effect
             entry.intent_id = None
+            rejection = {
+                "code": exc.rejection_code,
+                "retryable": exc.retryable,
+                "retry_after_seconds": exc.retry_after_seconds,
+            }
+            if exc.retryable is True:
+                # Anchor the delay at the response, never at intent preparation.
+                rejection["observed_at_utc"] = utc_now().isoformat()
+                rejection["payload_sha256"] = envelope.payload_sha256
     except Exception as exc:
         # No duplicate after uncertain transport or provider parsing.
         entry.state = "unknown"
@@ -561,6 +602,8 @@ def send(root: Path) -> int:
         "run_id": envelope.workflow_run_id,
         "attempt": envelope.workflow_run_attempt,
     }
+    if rejection is not None:
+        outcome["rejection"] = rejection
     (root / ".runtime").mkdir(exist_ok=True)
     (root / ".runtime/lordchrist-v6-outcome.json").write_text(
         json.dumps(outcome, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -1077,11 +1120,12 @@ def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, re
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     guard_cross_track(root)
-    card = json.loads(
-        (root / "content/telegram/lordchrist/quote-v6-semantic-review-v1.json").read_text(encoding="utf-8")
-    )
-    row = next((x for x in card.get("entries", []) if x.get("publication_id") == publication_id), None)
-    if not isinstance(row, dict) or row.get("rights_clearance") == "documented_cleared":
+    if publication_id not in ledger.entries or ledger.entries[publication_id].state != "pending":
+        raise ValueError("rights isolation requires a pending publication")
+    # Rights evidence is bound to the pre-spacing candidate, just as for send.
+    previous = release_and_queue(root)
+    post = next((item for item in previous.posts if item.publication_id == publication_id), None)
+    if post is None or bound_review(root, previous, post).get("rights_clearance") != "not_cleared":
         raise ValueError(
             f"cannot skip cleared or unknown publication {publication_id}: requires evidenced rights blocker"
         )
@@ -1108,6 +1152,214 @@ def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, re
     )
 
 
+def _bound_v6_failure(
+    root: Path, queue: QuoteV6NativeQueue, ledger: TelegramLedger, publication_id: str
+) -> tuple[Path, Path, str, DispatchEnvelope]:
+    entry = ledger.entries[publication_id]
+    # The local ledger alone cannot distinguish a retryable 429 from a 400.
+    # Bind the persisted outcome and dispatch to the same committed state snapshot.
+    run, attempt = entry.workflow_run_id or "", entry.workflow_run_attempt or ""
+    state_root, evidence, base, dispatch = _committed_v6_dispatch(root, ledger, run, attempt)
+    verify_dispatch_against_queue(queue, dispatch)
+    if (
+        dispatch.publication_id != publication_id
+        or not dispatch.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX)
+        or dispatch.github_sha != entry.github_sha
+        or dispatch.github_workflow_sha != entry.github_workflow_sha
+        or dispatch.dispatch_mode != entry.dispatch_mode
+        or dispatch.scheduled_slot != entry.scheduled_slot
+        or dispatch.target.chat_id != EXPECTED_CHAT_ID
+        or dispatch.target.chat_username != entry.actual_chat_username
+        or dispatch.target.bot_username.casefold() != (entry.bot_username or "").casefold()
+        or dispatch.target.chat_id != entry.actual_chat_id
+        or dispatch.target.bot_id != entry.bot_id
+        or dispatch.prepared_at_utc != entry.attempted_at_utc
+    ):
+        raise ValueError("terminal dispatch evidence differs from the failed entry")
+    return state_root, evidence, base, dispatch
+
+
+def _retry_history(
+    state_root: Path, base: str, queue: QuoteV6NativeQueue, latest: DispatchEnvelope
+) -> tuple[RetryAttempt, ...]:
+    """Read only committed artifacts. Missing attempts cannot reset the budget."""
+    directory = "content/telegram/lordchrist/dispatches/v6"
+    paths = _state_git(state_root, "ls-tree", "-r", "--name-only", base, "--", directory).splitlines()
+    folders = {Path(path).parent for path in paths}
+    history: list[RetryAttempt] = []
+
+    def read(folder: Path, name: str) -> dict:
+        raw = _state_git(state_root, "show", f"{base}:{folder.as_posix()}/{name}.json")
+        data = json.loads(raw, object_pairs_hook=unique_json_object)
+        if not isinstance(data, dict):
+            raise ValueError("malformed V6 evidence")
+        return data
+
+    for folder in folders:
+        raw = read(folder, "dispatch")
+        if not isinstance(raw.get("publication_id"), str):
+            raise ValueError("unidentified V6 dispatch")
+        if raw["publication_id"] != latest.publication_id:
+            continue
+        dispatch = DispatchEnvelope.model_validate(raw)
+        verify_dispatch_against_queue(queue, dispatch)
+        if (
+            folder != Path(directory) / f"{dispatch.workflow_run_id}-{dispatch.workflow_run_attempt}"
+            or dispatch.dispatch_mode != "scheduled"
+            or dispatch.scheduled_slot != "morning"
+            or dispatch.target.chat_id != latest.target.chat_id
+            or dispatch.target.bot_id != latest.target.bot_id
+            or not dispatch.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX)
+            or DispatchEnvelope.model_validate(read(folder, "claim")) != dispatch
+        ):
+            raise ValueError("unbound scheduled dispatch")
+        outcome = read(folder, "outcome")
+        rejection = outcome.pop("rejection", None)
+        effect = outcome.get("provider_effect")
+        if (
+            outcome
+            != {
+                "publication_id": dispatch.publication_id,
+                "queue_digest": dispatch.queue_digest,
+                "intent_id": dispatch.intent_id,
+                "run_id": dispatch.workflow_run_id,
+                "attempt": dispatch.workflow_run_attempt,
+                "state": "failed",
+                "provider_effect": effect,
+                "message_id": None,
+                "message_url": None,
+            }
+            or not isinstance(rejection, dict)
+            or set(rejection) != {"code", "retryable", "retry_after_seconds", "observed_at_utc", "payload_sha256"}
+        ):
+            raise ValueError("missing exact V6 failure outcome")
+        code = rejection["code"]
+        if effect == "confirmed_absent":
+            if type(code) is not int or code != 429:
+                raise ValueError("not an explicit throttle")
+        elif effect != "not_dispatched" or code is not None or rejection["retry_after_seconds"] is not None:
+            raise ValueError("unproven transport failure")
+        observed = rejection["observed_at_utc"]
+        if rejection["payload_sha256"] != dispatch.payload_sha256 or not isinstance(observed, str):
+            raise ValueError("missing retry observation or mismatched payload")
+        history.append(
+            RetryAttempt(
+                intent_id=dispatch.intent_id,
+                workflow_run_id=dispatch.workflow_run_id,
+                workflow_run_attempt=dispatch.workflow_run_attempt,
+                release_digest=dispatch.queue_digest,
+                payload_digest=dispatch.payload_sha256,
+                dispatch_mode=dispatch.dispatch_mode,
+                attempted_at_utc=dispatch.prepared_at_utc,
+                observed_at_utc=datetime.fromisoformat(observed),
+                provider_effect=effect,
+                retryable=rejection["retryable"],
+                retry_after_seconds=rejection["retry_after_seconds"],
+            )
+        )
+    history.sort(key=lambda item: item.attempted_at_utc)
+    if not history or history[-1].intent_id != latest.intent_id:
+        raise ValueError("ledger is not the final recorded attempt")
+    return tuple(history)
+
+
+def review_failed_retry(root: Path, queue: QuoteV6NativeQueue, ledger: TelegramLedger, now: datetime) -> RetryDecision:
+    """Diagnostic only: every disposition leaves the writer blocked."""
+    publication_id = blocking_publication_id(queue, ledger)
+    if publication_id is None or ledger.entries[publication_id].state != "failed":
+        return RetryDecision("RECONCILE_REQUIRED", "no proven failed head")
+    try:
+        state, _, base, latest = _bound_v6_failure(root, queue, ledger, publication_id)
+        history = _retry_history(state, base, queue, latest)
+        if _state_git(state, "rev-parse", "HEAD") != base:
+            raise ValueError("state changed during review")
+        start = datetime.combine(now.astimezone(MOSCOW).date(), time(10), tzinfo=MOSCOW)
+        return plan_recorded_retry(
+            history,
+            release_digest=queue.digest,
+            payload_digest=latest.payload_sha256,
+            dispatch_mode="scheduled",
+            provider_effect=ledger.entries[publication_id].provider_effect,
+            now=now,
+            window_start=start,
+            window_end=start + timedelta(minutes=660),
+            next_run_id=os.environ.get("GITHUB_RUN_ID", ""),
+            next_run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT", ""),
+        )
+    except (ValueError, OverflowError, OSError):
+        # Do not forward untrusted evidence or Git output into Actions annotations.
+        return RetryDecision("RECONCILE_REQUIRED", "missing or inconsistent committed retry evidence")
+
+
+def resolve_blocked_item(
+    root: Path,
+    *,
+    publication_id: str,
+    reason: str,
+    resolved_by: str,
+) -> None:
+    """Local skip only: no requeue, ambiguous reconciliation or implicit retry."""
+    queue = dispatch_release_and_queue(root)
+    path = root / STATE_PATH / STATE_LEDGER
+    ledger = load_ledger(path, queue)
+    guard_cross_track(root)
+    entry = ledger.entries.get(publication_id)
+    if entry is None:
+        raise ValueError(f"unknown publication_id: {publication_id}")
+    if entry.state != "failed" or entry.provider_effect != "confirmed_absent":
+        raise ValueError("resolve-blocked requires a terminal entry with confirmed absence")
+    if blocking_publication_id(queue, ledger) != publication_id:
+        raise ValueError("resolution must name the exact strict blocker")
+
+    state_root, evidence, base, dispatch = _bound_v6_failure(root, queue, ledger, publication_id)
+    run, attempt = dispatch.workflow_run_id, dispatch.workflow_run_attempt
+    outcome = json.loads(
+        _state_git(state_root, "show", f"{base}:{evidence.as_posix()}/outcome.json"),
+        object_pairs_hook=unique_json_object,
+    )
+    expected = {
+        "publication_id": publication_id,
+        "queue_digest": queue.digest,
+        "state": "failed",
+        "provider_effect": "confirmed_absent",
+        "message_id": None,
+        "message_url": None,
+        "intent_id": dispatch.intent_id,
+        "run_id": run,
+        "attempt": attempt,
+        "rejection": {"code": 400, "retryable": False, "retry_after_seconds": None},
+    }
+    if (
+        outcome != expected
+        or type(outcome["rejection"]["code"]) is not int
+        or outcome["rejection"]["retryable"] is not False
+    ):
+        raise ValueError("missing exact non-retryable 400 outcome; reconcile without replay")
+    if _state_git(state_root, "rev-parse", "HEAD") != base or load_ledger(path, queue) != ledger:
+        raise ValueError("state changed during local reconciliation")
+    entry = resolve_entry(
+        ledger,
+        publication_id,
+        resolution="skip",
+        evidence_note=reason,
+        resolved_by=resolved_by,
+        now=utc_now(),
+    )
+    save_ledger(path, ledger)
+    print(
+        json.dumps(
+            {
+                "resolved": True,
+                "publication_id": publication_id,
+                "state": entry.state,
+                "provider_effect": entry.provider_effect,
+                "reconciliation_note": entry.reconciliation_note,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -1123,6 +1375,7 @@ def main() -> int:
             "migrate-attribution-spacing-v6",
             "rebind-pending",
             "skip-blocked",
+            "resolve-blocked",
             "prepare",
             "send",
         ),
@@ -1134,7 +1387,7 @@ def main() -> int:
     parser.add_argument("--all-pending", action="store_true")
     parser.add_argument("--confirm", default="")
     parser.add_argument("--reason")
-    parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
+    parser.add_argument("--resolved-by")
     args = parser.parse_args()
     root = args.root.resolve()
     if args.command in {
@@ -1173,6 +1426,16 @@ def main() -> int:
         if not args.publication_id or not args.reason:
             raise ValueError("skip-blocked requires --publication-id and --reason")
         skip_rights_blocked_item(
+            root,
+            publication_id=args.publication_id,
+            reason=args.reason,
+            resolved_by=args.resolved_by if args.resolved_by is not None else "owner-publish-first-rights-gate",
+        )
+        return 0
+    if args.command == "resolve-blocked":
+        if not args.publication_id or not args.reason or not args.resolved_by:
+            raise ValueError("resolve-blocked requires --publication-id, --reason and --resolved-by")
+        resolve_blocked_item(
             root,
             publication_id=args.publication_id,
             reason=args.reason,

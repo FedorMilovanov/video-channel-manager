@@ -1,7 +1,7 @@
 {
   "schema_name": "video-channel-manager.coverage-ratchet",
   "schema_version": 1,
-  "updated_at_utc": "2026-12-13T07:43:42Z",
+  "updated_at_utc": "2026-12-13T08:01:40Z",
   "measured_python": "3.11",
   "command": "python -m pytest --cov=video_channel_manager --cov-report=json:coverage.json",
   "total_floor": 90.0,
@@ -319,6 +319,7 @@
     "src/video_channel_manager/telegram_research.py": 83.61,
     "src/video_channel_manager/telegram_research_public_permalink_probe.py": 88.0,
     "src/video_channel_manager/telegram_research_update_probe.py": 85.0,
+    "src/video_channel_manager/telegram_retry_policy.py": 100.0,
     "src/video_channel_manager/telegram_rich_fallback.py": 90.76,
     "src/video_channel_manager/telegram_rich_models.py": 95.02,
     "src/video_channel_manager/telegram_rich_provider.py": 90.0,

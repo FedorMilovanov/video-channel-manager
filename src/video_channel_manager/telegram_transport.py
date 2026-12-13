@@ -23,6 +23,7 @@ from video_channel_manager.telegram_presentation import (
     formatting_entities_match,
     verify_rendered_post,
 )
+from video_channel_manager.telegram_retry_policy import valid_retry_after
 from video_channel_manager.telegram_state import utc_now, verify_dispatch_against_queue, verify_persisted_intent
 
 READ_ONLY_TRANSPORT_RETRIES = 2
@@ -37,9 +38,11 @@ class TelegramApiError(RuntimeError):
         provider_effect: ProviderEffect,
         retryable: bool = False,
         retry_after_seconds: int | None = None,
+        rejection_code: int | None = None,
     ) -> None:
         super().__init__(message)
         self.provider_effect = provider_effect
+        self.rejection_code = rejection_code
         self.retryable = retryable
         self.retry_after_seconds = retry_after_seconds
 
@@ -124,12 +127,7 @@ def _api_call(
             error_code = response.status_code
 
         parameters = body.get("parameters")
-        retry_after: int | None = None
-        if isinstance(parameters, dict) and parameters.get("retry_after") is not None:
-            try:
-                retry_after = int(parameters["retry_after"])
-            except (TypeError, ValueError):
-                retry_after = None
+        retry_after = valid_retry_after(parameters.get("retry_after")) if isinstance(parameters, dict) else None
 
         if mutation:
             if error_code == 429:
@@ -145,11 +143,16 @@ def _api_call(
             effect = "not_dispatched"
             retryable = error_code == 429 or error_code >= 500
 
+        # A qualified 429 can inform timing, never isolation. Other parameters
+        # or a second delay source are not evidence for either operation.
+        throttle = error_code == 429 and parameters == {"retry_after": retry_after} and retry_after is not None
+        unambiguous = mutation and "retry-after" not in response.headers and ("parameters" not in body or throttle)
         raise TelegramApiError(
             f"Telegram rejected request: {description}",
             provider_effect=effect,
             retryable=retryable,
             retry_after_seconds=retry_after,
+            rejection_code=error_code if unambiguous else None,
         )
 
     if "result" not in body:

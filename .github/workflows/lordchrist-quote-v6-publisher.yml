@@ -109,6 +109,7 @@ jobs:
               parse_utc_timestamp,
               pending_count,
           )
+          from video_channel_manager.telegram_quote_status import REPLENISHMENT_THRESHOLD
 
           root = Path(".")
           queue = publisher.dispatch_release_and_queue(root)
@@ -124,7 +125,7 @@ jobs:
               print(line)
               if annotation:
                   print(annotation)
-              elif status in {"blocked", "expired"}:
+              elif status in {"blocked", "expired", "low", "complete"}:
                   print(f"::warning::{line}")
               summary = os.environ.get("GITHUB_STEP_SUMMARY")
               if summary:
@@ -142,6 +143,10 @@ jobs:
               )
 
           if post is not None:
+              # Inventory is not an eligibility forecast or an authorization.
+              pending = sum(entry.state == "pending" for entry in ledger.entries.values())
+              if pending <= REPLENISHMENT_THRESHOLD:
+                  report("low", f"{pending} pending; prepare a reviewed successor release")
               reason = publisher.daily_slot_closed_reason(
                   ledger, mode="scheduled", scheduled_slot="morning", now=now
               )
@@ -164,7 +169,9 @@ jobs:
               report("eligible", post.publication_id)
           elif post is None:
               if reason != "queue complete":
-                  report("blocked", reason)
+                  retry = publisher.review_failed_retry(root, queue, ledger, now)
+                  timing = f"; not before {retry.not_before.isoformat()}" if retry.not_before else ""
+                  report("blocked", f"{reason}; {retry.disposition}: {retry.reason}{timing}; no automatic retry")
                   raise ValueError("Quote V6 queue blocked; reconcile without replay")
               # "never again": the lane is empty.  Warn once, on the transition;
               # later runs are the steady state and stay quiet.
@@ -175,7 +182,7 @@ jobs:
               )
               report(
                   "complete",
-                  reason,
+                  f"{reason}; 0 pending; a reviewed successor release is required",
                   annotation=(
                       f"::{drain_level} title={DRAIN_TITLE}::quote-v6: очередь опустела "
                       "(queue complete); публикаций больше не будет — нужен новый контент"
