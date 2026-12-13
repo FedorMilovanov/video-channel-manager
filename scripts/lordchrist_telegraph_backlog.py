@@ -14,6 +14,7 @@ import hashlib
 import json
 import re
 import subprocess
+import tempfile
 import unicodedata
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -560,6 +561,122 @@ def _research_retirement(doc: dict[str, Any], retirement: dict[str, Any]) -> str
 
     proof = LordchristResearchRetirement.model_validate(retirement)
     return verify_research_retirement(proof, GenericPublicationLedger.model_validate(doc)).publication_id
+
+
+_MILOVI_SUBSETS = ("milovi_muted15", "milovi_school")
+
+
+def _milovi_subsets(root: Path, tip: str, feed: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """Run existing expiry audits against a disposable data-only copy of one pinned feed."""
+    from video_channel_manager.milovi_telegram_feed import exact_paths
+    from video_channel_manager.telegram_multichannel_release import load_release
+
+    if __package__:
+        from scripts import milovi_muted15_due as videos, milovi_school_reading_due as school
+    else:  # The daily workflow invokes this file directly with PYTHONPATH=src.
+        import milovi_muted15_due as videos
+        import milovi_school_reading_due as school
+
+    unknown = {"status": "reconcile_first", "execution_authorized": False}
+    if (
+        root.resolve() != ROOT
+        or Path.cwd() != ROOT
+        or now.utcoffset() is None
+        or feed.get("source_status") != "complete"
+        or feed.get("ambiguous")
+        or feed.get("unknown")
+    ):
+        return unknown
+    try:
+        index = _read_optional_json_from_ref(root, tip, MILOVI_FEED_INDEX_PATH)
+        if not index or _milovi_inventory(root, tip) != index["entries"].keys():
+            return unknown
+        # A deleted or reset verified sibling must not turn a known overlap into a fresh miss.
+        published = feed["published_messages"]
+        if published.get(school.OWNER_EARLY_PARIS_BREST) != 27 or published.get("milovi-feed-20261124-001") != 30:
+            return unknown
+        pending = set(feed["pending_ids"])
+        if pending | published.keys() != index["entries"].keys() or pending & published.keys():
+            return unknown
+        media = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            checkout = Path(tmp)
+            (checkout / MILOVI_FEED_INDEX_PATH.parent).mkdir(parents=True)
+            (checkout / MILOVI_FEED_INDEX_PATH).write_text(json.dumps(index), encoding="utf-8")
+            for pid in index["entries"]:
+                paths = exact_paths(pid)
+                ledger = _read_optional_json_from_ref(root, tip, paths["ledger"])
+                release = load_release(root / paths["release"])
+                if not ledger or ledger["release_digest"] != release.digest:
+                    return unknown
+                if pid in published and datetime.fromisoformat(ledger["entries"][pid]["published_at_utc"]) > now:
+                    return unknown
+                (checkout / paths["ledger"]).write_text(json.dumps(ledger), encoding="utf-8")
+                media[pid] = release.items[0].payload
+            rows = videos.reviewed_items()
+            video_ids = [row["publication_id"] for row in rows]
+            missed = videos.missed_delivery_windows(now, rows, checkout=checkout)
+            school_ids = [pid for _, pid, _ in school.RELEASES]
+            audit = school.audit_expired(now, checkout=checkout)
+        suppressed = audit["suppressed_early_duplicate"]
+        groups = {}
+        for key, ids, elapsed, duplicates in (
+            ("milovi_muted15", video_ids, missed, []),
+            ("milovi_school", school_ids, audit["missed_windows"], suppressed),
+        ):
+            verified = [pid for pid in ids if pid in published]
+            waiting = [pid for pid in ids if pid in pending]
+            if len(ids) != len(verified) + len(waiting) or set(waiting) != set(elapsed + duplicates):
+                return unknown
+            groups[key] = dict(
+                source_status="complete",
+                execution_status="editorial_hold",
+                runtime_status="feed_subset",
+                entry_count=len(ids),
+                published=len(verified),
+                pending=len(waiting),
+                skipped=0,
+                blocked=0,
+                ambiguous=0,
+                unknown=0,
+                pending_window_status="expired" if waiting else "none",
+                pending_ids=waiting,
+                verified_ids=verified,
+                missed_windows=elapsed,
+                suppressed_early_duplicate=duplicates,
+            )
+        overlaps = {}
+        for pid in sorted(pending):
+            for other, mid in published.items():
+                if media[pid].media_sha256 == media[other].media_sha256:
+                    if media[pid].media_byte_size != media[other].media_byte_size:
+                        return unknown
+                    overlaps.setdefault(pid, []).append(
+                        dict(
+                            publication_id=other,
+                            message_id=mid,
+                            media_sha256=media[pid].media_sha256,
+                            same_caption=media[pid].caption == media[other].caption,
+                            next_action="reconcile_first_no_replay",
+                        )
+                    )
+        if videos.EXACT_FIRST in pending and not any(
+            m["message_id"] == 30 for m in overlaps.get(videos.EXACT_FIRST, [])
+        ):
+            return unknown
+        if not set(suppressed) <= overlaps.keys():
+            return unknown
+        return dict(
+            status="complete",
+            execution_authorized=False,
+            observed_at=now.isoformat(),
+            lanes=groups,
+            media_overlaps=overlaps,
+            editorial_blockers={r["publication_id"]: r["editorial_blockers"] for r in rows if r["editorial_blockers"]},
+            outside_subset_pending_ids=sorted(pending - set(video_ids) - set(school_ids)),
+        )
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, OverflowError):
+        return unknown
 
 
 def _milovi_inventory(root: Path, ref: str) -> set[str] | None:
@@ -1173,6 +1290,9 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
     external = plan.get("external_channels") or {}
     if "feed_index" in external.get("milovi_cake", {}):
         observed["milovi_feed"] = external["milovi_cake"]["feed_index"]
+        subsets = external["milovi_cake"].get("subset_review", {})
+        for key in _MILOVI_SUBSETS:
+            observed[key] = subsets.get("lanes", {}).get(key, _unavailable_lane("reconcile_first"))
     svodka = external.get("svodka", {})
     observed.update(svodka.get("lanes", {}))
     if svodka.get("rich_lineage", {}).get("status") == "reconcile_first" and "rich_v4" in observed:
@@ -1222,7 +1342,11 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
             + [("telegraph_v1", LEDGER_PATH), ("charnock_recovery_v3", LEDGER_PATH)],
         ),
         ("@deep_info_life", "state/svodka-telegram", _SVODKA_LANES),
-        ("@MiloviCake", "state/milovi-cake-telegram", [("milovi_feed", MILOVI_FEED_INDEX_PATH)]),
+        (
+            "@MiloviCake",
+            "state/milovi-cake-telegram",
+            [(key, MILOVI_FEED_INDEX_PATH) for key in ("milovi_feed", *_MILOVI_SUBSETS)],
+        ),
     ]
     for channel, state, lanes in targets:
         for key, path in lanes:
@@ -1234,6 +1358,13 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
                 state,
             ):
                 return {"source_status": "unavailable", "detail": "lane binding mismatch", "queues": []}
+    # The index path is shared, so it cannot detect swapped subset declarations.
+    if (
+        declarations["milovi_feed"].queue_id,
+        declarations["milovi_muted15"].queue_id,
+        declarations["milovi_school"].queue_id,
+    ) != ("milovi-cake-feed", "milovi-cake-muted-video", "milovi-cake-school-reading"):
+        return {"source_status": "unavailable", "detail": "Milovi subset binding mismatch", "queues": []}
     statuses = evaluate_registry(registry, observed, today=today)
     review = [
         status.queue_id
@@ -2139,6 +2270,25 @@ def render(plan: dict[str, Any]) -> str:
             lines.append(
                 _render_lane(f"{milovi.get('channel_username', '@MiloviCake')} (feed_index)", milovi["feed_index"])
             )
+            if subsets := milovi.get("subset_review"):
+                lines.append("  MiloviCake: части общей ленты, не складывать с feed_index; повтор не разрешён.")
+                if subsets["status"] != "complete":
+                    lines.append("  Неполная сверка MiloviCake; проверить журналы до любых решений.")
+                for key, subset in subsets.get("lanes", {}).items():
+                    lines.append(
+                        f"  {key}: истёкшие окна={len(subset['missed_windows'])}, ранее опубликованный дубль={len(subset['suppressed_early_duplicate'])}"
+                    )
+                if subsets.get("editorial_blockers"):
+                    lines.append(
+                        f"  Видео с редакционными ограничениями: {len(subsets['editorial_blockers'])}; проверить права и историю дублей."
+                    )
+                if subsets.get("outside_subset_pending_ids"):
+                    lines.append("  Вне обеих подборок (pending): " + ", ".join(subsets["outside_subset_pending_ids"]))
+                for pid, matches in subsets.get("media_overlaps", {}).items():
+                    for other in matches:
+                        lines.append(
+                            f"  {pid} ↔ {other['publication_id']} №{other['message_id']}: совпадение медиа, сверить без повтора"
+                        )
         svodka = plan["external_channels"].get("svodka")
         if isinstance(svodka, dict) and isinstance(svodka.get("lanes"), dict):
             if lineage := svodka.get("rich_lineage"):
@@ -2525,6 +2675,9 @@ def main(argv: list[str] | None = None) -> int:
     if external_channels:
         for channel, sha in pinned.items():
             external_channels[channel].update(state_commit=sha, state_ref=refs[channel])
+        if "milovi_cake" in pinned and today == local_now.date():
+            milovi = external_channels["milovi_cake"]
+            milovi["subset_review"] = _milovi_subsets(root, pinned["milovi_cake"], milovi["feed_index"], local_now)
         if "svodka" in pinned:
             external_channels["svodka"]["rich_lineage"] = _svodka_lineage(root, pinned["svodka"], today)
 

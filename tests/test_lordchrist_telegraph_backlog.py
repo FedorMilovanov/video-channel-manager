@@ -2083,3 +2083,14 @@ def test_svodka_unbound_source_visible_in_summary(tmp_path):
     view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=date(2026, 12, 13))
     assert "svodka-rich-v4" in view["review_lanes"]
     assert "svodka_rich_elapsed=unknown" in backlog.render(plan).splitlines()[0]
+
+
+def test_shared_milovi_index_does_not_allow_swapping_subset_names(tmp_path):
+    path = tmp_path / backlog.REGISTRY_PATH
+    path.parent.mkdir(parents=True)
+    registry = json.loads((backlog.ROOT / backlog.REGISTRY_PATH).read_text())
+    lanes = {q["queue_id"]: q for q in registry["queues"]}
+    lanes["milovi-cake-muted-video"]["report_key"] = "milovi_school"
+    lanes["milovi-cake-school-reading"]["report_key"] = "milovi_muted15"
+    _write(path, registry)
+    assert _plan(tmp_path)["queue_lifecycle"]["source_status"] == "unavailable"
