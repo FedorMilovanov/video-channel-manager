@@ -187,28 +187,34 @@ def _author_round_robin(queue: TelegramQueue) -> list[TelegramPost]:
     return ordered
 
 
-def strict_next_post(queue: TelegramQueue, ledger: TelegramLedger) -> tuple[TelegramPost | None, str]:
-    rotate_authors = _requires_editorial_author_rotation(queue, ledger)
-    if rotate_authors:
+def _strict_head(queue: TelegramQueue, ledger: TelegramLedger) -> tuple[TelegramPost | None, bool]:
+    """Select once for dispatch and operator recovery, including rotation barriers."""
+    rotate = _requires_editorial_author_rotation(queue, ledger)
+    if rotate:
         for post in queue.posts:
-            entry = ledger.entries[post.publication_id]
-            if entry.state not in {"published", "skipped", "pending"}:
-                return None, f"strict queue blocked by {post.publication_id} in state {entry.state}"
-        candidates = _author_round_robin(queue)
-    else:
-        candidates = list(queue.posts)
+            if ledger.entries[post.publication_id].state not in {"published", "skipped", "pending"}:
+                return post, rotate
+    for post in _author_round_robin(queue) if rotate else queue.posts:
+        if ledger.entries[post.publication_id].state not in {"published", "skipped"}:
+            return post, rotate
+    return None, rotate
 
-    for post in candidates:
-        entry = ledger.entries[post.publication_id]
-        if entry.state in {"published", "skipped"}:
-            continue
-        if entry.state != "pending":
-            return None, f"strict queue blocked by {post.publication_id} in state {entry.state}"
-        reason = "next pending publication"
-        if rotate_authors:
-            reason += " (editorial author rotation)"
-        return post, reason
-    return None, "queue complete"
+
+def blocking_publication_id(queue: TelegramQueue, ledger: TelegramLedger) -> str | None:
+    post, _ = _strict_head(queue, ledger)
+    if post is None or ledger.entries[post.publication_id].state == "pending":
+        return None
+    return post.publication_id
+
+
+def strict_next_post(queue: TelegramQueue, ledger: TelegramLedger) -> tuple[TelegramPost | None, str]:
+    post, rotate = _strict_head(queue, ledger)
+    if post is None:
+        return None, "queue complete"
+    state = ledger.entries[post.publication_id].state
+    if state != "pending":
+        return None, f"strict queue blocked by {post.publication_id} in state {state}"
+    return post, "next pending publication" + (" (editorial author rotation)" if rotate else "")
 
 
 def preview_next(queue: TelegramQueue, ledger: TelegramLedger) -> PreparedDispatch:

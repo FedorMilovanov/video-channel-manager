@@ -37,9 +37,11 @@ class TelegramApiError(RuntimeError):
         provider_effect: ProviderEffect,
         retryable: bool = False,
         retry_after_seconds: int | None = None,
+        rejection_code: int | None = None,
     ) -> None:
         super().__init__(message)
         self.provider_effect = provider_effect
+        self.rejection_code = rejection_code
         self.retryable = retryable
         self.retry_after_seconds = retry_after_seconds
 
@@ -150,6 +152,11 @@ def _api_call(
             provider_effect=effect,
             retryable=retryable,
             retry_after_seconds=retry_after,
+            # Only an unqualified, consistent mutation rejection is evidence
+            # for operator isolation. Never infer it from free-form description.
+            rejection_code=error_code
+            if mutation and "parameters" not in body and "retry-after" not in response.headers
+            else None,
         )
 
     if "result" not in body:

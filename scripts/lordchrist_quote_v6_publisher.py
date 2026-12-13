@@ -27,6 +27,7 @@ from video_channel_manager.telegram_presentation import (
     formatting_entities_match,
 )
 from video_channel_manager.telegram_state import (
+    blocking_publication_id,
     daily_slot_closed_reason,
     initialize_ledger,
     load_dispatch,
@@ -37,6 +38,7 @@ from video_channel_manager.telegram_state import (
     save_model,
     strict_next_post,
     utc_now,
+    verify_dispatch_against_queue,
     verify_persisted_intent,
 )
 from video_channel_manager.telegram_transport import (
@@ -427,16 +429,9 @@ def prepare(root: Path, *, mode: str, expected_id: str | None) -> int:
     return 0
 
 
-def _consume_v6_intent(
-    root: Path,
-    queue: QuoteV6NativeQueue,
-    ledger: TelegramLedger,
-    envelope: DispatchEnvelope,
-) -> None:
-    """Bind the existing V6 evidence directory to one protected-state CAS winner."""
-    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
-        raise ValueError("legacy quote-v6 intent is recovery-only; never resend")
-    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+def _committed_v6_dispatch(
+    root: Path, ledger: TelegramLedger, run: str, attempt: str
+) -> tuple[Path, Path, str, DispatchEnvelope]:
     if any(not value.isascii() or not value.isdecimal() or value.startswith("0") for value in (run, attempt)):
         raise ValueError("quote-v6 intent requires exact positive numeric run provenance")
     state_root = root.resolve() / STATE_PATH
@@ -464,9 +459,28 @@ def _consume_v6_intent(
             _state_git(state_root, "show", f"{base}:{dispatch_rel.as_posix()}"), object_pairs_hook=unique_json_object
         )
     )
-    if committed_ledger != ledger or committed_dispatch != envelope:
+    if committed_ledger != ledger or (committed_dispatch.workflow_run_id, committed_dispatch.workflow_run_attempt) != (
+        run,
+        attempt,
+    ):
         raise ValueError("quote-v6 runtime differs from committed ledger or dispatch")
-    verify_persisted_intent(queue, committed_ledger, committed_dispatch)
+    return state_root, evidence, base, committed_dispatch
+
+
+def _consume_v6_intent(
+    root: Path,
+    queue: QuoteV6NativeQueue,
+    ledger: TelegramLedger,
+    envelope: DispatchEnvelope,
+) -> None:
+    """Bind the existing V6 evidence directory to one protected-state CAS winner."""
+    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
+        raise ValueError("legacy quote-v6 intent is recovery-only; never resend")
+    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+    state_root, evidence, base, committed_dispatch = _committed_v6_dispatch(root, ledger, run, attempt)
+    if committed_dispatch != envelope:
+        raise ValueError("quote-v6 runtime differs from committed ledger or dispatch")
+    verify_persisted_intent(queue, ledger, committed_dispatch)
     consume_dispatch_claim(
         state_root,
         "state/lordchrist-telegram",
@@ -512,6 +526,7 @@ def send(root: Path) -> int:
     # Never retry sendMessage. If outcome is ambiguous, leave a blocking may_exist state.
     import httpx
 
+    rejection = None
     try:
         with httpx.Client(timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15), trust_env=False) as client:
             msg = _api_call(
@@ -557,6 +572,11 @@ def send(root: Path) -> int:
             entry.state = "failed"
             entry.provider_effect = exc.provider_effect
             entry.intent_id = None
+            rejection = {
+                "code": exc.rejection_code,
+                "retryable": exc.retryable,
+                "retry_after_seconds": exc.retry_after_seconds,
+            }
     except Exception as exc:
         # No duplicate after uncertain transport or provider parsing.
         entry.state = "unknown"
@@ -574,6 +594,8 @@ def send(root: Path) -> int:
         "run_id": envelope.workflow_run_id,
         "attempt": envelope.workflow_run_attempt,
     }
+    if rejection is not None:
+        outcome["rejection"] = rejection
     (root / ".runtime").mkdir(exist_ok=True)
     (root / ".runtime/lordchrist-v6-outcome.json").write_text(
         json.dumps(outcome, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -973,6 +995,8 @@ def skip_rights_blocked_item(root: Path, *, publication_id: str, reason: str, re
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
     guard_cross_track(root)
+    if publication_id not in ledger.entries or ledger.entries[publication_id].state != "pending":
+        raise ValueError("rights isolation requires a pending publication")
     # Rights evidence is bound to the pre-spacing candidate, just as for send.
     previous = release_and_queue(root)
     post = next((item for item in previous.posts if item.publication_id == publication_id), None)
@@ -1009,17 +1033,8 @@ def resolve_blocked_item(
     publication_id: str,
     reason: str,
     resolved_by: str,
-    resolution: str = "skip",
 ) -> None:
-    """Clear one terminal entry so the strict queue can advance again.
-
-    `strict_next_post` treats any state outside {published, skipped, pending} as a hard
-    barrier, so a single `failed` (or unresolved `unknown`) entry stops every later card
-    indefinitely. `skip-blocked` cannot help there: it refuses cleared cards, which is
-    exactly what a content-fault failure leaves behind. This command is the deliberate,
-    evidenced counterweight -- it never sends, never touches an item that could have
-    reached the provider, and never relaxes the may_exist barrier.
-    """
+    """Local skip only: no requeue, ambiguous reconciliation or implicit retry."""
     queue = dispatch_release_and_queue(root)
     path = root / STATE_PATH / STATE_LEDGER
     ledger = load_ledger(path, queue)
@@ -1027,12 +1042,59 @@ def resolve_blocked_item(
     entry = ledger.entries.get(publication_id)
     if entry is None:
         raise ValueError(f"unknown publication_id: {publication_id}")
-    if entry.state not in {"failed", "unknown"}:
-        raise ValueError(f"resolve-blocked requires a terminal entry; {publication_id} is in state {entry.state}")
+    if entry.state != "failed" or entry.provider_effect != "confirmed_absent":
+        raise ValueError("resolve-blocked requires a terminal entry with confirmed absence")
+    if blocking_publication_id(queue, ledger) != publication_id:
+        raise ValueError("resolution must name the exact strict blocker")
+
+    # The local ledger alone cannot distinguish a retryable 429 from a 400.
+    # Bind the persisted outcome and dispatch to the same committed state snapshot.
+    run, attempt = entry.workflow_run_id or "", entry.workflow_run_attempt or ""
+    state_root, evidence, base, dispatch = _committed_v6_dispatch(root, ledger, run, attempt)
+    verify_dispatch_against_queue(queue, dispatch)
+    if (
+        dispatch.publication_id != publication_id
+        or not dispatch.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX)
+        or dispatch.github_sha != entry.github_sha
+        or dispatch.github_workflow_sha != entry.github_workflow_sha
+        or dispatch.dispatch_mode != entry.dispatch_mode
+        or dispatch.scheduled_slot != entry.scheduled_slot
+        or dispatch.target.chat_id != EXPECTED_CHAT_ID
+        or dispatch.target.chat_username != entry.actual_chat_username
+        or dispatch.target.bot_username.casefold() != (entry.bot_username or "").casefold()
+        or dispatch.target.chat_id != entry.actual_chat_id
+        or dispatch.target.bot_id != entry.bot_id
+        or dispatch.prepared_at_utc != entry.attempted_at_utc
+    ):
+        raise ValueError("terminal dispatch evidence differs from the failed entry")
+    outcome = json.loads(
+        _state_git(state_root, "show", f"{base}:{evidence.as_posix()}/outcome.json"),
+        object_pairs_hook=unique_json_object,
+    )
+    expected = {
+        "publication_id": publication_id,
+        "queue_digest": queue.digest,
+        "state": "failed",
+        "provider_effect": "confirmed_absent",
+        "message_id": None,
+        "message_url": None,
+        "intent_id": dispatch.intent_id,
+        "run_id": run,
+        "attempt": attempt,
+        "rejection": {"code": 400, "retryable": False, "retry_after_seconds": None},
+    }
+    if (
+        outcome != expected
+        or type(outcome["rejection"]["code"]) is not int
+        or outcome["rejection"]["retryable"] is not False
+    ):
+        raise ValueError("missing exact non-retryable 400 outcome; reconcile without replay")
+    if _state_git(state_root, "rev-parse", "HEAD") != base or load_ledger(path, queue) != ledger:
+        raise ValueError("state changed during local reconciliation")
     entry = resolve_entry(
         ledger,
         publication_id,
-        resolution=resolution,  # type: ignore[arg-type]
+        resolution="skip",
         evidence_note=reason,
         resolved_by=resolved_by,
         now=utc_now(),
@@ -1076,7 +1138,7 @@ def main() -> int:
     parser.add_argument("--publication-id")
     parser.add_argument("--confirm", default="")
     parser.add_argument("--reason")
-    parser.add_argument("--resolved-by", default="owner-publish-first-rights-gate")
+    parser.add_argument("--resolved-by")
     args = parser.parse_args()
     root = args.root.resolve()
     if args.command in {
@@ -1107,12 +1169,12 @@ def main() -> int:
             root,
             publication_id=args.publication_id,
             reason=args.reason,
-            resolved_by=args.resolved_by,
+            resolved_by=args.resolved_by if args.resolved_by is not None else "owner-publish-first-rights-gate",
         )
         return 0
     if args.command == "resolve-blocked":
-        if not args.publication_id or not args.reason:
-            raise ValueError("resolve-blocked requires --publication-id and --reason")
+        if not args.publication_id or not args.reason or not args.resolved_by:
+            raise ValueError("resolve-blocked requires --publication-id, --reason and --resolved-by")
         resolve_blocked_item(
             root,
             publication_id=args.publication_id,
