@@ -938,6 +938,13 @@ def _calendar_receipt_status(entry: Any, calendar: dict[str, Any]) -> tuple[str,
 def _calendar_source_blockers(item: dict[str, Any], calendar: dict[str, Any], root: Path) -> list[str]:
     """Check queue/manifest/file bindings, not live page or rendered payload."""
     blockers: list[str] = []
+    if calendar.get("report_calendar_version") == 3:
+        from video_channel_manager.lordchrist_charnock_reschedule import read_v3_source
+
+        try:
+            read_v3_source(root, calendar)
+        except (OSError, RuntimeError):
+            blockers.append("v3_reviewed_source_unbound")
     if item.get("scheduled_on_moscow") != calendar.get("previous_scheduled_on_moscow", calendar["scheduled_on_moscow"]):
         blockers.append("queue_calendar_date_mismatch")
     article = item.get("article")
@@ -1035,6 +1042,7 @@ def classify(
 
                 record["calendar_release_approval_present"] = has_v3_release_evidence(binding)
                 record["calendar_version"] = 3
+                record["binding_git_blob_sha"] = binding["binding_git_blob_sha"]
                 record["proposal_blockers"].append("v3_calendar_owned_no_automatic_reschedule")
                 if not record["calendar_release_approval_present"]:
                     record["proposal_blockers"].append("v3_release_approval_missing")
@@ -1149,6 +1157,24 @@ def propose_slots(
     return proposal
 
 
+def _expired_v3_review(expired: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Triage expired slots only. Absence of a claim in this snapshot is not proof of non-delivery."""
+    review: dict[str, list[str]] = {"reconcile": [], "editorial_hold": [], "unclaimed_in_snapshot": []}
+    expected_blocks = {"v3_calendar_owned_no_automatic_reschedule", "v3_release_approval_missing", "editorial_hold"}
+    for row in expired:
+        if row.get("calendar_version") != 3:
+            continue
+        pid = row["publication_id"]
+        if row["receipt_status"] != "unclaimed" or set(row["proposal_blockers"]) - expected_blocks:
+            bucket = "reconcile"
+        elif row["held"]:
+            bucket = "editorial_hold"
+        else:
+            bucket = "unclaimed_in_snapshot"
+        review[bucket].append(pid)
+    return review
+
+
 def build_plan(
     *,
     queue_path: Path,
@@ -1178,6 +1204,9 @@ def build_plan(
     calendar = load_report_calendar(manifest_path, repo_root)
     if set(calendar) - {item["publication_id"] for item in items}:
         raise SystemExit("calendar contains publication identities missing from the queue")
+    from video_channel_manager.lordchrist_charnock_reschedule import CHARNOCK_EDITORIAL_HOLDS, article_receipt_days
+
+    holds = holds | (CHARNOCK_EDITORIAL_HOLDS & calendar.keys())
     groups = classify(items, ledger, calendar, today=today, root=repo_root, holds=holds)
 
     # Reserve even held, ambiguous and already-sent dates. A local Git ref can
@@ -1236,15 +1265,17 @@ def build_plan(
         )
     # The writer and planner must agree on claim days (also for ledger-only
     # entries). Never turn missing history or two claims on one ID into a free day.
-    from video_channel_manager.lordchrist_charnock_reschedule import article_receipt_days
 
     message_owners: dict[int, str] = {}
+    collisions: set[int] = set()
+    unresolved_days: set[str] = set()
     for pid, entry in (ledger or {}).items():
         if not isinstance(entry, dict):
             continue
         try:
             occupied.update(article_receipt_days(entry))
         except RuntimeError:
+            unresolved_days.add(pid)
             suppressed_by.append(f"{pid}:receipt_day_unresolved")
         replacement = entry.get("scheduled_reissue")
         for mid in (
@@ -1253,6 +1284,7 @@ def build_plan(
         ):
             if _positive_int(mid):
                 if mid in message_owners:
+                    collisions.add(mid)
                     suppressed_by.append(f"{message_owners[mid]}:{pid}:message_identity_collision")
                 message_owners[mid] = pid
     # Explicit offline fixtures cover articles only. A production snapshot
@@ -1276,6 +1308,7 @@ def build_plan(
                 continue
             for pid, mid in stats.get("published_messages", {}).items():
                 if mid in message_owners:
+                    collisions.add(mid)
                     suppressed_by.append(f"{message_owners[mid]}:{lane}:{pid}:message_identity_collision")
                 message_owners[mid] = f"{lane}:{pid}"
             occupied.update(date.fromisoformat(day) for day in stats["published_dates_moscow"])
@@ -1308,6 +1341,17 @@ def build_plan(
         "editorial_holds": sorted(holds),
     }
     expired = [record for record in groups["calendar_owned"] if record.get("calendar_overdue_days")]
+    for record in expired:
+        if record.get("calendar_version") != 3:
+            continue
+        entry = (ledger or {}).get(record["publication_id"])
+        if isinstance(entry, dict) and entry.get("telegram_provider_effect") != "verified":
+            record["proposal_blockers"].append("telegram_effect_unverified")
+        if record["deleted_telegram_message_id"] in collisions:
+            record["proposal_blockers"].append("message_identity_collision")
+        if record["publication_id"] in unresolved_days:
+            record["proposal_blockers"].append("receipt_day_unresolved")
+    result_plan["expired_v3_review"] = _expired_v3_review(expired)
     result_plan["calendar_expired_counts"] = {
         "total": len(expired),
         # Approval status partitions the expired set; editorial hold is an independent flag.
@@ -1402,6 +1446,17 @@ def render(plan: dict[str, Any]) -> str:
     lines.append(
         "Календарь не подтверждает запуск или отправку. Для Quiz показаны старты schedule, не резервного запуска."
     )
+    review = plan["expired_v3_review"]
+    if any(review.values()):
+        lines[0] += f" | v3_expired_review={sum(map(len, review.values()))}"
+        lines.append("\nИСТЁКШИЕ СЛОТЫ ЧАРНОКА V3 (только сверка; даты не перенесены):")
+        for key, label in (
+            ("reconcile", "Сначала проверить доказательства"),
+            ("editorial_hold", "Редакционный запрет"),
+            ("unclaimed_in_snapshot", "В снимке нет заявки на перевыпуск; это не доказательство отсутствия отправки"),
+        ):
+            if review[key]:
+                lines.append(f"  {label}: {', '.join(review[key])}")
     if plan["overdue"]:
         lines.append("\nПРОСРОЧЕНО (не разрешение на выпуск):")
         for r in plan["overdue"]:

@@ -1265,3 +1265,100 @@ def test_unknown_retirement_authority_never_releases_calendar_capacity(tmp_path)
     assert "successor_depth_v3:occupancy_unresolved" in plan["proposal_suppressed_by"]
     assert not plan["proposal"]
     assert "Календарь не подтверждает запуск или отправку" in backlog.render(plan)
+
+
+@pytest.fixture
+def original_v3_receipts():
+    calendar = backlog.load_report_calendar(backlog.ROOT / backlog.MANIFEST_PATH, backlog.ROOT)
+    return {
+        pid: dict(
+            publication_id=pid,
+            state="published",
+            provider_effect="verified",
+            telegram_provider_effect="verified",
+            telegram_chat_id=backlog.LORDCHRIST_CHAT_ID,
+            telegram_message_id=slot["deleted_telegram_message_id"],
+            telegraph_url=slot["verified_telegraph_url"],
+            article_sha256=slot["historical_source_article_sha256"],
+            github_sha=slot["original_github_sha"],
+            cover_sha256=slot["original_cover_sha256"],
+            telegram_published_at_utc="2026-11-05T04:15:13Z",
+        )
+        for pid, slot in calendar.items()
+        if slot.get("report_calendar_version") == 3
+    }
+
+
+def _review_plan(ledger, **kwargs):
+    today = date(2026, 12, 13)
+    return backlog.build_plan(
+        queue_path=backlog.ROOT / backlog.QUEUE_PATH,
+        ledger_path=backlog.ROOT / backlog.LEDGER_PATH,
+        manifest_path=backlog.ROOT / backlog.MANIFEST_PATH,
+        today=today,
+        start=today,
+        gap_days=2,
+        ledger_entries=ledger,
+        **kwargs,
+    )
+
+
+def test_expired_v3_review_only_partitions_snapshot_never_reschedules(original_v3_receipts):
+    ledger = original_v3_receipts
+    before = json.dumps(ledger)
+    plan = _review_plan(ledger)
+    assert plan["expired_v3_review"] == {
+        "reconcile": [],
+        "editorial_hold": ["lordchrist-telegraph-charnock-13"],
+        "unclaimed_in_snapshot": [f"lordchrist-telegraph-charnock-{n:02}" for n in (11, 12, 6, 7)],
+    }
+    assert plan["read_only"] and not plan["proposal"]
+    assert "v3_expired_review=5" in backlog.render(plan).splitlines()[0]
+    assert json.dumps(ledger) == before
+    assert _review_plan(ledger, holds=frozenset())["expired_v3_review"]["editorial_hold"] == [
+        "lordchrist-telegraph-charnock-13"
+    ]
+    assert len(_review_plan({}, ledger_source="absent")["expired_v3_review"]["reconcile"]) == 5
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("article_sha256", "sha256:" + "0" * 64),
+        ("cover_sha256", "sha256:" + "0" * 64),
+        ("github_sha", "0" * 40),
+        ("telegraph_url", "https://example.invalid"),
+        ("telegram_provider_effect", "may_exist"),
+        ("telegram_provider_effect", None),
+        ("telegram_chat_id", -1),
+        ("telegram_intent_at_utc", "bad"),
+        ("scheduled_reissue", None),
+        ("scheduled_reissue", {"state": "verified", "provider_effect": "verified", "new_message_id": -1}),
+    ],
+)
+def test_v3_review_does_not_treat_misbound_history_as_absence(original_v3_receipts, field, value):
+    pid = "lordchrist-telegraph-charnock-06"
+    original_v3_receipts[pid][field] = value
+    review = _review_plan(original_v3_receipts)["expired_v3_review"]
+    assert review["reconcile"] == [pid] and pid not in review["unclaimed_in_snapshot"]
+
+
+def test_v3_review_reconciles_collisions_and_reviewed_projection_drift(original_v3_receipts, monkeypatch):
+    from video_channel_manager import lordchrist_charnock_reschedule as calendar
+
+    pid = "lordchrist-telegraph-charnock-06"
+    ledger = original_v3_receipts
+    ledger["orphan"] = {"telegram_message_id": ledger[pid]["telegram_message_id"]}
+    assert _review_plan(ledger)["expired_v3_review"]["reconcile"] == [pid]
+    del ledger["orphan"]
+    original = calendar.read_v3_source
+
+    def drift(root, slot):
+        if slot["publication_id"] == pid:
+            return original(root, {**slot, "source_sha256": "sha256:" + "0" * 64})
+        return original(root, slot)
+
+    monkeypatch.setattr(calendar, "read_v3_source", drift)
+    plan = _review_plan(ledger)
+    assert plan["expired_v3_review"]["reconcile"] == [pid]
+    assert "v3_reviewed_source_unbound" in _record(plan, "calendar_owned", pid)["proposal_blockers"]

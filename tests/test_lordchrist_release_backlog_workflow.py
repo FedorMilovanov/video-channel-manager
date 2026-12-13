@@ -47,3 +47,20 @@ def test_quiz_run_evidence_is_bounded_read_only_and_degrades_explicitly():
     assert "Quiz run coverage unavailable" in text
     assert '--quiz-runs "$RUNNER_TEMP/quiz-runs.json"' in text
     assert "::warning title=lordchrist-release-backlog::" in text
+
+
+def test_expired_v3_warning_survives_last_future_slot(tmp_path):
+    import subprocess
+    import yaml
+
+    step = next(s for s in yaml.safe_load(_source())["jobs"]["report"]["steps"] if "--quiz-runs" in s.get("run", ""))
+    tail = 'summary="$(head' + step["run"].split('summary="$(head', 1)[1]
+    (tmp_path / "artifacts").mkdir()
+    for summary, level in [
+        ("calendar_at_risk_7d=0 | v3_expired_review=5", "warning"),
+        ("calendar_at_risk_7d=1", "warning"),
+        ("calendar_at_risk_7d=0", "notice"),
+    ]:
+        (tmp_path / "artifacts/report.txt").write_text(summary + "\n", encoding="utf-8")
+        out = subprocess.check_output(["bash", "-e", "-c", tail], cwd=tmp_path, text=True)
+        assert out.startswith(f"::{level} title=lordchrist-release-backlog::")

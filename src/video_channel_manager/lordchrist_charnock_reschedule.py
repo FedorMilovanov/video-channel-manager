@@ -26,6 +26,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from video_channel_manager.telegram_evidence import unique_json_object
+
 from video_channel_manager.lordchrist_telegraph_publisher import (
     DEFAULT_BINDING_PATH,
     _telegram_identity,
@@ -185,10 +187,11 @@ def load_recovery_calendar_v3(repo_root: Path, *, require_approved: bool = False
         or os.environ.get(V3_APPROVAL_ENV) != hashlib.sha256(raw).hexdigest()
     ):
         raise RuntimeError("Exact V3 recovery execution approval missing")
-    data = json.loads(raw)
+    data = json.loads(raw, object_pairs_hook=unique_json_object)
     if (
         not isinstance(data, dict)
         or data.get("schema_name") != "video-channel-manager.lordchrist-charnock-recovery-calendar"
+        or type(data.get("schema_version")) is not int
         or data.get("schema_version") != 3
         or data.get("channel") != "@lordchrist"
         or data.get("timezone") != "Europe/Moscow"
@@ -196,6 +199,7 @@ def load_recovery_calendar_v3(repo_root: Path, *, require_approved: bool = False
         or data.get("legacy_manifest_git_blob_sha") != LEGACY_MANIFEST_GIT_BLOB
         or data.get("verified_exclusion")
         != {"publication_id": "lordchrist-telegraph-charnock-09", "telegram_message_id": 1630}
+        or type(data["verified_exclusion"]["telegram_message_id"]) is not int
         or re.fullmatch(r"[0-9a-f]{40}", str(data.get("media_base_revision", ""))) is None
         or not isinstance(data.get("slots"), list)
     ):
@@ -218,6 +222,7 @@ def load_recovery_calendar_v3(repo_root: Path, *, require_approved: bool = False
             slot.get("previous_scheduled_on_moscow") != old["scheduled_on_moscow"]
             or slot.get("legacy_article_git_blob_sha") != old["article_git_blob_sha"]
             or slot.get("original_article_sha256") != old["source_article_sha256"]
+            or type(slot.get("original_deleted_telegram_message_id")) is not int
             or slot.get("original_deleted_telegram_message_id") != old["deleted_telegram_message_id"]
             or slot.get("existing_telegraph_url") != old["verified_telegraph_url"]
         ):
@@ -346,7 +351,8 @@ def article_receipt_days(entry: dict[str, Any]) -> set[date]:
     return days
 
 
-def _render_v3_payload(repo_root: Path, item: Any, entry: dict[str, Any], *, media_url: str) -> Any:
+def read_v3_source(repo_root: Path, entry: dict[str, Any]) -> bytes:
+    """Bind both reporting and rendering to the same reviewed article bytes."""
     source_path = Path(entry["source_path"])
     if not (repo_root / source_path).resolve().is_relative_to(repo_root.resolve()):
         raise RuntimeError("V3 source path escapes the repository")
@@ -356,6 +362,12 @@ def _render_v3_payload(repo_root: Path, item: Any, entry: dict[str, Any], *, med
         or "sha256:" + hashlib.sha256(raw).hexdigest() != entry["source_sha256"]
     ):
         raise RuntimeError("V3 reviewed source bytes drifted")
+    return raw
+
+
+def _render_v3_payload(repo_root: Path, item: Any, entry: dict[str, Any], *, media_url: str) -> Any:
+    raw = read_v3_source(repo_root, entry)
+    source_path = Path(entry["source_path"])
     if entry.get("projected_revision") is None:
         if item.article_path != source_path or item.article_blob != entry["article_git_blob_sha"]:
             raise RuntimeError("V3 canonical source differs from the historical queue")

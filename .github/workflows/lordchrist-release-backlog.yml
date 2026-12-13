@@ -99,7 +99,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           summary="$(head -n 1 artifacts/report.txt | cut -c1-900)"
-          if [[ "$summary" =~ calendar_at_risk_7d=[1-9] ]]; then
+          if [[ "$summary" =~ calendar_at_risk_7d=[1-9] || "$summary" =~ v3_expired_review=[1-9] ]]; then
             echo "::warning title=lordchrist-release-backlog::${summary}"
           else
             echo "::notice title=lordchrist-release-backlog::${summary}"
