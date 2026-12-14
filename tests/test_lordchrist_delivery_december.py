@@ -86,3 +86,52 @@ def test_no_observed_schedule_interval_intersects_the_three_gaps(runs, lane, sta
         else:
             (receipt,) = [r for r in overlapping if r["message_id"]]
             assert lo <= datetime.fromisoformat(receipt["published"]) < hi
+
+
+def test_classification_taxonomy_is_total_and_each_label_is_falsifiable(runs):
+    """Every run carries one label, and each label constrains the columns it names.
+
+    The row-level assertions above only cover `published_verified` and its complement. This
+    pins the rest of the taxonomy so a re-extraction that silently relabels, say, an
+    unstarted job as `writer_skipped` fails here instead of padding a count.
+    """
+    known = {
+        "published_verified",
+        "already_verified",
+        "not_open",
+        "not_due",
+        "writer_skipped",
+        "ci_gate_failed",
+        "main_gate_failed",
+        "expired_before_dispatch",
+        "validation",
+        "rebind",
+        "no_jobs",
+    }
+    assert {r["classification"] for r in runs} == known
+
+    # No job in the API means no job columns at all -- not an inference about the provider.
+    for r in runs:
+        if r["classification"] == "no_jobs":
+            assert all(
+                not r[k]
+                for k in ("admission_job", "writer_job", "writer_start", "writer_result", "send_step", "last_job_end")
+            )
+
+    # A skipped writer never started, and only an expired dispatch is skipped rather than
+    # reporting a result.
+    for r in runs:
+        if r["classification"] == "writer_skipped":
+            assert r["writer_result"] == "skipped" and r["writer_start"] == r["send_step"] == ""
+        if r["classification"] == "expired_before_dispatch":
+            assert r["writer_result"] == "success" and r["send_step"] == "skipped"
+            assert re.fullmatch("[a-f0-9]{40}", r["skip_commit"])
+
+    # The two failure gates keep their own result, and only they carry a failed writer.
+    failed = {r["classification"] for r in runs if r["writer_result"] == "failure"}
+    assert failed == {"ci_gate_failed", "main_gate_failed"}
+
+    # A receipt is exactly the label that means a message number exists.
+    labelled_sent = {r["run_id"] for r in runs if r["classification"] == "published_verified"}
+    has_message = {r["run_id"] for r in runs if r["message_id"]}
+    assert labelled_sent == has_message
