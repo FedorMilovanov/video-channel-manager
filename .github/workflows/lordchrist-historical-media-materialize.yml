@@ -115,6 +115,59 @@ jobs:
             tests/test_telegram_historical_archival_revision.py \
             -q
 
+      - name: Diagnose state.gov 403 (temporary probe)
+        shell: bash
+        run: |
+          set -uo pipefail
+          URL='https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub'
+          REPO_UA='video-channel-manager-historical-media/1.0 (+https://github.com/FedorMilovanov/video-channel-manager; contact via repository issues)'
+          BROWSER_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36'
+          probe() {
+            local label="$1"; shift
+            local code
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 "$@" "$URL" || printf 'ERR')
+            echo "PROBE ${label} -> ${code}"
+          }
+          probe control-wikimedia https://upload.wikimedia.org/wikipedia/commons/5/5d/Portrait_of_John_Bunyan_%284672796%29.jpg
+          probe curl-default
+          probe repo-ua -A "$REPO_UA"
+          probe browser-ua -A "$BROWSER_UA"
+          probe browser-ua-http11 --http1.1 -A "$BROWSER_UA"
+          probe repo-ua-http11 --http1.1 -A "$REPO_UA"
+          probe browser-ua-acceptlang -A "$BROWSER_UA" -H 'Accept-Language: en-US,en;q=0.9'
+          probe repo-ua-acceptlang -A "$REPO_UA" -H 'Accept-Language: en-US,en;q=0.9'
+          probe repo-ua-full-accept -A "$REPO_UA" -H 'Accept: image/avif,image/webp,image/apng,image/*,application/pdf,*/*;q=0.8'
+          echo '--- response headers (repo UA, GET) ---'
+          curl -sS -D - -o /dev/null --max-time 30 -r 0-1023 -A "$REPO_UA" "$URL" | sed -n '1,20p' || true
+          echo '--- history.state.gov root (repo UA) ---'
+          curl -sS -o /dev/null -w 'PROBE state-gov-root -> %{http_code}\n' --max-time 30 -A "$REPO_UA" https://history.state.gov/ || true
+          echo '--- httpx exact acquisition client ---'
+          python - <<'PY'
+          from video_channel_manager.telegram_historical_media import _build_acquisition_client
+
+          url = "https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub"
+          try:
+              with _build_acquisition_client() as client:
+                  with client.stream("GET", url) as response:
+                      print("httpx-exact ->", response.status_code)
+          except Exception as exc:
+              print("httpx-exact -> EXC", type(exc).__name__, exc)
+          PY
+          echo '--- httpx with browser UA ---'
+          python - <<'PY'
+          import httpx
+
+          url = "https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub"
+          browser = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+          try:
+              with httpx.Client(follow_redirects=True, timeout=30.0, headers={"User-Agent": browser}) as client:
+                  with client.stream("GET", url) as response:
+                      print("httpx-browser ->", response.status_code)
+          except Exception as exc:
+              print("httpx-browser -> EXC", type(exc).__name__, exc)
+          PY
+          exit 0
+
       - name: Re-acquire and deterministically reproduce all 16 exhibits
         shell: bash
         run: |
