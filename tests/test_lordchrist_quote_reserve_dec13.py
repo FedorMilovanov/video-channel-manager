@@ -17,6 +17,9 @@ DATA = json.loads(RAW)
 SECOND_RAW = (PACK / "evidence-DEF.json").read_bytes()
 SECOND = json.loads(SECOND_RAW)
 CARDS = DATA["cards"] + SECOND["cards"]
+REVISION = PACK.parent / "2026-12-14-lordchrist-quote-reserve-v2"
+REVISED_RAW = (REVISION / "evidence.json").read_bytes()
+REVISED = json.loads(REVISED_RAW)["cards"]
 
 
 def digest(raw):
@@ -32,15 +35,39 @@ def test_reserve_is_a_frozen_review_not_a_release():
     assert [card["id"] for card in DATA["cards"]] == list("ABC")
 
 
-@pytest.mark.parametrize("card", CARDS, ids=lambda card: card["id"])
-def test_exact_bilingual_pair_and_reader_copy(card):
+def test_revision_preserves_exact_predecessor_and_only_extends_muller():
+    assert digest(REVISED_RAW) == "f24f548072942a9817f9bc1e0b53ee68bc36c30fc364cea5708af2fc4a0b785e"
+    assert json.loads(REVISED_RAW) == {"status": "HOLD", "revision": 2, "cards": REVISED}
+    for old, new in zip(CARDS, REVISED, strict=True):
+        assert old["id"] == new["id"]
+        assert old["preview_sha256"] == new["previous_preview_sha256"]
+        assert old["translation_sha256"] != new["translation_sha256"]
+        name = f"{old['id']}.md"
+        assert (PACK / name).read_bytes().split(b"\n\n")[1:] == (REVISION / name).read_bytes().split(b"\n\n")[1:]
+        for field in ("file_sha256", "git_blob", "byte_end_exclusive"):
+            assert old[field] == new[field]
+        if new["id"] == "C":
+            assert new["source_url"] == old["source_url"].replace("#L1814-", "#L1807-")
+            assert new["byte_start"] == 113449 < old["byte_start"]
+            assert new["source_span"].endswith(old["source_span"])
+        else:
+            for field in ("source_url", "byte_start", "source_span", "span_sha256"):
+                assert old[field] == new[field]
+
+
+@pytest.mark.parametrize(
+    ("folder", "card"),
+    [(folder, card) for folder, cards in [(PACK, CARDS), (REVISION, REVISED)] for card in cards],
+    ids=[f"{version}-{key}" for version in ("v1", "v2") for key in "ABCDEF"],
+)
+def test_exact_bilingual_pair_and_reader_copy(folder, card):
     assert card["rights"] == "HOLD" and card["independent_review"] is None
     assert card["editorial_verdict"] == "REVIEW_REQUIRED" and card["translation"] == "new_draft"
     anchor = card["source_span"].encode("utf-8" if card["id"] in "DF" else "ascii")
     assert digest(anchor) == card["span_sha256"]
     assert len(anchor) == card["byte_end_exclusive"] - card["byte_start"]
     assert re.fullmatch(r"https://github.com/GITenberg/[\w.-]+/blob/[0-9a-f]{40}/[\w.-]+#L\d+-L\d+", card["source_url"])
-    raw = (PACK / f"{card['id']}.md").read_bytes()
+    raw = (folder / f"{card['id']}.md").read_bytes()
     assert digest(raw) == card["preview_sha256"]
     text = raw.decode("utf-8").removesuffix("\n")
     assert "\u2060" not in text and len(text) < 4096
@@ -56,7 +83,8 @@ def windows(text):
     return {tuple(words[i : i + 10]) for i in range(len(words) - 9)}
 
 
-def test_review_screen_against_library_and_quote_sources():
+@pytest.mark.parametrize("folder", [PACK, REVISION], ids=["v1", "v2"])
+def test_review_screen_against_library_and_quote_sources(folder):
     # Lexical triage only. Keep document boundaries: never concatenate unrelated passages.
     known = set()
     numbers = []
@@ -80,7 +108,7 @@ def test_review_screen_against_library_and_quote_sources():
     for post in build_attribution_spacing_v6_queue(ROOT).posts:
         known.update(windows(post.quote_text))
     for key in "ABCDEF":
-        draft = windows((PACK / f"{key}.md").read_text(encoding="utf-8").split("\n\n")[0])
+        draft = windows((folder / f"{key}.md").read_text(encoding="utf-8").split("\n\n")[0])
         assert draft and not draft & known
         known.update(draft)
 
@@ -90,13 +118,14 @@ def english_windows(text, size=10):
     return {tuple(words[i : i + size]) for i in range(len(words) - size + 1)}
 
 
-def test_original_passages_against_archived_english_excerpts():
+@pytest.mark.parametrize("cards", [CARDS, REVISED], ids=["v1", "v2"])
+def test_original_passages_against_archived_english_excerpts(cards):
     sources = list((CONTENT / "verified-sources").glob("*-en.txt"))
     assert len(sources) >= 30
     known = set()
     for path in sources:
         known.update(english_windows(path.read_text(encoding="utf-8")))
-    for card in CARDS:
+    for card in cards:
         draft = english_windows(card["source_span"])
         assert draft and not draft & known
         known.update(draft)
@@ -126,7 +155,7 @@ def test_reserve_against_english_source_registers(file, section, count, fields):
         source = row["source"]
         assert source["original_language"] == "en"
         for field in fields:
-            for card in CARDS:
+            for card in CARDS + REVISED:
                 matches = source_matches(source[field], card["source_span"])
                 assert not matches, (card["id"], source["url"], field, matches)
 
