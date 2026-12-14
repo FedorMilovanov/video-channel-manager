@@ -129,12 +129,92 @@ def check(raw):
             raise ValueError("invalid response")
 
 
+SIX = RESERVE.parent / "2026-12-14-lordchrist-reading-six"
+SECOND = RESERVE.parent / "2026-12-14-lordchrist-quote-reserve-v2"
+
+
+def six_forms():
+    """Build two separate views of the frozen mixed-revision set, never a release."""
+    manifest = (SIX / "evidence.json").read_bytes()
+    sources = (SECOND / "evidence.json").read_bytes()
+    if (
+        sha(manifest) != "572eb933dd05c2b827dceeb4580e2910de788a4780284db26c54a3aca37d0cfc"
+        or sha(sources) != "f24f548072942a9817f9bc1e0b53ee68bc36c30fc364cea5708af2fc4a0b785e"
+    ):
+        raise ValueError("reading manifest changed")
+    packet = json.loads(manifest)
+    reader, editor = [], []
+    for card, origin in zip(packet["cards"], json.loads(sources)["cards"], strict=True):
+        key = card["id"]
+        folder = SIX if card["revision"] == 3 else SECOND
+        preview = (folder / f"{key}.md").read_bytes()
+        body, credit, _ = preview.decode().split("\n\n")
+        text = body.replace("**", "")
+        if (
+            origin["id"] != key
+            or origin["span_sha256"] != card["source_span_sha256"]
+            or origin["preview_sha256"] != card["v2_preview_sha256"]
+            or sha(preview) != card["preview_sha256"]
+            or sha(text.encode()) != card["translation_sha256"]
+        ):
+            raise ValueError("reading card changed")
+        visible = dict(id=key, text=text, sha256=card["translation_sha256"])
+        reader.append(visible)
+        editor.append(
+            dict(
+                **visible,
+                credit=credit.removeprefix("*— ").removesuffix("*"),
+                revision=card["revision"],
+                source=origin["source_span"],
+                note=card["note"],
+            )
+        )
+    for suffix, rows in [("", reader), ("_review", editor)]:
+        template = Path(__file__).with_name(f"lordchrist_reading_six{suffix}.html").read_text(encoding="utf-8")
+        data = json.dumps(dict(schema=packet["schema"], cards=rows), ensure_ascii=False).replace("<", r"\u003c")
+        yield (
+            "lordchrist-reading-six" + ("-review" if suffix else "") + ".html",
+            template.replace("@@DATA@@", data).encode(),
+        )
+
+
+def export_six():
+    forms = dict(six_forms())
+    if [sha(data) for data in forms.values()] != [
+        "bb379afaef01f921b1ed5e41928b14765b81681fadf5652a235a8346cbe46c73",
+        "8b5b8ef202387abfd7386810a1ce2d7dd21b1fd0026b614f520697d56b9e7964",
+    ]:
+        raise ValueError("reading form changed")
+    folder = OUTPUT.parent
+    folder.mkdir(exist_ok=True)
+    for name, data in forms.items():
+        path = folder / name
+        if path.is_symlink() or (path.exists() and path.read_bytes() != data):
+            raise ValueError("different local file; preserve it before rebuilding")
+    for name, data in forms.items():
+        path = folder / name
+        if not path.exists():
+            with path.open("xb") as stream:
+                stream.write(data)
+        if path.read_bytes() != data:
+            raise ValueError("output mismatch")
+    for name, data in forms.items():
+        print(f"HOLD {folder / name} sha256={sha(data)}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", type=Path)
     mode.add_argument("--verify-books", type=Path, help="Local directory containing A.txt through F.txt")
+    mode.add_argument("--six", action="store_true", help="Build the six-quote reader and local editor pages (no Quiz)")
     args = parser.parse_args()
+    if args.six:
+        try:
+            export_six()
+        except (OSError, ValueError) as exc:
+            parser.error(f"{exc}. HOLD.")
+        return
     if args.verify_books is not None:
         try:
             results = verify_books(args.verify_books)
