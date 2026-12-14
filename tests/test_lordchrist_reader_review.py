@@ -190,3 +190,72 @@ def test_books_cli_all_or_nothing(monkeypatch, tmp_path, capsys):
     sys.argv.extend(["--check", "sample.json"])
     with pytest.raises(SystemExit, match="2"):
         review.main()
+
+
+def test_mixed_six_form_is_the_original_blind_handoff():
+    pages = dict(review.six_forms())
+    assert list(pages) == ["lordchrist-reading-six.html", "lordchrist-reading-six-review.html"]
+    reader, editor = pages.values()
+    assert review.sha(editor) == "8b5b8ef202387abfd7386810a1ce2d7dd21b1fd0026b614f520697d56b9e7964"
+    assert review.sha(reader) == "bb379afaef01f921b1ed5e41928b14765b81681fadf5652a235a8346cbe46c73"
+    for page in pages.values():
+        assert b"default-src 'none'" in page and b"form-action 'none'" in page
+        for unsafe in (b"fetch(", b"innerHTML", b"localStorage", b"https:", b"@@DATA@@"):
+            assert unsafe not in page
+    blind, full = [json.loads(page.split(b'id="material">')[1].split(b"</script>")[0]) for page in pages.values()]
+    assert blind.keys() == full.keys() == {"schema", "cards"}
+    meta = []
+    manifest = json.loads((review.SIX / "evidence.json").read_bytes())
+    assert manifest["status"] == "HOLD"
+    for key, row, details, item in zip("ABCDEF", blind["cards"], full["cards"], manifest["cards"], strict=True):
+        version = 3 if key in "ACE" else 2
+        raw = (review.SECOND / (key + ".md")).read_bytes()
+        assert review.sha(raw) == item["v2_preview_sha256"]
+        assert item["independent_review"] is None and item["rights"] == "HOLD"
+        assert details["revision"] == version
+        assert details["source"] and details["note"] and details["credit"]
+        assert review.sha(details["source"].encode()) == item["source_span_sha256"]
+        assert row == {k: details[k] for k in ("id", "text", "sha256")}
+        assert row["id"] == key and row["sha256"] == review.sha(row["text"].encode())
+        assert not any(token in row["text"] for token in ("#", "*", "\n"))
+        assert (row["text"] == raw.decode().split("\n\n")[0].replace("**", "")) == (version == 2)
+        meta.append([key, version, row["sha256"]])
+    assert (
+        blind["schema"]
+        == full["schema"]
+        == "lordchrist.first-reading.set." + review.sha(json.dumps(meta, separators=(",", ":")).encode())
+    )
+
+
+def test_six_cli_preserves_both_outputs(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(review, "OUTPUT", tmp_path / "original.html")
+    monkeypatch.setattr(sys, "argv", ["reader", "--six"])
+    reader = tmp_path / "lordchrist-reading-six.html"
+    editor = tmp_path / "lordchrist-reading-six-review.html"
+    editor.write_bytes(b"local changes")
+    with pytest.raises(SystemExit, match="2"):
+        review.main()
+    assert not reader.exists() and editor.read_bytes() == b"local changes"
+    assert not capsys.readouterr().out
+    editor.unlink()
+    review.main()
+    review.main()
+    assert capsys.readouterr().out.count("HOLD") == 4
+    for name, data in review.six_forms():
+        assert (tmp_path / name).read_bytes() == data
+    assert not review.OUTPUT.exists()
+    sys.argv.append("--check")
+    sys.argv.append("first-reading.json")
+    with pytest.raises(SystemExit, match="2"):
+        review.main()
+
+
+@pytest.mark.parametrize("file", ["A.md", "C.md", "E.md", "evidence.json"])
+def test_six_rejects_changed_inputs(monkeypatch, tmp_path, file):
+    folder = tmp_path / "six"
+    shutil.copytree(review.SIX, folder)
+    monkeypatch.setattr(review, "SIX", folder)
+    with (folder / file).open("ab") as f:
+        f.write(b" ")
+    with pytest.raises(ValueError, match="changed"):
+        list(review.six_forms())
