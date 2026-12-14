@@ -20,6 +20,14 @@ on:
       - "tests/test_telegram_historical_media_v2.py"
       - "tests/test_telegram_historical_media_materialize_v2.py"
       - "tests/test_telegram_historical_archival_revision.py"
+      - "src/video_channel_manager/__init__.py"
+      - "src/video_channel_manager/telegram_historical_bundle.py"
+      - "src/video_channel_manager/telegram_historical_editorial.py"
+      - "src/video_channel_manager/telegram_historical_editorial_core.py"
+      - "src/video_channel_manager/telegram_historical_revision.py"
+      - "src/video_channel_manager/telegram_historical_workflow.py"
+      - "src/video_channel_manager/telegram_research.py"
+      - "src/video_channel_manager/telegram_rich_models.py"
   workflow_dispatch:
 
 permissions:
