@@ -62,6 +62,7 @@ class Receiver(BaseHTTPRequestHandler):
         if message["receiver"] != "loopback" or message["version"] != "4" or message["truncatedAlerts"]:
             self.send_error(400)
             return
+        events = set()
         for alert in message["alerts"]:
             labels = alert["labels"]
             name = labels["alertname"]
@@ -73,7 +74,13 @@ class Receiver(BaseHTTPRequestHandler):
             ):
                 self.send_error(400)
                 return
-            self.server.events.add((name, labels["lane"], alert["status"]))
+            # absent() carries only the equality matchers. A stale or future
+            # timestamp must instead be attributable to the scraped instance.
+            if name == "VcmSlotObserverMissing" and labels.get("instance") != self.server.expected_instance:
+                self.send_error(400)
+                return
+            events.add((name, labels["lane"], alert["status"]))
+        self.server.events.update(events)
         self.send_response(200)
         self.end_headers()
 
@@ -94,7 +101,7 @@ def service(work, tool, *args):
                 child.kill()
 
 
-def wait_for(server, children, expected):
+def wait_for(server, children, expected, context="slot"):
     deadline = time.monotonic() + 90
     while not expected <= server.events:
         if any(proc.poll() is not None for proc in children):
@@ -104,7 +111,29 @@ def wait_for(server, children, expected):
         server.handle_request()
         if server.events - expected:
             raise RuntimeError(f"unexpected webhook events: {server.events - expected}")
-    print(f"::notice title=Slot test::Loopback confirmed {sorted(expected)}", flush=True)
+    print(f"::notice title=Slot test ({context})::Loopback confirmed {sorted(expected)}", flush=True)
+
+
+def accelerated_rules(rules):
+    # Preserve the two evaluation intervals before firing. Never scale the
+    # timestamp comparisons: the sample itself simulates an incorrect clock.
+    for original, replacement in (("interval: 1m", "interval: 2s"), ("for: 2m", "for: 4s")):
+        if rules.count(original + "\n") != 1:
+            raise ValueError("review evaluation cadence")
+        rules = rules.replace(original + "\n", replacement + "\n")
+    return rules
+
+
+def observer_faults(collector, healthy):
+    for fault, offset in (("missing", None), ("stale", -2160), ("future", 180)):
+        for status in ("firing", "resolved"):
+            if fault == "missing" and status == "firing":
+                (collector / metrics.FILENAME).unlink()
+            else:
+                now = datetime.now(UTC)
+                observed = now if status == "resolved" else now + timedelta(seconds=offset)
+                metrics.publish_snapshot(collector, dict(healthy, observed_at=observed.isoformat()))
+            yield fault, {("VcmSlotObserverMissing", lane, status) for lane in ("quote", "quiz")}
 
 
 def exercise(tools, work, server):
@@ -119,9 +148,7 @@ def exercise(tools, work, server):
     collector = work / "metrics"
     collector.mkdir()
     rules = (OPS / "alerts.yml").read_text(encoding="utf-8")
-    if rules.count("interval: 1m") != 1:
-        raise ValueError("review evaluation cadence")
-    (work / "rules.yml").write_text(rules.replace("interval: 1m", "interval: 2s"), encoding="utf-8")
+    (work / "rules.yml").write_text(accelerated_rules(rules), encoding="utf-8")
     (work / "prom.yml").write_text(
         json.dumps(
             {
@@ -167,6 +194,7 @@ def exercise(tools, work, server):
         {("VcmSlotNoCreation", "quiz", "resolved"), ("VcmSlotRunUnconfirmed", "quiz", "firing")},
         {("VcmSlotRunUnconfirmed", "quiz", "resolved"), ("VcmSlotNeedsReview", "quiz", "resolved")},
     ]
+    server.expected_instance = node
     server.timeout = 0.5
     server.events = set()
     with ExitStack() as stack:
@@ -192,6 +220,12 @@ def exercise(tools, work, server):
                         stack.enter_context(service(work, tools / binary, f"--web.listen-address={addr}", *flags))
                     )
             wait_for(server, children, expected)
+            server.events.clear()
+        # The final sample has healthy evidence in both lanes. Keep its slot
+        # statuses unchanged while exercising only the observer heartbeat.
+        for fault, expected in observer_faults(collector, report):
+            server.expected_instance = None if fault == "missing" else node
+            wait_for(server, children, expected, context=fault)
             server.events.clear()
 
 

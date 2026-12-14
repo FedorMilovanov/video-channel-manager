@@ -53,3 +53,44 @@ def test_outage_samples_never_read_live_state_or_report_false_absence(monkeypatc
         )
         assert f'vcm_slot_evidence_unknown{{lane="quiz"}} {int(report is unavailable)}' in lines
         assert f'vcm_slot_attention_required{{lane="quiz"}} {int(report is not closed)}' in lines
+
+
+def test_accelerated_copy_only_scales_cadence_and_hold():
+    original = (smoke.OPS / "alerts.yml").read_text()
+    group = yaml.safe_load(original)["groups"][0]
+    group["interval"] = "2s"
+    observer = next(rule for rule in group["rules"] if rule["alert"] == "VcmSlotObserverMissing")
+    observer["for"] = "4s"
+    assert yaml.safe_load(smoke.accelerated_rules(original)) == {"groups": [group]}
+    for changed in (original.replace("for: 2m", "for: 2ms"), original + "for: 2m\n"):
+        with pytest.raises(ValueError, match="cadence"):
+            smoke.accelerated_rules(changed)
+
+
+def test_observer_faults_restore_each_lane_without_changing_slot_evidence(tmp_path):
+    healthy = list(smoke.samples())[-1]
+    healthy["observed_at"] = datetime.now(UTC).isoformat()
+    smoke.metrics.publish_snapshot(tmp_path, healthy)
+    path = tmp_path / smoke.metrics.FILENAME
+    baseline = path.read_text().splitlines()
+    faults = smoke.observer_faults(tmp_path, healthy)
+    for fault in ("missing", "stale", "future"):
+        for status in ("firing", "resolved"):
+            assert next(faults) == (fault, {("VcmSlotObserverMissing", lane, status) for lane in ("quiz", "quote")})
+            if (fault, status) == ("missing", "firing"):
+                assert not path.exists()
+                continue
+            rows = path.read_text().splitlines()
+            assert len(rows) == len(baseline) == 18
+            for line, reference in zip(rows, baseline, strict=True):
+                if line.startswith("vcm_slot_observed_timestamp_seconds"):
+                    age = datetime.now(UTC).timestamp() - int(line.split()[-1])
+                    if status == "resolved":
+                        assert 0 <= age < 10
+                    elif fault == "stale":
+                        assert age > 2100
+                    else:
+                        assert age < -60
+                else:
+                    assert line == reference
+    assert list(faults) == []
