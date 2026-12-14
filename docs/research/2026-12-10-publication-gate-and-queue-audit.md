@@ -2967,6 +2967,106 @@ Read-only. Дивергенция — `git merge-base` / `git rev-list --count` 
 
 ---
 
+## 7al. #1290 (slot alerts): правила безупречны, но workflow приёмки не видит код, от которого зависит наблюдатель
+
+Отревьюил #1290 после посадки. Сами правила — самая защищённая часть репозитория из всего, что я аудировал:
+`absent()` с equality-матчерами сохраняет `lane`; пустые векторы не несут меток, поэтому `and`/`unless` сводятся
+к false, а не к ошибке; `for: 2m` держится через весь провал сбора; отсутствие gauge остатка при неизвестных
+данных обработано явно. `alerts.test.yml` покрывает первый пропавший замер, устаревание файла, частичное
+обновление и переходы последнего часа, включая «старый экспортёр не должен выглядеть здоровым». `promtool` я
+здесь запустить не смог, поэтому не утверждаю, что тест проходит — только что выражения читаются корректно
+против серий самого тест-файла.
+
+Проблема на уровень выше: **когда этот workflow вообще запускается**.
+
+### Фильтр
+
+```
+.github/workflows/slot-watch-acceptance.yml
+ops/lordchrist-slot-watch/**
+scripts/lordchrist_slot_*.py
+tests/slot_watch_acceptance.py
+tests/test_lordchrist_slot_*.py
+requirements/telegram-publisher.txt
+```
+
+### Что реально импортирует `scripts/lordchrist_slot_watch.py`
+
+```
+scripts.lordchrist_quote_v6_native_readonly   -> build_attribution_spacing_v6_queue
+video_channel_manager.telegram_state          -> as quotes
+video_channel_manager.telegram_multichannel_state
+video_channel_manager.lordchrist_quiz         -> QUIZ_LAG_MINUTES, QUIZ_V2_DIGEST, series04_recovery
+video_channel_manager.telegram_evidence       -> parse_evidence
+video_channel_manager.telegram_models         -> LedgerEntry, TelegramLedger
+video_channel_manager.telegram_multichannel_release -> GenericReleaseQueue, load_release
+video_channel_manager.telegram_publication_freshness -> publication_deadline
+```
+
+Ни один из восьми модулей фильтром не покрыт — это `src/**` и `scripts/lordchrist_quote_v6_*.py`, а фильтр знает
+только про `scripts/lordchrist_slot_*.py` и `ops/**`.
+
+### Экспозиция не гипотетическая, и она на большей стороне
+
+```
+коммитов в последних 200, трогающих видимые фильтру файлы   7
+коммитов в последних 200, трогающих зависимости наблюдателя 37
+```
+
+Сторона зависимостей меняется **в пять раз чаще** той, что фильтр сторожит. И один из этих 37 уже изменил
+функцию, которую наблюдатель зовёт в трёх местах:
+
+```
+3ebe0aa  Reject ambiguous Telegram recovery evidence before outcome and retry decisions
+  src/video_channel_manager/telegram_evidence.py | 6 +++
+  + def parse_evidence(raw: str) -> Any:
+  +     return json.loads(raw, object_pairs_hook=unique_json_object)
+```
+
+`parse_evidence` зовётся в `lordchrist_slot_watch.py:54`, `:78` и `:179` — парсит ref, инвентарь запусков и
+документ доказательств. Тот коммит заставил её отвергать дубликаты JSON-ключей, ровно тот класс изменений,
+который может заставить наблюдение бросить исключение вместо разбора.
+
+Запускался ли workflow приёмки на этом SHA?
+
+```
+runs on 3ebe0aa6ade7: 5
+  CI, Secret scanning, Pillow, Milovi quality, Svodka rollout candidate  — все success
+```
+
+**Ни один из них — не slot acceptance.** Изменение посажено, main зелёный, и ничто не перепроверило, что
+наблюдатель всё ещё может собрать замер через `parse_evidence`. Зелёные проверки истинны и это не те
+проверки — тот самый режим отказа, который этот аудит находит снова и снова: каждая подсистема по отдельности
+верна, а шов между ними не наблюдается.
+
+### Почему здесь это важнее, чем где-либо
+
+Наблюдатель — то, чья работа замечать, когда **больше ничего** не работает. Это последний слой. Если изменение
+зависимости его ломает, режим отказа не «тревога придёт поздно», а `vcm_slot_observed_timestamp_seconds`
+стареет, что даёт `VcmSlotObserverMissing` — корректно, но неотличимо от проблемы хоста или таймера. README уже
+говорит, что первое при `ObserverMissing` — проверить таймер, часы и узел. Поломка зависимости отправила бы
+оператора не туда.
+
+### Предлагаемое исправление, по предпочтению
+
+1. **Добавить import closure наблюдателя в фильтр** — восемь модулей по имени. Явное лучше глоба: широкий
+   `src/video_channel_manager/**` гонял бы этот workflow на большей части репозитория и убил бы его смысл.
+2. **Или зафиксировать closure тестом**, чтобы новый импорт не ускользнул незамеченным: ast-разобрать импорты
+   `lordchrist_slot_watch`/`_metrics`, разрешить каждый в путь репозитория, сверить с `paths` workflow. Это
+   лучший долгосрочный вариант — ловит и девятый импорт через три месяца. Повторяет паттерн structure-registry,
+   уже применённый к mutation boundary.
+3. **И по `3ebe0aa` конкретно**: перезапустить slot acceptance на текущем main. Это один `workflow_dispatch`,
+   read-only, и он закрыл бы вопрос, не сломал ли тот коммит замер.
+
+### Границы
+
+Read-only. Импорты — из `scripts/lordchrist_slot_watch.py` на `origin/main@40d8ae6`; фильтр — из блока `paths`
+самого workflow; счётчики коммитов — `git log -200 -- <paths>`; инвентарь запусков — Actions API для SHA
+`3ebe0aa6ade7` (5 запусков, ни один не slot). `promtool` не исполнял, поэтому утверждение о `alerts.test.yml` —
+прочтение, не запуск. Никаких изменений workflow, расписания, провайдера или состояния не запрашивается.
+
+---
+
 ## 8a. После merge #1220 — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
