@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+import re
 
 import pytest
 
@@ -2094,3 +2096,23 @@ def test_shared_milovi_index_does_not_allow_swapping_subset_names(tmp_path):
     lanes["milovi-cake-school-reading"]["report_key"] = "milovi_muted15"
     _write(path, registry)
     assert _plan(tmp_path)["queue_lifecycle"]["source_status"] == "unavailable"
+
+
+def test_every_report_lane_is_declared_in_the_lifecycle_registry() -> None:
+    """The registry gate is fail-closed, so a new lane without a declaration breaks the whole view.
+
+    `build_lifecycle_view` returns `source_status=unavailable` if any observed key has no
+    declaration, and that collapses every lane in the report to "reconcile first". Pinning the
+    three lane tables against the registry turns a one-word mistake in a table into a test
+    failure instead of a silently empty report.
+    """
+    registry = json.loads((backlog.ROOT / backlog.REGISTRY_PATH).read_text(encoding="utf-8"))
+    declared = {q["report_key"] for q in registry["queues"] if q.get("report_key")}
+    assert declared.isdisjoint({"", None})
+    assert {name for name, *_ in backlog._CHANNEL_LANES} <= declared
+    assert {name for name, _ in backlog._SVODKA_LANES} <= declared
+    assert set(backlog._MILOVI_SUBSETS) <= declared
+    # The literal lanes assigned directly in the view, which never pass through a table.
+    document = inspect.getsource(backlog.build_lifecycle_view)
+    literal = set(re.findall(r'observed\["([^"]+)"\]', document))
+    assert literal <= declared, f"undeclared lanes: {sorted(literal - declared)}"
