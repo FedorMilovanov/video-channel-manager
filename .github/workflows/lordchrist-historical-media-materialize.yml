@@ -90,45 +90,6 @@ jobs:
               raise SystemExit(f"unexpected Pillow runtime: {PIL.__version__}")
           PY
 
-      - name: Temporary capito/state matrix probe (strip before merge)
-        shell: bash
-        run: |
-          set -uo pipefail
-          REPO_UA='video-channel-manager-historical-media/1.0'
-          BROWSER_UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
-          CAPI='https://capito.iterpubs.org/letters/1526/Letter_316.pdf'
-          STATE='https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub'
-          probe () {
-            local label="$1"; shift
-            local out
-            out=$(curl -sS -o /dev/null -w '%{http_code} v%{http_version} bytes=%{size_download}' --max-time 30 "$@" 2>&1 | tail -1)
-            echo "PROBE ${label} -> ${out:-ERR}"
-          }
-          probe capito-curl-default "$CAPI"
-          probe capito-repo-ua -A "$REPO_UA" "$CAPI"
-          probe capito-browser-ua -A "$BROWSER_UA" "$CAPI"
-          probe capito-accept-pdf -A "$REPO_UA" -H 'Accept: application/pdf,*/*' "$CAPI"
-          probe capito-httpx-like -A "$REPO_UA" -H 'Accept: */*' -H 'Accept-Encoding: gzip, deflate' "$CAPI"
-          probe capito-follow -L -A "$REPO_UA" "$CAPI"
-          probe capito-http2 --http2 -A "$REPO_UA" "$CAPI"
-          probe state-curl-default -r 0-1023 "$STATE"
-          probe state-repo-ua -r 0-1023 -A "$REPO_UA" "$STATE"
-          python - <<'PY'
-          import httpx
-
-          repo_ua = 'video-channel-manager-historical-media/1.0'
-          for label, url in [
-              ('capito', 'https://capito.iterpubs.org/letters/1526/Letter_316.pdf'),
-              ('state', 'https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub'),
-          ]:
-              try:
-                  response = httpx.get(url, headers={'user-agent': repo_ua}, timeout=30.0, follow_redirects=True)
-                  print(f'HTTPX {label} -> {response.status_code} bytes={len(response.content)}')
-              except Exception as exc:  # noqa: BLE001
-                  print(f'HTTPX {label} -> ERR {exc}')
-          PY
-          exit 0
-
       - name: Validate archival V2 implementation
         shell: bash
         run: |
