@@ -257,4 +257,4 @@ jobs:
           fi
           git commit -m 'chore(archival): regenerate closure after BSB IIIF upstream re-render'
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push origin HEAD
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
