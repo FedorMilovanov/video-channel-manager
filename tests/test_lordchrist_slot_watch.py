@@ -497,3 +497,32 @@ def test_last_hour_is_sample_bound_and_unknown_is_not_absence(monkeypatch, quiz,
         raised = [line for line in lines if line.startswith("vcm_slot_last_hour_") and line.endswith(" 1")]
         assert raised == ([f'vcm_slot_last_hour_{risk}{{lane="{lane}"}} 1'] if active else [])
         assert f'vcm_slot_expired_pending{{lane="{lane}"}} {int(not remaining)}' in lines
+
+
+def test_a_delivered_slot_never_reports_a_last_hour_risk(monkeypatch, quiz) -> None:
+    """The last-hour gauges describe a *bound pending* slot, not a finished one.
+
+    `observe` returns early when the slot already carries a status; if that ever stopped
+    being true, a delivered slot would be reported as `no_creation_observed` in its final
+    hour. Pin it by making the run-history lookup explode: a slot with a receipt must not
+    consult it at all.
+    """
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("run history must not be consulted for a delivered slot")
+
+    monkeypatch.setattr(watch, "_created_runs", forbidden)
+    _receipts(quiz)
+    _stub(monkeypatch, quiz, [])
+
+    # The 2026-12-16 Quiz slot closes at 16:00 MSK (13:00 UTC); 12:30 UTC is inside
+    # the last hour, where a pending slot would be reported as a risk.
+    inside_last_hour = NOW + timedelta(days=3, minutes=90)
+    assert inside_last_hour.hour == 12
+    row = watch.observe("quiz", SHA, inside_last_hour)
+    assert row["status"] == "complete"
+    assert "last_hour_risk" not in row and "coverage" not in row
+    lines = metrics.render({"observed_at": inside_last_hour.isoformat(), "lanes": {"quiz": row}}).splitlines()
+    # The gauges always exist (absent = 0); none of them may be raised for a finished slot.
+    raised = [line for line in lines if line.startswith("vcm_slot_last_hour_") and line.endswith(" 1")]
+    assert raised == []
