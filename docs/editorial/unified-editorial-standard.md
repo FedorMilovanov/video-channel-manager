@@ -39,6 +39,8 @@ Do not generate or approve:
 
 Interpretation may appear only when clearly framed as an editorial reading and when the wording does not convert interpretation into biography or history.
 
+For `profile=historical` only, check the source’s genre, purpose and audience. Before drawing an inference from silence, ask whether the author could have known the fact and would likely have mentioned it. Assess how much of the relevant text survives. Check terms and institutions against the time and place. Treat intent as a hypothesis unless separate evidence supports it after considering alternatives.
+
 ## Editorial quality
 
 A record must provide a substantial, work-specific fact rather than a replaceable compliment. A question is optional, must be answerable from the material when present, and must never be appended as a generic engagement prompt. Links must be relevant to the work and must not become a fixed spam footer.
