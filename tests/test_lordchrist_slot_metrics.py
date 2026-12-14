@@ -17,12 +17,12 @@ STAMP = "2026-12-13T14:35:00+03:00"
 
 def _values(report):
     text = metrics.render(report)
-    assert text.endswith("\n") and len(text.splitlines()) == 10
+    assert text.endswith("\n") and len(text.splitlines()) == 16
     values = {}
     for line in text.splitlines():
         name, value = line.split()
         values[name] = int(value)
-    assert len(values) == 10
+    assert len(values) == 16
     return values
 
 
@@ -178,3 +178,32 @@ def test_quote_stock_is_separate_from_daily_budget_and_unknown_is_not_zero(remai
         rule["expr"]
         == f'vcm_slot_stock_remaining{{job="vcm-slot-watch",lane="quote"}} <= {metrics.watch.QUOTE_REVIEW_THRESHOLD}'
     )
+
+
+@pytest.mark.parametrize(
+    "risk,alert",
+    [
+        ("no_creation", "VcmSlotNoCreation"),
+        ("run_unconfirmed", "VcmSlotRunUnconfirmed"),
+        ("coverage_unknown", "VcmSlotCoverageUnknown"),
+    ],
+)
+def test_last_hour_alert_uses_positive_evidence_only(risk, alert):
+    rules = yaml.safe_load((OPS / "alerts.yml").read_text())["groups"][0]["rules"]
+    (rule,) = [r for r in rules if r["alert"] == alert]
+    assert rule["expr"] == f'vcm_slot_last_hour_{risk}{{job="vcm-slot-watch"}} == 1'
+    fallback = next(r for r in rules if r["alert"] == "VcmSlotEvidenceUnknown")
+    assert rule["expr"].removesuffix(" == 1") in fallback["expr"]
+    assert rule["labels"]["severity"] == "critical" and "for" not in rule
+    assert "Не повторять" in rule["annotations"]["summary"]
+    # Missing snapshot and unrelated alarms cannot imply last-hour coverage.
+    for lanes in (
+        {},
+        {
+            "quote": {"status": "blocked"},
+            "quiz": {"status": "published", "recovery": {"items": [{"next_action": "review_missed_slot"}]}},
+        },
+    ):
+        text = metrics.render({"observed_at": STAMP, "lanes": lanes})
+        for lane in ("quote", "quiz"):
+            assert f'vcm_slot_last_hour_{risk}{{lane="{lane}"}} 0\n' in text

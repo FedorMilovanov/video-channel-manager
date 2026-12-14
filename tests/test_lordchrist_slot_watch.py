@@ -471,3 +471,29 @@ def test_unknown_effect_keeps_other_skips_visible(monkeypatch, quiz):
         "review_missed_slot",
         "reconcile_first",
     ]
+
+
+@pytest.mark.parametrize("lane,end_hour", [("quote", 18), ("quiz", 16)])
+@pytest.mark.parametrize("risk", ["no_creation", "run_unconfirmed", "coverage_unknown"])
+def test_last_hour_is_sample_bound_and_unknown_is_not_absence(monkeypatch, quiz, stock_queue, lane, end_hour, risk):
+    monkeypatch.setattr(watch, "build_attribution_spacing_v6_queue", lambda root: stock_queue)
+    ledger = quiz if lane == "quiz" else watch.quotes.initialize_ledger(stock_queue)
+    name, wid = watch.WORKFLOWS[lane]
+    rows = [_run(workflow_id=wid, path=f".github/workflows/{name}")] if risk == "run_unconfirmed" else []
+    _stub(monkeypatch, ledger, rows, 1 if risk == "coverage_unknown" else None)
+    end = NOW.replace(hour=end_hour)
+    for remaining, active in [(3600.000001, False), (3600, True), (900, True), (0.000001, True), (0, False)]:
+        now = end - timedelta(seconds=remaining)
+        slot = watch.observe(lane, SHA, now)
+        assert slot.get("last_hour_risk") == (risk if active else None)
+        assert watch.needs_attention(slot)
+        assert watch.incomplete(slot) == (risk == "coverage_unknown")
+        assert slot.get("run_ids") == ({"no_creation": [], "run_unconfirmed": [42]}.get(risk))
+        if lane == "quiz":
+            assert len(slot["recovery"]["items"]) == (6 if remaining else 7)
+        else:
+            assert slot["stock"]["remaining"] == 30
+        lines = metrics.render({"observed_at": now.isoformat(), "lanes": {lane: slot}}).splitlines()
+        raised = [line for line in lines if line.startswith("vcm_slot_last_hour_") and line.endswith(" 1")]
+        assert raised == ([f'vcm_slot_last_hour_{risk}{{lane="{lane}"}} 1'] if active else [])
+        assert f'vcm_slot_expired_pending{{lane="{lane}"}} {int(not remaining)}' in lines

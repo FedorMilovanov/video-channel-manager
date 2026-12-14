@@ -30,6 +30,12 @@ WORKFLOWS = {
 }
 QUOTE_REVIEW_THRESHOLD = 7
 GRACE = timedelta(minutes=30)
+REVIEW_LEAD = timedelta(hours=1)
+LAST_HOUR_RISKS = {
+    "no_creation_observed": "no_creation",
+    "created_in_window": "run_unconfirmed",
+    "unknown": "coverage_unknown",
+}
 READ_ERRORS = (ValueError, TypeError, KeyError, OSError, OverflowError, subprocess.SubprocessError)
 
 
@@ -192,14 +198,24 @@ def observe(lane: str, sha: str, now: datetime) -> dict:
         result["stock"] = slot["stock"]
     else:
         result["recovery"] = slot["recovery"]
+    result.update(_window_signal(lane, start, end, now))
+    return result
+
+
+def _window_signal(lane: str, start: datetime, end: datetime, now: datetime) -> dict:
+    """Only for a bound pending slot. A scheduled run is never a receipt."""
     if now < start + GRACE:
-        return dict(result, status="not_due" if now < start else "grace")
-    result["status"] = "expired_pending" if now >= end else "pending_without_receipt"
+        return {"status": "not_due" if now < start else "grace"}
+    result: dict = {"status": "expired_pending" if now >= end else "pending_without_receipt"}
     try:
         runs = _created_runs(lane, start, end, now)
     except READ_ERRORS:
-        return dict(result, coverage="unknown")
-    return dict(result, coverage="created_in_window" if runs else "no_creation_observed", run_ids=runs)
+        result["coverage"] = "unknown"
+    else:
+        result.update(coverage="created_in_window" if runs else "no_creation_observed", run_ids=runs)
+    if end - REVIEW_LEAD <= now < end:
+        result["last_hour_risk"] = LAST_HOUR_RISKS[result["coverage"]]
+    return result
 
 
 def sample() -> dict:
