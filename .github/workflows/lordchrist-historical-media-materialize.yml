@@ -115,87 +115,6 @@ jobs:
             tests/test_telegram_historical_archival_revision.py \
             -q
 
-      - name: Regenerate closure from live upstream (temporary probe)
-        shell: bash
-        run: |
-          set -euo pipefail
-          URL='https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub'
-          REPO_UA='video-channel-manager-historical-media/1.0 (+https://github.com/FedorMilovanov/video-channel-manager; contact via repository issues)'
-          BROWSER_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36'
-          echo '--- state.gov UA matrix (before materialize) ---'
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 "$URL" || printf 'ERR')
-          echo "MATRIX curl-default -> ${code}"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 -A "$REPO_UA" "$URL" || printf 'ERR')
-          echo "MATRIX repo-ua -> ${code}"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 -A "$BROWSER_UA" "$URL" || printf 'ERR')
-          echo "MATRIX browser-ua -> ${code}"
-          python - <<'PYX'
-          from video_channel_manager.telegram_historical_media import _build_acquisition_client
-
-          url = "https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub"
-          try:
-              with _build_acquisition_client() as client:
-                  with client.stream("GET", url) as response:
-                      print("MATRIX httpx-exact ->", response.status_code)
-          except Exception as exc:
-              print("MATRIX httpx-exact -> EXC", type(exc).__name__, exc)
-          PYX
-          OLD_EXHIBIT='content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg'
-          cp "$OLD_EXHIBIT" /tmp/old-sattler.jpg
-          python -m video_channel_manager.telegram_historical_media_materialize_v2 \
-            "$MANIFEST_PATH" \
-            --repo-root . \
-            --acquisition-dir "$ACQUISITION_DIR" \
-            > /tmp/regen-result.json
-          cat /tmp/regen-result.json
-          python - <<'PY2'
-          import json
-          from pathlib import Path
-
-          from PIL import Image
-
-          result = json.loads(Path('/tmp/regen-result.json').read_text(encoding='utf-8'))
-          assert result['status'] == 'PASS'
-          assert result['asset_count'] == 16
-          assert result['publication_count'] == 8
-
-          def dhash(path: Path) -> int:
-              im = Image.open(path).convert('L').resize((9, 8), Image.Resampling.LANCZOS)
-              px = list(im.getdata())
-              bits = 0
-              for row in range(8):
-                  for col in range(8):
-                      if px[row * 9 + col] > px[row * 9 + col + 1]:
-                          bits |= 1 << (row * 8 + col)
-              return bits
-
-          old_path = Path('/tmp/old-sattler.jpg')
-          new_path = Path('content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg')
-          old_size = Image.open(old_path).size
-          new_size = Image.open(new_path).size
-          distance = bin(dhash(old_path) ^ dhash(new_path)).count('1')
-          print(f'VISUAL old_size={old_size} new_size={new_size} dhash_distance={distance}')
-          assert old_size == new_size, 'sattler exhibit dimensions changed'
-          assert distance <= 6, 'sattler exhibit visual content changed'
-          print('VISUAL_OK same dimensions and near-identical dhash')
-          PY2
-          echo '--- changed files ---'
-          git status --porcelain
-          git diff --stat
-          echo '--- json diff (review) ---'
-          git diff -- '*.json'
-          echo '--- binary base64 dump ---'
-          git diff --name-only | while IFS= read -r f; do
-            case "$f" in
-              *.jpg|*.jpeg|*.png|*.pdf)
-                echo "BEGIN_BINARY $f"
-                base64 -w 4000 "$f"
-                echo "END_BINARY"
-                ;;
-            esac
-          done
-          exit 0
-
       - name: Re-acquire and deterministically reproduce all 16 exhibits
         shell: bash
         run: |
@@ -245,3 +164,97 @@ jobs:
             echo "$raise" >&2
             exit 1
           fi
+
+  regen-closure-v2:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      PYTHONPATH: src
+      MANIFEST_PATH: content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json
+      ACQUISITION_DIR: .runtime/lordchrist-historical-media-v2-regen
+    steps:
+      - name: Check out exact event head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install deterministic archival runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          python -m pip install --disable-pip-version-check -e '.[dev,milovi-gap-read]'
+          python -m pip install --disable-pip-version-check \
+            -r requirements/milovi-photo-publisher.txt
+          command -v pdftoppm
+          pdftoppm -v 2>&1 | sed -n '1,2p'
+
+      - name: Regenerate closure from live upstream and push
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          OLD_EXHIBIT='content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg'
+          cp "$OLD_EXHIBIT" /tmp/old-sattler.jpg
+          python -m video_channel_manager.telegram_historical_media_materialize_v2 \
+            "$MANIFEST_PATH" \
+            --repo-root . \
+            --acquisition-dir "$ACQUISITION_DIR" \
+            > /tmp/regen-result.json
+          cat /tmp/regen-result.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          from PIL import Image
+
+          result = json.loads(Path('/tmp/regen-result.json').read_text(encoding='utf-8'))
+          assert result['status'] == 'PASS'
+          assert result['asset_count'] == 16
+          assert result['publication_count'] == 8
+
+          def dhash(path: Path) -> int:
+              im = Image.open(path).convert('L').resize((9, 8), Image.Resampling.LANCZOS)
+              px = list(im.getdata())
+              bits = 0
+              for row in range(8):
+                  for col in range(8):
+                      if px[row * 9 + col] > px[row * 9 + col + 1]:
+                          bits |= 1 << (row * 8 + col)
+              return bits
+
+          old_path = Path('/tmp/old-sattler.jpg')
+          new_path = Path('content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg')
+          old_size = Image.open(old_path).size
+          new_size = Image.open(new_path).size
+          distance = bin(dhash(old_path) ^ dhash(new_path)).count('1')
+          print(f'VISUAL old_size={old_size} new_size={new_size} dhash_distance={distance}')
+          assert old_size == new_size, 'sattler exhibit dimensions changed'
+          assert distance <= 6, 'sattler exhibit visual content changed'
+          print('VISUAL_OK same dimensions and near-identical dhash')
+          PY
+          echo '--- changed files ---'
+          git status --porcelain
+          git diff --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -u
+          if git diff --cached --quiet; then
+            echo 'No closure changes to commit'
+            exit 0
+          fi
+          git commit -m 'chore(archival): regenerate closure after BSB IIIF upstream re-render'
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin HEAD
