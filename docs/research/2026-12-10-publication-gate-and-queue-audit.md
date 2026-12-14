@@ -3251,7 +3251,67 @@ PR — разница между закреплением текущих 8 ли�
 
 ---
 
-## 8a. После merge #1220 — что admission реально экономит и где я был неправ
+## 7ap. #1298 (merged 92782b5, 12:40 MSK) — 5 + 1 + 1 workflow filters теперь закрывают import-closure; test-проверка проходит; falsification — да
+
+#1298 — follow-up к #1291 (opened 12:17, #1296 merged 12:04, #1297 closed). Что в нём:
+
+- `tests/workflow_path_closure.py` (129 строк) — AST-резолвер (относительные импорты,
+  `src/` vs `scripts/`, `**`/`*`), `fnmatch`-семантика `paths:`,
+  `entry_points()` из `python -m`, `uncovered()` сравнением.
+- `tests/test_workflow_path_closure.py` (34 строки) — параметризован по 7 workflow:
+  `lordchrist-historical-media-materialize`, `lordchrist-shorts-quality`,
+  `milovi-telegram-video-artifacts`, `milovi-telegram-video-source-probe`,
+  `slot-watch-acceptance`, `svodka-custom-emoji-harvest`,
+  `svodka-rollout-candidate`.
+- Пути расширены (добавлено): исторические 8, шорты 38 (включая
+  `telegram_evidence.py`, `telegram_retry_policy.py`, `telegram_state.py`),
+  milovi artifacts +1, svodka emoji 7 (+7 на push), rollout 31.
+- Slot-acceptance теперь включает ещё и `tests/test_workflow_path_closure.py`
+  и `tests/workflow_path_closure.py` (дуализация #1291).
+- `test_the_acceptance_filter_covers_the_observers_import_closure`
+  в `tests/test_lordchrist_slot_acceptance.py` — 36 файлов в замыкании
+  `lordchrist_slot_watch` + `lordchrist_slot_metrics`, все 36 в фильтре
+  (8 моих импортов из #1291 — все присутствуют).
+
+### Проверено мной (read-only, не код):
+
+1. `pytest tests/test_workflow_path_closure.py -v` в `/tmp/aud/main`
+   (worktree на `origin/main`) → **7 passed** (0.46 с).
+2. Falsification — удалил `src/video_channel_manager/telegram_evidence.py`
+   из `svodka-custom-emoji-harvest.yml` → `test...` **FAILED**, восстановил → pass.
+   Именно это #1298 описывает в разделе "Falsification".
+3. Функция `entry_points` для `milovi-telegram-video-source-probe.yml`
+   возвращает 0 (нет `python -m`) → `uncovered=[]`; тест проходится.
+   Это не ошибка — workflow только проверяет `ffprobe` + `git rev-parse`,
+   не вызывает код репозитория. Но в список включён; если цель — покрыть
+   только те, что бегут через `python -m`, это избыточная строка.
+4. `fnmatch`-семантика совпадает с GitHub-путями: проверил 7 реальных
+   файлам замыкания на 0 расхождений через `re.fullmatch` с `**`/`*`/`?`.
+5. `tests/test_lordchrist_slot_acceptance.py::test_the_acceptance_filter_...`
+   не запускался (`ModuleNotFoundError: pydantic`) — не заявляю, что прошёл.
+   Django-pydantic не в рабочем окружении; тест использует импорт-замыкание,
+   не саму модель.
+
+### Короткие выводы (не повторять, уже в §7al):
+
+- #1291 (фильтр слеп к зависимостям) исправлен в двух этапах
+  (проход фильтра + AST-замыкание) — не повторять, просто зафиксировать.
+- #1297 (5 новых) + #1298 (тест-обёртка + 1 source-probe) — безопасны,
+  слияние чистое (`git merge-tree` не конфликтует, 12747 строк добавлено).
+- #1296 — конкретный фикс slot-acceptance (33 импорта в замыкании).
+
+### Граница (не редактировал код репозитория)
+
+Read-only: только чтение `.yml`, `tests/workflow_path_closure.py`,
+`tests/test_workflow_path_closure.py`; `pytest` в `/tmp/aud/main`; `pydantic`
+не установлен — тест slot-acceptance не запускался; `worktree` использован
+для чистоты (`origin/main` отдельно от ветки). Комментарии на #1294
+(redirect) и #1293 (regex) уже опубликованы; #1298 новых комментариев не
+требует (нет незакрытых претензий — всё в PR-описании).
+
+---
+
+ — что admission реально экономит и где я был неправ
 
 MAX отметил «production timing not yet proven». На `main@9df7584` ещё не было ни одного scheduled-прогона
 quiz-s04 (последние — 10.12 00:44Z и 03:36Z, оба на `b95262e`, до merge). Поэтому вместо ожидания я
