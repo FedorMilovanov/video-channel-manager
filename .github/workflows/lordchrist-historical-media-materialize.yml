@@ -115,53 +115,58 @@ jobs:
             tests/test_telegram_historical_archival_revision.py \
             -q
 
-      - name: Audit upstream SHA-1 of all 16 exhibits (temporary probe)
+      - name: Regenerate closure from live upstream (temporary probe)
         shell: bash
         run: |
-          set -uo pipefail
-          python - <<'PY'
-          import hashlib
+          set -euo pipefail
+          OLD_EXHIBIT='content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg'
+          cp "$OLD_EXHIBIT" /tmp/old-sattler.jpg
+          python -m video_channel_manager.telegram_historical_media_materialize_v2 \
+            "$MANIFEST_PATH" \
+            --repo-root . \
+            --acquisition-dir "$ACQUISITION_DIR" \
+            > /tmp/regen-result.json
+          cat /tmp/regen-result.json
+          python - <<'PY2'
+          import json
           from pathlib import Path
 
-          from video_channel_manager.telegram_historical_media import _build_acquisition_client
-          from video_channel_manager.telegram_historical_media_v2 import _load_manifest_v2
+          from PIL import Image
 
-          manifest_path = Path("content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json")
-          manifest = _load_manifest_v2(manifest_path, repo_root=Path("."))
-          failures = []
-          with _build_acquisition_client() as client:
-              for asset in manifest.assets:
-                  try:
-                      with client.stream("GET", asset.download_url) as response:
-                          response.raise_for_status()
-                          etag = response.headers.get("etag", "-")
-                          last_modified = response.headers.get("last-modified", "-")
-                          digest = hashlib.sha1()
-                          size = 0
-                          for chunk in response.iter_bytes():
-                              digest.update(chunk)
-                              size += len(chunk)
-                      got = digest.hexdigest()
-                      ok = got == asset.expected_upstream_sha1
-                      print(f"SHA1 {'PASS' if ok else 'FAIL'} {asset.asset_id} size={size} etag={etag} last-modified={last_modified} expected={asset.expected_upstream_sha1} got={got}", flush=True)
-                      if not ok:
-                          failures.append((asset.asset_id, asset.download_url, got))
-                  except Exception as exc:
-                      print(f"SHA1 ERROR {asset.asset_id} {type(exc).__name__}: {exc}", flush=True)
-                      failures.append((asset.asset_id, asset.download_url, None))
-              for asset_id, url, first in failures:
-                  try:
-                      with client.stream("GET", url) as response:
-                          response.raise_for_status()
-                          digest = hashlib.sha1()
-                          for chunk in response.iter_bytes():
-                              digest.update(chunk)
-                      second = digest.hexdigest()
-                      print(f"RECHECK {asset_id} first={first} second={second} stable={first == second}", flush=True)
-                  except Exception as exc:
-                      print(f"RECHECK {asset_id} ERROR {type(exc).__name__}: {exc}", flush=True)
-          print(f"SHA1 AUDIT done assets={len(manifest.assets)} failures={len(failures)}", flush=True)
-          PY
+          result = json.loads(Path('/tmp/regen-result.json').read_text(encoding='utf-8'))
+          assert result['status'] == 'PASS'
+          assert result['asset_count'] == 16
+          assert result['publication_count'] == 8
+
+          def dhash(path: Path) -> int:
+              im = Image.open(path).convert('L').resize((9, 8), Image.Resampling.LANCZOS)
+              px = list(im.getdata())
+              bits = 0
+              for row in range(8):
+                  for col in range(8):
+                      if px[row * 9 + col] > px[row * 9 + col + 1]:
+                          bits |= 1 << (row * 8 + col)
+              return bits
+
+          old_path = Path('/tmp/old-sattler.jpg')
+          new_path = Path('content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg')
+          old_size = Image.open(old_path).size
+          new_size = Image.open(new_path).size
+          distance = bin(dhash(old_path) ^ dhash(new_path)).count('1')
+          print(f'VISUAL old_size={old_size} new_size={new_size} dhash_distance={distance}')
+          assert old_size == new_size, 'sattler exhibit dimensions changed'
+          assert distance <= 6, 'sattler exhibit visual content changed'
+          print('VISUAL_OK same dimensions and near-identical dhash')
+          PY2
+          echo '--- changed files ---'
+          git status --porcelain
+          git diff --stat
+          echo '--- base64 dump of changed tracked files ---'
+          git diff --name-only | while IFS= read -r f; do
+            echo "BEGIN_FILE $f"
+            base64 -w 76 "$f"
+            echo "END_FILE"
+          done
           exit 0
 
       - name: Re-acquire and deterministically reproduce all 16 exhibits
