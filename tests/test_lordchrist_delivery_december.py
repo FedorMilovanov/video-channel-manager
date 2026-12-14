@@ -2,12 +2,15 @@
 
 from collections import Counter
 import csv
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import hashlib
+import json
 from pathlib import Path
 import re
 
 import pytest
+
+from scripts import lordchrist_slot_watch as watch
 
 SNAPSHOT = Path(__file__).resolve().parents[1] / "docs/audits/2026-12-14-lordchrist-delivery.csv"
 
@@ -135,3 +138,45 @@ def test_classification_taxonomy_is_total_and_each_label_is_falsifiable(runs):
     labelled_sent = {r["run_id"] for r in runs if r["classification"] == "published_verified"}
     has_message = {r["run_id"] for r in runs if r["message_id"]}
     assert labelled_sent == has_message
+
+
+def test_last_hour_quarter_hour_replay_without_looking_ahead(runs, monkeypatch):
+    """Timing model only: assume immediate visibility of run creation and receipt at their timestamps."""
+    alerts = {}
+    for lane, start, end, days in [("quote", 7, 18, range(1, 14)), ("quiz", 10, 16, range(1, 14, 2))]:
+        name, wid = watch.WORKFLOWS[lane]
+        scheduled = [r for r in runs if r["event"] == "schedule" and r["lane"] == lane]
+        for day in days:
+            lo = datetime(2026, 12, day, start, tzinfo=UTC)
+            hi = lo.replace(hour=end)
+            today = [r for r in scheduled if datetime.fromisoformat(r["created"]).date() == lo.date()]
+            for minutes in (60, 45, 30, 15):
+                now = hi - timedelta(minutes=minutes)
+                if any(r["published"] and datetime.fromisoformat(r["published"]) <= now for r in today):
+                    continue
+                visible = [
+                    dict(
+                        id=int(r["run_id"]),
+                        workflow_id=wid,
+                        path=f".github/workflows/{name}",
+                        event=r["event"],
+                        head_branch="main",
+                        repository={"full_name": watch.REPO},
+                        run_attempt=int(r["attempt"]),
+                        created_at=r["created"],
+                    )
+                    for r in today
+                    if datetime.fromisoformat(r["created"]) <= now
+                ]
+                payload = json.dumps({"workflow_runs": visible, "total_count": len(visible)})
+                monkeypatch.setattr(watch, "_get", lambda path, data=payload: data)
+                signal = watch._window_signal(lane, lo, hi, now)
+                alerts.setdefault((lane, day), []).append((minutes, signal["last_hour_risk"]))
+    gap = [(m, "no_creation") for m in (60, 45, 30, 15)]
+    assert alerts == {
+        ("quote", 1): gap[:2],
+        ("quote", 2): gap,
+        ("quote", 8): [(60, "run_unconfirmed")],
+        ("quiz", 1): gap,
+        ("quiz", 11): gap,
+    }

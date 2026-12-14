@@ -19,6 +19,10 @@ groups:
           (vcm_slot_evidence_unknown{job="vcm-slot-watch"} == 1)
           or (vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch",lane="quiz"}
               unless vcm_slot_recovery_open{job="vcm-slot-watch",lane="quiz"})
+          or (vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch"}
+              unless (vcm_slot_last_hour_no_creation{job="vcm-slot-watch"}
+                      and vcm_slot_last_hour_run_unconfirmed{job="vcm-slot-watch"}
+                      and vcm_slot_last_hour_coverage_unknown{job="vcm-slot-watch"}))
         labels:
           severity: warning
         annotations:
@@ -50,3 +54,23 @@ groups:
           severity: warning
         annotations:
           summary: 'Quiz S04: незакрытых карточек — {{ $value }}. Сверить recovery.items и решения владельца. Не повторять отправку.'
+      # These are observations, not predictions of expiry. Keep the existing warning
+      # independent so a missing new series or an older exporter cannot hide a slot.
+      - alert: VcmSlotNoCreation
+        expr: vcm_slot_last_hour_no_creation{job="vcm-slot-watch"} == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: до дедлайна не более часа, не видно запуска, созданного в окне. Проверить Actions и реестр. Не повторять отправку.'
+      - alert: VcmSlotRunUnconfirmed
+        expr: vcm_slot_last_hour_run_unconfirmed{job="vcm-slot-watch"} == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: в последний час перед дедлайном есть запуск, но нет квитанции. Сверить jobs и исход. Не повторять отправку.'
+      - alert: VcmSlotCoverageUnknown
+        expr: vcm_slot_last_hour_coverage_unknown{job="vcm-slot-watch"} == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: в последний час перед дедлайном нет квитанции, история запусков неполна. Проверить API. Не повторять отправку.'

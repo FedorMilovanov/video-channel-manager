@@ -31,6 +31,9 @@ def render(report: dict) -> str:
             "evidence_unknown": int(watch.incomplete(row)),
             "no_creation_observed": int(row.get("coverage") == "no_creation_observed"),
         }
+        # Do not infer a run from a zero absence gauge or advance the clock at scrape time.
+        for risk in watch.LAST_HOUR_RISKS.values():
+            values[f"last_hour_{risk}"] = int(row.get("last_hour_risk") == risk)
         # Missing evidence is not an empty queue. Omit the gauge in this case.
         remaining = row.get("stock", {}).get("remaining")
         if lane == "quote" and type(remaining) is int and remaining >= 0:
