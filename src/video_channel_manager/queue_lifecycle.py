@@ -219,7 +219,10 @@ def evaluate_queue(
         unknown=unknown,
         ambiguous=ambiguous,
         runtime_status=runtime if isinstance(runtime, str) else None,
-        pending_window_status=stats.get("pending_window_status") if isinstance(window, str) else None,
+        # Report the window this evaluation actually classified. The producer emits
+        # `mixed` and only here is it resolved against `today`; re-emitting the raw
+        # input would show `window=mixed` on a lane already drift_expired_calendar.
+        pending_window_status=window if isinstance(window, str) else None,
         consistency=consistency,
         reasons=(reason,),
     )

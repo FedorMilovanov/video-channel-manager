@@ -582,3 +582,58 @@ def test_mixed_calendar_distinguishes_today_from_past_slots(first, expected):
     )
     assert status.consistency == expected
     assert drain_state(status) is None
+
+
+def test_reported_window_matches_the_classification_it_drives() -> None:
+    """A resolved window must be reported, not the raw `mixed` the producer emits.
+
+    `mixed` means "starts before today, ends after". It is only resolvable with `today`,
+    and `evaluate_queue` resolves it to `expired`/`today` to pick a drift. Reporting the
+    untouched input contradicted both the reason and the `drift_` consistency.
+    """
+
+    def status(today, earliest, latest):
+        return evaluate_queue(
+            _declaration(),
+            {
+                "source_status": "complete",
+                "runtime_status": "bound",
+                "published": 0,
+                "pending": 3,
+                "skipped": 0,
+                "blocked": 0,
+                "unknown": 0,
+                "ambiguous": 0,
+                "entry_count": 3,
+                "pending_window_status": "mixed",
+                "pending_schedule": {"earliest": earliest, "latest": latest},
+            },
+            today=today,
+        )
+
+    past, present = date(2026, 12, 1), date(2026, 12, 10)
+    stale = status(present, past.isoformat(), "2026-12-20")
+    assert stale.consistency == DRIFT_EXPIRED_CALENDAR
+    assert stale.pending_window_status == "expired"
+
+    # Same raw input, different day: the lane opens today, so nothing was missed yet.
+    opening = status(past, past.isoformat(), "2026-12-20")
+    assert opening.pending_window_status == "today"
+
+    # Outside the dated range the raw value is authoritative and must not be rewritten.
+    future = evaluate_queue(
+        _declaration(),
+        {
+            "source_status": "complete",
+            "published": 0,
+            "pending": 1,
+            "skipped": 0,
+            "blocked": 0,
+            "unknown": 0,
+            "ambiguous": 0,
+            "entry_count": 1,
+            "pending_window_status": "future",
+        },
+        today=present,
+    )
+    assert future.pending_window_status == "future"
