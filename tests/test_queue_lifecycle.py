@@ -637,3 +637,18 @@ def test_reported_window_matches_the_classification_it_drives() -> None:
         today=present,
     )
     assert future.pending_window_status == "future"
+
+
+def test_every_declared_executor_is_a_workflow_that_exists() -> None:
+    """`executor` is a free string and nothing resolves it, so a typo is invisible.
+
+    The lifecycle report shows the executor path beside a queue, which reads as "this
+    workflow is what drains it". If that file does not exist there is no executor at
+    all, and nothing currently notices. Every declared path resolves today; pin it.
+    """
+    registry = load_registry(ROOT)
+    declared = [queue.executor for queue in registry.queues if queue.executor]
+    assert declared, "registry declares no executors; the check would be vacuous"
+    missing = [path for path in declared if not (ROOT / path).is_file()]
+    assert missing == []
+    assert all(path.startswith(".github/workflows/") and path.endswith(".yml") for path in declared)
