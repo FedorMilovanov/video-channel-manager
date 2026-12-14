@@ -119,6 +119,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          URL='https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub'
+          REPO_UA='video-channel-manager-historical-media/1.0 (+https://github.com/FedorMilovanov/video-channel-manager; contact via repository issues)'
+          BROWSER_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36'
+          echo '--- state.gov UA matrix (before materialize) ---'
+          for spec in "curl-default:" "repo-ua:-A $REPO_UA" "browser-ua:-A $BROWSER_UA"; do
+            label="${spec%%:*}"
+            args="${spec#*:}"
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 $args "$URL" || printf 'ERR')
+            echo "MATRIX ${label} -> ${code}"
+          done
+          python - <<'PYX'
+          from video_channel_manager.telegram_historical_media import _build_acquisition_client
+
+          url = "https://static.history.state.gov/frus/frus1934v03/ebook/frus1934v03.epub"
+          try:
+              with _build_acquisition_client() as client:
+                  with client.stream("GET", url) as response:
+                      print("MATRIX httpx-exact ->", response.status_code)
+          except Exception as exc:
+              print("MATRIX httpx-exact -> EXC", type(exc).__name__, exc)
+          PYX
           OLD_EXHIBIT='content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg'
           cp "$OLD_EXHIBIT" /tmp/old-sattler.jpg
           python -m video_channel_manager.telegram_historical_media_materialize_v2 \
