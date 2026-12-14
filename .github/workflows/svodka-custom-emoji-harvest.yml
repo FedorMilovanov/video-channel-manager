@@ -11,6 +11,13 @@ on:
       - "tests/test_telegram_custom_emoji_harvest.py"
       - "tests/test_telegram_html_entities.py"
       - ".github/workflows/svodka-custom-emoji-harvest.yml"
+      - "src/video_channel_manager/telegram_dispatch_claim.py"
+      - "src/video_channel_manager/telegram_evidence.py"
+      - "src/video_channel_manager/telegram_models.py"
+      - "src/video_channel_manager/telegram_presentation.py"
+      - "src/video_channel_manager/telegram_retry_policy.py"
+      - "src/video_channel_manager/telegram_state.py"
+      - "src/video_channel_manager/telegram_transport.py"
   push:
     branches:
       - main
@@ -21,6 +28,13 @@ on:
       - "tests/test_telegram_custom_emoji_harvest.py"
       - "tests/test_telegram_html_entities.py"
       - ".github/workflows/svodka-custom-emoji-harvest.yml"
+      - "src/video_channel_manager/telegram_dispatch_claim.py"
+      - "src/video_channel_manager/telegram_evidence.py"
+      - "src/video_channel_manager/telegram_models.py"
+      - "src/video_channel_manager/telegram_presentation.py"
+      - "src/video_channel_manager/telegram_retry_policy.py"
+      - "src/video_channel_manager/telegram_state.py"
+      - "src/video_channel_manager/telegram_transport.py"
   workflow_dispatch:
 
 permissions:

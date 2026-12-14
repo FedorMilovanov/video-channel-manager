@@ -7,6 +7,8 @@ on:
       - ops/lordchrist-slot-watch/**
       - scripts/lordchrist_slot_*.py
       - tests/slot_watch_acceptance.py
+      - tests/workflow_path_closure.py
+      - tests/test_workflow_path_closure.py
       - tests/test_lordchrist_slot_*.py
       - requirements/telegram-publisher.txt
       - scripts/__init__.py
