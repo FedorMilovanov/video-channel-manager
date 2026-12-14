@@ -1,0 +1,93 @@
+name: Temp regenerate archival closure
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch head
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322ed6b317038e1e # v5.0.0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install deterministic archival runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          python -m pip install --disable-pip-version-check -e '.[dev,milovi-gap-read]'
+          python -m pip install --disable-pip-version-check \
+            -r requirements/milovi-photo-publisher.txt
+          command -v pdftoppm
+
+      - name: Regenerate closure from live upstream
+        shell: bash
+        env:
+          MANIFEST_PATH: content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json
+        run: |
+          set -euo pipefail
+          OLD_EXHIBIT='content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg'
+          cp "$OLD_EXHIBIT" /tmp/old-sattler.jpg
+          python -m video_channel_manager.telegram_historical_media_materialize_v2 \
+            "$MANIFEST_PATH" \
+            --repo-root . \
+            --acquisition-dir .runtime/tmp-regen \
+            > /tmp/regen-result.json
+          cat /tmp/regen-result.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          from PIL import Image
+
+          result = json.loads(Path('/tmp/regen-result.json').read_text(encoding='utf-8'))
+          assert result['status'] == 'PASS'
+          assert result['asset_count'] == 16
+          assert result['publication_count'] == 8
+
+          def dhash(path: Path) -> int:
+              im = Image.open(path).convert('L').resize((9, 8), Image.Resampling.LANCZOS)
+              px = list(im.getdata())
+              bits = 0
+              for row in range(8):
+                  for col in range(8):
+                      if px[row * 9 + col] > px[row * 9 + col + 1]:
+                          bits |= 1 << (row * 8 + col)
+              return bits
+
+          old_path = Path('/tmp/old-sattler.jpg')
+          new_path = Path('content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg')
+          old_size = Image.open(old_path).size
+          new_size = Image.open(new_path).size
+          distance = bin(dhash(old_path) ^ dhash(new_path)).count('1')
+          print(f'VISUAL old_size={old_size} new_size={new_size} dhash_distance={distance}')
+          assert old_size == new_size, 'sattler exhibit dimensions changed'
+          assert distance <= 6, 'sattler exhibit visual content changed'
+          print('VISUAL_OK same dimensions and near-identical dhash')
+          PY
+          echo '--- changed files ---'
+          git status --porcelain
+          git diff --stat
+
+      - name: Commit and push regenerated closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -u
+          if git diff --cached --quiet; then
+            echo 'No closure changes to commit'
+            exit 0
+          fi
+          git commit -m 'chore(archival): regenerate closure after BSB IIIF upstream re-render'
+          git push origin HEAD
