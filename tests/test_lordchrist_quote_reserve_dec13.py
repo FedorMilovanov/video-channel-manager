@@ -73,6 +73,7 @@ def test_review_screen_against_library_and_quote_sources():
         ("quote-depth-replacements-v1.json", "entries", "quote_ru"),
         ("quote-depth-replacements-v2.json", "entries", "quote_ru"),
         ("verified-30-posts.json", "posts", "text"),
+        ("archived-old-queues/verified-30-posts.json", "posts", "text"),
     ]:
         for row in json.loads((CONTENT / file).read_text(encoding="utf-8"))[section]:
             known.update(windows(row[field]))
@@ -84,11 +85,12 @@ def test_review_screen_against_library_and_quote_sources():
         known.update(draft)
 
 
-def test_original_passages_against_archived_english_excerpts():
-    def english_windows(text):
-        words = re.findall("[a-z]+", text.lower())
-        return {tuple(words[i : i + 10]) for i in range(len(words) - 9)}
+def english_windows(text, size=10):
+    words = re.findall("[a-z]+", text.lower())
+    return {tuple(words[i : i + size]) for i in range(len(words) - size + 1)}
 
+
+def test_original_passages_against_archived_english_excerpts():
     sources = list((CONTENT / "verified-sources").glob("*-en.txt"))
     assert len(sources) >= 30
     known = set()
@@ -98,3 +100,52 @@ def test_original_passages_against_archived_english_excerpts():
         draft = english_windows(card["source_span"])
         assert draft and not draft & known
         known.update(draft)
+
+
+def source_matches(fragment, passage):
+    # A complete short anchor is a review hint too. Never join a start and an
+    # end across an unverified gap or lower the threshold for longer excerpts.
+    size = min(10, len(re.findall("[a-z]+", fragment.lower())))
+    assert size > 0
+    return english_windows(fragment, size) & english_windows(passage, size)
+
+
+@pytest.mark.parametrize(
+    ("file", "section", "count", "fields"),
+    [
+        ("quote-depth-replacements-v1.json", "entries", 21, ("exact_fragment",)),
+        ("successor-quotes-v1.json", "posts", 60, ("exact_fragment",)),
+        ("archived-old-queues/verified-30-posts.json", "posts", 30, ("anchor_start", "anchor_end")),
+        ("verified-30-posts.json", "posts", 30, ("anchor_start", "anchor_end")),
+    ],
+)
+def test_reserve_against_english_source_registers(file, section, count, fields):
+    rows = json.loads((CONTENT / file).read_text(encoding="utf-8"))[section]
+    assert len(rows) == count
+    for row in rows:
+        source = row["source"]
+        assert source["original_language"] == "en"
+        for field in fields:
+            for card in CARDS:
+                matches = source_matches(source[field], card["source_span"])
+                assert not matches, (card["id"], source["url"], field, matches)
+
+
+def test_same_source_can_escape_russian_word_windows():
+    # Historical control: same opening sentence in two translations (#1566 / #1606).
+    rows = json.loads((CONTENT / "quote-depth-replacements-v1.json").read_text(encoding="utf-8"))["entries"]
+    older = next(row for row in rows if row["replacement_key"] == "spurgeon-sovereignty-comfort")
+    queue = build_attribution_spacing_v6_queue(ROOT)
+    newer = next(post for post in queue.posts if post.publication_id == "lordchrist-spurgeon-divine-sovereignty")
+    assert windows(older["quote_ru"]) and windows(newer.text)
+    assert not windows(older["quote_ru"]) & windows(newer.text)
+    posts = json.loads((CONTENT / "verified-30-posts.json").read_text(encoding="utf-8"))["posts"]
+    source = next(row["source"] for row in posts if row["publication_id"] == newer.publication_id)
+    assert older["source"]["url"] == source["url"] == newer.source.url
+    assert older["source"]["exact_fragment"] == source["anchor_start"]
+    passage = (CONTENT / "verified-sources/03-spurgeon-divine-sovereignty-en.txt").read_text(encoding="utf-8")
+    assert source_matches(older["source"]["exact_fragment"], passage)
+    short = next(row for row in rows if row["replacement_key"] == "ryle-cost-nothing")["source"]["exact_fragment"]
+    assert not english_windows(short)
+    assert source_matches(short, f"Before. {short.upper()} After.")
+    assert not source_matches(short, short.replace("worth", "costs"))
