@@ -240,13 +240,13 @@
       "publication_id": "lordchrist-history-sattler-schleitheim-1527-v3",
       "slot": "hero",
       "source_asset_id": "img-sattler-v3-schleitheim-bsb-00001",
-      "source_sha256": "sha256:b39bba67b6c700a310e0406c0d384aee56c284ca315c3bb05c2721b8a41c8203",
+      "source_sha256": "sha256:b0cc136b7cbd876d82ef5e69bb148ad625bdaa50c2548680c1fb10b59e88c07c",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg",
       "transform": {
         "kind": "identity_copy"
       },
-      "sha256": "sha256:b39bba67b6c700a310e0406c0d384aee56c284ca315c3bb05c2721b8a41c8203",
-      "byte_length": 217423,
+      "sha256": "sha256:b0cc136b7cbd876d82ef5e69bb148ad625bdaa50c2548680c1fb10b59e88c07c",
+      "byte_length": 217233,
       "mime": "image/jpeg",
       "width": 1273,
       "height": 1707

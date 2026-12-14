@@ -34,11 +34,11 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "daf1ca2fe768e5a3f970c0c18b204ac029d249cf"
+    "git_blob_sha": "49c889762b916e74ef1d865491a1eaf5f4bc3cdd"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
-    "git_blob_sha": "d7598e41b08f4b9b87694a02fe0e82d1f13a6138"
+    "git_blob_sha": "ef56deadf38964fcf67b2772aeb6cd640f098081"
   },
   "archival_media": [
     {
