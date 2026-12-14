@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
+  "publication_id": "lordchrist-bunyan-pilgrim-celestial-city",
+  "sequence": 27,
+  "intent_id": "protected-git-v1-b3bc35b11e7138f581963be6697b69ff",
+  "workflow_run_id": "49322814928",
+  "workflow_run_attempt": "1",
+  "github_sha": "92782b59ac54176c4adfafb01a6eedfbc90372de",
+  "github_workflow_sha": "92782b59ac54176c4adfafb01a6eedfbc90372de",
+  "payload_sha256": "sha256:6e697ce81a5601753a60f46ef41d3884100c693972358fd3b4e9b2b1f85ad535",
+  "text": "И видел я во сне, что к тому времени путники уже миновали Зачарованную землю и входили в страну Беула. Воздух там был сладок и приятен (Ис. 62:4–12; Песн. 2:10–12); дорога пролегала прямо через эту страну, и некоторое время они наслаждались покоем. Здесь они непрестанно слышали пение птиц, каждый день видели, как на земле появляются цветы, и внимали голосу горлицы.\n\nВ этой стране солнце светило и днём и ночью. Она лежала за Долиной смертной тени, вне досягаемости Великана Отчаяния; отсюда путники уже не могли даже видеть Замок Сомнения. Они находились в виду города, к которому направлялись; здесь их встречали и некоторые его жители, ибо сияющие обитатели часто ходили по этой земле, расположенной у самых пределов небес.\n\nЗдесь обновился союз между Невестой и Женихом; здесь исполнилось слово: «как жених радуется о невесте, так и Бог радуется о них». Здесь у них не было недостатка ни в хлебе, ни в вине, ибо здесь они нашли в изобилии то, чего искали на всём протяжении своего странствия.\n\n— Джон Баньян, «Путешествие пилигрима»\n\n#ДжонБаньян #ПутешествиеПилигрима #Надежда #НебесныйГород",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-14T15:36:23.553467Z"
+  },
+  "prepared_at_utc": "2026-12-14T15:36:20.527439Z"
+}
