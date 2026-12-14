@@ -31,3 +31,6 @@ docs/audits/2026-12-13-lordchrist-quote-reserve/* text eol=lf
 
 # Historical VK acceptance: preserve the verified export bytes.
 docs/audits/2026-12-13-vk-postponed-acceptance-v1.json text eol=lf
+
+# Fixed GitHub run / historical receipt cross-check, not a publication plan.
+docs/audits/2026-12-14-lordchrist-delivery.csv text eol=lf
