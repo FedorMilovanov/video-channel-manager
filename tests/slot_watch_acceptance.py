@@ -101,7 +101,7 @@ def service(work, tool, *args):
                 child.kill()
 
 
-def wait_for(server, children, expected, context="slot"):
+def wait_for(server, children, expected):
     deadline = time.monotonic() + 90
     while not expected <= server.events:
         if any(proc.poll() is not None for proc in children):
@@ -111,7 +111,7 @@ def wait_for(server, children, expected, context="slot"):
         server.handle_request()
         if server.events - expected:
             raise RuntimeError(f"unexpected webhook events: {server.events - expected}")
-    print(f"::notice title=Slot test ({context})::Loopback confirmed {sorted(expected)}", flush=True)
+    server.events.clear()
 
 
 def accelerated_rules(rules):
@@ -220,13 +220,21 @@ def exercise(tools, work, server):
                         stack.enter_context(service(work, tools / binary, f"--web.listen-address={addr}", *flags))
                     )
             wait_for(server, children, expected)
-            server.events.clear()
+            print(f"::notice title=Slot test::Loopback confirmed {sorted(expected)}", flush=True)
         # The final sample has healthy evidence in both lanes. Keep its slot
         # statuses unchanged while exercising only the observer heartbeat.
+        # Actions retains only ten notices per step. Combine both transitions
+        # for each fault so that the last recovery is visible via Checks too.
+        confirmed = []
         for fault, expected in observer_faults(collector, report):
             server.expected_instance = None if fault == "missing" else node
-            wait_for(server, children, expected, context=fault)
-            server.events.clear()
+            wait_for(server, children, expected)
+            confirmed.extend(sorted(expected))
+            if len(confirmed) == 4:
+                print(f"::notice title=Heartbeat ({fault})::Loopback confirmed {confirmed}", flush=True)
+                confirmed.clear()
+        if confirmed:
+            raise RuntimeError("incomplete observer recovery")
 
 
 if __name__ == "__main__":

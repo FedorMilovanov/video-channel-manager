@@ -94,3 +94,20 @@ def test_observer_faults_restore_each_lane_without_changing_slot_evidence(tmp_pa
                 else:
                     assert line == reference
     assert list(faults) == []
+
+
+def test_webhook_does_not_reuse_notifications_across_faults():
+    class Server:
+        def __init__(self):
+            self.events = {("VcmSlotObserverMissing", "quiz", "firing")}
+
+        def handle_request(self):
+            self.events.add(("VcmSlotObserverMissing", "quote", "firing"))
+
+    server = Server()
+    expected = {("VcmSlotObserverMissing", lane, "firing") for lane in ("quiz", "quote")}
+    smoke.wait_for(server, [], expected)
+    assert not server.events
+    server.events.add(("VcmSlotObserverMissing", "quote", "resolved"))
+    with pytest.raises(RuntimeError, match="unexpected webhook"):
+        smoke.wait_for(server, [], expected)
