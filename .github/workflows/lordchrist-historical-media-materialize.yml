@@ -123,12 +123,12 @@ jobs:
           REPO_UA='video-channel-manager-historical-media/1.0 (+https://github.com/FedorMilovanov/video-channel-manager; contact via repository issues)'
           BROWSER_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36'
           echo '--- state.gov UA matrix (before materialize) ---'
-          for spec in "curl-default:" "repo-ua:-A $REPO_UA" "browser-ua:-A $BROWSER_UA"; do
-            label="${spec%%:*}"
-            args="${spec#*:}"
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 $args "$URL" || printf 'ERR')
-            echo "MATRIX ${label} -> ${code}"
-          done
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 "$URL" || printf 'ERR')
+          echo "MATRIX curl-default -> ${code}"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 -A "$REPO_UA" "$URL" || printf 'ERR')
+          echo "MATRIX repo-ua -> ${code}"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -r 0-1023 -A "$BROWSER_UA" "$URL" || printf 'ERR')
+          echo "MATRIX browser-ua -> ${code}"
           python - <<'PYX'
           from video_channel_manager.telegram_historical_media import _build_acquisition_client
 
@@ -182,11 +182,17 @@ jobs:
           echo '--- changed files ---'
           git status --porcelain
           git diff --stat
-          echo '--- base64 dump of changed tracked files ---'
+          echo '--- json diff (review) ---'
+          git diff -- '*.json'
+          echo '--- binary base64 dump ---'
           git diff --name-only | while IFS= read -r f; do
-            echo "BEGIN_FILE $f"
-            base64 -w 76 "$f"
-            echo "END_FILE"
+            case "$f" in
+              *.jpg|*.jpeg|*.png|*.pdf)
+                echo "BEGIN_BINARY $f"
+                base64 -w 4000 "$f"
+                echo "END_BINARY"
+                ;;
+            esac
           done
           exit 0
 
