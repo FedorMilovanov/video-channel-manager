@@ -46,6 +46,13 @@
       "statements": 99,
       "note": "Historical read-only quote-v5 render-proof canary. Quote-v5/depth-v3 was superseded by the verified quote-v6 writer, with historical release evidence retained. No production entrypoint invokes this module; the linked test still protects the old source-line and stand-alone review contracts. Preserve for forensic acceptance only, without activating, deleting, or republishing.",
       "evidence": "tests/test_lordchrist_quote_v5_render_proof.py"
+    },
+    {
+      "module": "video_channel_manager.github_main_lineage",
+      "status": "archived_canary",
+      "evidence": "tests/test_github_main_lineage.py",
+      "statements": 107,
+      "note": "Read-only diagnostic of a checked-out commit's relation to live main (identical/ancestor/ahead/diverged via the compare API). Deliberately not an authorization gate: no workflow calls it, and tests/test_main_lineage_workflow_contract.py asserts it stays out of live workflows so ancestry can never replace the exact-main proof. The REST client refuses non-API hosts, URL credentials, unexpected ports, and malformed SHA/repository values because it attaches a Bearer token."
     }
   ]
 }
