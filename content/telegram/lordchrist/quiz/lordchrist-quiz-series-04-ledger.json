@@ -157,7 +157,7 @@
     "lordchrist-quiz-s04-adam-christ": {
       "publication_id": "lordchrist-quiz-s04-adam-christ",
       "provider_payload_sha256": "sha256:4d7f7fd971d97d825fb4efbb325d3ebb24863dcc55d99c6dd45aa2c80560b244",
-      "state": "pending",
+      "state": "skipped",
       "provider_effect": "impossible",
       "intent_id": null,
       "dispatch_mode": null,
@@ -173,7 +173,7 @@
       "actual_chat_username": null,
       "bot_id": null,
       "bot_username": null,
-      "last_error": null
+      "last_error": "publication freshness deadline expired at 2026-12-15T16:00:00+00:00 before dispatch"
     }
   }
 }
