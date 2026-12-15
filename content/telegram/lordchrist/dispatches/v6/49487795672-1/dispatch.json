@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
+  "publication_id": "lordchrist-whitefield-self-denial",
+  "sequence": 30,
+  "intent_id": "protected-git-v1-d6f855028f5c43ae04d3fb50bba4a36f",
+  "workflow_run_id": "49487795672",
+  "workflow_run_attempt": "1",
+  "github_sha": "8451e88e0b9bd5cbffe1f0e0d3dd539f06466f38",
+  "github_workflow_sha": "8451e88e0b9bd5cbffe1f0e0d3dd539f06466f38",
+  "payload_sha256": "sha256:1c0b3cdf3d3801bde26d290426b0fb8750e6a0ba4e3cda7d94be2ef376d170aa",
+  "text": "Всякий, кто читает Евангелие с искренним намерением угодить Богу, увидит: наш благословенный Господь при каждом случае напоминал ученикам, что Его Царство не от мира сего, Его учение — учение о кресте, а исповедание себя Его последователями требует постоянного самоотречения и добровольного перенесения страданий.\n\n— Джордж Уайтфилд, «О мере и разумности самоотречения»\n\n#ДжорджУайтфилд #Самоотречение #КрестХристов",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-15T07:25:54.593117Z"
+  },
+  "prepared_at_utc": "2026-12-15T07:25:53.323949Z"
+}
