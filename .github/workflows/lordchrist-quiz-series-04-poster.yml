@@ -2,11 +2,14 @@ name: Lordchrist quiz series publisher
 
 on:
   schedule:
-    # Early UTC morning triggers (01:17 = 04:17 MSK, 02:47 = 05:47 MSK) plus
-    # two-hour steps through 14:17 UTC absorb 6..15 hour GitHub Actions cron lag
-    # so scheduled evaluations still land inside the 13:00..19:00 MSK
+    # Two-hour evaluation steps spanning 19:17 UTC (previous day) through
+    # 14:17 UTC absorb up to ~21 hour GitHub Actions cron lag (observed
+    # 16+ hour correlated lag on 2026-12-01 and 2026-12-11 pushed every
+    # in-window evaluation past the deadline and expired two slots), so
+    # scheduled evaluations still land inside the 13:00..19:00 MSK
     # (10:00..16:00 UTC) six-hour freshness window; runs arriving before
     # 10:00 UTC or after same-day publication cleanly no-op.
+    - cron: "17 19,21,23 * * *"
     - cron: "17 1 * * *"
     - cron: "47 2 * * *"
     - cron: "17 4,6,8,10,12,14 * * *"
