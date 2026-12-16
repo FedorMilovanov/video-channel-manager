@@ -4,12 +4,15 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 from video_channel_manager.platforms.youtube import InstalledClientConfig, TokenStore, YouTubeDescriptionWriter
 from video_channel_manager.platforms.youtube.tlp_metadata_policy import (
@@ -27,6 +30,59 @@ def digest(obj: Any) -> str:
     ).hexdigest()
 
 
+def _stable_thumbnail_url(value: Any, video_id: str) -> Any:
+    """Compare only the known expiry-only signed owner thumbnail URL format.
+
+    This is metadata identity, not a byte-level image integrity proof. Unknown
+    URLs, query fields, or protobuf shapes retain their full original value.
+    """
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+        return value
+    try:
+        url = urlsplit(value)
+        if (
+            url.scheme != "https"
+            or not re.fullmatch(r"i[0-9]\.ytimg\.com", url.netloc)
+            or not re.fullmatch(rf"/vi/{re.escape(video_id)}/[a-z0-9]+\.jpg", url.path)
+            or url.fragment
+        ):
+            return value
+        params = parse_qsl(url.query, keep_blank_values=True, strict_parsing=True)
+        if len(params) != 2 or {key for key, _ in params} != {"sqp", "rs"}:
+            return value
+        fields = dict(params)
+        sqp, signature = fields["sqp"], fields["rs"]
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", sqp) or not re.fullmatch(r"AOn4CL[A-Za-z0-9_-]+", signature):
+            return value
+        wire = base64.b64decode(sqp + "=" * (-len(sqp) % 4), altchars=b"-_", validate=True)
+        if base64.urlsafe_b64encode(wire).decode("ascii").rstrip("=") != sqp:
+            return value
+        # Observed sqp=CLjsidkG is precisely protobuf field 1 (varint)
+        # with Unix timestamp 1797420600. Never ignore other wire fields.
+        if len(wire) != 6 or wire[0] != 8 or any(byte < 128 for byte in wire[1:-1]) or wire[-1] >= 128:
+            return value
+        expiry = sum((byte & 127) << (7 * i) for i, byte in enumerate(wire[1:]))
+        if not 946684800 <= expiry < 4102444800:
+            return value
+        # Use a structured marker so an unsigned URL cannot compare equal.
+        return {"signed_thumbnail_identity": urlunsplit((url.scheme, url.netloc, url.path, "", ""))}
+    except (ValueError, TypeError):
+        return value
+
+
+def _protected_snippet(raw: dict[str, Any]) -> dict[str, Any]:
+    snippet = {key: val for key, val in raw["snippet"].items() if key != "localized"}
+    thumbs = snippet.get("thumbnails")
+    if isinstance(thumbs, dict):
+        snippet["thumbnails"] = {
+            name: {**entry, "url": _stable_thumbnail_url(entry["url"], raw["id"])}
+            if isinstance(entry, dict) and "url" in entry
+            else entry
+            for name, entry in thumbs.items()
+        }
+    return snippet
+
+
 def protected(raw: dict[str, Any]) -> dict[str, Any]:
     snippet = raw["snippet"]
     if snippet.get("channelId") != TLP_CHANNEL or snippet.get("defaultLanguage") != "ru":
@@ -39,7 +95,7 @@ def protected(raw: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(f"Incomplete owner snippet: {key}")
     return {
         "id": raw["id"],
-        "snippet": {key: val for key, val in snippet.items() if key != "localized"},
+        "snippet": _protected_snippet(raw),
         "status": raw["status"],
         "contentDetails": raw["contentDetails"],
     }
