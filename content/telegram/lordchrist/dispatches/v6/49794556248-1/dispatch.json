@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
+  "publication_id": "lordchrist-ryle-christian-is-a-soldier",
+  "sequence": 18,
+  "intent_id": "protected-git-v1-3710e005194721ff5d6a41904a745b29",
+  "workflow_run_id": "49794556248",
+  "workflow_run_attempt": "1",
+  "github_sha": "e33e2ee0c05e2880167657ced1ad8c19602770c0",
+  "github_workflow_sha": "e33e2ee0c05e2880167657ced1ad8c19602770c0",
+  "payload_sha256": "sha256:06c91f553a4c092fe542b62dd71e7dd280e2f2636aecce7a7521c2c74a1d9a1c",
+  "text": "Главная брань христианина — против мира, плоти и дьявола. Это его враги, которые никогда не исчезают. Это три главных врага, с которыми он должен вести борьбу. Если он не одержит победу над этими тремя, все прочие победы бесполезны и тщетны. Если бы он обладал природой ангела и не был падшим существом, эта борьба не была бы столь необходимой. Но с порочным сердцем, неустанным дьяволом и миром, расставляющим сети, он должен либо бороться, либо погибнуть.\n\n— Дж. К. Райл, «Святость»\n\n#ДжонРайл #ДуховнаяБрань #Святость #Освящение",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-16T12:18:01.693775Z"
+  },
+  "prepared_at_utc": "2026-12-16T12:17:59.782842Z"
+}
