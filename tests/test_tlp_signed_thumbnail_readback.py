@@ -79,7 +79,10 @@ def test_observed_signed_format_and_rotation():
 def test_unknown_or_semantic_url_drift_blocks(change):
     before = raw(signed(1797420600))
     live = raw(change(before["snippet"]["thumbnails"]["maxres"]["url"]))
-    assert module.migration_state(live, before, module.remove_english_metadata(before["localizations"])) == "protected_drift"
+    assert (
+        module.migration_state(live, before, module.remove_english_metadata(before["localizations"]))
+        == "protected_drift"
+    )
 
 
 @pytest.mark.parametrize("field", ["width", "title", "tags", "publishAt", "hasCustomThumbnail", "thumbnail_key"])
@@ -96,7 +99,10 @@ def test_other_protected_state_remains_strict(field):
         live["snippet"]["thumbnails"]["high"] = live["snippet"]["thumbnails"].pop("maxres")
     else:
         live["snippet"][field] = "changed"
-    assert module.migration_state(live, before, module.remove_english_metadata(before["localizations"])) == "protected_drift"
+    assert (
+        module.migration_state(live, before, module.remove_english_metadata(before["localizations"]))
+        == "protected_drift"
+    )
 
 
 def test_non_english_locale_drift_still_blocks():
