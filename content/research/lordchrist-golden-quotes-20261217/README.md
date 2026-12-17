@@ -174,3 +174,69 @@ C03 Baptist Catechism (1695 edition), Q24: https://baptistcatechism.org/24 ; his
 - The Birth of Christ #2392 source confirmed, publication/read date corrected to 1894 per header. Other bell/sonnet, Spirit teaching excerpts need exact context. “God with us” contrasting majesty/mercy/grace HTML transcription malformed; scan review needed to recover parallelism.
 - R.C. Sproul, What We Celebrate at Christmas: https://www.ligonier.org/posts/incarnation-what-we-celebrate-christmas — actual author transcript confirmed, subtraction/addition analogy; modern rights HOLD. John Piper, You Have the Words of Eternal Life (Dec 20 2009), https://www.desiringgod.org/messages/you-have-the-words-of-eternal-life — exact closing sentence on Christmas/Good Friday confirmed; modern rights HOLD. Other Piper, Luther/Bainton translation, Keller, MacArthur, Packer, Lloyd-Jones, Pink and Edwards proposals remain source/rights/context review, no new publishable entries.
 - Next: recover full source-backed W01–W09 backlog, review candidates in order with exact original span, content hashes, independent translation review, rights and historical dedup. Continue in same PR #1311, never change protected ledger or active writer from this research branch.
+
+## W12 — Scottish and English Puritan collation (2026-12-17)
+Fresh primary-text inspection; all records SOURCE_LOCATED, working RU, not independent review or publication authorization. No quotas. Repeated Spurgeon #214 is A10, not a new card. Distinguish Manton/Boston sword images (different doctrinal purposes).
+ 
+### A23 Manton — love incarnate
+Thomas Manton, Complete Works II, Sermon VIII, Eph 1:8, point I.2, paragraph on Gen 3:5 and 1 John 4:8. https://ccel.org/ccel/manton/manton02.ix_1.html
+Anchor: When Christ was incarnate, love was incarnate.
+RU: Когда Христос воплотился, воплотилась Любовь. Любовь ходила среди людей и исцеляла всякие болезни и недуги; Любовь умерла, Любовь висела на кресте, Любовь была погребена.
+Contiguous two sentences; exact historical English text confirmed, supplied EEBO link failed. Context: Satan slandered God's goodness, Son's taking our nature and dying demonstrates divine love. Personification, not a claim that divine attribute ceased to exist. Capitalization editorial. Strong GOLD candidate.
+ 
+### A24 Manton — sword and sheath at death
+Complete Works III, Isaiah 53:11, section bodily sufferings. https://ccel.org/ccel/manton/manton03/manton03.xii_1.html
+Anchor: As a man drawing his sword holdeth the sword in one hand.
+RU: Смерть Христа состояла в разлучении души с телом, хотя оба оставались соединёнными с Божественным естеством. [Original intervening clause explains otherwise he would not be God-man for a time and resurrection would be new incarnation.] Как человек, обнажая меч, держит меч в одной руке, а ножны в другой: меч и ножны разделены, но держит их один и тот же человек.
+HOLD_TRANSLATION: capture contiguous full sentences including intervening clause (not omit silently); first sentence currently paraphrased from the original's longer sentence. Do not equate this with A25. Context: hypostatic union persists through death.
+ 
+### A25 Boston — sword in scabbard
+Thomas Boston, Christ, the Son of God, Gifted to Sinners, Isa 9:6, Whole Works X p.191, point (2) suited to weakness of receivers. https://www.monergism.com/christ-son-god-gifted-sinners?page=3 ; historic OCR https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Boston%2C%20Thomas/The%20Whole%20Works%20of%20Thomas%20Boston%20%28vol.10%29.txt.html ; printed PDF https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Boston%2C%20Thomas/The%20Whole%20Works%20of%20Thomas%20Boston%20%28vol.10%29.pdf#page=195
+RU: Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.
+Continuous sentence confirmed in both HTML and historical PDF text layer; screenshot failed. Context: unveiled glory too much for our capacity. No invented adjective “бесконечного”. GOLD.
+ 
+### A26 Boston — burial clothes and court apparel
+Same work and p.191, point (1), paragraph before A25. Anchor: He put on our nature, as his suffering attire.
+RU: Он облёкся в наше естество, как в одеяние для страданий, как в одежду узника; и дар был словно послан нам в погребальном саване. Сын, Господь жизни, сошёл, словно облачённый в погребальные одежды нашей плоти, ибо в ней Ему предстояло умереть. Но ныне это одеяние нашей плоти не снято, а превратилось в придворное облачение: оно уже не смертно, но бессмертно, светло и сияет славнее солнца, так что дар ныне просиявает сквозь него и будет вовеки сиять преславно.
+Preserve repeated clothing imagery and explicit “not laid aside”. Supplied expanded Gemini adds eternal intercession not in span; reject additions. Historical text layer + HTML checked; image proof failed. Strong longer candidate, polish Russian; not near A25.
+ 
+### A27 Durham — bridge
+James Durham, Christ Crucified, vol II, sermon 40, Isa 53:10, printed p.98 (historical PDF edition; supplied modern edition pp.479–480 not checked). https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Durham%2C%20James/%5BJD%5D%20Christ%20Crucified%20%28Vol.2%29.pdf#page=97 ; compare https://nicene.app/james-durham/christ-crucified-volume-2/
+Anchor: coming to God by Christ in this sense, is to walk, as it were, on Christ’s sufferings as a bridge.
+RU working: Когда все пути между Богом и грешниками были закрыты, Христос согласился, чтобы Его тело было рассечено и через этот разрыв они могли прийти к Богу. Прийти к Богу через Христа — значит идти по Его страданиям, словно по мосту, не имея иной опоры на пути к Богу.
+HOLD_TRANSLATION: “rent” refers to torn veil of Heb 10:19–20, not physical cutting; improve “чтобы в Его теле открылась брешь” or restore contiguous preceding sentence explaining flesh as veil, render “Он Своею смертью разорвал её”. Exact source and sermon 40 confirmed in PDF text layer and historical HTML (another modern numbering differs); screenshot failed. GOLD long candidate after context restored.
+ 
+### A28 Rutherford — God and dust
+Samuel Rutherford, Fourteen Communion Sermons, sermon I on Rev 19:11–14, printed p.17. https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Rutherford%2C%20Samuel/Fourteen%20Communion%20Sermons%20%28Ind%20Works%29/A%20Sermon%20on%20Revelation%2019.11-14.pdf#page=11 ; compare https://www.apuritansmind.com/puritan-favorites/samuel-rutherford/14-communion-sermons/communion-sermon-1/
+Anchor: God and dust married together!
+RU: Дело воплощения Христа — о, какая в нём глубина! Бог и прах соединены брачным союзом! Как кровь пребывает в личном единении с Богом! Как конечное человеческое естество существует в Его бесконечной Личности!
+Printed image actually inspected, p.17 (PDF index 10), agrees with text. HOLD_MEANING: historical metaphor and “blood” need immediate context on Son alone assuming human nature, divine nature does not suffer (p.18; textual layer checked, image not yet). Avoid confusion/mixing of natures, don't remove force of marriage imagery but don't publish opaque rendering. 
+   
+### A29 Rutherford — no angels
+The Trial and Triumph of Faith, Sermon IX, Use 1. https://www.truecovenanter.com/rutherford/rutherford_trial_and_triumph_of_faith.html
+Anchor: Christ would not intrust our redemption to angels, to millions of angels.
+RU: О, какая любовь! Христос не пожелал поручить наше искупление ангелам, даже миллионам ангелов, — Он пожелал прийти Сам и Самому претерпеть страдания.
+Continuous span confirmed. Supplied Gemini joins this with separate “sold all” phrase not established contiguous: no stitching. Strong compact candidate.
+ 
+### A30 Rutherford — breathing grace
+Same work, dedicatory epistle, paragraph beginning Christ, for this cause especially. Same URL. Anchor: visible, living, and breathing grace.
+RU: Христос главным образом ради этого оставил лоно Божье и облёкся в плоть и наше естество, чтобы стать неисчерпаемым морем и безбрежной рекой зримой, живой и дышащей благодати, разливающейся до самых высоких берегов не только обитаемого мира, но и небес небес, чтобы орошать людей и ангелов. Так Христос был словно благодатью говорящей, благодатью вздыхающей, плачущей, взывающей в ужасе, умирающей, увядающей за грешников, вновь оживающей; и ныне Он — прославленная благодать, изливающая потоки благодати на Свои члены.
+HOLD_TRANSLATION: capture precise entire passage incl source Scripture references separately; “mass” missing, wording “неисчерпаемым” editorial. The supplied final millions of worlds / never tires paragraph not contiguous in located span; reject composite. Gold longer candidate after polish; theme overlap A23.
+ 
+### A31 Goodwin — Christ's heart
+Thomas Goodwin, The Heart of Christ in Heaven Towards Sinners on Earth, Part II introduction, Heb 4:15, paragraph beginning And for a groundwork. https://www.sermonindex.net/books/writings-of-thomas-goodwin/36/ ; historic Works IV PDF search result https://www.grace-ebooks.com/library/Thomas%20Goodwin/TG_%20VOL_004.pdf#page=158 (image not examined).
+RU working: Я избрал этот текст, потому что он более всякого другого говорит о сердце Христа и раскрывает его расположение и движения к грешникам; и так ощутимо, что словно берёт нас за руки, кладёт их на грудь Христа и даёт нам почувствовать, как бьётся Его сердце и как глубоко Он сострадает нам даже теперь, когда Он во славе.
+HOLD_MEANING: “this text” is specifically Heb 4:15, not “the Bible” (supplied changed subject). Include authorial preceding verse and full sentence ending about encouraging believers, or accept excerpt with explicit source context outside quote. Never attribute editorial replacement to Goodwin. 
+   
+### A32 Binning — justice and mercy
+Hugh Binning, The Sinner's Sanctuary, Sermon XII, Rom 8:3, paragraph on two excellencies. https://biblehub.com/library/binning/the_works_of_the_rev_hugh_binning/sermon_xii_for_what_the.htm
+Anchor: There was no such testimony of love to sinners and no such demonstration of hatred at sin imaginable.
+RU: Невозможно представить себе большего свидетельства любви к грешникам и более великого проявления ненависти ко греху.
+HOLD_MEANING: restore immediate subsequent antitheses (God transferred punishment to beloved Son; love and grace; Son stood in sinners' place; righteousness and justice) and image of two resplendent jewels in ONE chain of incarnation (not “crown”). Supplied Gemini reordered and added introductory image; only true contiguous words admissible.
+ 
+## W12 supplied backlog / exclusions
+- Rutherford “borrow a man's heart” verified in Trial and Triumph of Faith sermon IX (NOT ch.18), same URL, preceding Use 1. Need careful literary translation of antiquated sick clay, bowels, spouse's body, and final “blood ... veins and body of God” with authorial context; no added “немощная больная глина” or unauthorized doctrinal expansion. Preserve for long article if not suitable standalone. A30 supplied composite rejected as above.
+- Calvin Institutes II.12.2 and II.12.3: new passages on Life conquering death, Righteousness sin; suffering according to humanity and victory through divinity. Locate distinct spans; A21 already exists; no assumed verification from supplied text. Bunyan Some Gospel Truths Opened and Come and Welcome to Jesus Christ: promising; verify exact paragraphs, retain contextual antecedents. Spurgeon Immanuel—The Light of Life: verify. Spurgeon #214 duplicate A10; expanded ending may be considered exact same record.
+- Packer Knowing God (God incarnate), MacArthur And His Name Shall Be Called: modern rights and primary source HOLD, no automatic inclusion. 
+- New author leads in supplied report: Ralph Erskine Gospel Sonnets part I (poetry; preserve lineation and do not invent prose), Ebenezer Erskine Christ Set Up from Everlasting, Francis Turretin Locus XIII, Zacharias Ursinus Heidelberg Q14–17, Wilhelmus à Brakel Christian's Reasonable Service vol I ch18. Exact source/original language and translation rights not checked; retain as leads only. No fabricated certainty. Reformed presbyterian/Dutch Reformed authors doctrinally adjacent, evaluate passages individually.
+- Recheck other W01–W11 sources before expanding too far. Exact span hash, bilingual review, rights and historical dedup still OPEN. No provider actions, no new PR.
