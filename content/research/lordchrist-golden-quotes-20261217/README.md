@@ -240,3 +240,56 @@ HOLD_MEANING: restore immediate subsequent antitheses (God transferred punishmen
 - Packer Knowing God (God incarnate), MacArthur And His Name Shall Be Called: modern rights and primary source HOLD, no automatic inclusion. 
 - New author leads in supplied report: Ralph Erskine Gospel Sonnets part I (poetry; preserve lineation and do not invent prose), Ebenezer Erskine Christ Set Up from Everlasting, Francis Turretin Locus XIII, Zacharias Ursinus Heidelberg Q14–17, Wilhelmus à Brakel Christian's Reasonable Service vol I ch18. Exact source/original language and translation rights not checked; retain as leads only. No fabricated certainty. Reformed presbyterian/Dutch Reformed authors doctrinally adjacent, evaluate passages individually.
 - Recheck other W01–W11 sources before expanding too far. Exact span hash, bilingual review, rights and historical dedup still OPEN. No provider actions, no new PR.
+
+## W13 — Particular Baptist Christology and intercession (2026-12-17)
+Fresh author-text checks in this wave; source-located is not independent bilingual approval, rights, historical dedup, or publication authority. No provider actions.
+ 
+### A33 Spurgeon — power and compassion
+C. H. Spurgeon, Jesus!, sermon 1434, Matt 1:21, paragraph beginning O Jesus, dearest of all names. https://www.spurgeon.org/sermons/jesus ; historical collection comparator https://ccel.org/ccel/spurgeon/sermons24/sermons24.xliv.html
+Anchor: Our Saviour is God, and therefore able.
+RU: Наш Спаситель — Бог, и потому Он в силах спасти; Он — Бог с нами, и потому милостив; Он — Бог, и потому бесконечно мудр; Он также человек, и потому исполнен сострадания.
+Source's “able” is ability (to save in immediate context), not explicit “almighty”; prefer “в силах спасти” over earlier chat “всемогущ”. “Pitiful” historical compassionate, not “жалкий”. One continuous sentence. GOLD candidate, working translation.
+ 
+### A34 Bunyan — union as pledge
+John Bunyan, The Saints' Knowledge of Christ's Love, Works II, second head (degrees of knowledge), 1(1), paragraph beginning Here, in the first place. https://www.gutenberg.org/cache/epub/6047/pg6047-images.html (lines 517–520 in retrieved HTML); anthology comparator https://www.gutenberg.org/cache/epub/5831/pg5831-images.html (The Humanity of Christ).
+Anchor: By this very act of the heavenly wisdom ... our person.
+RU: В самом этом деянии небесной премудрости мы имеем непостижимый залог любви Христа к человеку: если Он соединил с Собою наше естество, что это означает, как не то, что Он намерен соединить с Собою и нас самих?
+Context: previous sentences refer explicitly to incarnation, subsequent to Christ dying for us, just for unjust. HOLD_MEANING until standalone antecedent (“этом деянии”) resolved via contiguous earlier sentence(s), no editorial substitution masquerading as source. Union with believers not hypostatic union or universal salvation. Strong longer candidate.
+ 
+### A35 Bunyan — cross and throne
+Christ a Complete Saviour, Works I, fifth inference in application of Christ's intercession, paragraph beginning 5. Since Christ is an Intercessor. https://www.gutenberg.org/cache/epub/6046/pg6046-images.html (lines 6289–6291)
+RU: Поскольку Христос — Ходатай, я заключаю, что верующим не следует останавливаться у креста в поисках утешения: там надлежит искать оправдания; но, будучи оправданными Его кровью, они должны вслед за Ним взойти к престолу.
+Source anchor: should ascend up after him to the throne.
+Context: not leaving cross behind as insufficient or repeated sacrifice; look to living intercessor whose merits are the once-offered sacrifice. Extended adjacent variant (sorrows, blood, priestly robes, breastplate and names upon heart) same card, not duplicate. Need capture entire contiguous span if selected. GOLD.
+ 
+### A36 Spurgeon — Christ in arms of faith
+Thy Salvation, sermon 1417, Luke 2:30, section II, paragraphs on Simeon holding Christ in love and faith. https://www.spurgeon.org/sermons/thy-salvation (lines 96–97); comparator https://www.ccel.org/ccel/spurgeon/sermons24/sermons24.xxvii.html
+Anchor: The heaven of heavens cannot contain thee.
+RU: Небо небес не может вместить Тебя, и всё же я держу Тебя. Ты наполняешь все миры, и всё же Ты весь мой, Возлюбленный моей души навеки.
+Source is direct devotional address imagined by preacher for believer imitating Simeon, not historical words spoken by Simeon. Add adjacent preceding authorial prayer as alternative for semantic clarity if necessary; no invented attribution. GOLD short.
+ 
+### A37 Spurgeon — substitution commenced
+Same sermon 1417, part I paragraph beginning But, to my mind, Simeon did not only see salvation (line 69). Anchor: Incarnation is the beginning of substitution.
+RU: Воплощение — начало заместительства, а начало заместительства — залог того, что оно будет доведено до конца и продолжится.
+Exact core sentence in source; next sentence refers to seed of Abraham and effectual redemption. HOLD_QUALITY: abstract word repetition/possible ambiguity on continuing substitution vs once-for-all sacrifice. Consider doctrinal article rather than standalone quote. A36 preferred from this sermon.
+ 
+### A38 Gill — the eternal council and the Mediator
+John Gill, A Body of Doctrinal Divinity, book II (CCEL structure iii), chapter VI, Of the Everlasting Council Between the Three Divine Persons, Concerning the Salvation of Men, paragraph beginning Once more (line 93). https://ccel.org/ccel/gill/doctrinal/doctrinal.iii.vi.html
+Anchor: that he should be man, that he might have somewhat to offer.
+RU working: Необходимо было, чтобы Спаситель был Богом и человеком в одном Лице: человеком, чтобы иметь что принести в жертву и тем совершить примирение за грехи людей; и Богом, чтобы придать силу Своим делам и страданиям и сделать их действенными для той цели, ради которой они совершены.
+HOLD_TRANSLATION: supplied extract begins after preceding subject, working RU compresses first clause, source also continues with fit Mediator/daysman and things belonging to both. Capture complete continuous span and decide whether article or quote; doctrinally valuable but not automatically gold. Exact locator confirmed.
+ 
+### A39 Bunyan — faith and law (new find, not from supplied material)
+The Saints' Knowledge of Christ's Love, Works II, Help Fourth, lines 509–510, https://www.gutenberg.org/cache/epub/6047/pg6047-images.html
+Anchor: When Christ dwells in my heart by faith.
+RU: Когда Христос верою обитает в моём сердце, а нравственный закон — в моих членах, Первый сохраняет мой мир с Богом, второй направляет мою жизнь к благочинию: тогда я в должном состоянии, и не прежде.
+Source's “conversation” = conduct/life, not speech; “good decorum” = fitting order of conduct. HOLD_TRANSLATION/MEANING: avoid antinomian misreading, context explicitly law/gospel in conscience and outward conduct. Strong practical nonseasonal lead, no duplicate of Pink law/grace assumed.
+ 
+## W13 confessional / rejection record
+C04: 1689 chapter 8.4–5, 6, 8, historical transcription https://baptistconfession.org/8 ; comparative editions https://baptistconfession.org/harmony/8 . §§4–5 distinct paragraphs, not a continuous quote if omitting intervening text. §8 says making Intercession for them, not literal “имеет непреходящее ходатайство”. §2 very = истинный, NOT “очень”. Already C02; add references here, no new count for repeats. Historical polemic article Eduardo Flores https://content.cbtseminary.org/de-caffynating-the-1689-confession-of-faith-eduardo-flores/ is a secondary interpretation, not proof of framers' documented intent. Do not equate Collier/Caffin or claim exact genealogy of error without historical source check. Keep confessional material separately.
+EX-002: George Offor editorial introduction to Christ a Complete Saviour, Works I, paragraphs before author text (https://www.gutenberg.org/cache/epub/6046/pg6046-images.html, lines 6220–6221). Both “To atone for sin calls for the amazing price...” and “He poured out his life to open a fountain...” are EDITOR, not Bunyan. Earlier W09 rejection now freshly confirmed; exclude both under Bunyan. Other proposed “boundless perfection” etc unverified.
+- Spurgeon God With Us #1270 duplicates A17. Parallel majesty/mercy/grace requires historical edition collation (prior malformed HTML); do not create another record.
+- Bunyan humiliation (“valley and shadow of death”) anthology lead, primary work not confirmed this wave. Preserve lead only.
+- B. B. Warfield The Human Development of Jesus: adoring gaze/true God-man passage corroborated in secondary academic study https://www.academia.edu/37243000/The_Soteriological_Significance_of_B_B_Warfields_Doctrine_of_Hypostatic_Union_An_Exploration_in_His_Redemptive_Polemics ; not found exact original edition; HOLD_SOURCE, especially second blood passage. Another primary article https://bbwarfield.com/works/person-of-christ/ found, not same work. No false source signoff.
+- Calvin “suffered his divinity to be concealed under a veil of flesh” found in Institutes II.14 (Beveridge historical PDF search result), not exact words of supplied commentary; commentary Phil 2:7 https://ccel.org/ccel/calvin/calcom42/calcom42.iv.iii.ii.html has distinct formulation; no conflation. No PDF image examined. Pink remains RIGHTS HOLD. Gregory attribution and Greek source remain open.
+- Next priority: resolve pending source/translation/meaning/dedup/rights for best A records rather than expanding endlessly. Do not use any of these entries as automatic release. Keep same PR #1311 and explicit Ryle exclusion.
