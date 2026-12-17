@@ -1,6 +1,6 @@
 {
   "schema": "lordchrist-golden-quotes.research-admission-preview",
-  "version": 1,
+  "version": 2,
   "wave": "W21",
   "date": "2026-12-17",
   "scope": "research only; not active queue or admission",
@@ -59,7 +59,10 @@
       "rights_status": "HISTORICAL_AUTHOR_PD_LEAD; item-specific edition/translation/territorial clearance pending",
       "dedup_status": "NO_MATCH_IN_THREE_SNAPSHOTS; other manual/provider history and semantic review pending",
       "release_authorized": false,
-      "provider_writes_authorized": false
+      "provider_writes_authorized": false,
+      "source_span": "Christ took our flesh upon him, that he might take our sins upon him.",
+      "source_witness_rechecked_on": "2026-12-17",
+      "secondary_witness": "https://www.ccel.org/ccel/watson/divinity.viii.vi.html"
     },
     {
       "id": "A02",
@@ -95,7 +98,10 @@
       "rights_status": "HISTORICAL_AUTHOR_PD_LEAD; item-specific edition/translation/territorial clearance pending",
       "dedup_status": "NO_MATCH_IN_THREE_SNAPSHOTS; other manual/provider history and semantic review pending",
       "release_authorized": false,
-      "provider_writes_authorized": false
+      "provider_writes_authorized": false,
+      "source_span": "Christ incarnate is nothing but love covered with flesh.",
+      "source_witness_rechecked_on": "2026-12-17",
+      "secondary_witness": "https://www.ccel.org/ccel/watson/divinity.viii.vi.html"
     },
     {
       "id": "A29",
@@ -131,7 +137,10 @@
       "rights_status": "HISTORICAL_AUTHOR_PD_LEAD; item-specific edition/translation/territorial clearance pending",
       "dedup_status": "NO_MATCH_IN_THREE_SNAPSHOTS; other manual/provider history and semantic review pending",
       "release_authorized": false,
-      "provider_writes_authorized": false
+      "provider_writes_authorized": false,
+      "source_span": "Oh, what love! Christ would not intrust our redemption to angels, to millions of angels; but he would come himself, and in person suffer",
+      "source_witness_rechecked_on": "2026-12-17",
+      "boundary_note": "Excerpt stops before semicolon, at complete independent clause; translation terminal period editorial. Source continuation develops price metaphor; do not silently attach it."
     },
     {
       "id": "A47",
@@ -147,7 +156,7 @@
       "source_anchor_start": "Jesus Christ did not die",
       "source_anchor_end": "died because God was loving.",
       "source_span_sha256": "sha256:49b962a61dd7b55e3ee7fea53ea9252e92d0a5d14eea7982c29f1467041076ee",
-      "source_span_utf8_normalization": "Exact selected displayed transcription, single ASCII spaces between words, punctuation preserved, no terminal LF; no added sentence punctuation in source span.",
+      "source_span_utf8_normalization": "Exact selected displayed transcription, single ASCII spaces between words, punctuation preserved, no terminal LF; no added sentence punctuation in source span. NBSP between God and was normalized to ASCII space.",
       "source_span_word_count": 16,
       "translation_ru": "Иисус Христос умер не для того, чтобы пробудить в Боге любовь, но потому, что Бог уже любил.",
       "translation_sha256": "sha256:73a9c635cb378b36e529083bc7430fe8c0e74fba5c0d911d0e5534cd8d28da31",
@@ -167,14 +176,16 @@
       "rights_status": "HISTORICAL_AUTHOR_PD_LEAD; item-specific edition/translation/territorial clearance pending",
       "dedup_status": "NO_MATCH_IN_THREE_SNAPSHOTS; other manual/provider history and semantic review pending",
       "release_authorized": false,
-      "provider_writes_authorized": false
+      "provider_writes_authorized": false,
+      "source_span": "Jesus Christ did not die to make God loving, but he died because God was loving.",
+      "source_witness_rechecked_on": "2026-12-17"
     },
     {
       "id": "A56",
       "author": "Чарльз Сперджен",
       "work": "Простота и величие спасения",
       "url": "https://www.spurgeon.org/sermons/the-simplicity-and-sublimity-of-salvation",
-      "location": "Sermon 2259, part III, line 89, three consecutive sentences",
+      "location": "Sermon 2259, part III, line 89, three consecutive sentences within preacher's reported pastoral conversation.",
       "thesis": "Христос спасает виновных грешников, а не вознаграждает их мнимые заслуги.",
       "reason": "В обращении к тревожащемуся о спасении человеку проповедник показывает, что осознание своей вины не является препятствием прийти ко Христу.",
       "misreading": "Не отрицать добрые дела как плод спасения и вменённую праведность Христа.",
@@ -203,7 +214,9 @@
       "rights_status": "HISTORICAL_AUTHOR_PD_LEAD; item-specific edition/translation/territorial clearance pending",
       "dedup_status": "NO_MATCH_IN_THREE_SNAPSHOTS; other manual/provider history and semantic review pending",
       "release_authorized": false,
-      "provider_writes_authorized": false
+      "provider_writes_authorized": false,
+      "source_span": "Jesus did not come to call the righteous, but sinners to repentance. He did not die for the good, but for the bad. He gave himself for our sins; he never gave himself for our righteousness.",
+      "source_witness_rechecked_on": "2026-12-17"
     },
     {
       "id": "A58",
@@ -239,9 +252,15 @@
       "rights_status": "HISTORICAL_AUTHOR_PD_LEAD; item-specific edition/translation/territorial clearance pending",
       "dedup_status": "NO_MATCH_IN_THREE_SNAPSHOTS; other manual/provider history and semantic review pending",
       "release_authorized": false,
-      "provider_writes_authorized": false
+      "provider_writes_authorized": false,
+      "source_span": "Those who know not that there is a God are dead in the dark; and those who know that there is a God, and yet do not trust him, are dead in the light.",
+      "source_witness_rechecked_on": "2026-12-17"
     }
   ],
   "release_authorized": false,
-  "provider_writes_authorized": false
+  "provider_writes_authorized": false,
+  "w22_correction": {
+    "previous_blob": "71876357ba5a69112b94cb55fce1f13b05c5f9e0",
+    "reason": "W21 serialized only source hashes/anchors, not actual source spans. W22 reopened all five source pages, restored exact six displayed spans and recomputed all 18 digests before write. No change to Russian or HTML bytes, no independent signoff."
+  }
 }
