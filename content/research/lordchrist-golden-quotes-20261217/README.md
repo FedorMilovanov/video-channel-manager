@@ -86,13 +86,19 @@ Theme: justification/assurance; personal testimony, not a denial of sanctificati
 ### A14 Brooks — bait and hook (NEW W10)
 Thomas Brooks, Precious Remedies Against Satan's Devices, first device. https://www.gracegems.org/Brooks/precious_remedies_against_satan02.htm ; historical wording comparator https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Brooks%2C%20Thomas/Works%2C%20Vol.%20I/%5BTB%5D%20Precious%20Remedies.pdf (printed p.12, search result only; scan not examined).
 RU: Первый способ сатаны увлечь душу в грех — показать приманку и скрыть крючок; показать золотую чашу и скрыть яд.
-Theme: temptation; strong vivid independent sentence. Historical edition collation pending; modernized web transcription located.
+Theme: temptation; strong vivid independent sentence. Historical collected-works PDF text layer now checked against printed p.12, Device (1); agrees with core sentence. Screenshot endpoint failed, so image-level proof is still OPEN.
    
 ### A15 Brooks — poison gilded (NEW W10)
 Same work, second device, remedy concerning false names of sin. https://www.sermonindex.net/books/writings-of-thomas-brooks/25
 RU: Ядовитая пилюля не становится менее ядовитой оттого, что её покрыли золотом; волк не перестаёт быть волком оттого, что надел овечью шкуру; и дьявол не перестаёт быть дьяволом оттого, что порой является в образе ангела света.
-Theme: deception/sin. Exact historical collation pending. Near-duplicate image with A14; choose stronger or separate by long interval. 
+Theme: deception/sin. Historical collected-works PDF text layer checked, printed p.16, Device (2), Remedy (1); old wording differs slightly (hath/has), core content agrees. Screenshot not available, image-level proof OPEN. Near-duplicate image with A14; choose stronger or separate by long interval. 
    
+### A16 Brooks — flatterer and tyrant (NEW W10)
+Precious Remedies Against Satan's Devices, Device (2), Remedy (3), printed p.17. Historical collected works PDF text layer https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Brooks%2C%20Thomas/Works%2C%20Vol.%20I/%5BTB%5D%20Precious%20Remedies.pdf
+Anchor: ’Till we have sinned, Satan is a parasite; when we have sinned, he is a tyrant.
+RU: Пока мы не согрешили, сатана — льстец; когда мы согрешили, он — тиран.
+Theme: deceit and tyranny of sin. Historical parasite = sycophant/flatterer (not literal biological parasite); review Russian lexical choice. Strong compact candidate, no claim of independent reviewer signoff. Printed-page image verification unavailable.
+ 
 ## B. W01–W09 recovery backlog (NOT freshly certified, no fake source signoffs)
 Prior conversation contains translations and reports, including unverified citations. Reopen exact original; do not treat these as proven. Keep only best version for each idea.
 - Spurgeon: Condescension of Christ #151 — manger and cross, stars/no crown; The Incarnation and Birth of Christ #57 — infant of today/Ancient of eternity; No Room for Christ in the Inn #485 — throne of Solomon/manger; purple robe and naked cross; room in Christ's heart (locate “Yet There Is Room” separately); Going Home #109 — prayer before family sees face; The Christmas Question #291 — child born to you / born again; The First Christmas Carol #168 — organ of creation / song of incarnation (distinct A09); A Visit to Bethlehem — more true grandeur in stable than palace; True Tabernacle — bore my curse; Gospel of the Glory of Christ — Christ author/subject/end, less Christ less gospel; Our Lord in the Valley of Humiliation — sin killed Christ; Sorrow and Sorrow — repentance that must be repented of; prayer/pride and grief; Christmas response “give so little”; “be today ... eternity” needs originality review. Source library https://www.spurgeon.org/sermons/ (locate exact titles, no fabricated URLs).
