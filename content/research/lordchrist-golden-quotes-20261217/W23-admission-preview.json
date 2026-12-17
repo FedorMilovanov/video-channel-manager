@@ -1,0 +1,181 @@
+{
+  "schema": "lordchrist-golden-quotes.research-admission-preview",
+  "version": 1,
+  "wave": "W23",
+  "date": "2026-12-17",
+  "scope": "research only; not release",
+  "first_group_blob": "b029c6716237a415c46903dfb47490398e111847",
+  "archives": [
+    {
+      "path": "docs/audits/2026-11-06-lordchrist-quote-v6-provider-payload-candidate-inert.json",
+      "blob": "233cccd5778f6e1a5581ef79c79679e39505bf4f",
+      "rows": 30
+    },
+    {
+      "path": "content/telegram/lordchrist/archived-old-queues/verified-30-posts.json",
+      "blob": "6ecbfa09aa26e221a0b3dd6b31464f7f002471f1",
+      "rows": 30
+    },
+    {
+      "path": "content/telegram/lordchrist/verified-30-posts.json",
+      "blob": "473b61b77868298b4830b174c2415b4db77d94a4",
+      "rows": 30
+    },
+    {
+      "path": "content/telegram/lordchrist/quote-v6-attribution-spacing-v6-candidate.json",
+      "blob": "2dce60fc9a9ba2f1d35042d1df1901516c6a5390",
+      "rows": 7
+    },
+    {
+      "path": "content/telegram/lordchrist/quote-v6-quote-only-editorial-v5-candidate.json",
+      "blob": "b370ec73cea5b186bfd54f536101e6a5bc65e7cd",
+      "rows": 6
+    },
+    {
+      "path": "docs/audits/2026-11-20-lordchrist-quote-v6-18-bilingual-lexical-and-format-previews-inert.json",
+      "blob": "bd0146831e1849505234dd1a8ef3d3ff16514f73",
+      "rows": 18
+    },
+    {
+      "path": "content/telegram/lordchrist/quote-v6-dutch-primary-retranslation-v4.json",
+      "blob": "2c162f675d0b872856c86f38f6dac01d0d062a21",
+      "rows": 2
+    }
+  ],
+  "archive_rows": 123,
+  "unique_ids": 60,
+  "method": "Normalize Russian text (lowercase, ё→е, strip HTML and punctuation), exact containment, source URL equality, shared 5 consecutive words. Includes updated v3/v4/v5/v6 candidate variants, not exhaustive channel history or proof of publication. No provider access.",
+  "comparison": [
+    {
+      "id": "A01",
+      "hits": []
+    },
+    {
+      "id": "A02",
+      "hits": []
+    },
+    {
+      "id": "A29",
+      "hits": []
+    },
+    {
+      "id": "A47",
+      "hits": []
+    },
+    {
+      "id": "A56",
+      "hits": []
+    },
+    {
+      "id": "A58",
+      "hits": []
+    },
+    {
+      "id": "A12",
+      "hits": []
+    },
+    {
+      "id": "A13",
+      "hits": []
+    },
+    {
+      "id": "A23",
+      "hits": []
+    }
+  ],
+  "records": [
+    {
+      "id": "A12",
+      "author": "Бенджамин Кейч",
+      "work": "Христос — Друг верующего",
+      "source_url": "https://sermonindex.net/books/writings-of-benjamin-keach-volume-1/87/",
+      "locator": "Christ the Believer's Friend, Song 5:16, Disparity VIII, line 228",
+      "source_span": "Was not Christ with Paul and Silas in prison? O how sweet is the presence of a dear Friend in trouble! Alas! walls and guards may keep off other Friends, but nothing can keep or hinder Jesus Christ from coming unto his people,",
+      "boundary": "Stops before author’s Scripture references (Romans 8:39; Acts 16:25–26); terminal comma retained in source, Russian terminal period.",
+      "ru": "Разве Христос не был с Павлом и Силой в темнице? О, как сладостно присутствие дорогого друга в час скорби! Увы, тюремные стены и стража могут не допустить к нам других друзей, но ничто не может воспрепятствовать Иисусу Христу прийти к Своему народу.",
+      "emphasis": "ничто не может воспрепятствовать Иисусу Христу прийти к Своему народу.",
+      "tags": "#БенджаминКейч #Утешение #ВерностьХриста",
+      "thesis": "Земная разлука не разлучает верующих со Христом.",
+      "reason": "Сравнение с естественными друзьями, от которых могут отнять тюрьма и смерть; Павел и Сила как библейский пример.",
+      "misreading": "Не обещает освобождение из всякой темницы или отсутствие скорбей.",
+      "context": "Acts 16:25–26; Rom 8:39, references at end of source. Full primary-text transcription observed; precise printed edition still to collate.",
+      "rights_evidence": "Historical author (d. 1704); no modern Russian translation reused. SermonIndex transcription not yet bound to a specific historical printed witness.",
+      "source_span_sha256": "sha256:68cdd312e48980578f5e99d5219e17c02ed3f1f7f0a8a6509c3c3111f6b202ac",
+      "translation_sha256": "sha256:6bde7bf413692e9d845b4673c9d07af73c7d3332f87d544a9e632f3b1abf8450",
+      "preview_format": "А",
+      "preview_html": "Разве Христос не был с Павлом и Силой в темнице? О, как сладостно присутствие дорогого друга в час скорби! Увы, тюремные стены и стража могут не допустить к нам других друзей, но <b>ничто не может воспрепятствовать Иисусу Христу прийти к Своему народу.</b>\n\n<i>— Бенджамин Кейч, «Христос — Друг верующего».</i>\n\n#БенджаминКейч #Утешение #ВерностьХриста",
+      "preview_html_sha256": "sha256:f01aa4ca8fdd308c99ac555f97c6bd33e5df0b70b647344fb1d9889c730c2784",
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "reviewer": null,
+      "rights_status": "HISTORICAL_PD_BASIS_DOCUMENTED; exact edition/territorial review open",
+      "release_authorized": false,
+      "provider_writes_authorized": false
+    },
+    {
+      "id": "A13",
+      "author": "Джон Баньян",
+      "work": "Благодать, преизобилующая к первому из грешников",
+      "source_url": "https://www.gutenberg.org/cache/epub/654/pg654-images.html",
+      "locator": "Grace Abounding, §229, Religious Tract Society edition 1905, line 405",
+      "source_span": "But one day, as I was passing in the field, and that too with some dashes on my conscience, fearing lest yet all was not right, suddenly this sentence fell upon my soul, Thy righteousness is in heaven; and methought withal, I saw with the eyes of my soul, Jesus Christ at God’s right hand: there, I say, was my righteousness; so that wherever I was, or whatever I was doing, God could not say of me, He wants My righteousness; for that was just before Him. I also saw moreover, that it was not my good frame of heart that made my righteousness better, nor yet my bad frame that made my righteousness worse; for my righteousness was Jesus Christ Himself, The same yesterday, to-day, and for ever.",
+      "boundary": "Full §229 authorial prose, excluding following Heb. xiii. 8 reference. NBSP/double spaces normalized to single ASCII space. Russian splits long source sentence for readability; no words omitted.",
+      "ru": "И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне словно открылся очам души Иисус Христос одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо моей праведностью был Сам Иисус Христос, вчера и сегодня и вовеки Тот же.",
+      "emphasis": "моей праведностью был Сам Иисус Христос",
+      "tags": "#ДжонБаньян #Оправдание #ПраведностьХриста",
+      "thesis": "Основание оправдания — Христос, а не изменчивое состояние души.",
+      "reason": "Баньян рассказывает, как посреди тревог осознал, что его праведность находится во Христе перед Богом.",
+      "misreading": "Не отрицает освящение и покаяние; §230–232 подтверждают различение, а §230 объясняет, что слова о праведности на небесах не являются дословным стихом Библии.",
+      "context": "Autobiographical §228–232. Historical edition preface notes modernization of spelling/capitalization and occasional Scripture references. Specific prior post 1627 cleared W19; whole-history dedup still open.",
+      "rights_evidence": "Historical author (d. 1688); 1905 RTS edition transcribed by David Price; Gutenberg license page explicitly permits reuse subject to local law. New Russian translation, not a copied modern Russian edition.",
+      "intro": "Переживая мучительные сомнения о собственном спасении, Джон Баньян обрёл утешение в истине о праведности Христа.",
+      "intro_evidence": "§228–230 of the same autobiographical work.",
+      "source_span_sha256": "sha256:d7028fb8c2a38a5c21ffd08c486262f6af43158cd29e1da52c83014d0fbf9ab0",
+      "translation_sha256": "sha256:794ae0286c0396818ed396f36e44bbd18279b6737df040dda0d4153a6d61050f",
+      "preview_format": "А",
+      "preview_html": "<blockquote>И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне словно открылся очам души Иисус Христос одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо <b>моей праведностью был Сам Иисус Христос</b>, вчера и сегодня и вовеки Тот же.</blockquote>\n\n<i>— Джон Баньян, «Благодать, преизобилующая к первому из грешников».</i>\n\n#ДжонБаньян #Оправдание #ПраведностьХриста",
+      "preview_html_sha256": "sha256:407d704c04e390bbb1e2fd279ea3220b300324798cca434e3ec25430810385db",
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "reviewer": null,
+      "rights_status": "HISTORICAL_PD_BASIS_DOCUMENTED; exact edition/territorial review open",
+      "release_authorized": false,
+      "provider_writes_authorized": false,
+      "optional_format_V": {
+        "intro": "Переживая мучительные сомнения о собственном спасении, Джон Баньян обрёл утешение в истине о праведности Христа.",
+        "intro_sha256": "sha256:17cf6552487cf17bdbd62a3d7f96d06b40bb1afbf8b3bb822686081cd0034b7f",
+        "preview_html": "Переживая мучительные сомнения о собственном спасении, Джон Баньян обрёл утешение в истине о праведности Христа.\n\n<blockquote>И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне словно открылся очам души Иисус Христос одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо <b>моей праведностью был Сам Иисус Христос</b>, вчера и сегодня и вовеки Тот же.</blockquote>\n\n<i>— Джон Баньян, «Благодать, преизобилующая к первому из грешников».</i>\n\n#ДжонБаньян #Оправдание #ПраведностьХриста",
+        "preview_html_sha256": "sha256:3e0ef9636efb26c3223ae4a981cee0a82c425c208dc6ba0d4ed83e844b5ed679",
+        "status": "owner-approved format; not compatible with frozen v6 sender"
+      }
+    },
+    {
+      "id": "A23",
+      "author": "Томас Мэнтон",
+      "work": "Проповеди на Послание к Ефесянам",
+      "source_url": "https://ccel.org/ccel/manton/manton02.ix_1.html",
+      "locator": "Complete Works, vol. II, London 1871, Twenty Sermons VIII, Eph 1:8, line 49",
+      "source_span": "When Christ was incarnate, love was incarnate. Love walked up and down and healed all sicknesses and diseases, love died, and love hung on a cross, love was buried in the grave.",
+      "boundary": "Two complete adjacent sentences. Russian capitalizes Love as personification; no change to doctrine.",
+      "ru": "Когда Христос воплотился, воплотилась Любовь. Любовь ходила среди людей и исцеляла всякие болезни и недуги; Любовь умерла, Любовь висела на кресте, Любовь была погребена.",
+      "emphasis": "Когда Христос воплотился, воплотилась Любовь.",
+      "tags": "#ТомасМэнтон #Воплощение #ЛюбовьХриста",
+      "thesis": "В воплощении и искупительной смерти Христа явлена Божья любовь.",
+      "reason": "Мэнтон противопоставляет клевете сатаны о Божьей благости явление любви через воплощение и смерть Сына.",
+      "misreading": "Олицетворение любви, не утверждение о прекращении существования Божественного свойства или смерти Божественного естества.",
+      "context": "Gen 3:5, 1 John 4:8, Rom 5:8; source paragraph preceding and following checked. 1871 title page and series bibliography corroborated at https://ccel.org/ccel/manton/manton02.i.html and https://thesermonarchive.org/collections/manton-twenty-sermons/.",
+      "rights_evidence": "Historical author (d. 1677); printed 1871 edition confirmed by CCEL title page; do not copy modern introductions, markup or editorial additions; CCEL policy calls for permission for republication of its editions.",
+      "source_span_sha256": "sha256:6f6a7cef684630910b66e4b2492452f60a8506790a0cb32e3390676f3e13f6de",
+      "translation_sha256": "sha256:fbd9296c523feccd1ee03106e5c7c7673963d2c753a823965e9c057a6e052609",
+      "preview_format": "А",
+      "preview_html": "<b>Когда Христос воплотился, воплотилась Любовь.</b> Любовь ходила среди людей и исцеляла всякие болезни и недуги; Любовь умерла, Любовь висела на кресте, Любовь была погребена.\n\n<i>— Томас Мэнтон, «Проповеди на Послание к Ефесянам».</i>\n\n#ТомасМэнтон #Воплощение #ЛюбовьХриста",
+      "preview_html_sha256": "sha256:5c6027dd35851b92816de16fb8fa8dd92dd548e78f5c146c9ff96221dd95f38b",
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "reviewer": null,
+      "rights_status": "HISTORICAL_PD_BASIS_DOCUMENTED; exact edition/territorial review open",
+      "release_authorized": false,
+      "provider_writes_authorized": false
+    }
+  ],
+  "rights_policy": "Historical original works (not modern creative editions or translations). U.S. Copyright Office https://www.copyright.gov/what-is-copyright/; CCEL site policy https://www.ccel.org/about/copyright.html; RF Civil Code https://rospatent.gov.ru/en/documents/grazhdanskiy-kodeks-rossiyskoy-federacii-chast-chetvertaya; item-specific acceptance still open. No copying of modern published Russian translation.",
+  "release_authorized": false,
+  "provider_writes_authorized": false
+}
