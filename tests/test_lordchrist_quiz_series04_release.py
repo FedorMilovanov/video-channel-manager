@@ -406,7 +406,7 @@ def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_de
     quiz.require_future_series_editorial_signoff(retired_series01)
 
 
-def test_series04_workflow_active_and_series03_retired() -> None:
+def test_series04_schedule_retired_and_manual_recovery_preserved() -> None:
     assert WORKFLOW_04.is_file()
     assert RETIRED_03.is_file()
     wf = WORKFLOW_04.read_text(encoding="utf-8")
@@ -414,11 +414,10 @@ def test_series04_workflow_active_and_series03_retired() -> None:
     assert "github.ref == 'refs/heads/main'" in wf
     assert "github.event_name != 'schedule'" not in wf
     assert "Series 03 publication on editorial hold" not in wf
-    assert 'cron: "17 19,21,23 * * *"' in wf
-    assert 'cron: "17 1 * * *"' in wf
-    assert 'cron: "47 2 * * *"' in wf
-    assert 'cron: "17 4,6,8,10,12,14 * * *"' in wf
-    assert 'cron: "0 10 * * *"' in wf
+    assert "  schedule:" not in wf
+    assert "- cron:" not in wf
+    assert "workflow_dispatch:" in wf
+    assert "- reconcile-outcome" in wf
     assert "::warning title=lordchrist-quiz-series-04::" in wf
 
 

@@ -1,20 +1,8 @@
 name: Lordchrist quiz series publisher
 
 on:
-  schedule:
-    # Two-hour evaluation steps spanning 19:17 UTC (previous day) through
-    # 14:17 UTC absorb up to ~21 hour GitHub Actions cron lag (observed
-    # 16+ hour correlated lag on 2026-12-01 and 2026-12-11 pushed every
-    # in-window evaluation past the deadline and expired two slots), so
-    # scheduled evaluations still land inside the 13:00..19:00 MSK
-    # (10:00..16:00 UTC) six-hour freshness window; runs arriving before
-    # 10:00 UTC or after same-day publication cleanly no-op.
-    - cron: "17 19,21,23 * * *"
-    - cron: "17 1 * * *"
-    - cron: "47 2 * * *"
-    - cron: "17 4,6,8,10,12,14 * * *"
-    # 13:00 Europe/Moscow daily; Series 04 immutable slots are every 48h (1..15 Dec).
-    - cron: "0 10 * * *"
+  # Series 04 expired on 2026-12-15. Keep exact manual validation and outcome recovery;
+  # no recurring schedule, no catch-up and no new publication authority.
   workflow_dispatch:
     inputs:
       operation:
