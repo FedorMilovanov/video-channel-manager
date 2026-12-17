@@ -125,3 +125,52 @@ Prior conversation contains translations and reports, including unverified citat
 1. Finish W10 A records: exact span capture and SHA, read surrounding context, literary polish, semantic review, rights, compare all historical queues / public channel including manual posts; move records individually, not batch “100%”. A11 stays rejected, A13 dedup HOLD.
 2. Recover W01–W09 B records one by one. Preserve rejected and excluded records. Add source-only research as discovered, no arbitrary quota. Prefer historically compatible authors: Keach, Collins, Coxe, Booth, Fuller, Dagg, Boyce, Winslow (later Anglican, select), Brooks, Manton, Newton, Bonar, Watson, Flavel, Spurgeon. Gadsby/Philpot/Irons only selective theological review.
 3. Before any release, coordinate existing MAX VCM/quote admission owner, prove current state and safe successor mechanism, independent review and item rights. No parallel writer, no backfill or accidental replay. Research branch not publication authority.
+
+## W11 — newly checked historical texts (2026-12-17)
+Source-only review; exact web text inspected in this wave, no independent bilingual review, historical dedup or rights signoff. Quotes below are new working Russian translations; no release authority. Earlier W10 claims must not be promoted merely because recorded. Original-language Calvin edition not yet collated; Beveridge historical English text inspected. No published or state records altered.
+
+### A17 Spurgeon — majesty and mercy
+God With Us, #1270, Dec 26 1875, Matt 1:23. https://www.spurgeon.org/sermons/god-with-us ; paragraph beginning Here is the first truth of our holy faith; anchor: God alone might well strike us with terror. HTML has a duplicated/missing God in preceding parallelism; use only final intact sentence until printed edition checked.
+RU: Бог Сам по Себе мог бы внушать нам ужас; но «Бог с нами» вселяет в нас надежду и уверенность.
+Theme: incarnation/assurance; avoid implying change in divine nature. Consider stronger extended parallelism only after scan collation. SOURCE_LOCATED; literary review open.
+
+### A18 Spurgeon — Creator and tiny atom
+The Birth of Christ, #2392, preached Dec 24 1854; intended for reading Dec 23 1894 (NOT 1891). https://www.spurgeon.org/sermons/the-birth-of-christ ; paragraph beginning This is his name, God with us; anchor: became the inhabitant of this tiny atom.
+RU: Тот, Кто сотворил десять тысяч небесных светил, каждое из которых могущественнее и обширнее нашей Земли, стал обитателем этой крошечной частицы мироздания.
+Theme: incarnation/cosmic scale; number rhetorical, retain rather than invent astronomy. SOURCE_LOCATED; strong candidate.
+
+### A19 Spurgeon — personal Christmas
+Joy Born at Bethlehem, #1026, sermon heading says delivered Dec 24 1871 (site metadata Dec 23, preserve discrepancy). https://www.spurgeon.org/sermons/joy-born-at-bethlehem ; part II, opening paragraph; anchor: it little avails you that Christ was born.
+RU: Мало тебе пользы от того, что Христос родился и что Христос умер, если не для тебя родилось Дитя и не за тебя Иисус пролил Свою кровь.
+Theme: personal faith. Original has “or” rather than “and”: literal alternate «что Христос родился или что Христос умер». Prefer natural Russian «Мало тебе пользы знать, что Христос родился и умер...» ONLY if no added epistemic term; current working translation needs final review. Compare prior Christmas Question regeneration card; do not schedule near it. SOURCE_LOCATED.
+
+### A20 Spurgeon — harp of humanity
+Same sermon #1026, introductory paragraph before the three divisions; anchor: Man is like a harp unstrung. Same URL.
+RU: Человек подобен арфе с ослабленными струнами: струны его живой души звучат нескладно, всё его естество стонет от скорби. Но Сын Давидов, великий арфист, пришёл восстановить гармонию человеческого рода; и там, где Его благодатные персты касаются струн, прикосновение перстов воплотившегося Бога рождает музыку, сладостную, как музыка небесных сфер, и мелодию, прекрасную, как песнь серафима.
+Theme: restoration through Christ; exact continuous sentence, source metaphor rich. “Unstrung” / “discordant” Russian wording needs polishing; avoid universal salvation misreading. Final adjacent wish may be included: Would God that all men felt that divine hand. SOURCE_LOCATED.
+
+### A21 Calvin — from heirs of hell to sons of God
+Institutes II.12.2, Beveridge translation, printed p.401. https://www.ccel.org/ccel/calvin/institutes.iv.xiii.html ; §2 first two sentences, anchor: making that which is his by nature to become ours by grace.
+RU: Посреднику предстояло совершить необычайное дело: вернуть нам Божье благоволение, чтобы из сынов человеческих мы стали сынами Божьими, из наследников ада — наследниками Небесного Царства. Кто мог бы совершить это, если бы Сын Божий не стал Сыном Человеческим, не принял нашего, чтобы даровать нам Своё, и не сделал принадлежащее Ему по природе нашим по благодати?
+Theme: adoption/union with Christ; retain preceding sentence so rhetorical question self-contained. No transfer of divine essence implied. SOURCE_LOCATED; Latin/French collation open.
+
+### A22 Calvin — descended without leaving heaven
+Institutes II.13.4, Beveridge translation, last sentence. https://www.ccel.org/ccel/calvin/institutes.iv.xiv.html ; anchor: yet without abandoning heaven.
+RU: Сын Божий чудесным образом сошёл с небес, не оставив при этом небес; благоволил чудесным образом быть зачатым во чреве Девы, жить на земле и висеть на кресте — и при этом, как от начала, наполнял Собою весь мир.
+Theme: omnipresence of divine nature, true humanity; original preceding sentence denies confinement of Word in body. Consider retaining it if needed. SOURCE_LOCATED; Latin/French collation open.
+
+## W11 separate confessional evidence (not part of author quote count)
+C01 Hercules Collins, An Orthodox Catechism (1680), Q35: https://anorthodoxcatechism.org/35 — historical version confirmed, Heidelberg Q36 adaptation. Preserve question/answer as a unit.
+RU: Какую пользу ты получаешь от святого зачатия и рождения Христа? — Он наш Посредник и Своей невинностью и совершенной святостью покрывает мои грехи, в которых я был зачат, чтобы они не предстали пред Богом.
+Do not add «виновными» to source; distinguish Christ's innocence from claim that believer has not sinned. Good catechetical material; separate format review.
+
+C02 Second London Baptist Confession (1677/1689), chapter 8 paragraphs 2,6,7: https://baptistconfession.org/8 ; original historical transcription found. §2 has THREE explicit negations (“without conversion, composition, or confusion”), not four literally quoted from Chalcedon. §6 says redemption price paid AFTER incarnation (not merely “not until incarnation”). §7 concerns communication of properties due to unity of person, not mixture of natures. Use doctrinal reference/article or exact separately reviewed passage; no stitched quotations.
+
+C03 Baptist Catechism (1695 edition), Q24: https://baptistcatechism.org/24 ; historical wording found; traditional Keach attribution not proof of personal authorship, William Collins often credited (https://learnscripture.net/catechisms/BC1695/). Attribute to document, not Keach personally. Four supplemental Q&A in owner's pasted text likely separate exposition; Benjamin Beddome (1752) is promising source, full text https://baptistcatechism.org/beddome1752. Verify exact questions before attributing.
+
+## W11 new supplied research triage
+- Duplicate first batch of Spurgeon/Gill/Bunyan/Winslow/Pink already indexed in B; no new records from repeated text. Bunyan editorial Offor misattribution remains excluded pending fresh exact collation. No blanket verification.
+- Spurgeon The Great Birthday #1330, Dec 24 1876: https://www.spurgeon.org/sermons/the-great-birthday ; opening explicitly permits voluntary observance unto Lord and non-observance, rejects ecclesiastical obligation. Historical article evidence, not proof every Particular Baptist abstained. Incarnation prophesies salvation appears at end of first doctrinal development, explicitly addressed to believing soul; do not detach into universalist assertion. Same work contains other overlapping incarnation paradoxes; avoid quantity-driven duplicates.
+- The Birth of Christ #2392 source confirmed, publication/read date corrected to 1894 per header. Other bell/sonnet, Spirit teaching excerpts need exact context. “God with us” contrasting majesty/mercy/grace HTML transcription malformed; scan review needed to recover parallelism.
+- R.C. Sproul, What We Celebrate at Christmas: https://www.ligonier.org/posts/incarnation-what-we-celebrate-christmas — actual author transcript confirmed, subtraction/addition analogy; modern rights HOLD. John Piper, You Have the Words of Eternal Life (Dec 20 2009), https://www.desiringgod.org/messages/you-have-the-words-of-eternal-life — exact closing sentence on Christmas/Good Friday confirmed; modern rights HOLD. Other Piper, Luther/Bainton translation, Keller, MacArthur, Packer, Lloyd-Jones, Pink and Edwards proposals remain source/rights/context review, no new publishable entries.
+- Next: recover full source-backed W01–W09 backlog, review candidates in order with exact original span, content hashes, independent translation review, rights and historical dedup. Continue in same PR #1311, never change protected ledger or active writer from this research branch.
