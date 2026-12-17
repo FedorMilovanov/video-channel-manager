@@ -137,3 +137,45 @@ punctual.**
 - **Proven:** the two guards in the admission step (`:91`, `:143`), the `raise` on expiry (`:128-130`), the writer condition (`:157-161`), the manual bypass, that `save_ledger` is unreachable on the closed path, and every row of the §4 table (each re-measured today, not carried over).
 - **UNKNOWN:** post-merge *scheduled* behaviour — no scheduled run has executed on `884fced5` yet (last one, `49062179086` at 03:34Z, predates the merge by 2.5 h). Also unknown whether `gh api` inside the admission step is rate-limited under the 12-minute timeout; it makes 2 calls per run, which is negligible, but I cannot see the token budget.
 - **Read-only:** no dispatch, no re-run, no state write. Everything from the merged tree, the run API, and git.
+
+---
+
+## 7. Recheck against current `main`: the admission record now survives the refusal
+
+Rechecked 14.12 against `origin/main` (`015ec7e`). This section supersedes the present-tense
+claims in §§1–2 and A1–A2 where the workflow has changed; it does not rewrite what was observed
+on `884fced5`.
+
+### 7.1 The expired path still exits red, but now records why
+
+The admission step still catches `ValueError`, calls `report("expired" …)` when the MSK hour is
+21 or later, then re-raises. A red result still does double duty: expiry is a scheduling refusal,
+while either current-main SHA guard can fail for a stale release. So the design concern in A1
+remains, but the evidence is no longer just an ambiguous red X: the expiry path emits a named
+`Quote V6 admission: expired: …` warning and appends the same line to `GITHUB_STEP_SUMMARY`.
+A SHA-guard failure does not emit that expiry record. The operator can distinguish these outcomes
+from the summary/annotation even though both make the step red.
+
+### 7.2 A2 is fixed on current `main`
+
+The `report()` helper now appends statuses `blocked`, `expired`, `low`, and `complete` to
+`GITHUB_STEP_SUMMARY`. The closed path reports `closed` to stdout and the summary as well; it
+also exits successfully with `requires_writer=false`. The historical claim that a closed day
+leaves no durable evidence is therefore stale for current `main`.
+
+This is a run-level record, not an append-only state-branch ledger. It survives as the Actions
+run summary, but does not create a publication-ledger entry. That distinction matters for later
+cross-run analysis; it does not justify describing the current path as evidence-free.
+
+### 7.3 Updated disposition
+
+- **A1 (red expiry vs stale SHA): narrowed, not fully removed.** Expiry still raises, but has a
+  distinct warning and summary. The remaining design question is whether a scheduling refusal
+  should be a successful `verdict=expired` output rather than a failed job; current evidence does
+  not show that operators confuse the two.
+- **A2 (closed day has no durable evidence): fixed** on current `main` by the step summary.
+- **A3 (manual dispatch bypasses admission):** not re-evaluated here; the historical conclusion
+  remains bounded to the cited workflow control flow.
+
+The branch workflow is based on `b95262e`; the comparison above is against the current remote
+`main`, not a claim that this change exists in the branch's merge base.
