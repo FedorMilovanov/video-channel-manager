@@ -325,3 +325,58 @@ Historical note: Keach pioneered congregational hymn singing among Particular Ba
 ## W14 attribution correction
 EX-003: supplied formula “He became what we are, that He might make us what He is” assigned to Athanasius. Closest verbatim historical English source actually located: Irenaeus, Against Heresies V, Preface, https://www.newadvent.org/fathers/0103500.htm . Athanasius has related but distinct formulations; do not attribute Irenaeus's words to Athanasius. Context/translation original-language and theological review required, no standalone gold card at present. Also do not deny historical authors' deification terminology or reduce their own intent to later Reformed formulations. 
 Next: exact 1681 Coxe scan and 1691 Keach witness, continue previously recorded A-candidate admission work in same PR #1311. EX-001 (owner-posted Ryle) and EX-002 (Offor attribution) remain enforced. No new PR. 
+
+## W15 — humiliation, redemption and the Father's love (2026-12-17)
+Fresh online author-text collation, not independent review. Historical English works; exact modern-edition rights and archive dedup remain open. No provider changes.
+ 
+### A42 Watson — the wonder of humility
+A Body of Divinity, Christ's Humiliation in His Incarnation, Use one (2), paragraph following Augustine's Latin citation. https://www.fivesolas.com/Watson/humilia.htm (lines 60–62).
+Anchor: He humbled himself more in lying in the virgin's womb.
+RU working: Он уничижил Себя глубже, пребывая во чреве Девы, нежели вися на кресте. Не столько смерть человека, сколько то, что Бог стал человеком, было чудом смирения.
+HOLD_MEANING: comparison concerns infinite condescension in assuming humanity, not minimizing atoning death; retain adjacent authorial reasoning if needed. The user's fuller candidate #34 is contiguous in source; alternative length, same card. No assertion that this is a universal theological ranking of Christ's sufferings.
+ 
+### A43 Flavel — law honored by Christ
+Fountain of Life, sermon XVIII on Phil 2:8, Inference 1. https://ccel.org/ccel/flavel/fountain/fountain.v.xviii.html (lines 78–80).
+Anchor: built up its honour upon the ruins of the whole creation.
+RU working from submitted #35: Величайшая честь, какую когда-либо получил закон Божий, заключалась в том, что такая Личность, как Человек Христос Иисус, предстала перед его судом и принесла удовлетворение. Это больше, чем если бы закон излил всю нашу кровь и восстановил свою честь на развалинах всего творения.
+Source confirms two adjacent sentences; context forensic satisfaction, not moral influence only. “Make reparation” = возместить нанесённый ущерб / принести удовлетворение; prefer latter theological usage. Original preceding question on violation of God's law is another possible boundary. A08 same paragraph, different thought, don't schedule close. Printed edition lead only, no screenshot checked this wave.
+ 
+### A44 Flavel — veil and access
+Fountain of Life, The Nature of Christ's Mediation, Inference 3, Heb 10:20, https://sermonindex.net/books/writings-of-john-flavel/148 (lines 97–99).
+Anchor: The veil had a double use.
+RU working from submitted #36: Завеса имела двоякое назначение, которому соответствует назначение плоти Христа: она скрывала славу Святого святых и вместе с тем открывала вход в него. Воплощение Христа смягчает для нас ослепительное сияние Божественной славы, чтобы мы могли вынести его и общаться с Богом; оно же открывает нам доступ к этой славе.
+Contiguous passage supported; first sentence has backward reference to Heb 10:20. Restore prior authorial Scripture sentence if needed. “Rebates the edge” metaphor: temper unbearable brilliance, not diminish divine nature. Near theme A25 Boston, prefer one at a time.
+ 
+### A45 Edwards — Infant and roaring lion
+Jonathan Edwards, The Excellency of Christ, Works I, section III. I (incarnation), paragraph on birth in stable, https://ccel.org/ccel/Edwards/works1/works1.xiii.vii.html (lines 129–132).
+Anchor: was born to conquer and triumph over Satan.
+RU working: Но этот немощный Младенец, родившийся в хлеву и положенный в ясли, был рождён, чтобы победить и восторжествовать над сатаной, этим рыкающим львом.
+The adversative “But yet” responds to preceding description of Christ as lamb. For standalone alternative remove initial connective as a marked excerpt boundary, or retain preceding exact sentence (lamb/lion contrast). Supplied #38 joins distant phrases, not a single continuous quote. GOLD short.
+ 
+### A46 Spurgeon — swaddling and grave-clothes
+Holy Work for Christmas, #666, Dec 24 1865, Luke 2:17–20, section I, https://www.spurgeon.org/sermons/holy-work-for-christmas (lines 31–34).
+Anchor: unwrapped of the grave-clothes of corruption.
+RU working: Он сошёл, чтобы мы взошли, и был повит пеленами, чтобы мы освободились от погребальных пелен тления.
+This is the last parallel portion of an extended sentence (the mystery of God incarnate for our sake), not two independent English sentences; exact full boundary and subject need restoration from source before release. Earlier clause bleeding/dying needs resurrection context; no promise believers never physically die. Supplied #41 last sentence not contiguous: original intervening sentence about retelling story, then a different description of sublimity/simplicity; do not merge. GOLD image, HOLD_TRANSLATION.
+ 
+### A47 Spurgeon — love precedes the cross
+The Death of Christ, #173, Isaiah 53:10, section I, https://www.spurgeon.org/sermons/the-death-of-christ (lines 32–42); CCEL historical volume 4 https://ccel.org/ccel/spurgeon/sermons04.ix.html.
+Anchor: did not die to make God loving.
+RU: Иисус Христос умер не для того, чтобы Бог стал любящим, но потому, что Бог уже был любящим.
+Literary alternative: Иисус Христос умер не для того, чтобы пробудить в Боге любовь, но потому, что Бог уже любил. Prefer latter subject to review (no added object). Supplied #42 attributed to #57 incorrectly. Second sentence about Father sending Son follows TWO hymn stanzas in actual source; not contiguous with first. Do not silently join. Context affirms Father's initiative and penal substitution, not denial of wrath or satisfaction. GOLD.
+ 
+### A48 Spurgeon — covenant before time
+The Incarnation and Birth of Christ, #57, Dec 23 1855, Micah 5:2, part II (from everlasting), point 2, https://www.spurgeon.org/sermons/the-incarnation-and-birth-of-christ (line 95).
+Anchor: that he would pay blood for blood, wound for wound.
+RU working from #39: От вечности Он подписал соглашение с Отцом, что за Свой народ заплатит кровью за кровь, раной за рану, страданием за страдание, мукой за муку и смертью за смерть.
+The longer supplied passage continues but mistranslates “sweat blood” and omits “pierced, mocked, rent asunder”; preserve as alternative pending review, not claim exact. Covenant metaphor, not literal physical signing or eternal suffering. HOLD_MEANING until complete context and exact boundaries. 
+   
+### A49 Spurgeon — loved before we existed (fresh discovery)
+Same sermon #57, point 2, lines 96–97, same URL.
+Anchor: his delights were with the sons of men before there were any sons of men.
+RU working: Христос возлюбил тебя не только тогда, когда ты родился в этом мире: Его отрада была с сынами человеческими ещё прежде, чем появились сыны человеческие.
+Address explicitly to believer in following paragraph. Allusion Prov 8:31. Strong distinctive consolation, check historical dedup against existing Spurgeon sovereignty/election cards; choose over A48 if thematic saturation. 
+   
+## W15 triage of submitted #33–45
+#33: Watson source confirmed, but “Not our deserts, but our misery” follows Latin attributed by Watson to Augustine; verify patristic attribution before standalone personal credit. Supplied #33 joins that paragraph to next numbered reason A01, also overlaps A02. Do not register another composite. #34 A42. #35 A43. #36 A44. #37: original Owen chapter V (Works I pp.325–328), https://ccel.org/ccel/owen/glory/glory.i.vii.html, confirms doctrine and the “became what he was not” formula; supplied composite is modern R.J.K. Law abridgment, not exact original. Existing B backlog; no new quote record due thematic overlap and rights. #38 A45. #39 A48. #40 existing A09; final reconciliation sentence is later in sermon, do not stitch. #41 A46. #42 A47. #43 Piper Why Did Christ Need a Body? https://www.desiringgod.org/interviews/why-did-christ-need-a-body — actual source located, RIGHTS HOLD, no exact full-span approval. #44 author is David Mathis, not John Piper; https://beta.desiringgod.org/articles/what-is-the-incarnation — author name and sentence confirmed. EX-004: no Piper attribution; modern rights HOLD. #45 Piper The Dawning of Indestructible Joy, official PDF search excerpt https://document.desiringgod.org/the-dawning-of-indestructible-joy-en.pdf#page=9 — source lead, not page-image/full-span review, rights HOLD. 
+Next: close source/payload/translation/rights/dedup review for highest-quality historical candidates before any release, in same PR #1311. EX-001 Ryle remains excluded; all prior exclusions and H records retained.
