@@ -124,6 +124,10 @@ def test_old_quiz_workflows_are_absent_from_all_executable_paths() -> None:
     assert "lordchrist-quiz-series-01" not in workflow
     assert 'cron: "0 10 * * *"' in workflow
     assert 'cron: "17 4,6,8,10,12,14 * * *"' in workflow
+    active_s04 = ACTIVE_S04.read_text(encoding="utf-8")
+    assert "  schedule:" not in active_s04
+    assert "- cron:" not in active_s04
+    assert "workflow_dispatch:" in active_s04
     assert "group: lordchrist-telegram-publisher" in workflow
     assert "cancel-in-progress: false" in workflow
     assert "Send exactly once through the canonical generic Telegram runtime" in workflow
