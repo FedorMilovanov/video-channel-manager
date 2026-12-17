@@ -1,6 +1,6 @@
 {
   "schema": "lordchrist-golden-quotes.research-admission-preview",
-  "version": 1,
+  "version": 2,
   "wave": "W23",
   "date": "2026-12-17",
   "scope": "research only; not release",
@@ -119,7 +119,7 @@
       "locator": "Grace Abounding, §229, Religious Tract Society edition 1905, line 405",
       "source_span": "But one day, as I was passing in the field, and that too with some dashes on my conscience, fearing lest yet all was not right, suddenly this sentence fell upon my soul, Thy righteousness is in heaven; and methought withal, I saw with the eyes of my soul, Jesus Christ at God’s right hand: there, I say, was my righteousness; so that wherever I was, or whatever I was doing, God could not say of me, He wants My righteousness; for that was just before Him. I also saw moreover, that it was not my good frame of heart that made my righteousness better, nor yet my bad frame that made my righteousness worse; for my righteousness was Jesus Christ Himself, The same yesterday, to-day, and for ever.",
       "boundary": "Full §229 authorial prose, excluding following Heb. xiii. 8 reference. NBSP/double spaces normalized to single ASCII space. Russian splits long source sentence for readability; no words omitted.",
-      "ru": "И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне словно открылся очам души Иисус Христос одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо моей праведностью был Сам Иисус Христос, вчера и сегодня и вовеки Тот же.",
+      "ru": "И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне показалось, что очами души я увидел Иисуса Христа одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо моей праведностью был Сам Иисус Христос, вчера и сегодня и вовеки Тот же.",
       "emphasis": "моей праведностью был Сам Иисус Христос",
       "tags": "#ДжонБаньян #Оправдание #ПраведностьХриста",
       "thesis": "Основание оправдания — Христос, а не изменчивое состояние души.",
@@ -130,10 +130,10 @@
       "intro": "Переживая мучительные сомнения о собственном спасении, Джон Баньян обрёл утешение в истине о праведности Христа.",
       "intro_evidence": "§228–230 of the same autobiographical work.",
       "source_span_sha256": "sha256:d7028fb8c2a38a5c21ffd08c486262f6af43158cd29e1da52c83014d0fbf9ab0",
-      "translation_sha256": "sha256:794ae0286c0396818ed396f36e44bbd18279b6737df040dda0d4153a6d61050f",
+      "translation_sha256": "sha256:253b96755610772bb57a9579273a5f39103da67a96f17f5af5e19fb1d23a5ad5",
       "preview_format": "А",
-      "preview_html": "<blockquote>И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне словно открылся очам души Иисус Христос одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо <b>моей праведностью был Сам Иисус Христос</b>, вчера и сегодня и вовеки Тот же.</blockquote>\n\n<i>— Джон Баньян, «Благодать, преизобилующая к первому из грешников».</i>\n\n#ДжонБаньян #Оправдание #ПраведностьХриста",
-      "preview_html_sha256": "sha256:407d704c04e390bbb1e2fd279ea3220b300324798cca434e3ec25430810385db",
+      "preview_html": "<blockquote>И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне показалось, что очами души я увидел Иисуса Христа одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо <b>моей праведностью был Сам Иисус Христос</b>, вчера и сегодня и вовеки Тот же.</blockquote>\n\n<i>— Джон Баньян, «Благодать, преизобилующая к первому из грешников».</i>\n\n#ДжонБаньян #Оправдание #ПраведностьХриста",
+      "preview_html_sha256": "sha256:067d5a2442245d009005c30610291b6894ed17f498f2cfb7f97b02acca9b3095",
       "editorial_verdict": "REVIEW_REQUIRED",
       "reviewer": null,
       "rights_status": "HISTORICAL_PD_BASIS_DOCUMENTED; exact edition/territorial review open",
@@ -142,8 +142,8 @@
       "optional_format_V": {
         "intro": "Переживая мучительные сомнения о собственном спасении, Джон Баньян обрёл утешение в истине о праведности Христа.",
         "intro_sha256": "sha256:17cf6552487cf17bdbd62a3d7f96d06b40bb1afbf8b3bb822686081cd0034b7f",
-        "preview_html": "Переживая мучительные сомнения о собственном спасении, Джон Баньян обрёл утешение в истине о праведности Христа.\n\n<blockquote>И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне словно открылся очам души Иисус Христос одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо <b>моей праведностью был Сам Иисус Христос</b>, вчера и сегодня и вовеки Тот же.</blockquote>\n\n<i>— Джон Баньян, «Благодать, преизобилующая к первому из грешников».</i>\n\n#ДжонБаньян #Оправдание #ПраведностьХриста",
-        "preview_html_sha256": "sha256:3e0ef9636efb26c3223ae4a981cee0a82c425c208dc6ba0d4ed83e844b5ed679",
+        "preview_html": "Переживая мучительные сомнения о собственном спасении, Джон Баньян обрёл утешение в истине о праведности Христа.\n\n<blockquote>И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне показалось, что очами души я увидел Иисуса Христа одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо <b>моей праведностью был Сам Иисус Христос</b>, вчера и сегодня и вовеки Тот же.</blockquote>\n\n<i>— Джон Баньян, «Благодать, преизобилующая к первому из грешников».</i>\n\n#ДжонБаньян #Оправдание #ПраведностьХриста",
+        "preview_html_sha256": "sha256:cb5132a05b3e73963a77e064cd36ea5e189e248ece7782b31ea4d7b4cf00945a",
         "status": "owner-approved format; not compatible with frozen v6 sender"
       }
     },
@@ -177,5 +177,6 @@
   ],
   "rights_policy": "Historical original works (not modern creative editions or translations). U.S. Copyright Office https://www.copyright.gov/what-is-copyright/; CCEL site policy https://www.ccel.org/about/copyright.html; RF Civil Code https://rospatent.gov.ru/en/documents/grazhdanskiy-kodeks-rossiyskoy-federacii-chast-chetvertaya; item-specific acceptance still open. No copying of modern published Russian translation.",
   "release_authorized": false,
-  "provider_writes_authorized": false
+  "provider_writes_authorized": false,
+  "correction": "A13 Russian syntax polished, both previews and hashes regenerated, all seven archived snapshots rechecked for this revision. No change to source span."
 }
