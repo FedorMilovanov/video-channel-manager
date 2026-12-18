@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
+  "publication_id": "lordchrist-ryle-practical-holiness",
+  "sequence": 20,
+  "intent_id": "protected-git-v1-5fca91c0067695f01b97eace79abbf16",
+  "workflow_run_id": "50271404079",
+  "workflow_run_attempt": "1",
+  "github_sha": "c7f829c3c1e2b15de74c67da8042dbce2385b7d4",
+  "github_workflow_sha": "c7f829c3c1e2b15de74c67da8042dbce2385b7d4",
+  "payload_sha256": "sha256:069b5d02c9d2045a82f21ba2921b92440d1de287f505fcd3011c4247b6a7341e",
+  "text": "Святость — это постоянное согласие с Божьим образом мыслей, открытым нам в Писании. Это привычка соглашаться с Божьими суждениями, ненавидеть то, что Он ненавидит, любить то, что Он любит, и оценивать всё в этом мире по мерилу Его Слова. Чем полнее человек согласен с Богом, тем святее он.\n\n— Дж. К. Райл, «Святость»\n\n#ДжонРайл #Святость #СловоБожье",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-18T09:59:41.129813Z"
+  },
+  "prepared_at_utc": "2026-12-18T09:59:39.246346Z"
+}
