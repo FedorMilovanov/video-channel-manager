@@ -7,6 +7,7 @@ Runtime C  Charnock `HttpxLiveTransport.post_json`
 The probe records, for one identical provider condition, what the runtime
 reports as provider effect and whether the caller may retry.
 """
+
 from __future__ import annotations
 
 import sys
@@ -15,10 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
 
-import httpx
+import httpx  # noqa: E402
 
-from video_channel_manager.lordchrist_telegraph_publisher import HttpxLiveTransport
-from video_channel_manager.telegram_transport import TelegramApiError, _api_call
+from video_channel_manager.lordchrist_telegraph_publisher import HttpxLiveTransport  # noqa: E402
+from video_channel_manager.telegram_transport import TelegramApiError, _api_call  # noqa: E402
 
 URL = "https://api.telegram.org/botsecret/sendMessage"
 HEADERS = {"content-type": "application/json"}
@@ -27,8 +28,12 @@ HEADERS = {"content-type": "application/json"}
 def response(status: int) -> httpx.Response:
     return httpx.Response(
         status,
-        json={"ok": False, "error_code": 429, "description": "Too Many Requests: retry after 3",
-              "parameters": {"retry_after": 3}},
+        json={
+            "ok": False,
+            "error_code": 429,
+            "description": "Too Many Requests: retry after 3",
+            "parameters": {"retry_after": 3},
+        },
         headers=HEADERS,
         request=httpx.Request("POST", URL),
     )
@@ -41,7 +46,9 @@ def client_with(handler) -> httpx.Client:
 def legacy_429() -> str:
     c = client_with(lambda r: response(429))
     try:
-        _api_call(c, api_base="https://api.telegram.org", token="secret", method="sendMessage", payload={}, mutation=True)
+        _api_call(
+            c, api_base="https://api.telegram.org", token="secret", method="sendMessage", payload={}, mutation=True
+        )
         return "no error"
     except TelegramApiError as exc:
         return f"effect={exc.provider_effect} retryable={exc.retryable} retry_after={exc.retry_after_seconds}"
@@ -55,7 +62,9 @@ def legacy_connect_error() -> str:
 
     c = client_with(handler)
     try:
-        _api_call(c, api_base="https://api.telegram.org", token="secret", method="sendMessage", payload={}, mutation=True)
+        _api_call(
+            c, api_base="https://api.telegram.org", token="secret", method="sendMessage", payload={}, mutation=True
+        )
         return "no error"
     except TelegramApiError as exc:
         return f"effect={exc.provider_effect} retryable={exc.retryable}"
@@ -83,7 +92,9 @@ def rich_connect_error() -> str:
 
     exc = HttpTransportFailure(
         provider="telegram",
-        operation=__import__("video_channel_manager.platforms.http", fromlist=["HttpOperationClass"]).HttpOperationClass.AMBIGUOUS_MUTATION,
+        operation=__import__(
+            "video_channel_manager.platforms.http", fromlist=["HttpOperationClass"]
+        ).HttpOperationClass.AMBIGUOUS_MUTATION,
         method="POST",
         resource="sendRichMessage",
         attempts=1,

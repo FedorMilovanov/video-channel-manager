@@ -3,6 +3,7 @@
 Run with the workspace src on PYTHONPATH to observe the defect (RED).
 Run with a patched src tree to observe the fix (GREEN).
 """
+
 from __future__ import annotations
 
 import os

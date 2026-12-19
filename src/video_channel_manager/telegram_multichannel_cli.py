@@ -1076,7 +1076,7 @@ def main() -> int:
         verify_dispatch_against_release(release, envelope)
         envelope_json = envelope.model_dump_json()
         local_claim, _ = _local_dispatch_paths(args.ledger, envelope)
-        ledger_rel, evidence_rel = dispatch_state_paths(
+        _ledger_rel, evidence_rel = dispatch_state_paths(
             profile.project_key,
             profile.state_branch,
             release.release_id,

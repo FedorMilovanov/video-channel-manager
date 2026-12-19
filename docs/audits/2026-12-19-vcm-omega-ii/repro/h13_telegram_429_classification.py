@@ -6,6 +6,7 @@ Runtime B: the Charnock `HttpxLiveTransport.post_json` path (execute_http_reques
 + raise_for_status) surfaces a bare HTTPStatusError and no provider-effect
 classification, so the send stage aborts with the receipt left in `claimed`.
 """
+
 from __future__ import annotations
 
 import sys
@@ -14,10 +15,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
 
-import httpx
+import httpx  # noqa: E402
 
-from video_channel_manager.lordchrist_telegraph_publisher import HttpxLiveTransport
-from video_channel_manager.telegram_transport import TelegramApiError, _api_call
+from video_channel_manager.lordchrist_telegraph_publisher import HttpxLiveTransport  # noqa: E402
+from video_channel_manager.telegram_transport import TelegramApiError, _api_call  # noqa: E402
 
 URL = "https://api.telegram.org/botsecret/sendMessage"
 
@@ -42,10 +43,14 @@ def fake_client(status: int) -> httpx.Client:
 def main() -> int:
     client = fake_client(429)
     try:
-        _api_call(client, api_base="https://api.telegram.org", token="secret", method="sendMessage", payload={}, mutation=True)
+        _api_call(
+            client, api_base="https://api.telegram.org", token="secret", method="sendMessage", payload={}, mutation=True
+        )
         print("runtime A: no error (unexpected)")
     except TelegramApiError as exc:
-        print(f"runtime A (_api_call): effect={exc.provider_effect} retryable={exc.retryable} retry_after={exc.retry_after_seconds}")
+        print(
+            f"runtime A (_api_call): effect={exc.provider_effect} retryable={exc.retryable} retry_after={exc.retry_after_seconds}"
+        )
 
     def handler_429(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
@@ -62,7 +67,9 @@ def main() -> int:
     except TelegramApiError as exc:
         print(f"runtime B (Charnock post_json): TelegramApiError effect={exc.provider_effect}")
     except httpx.HTTPStatusError as exc:
-        print(f"runtime B (Charnock post_json): raw {type(exc).__name__} status={exc.response.status_code}; no provider_effect classification")
+        print(
+            f"runtime B (Charnock post_json): raw {type(exc).__name__} status={exc.response.status_code}; no provider_effect classification"
+        )
     return 0
 
 

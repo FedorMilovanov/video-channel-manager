@@ -351,7 +351,17 @@ def test_orphan_lease_blocks_a_new_claim(repository):
     claim.parent.mkdir(parents=True, exist_ok=True)
     lease = _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
     git(root, "add", "--", lease.relative_to(root).as_posix())
-    git(root, "-c", "user.name=fixture", "-c", "user.email=fixture@example.test", "commit", "--no-gpg-sign", "-m", "orphan lease")
+    git(
+        root,
+        "-c",
+        "user.name=fixture",
+        "-c",
+        "user.email=fixture@example.test",
+        "commit",
+        "--no-gpg-sign",
+        "-m",
+        "orphan lease",
+    )
     git(root, "push", "origin", BRANCH)
 
     with pytest.raises(ValueError, match="lease already exists"):

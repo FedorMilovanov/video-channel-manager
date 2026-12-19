@@ -84,6 +84,7 @@ class VkFloodControlGate:
     def _is_reclaimable_stale_lock(self, age_seconds: float) -> bool:
         """Only reclaim locks proven dead on this host; never steal by age alone."""
         from video_channel_manager.platforms.vk.lock import _pid_is_running
+
         try:
             raw = self.lock_path.read_text(encoding="utf-8").strip()
         except FileNotFoundError:

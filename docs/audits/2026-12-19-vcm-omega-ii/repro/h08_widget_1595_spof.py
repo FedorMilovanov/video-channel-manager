@@ -4,6 +4,7 @@
 before it will even inspect the target article. If 1595 becomes unavailable,
 every Charnock prepare fails closed, including for unrelated articles.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
 
-import video_channel_manager.lordchrist_charnock_reschedule as m
+import video_channel_manager.lordchrist_charnock_reschedule as m  # noqa: E402
 
 MANIFEST = ROOT / m.MANIFEST
 
@@ -24,10 +25,15 @@ def main() -> int:
 
     def get(url, **kwargs):
         if "/1595?" in url:
-            return m.httpx.Response(404, text="Not Found", headers={"content-type": "text/plain"},
-                                    request=m.httpx.Request("GET", url))
-        return m.httpx.Response(200, text='<div class="tgme_widget_message_error">Post not found</div>',
-                                headers={"content-type": "text/html"}, request=m.httpx.Request("GET", url))
+            return m.httpx.Response(
+                404, text="Not Found", headers={"content-type": "text/plain"}, request=m.httpx.Request("GET", url)
+            )
+        return m.httpx.Response(
+            200,
+            text='<div class="tgme_widget_message_error">Post not found</div>',
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
 
     original = m.httpx.get
     m.httpx.get = get

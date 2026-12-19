@@ -1,4 +1,340 @@
-diff --git a/tests/test_vk_flood_control.py b/tests/test_vk_flood_control.py
+diff --git a/.github/workflows/lordchrist-shorts-quality.yml b/.github/workflows/lordchrist-shorts-quality.yml
+index e19ccf46..3f5eae75 100644
+--- a/.github/workflows/lordchrist-shorts-quality.yml
++++ b/.github/workflows/lordchrist-shorts-quality.yml
+@@ -3,6 +3,15 @@ name: LordChrist Shorts provider-inert quality
+ on:
+   pull_request:
+     paths:
++      - src/video_channel_manager/platforms/http.py
++      - src/video_channel_manager/platforms/vk/flood_control.py
++      - src/video_channel_manager/platforms/vk/lock.py
++      - src/video_channel_manager/platforms/vk/models.py
++      - src/video_channel_manager/platforms/vk/quarantine.py
++      - src/video_channel_manager/platforms/vk/store.py
++      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
++      - src/video_channel_manager/platforms/vk/wall_safety.py
++      - src/video_channel_manager/platforms/vk/writer.py
+       - content/telegram/lordchrist/shorts-feed-policy.json
+       - content/telegram/lordchrist/shorts-historical-duration-baseline-20260729.json
+       - content/telegram/lordchrist/production-schedule.json
+diff --git a/.github/workflows/slot-watch-acceptance.yml b/.github/workflows/slot-watch-acceptance.yml
+index dfced357..41cc9033 100644
+--- a/.github/workflows/slot-watch-acceptance.yml
++++ b/.github/workflows/slot-watch-acceptance.yml
+@@ -3,6 +3,15 @@ name: Slot alert acceptance
+ on:
+   pull_request:
+     paths: &inputs
++      - src/video_channel_manager/platforms/http.py
++      - src/video_channel_manager/platforms/vk/flood_control.py
++      - src/video_channel_manager/platforms/vk/lock.py
++      - src/video_channel_manager/platforms/vk/models.py
++      - src/video_channel_manager/platforms/vk/quarantine.py
++      - src/video_channel_manager/platforms/vk/store.py
++      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
++      - src/video_channel_manager/platforms/vk/wall_safety.py
++      - src/video_channel_manager/platforms/vk/writer.py
+       - .github/workflows/slot-watch-acceptance.yml
+       - ops/lordchrist-slot-watch/**
+       - scripts/lordchrist_slot_*.py
+diff --git a/.github/workflows/svodka-custom-emoji-harvest.yml b/.github/workflows/svodka-custom-emoji-harvest.yml
+index 262d5d24..e6f490b3 100644
+--- a/.github/workflows/svodka-custom-emoji-harvest.yml
++++ b/.github/workflows/svodka-custom-emoji-harvest.yml
+@@ -5,6 +5,17 @@ on:
+     branches:
+       - main
+     paths:
++      - src/video_channel_manager/domain/enums.py
++      - src/video_channel_manager/domain/models.py
++      - src/video_channel_manager/platforms/http.py
++      - src/video_channel_manager/platforms/vk/flood_control.py
++      - src/video_channel_manager/platforms/vk/lock.py
++      - src/video_channel_manager/platforms/vk/models.py
++      - src/video_channel_manager/platforms/vk/quarantine.py
++      - src/video_channel_manager/platforms/vk/store.py
++      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
++      - src/video_channel_manager/platforms/vk/wall_safety.py
++      - src/video_channel_manager/platforms/vk/writer.py
+       - "content/telegram/svodka/custom-emoji-exemplars.json"
+       - "src/video_channel_manager/telegram_custom_emoji_harvest.py"
+       - "src/video_channel_manager/telegram_html_entities.py"
+@@ -22,6 +33,17 @@ on:
+     branches:
+       - main
+     paths:
++      - src/video_channel_manager/domain/enums.py
++      - src/video_channel_manager/domain/models.py
++      - src/video_channel_manager/platforms/http.py
++      - src/video_channel_manager/platforms/vk/flood_control.py
++      - src/video_channel_manager/platforms/vk/lock.py
++      - src/video_channel_manager/platforms/vk/models.py
++      - src/video_channel_manager/platforms/vk/quarantine.py
++      - src/video_channel_manager/platforms/vk/store.py
++      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
++      - src/video_channel_manager/platforms/vk/wall_safety.py
++      - src/video_channel_manager/platforms/vk/writer.py
+       - "content/telegram/svodka/custom-emoji-exemplars.json"
+       - "src/video_channel_manager/telegram_custom_emoji_harvest.py"
+       - "src/video_channel_manager/telegram_html_entities.py"
+diff --git a/.github/workflows/svodka-rollout-candidate.yml b/.github/workflows/svodka-rollout-candidate.yml
+index 57557ed1..9e8714b2 100644
+--- a/.github/workflows/svodka-rollout-candidate.yml
++++ b/.github/workflows/svodka-rollout-candidate.yml
+@@ -3,6 +3,15 @@ name: Svodka rollout candidate
+ on:
+   pull_request:
+     paths:
++      - src/video_channel_manager/platforms/http.py
++      - src/video_channel_manager/platforms/vk/flood_control.py
++      - src/video_channel_manager/platforms/vk/lock.py
++      - src/video_channel_manager/platforms/vk/models.py
++      - src/video_channel_manager/platforms/vk/quarantine.py
++      - src/video_channel_manager/platforms/vk/store.py
++      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
++      - src/video_channel_manager/platforms/vk/wall_safety.py
++      - src/video_channel_manager/platforms/vk/writer.py
+       - "content/telegram/svodka/**"
+       - "content/telegram/channels/svodka*.json"
+       - "src/video_channel_manager/svodka_queue.py"
+diff --git a/tests/test_github_action_pins.py b/tests/test_github_action_pins.py
+index 4e687081..4e96d240 100644
+--- a/tests/test_github_action_pins.py
++++ b/tests/test_github_action_pins.py
+@@ -160,3 +160,34 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
+                     f"{candidate.relative_to(repo_root)}:{lineno} must use forced +refs/heads/... refspec "
+                     f"when fetching into refs/remotes/origin/: {line.strip()!r}"
+                 )
++
++
++def test_lordchrist_publisher_group_never_cancels_an_in_flight_run() -> None:
++    """H14: the shared mutex is intentional; a newer run must not cancel a send.
++
++    `cancel-in-progress: true` on a reconcile/editorial workflow would let a
++    newly dispatched recovery cancel an in-flight publisher inside the same
++    concurrency group, which can interrupt a provider mutation. The safe
++    remediation is the claim-lease diagnosis (`inspect-claim`), not cancellation.
++    """
++
++    group = "lordchrist-telegram-publisher"
++    members: list[str] = []
++    for path in sorted(WORKFLOW_DIR.glob("*.yml")):
++        data = yaml.safe_load(path.read_text(encoding="utf-8"))
++        concurrencies = []
++        if isinstance(data.get("concurrency"), dict):
++            concurrencies.append(data["concurrency"])
++        for job in (data.get("jobs") or {}).values():
++            if isinstance(job.get("concurrency"), dict):
++                concurrencies.append(job["concurrency"])
++        for entry in concurrencies:
++            if entry.get("group") == group:
++                members.append(path.name)
++                assert entry.get("cancel-in-progress") is not True, (
++                    f"{path.name} must not cancel an in-flight run in {group}"
++                )
++
++    assert len(members) >= 8, members
++    assert "lordchrist-reconcile-provider-outcome.yml" in members
++    assert "lordchrist-quote-v6-publisher.yml" in members
+diff --git a/tests/test_telegram_dispatch_claim.py b/tests/test_telegram_dispatch_claim.py
+index d741a63b..12fb3ad0 100644
+--- a/tests/test_telegram_dispatch_claim.py
++++ b/tests/test_telegram_dispatch_claim.py
+@@ -1,13 +1,22 @@
+ from __future__ import annotations
+ 
++import json
++import os
+ import subprocess
++import sys
+ from concurrent.futures import ThreadPoolExecutor
+ from pathlib import Path
+ from threading import Barrier
+ 
+ import pytest
+ 
+-from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim, dispatch_state_paths
++from video_channel_manager.telegram_dispatch_claim import (
++    claim_lease_document,
++    claim_lease_path,
++    consume_dispatch_claim,
++    describe_claim,
++    dispatch_state_paths,
++)
+ 
+ BRANCH = "state/test-telegram"
+ CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
+@@ -256,3 +265,105 @@ def test_outcome_without_claim_is_recovery_only(repository):
+     with pytest.raises(ValueError, match="outcome already recorded"):
+         consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
+     assert not (root / CLAIM).exists()
++
++
++def _reaped_child_pid() -> int:
++    child = subprocess.Popen([sys.executable, "-c", "pass"])
++    child.wait(timeout=15)
++    return child.pid
++
++
++def _write_lease(claim: Path, envelope: str, *, pid: int) -> Path:
++    lease = claim_lease_path(claim)
++    document = claim_lease_document(envelope)
++    document["pid"] = pid
++    lease.parent.mkdir(parents=True, exist_ok=True)
++    lease.write_text(json.dumps(document, sort_keys=True) + "\n", encoding="utf-8")
++    return lease
++
++
++def test_consume_records_a_lease_that_diagnoses_a_live_claim(repository):
++    root = repository("first")
++    claim = root / CLAIM
++    consume(root, BRANCH, claim, ENVELOPE, git)
++
++    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
++
++    assert report["claim_present"] is True
++    assert report["claim_matches_envelope"] is True
++    assert report["outcome_present"] is False
++    assert report["lease_present"] is True
++    assert report["lease_matches_envelope"] is True
++    assert report["claim_pid"] == os.getpid()
++    assert report["claim_pid_alive"] is True
++    assert report["verdict"] == "live_claim"
++    assert report["resend_permitted"] is False
++
++
++def test_describe_claim_reports_a_proven_dead_holder_without_resend(repository):
++    root = repository("first")
++    claim = root / CLAIM
++    claim.parent.mkdir(parents=True, exist_ok=True)
++    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
++    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
++
++    unresolved = describe_claim(claim, ENVELOPE)
++    assert unresolved["verdict"] == "claim_holder_unresolved"
++    assert unresolved["claim_pid_alive"] is None
++
++    resolved = describe_claim(claim, ENVELOPE, resolve_pid=True)
++    assert resolved["verdict"] == "stale_claim_proven_dead_holder"
++    assert resolved["claim_pid_alive"] is False
++    assert resolved["resend_permitted"] is False
++
++
++def test_describe_claim_reports_recorded_outcome(repository):
++    root = repository("first")
++    claim = root / CLAIM
++    claim.parent.mkdir(parents=True, exist_ok=True)
++    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
++    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
++    claim.with_name("outcome.json").write_text("{}\n", encoding="utf-8")
++
++    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
++
++    assert report["outcome_present"] is True
++    assert report["verdict"] == "outcome_recorded"
++    assert report["resend_permitted"] is False
++
++
++def test_lease_for_another_envelope_is_not_trusted(repository):
++    root = repository("first")
++    claim = root / CLAIM
++    claim.parent.mkdir(parents=True, exist_ok=True)
++    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
++    _write_lease(claim, '{"intent_id":"different-intent"}', pid=os.getpid())
++
++    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
++
++    assert report["lease_matches_envelope"] is False
++    assert report["verdict"] == "live_claim"
++
++
++def test_orphan_lease_blocks_a_new_claim(repository):
++    root = repository("first")
++    claim = root / CLAIM
++    claim.parent.mkdir(parents=True, exist_ok=True)
++    lease = _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
++    git(root, "add", "--", lease.relative_to(root).as_posix())
++    git(
++        root,
++        "-c",
++        "user.name=fixture",
++        "-c",
++        "user.email=fixture@example.test",
++        "commit",
++        "--no-gpg-sign",
++        "-m",
++        "orphan lease",
++    )
++    git(root, "push", "origin", BRANCH)
++
++    with pytest.raises(ValueError, match="lease already exists"):
++        consume(root, BRANCH, claim, ENVELOPE, git)
++    assert not claim.exists()
+diff --git a/tests/test_telegram_multichannel_cli.py b/tests/test_telegram_multichannel_cli.py
+index 9984657c..e97a4ae9 100644
+--- a/tests/test_telegram_multichannel_cli.py
++++ b/tests/test_telegram_multichannel_cli.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import json
+ import sys
+ from datetime import UTC, datetime, timedelta
+ from pathlib import Path
+@@ -1108,3 +1109,52 @@ def test_blocking_head_cannot_be_reported_as_an_ineligible_tick(tmp_path, monkey
+     assert main() == 5
+     assert "strict queue blocked" in capsys.readouterr().out
+     assert not output.exists() and path.read_bytes() == before
++
++
++def test_inspect_claim_diagnoses_an_interrupted_send_without_resend(
++    monkeypatch: pytest.MonkeyPatch,
++    tmp_path: Path,
++    capsys: pytest.CaptureFixture[str],
++) -> None:
++    profile, release, ledger, envelope = _prepared_runtime()
++    _, _, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
++    release_path = tmp_path / "release.json"
++    envelope_path = tmp_path / "envelope.json"
++    save_release(release_path, release)
++    envelope_path.write_text(envelope.model_dump_json(), encoding="utf-8")
++
++    def crash(*args):
++        raise RuntimeError("simulated crash after claim")
++
++    monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._send_exact_payload", crash)
++    with pytest.raises(RuntimeError, match="simulated crash"):
++        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "outcome.json")
++
++    monkeypatch.setattr(
++        sys,
++        "argv",
++        [
++            "telegram_multichannel_cli",
++            "inspect-claim",
++            "--profile",
++            str(PROFILE_PATH),
++            "--release",
++            str(release_path),
++            "--ledger",
++            str(ledger_path),
++            "--envelope",
++            str(envelope_path),
++            "--resolve-pid",
++        ],
++    )
++    assert main() == 0
++    report = json.loads(capsys.readouterr().out)
++    assert report["resend_permitted"] is False
++    assert report["remote"]["claim_present"] is True
++    assert report["remote"]["outcome_present"] is False
++    assert report["remote"]["lease_matches_envelope"] is True
++    assert report["remote"]["verdict"] == "live_claim"
++
++    # Diagnosis must not become authority to replay the intent.
++    with pytest.raises(ValueError, match="already claimed"):
++        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")
 diff --git a/tests/test_vk_flood_control.py b/tests/test_vk_flood_control.py
 index 78ede4f9..c3b6b4f0 100644
 --- a/tests/test_vk_flood_control.py
@@ -125,8 +461,6 @@ index 78ede4f9..c3b6b4f0 100644
 +
 +    assert gate._is_reclaimable_stale_lock(120.0) is True
 +    assert observed == [dead]
-
-diff --git a/tests/test_vk_lock.py b/tests/test_vk_lock.py
 diff --git a/tests/test_vk_lock.py b/tests/test_vk_lock.py
 index 0a8e2326..a1e7cd54 100644
 --- a/tests/test_vk_lock.py
@@ -149,344 +483,3 @@ index 0a8e2326..a1e7cd54 100644
  def test_pid_dispatch_never_calls_os_kill_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
      monkeypatch.setattr("video_channel_manager.platforms.vk.lock.os.name", "nt")
      monkeypatch.setattr("video_channel_manager.platforms.vk.lock._windows_pid_is_running", lambda pid: pid == 42)
-
-diff --git a/tests/test_telegram_dispatch_claim.py b/tests/test_telegram_dispatch_claim.py
-diff --git a/tests/test_telegram_dispatch_claim.py b/tests/test_telegram_dispatch_claim.py
-index d741a63b..5fc9a66c 100644
---- a/tests/test_telegram_dispatch_claim.py
-+++ b/tests/test_telegram_dispatch_claim.py
-@@ -1,13 +1,22 @@
- from __future__ import annotations
- 
-+import json
-+import os
- import subprocess
-+import sys
- from concurrent.futures import ThreadPoolExecutor
- from pathlib import Path
- from threading import Barrier
- 
- import pytest
- 
--from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim, dispatch_state_paths
-+from video_channel_manager.telegram_dispatch_claim import (
-+    claim_lease_document,
-+    claim_lease_path,
-+    consume_dispatch_claim,
-+    describe_claim,
-+    dispatch_state_paths,
-+)
- 
- BRANCH = "state/test-telegram"
- CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
-@@ -256,3 +265,95 @@ def test_outcome_without_claim_is_recovery_only(repository):
-     with pytest.raises(ValueError, match="outcome already recorded"):
-         consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
-     assert not (root / CLAIM).exists()
-+
-+
-+def _reaped_child_pid() -> int:
-+    child = subprocess.Popen([sys.executable, "-c", "pass"])
-+    child.wait(timeout=15)
-+    return child.pid
-+
-+
-+def _write_lease(claim: Path, envelope: str, *, pid: int) -> Path:
-+    lease = claim_lease_path(claim)
-+    document = claim_lease_document(envelope)
-+    document["pid"] = pid
-+    lease.parent.mkdir(parents=True, exist_ok=True)
-+    lease.write_text(json.dumps(document, sort_keys=True) + "\n", encoding="utf-8")
-+    return lease
-+
-+
-+def test_consume_records_a_lease_that_diagnoses_a_live_claim(repository):
-+    root = repository("first")
-+    claim = root / CLAIM
-+    consume(root, BRANCH, claim, ENVELOPE, git)
-+
-+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
-+
-+    assert report["claim_present"] is True
-+    assert report["claim_matches_envelope"] is True
-+    assert report["outcome_present"] is False
-+    assert report["lease_present"] is True
-+    assert report["lease_matches_envelope"] is True
-+    assert report["claim_pid"] == os.getpid()
-+    assert report["claim_pid_alive"] is True
-+    assert report["verdict"] == "live_claim"
-+    assert report["resend_permitted"] is False
-+
-+
-+def test_describe_claim_reports_a_proven_dead_holder_without_resend(repository):
-+    root = repository("first")
-+    claim = root / CLAIM
-+    claim.parent.mkdir(parents=True, exist_ok=True)
-+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
-+    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
-+
-+    unresolved = describe_claim(claim, ENVELOPE)
-+    assert unresolved["verdict"] == "claim_holder_unresolved"
-+    assert unresolved["claim_pid_alive"] is None
-+
-+    resolved = describe_claim(claim, ENVELOPE, resolve_pid=True)
-+    assert resolved["verdict"] == "stale_claim_proven_dead_holder"
-+    assert resolved["claim_pid_alive"] is False
-+    assert resolved["resend_permitted"] is False
-+
-+
-+def test_describe_claim_reports_recorded_outcome(repository):
-+    root = repository("first")
-+    claim = root / CLAIM
-+    claim.parent.mkdir(parents=True, exist_ok=True)
-+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
-+    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
-+    claim.with_name("outcome.json").write_text("{}\n", encoding="utf-8")
-+
-+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
-+
-+    assert report["outcome_present"] is True
-+    assert report["verdict"] == "outcome_recorded"
-+    assert report["resend_permitted"] is False
-+
-+
-+def test_lease_for_another_envelope_is_not_trusted(repository):
-+    root = repository("first")
-+    claim = root / CLAIM
-+    claim.parent.mkdir(parents=True, exist_ok=True)
-+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
-+    _write_lease(claim, '{"intent_id":"different-intent"}', pid=os.getpid())
-+
-+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
-+
-+    assert report["lease_matches_envelope"] is False
-+    assert report["verdict"] == "live_claim"
-+
-+
-+def test_orphan_lease_blocks_a_new_claim(repository):
-+    root = repository("first")
-+    claim = root / CLAIM
-+    claim.parent.mkdir(parents=True, exist_ok=True)
-+    lease = _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
-+    git(root, "add", "--", lease.relative_to(root).as_posix())
-+    git(root, "-c", "user.name=fixture", "-c", "user.email=fixture@example.test", "commit", "--no-gpg-sign", "-m", "orphan lease")
-+    git(root, "push", "origin", BRANCH)
-+
-+    with pytest.raises(ValueError, match="lease already exists"):
-+        consume(root, BRANCH, claim, ENVELOPE, git)
-+    assert not claim.exists()
-
-diff --git a/tests/test_telegram_multichannel_cli.py b/tests/test_telegram_multichannel_cli.py
-diff --git a/tests/test_telegram_multichannel_cli.py b/tests/test_telegram_multichannel_cli.py
-index 9984657c..e97a4ae9 100644
---- a/tests/test_telegram_multichannel_cli.py
-+++ b/tests/test_telegram_multichannel_cli.py
-@@ -1,5 +1,6 @@
- from __future__ import annotations
- 
-+import json
- import sys
- from datetime import UTC, datetime, timedelta
- from pathlib import Path
-@@ -1108,3 +1109,52 @@ def test_blocking_head_cannot_be_reported_as_an_ineligible_tick(tmp_path, monkey
-     assert main() == 5
-     assert "strict queue blocked" in capsys.readouterr().out
-     assert not output.exists() and path.read_bytes() == before
-+
-+
-+def test_inspect_claim_diagnoses_an_interrupted_send_without_resend(
-+    monkeypatch: pytest.MonkeyPatch,
-+    tmp_path: Path,
-+    capsys: pytest.CaptureFixture[str],
-+) -> None:
-+    profile, release, ledger, envelope = _prepared_runtime()
-+    _, _, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
-+    release_path = tmp_path / "release.json"
-+    envelope_path = tmp_path / "envelope.json"
-+    save_release(release_path, release)
-+    envelope_path.write_text(envelope.model_dump_json(), encoding="utf-8")
-+
-+    def crash(*args):
-+        raise RuntimeError("simulated crash after claim")
-+
-+    monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._send_exact_payload", crash)
-+    with pytest.raises(RuntimeError, match="simulated crash"):
-+        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "outcome.json")
-+
-+    monkeypatch.setattr(
-+        sys,
-+        "argv",
-+        [
-+            "telegram_multichannel_cli",
-+            "inspect-claim",
-+            "--profile",
-+            str(PROFILE_PATH),
-+            "--release",
-+            str(release_path),
-+            "--ledger",
-+            str(ledger_path),
-+            "--envelope",
-+            str(envelope_path),
-+            "--resolve-pid",
-+        ],
-+    )
-+    assert main() == 0
-+    report = json.loads(capsys.readouterr().out)
-+    assert report["resend_permitted"] is False
-+    assert report["remote"]["claim_present"] is True
-+    assert report["remote"]["outcome_present"] is False
-+    assert report["remote"]["lease_matches_envelope"] is True
-+    assert report["remote"]["verdict"] == "live_claim"
-+
-+    # Diagnosis must not become authority to replay the intent.
-+    with pytest.raises(ValueError, match="already claimed"):
-+        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")
-
-diff --git a/tests/test_github_action_pins.py b/tests/test_github_action_pins.py
-diff --git a/tests/test_github_action_pins.py b/tests/test_github_action_pins.py
-index 4e687081..4e96d240 100644
---- a/tests/test_github_action_pins.py
-+++ b/tests/test_github_action_pins.py
-@@ -160,3 +160,34 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
-                     f"{candidate.relative_to(repo_root)}:{lineno} must use forced +refs/heads/... refspec "
-                     f"when fetching into refs/remotes/origin/: {line.strip()!r}"
-                 )
-+
-+
-+def test_lordchrist_publisher_group_never_cancels_an_in_flight_run() -> None:
-+    """H14: the shared mutex is intentional; a newer run must not cancel a send.
-+
-+    `cancel-in-progress: true` on a reconcile/editorial workflow would let a
-+    newly dispatched recovery cancel an in-flight publisher inside the same
-+    concurrency group, which can interrupt a provider mutation. The safe
-+    remediation is the claim-lease diagnosis (`inspect-claim`), not cancellation.
-+    """
-+
-+    group = "lordchrist-telegram-publisher"
-+    members: list[str] = []
-+    for path in sorted(WORKFLOW_DIR.glob("*.yml")):
-+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-+        concurrencies = []
-+        if isinstance(data.get("concurrency"), dict):
-+            concurrencies.append(data["concurrency"])
-+        for job in (data.get("jobs") or {}).values():
-+            if isinstance(job.get("concurrency"), dict):
-+                concurrencies.append(job["concurrency"])
-+        for entry in concurrencies:
-+            if entry.get("group") == group:
-+                members.append(path.name)
-+                assert entry.get("cancel-in-progress") is not True, (
-+                    f"{path.name} must not cancel an in-flight run in {group}"
-+                )
-+
-+    assert len(members) >= 8, members
-+    assert "lordchrist-reconcile-provider-outcome.yml" in members
-+    assert "lordchrist-quote-v6-publisher.yml" in members
-
-diff --git a/.github/workflows/slot-watch-acceptance.yml b/.github/workflows/slot-watch-acceptance.yml
-diff --git a/.github/workflows/slot-watch-acceptance.yml b/.github/workflows/slot-watch-acceptance.yml
-index dfced357..41cc9033 100644
---- a/.github/workflows/slot-watch-acceptance.yml
-+++ b/.github/workflows/slot-watch-acceptance.yml
-@@ -3,6 +3,15 @@ name: Slot alert acceptance
- on:
-   pull_request:
-     paths: &inputs
-+      - src/video_channel_manager/platforms/http.py
-+      - src/video_channel_manager/platforms/vk/flood_control.py
-+      - src/video_channel_manager/platforms/vk/lock.py
-+      - src/video_channel_manager/platforms/vk/models.py
-+      - src/video_channel_manager/platforms/vk/quarantine.py
-+      - src/video_channel_manager/platforms/vk/store.py
-+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
-+      - src/video_channel_manager/platforms/vk/wall_safety.py
-+      - src/video_channel_manager/platforms/vk/writer.py
-       - .github/workflows/slot-watch-acceptance.yml
-       - ops/lordchrist-slot-watch/**
-       - scripts/lordchrist_slot_*.py
-
-diff --git a/.github/workflows/lordchrist-shorts-quality.yml b/.github/workflows/lordchrist-shorts-quality.yml
-diff --git a/.github/workflows/lordchrist-shorts-quality.yml b/.github/workflows/lordchrist-shorts-quality.yml
-index e19ccf46..3f5eae75 100644
---- a/.github/workflows/lordchrist-shorts-quality.yml
-+++ b/.github/workflows/lordchrist-shorts-quality.yml
-@@ -3,6 +3,15 @@ name: LordChrist Shorts provider-inert quality
- on:
-   pull_request:
-     paths:
-+      - src/video_channel_manager/platforms/http.py
-+      - src/video_channel_manager/platforms/vk/flood_control.py
-+      - src/video_channel_manager/platforms/vk/lock.py
-+      - src/video_channel_manager/platforms/vk/models.py
-+      - src/video_channel_manager/platforms/vk/quarantine.py
-+      - src/video_channel_manager/platforms/vk/store.py
-+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
-+      - src/video_channel_manager/platforms/vk/wall_safety.py
-+      - src/video_channel_manager/platforms/vk/writer.py
-       - content/telegram/lordchrist/shorts-feed-policy.json
-       - content/telegram/lordchrist/shorts-historical-duration-baseline-20260729.json
-       - content/telegram/lordchrist/production-schedule.json
-
-diff --git a/.github/workflows/svodka-custom-emoji-harvest.yml b/.github/workflows/svodka-custom-emoji-harvest.yml
-diff --git a/.github/workflows/svodka-custom-emoji-harvest.yml b/.github/workflows/svodka-custom-emoji-harvest.yml
-index 262d5d24..e6f490b3 100644
---- a/.github/workflows/svodka-custom-emoji-harvest.yml
-+++ b/.github/workflows/svodka-custom-emoji-harvest.yml
-@@ -5,6 +5,17 @@ on:
-     branches:
-       - main
-     paths:
-+      - src/video_channel_manager/domain/enums.py
-+      - src/video_channel_manager/domain/models.py
-+      - src/video_channel_manager/platforms/http.py
-+      - src/video_channel_manager/platforms/vk/flood_control.py
-+      - src/video_channel_manager/platforms/vk/lock.py
-+      - src/video_channel_manager/platforms/vk/models.py
-+      - src/video_channel_manager/platforms/vk/quarantine.py
-+      - src/video_channel_manager/platforms/vk/store.py
-+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
-+      - src/video_channel_manager/platforms/vk/wall_safety.py
-+      - src/video_channel_manager/platforms/vk/writer.py
-       - "content/telegram/svodka/custom-emoji-exemplars.json"
-       - "src/video_channel_manager/telegram_custom_emoji_harvest.py"
-       - "src/video_channel_manager/telegram_html_entities.py"
-@@ -22,6 +33,17 @@ on:
-     branches:
-       - main
-     paths:
-+      - src/video_channel_manager/domain/enums.py
-+      - src/video_channel_manager/domain/models.py
-+      - src/video_channel_manager/platforms/http.py
-+      - src/video_channel_manager/platforms/vk/flood_control.py
-+      - src/video_channel_manager/platforms/vk/lock.py
-+      - src/video_channel_manager/platforms/vk/models.py
-+      - src/video_channel_manager/platforms/vk/quarantine.py
-+      - src/video_channel_manager/platforms/vk/store.py
-+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
-+      - src/video_channel_manager/platforms/vk/wall_safety.py
-+      - src/video_channel_manager/platforms/vk/writer.py
-       - "content/telegram/svodka/custom-emoji-exemplars.json"
-       - "src/video_channel_manager/telegram_custom_emoji_harvest.py"
-       - "src/video_channel_manager/telegram_html_entities.py"
-
-diff --git a/.github/workflows/svodka-rollout-candidate.yml b/.github/workflows/svodka-rollout-candidate.yml
-diff --git a/.github/workflows/svodka-rollout-candidate.yml b/.github/workflows/svodka-rollout-candidate.yml
-index 57557ed1..9e8714b2 100644
---- a/.github/workflows/svodka-rollout-candidate.yml
-+++ b/.github/workflows/svodka-rollout-candidate.yml
-@@ -3,6 +3,15 @@ name: Svodka rollout candidate
- on:
-   pull_request:
-     paths:
-+      - src/video_channel_manager/platforms/http.py
-+      - src/video_channel_manager/platforms/vk/flood_control.py
-+      - src/video_channel_manager/platforms/vk/lock.py
-+      - src/video_channel_manager/platforms/vk/models.py
-+      - src/video_channel_manager/platforms/vk/quarantine.py
-+      - src/video_channel_manager/platforms/vk/store.py
-+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
-+      - src/video_channel_manager/platforms/vk/wall_safety.py
-+      - src/video_channel_manager/platforms/vk/writer.py
-       - "content/telegram/svodka/**"
-       - "content/telegram/channels/svodka*.json"
-       - "src/video_channel_manager/svodka_queue.py"

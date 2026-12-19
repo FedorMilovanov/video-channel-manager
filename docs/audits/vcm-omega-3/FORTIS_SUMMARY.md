@@ -64,14 +64,21 @@
 
 Принятие F1 добавило ребро импорта `flood_control → lock`, а `lock` тянет `writer` и ещё 8 модулей. Тест `tests/test_workflow_path_closure.py` (и `test_lordchrist_slot_acceptance.py`) это поймал: 4 workflow не наблюдали новый closure. Исправлено по установленному в репозитории паттерну (#1296/#1298 — «cover import closure in workflow paths filters»): добавлены 9 модулей в `paths:` у `slot-watch-acceptance.yml`, `lordchrist-shorts-quality.yml`, `svodka-custom-emoji-harvest.yml`, `svodka-rollout-candidate.yml`; в `svodka-custom-emoji-harvest.yml` добавлены ещё `domain/enums.py` и `domain/models.py` (затянуты новым ребром). Полный набор зелёный: **7393 passed, 5 skipped**.
 
-## 6. Владение файлами / координация
+## 6. Воспроизводимость и границы
+
+- RED в обоих verifier'ах воспроизводится **из коммита базы ветки `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`** (не из `HEAD`), поэтому проверка не деградирует после применения исправления.
+- Патчи `patches/01…03` — это буквальный `git diff 0fd98ad…` по изменённым путям; применение всех трёх к чистой базе даёт побайтово те же файлы (проверено в отдельном worktree).
+- `ruff check .` и `ruff format --check .` — чисто (33 замечания в audit-скриптах исправлены, а не подавлены конфигом; `# noqa: E402` — по установленному в репозитории образцу).
+- `repro/OUTPUTS.txt` сохранён как снимок OMEGA II; повторный прогон в исправленном дереве — `repro/OUTPUTS_AFTER_REMEDIATION.txt` (h09 теперь `second process refused` — это и есть регрессионное доказательство).
+
+## 7. Владение файлами / координация
 
 - AXIOM (`e84301e6`): H01/H02/H03/H04/H11/H15/H19 + общие первопричины. Patch H09 **передан** FORTIS, дубликата не создавалось.
 - VERITAS (`a0915097`): независимая проверка этой ветки; мутационное тестирование новых тестов.
 - CHRONOS: владелец Charnock (H05/H06/H07) — патчи переданы, не применены.
 - MAIN не обходился; реальных публикаций и provider mutations не выполнялось.
 
-## 7. Команды
+## 8. Команды
 
 ```sh
 PYTHONPATH=src /tmp/vcmvenv/bin/python docs/audits/vcm-omega-3/verify/fortis_h09_lock.py

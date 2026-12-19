@@ -2,6 +2,7 @@
 
 Uses the real reviewed Series 04 release artifact, so the probe is not synthetic.
 """
+
 from __future__ import annotations
 
 import sys
@@ -10,8 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
 
-from video_channel_manager.telegram_multichannel_release import load_release
-from video_channel_manager.telegram_publication_freshness import publication_deadline
+from video_channel_manager.telegram_multichannel_release import load_release  # noqa: E402
+from video_channel_manager.telegram_publication_freshness import publication_deadline  # noqa: E402
 
 RELEASE = ROOT / "content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-runtime.json"
 WORKFLOW = ROOT / ".github/workflows/legendary-poet-illustrated-quiz.yml"

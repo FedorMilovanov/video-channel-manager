@@ -12,17 +12,19 @@ NEGATIVE CONTROL: a lease whose PID is provably dead is reported as
 Usage:
     PYTHONPATH=src python docs/audits/vcm-omega-3/verify/fortis_h12_claim.py
 """
+
 from __future__ import annotations
 
 import shutil
 import subprocess
-import time
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC = ROOT / "src"
+# Branch base = the pre-remediation tree; RED is reproduced from this exact commit.
+BASE_SHA = "0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f"
 REL = "src/video_channel_manager/telegram_dispatch_claim.py"
 
 CONSUME = """
@@ -87,8 +89,10 @@ def scratch(original: bool) -> str:
     shutil.copytree(SRC, scratch_src)
     if original:
         text = subprocess.run(
-            ["git", "-C", str(ROOT), "show", f"HEAD:{REL}"],
-            capture_output=True, text=True, check=True,
+            ["git", "-C", str(ROOT), "show", f"{BASE_SHA}:{REL}"],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout
         (scratch_src / Path(REL).relative_to("src")).write_text(text, encoding="utf-8")
     return str(scratch_src)
@@ -124,7 +128,9 @@ def main() -> int:
         RESULTS.append(
             (
                 "GREEN remediated claim resolves its live holder",
-                green["lease_present"] is True and green["verdict"] == "live_claim" and green["resend_permitted"] is False,
+                green["lease_present"] is True
+                and green["verdict"] == "live_claim"
+                and green["resend_permitted"] is False,
                 f"verdict={green['verdict']} pid={green['claim_pid']} alive={green['claim_pid_alive']}",
             )
         )

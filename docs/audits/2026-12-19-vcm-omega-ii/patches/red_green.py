@@ -9,6 +9,7 @@ NEGATIVE CONTROL: the probe is run against an unrelated file/patch to show it is
 Usage:
     PYTHONPATH=src python docs/audits/2026-12-19-vcm-omega-ii/patches/red_green.py
 """
+
 from __future__ import annotations
 
 import os
@@ -100,7 +101,6 @@ def check_h01_h02() -> None:
 def check_h07() -> None:
     original_yml = read(ROOT / ".github/workflows/lordchrist-charnock-scheduled-reissue.yml")
     patched_yml = read(WORK / "charnock.yml")
-    original_sh = read(ROOT / "scripts/lordchrist_charnock_reschedule.sh")
     patched_sh = read(WORK / "charnock.sh")
     needle = "publication-ledger.json"
     red = not has_always_artifact(original_yml, needle)
@@ -114,7 +114,9 @@ def check_h07() -> None:
 
 def check_h09() -> None:
     env = dict(os.environ, PYTHONPATH=str(ROOT / "src"), VCM_AUDIT_SRC=str(ROOT / "src"))
-    red = subprocess.run([PY, str(REPRO / "h09_vk_flood_lock_steal.py")], capture_output=True, text=True, env=env)
+    red = subprocess.run(
+        [PY, str(REPRO / "h09_vk_flood_lock_steal.py")], capture_output=True, text=True, env=env, check=False
+    )
     red_defect = "SECOND PROCESS ENTERED" in red.stdout
     record("H09", "RED", red_defect, red.stdout.strip().splitlines()[-1] if red.stdout.strip() else red.stderr[-200:])
 
@@ -124,10 +126,15 @@ def check_h09() -> None:
         shutil.copyfile(WORK / "flood_control.py", scratch / "video_channel_manager/platforms/vk/flood_control.py")
         green_env = dict(os.environ, PYTHONPATH=str(scratch), VCM_AUDIT_SRC=str(scratch))
         green = subprocess.run(
-            [PY, str(REPRO / "h09_vk_flood_lock_steal.py")], capture_output=True, text=True, env=green_env
+            [PY, str(REPRO / "h09_vk_flood_lock_steal.py")], capture_output=True, text=True, env=green_env, check=False
         )
     green_fixed = "second process refused" in green.stdout
-    record("H09", "GREEN", green_fixed, green.stdout.strip().splitlines()[-1] if green.stdout.strip() else green.stderr[-200:])
+    record(
+        "H09",
+        "GREEN",
+        green_fixed,
+        green.stdout.strip().splitlines()[-1] if green.stdout.strip() else green.stderr[-200:],
+    )
     # NEGATIVE CONTROL: the unpatched module must still fail the probe when the
     # scratch tree is copied without the patched file.
     with tempfile.TemporaryDirectory() as td:
@@ -135,9 +142,14 @@ def check_h09() -> None:
         shutil.copytree(ROOT / "src", scratch)
         neg_env = dict(os.environ, PYTHONPATH=str(scratch), VCM_AUDIT_SRC=str(scratch))
         neg = subprocess.run(
-            [PY, str(REPRO / "h09_vk_flood_lock_steal.py")], capture_output=True, text=True, env=neg_env
+            [PY, str(REPRO / "h09_vk_flood_lock_steal.py")], capture_output=True, text=True, env=neg_env, check=False
         )
-    record("H09", "NEGATIVE_CONTROL", "SECOND PROCESS ENTERED" in neg.stdout, "unpatched scratch copy still violates mutual exclusion")
+    record(
+        "H09",
+        "NEGATIVE_CONTROL",
+        "SECOND PROCESS ENTERED" in neg.stdout,
+        "unpatched scratch copy still violates mutual exclusion",
+    )
 
 
 def main() -> int:

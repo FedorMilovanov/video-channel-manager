@@ -10,6 +10,7 @@ NEGATIVE CONTROL: a lock whose PID is alive is never reclaimed; a lock whose PID
 Usage:
     PYTHONPATH=src python docs/audits/vcm-omega-3/verify/fortis_h09_lock.py
 """
+
 from __future__ import annotations
 
 import os
@@ -22,6 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 SRC = ROOT / "src"
+# Branch base = the pre-remediation tree; RED is reproduced from this exact commit.
+BASE_SHA = "0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f"
 REL = "src/video_channel_manager/platforms/vk/flood_control.py"
 
 HOLDER = """
@@ -71,7 +74,7 @@ def run_probe(src: str) -> tuple[bool, str]:
             "except TimeoutError:\n"
             "    print('REFUSED')\n"
         )
-        result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=30)
+        result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=30, check=False)
         proc.kill()
         out = result.stdout.strip()
         entered = "ENTERED" in out
@@ -83,8 +86,10 @@ def scratch_with_original() -> str:
     scratch = Path(td) / "src"
     shutil.copytree(SRC, scratch)
     original = subprocess.run(
-        ["git", "-C", str(ROOT), "show", f"HEAD:{REL}"],
-        capture_output=True, text=True, check=True,
+        ["git", "-C", str(ROOT), "show", f"{BASE_SHA}:{REL}"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     (scratch / Path(REL).relative_to("src")).write_text(original, encoding="utf-8")
     return str(scratch)
@@ -106,7 +111,9 @@ def main() -> int:
         gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
         proc = subprocess.Popen([sys.executable, "-c", "pass"])
         proc.wait(timeout=15)
-        gate.lock_path.write_text(f"{os.uname().nodename if hasattr(os, 'uname') else 'host'} {proc.pid} n\n", encoding="utf-8")
+        gate.lock_path.write_text(
+            f"{os.uname().nodename if hasattr(os, 'uname') else 'host'} {proc.pid} n\n", encoding="utf-8"
+        )
         dead_reclaimed = gate._is_reclaimable_stale_lock(120.0)
         gate.lock_path.write_text(f"host {os.getpid()} n\n", encoding="utf-8")
         live_reclaimed = gate._is_reclaimable_stale_lock(120.0)

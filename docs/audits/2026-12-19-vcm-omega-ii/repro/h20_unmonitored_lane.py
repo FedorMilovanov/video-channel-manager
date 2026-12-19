@@ -2,6 +2,7 @@
 `review_lanes`, so the daily backlog report can stay green while a whole content
 type is silently silent.
 """
+
 from __future__ import annotations
 
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
 
-from video_channel_manager.queue_lifecycle import evaluate_queue, load_registry
+from video_channel_manager.queue_lifecycle import evaluate_queue, load_registry  # noqa: E402
 
 
 def main() -> int:
