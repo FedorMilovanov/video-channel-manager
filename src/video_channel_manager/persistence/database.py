@@ -68,6 +68,10 @@ class Database:
     def create_schema(self) -> None:
         """Development/bootstrap helper. Production changes use Alembic migrations."""
 
+        # Register ORM models defined outside persistence.models so table creation
+        # does not depend on caller import order (H10).
+        import video_channel_manager.instagram.local_resumable  # noqa: F401
+
         Base.metadata.create_all(self.engine)
 
     def close(self) -> None:

@@ -837,7 +837,7 @@ jobs:
 
       - name: Capture exact Lordchrist provider outcome
         id: capture_outcome
-        if: steps.persist_intent.outputs.persisted == 'true' && steps.pre_send_quality.outcome == 'success' && steps.send.outcome == 'success' && !cancelled()
+        if: ${{ !cancelled() && steps.persist_intent.outputs.persisted == 'true' && steps.pre_send_quality.outcome == 'success' && steps.send.outputs.exit_code != '' }}
         shell: bash
         run: |
           set -euo pipefail

@@ -145,6 +145,12 @@ def test_no_provider_step_ends_in_an_unconditional_success() -> None:
             "historical_send",
             "exit_code",
         ),
+        (
+            "lordchrist-telegram-poster.yml",
+            "Capture exact Lordchrist provider outcome",
+            "send",
+            "exit_code",
+        ),
     ],
 )
 def test_downstream_outcome_steps_run_when_send_exits_nonzero(

@@ -1186,10 +1186,18 @@ def _retired_publication_id(path: Path, payload: dict[str, Any]) -> str | None:
     _validate_state_identity(path, payload)
     if payload.get("disposition") != "retired_no_replay" or payload.get("provider_retry_forbidden") is not True:
         raise ValueError(f"invalid LordChrist retirement disposition in {path}")
-    publication_id = str(payload.get("publication_id") or "").strip()
-    if not publication_id:
-        raise ValueError(f"LordChrist retirement has no publication_id in {path}")
-    return publication_id
+    sibling_ledger = path.parent / "publication-ledger.json"
+    if not sibling_ledger.is_file():
+        raise ValueError(f"LordChrist retirement has no sibling publication-ledger.json: {path}")
+    from video_channel_manager.lordchrist_research_retirement import load_lordchrist_research_retirement
+    from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger
+
+    ledger_payload = _read_json_object(sibling_ledger)
+    try:
+        ledger = GenericPublicationLedger.model_validate(ledger_payload)
+    except ValidationError as exc:
+        raise ValueError(f"invalid sibling ledger for LordChrist retirement {path}: {exc}") from exc
+    return load_lordchrist_research_retirement(path, ledger=ledger).publication_id
 
 
 def _require_effect_tracks_clear(
