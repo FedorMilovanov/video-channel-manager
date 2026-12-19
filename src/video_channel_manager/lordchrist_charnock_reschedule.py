@@ -922,6 +922,7 @@ def _select_due(
     queue = load_telegraph_queue(args.repo_root / DEFAULT_QUEUE_PATH, args.repo_root)
     item = _find_item(queue, args.publication_id)
     if versioned and args.stage != "verify":
+        assert calendar_version is not None
         _require_recovery_day_available(
             queue, ledger, args.publication_id, local.date(), calendar_version=calendar_version
         )
