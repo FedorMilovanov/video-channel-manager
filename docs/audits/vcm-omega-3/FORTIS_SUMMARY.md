@@ -72,14 +72,28 @@
 - `scripts/coverage_ratchet.py` — чисто: 354 модуля на или выше записанных порогов, total 90.74%. Новый код сначала уронил два модуля ниже их порога 90.00 (`flood_control` 89.63 %, `telegram_dispatch_claim` 89.04 %) — добавлены 13 тестов защитных веток (итог 98.52 % и 93.15 %). Пороги в `docs/operations/coverage-ratchet.json` **не понижались**.
 - `repro/OUTPUTS.txt` сохранён как снимок OMEGA II; повторный прогон в исправленном дереве — `repro/OUTPUTS_AFTER_REMEDIATION.txt` (h09 теперь `second process refused` — это и есть регрессионное доказательство).
 
-## 7. Владение файлами / координация
+## 7. Явно не трогали (чтобы дефект не потерялся)
+
+| Дефект | Почему не в этой ветке | Куда передан |
+|---|---|---|
+| **H17** — `platforms/http.py:314-315`: дефолты `follow_redirects=True, trust_env=True` для **мутаций** | Общий HTTP-слой затрагивает всех провайдеров и все тесты; изменение дефолтов — архитектурное решение, а не локальное исправление. Требует владельца + проверки у AXIOM (общие первопричины). | AXIOM / владелец |
+| **H13** (часть Charnock) — `HttpxLiveTransport.post_json` 429 → `raw HTTPStatusError` без `provider_effect` | Charnock — зона CHRONOS | CHRONOS |
+| **H13** (расхождение legacy↔rich по 429 retryable) | Не классифицировано как дефект публикации: оба рантайма дадут `confirmed_absent`; менять таксономию effect без владельца — расширение объёма | VERITAS (реестр) / владелец |
+| **H10** — `create_all` зависит от порядка импорта (12 vs 13 таблиц) | Не зона FORTIS; требует решения по схеме БД | VERITAS / владелец |
+| **H20** — `observed=None` → `unmonitored`, `review_lanes` исключает unmonitored | Наблюдаемость, не зона FORTIS | VERITAS / владелец |
+| **H05/H06/H08** — Charnock слот/календарь/widget 1595 | Зона CHRONOS | CHRONOS |
+
+## 8. Владение файлами / координация
 
 - AXIOM (`e84301e6`): H01/H02/H03/H04/H11/H15/H19 + общие первопричины. Patch H09 **передан** FORTIS, дубликата не создавалось.
 - VERITAS (`a0915097`): независимая проверка этой ветки; мутационное тестирование новых тестов.
 - CHRONOS: владелец Charnock (H05/H06/H07) — патчи переданы, не применены.
 - MAIN не обходился; реальных публикаций и provider mutations не выполнялось.
+- **PR #1315** — https://github.com/FedorMilovanov/video-channel-manager/pull/1315 (base `main`, head `arena/251c92ad-video-channel-manager`).
+- **CI зелёный на `bbc5b52c`** (run `50548625132`): `Early lint and scope`, `quality (3.11/3.12/3.13)`, `PowerShell Linux 7 / Windows 5.1 / Windows 7`, `gitleaks`, `milovi-gap-read`, `permanent-feed-contract`, `harvest`, `local-delivery`, `provider-inert-quality`, `build-review-artifact` — все `pass`.
+- Charnock-хендофф опубликован в issue #997 (комментарий с двумя proposed-патчами).
 
-## 8. Команды
+## 9. Команды
 
 ```sh
 PYTHONPATH=src /tmp/vcmvenv/bin/python docs/audits/vcm-omega-3/verify/fortis_h09_lock.py
