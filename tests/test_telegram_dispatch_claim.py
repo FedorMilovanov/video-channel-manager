@@ -367,3 +367,52 @@ def test_orphan_lease_blocks_a_new_claim(repository):
     with pytest.raises(ValueError, match="lease already exists"):
         consume(root, BRANCH, claim, ENVELOPE, git)
     assert not claim.exists()
+
+
+def test_describe_claim_reports_an_absent_claim(tmp_path: Path) -> None:
+    report = describe_claim(tmp_path / "absent.json", ENVELOPE)
+
+    assert report["verdict"] == "no_claim"
+    assert report["claim_present"] is False
+    assert report["resend_permitted"] is False
+
+
+def test_describe_claim_ignores_an_unreadable_lease(repository) -> None:
+    root = repository("first")
+    consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
+    claim_lease_path(root / CLAIM).write_text("{not json", encoding="utf-8")
+
+    report = describe_claim(root / CLAIM, ENVELOPE, resolve_pid=True)
+
+    assert report["lease_present"] is False
+    assert report["verdict"] == "claim_without_lease"
+    assert report["resend_permitted"] is False
+
+
+def test_missing_remote_ref_is_rejected(repository) -> None:
+    root = repository("first")
+
+    def blind(directory, *args):
+        if args[0] == "ls-remote":
+            return ""
+        return git(directory, *args)
+
+    with pytest.raises(ValueError, match="remote ref is missing or ambiguous"):
+        consume(root, BRANCH, root / CLAIM, ENVELOPE, blind)
+
+
+def test_claim_path_must_be_an_exact_json_path(repository) -> None:
+    root = repository("first")
+
+    with pytest.raises(ValueError, match="redirected or invalid"):
+        consume(root, BRANCH, root / "claim.txt", ENVELOPE, git)
+
+
+def test_lease_path_must_not_be_redirected(repository) -> None:
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim_lease_path(claim).symlink_to(root / "target.json")
+
+    with pytest.raises(ValueError, match="lease path is redirected or invalid"):
+        consume(root, BRANCH, claim, ENVELOPE, git)

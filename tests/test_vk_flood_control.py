@@ -352,3 +352,170 @@ def test_flood_gate_delegates_pid_liveness_to_the_lock_module(
 
     assert gate._is_reclaimable_stale_lock(120.0) is True
     assert observed == [dead]
+
+
+def test_stale_lock_probe_reports_a_missing_lock_as_not_reclaimable(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+
+    assert gate._is_reclaimable_stale_lock(120.0) is False
+
+
+def test_stale_lock_probe_reports_an_unreadable_lock_as_not_reclaimable(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.mkdir()
+
+    try:
+        assert gate._is_reclaimable_stale_lock(120.0) is False
+    finally:
+        gate.lock_path.rmdir()
+
+
+def test_stale_lock_probe_uses_the_grace_period_only_for_unparseable_payloads(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    host = socket.gethostname()
+
+    gate.lock_path.write_text(f"{host} not-a-pid nonce\n", encoding="utf-8")
+    assert gate._is_reclaimable_stale_lock(1.0) is False
+    assert gate._is_reclaimable_stale_lock(120.0) is True
+
+    gate.lock_path.write_text("not-a-pid legacy-nonce\n", encoding="utf-8")
+    assert gate._is_reclaimable_stale_lock(1.0) is False
+    assert gate._is_reclaimable_stale_lock(120.0) is True
+
+    gate.lock_path.write_text("corrupt\n", encoding="utf-8")
+    assert gate._is_reclaimable_stale_lock(1.0) is False
+    assert gate._is_reclaimable_stale_lock(120.0) is True
+
+    gate.lock_path.write_text("\n", encoding="utf-8")
+    assert gate._is_reclaimable_stale_lock(120.0) is True
+
+
+def test_quarantine_stale_lock_tolerates_a_lock_that_vanishes(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+
+    gate._quarantine_stale_lock()
+
+
+def test_quarantine_stale_lock_tolerates_an_unmovable_quarantine(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text("payload\n", encoding="utf-8")
+
+    def refused_replace(source: object, target: object) -> None:
+        raise OSError(5, "simulated rename failure")
+
+    monkeypatch.setattr(vk_flood_control.os, "replace", refused_replace)
+    gate._quarantine_stale_lock()
+    assert gate.lock_path.exists()
+
+
+def test_quarantine_stale_lock_tolerates_an_unremovable_quarantine(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text("payload\n", encoding="utf-8")
+
+    def refused_unlink(self: Path, *args: object, **kwargs: object) -> None:
+        raise OSError(5, "simulated unlink failure")
+
+    monkeypatch.setattr(vk_flood_control.Path, "unlink", refused_unlink)
+    gate._quarantine_stale_lock()
+    assert not gate.lock_path.exists()
+
+
+def test_mutation_lock_propagates_an_unexpected_open_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+
+    def refused_open(path: object, flags: int, mode: int = 0o777) -> int:
+        raise OSError(5, "simulated unexpected open failure")
+
+    monkeypatch.setattr(vk_flood_control.os, "open", refused_open)
+    with pytest.raises(OSError, match="simulated unexpected open failure"):
+        with gate._mutation_lock(timeout_seconds=1.0):
+            pass
+
+
+def test_mutation_lock_releases_a_partially_written_descriptor(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+
+    def refused_write(descriptor: int, payload: bytes) -> int:
+        raise OSError(5, "simulated write failure")
+
+    monkeypatch.setattr(vk_flood_control.os, "write", refused_write)
+    with pytest.raises(OSError, match="simulated write failure"):
+        with gate._mutation_lock(timeout_seconds=1.0):
+            pass
+    assert not gate.lock_path.exists()
+
+
+def test_mutation_lock_tolerates_a_lock_replaced_underneath(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+
+    with gate._mutation_lock(timeout_seconds=2.0):
+        gate.lock_path.unlink()
+        gate.lock_path.mkdir()
+
+    gate.lock_path.rmdir()
+
+
+def test_mutation_lock_waits_out_windows_contention_when_the_lock_vanishes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text("held\n", encoding="utf-8")
+    original_open = vk_flood_control.os.open
+    attempts = 0
+
+    def flaky_open(path: object, flags: int, mode: int = 0o777) -> int:
+        nonlocal attempts
+        if Path(path) == gate.lock_path and attempts == 0:
+            attempts += 1
+            gate.lock_path.unlink()
+            raise PermissionError(13, "simulated Windows O_EXCL contention", str(path))
+        return original_open(path, flags, mode)
+
+    monkeypatch.setattr(vk_flood_control.os, "open", flaky_open)
+    monkeypatch.setattr(vk_flood_control, "_WINDOWS_LOCK_PERMISSION_IS_CONTENTION", True)
+    monkeypatch.setattr(vk_flood_control.time, "sleep", lambda _seconds: None)
+
+    with gate._mutation_lock(timeout_seconds=2.0):
+        pass
+
+    assert attempts == 1
+
+
+def test_mutation_lock_refuses_to_wait_out_a_real_permission_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text("held\n", encoding="utf-8")
+    original_open = vk_flood_control.os.open
+
+    def denied_open(path: object, flags: int, mode: int = 0o777) -> int:
+        if Path(path) == gate.lock_path:
+            raise PermissionError(13, "simulated access denied", str(path))
+        return original_open(path, flags, mode)
+
+    monkeypatch.setattr(vk_flood_control.os, "open", denied_open)
+    monkeypatch.setattr(vk_flood_control, "_WINDOWS_LOCK_PERMISSION_IS_CONTENTION", False)
+
+    with pytest.raises(PermissionError, match="simulated access denied"):
+        with gate._mutation_lock(timeout_seconds=1.0):
+            pass

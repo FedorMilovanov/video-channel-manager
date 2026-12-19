@@ -1,27 +1,27 @@
-# FORTIS verification log — 2026-12-19T22:08:11Z
+# FORTIS verification log — 2026-12-19T22:32:37Z
 
 RED is reproduced from the branch base commit 0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f.
 
 ## H09 VK flood-control lock liveness
 PASS  RED live-holder lock stolen by pre-remediation code         ENTERED
 PASS  GREEN remediated code refuses a live holder                 REFUSED
-PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=95907
-PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=95901
+PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=125847
+PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=125841
 
 4/4 checks passed
 exit=0
 
 ## H12 dispatch-claim lease diagnosis
 PASS  RED pre-remediation claim has no lease evidence             lease_present=False verdict=claim_without_lease
-PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=95988 alive=True
-PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=96079
+PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=125928 alive=True
+PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=126019
 
 3/3 checks passed
 exit=0
 
 ## H14 concurrency policy pin
 .                                                                        [100%]
-1 passed in 0.46s
+1 passed in 0.42s
 exit=0
 
 ## Lint and format (CI gate)
@@ -29,7 +29,11 @@ All checks passed!
 ruff_check_exit=0
 1611 files already formatted
 
+## Coverage ratchet (CI gate)
+coverage ratchet: 354 modules at or above their recorded floors (total 90.74%)
+ratchet_exit=0
+
 ## Full suite
 ........................................................................ [ 99%]
-......................................................                   [100%]
-7393 passed, 5 skipped in 104.15s (0:01:44)
+......................................................................   [100%]
+7409 passed, 5 skipped in 106.31s (0:01:46)
