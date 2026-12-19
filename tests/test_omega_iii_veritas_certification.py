@@ -49,9 +49,7 @@ def test_m1_m15_cross_track_guard_flags_may_exist_and_honors_retired_filter() ->
     # M1: non-dispatching entry with provider_effect='may_exist' must still block.
     assert unresolved_provider_effect_ids([clean_published, pending_ambiguous]) == ("pub-ambiguous",)
     with pytest.raises(ValueError, match="pub-ambiguous"):
-        require_no_unresolved_provider_effects_across_tracks(
-            tracks={"track-a": [clean_published, pending_ambiguous]}
-        )
+        require_no_unresolved_provider_effects_across_tracks(tracks={"track-a": [clean_published, pending_ambiguous]})
 
     # M15: explicitly retired entries must be excluded without clearing non-retired ones.
     assert (
@@ -61,13 +59,10 @@ def test_m1_m15_cross_track_guard_flags_may_exist_and_honors_retired_filter() ->
         )
         == ()
     )
-    assert (
-        unresolved_provider_effect_ids(
-            [retired_ambiguous, pending_ambiguous],
-            retired_publication_ids=frozenset({"pub-retired"}),
-        )
-        == ("pub-ambiguous",)
-    )
+    assert unresolved_provider_effect_ids(
+        [retired_ambiguous, pending_ambiguous],
+        retired_publication_ids=frozenset({"pub-retired"}),
+    ) == ("pub-ambiguous",)
 
 
 def test_m2_publication_deadline_rejects_lag_above_360_minutes() -> None:

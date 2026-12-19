@@ -43,14 +43,14 @@ MUTATIONS: tuple[SafetyMutation, ...] = (
         id="M2_freshness_allow_over_360",
         rel_path="src/video_channel_manager/telegram_publication_freshness.py",
         old=(
-            '    if not 1 <= max_lag_minutes <= 360:\n'
+            "    if not 1 <= max_lag_minutes <= 360:\n"
             '        raise ValueError("max publication lag must be between 1 and 360 minutes")\n\n'
-            '    item = next((candidate for candidate in release.items'
+            "    item = next((candidate for candidate in release.items"
         ),
         new=(
-            '    if max_lag_minutes < 1:\n'
+            "    if max_lag_minutes < 1:\n"
             '        raise ValueError("max publication lag must be between 1 and 360 minutes")\n\n'
-            '    item = next((candidate for candidate in release.items'
+            "    item = next((candidate for candidate in release.items"
         ),
         baseline_test_files=(
             "tests/test_telegram_publication_freshness.py",
@@ -61,11 +61,11 @@ MUTATIONS: tuple[SafetyMutation, ...] = (
         id="M3_charnock_drop_prepost_window",
         rel_path="src/video_channel_manager/lordchrist_charnock_reschedule.py",
         old=(
-            '        if datetime.now(tz=MOSCOW).hour not in LIVE_WINDOW_HOUR:\n'
+            "        if datetime.now(tz=MOSCOW).hour not in LIVE_WINDOW_HOUR:\n"
             '            raise RuntimeError("Charnock Telegram send window expired before provider POST")'
         ),
         new=(
-            '        if False:\n'
+            "        if False:\n"
             '            raise RuntimeError("Charnock Telegram send window expired before provider POST")'
         ),
         baseline_test_files=(
@@ -118,13 +118,10 @@ MUTATIONS: tuple[SafetyMutation, ...] = (
         id="M14_telegraph_skip_outcome_intent_match",
         rel_path="src/video_channel_manager/telegram_multichannel_cli.py",
         old=(
-            '    if outcome.intent_id != envelope.intent_id:\n'
+            "    if outcome.intent_id != envelope.intent_id:\n"
             '        raise ValueError("new Telegram outcome is not bound to the consumed intent")'
         ),
-        new=(
-            '    if False:\n'
-            '        raise ValueError("new Telegram outcome is not bound to the consumed intent")'
-        ),
+        new=('    if False:\n        raise ValueError("new Telegram outcome is not bound to the consumed intent")'),
         baseline_test_files=("tests/test_telegram_multichannel_cli.py",),
     ),
     SafetyMutation(
@@ -138,11 +135,11 @@ MUTATIONS: tuple[SafetyMutation, ...] = (
         id="M16_vk_flood_skip_iso_tz_check",
         rel_path="src/video_channel_manager/platforms/vk/flood_control.py",
         old=(
-            '            if observed.tzinfo is None or observed.utcoffset() is None:\n'
+            "            if observed.tzinfo is None or observed.utcoffset() is None:\n"
             '                raise ValueError(f"VK flood-control {field} must be timezone-aware")'
         ),
         new=(
-            '            if False:\n'
+            "            if False:\n"
             '                raise ValueError(f"VK flood-control {field} must be timezone-aware")'
         ),
         baseline_test_files=("tests/test_vk_flood_control.py",),
