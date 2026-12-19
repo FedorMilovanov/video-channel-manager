@@ -498,6 +498,82 @@ def test_state_root_discovers_all_tracks_and_honors_exact_retirement(tmp_path: P
         require_lordchrist_state_root_clear(root)
 
 
+def test_retirement_cannot_suppress_unresolved_effect_on_another_track(tmp_path: Path) -> None:
+    from video_channel_manager.lordchrist_shorts import require_existing_lordchrist_state_clear
+
+    root = tmp_path / "lordchrist-cross-track"
+    (root / "research-v2").mkdir(parents=True)
+    (root / "rich-v1").mkdir(parents=True)
+    (root / "other-track").mkdir(parents=True)
+
+    (root / "publication-ledger.json").write_text(
+        json.dumps(
+            {
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "entries": {"legacy-safe": {"publication_id": "legacy-safe", "state": "published", "provider_effect": "verified"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "research-v2" / "publication-ledger.json").write_text(
+        json.dumps(
+            {
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "entries": {"shared-id": {"publication_id": "shared-id", "state": "unknown", "provider_effect": "may_exist"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "research-v2" / "retirement.json").write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.lordchrist-research-retirement",
+                "schema_version": 1,
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "publication_id": "shared-id",
+                "disposition": "retired_no_replay",
+                "provider_retry_forbidden": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "rich-v1" / "live-canary-ledger.json").write_text(
+        json.dumps(
+            {
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "entries": {"rich-safe": {"publication_id": "rich-safe", "state": "published", "provider_effect": "verified"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "other-track" / "publication-ledger.json").write_text(
+        json.dumps(
+            {
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "entries": {"shared-id": {"publication_id": "shared-id", "state": "unknown", "provider_effect": "may_exist"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Negative control: the retired track alone still passes.
+    assert require_existing_lordchrist_state_clear([root / "research-v2" / "publication-ledger.json"]) == {"shared-id"}
+
+    # Cross-track bleed must be blocked in both helpers.
+    with pytest.raises(ValueError, match="unresolved"):
+        require_existing_lordchrist_state_clear(
+            [root / "research-v2" / "publication-ledger.json", root / "other-track" / "publication-ledger.json"]
+        )
+    with pytest.raises(ValueError, match="unresolved"):
+        require_lordchrist_state_root_clear(root)
+
+
+
 def test_generic_cross_track_guard_can_include_future_shorts_track() -> None:
     safe = EffectSnapshot(publication_id="safe", state="published", provider_effect="verified")
     blocked = EffectSnapshot(publication_id="short-unknown", state="dispatching", provider_effect="may_exist")

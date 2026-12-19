@@ -1153,15 +1153,21 @@ jobs:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         run: |
           set -euo pipefail
+          set +e
           python -m video_channel_manager.telegram_historical_production send \
             --release "$HISTORICAL_RELEASE_PATH" \
             --intent "$HISTORICAL_INTENT_PATH" \
             --target-proof "$HISTORICAL_TARGET_PROOF_PATH" \
             --outcome "$HISTORICAL_OUTCOME_PATH"
+          status=$?
+          set -e
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          [[ "$status" == "0" ]] || exit "$status"
+          exit 0
 
       - name: Archive exact historical provider outcome before durable result mutation
         id: historical_archive
-        if: steps.historical_send.outcome == 'success' && !cancelled()
+        if: ${{ !cancelled() && steps.historical_send.outputs.exit_code != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lordchrist-historical-provider-outcome-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1171,10 +1177,15 @@ jobs:
           include-hidden-files: true
 
       - name: Apply archived historical outcome
-        if: steps.historical_archive.outcome == 'success' && !cancelled()
+        # A failed artifact upload OR non-zero send exit must not drop persisting a produced outcome.
+        if: ${{ !cancelled() && steps.historical_send.outputs.exit_code != '' }}
         shell: bash
         run: |
           set -euo pipefail
+          [[ -f "$HISTORICAL_OUTCOME_PATH" ]] || {
+            echo "No historical outcome file was produced. Durable intent remains blocking; blind retry is forbidden." >&2
+            exit 4
+          }
           python -m video_channel_manager.telegram_historical_production apply \
             --release "$HISTORICAL_RELEASE_PATH" \
             --ledger "$HISTORICAL_LEDGER_PATH" \

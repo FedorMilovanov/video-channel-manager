@@ -20,6 +20,7 @@ WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
 PROVIDER_STEPS = [
     ("lordchrist-quote-v6-publisher.yml", "Send exactly one v6 message with HTML quote formatting"),
     ("legendary-poet-illustrated-quiz.yml", "Send exactly one native illustrated quiz"),
+    ("lordchrist-telegram-poster.yml", "Send exactly one historical rich message"),
 ]
 
 
@@ -123,3 +124,60 @@ def test_no_provider_step_ends_in_an_unconditional_success() -> None:
         if not re.search(r'\[\[ "\$status" == "0" \]\] \|\| exit', script):
             swallowed.append(f"{filename}: {step_name}")
     assert not swallowed, f"steps swallow a non-zero provider status: {swallowed}"
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "step_name", "send_step_id", "output_key"),
+    [
+        ("lordchrist-quote-v6-publisher.yml", "Archive Telegram outcome for recovery without retries", "send", "result"),
+        ("lordchrist-quote-v6-publisher.yml", "Persist verified publication or uncertain-effect blocker", "send", "result"),
+        ("legendary-poet-illustrated-quiz.yml", "Archive provider outcome before state transition", "send", "exit_code"),
+        ("legendary-poet-illustrated-quiz.yml", "Apply exact outcome and verify protected state", "send", "exit_code"),
+        (
+            "lordchrist-telegram-poster.yml",
+            "Archive exact historical provider outcome before durable result mutation",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-telegram-poster.yml",
+            "Apply archived historical outcome",
+            "historical_send",
+            "exit_code",
+        ),
+    ],
+)
+def test_downstream_outcome_steps_run_when_send_exits_nonzero(
+    workflow_name: str, step_name: str, send_step_id: str, output_key: str
+) -> None:
+    """Archive/persist/apply must run whenever send produced an exit code, even non-zero."""
+    workflow = yaml.safe_load((WORKFLOWS / workflow_name).read_text(encoding="utf-8"))
+    for job in workflow["jobs"].values():
+        for step in job.get("steps", []):
+            if step.get("name") == step_name:
+                cond = str(step.get("if") or "")
+                assert f"steps.{send_step_id}.outcome == 'success'" not in cond
+                assert f"steps.{send_step_id}.outputs.{output_key} != ''" in cond
+                assert "!cancelled()" in cond
+                return
+    raise AssertionError(f"{step_name!r} not found in {workflow_name}")
+
+
+def test_legendary_poet_max_publication_lag_within_runtime_cap() -> None:
+    """Workflow MAX_PUBLICATION_LAG_MINUTES must satisfy publication_freshness (1..360)."""
+    from datetime import UTC, datetime
+    from video_channel_manager.telegram_multichannel_release import load_release
+    from video_channel_manager.telegram_publication_freshness import publication_freshness
+
+    workflow = yaml.safe_load((WORKFLOWS / "legendary-poet-illustrated-quiz.yml").read_text(encoding="utf-8"))
+    lag = int(workflow["jobs"]["exact-quiz"]["env"]["MAX_PUBLICATION_LAG_MINUTES"])
+    assert 1 <= lag <= 360
+    release_path = Path(__file__).resolve().parents[1] / workflow["jobs"]["exact-quiz"]["env"]["RELEASE_PATH"]
+    release = load_release(release_path)
+    publication_freshness(
+        release,
+        release.items[0].publication_id,
+        now=datetime.now(tz=UTC),
+        max_lag_minutes=lag,
+    )
+

@@ -40,7 +40,7 @@ jobs:
       RELEASE_RELATIVE_DIR: content/telegram/legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209
       ENVELOPE_PATH: .runtime/legendary-quiz-dispatch.json
       OUTCOME_PATH: .runtime/legendary-quiz-outcome.json
-      MAX_PUBLICATION_LAG_MINUTES: 720
+      MAX_PUBLICATION_LAG_MINUTES: 360
       OPERATION: ${{ inputs.operation }}
       CONFIRMATION: ${{ inputs.confirm }}
     steps:
@@ -235,7 +235,7 @@ jobs:
           exit 0
 
       - name: Archive provider outcome before state transition
-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.send.outputs.exit_code != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: legendary-poet-quiz-outcome-${{ github.run_id }}-${{ github.run_attempt }}
@@ -245,7 +245,7 @@ jobs:
           include-hidden-files: true
 
       - name: Apply exact outcome and verify protected state
-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.send.outputs.exit_code != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SEND_EXIT: ${{ steps.send.outputs.exit_code }}

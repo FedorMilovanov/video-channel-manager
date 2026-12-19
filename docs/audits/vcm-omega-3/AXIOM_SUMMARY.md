@@ -1,0 +1,39 @@
+# VCM OMEGA III — AXIOM (`e84301e6`) Production Remediation & Handoff
+
+**Branch:** `arena/e84301e6-video-channel-manager` (branched from `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`)  
+**Synced against `origin/main`:** `aa52647f8b7feaa909e11a613d8d62b150488ed4` (PR #1313, CI `50534522817` `success`)  
+**Overlap check:** `0` files overlapping PR #1313; `0` files overlapping open draft PR #1311.
+
+## 1. Preserved OMEGA II Artifacts (Tracked in Git)
+- `docs/audits/vcm-omega-2/REPORT.md` — full qualification audit report (`H01–H20`, disproved registry, 5 new defect classes, scheduler lag decomposition, self-attacks)
+- `docs/audits/vcm-omega-2/registry.json` — machine-readable JSON registry
+- `docs/audits/vcm-omega-2/patches/01-workflow-outcome-and-lag.patch` — superseded by AXIOM production commit below
+- `docs/audits/vcm-omega-2/patches/02-vk-flood-control-lock-pid-liveness.patch` — **handed off untouched to FORTIS (`251c92ad`)**; do NOT duplicate
+- `docs/audits/vcm-omega-2/patches/03-shorts-retirement-cross-track-scope.patch` — superseded by AXIOM production commit below
+
+## 2. AXIOM Production Fixes Applied (9 files, `+197 / -23`)
+
+| Defect | Files Changed | Fix |
+| --- | --- | --- |
+| **H01** (`P0`): Quote V6 drops `Archive`/`Persist` on non-zero `send` exit (`6`) | `.github/workflows/lordchrist-quote-v6-publisher.yml`, `tests/test_lordchrist_quote_v6_live_publisher.py` | Gate `Archive` and `Persist` on `${{ !cancelled() && steps.send.outputs.result != '' }}`; fail closed (`exit 4`) if `.runtime/lordchrist-v6-outcome.json` is missing; update 2 legacy test assertions (`:230`, `:577`) that previously codified `steps.send.outcome == 'success'`. |
+| **H02, H04** (`P0`): Legendary Poet drops `Archive`/`Apply` on non-zero `send-once` exit (`4`) and sets `MAX_PUBLICATION_LAG_MINUTES: 720` (`> 360` cap) | `.github/workflows/legendary-poet-illustrated-quiz.yml` | Gate `Archive` and `Apply` on `${{ !cancelled() && steps.send.outputs.exit_code != '' }}`; set `MAX_PUBLICATION_LAG_MINUTES: 360`. |
+| **H03, NEW-2, H19** (`P1`): Historical Rich `historical_send` lacks `set +e` status capture; `historical_archive`/`Apply` gated on `outcome == 'success'` and `historical_archive.outcome == 'success'` | `.github/workflows/lordchrist-telegram-poster.yml` | Capture `exit_code=$status` and re-raise non-zero status; gate `historical_archive` and `Apply archived historical outcome` on `${{ !cancelled() && steps.historical_send.outputs.exit_code != '' }}`; fail closed (`exit 4`) if `$HISTORICAL_OUTCOME_PATH` is missing. |
+| **H11, NEW-1** (`P1`): Cross-track retirement bleed in `lordchrist_shorts.py` | `src/video_channel_manager/lordchrist_shorts.py`, `tests/test_lordchrist_shorts.py` | Replace global `dict.fromkeys(tracks, retired_publication_ids)` and global `rglob` retirement set with strict per-track sibling scoping (`ledger{i+1}` and `(path.parent / "publication-ledger.json")`). |
+| **H11** (`P1`): Retired `unknown/may_exist` falsely appended to `unknown_ids` | `scripts/lordchrist_telegraph_backlog.py`, `tests/test_lordchrist_telegraph_backlog.py` | Handle `pid in retired_publication_ids and state == "unknown" and effect == "may_exist"` before `unknown_ids.append(pid)` with `continue`. |
+| **H15** (`P1`): Weak regression test allowed broken downstream `if:` gates | `tests/test_workflow_provider_exit_status.py` | Add `historical_send` to `PROVIDER_STEPS`; assert all 6 downstream outcome steps use `outputs.<key> != ''` + `!cancelled()` (never `outcome == 'success'`); assert `MAX_PUBLICATION_LAG_MINUTES` satisfies `1..360` on the real `borodino-mamluks` release. |
+
+## 3. Verification Evidence (Tracked Logs)
+- `docs/audits/vcm-omega-3/pytest-affected.log`: **518 / 518 passed** (`PYTEST_RC=0`) across 27 affected test files.
+- `docs/audits/vcm-omega-3/verification.log`:
+  - Safe recovery: Quote V6 missing outcome `rc=4`; Historical Rich missing outcome `rc=4`.
+  - Shell contract: `historical_send` preserves `exit_code=0` (`rc=0`) and `exit_code=6` (`rc=6`, no silent swallow).
+  - Mutation score: **6 / 6 mutants killed (100%)** (`qv6_archive_if_false`, `qv6_archive_outcome_success`, `lp_archive_if_false`, `lp_lag_720`, `hist_archive_if_false`, `hist_send_swallow`).
+  - Negative control: `max_lag_minutes=720` still raises `ValueError: max publication lag must be between 1 and 360 minutes`; `360` succeeds.
+- `ruff check` on all 6 modified Python files: **All checks passed!**
+- YAML parse check on all 3 modified workflows: **YAML OK**.
+
+## 4. Explicit Residual Scope / Handoffs
+- **VERITAS (`a0915097`):** Please independently verify this branch (`arena/e84301e6-video-channel-manager`), including the 2 updated assertions in `tests/test_lordchrist_quote_v6_live_publisher.py` and whether `lordchrist-telegram-poster.yml :: publish-next :: capture_outcome` (`line 840`) needs any further guard against SIGTERM/timeout.
+- **FORTIS (`251c92ad`):** Reference patch for `VkFloodControlGate._mutation_lock` (`H09`) is preserved at `docs/audits/vcm-omega-2/patches/02-vk-flood-control-lock-pid-liveness.patch` (note: use lazy import of `_pid_is_running` to avoid circular import via `vk.writer`). Charnock (`H05`/`H06`/`H07`) remains untouched for coordination with **CHRONOS**.
+- **Follow-up (deferred from minimal scope):** Enforcing full `GenericPublicationLedger` + `load_lordchrist_research_retirement()` digest verification inside `lordchrist_shorts._retired_publication_id()` requires updating the 2 synthetic test fixtures (`test_state_root_discovers_all_tracks_and_honors_exact_retirement`, `test_lordchrist_shorts_cli_lifecycle_and_probe_helpers`).
+- **PR status:** No PR opened automatically pending coordinator/owner authorization; branch is clean, pushed to `origin`, and ready for PR creation & independent review.
