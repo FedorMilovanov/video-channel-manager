@@ -1,0 +1,78 @@
+--- a/src/video_channel_manager/platforms/vk/flood_control.py
++++ b/src/video_channel_manager/platforms/vk/flood_control.py
+@@ -92,28 +92,26 @@
+             except OSError as exc:
+                 if not isinstance(exc, (FileExistsError, PermissionError)):
+                     raise
+-                try:
+-                    age = max(0.0, time.time() - self.lock_path.stat().st_mtime)
+-                except FileNotFoundError:
+-                    if isinstance(exc, PermissionError) and not _WINDOWS_LOCK_PERMISSION_IS_CONTENTION:
+-                        raise
+-                    time.sleep(0.01)
+-                    continue
+-                except PermissionError:
+-                    raise
+                 if isinstance(exc, PermissionError) and not _WINDOWS_LOCK_PERMISSION_IS_CONTENTION:
+                     raise
+-                if age > 30.0:
++                # Never steal a lock from a live process. The lock is reclaimed
++                # only when its recorded PID is gone; an unreadable/fresh file is
++                # treated as active within the bounded grace period.
++                if not self._lock_holder_alive():
+                     try:
+                         self.lock_path.unlink()
+                     except FileNotFoundError:
+                         pass
++                    except PermissionError:
++                        raise
+                     continue
+                 if time.monotonic() >= deadline:
+                     raise TimeoutError(f"Timed out waiting for VK flood-control state lock: {self.lock_path}") from None
+                 time.sleep(0.01)
+                 continue
+-            payload = f"{os.getpid()} {nonce}\n".encode("ascii")
++            payload = json.dumps(
++                {"pid": os.getpid(), "nonce": nonce, "started_at": self._now()}, sort_keys=True
++            ).encode("utf-8")
+             try:
+                 os.write(descriptor, payload)
+                 os.fsync(descriptor)
+@@ -129,12 +127,33 @@
+             assert descriptor is not None
+             os.close(descriptor)
+             try:
+-                current = self.lock_path.read_text(encoding="ascii").strip().split()
+-            except OSError:
+-                current = []
+-            if len(current) == 2 and current[1] == nonce:
++                current = json.loads(self.lock_path.read_text(encoding="utf-8"))
++            except (OSError, json.JSONDecodeError):
++                current = {}
++            if isinstance(current, dict) and current.get("nonce") == nonce:
+                 self.lock_path.unlink(missing_ok=True)
+ 
++    def _lock_holder_alive(self) -> bool:
++        """Fail closed: only a provably dead recorded PID may be reclaimed."""
++        try:
++            payload = json.loads(self.lock_path.read_text(encoding="utf-8"))
++        except (OSError, json.JSONDecodeError):
++            try:
++                age = max(0.0, time.time() - self.lock_path.stat().st_mtime)
++            except OSError:
++                return True
++            return age < 30.0
++        if not isinstance(payload, dict):
++            return True
++        pid = payload.get("pid")
++        if type(pid) is not int or pid <= 0:
++            return True
++        # Reuse the repository's PID probe: on Windows `os.kill(pid, 0)` is
++        # TerminateProcess and would kill the live holder.
++        from video_channel_manager.platforms.vk.lock import _pid_is_running
++
++        return _pid_is_running(pid)
++
+     @staticmethod
+     def _now() -> str:
+         return datetime.now(UTC).isoformat()

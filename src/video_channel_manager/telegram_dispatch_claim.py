@@ -2,14 +2,114 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import secrets
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 Git = Callable[..., str]
 REMOTE_CLAIM_INTENT_PREFIX = "protected-git-v1-"
+CLAIM_LEASE_SCHEMA = "video-channel-manager.telegram-dispatch-claim-lease"
+CLAIM_LEASE_VERSION = 1
+
+
+def claim_lease_path(claim: Path) -> Path:
+    """Immutable lease evidence recorded beside the exact dispatch claim."""
+
+    return claim.with_suffix(".meta.json")
+
+
+def claim_lease_document(envelope_json: str) -> dict[str, object]:
+    """Describe the claimant so a crashed claim can be diagnosed, never replayed."""
+
+    return {
+        "schema_name": CLAIM_LEASE_SCHEMA,
+        "schema_version": CLAIM_LEASE_VERSION,
+        "envelope_sha256": "sha256:" + hashlib.sha256(envelope_json.encode("utf-8")).hexdigest(),
+        "pid": os.getpid(),
+        "started_at_utc": datetime.now(UTC).isoformat(),
+        "nonce": secrets.token_hex(16),
+    }
+
+
+def describe_claim(
+    claim: Path,
+    envelope_json: str,
+    *,
+    resolve_pid: bool = False,
+) -> dict[str, object]:
+    """Read-only diagnosis of a claim/lease pair. Never mutates protected state.
+
+    A claim without a recorded, provably dead claimant is reported as an open
+    question; this function never decides that a send may be retried.
+    """
+
+    lease_path = claim_lease_path(claim)
+    outcome_path = claim.with_name("outcome.json")
+    digest = "sha256:" + hashlib.sha256(envelope_json.encode("utf-8")).hexdigest()
+    claim_present = claim.is_file() and not claim.is_symlink()
+    outcome_present = outcome_path.is_file() or outcome_path.is_symlink()
+    claim_matches = False
+    if claim_present:
+        try:
+            claim_matches = claim.read_text(encoding="utf-8").strip() == envelope_json.strip()
+        except OSError:
+            claim_matches = False
+
+    lease: dict[str, object] | None = None
+    pid: int | None = None
+    if lease_path.is_file() and not lease_path.is_symlink():
+        try:
+            raw = json.loads(lease_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raw = None
+        if isinstance(raw, dict):
+            candidate = raw.get("pid")
+            if type(candidate) is int and candidate > 0:
+                pid = candidate
+            lease = raw
+    lease_matches = bool(
+        lease is not None
+        and lease.get("schema_name") == CLAIM_LEASE_SCHEMA
+        and lease.get("schema_version") == CLAIM_LEASE_VERSION
+        and lease.get("envelope_sha256") == digest
+    )
+
+    pid_alive: bool | None = None
+    if resolve_pid and pid is not None:
+        from video_channel_manager.platforms.vk.lock import _pid_is_running
+
+        pid_alive = _pid_is_running(pid)
+
+    if outcome_present:
+        verdict = "outcome_recorded"
+    elif not claim_present:
+        verdict = "no_claim"
+    elif pid is None:
+        verdict = "claim_without_lease"
+    elif pid_alive is None:
+        verdict = "claim_holder_unresolved"
+    elif pid_alive:
+        verdict = "live_claim"
+    else:
+        verdict = "stale_claim_proven_dead_holder"
+
+    return {
+        "claim_present": claim_present,
+        "claim_matches_envelope": claim_matches,
+        "outcome_present": outcome_present,
+        "lease_present": lease is not None,
+        "lease_matches_envelope": lease_matches,
+        "claim_pid": pid,
+        "claim_pid_alive": pid_alive,
+        "started_at_utc": (lease or {}).get("started_at_utc") if isinstance(lease, dict) else None,
+        "verdict": verdict,
+        "resend_permitted": False,
+    }
 
 
 def _remote_head(root: Path, branch: str, git: Git) -> str:
@@ -34,6 +134,10 @@ def consume_dispatch_claim(
     relative = claim.relative_to(root).as_posix()
     if claim.resolve() != claim or not relative.endswith(".json"):
         raise ValueError("dispatch claim path is redirected or invalid")
+    lease = claim_lease_path(claim)
+    lease_relative = lease.relative_to(root).as_posix()
+    if lease.resolve() != lease or not lease_relative.endswith(".json"):
+        raise ValueError("dispatch claim lease path is redirected or invalid")
     base = git(root, "rev-parse", "HEAD")
     if base != expected_head:
         raise ValueError("dispatch state changed after intent validation")
@@ -50,6 +154,9 @@ def consume_dispatch_claim(
         raise ValueError("Telegram outcome already recorded; reconcile without replay")
     if claim.exists() or git(root, "ls-tree", "--name-only", base, "--", relative):
         raise ValueError("Telegram intent already claimed; reconcile existing outcome, never resend")
+    if lease.exists() or lease.is_symlink() or git(root, "ls-tree", "--name-only", base, "--", lease_relative):
+        raise ValueError("dispatch claim lease already exists; reconcile existing claim, never resend")
+    lease_json = json.dumps(claim_lease_document(envelope_json), ensure_ascii=False, sort_keys=True)
     claim.parent.mkdir(parents=True, exist_ok=True)
     try:
         with claim.open("x", encoding="utf-8", newline="\n") as handle:
@@ -58,7 +165,14 @@ def consume_dispatch_claim(
             os.fsync(handle.fileno())
     except FileExistsError as exc:
         raise ValueError("Telegram intent already claimed; reconcile existing outcome, never resend") from exc
-    git(root, "add", "--", relative)
+    try:
+        with lease.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(lease_json + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+    except FileExistsError as exc:
+        raise ValueError("dispatch claim lease already exists; reconcile existing claim, never resend") from exc
+    git(root, "add", "--", relative, lease_relative)
     # Distinct competing commits must not collapse into an identical no-op push.
     nonce = secrets.token_hex(16)
     git(
@@ -73,14 +187,18 @@ def consume_dispatch_claim(
         f"Consume Telegram dispatch intent {nonce}",
         "--",
         relative,
+        lease_relative,
     )
     committed = git(root, "rev-parse", "HEAD")
     parents = git(root, "rev-list", "--parents", "-n", "1", committed).split()
     changed = git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", committed).splitlines()
-    if parents != [committed, base] or changed != [relative]:
+    expected_changed = sorted([relative, lease_relative])
+    if parents != [committed, base] or changed != expected_changed:
         raise ValueError("dispatch claim transaction differs from the exact intent base")
     if git(root, "show", f"{committed}:{relative}") != envelope_json:
         raise ValueError("committed dispatch claim differs from exact envelope")
+    if git(root, "show", f"{committed}:{lease_relative}") != lease_json:
+        raise ValueError("committed dispatch claim lease differs from the recorded claimant")
     git(root, "push", "--no-force", "--no-follow-tags", "origin", f"{committed}:refs/heads/{branch}")
     if _remote_head(root, branch, git) != committed or git(root, "rev-parse", "HEAD") != committed:
         raise ValueError("remote dispatch claim was not verified; reconcile before retrying")

@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import os
+import socket
+import subprocess
+import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -240,3 +245,110 @@ def test_flood_gate_concurrent_records_do_not_lose_occurrences(tmp_path: Path) -
     assert entry is not None
     assert entry.occurrences == 24
     assert not list((tmp_path / "vk" / "flood-control").glob("*.tmp"))
+
+
+def _dead_pid() -> int:
+    """Return a PID that is provably not running (a reaped child)."""
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc.wait(timeout=15)
+    return proc.pid
+
+
+def _backdate(path: Path, seconds: float = 120.0) -> None:
+    old = time.time() - seconds
+    os.utime(path, (old, old))
+
+
+def test_live_holder_lock_is_never_reclaimed(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text(f"{socket.gethostname()} {os.getpid()} live-nonce\n", encoding="utf-8")
+    _backdate(gate.lock_path)
+
+    assert gate._is_reclaimable_stale_lock(120.0) is False
+
+
+def test_dead_holder_lock_is_reclaimed(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} dead-nonce\n", encoding="utf-8")
+
+    assert gate._is_reclaimable_stale_lock(120.0) is True
+
+
+def test_legacy_two_field_lock_still_requires_proven_dead_pid(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+
+    gate.lock_path.write_text(f"{os.getpid()} legacy-nonce\n", encoding="utf-8")
+    assert gate._is_reclaimable_stale_lock(120.0) is False
+
+    gate.lock_path.write_text(f"{_dead_pid()} legacy-nonce\n", encoding="utf-8")
+    assert gate._is_reclaimable_stale_lock(120.0) is True
+
+
+def test_foreign_host_lock_is_never_reclaimed(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text(f"other-host {_dead_pid()} nonce\n", encoding="utf-8")
+
+    assert gate._is_reclaimable_stale_lock(120.0) is False
+
+
+def test_mutation_lock_refuses_to_enter_while_a_live_holder_exists(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    entered: list[bool] = []
+
+    with gate._mutation_lock(timeout_seconds=5.0):
+        # Same PID (this thread) holds the lock; a second acquisition must wait,
+        # not steal, even though the lock file is already older than the grace.
+        _backdate(gate.lock_path)
+        with pytest.raises(TimeoutError, match="Timed out waiting"):
+            with gate._mutation_lock(timeout_seconds=0.2):
+                entered.append(True)
+
+    assert entered == []
+
+
+def test_mutation_lock_reclaims_only_a_proven_dead_holder(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} stale-nonce\n", encoding="utf-8")
+    _backdate(gate.lock_path)
+
+    with gate._mutation_lock(timeout_seconds=2.0):
+        current = gate.lock_path.read_text(encoding="utf-8").strip().split()
+        assert current[0] == socket.gethostname()
+        assert current[1] == str(os.getpid())
+
+    assert not gate.lock_path.exists()
+
+
+def test_flood_gate_delegates_pid_liveness_to_the_lock_module(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gate must reuse `_pid_is_running`; it must never probe PIDs itself.
+
+    `tests/test_vk_lock.py::test_pid_dispatch_never_calls_os_kill_on_windows`
+    proves that helper is Windows-safe. This test pins the delegation so a
+    future edit cannot reintroduce a direct `os.kill` here.
+    """
+    dead = _dead_pid()
+    observed: list[int] = []
+    monkeypatch.setattr(
+        "video_channel_manager.platforms.vk.lock._pid_is_running",
+        lambda pid: observed.append(pid) or False,
+    )
+
+    def destructive_probe(pid: int, signal: int) -> None:
+        raise AssertionError(f"os.kill({pid}, {signal}) must not be used by the flood gate")
+
+    monkeypatch.setattr(vk_flood_control.os, "kill", destructive_probe)
+
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text(f"{socket.gethostname()} {dead} nonce\n", encoding="utf-8")
+
+    assert gate._is_reclaimable_stale_lock(120.0) is True
+    assert observed == [dead]

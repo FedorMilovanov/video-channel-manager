@@ -1,13 +1,22 @@
 from __future__ import annotations
 
+import json
+import os
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 
 import pytest
 
-from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim, dispatch_state_paths
+from video_channel_manager.telegram_dispatch_claim import (
+    claim_lease_document,
+    claim_lease_path,
+    consume_dispatch_claim,
+    describe_claim,
+    dispatch_state_paths,
+)
 
 BRANCH = "state/test-telegram"
 CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
@@ -256,3 +265,95 @@ def test_outcome_without_claim_is_recovery_only(repository):
     with pytest.raises(ValueError, match="outcome already recorded"):
         consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
     assert not (root / CLAIM).exists()
+
+
+def _reaped_child_pid() -> int:
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait(timeout=15)
+    return child.pid
+
+
+def _write_lease(claim: Path, envelope: str, *, pid: int) -> Path:
+    lease = claim_lease_path(claim)
+    document = claim_lease_document(envelope)
+    document["pid"] = pid
+    lease.parent.mkdir(parents=True, exist_ok=True)
+    lease.write_text(json.dumps(document, sort_keys=True) + "\n", encoding="utf-8")
+    return lease
+
+
+def test_consume_records_a_lease_that_diagnoses_a_live_claim(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    consume(root, BRANCH, claim, ENVELOPE, git)
+
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["claim_present"] is True
+    assert report["claim_matches_envelope"] is True
+    assert report["outcome_present"] is False
+    assert report["lease_present"] is True
+    assert report["lease_matches_envelope"] is True
+    assert report["claim_pid"] == os.getpid()
+    assert report["claim_pid_alive"] is True
+    assert report["verdict"] == "live_claim"
+    assert report["resend_permitted"] is False
+
+
+def test_describe_claim_reports_a_proven_dead_holder_without_resend(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+
+    unresolved = describe_claim(claim, ENVELOPE)
+    assert unresolved["verdict"] == "claim_holder_unresolved"
+    assert unresolved["claim_pid_alive"] is None
+
+    resolved = describe_claim(claim, ENVELOPE, resolve_pid=True)
+    assert resolved["verdict"] == "stale_claim_proven_dead_holder"
+    assert resolved["claim_pid_alive"] is False
+    assert resolved["resend_permitted"] is False
+
+
+def test_describe_claim_reports_recorded_outcome(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+    claim.with_name("outcome.json").write_text("{}\n", encoding="utf-8")
+
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["outcome_present"] is True
+    assert report["verdict"] == "outcome_recorded"
+    assert report["resend_permitted"] is False
+
+
+def test_lease_for_another_envelope_is_not_trusted(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    _write_lease(claim, '{"intent_id":"different-intent"}', pid=os.getpid())
+
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["lease_matches_envelope"] is False
+    assert report["verdict"] == "live_claim"
+
+
+def test_orphan_lease_blocks_a_new_claim(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    lease = _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+    git(root, "add", "--", lease.relative_to(root).as_posix())
+    git(root, "-c", "user.name=fixture", "-c", "user.email=fixture@example.test", "commit", "--no-gpg-sign", "-m", "orphan lease")
+    git(root, "push", "origin", BRANCH)
+
+    with pytest.raises(ValueError, match="lease already exists"):
+        consume(root, BRANCH, claim, ENVELOPE, git)
+    assert not claim.exists()

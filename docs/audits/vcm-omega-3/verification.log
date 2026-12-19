@@ -1,0 +1,28 @@
+# FORTIS verification log — 2026-12-19T21:56:30Z
+
+## H09 VK flood-control lock liveness
+PASS  RED live-holder lock stolen by pre-remediation code         ENTERED
+PASS  GREEN remediated code refuses a live holder                 REFUSED
+PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=83974
+PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=83967
+
+4/4 checks passed
+exit=0
+
+## H12 dispatch-claim lease diagnosis
+PASS  RED pre-remediation claim has no lease evidence             lease_present=False verdict=claim_without_lease
+PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=84055 alive=True
+PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=84146
+
+3/3 checks passed
+exit=0
+
+## H14 concurrency policy pin
+.                                                                        [100%]
+1 passed in 0.43s
+exit=0
+
+## Full suite
+........................................................................ [ 99%]
+......................................................                   [100%]
+7393 passed, 5 skipped in 103.71s (0:01:43)
