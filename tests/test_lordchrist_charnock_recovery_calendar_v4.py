@@ -46,14 +46,17 @@ def _approved_environment(monkeypatch: pytest.MonkeyPatch, root: Path, raw: byte
     monkeypatch.setenv(m.V4_APPROVAL_ENV, hashlib.sha256(raw).hexdigest())
 
 
-def test_checked_in_v4_has_owner_selected_dates_but_no_item_release_approvals(
+def test_checked_in_v4_uses_already_ready_queue_items_without_repeat_content_approval(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     data = json.loads((ROOT / m.V4_CALENDAR).read_text(encoding="utf-8"))
     assert data["calendar_status"] == "scheduled"
     assert [slot["publication_id"] for slot in data["slots"]] == list(m.V4_CALENDAR_ORDER)
     assert [slot["scheduled_on_moscow"] for slot in data["slots"]] == list(FUTURE_DATES)
-    assert all(slot["release_approval"] is None for slot in data["slots"])
+    assert all(set(slot) == m.V4_SLOT_FIELDS for slot in data["slots"])
+    queue_data = json.loads((ROOT / m.DEFAULT_QUEUE_PATH).read_text(encoding="utf-8"))
+    queued = {item["publication_id"]: item for item in queue_data["items"]}
+    assert all(queued[pid]["status"] == "ready" for pid in m.V4_CALENDAR_IDS)
     assert len(m.load_recovery_calendar_v4(ROOT, require_approved=False)) == 6
     monkeypatch.setenv("ENABLED", "false")
     monkeypatch.delenv("APPROVED_MANIFEST_SHA256", raising=False)
@@ -75,7 +78,6 @@ def test_unreleased_v4_draft_is_a_no_op_even_when_execution_is_requested(tmp_pat
     data["calendar_status"] = "draft"
     for slot in data["slots"]:
         slot["scheduled_on_moscow"] = None
-        slot["release_approval"] = None
     _write_calendar(tmp_path, data)
     assert m.load_recovery_calendar_v4(tmp_path, require_approved=True) == []
 
@@ -89,44 +91,27 @@ def test_scheduled_v4_resolves_six_source_bound_items_and_stable_slot_identities
     assert [entry["scheduled_on_moscow"] for entry in entries] == list(FUTURE_DATES)
     assert all(entry["calendar_version"] == 4 for entry in entries)
     assert all(entry["calendar_sha256"] == hashlib.sha256(raw).hexdigest() for entry in entries)
-    assert all(entry["release_approval"] is None for entry in entries)
+    assert all("release_approval" not in entry for entry in entries)
     assert all(entry["binding_git_blob_sha"] != entry["source_binding_git_blob_sha"] for entry in entries)
+    for entry in entries:
+        m.require_v4_eligible_item(entry)
 
-    first_bindings = {entry["publication_id"]: entry["binding_git_blob_sha"] for entry in entries}
-    updated = copy.deepcopy(data)
-    updated["slots"][0]["release_approval"] = {
-        "rights_receipt": "docs/rights/charnock-11.md",
-        "editorial_receipt": "docs/editorial/charnock-11.md",
-    }
-    _write_calendar(tmp_path, updated)
-    after_approval = m.load_recovery_calendar_v4(tmp_path)
-    assert {entry["publication_id"]: entry["binding_git_blob_sha"] for entry in after_approval} == first_bindings
-    assert m.has_v4_release_evidence(after_approval[0])
-    assert not m.has_v4_release_evidence(after_approval[1])
-    m.require_v4_release(after_approval[0])
-    with pytest.raises(RuntimeError, match="per-item rights and editorial"):
-        m.require_v4_release(after_approval[1])
-
-    updated["slots"][0]["scheduled_on_moscow"] = "2027-01-06"
-    _write_calendar(tmp_path, updated)
+    data["slots"][0]["scheduled_on_moscow"] = "2027-01-06"
+    _write_calendar(tmp_path, data)
     with pytest.raises(RuntimeError, match="Tuesday/Friday"):
         m.load_recovery_calendar_v4(tmp_path)
 
 
-def test_v4_exact_execution_digest_is_independent_of_the_draft_and_per_item_evidence(
+def test_v4_exact_execution_digest_is_independent_of_queue_content_approval(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     data = _scheduled(_copy_contract(tmp_path))
-    data["slots"][0]["release_approval"] = {
-        "rights_receipt": "docs/rights/charnock-11.md",
-        "editorial_receipt": "docs/editorial/charnock-11.md",
-    }
     raw = _write_calendar(tmp_path, data)
     _approved_environment(monkeypatch, tmp_path, raw)
     entries = m.load_recovery_calendar_v4(tmp_path, require_approved=True)
-    m.require_v4_release(entries[0])
-    with pytest.raises(RuntimeError, match="per-item rights and editorial"):
-        m.require_v4_release(entries[1])
+    assert len(entries) == 6
+    for entry in entries:
+        m.require_v4_eligible_item(entry)
 
     monkeypatch.setenv(m.V4_APPROVAL_ENV, "0" * 64)
     with pytest.raises(RuntimeError, match="Exact V4 recovery execution approval"):
@@ -147,9 +132,9 @@ def test_v4_rejects_stale_source_digest_unknown_ids_and_v3_or_v4_holds(tmp_path:
         m.load_recovery_calendar_v4(tmp_path)
 
     with pytest.raises(RuntimeError, match="TELEGRAM SEND HOLD"):
-        m.require_v4_release({"publication_id": "lordchrist-telegraph-charnock-13"})
+        m.require_v4_eligible_item({"publication_id": "lordchrist-telegraph-charnock-13"})
     with pytest.raises(RuntimeError, match="not eligible"):
-        m.require_v4_release({"publication_id": "lordchrist-telegraph-charnock-09"})
+        m.require_v4_eligible_item({"publication_id": "lordchrist-telegraph-charnock-09"})
 
 
 def test_v4_rejects_incomplete_dates_duplicate_days_and_unreviewed_fields(tmp_path: Path) -> None:
@@ -172,12 +157,9 @@ def test_v4_rejects_incomplete_dates_duplicate_days_and_unreviewed_fields(tmp_pa
         m.load_recovery_calendar_v4(tmp_path)
 
     data = _scheduled(_copy_contract(tmp_path))
-    data["slots"][0]["release_approval"] = {
-        "rights_receipt": "one shared receipt",
-        "editorial_receipt": "one shared receipt",
-    }
+    data["slots"][0]["release_approval"] = {"rights_receipt": "legacy per-item gate"}
     _write_calendar(tmp_path, data)
-    with pytest.raises(RuntimeError, match="separate rights and editorial"):
+    with pytest.raises(RuntimeError, match="Unexpected V4 recovery slot fields"):
         m.load_recovery_calendar_v4(tmp_path)
 
 
@@ -211,7 +193,7 @@ def test_v4_requires_exact_legacy_manifest_and_v4_approval_digests(
         m.load_recovery_calendar_v4(tmp_path, require_approved=True)
 
 
-def test_v4_prepare_blocks_missing_item_evidence_before_queue_or_provider_reads(
+def test_v4_prepare_preserves_eligibility_gates_before_queue_or_provider_reads(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = next(
@@ -221,16 +203,21 @@ def test_v4_prepare_blocks_missing_item_evidence_before_queue_or_provider_reads(
         **source,
         "scheduled_on_moscow": FUTURE_DATES[0],
         "calendar_version": 4,
-        "release_approval": None,
         "binding_git_blob_sha": "b" * 40,
     }
+    selected["publication_id"] = "lordchrist-telegraph-charnock-09"
     monkeypatch.setattr(m, "load_recovery_calendar_v4", lambda *_args, **_kwargs: [selected])
     monkeypatch.setattr(m, "load_telegraph_queue", lambda *_args, **_kwargs: pytest.fail("No queue or provider read"))
     args = SimpleNamespace(
         stage="prepare", calendar_v3=False, calendar_v4=True, repo_root=ROOT, publication_id=selected["publication_id"]
     )
     ledger = {"entries": {selected["publication_id"]: {}}}
-    with pytest.raises(RuntimeError, match="per-item rights and editorial"):
+    with pytest.raises(RuntimeError, match="not eligible"):
+        m._select_due(args, ledger, now=datetime.fromisoformat(FUTURE_DATES[0] + "T12:05:00+03:00"))
+
+    selected["publication_id"] = "lordchrist-telegraph-charnock-13"
+    args.publication_id = selected["publication_id"]
+    with pytest.raises(RuntimeError, match="TELEGRAM SEND HOLD"):
         m._select_due(args, ledger, now=datetime.fromisoformat(FUTURE_DATES[0] + "T12:05:00+03:00"))
 
 
@@ -244,12 +231,13 @@ def test_v4_selection_uses_the_bound_new_date_and_rejects_the_start_of_the_windo
         **source,
         "scheduled_on_moscow": FUTURE_DATES[0],
         "calendar_version": 4,
-        "release_approval": None,
         "binding_git_blob_sha": "b" * 40,
     }
+    selected.pop("release_approval", None)
+    monkeypatch.delenv("RECOVERY_CALENDAR_VERSION", raising=False)
     monkeypatch.setattr(m, "load_recovery_calendar_v4", lambda *_args, **_kwargs: [selected])
     args = SimpleNamespace(
-        stage="preview", calendar_v3=False, calendar_v4=True, repo_root=ROOT, publication_id=selected["publication_id"]
+        stage="prepare", calendar_v3=False, calendar_v4=True, repo_root=ROOT, publication_id=selected["publication_id"]
     )
     ledger = {
         "entries": {
@@ -269,6 +257,7 @@ def test_v4_selection_uses_the_bound_new_date_and_rejects_the_start_of_the_windo
     resolved, _, payload, _ = m._select_due(args, ledger, now=now)
     assert resolved["calendar_version"] == 4
     assert resolved["scheduled_on_moscow"] == FUTURE_DATES[0]
+    assert "release_approval" not in resolved
     assert payload.article_sha256 == selected["source_article_sha256"]
     with pytest.raises(RuntimeError, match="due today"):
         m._select_due(args, ledger, now=datetime.fromisoformat("2026-12-23T12:05:00+03:00"))

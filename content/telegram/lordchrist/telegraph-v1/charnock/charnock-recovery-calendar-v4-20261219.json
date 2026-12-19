@@ -25,38 +25,32 @@
     {
       "publication_id": "lordchrist-telegraph-charnock-11",
       "source_binding_git_blob_sha": "a22485c099b3cb2a69152586ad10c904e0fd131a",
-      "scheduled_on_moscow": "2026-12-22",
-      "release_approval": null
+      "scheduled_on_moscow": "2026-12-22"
     },
     {
       "publication_id": "lordchrist-telegraph-charnock-12",
       "source_binding_git_blob_sha": "fa73f6d367d82e4f184a496254972f6b5e7515af",
-      "scheduled_on_moscow": "2026-12-25",
-      "release_approval": null
+      "scheduled_on_moscow": "2026-12-25"
     },
     {
       "publication_id": "lordchrist-telegraph-charnock-06",
       "source_binding_git_blob_sha": "7b7587001e111107e41af7b76eb5be17a9c56d85",
-      "scheduled_on_moscow": "2026-12-29",
-      "release_approval": null
+      "scheduled_on_moscow": "2026-12-29"
     },
     {
       "publication_id": "lordchrist-telegraph-charnock-07",
       "source_binding_git_blob_sha": "cc50195f04ccfe8087be65b1190b788e13f3119d",
-      "scheduled_on_moscow": "2027-01-01",
-      "release_approval": null
+      "scheduled_on_moscow": "2027-01-01"
     },
     {
       "publication_id": "lordchrist-telegraph-charnock-08",
       "source_binding_git_blob_sha": "f1c20bb67e3353b87be26c0a1d9740c13a6b1c6f",
-      "scheduled_on_moscow": "2027-01-05",
-      "release_approval": null
+      "scheduled_on_moscow": "2027-01-05"
     },
     {
       "publication_id": "lordchrist-telegraph-charnock-10",
       "source_binding_git_blob_sha": "7f7d5ff41832cf464dfbf96aa95d8edfc3e9eb05",
-      "scheduled_on_moscow": "2027-01-08",
-      "release_approval": null
+      "scheduled_on_moscow": "2027-01-08"
     }
   ]
 }

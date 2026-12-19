@@ -179,14 +179,15 @@ def test_versioned_receipt_must_pin_new_target_and_binding() -> None:
         m.scheduled_reissue_preflight_status(ledger, entry)
 
 
-def test_workflow_checks_v4_binding_before_redundant_schedule() -> None:
+def test_workflow_checks_v4_binding_and_queue_eligibility_before_dispatch() -> None:
     flow = (ROOT / ".github/workflows/lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
     assert 'entries=load_recovery_calendar_v4(Path("."),require_approved=False)' in flow
     assert 'approved_entries=load_recovery_calendar_v4(Path("."),require_approved=True)' in flow
     assert 'readback_only=os.environ["RECOVERY_READBACK_ONLY"]=="true"' in flow
     assert flow.index("require_approved=True") < flow.index("scheduled_reissue_preflight_status(state,approved)")
     assert "approved=approved_matches[0]" in flow
-    assert "require_v4_release(approved)" in flow
+    assert "require_v4_eligible_item(approved)" in flow
+    assert "require_v4_release" not in flow
     assert "scheduled_reissue_preflight_status(state,approved)" in flow
     assert "APPROVED_MANIFEST_SHA256" in flow
     assert "APPROVED_CALENDAR_V4_SHA256" in flow

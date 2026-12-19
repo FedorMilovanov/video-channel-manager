@@ -117,7 +117,7 @@ jobs:
           from zoneinfo import ZoneInfo
           from video_channel_manager.lordchrist_charnock_reschedule import (
               load_recovery_calendar_v4,
-              require_v4_release,
+              require_v4_eligible_item,
               scheduled_reissue_preflight_status,
               select_sent_recovery,
           )
@@ -169,7 +169,7 @@ jobs:
               if matches[0]["publication_id"] != os.environ.get("REVIEWED_PUBLICATION_ID"):
                   raise SystemExit("Manual run is not for today's exact reviewed article")
 
-          # Release is a second, exact digest gate; a draft or stale V4 approval cannot reach the writer.
+          # The exact calendar/enable digest is a separate execution gate; V4 does not repeat queue-intake receipts.
           approved_entries=load_recovery_calendar_v4(Path("."),require_approved=True)
           approved_matches=[i for i in approved_entries if i["publication_id"]==matches[0]["publication_id"]]
           if len(approved_matches)!=1:
@@ -186,7 +186,7 @@ jobs:
           if status=="verified":
               print("Charnock edition already reissued and verified; backup trigger is a no-op")
               raise SystemExit(0)
-          require_v4_release(approved)
+          require_v4_eligible_item(approved)
           with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
               print("publication_id="+approved["publication_id"],file=out)
               print("mode=send",file=out)

@@ -117,8 +117,7 @@ V4_TOP_LEVEL_FIELDS = frozenset(
         "slots",
     }
 )
-V4_SLOT_FIELDS = frozenset({"publication_id", "source_binding_git_blob_sha", "scheduled_on_moscow", "release_approval"})
-V4_APPROVAL_FIELDS = frozenset({"rights_receipt", "editorial_receipt"})
+V4_SLOT_FIELDS = frozenset({"publication_id", "source_binding_git_blob_sha", "scheduled_on_moscow"})
 LIVE_WINDOW_HOUR = (12, 13)
 # Article 13's public page was corrected in place on 2026-11-21 (q-3, q-9,
 # q-11, q-12, q-19).  The hold is now a Telegram send/reissue gate only:
@@ -332,9 +331,10 @@ def load_recovery_calendar_v4(repo_root: Path, *, require_approved: bool = False
     """Resolve the V4 recovery schedule from immutable V3 source bindings.
 
     A ``draft`` V4 is a safe no-op. ``scheduled`` records owner-selected dates,
-    not authority to send: exact digest and independent enable gates are
-    required, and the selected item's separate rights/editorial evidence is
-    checked immediately before it can enter the existing writer.
+    not authority to send: exact digest and independent enable gates are still
+    required. Content acceptance is upstream in the existing ready queue; the
+    writer checks the immutable source, slot, conflicts and delivery state but
+    does not repeat rights/editorial approval.
     The calendar also pins the complete V3 bytes and each V3 source binding;
     historical manifest and ledger receipts are read-only inputs.
     """
@@ -396,7 +396,6 @@ def load_recovery_calendar_v4(repo_root: Path, *, require_approved: bool = False
         publication_id = slot.get("publication_id")
         source_binding = slot.get("source_binding_git_blob_sha")
         scheduled_on = slot.get("scheduled_on_moscow")
-        approval = slot.get("release_approval")
         if (
             not isinstance(publication_id, str)
             or publication_id not in V4_CALENDAR_IDS
@@ -408,8 +407,8 @@ def load_recovery_calendar_v4(repo_root: Path, *, require_approved: bool = False
         ):
             raise RuntimeError("Duplicate, unauthorized or drifted V4 source binding")
         if status == "draft":
-            if scheduled_on is not None or approval is not None:
-                raise RuntimeError("V4 draft cannot contain dates or release approvals")
+            if scheduled_on is not None:
+                raise RuntimeError("V4 draft cannot contain release dates")
         else:
             if not isinstance(scheduled_on, str):
                 raise RuntimeError("Scheduled V4 calendar requires a date for every slot")
@@ -421,16 +420,6 @@ def load_recovery_calendar_v4(repo_root: Path, *, require_approved: bool = False
                 raise RuntimeError("V4 recovery must keep the Tuesday/Friday calendar")
             if scheduled_on in seen_dates:
                 raise RuntimeError("Duplicate V4 recovery date")
-            if approval is not None and (
-                not isinstance(approval, dict)
-                or set(approval) != V4_APPROVAL_FIELDS
-                or any(
-                    not isinstance(approval.get(field), str) or not approval[field].strip()
-                    for field in V4_APPROVAL_FIELDS
-                )
-                or approval.get("rights_receipt", "").strip() == approval.get("editorial_receipt", "").strip()
-            ):
-                raise RuntimeError("V4 release approval must contain separate rights and editorial receipts")
             seen_dates.add(scheduled_on)
         normalized_slots.append((slot, source_entries[publication_id]))
         seen_ids.add(publication_id)
@@ -470,9 +459,8 @@ def load_recovery_calendar_v4(repo_root: Path, *, require_approved: bool = False
         )
         entries.append(
             {
-                **source,
+                **{key: value for key, value in source.items() if key != "release_approval"},
                 "scheduled_on_moscow": slot["scheduled_on_moscow"],
-                "release_approval": slot["release_approval"],
                 "calendar_version": 4,
                 "calendar_sha256": hashlib.sha256(raw).hexdigest(),
                 "source_calendar_sha256": source_calendar_sha256,
@@ -498,24 +486,17 @@ def require_v3_release(entry: dict[str, Any]) -> None:
         raise RuntimeError("V3 recovery awaits separate rights and editorial release evidence")
 
 
-def has_v4_release_evidence(entry: dict[str, Any]) -> bool:
-    approval = entry.get("release_approval")
-    return (
-        isinstance(approval, dict)
-        and set(approval) == V4_APPROVAL_FIELDS
-        and all(isinstance(approval.get(field), str) and approval[field].strip() for field in V4_APPROVAL_FIELDS)
-        and approval["rights_receipt"].strip() != approval["editorial_receipt"].strip()
-    )
+def require_v4_eligible_item(entry: dict[str, Any]) -> None:
+    """Keep the historical Charnock 13 hold and V4 identity allowlist.
 
-
-def require_v4_release(entry: dict[str, Any]) -> None:
+    Rights/editorial acceptance belongs to the existing ready-queue intake;
+    the writer does not ask for a second per-item approval.
+    """
     publication_id = entry.get("publication_id")
     if publication_id in CHARNOCK_EDITORIAL_HOLDS:
         raise RuntimeError("Charnock 13 TELEGRAM SEND HOLD remains independent of the calendar")
     if publication_id not in V4_CALENDAR_IDS:
         raise RuntimeError("Publication is not eligible for Charnock V4 recovery")
-    if not has_v4_release_evidence(entry):
-        raise RuntimeError("V4 recovery awaits separate per-item rights and editorial release evidence")
 
 
 def _require_recovery_day_available(
@@ -918,7 +899,7 @@ def _select_due(
         if calendar_version == 3:
             require_v3_release(entry)
         else:
-            require_v4_release(entry)
+            require_v4_eligible_item(entry)
     queue = load_telegraph_queue(args.repo_root / DEFAULT_QUEUE_PATH, args.repo_root)
     item = _find_item(queue, args.publication_id)
     if versioned and args.stage != "verify":

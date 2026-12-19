@@ -32,12 +32,14 @@ def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -
     assert "LORDCHRIST_CHARNOCK_RECOVERY_V4_ENABLED" in data
     assert "LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256" in data
     assert "now.hour not in (12,13)" in data
-    # Draft V4 is a clean no-op; scheduled V4 needs the exact digest and item evidence.
+    # Draft V4 is a clean no-op; scheduled V4 needs exact execution digests, not duplicate item receipts.
     assert 'entries=load_recovery_calendar_v4(Path("."),require_approved=False)' in data
     assert 'approved_entries=load_recovery_calendar_v4(Path("."),require_approved=True)' in data
     assert 'readback_only=os.environ["RECOVERY_READBACK_ONLY"]=="true"' in data
     assert "approved=approved_matches[0]" in data
-    assert "require_v4_release(approved)" in data
+    assert "require_v4_eligible_item(approved)" in data
+    assert "require_v4_release" not in data
+    assert "rights_receipt" not in data and "editorial_receipt" not in data
     assert "LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256" in data
     assert "scheduled_reissue_preflight_status(state,approved)" in data
     assert "APPROVED_MANIFEST_SHA256" in data
@@ -122,7 +124,7 @@ def test_daily_readback_is_not_a_second_sender():
     assert (
         workflow.index("if readback_only:")
         < workflow.index("require_approved=True")
-        < workflow.index("require_v4_release(approved)")
+        < workflow.index("require_v4_eligible_item(approved)")
     )
     assert workflow.index('print("mode=reconcile"') < workflow.index('print("mode=send"')
     block = script.split('if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then', 1)[1].split("stage prepare", 1)[0]
