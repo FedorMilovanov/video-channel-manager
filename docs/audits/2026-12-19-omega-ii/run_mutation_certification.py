@@ -144,6 +144,18 @@ MUTATIONS: tuple[SafetyMutation, ...] = (
         ),
         baseline_test_files=("tests/test_vk_flood_control.py",),
     ),
+    SafetyMutation(
+        id="M19_cross_track_ignore_single_predecessor_env",
+        rel_path="src/video_channel_manager/lordchrist_cross_track_effect_guard.py",
+        old=(
+            "    if bool(predecessor_queue_raw) != bool(predecessor_ledger_raw):\n"
+            '        raise ValueError("LordChrist predecessor guard paths must be configured together")'
+        ),
+        new=(
+            '    if False:\n        raise ValueError("LordChrist predecessor guard paths must be configured together")'
+        ),
+        baseline_test_files=("tests/test_lordchrist_cross_track_effect_guard.py",),
+    ),
 )
 
 

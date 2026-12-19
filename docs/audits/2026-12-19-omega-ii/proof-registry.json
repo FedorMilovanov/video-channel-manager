@@ -63,7 +63,7 @@
       "id": "P-MUT-SUITE",
       "type": "mutation-certification",
       "script": "docs/audits/2026-12-19-omega-ii/run_mutation_certification.py",
-      "summary": "11-mutant suite covering M1..M16; baseline kills 4/11, VERITAS suite kills 11/11"
+      "summary": "12-mutant suite covering M1..M19; baseline kills 4/12, VERITAS suite kills 12/12"
     }
   ]
 }

@@ -13,6 +13,7 @@ import pytest
 from video_channel_manager import lordchrist_charnock_reschedule as charnock
 from video_channel_manager import telegram_multichannel_cli as cli
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
+    require_no_cross_track_unresolved_effects,
     require_no_unresolved_provider_effects_across_tracks,
     unresolved_provider_effect_ids,
 )
@@ -63,6 +64,30 @@ def test_m1_m15_cross_track_guard_flags_may_exist_and_honors_retired_filter() ->
         [retired_ambiguous, pending_ambiguous],
         retired_publication_ids=frozenset({"pub-retired"}),
     ) == ("pub-ambiguous",)
+
+
+def test_m19_cross_track_guard_rejects_partial_predecessor_env(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Kill M19 (allowing only one of LORDCHRIST_PREDECESSOR_QUEUE_PATH / LEDGER_PATH)."""
+    dummy = tmp_path / "dummy.json"
+    args = {
+        "profile_path": dummy,
+        "legacy_queue_path": dummy,
+        "legacy_ledger_path": dummy,
+        "research_ledger_path": dummy,
+    }
+
+    monkeypatch.setenv("LORDCHRIST_PREDECESSOR_QUEUE_PATH", str(dummy))
+    monkeypatch.delenv("LORDCHRIST_PREDECESSOR_LEDGER_PATH", raising=False)
+    with pytest.raises(ValueError, match="configured together"):
+        require_no_cross_track_unresolved_effects(**args)
+
+    monkeypatch.delenv("LORDCHRIST_PREDECESSOR_QUEUE_PATH", raising=False)
+    monkeypatch.setenv("LORDCHRIST_PREDECESSOR_LEDGER_PATH", str(dummy))
+    with pytest.raises(ValueError, match="configured together"):
+        require_no_cross_track_unresolved_effects(**args)
 
 
 def test_m2_publication_deadline_rejects_lag_above_360_minutes() -> None:

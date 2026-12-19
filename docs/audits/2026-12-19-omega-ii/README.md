@@ -13,7 +13,7 @@ This directory persists all OMEGA II audit evidence, experimental reference patc
   - `patch-2-vk-flood-control-lock.diff` (`H09`, owner: **FORTIS `251c92ad`**)
   - `patch-3-charnock-receipt-durability.diff` (`H07`, owner: **FORTIS `251c92ad`**)
 - `reproduce_omega_ii_audit.py`: Non-destructive reproducibility runner for `H04`, `H10`, `H13`, and `patch-1..3` applicability.
-- `run_mutation_certification.py`: Isolated 11-mutation safety certification harness (`4/11` killed by baseline suite, `11/11` killed with `tests/test_omega_iii_veritas_certification.py`).
+- `run_mutation_certification.py`: Isolated 12-mutation safety certification harness (`4/12` killed by baseline suite, `12/12` killed with `tests/test_omega_iii_veritas_certification.py`).
 - `certification-log.txt`: Captured pre/post certification outputs on `aa52647f`.
 
 ## Multi-Agent Ownership Matrix (OMEGA III)

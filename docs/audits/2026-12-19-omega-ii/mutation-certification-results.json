@@ -1,7 +1,7 @@
 {
   "include_veritas": true,
-  "total": 11,
-  "killed": 11,
+  "total": 12,
+  "killed": 12,
   "survived": [],
   "results": [
     {
@@ -145,6 +145,19 @@
       "new": "            if False:\n                raise ValueError(f\"VK flood-control {field} must be timezone-aware\")",
       "baseline_test_files": [
         "tests/test_vk_flood_control.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M19_cross_track_ignore_single_predecessor_env",
+      "rel_path": "src/video_channel_manager/lordchrist_cross_track_effect_guard.py",
+      "old": "    if bool(predecessor_queue_raw) != bool(predecessor_ledger_raw):\n        raise ValueError(\"LordChrist predecessor guard paths must be configured together\")",
+      "new": "    if False:\n        raise ValueError(\"LordChrist predecessor guard paths must be configured together\")",
+      "baseline_test_files": [
+        "tests/test_lordchrist_cross_track_effect_guard.py"
       ],
       "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
       "include_veritas": true,

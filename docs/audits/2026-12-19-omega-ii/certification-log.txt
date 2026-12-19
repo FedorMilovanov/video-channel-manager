@@ -1,16 +1,19 @@
 === VCM OMEGA III VERITAS CERTIFICATION LOG ===
-Sat Dec 19 21:40:11 UTC 2026
-aa52647f8b7feaa909e11a613d8d62b150488ed4
+Sat Dec 19 22:41:13 UTC 2026
+71149819f3d3f727b8beeaed2cefd2965d914280
 
 --- RUFF CHECK ---
 All checks passed!
+
+--- RUFF FORMAT CHECK ---
+1600 files already formatted
 
 --- MYPY SRC ---
 Success: no issues found in 354 source files
 
 --- REPRODUCE OMEGA II AUDIT ---
 {
-  "checked_at_utc": "2026-12-19T21:40:20.546484+00:00",
+  "checked_at_utc": "2026-12-19T22:41:13.787752+00:00",
   "h04_lag_limit": {
     "rejected_720": true,
     "accepted_360": "2026-12-09T21:00:00+00:00"
@@ -33,6 +36,22 @@ Success: no issues found in 354 source files
   }
 }
 
+--- MUTATION CERTIFICATION (BASELINE ONLY) ---
+M1_cross_track_drop_may_exist                  -> SURVIVED (rc=0)
+M2_freshness_allow_over_360                    -> SURVIVED (rc=0)
+M3_charnock_drop_prepost_window                -> KILLED (rc=1)
+M4_charnock_drop_unique_msg_id                 -> KILLED (rc=1)
+M5_vk_flood_blind_release                      -> SURVIVED (rc=0)
+M7_telegram_drop_contradictory_response_check  -> KILLED (rc=4)
+M8_telegram_429_may_exist_flip                 -> KILLED (rc=4)
+M13_charnock_skip_deleted_msg_check            -> SURVIVED (rc=0)
+M14_telegraph_skip_outcome_intent_match        -> SURVIVED (rc=0)
+M15_cross_track_ignore_retired_filter          -> SURVIVED (rc=0)
+M16_vk_flood_skip_iso_tz_check                 -> SURVIVED (rc=0)
+M19_cross_track_ignore_single_predecessor_env  -> SURVIVED (rc=0)
+
+SUMMARY: 4/12 killed, 8 survived: ['M1_cross_track_drop_may_exist', 'M2_freshness_allow_over_360', 'M5_vk_flood_blind_release', 'M13_charnock_skip_deleted_msg_check', 'M14_telegraph_skip_outcome_intent_match', 'M15_cross_track_ignore_retired_filter', 'M16_vk_flood_skip_iso_tz_check', 'M19_cross_track_ignore_single_predecessor_env']
+
 --- MUTATION CERTIFICATION (WITH VERITAS TESTS) ---
 M1_cross_track_drop_may_exist                  -> KILLED (rc=1)
 M2_freshness_allow_over_360                    -> KILLED (rc=1)
@@ -45,8 +64,9 @@ M13_charnock_skip_deleted_msg_check            -> KILLED (rc=1)
 M14_telegraph_skip_outcome_intent_match        -> KILLED (rc=1)
 M15_cross_track_ignore_retired_filter          -> KILLED (rc=1)
 M16_vk_flood_skip_iso_tz_check                 -> KILLED (rc=1)
+M19_cross_track_ignore_single_predecessor_env  -> KILLED (rc=1)
 
-SUMMARY: 11/11 killed, 0 survived: []
+SUMMARY: 12/12 killed, 0 survived: []
 
 --- FULL PYTEST SUITE ---
 ........................................................................ [  0%]
@@ -105,15 +125,14 @@ SUMMARY: 11/11 killed, 0 survived: []
 ........................................................................ [ 52%]
 ........................................................................ [ 53%]
 ........................................................................ [ 54%]
-.......................................................... [ 55%]
-........................................................... [ 56%]
+..................................................................................................................... [ 55%]
 ........................................................................ [ 56%]
 ........................................................................ [ 57%]
 ........................................................................ [ 58%]
 ........................................................................ [ 59%]
 ........................................................................ [ 60%]
 ........................................................................ [ 61%]
-...................................................ssss................. [ 62%]
+....................................................ssss................ [ 62%]
 ........................................................................ [ 63%]
 ........................................................................ [ 64%]
 ........................................................................ [ 65%]
@@ -152,9 +171,7 @@ SUMMARY: 11/11 killed, 0 survived: []
 ........................................................................ [ 97%]
 ........................................................................ [ 98%]
 ........................................................................ [ 99%]
-...................                                                      [100%]
+....................                                                     [100%]
 
---- SUMMARY ---
-Total collected tests: 7408 (full pytest suite exit 0; 5 skipped offline live-canary/optional tests)
-Contract + disposition + VERITAS certification: 26 passed in 2.92s
-Mutation certification: 4/11 killed baseline -> 11/11 killed (0 survived) with VERITAS certification
+=== CERTIFICATION SUMMARY ===
+Mutation certification: 4/12 killed baseline -> 12/12 killed (0 survived) with VERITAS certification
