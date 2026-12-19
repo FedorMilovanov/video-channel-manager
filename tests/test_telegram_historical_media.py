@@ -306,3 +306,13 @@ def test_acquire_pdf_preserves_exact_source_bytes(tmp_path: Path) -> None:
     assert result.height is None
     assert result.source_sha256 == "sha256:" + hashlib.sha256(pdf).hexdigest()
     assert (output_dir / "example-source.pdf").read_bytes() == pdf
+
+
+def test_build_acquisition_client_disables_ambient_proxy_env() -> None:
+    from video_channel_manager.telegram_historical_media import _build_acquisition_client
+
+    client = _build_acquisition_client()
+    try:
+        assert client._trust_env is False
+    finally:
+        client.close()

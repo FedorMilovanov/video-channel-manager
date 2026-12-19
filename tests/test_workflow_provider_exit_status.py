@@ -129,9 +129,24 @@ def test_no_provider_step_ends_in_an_unconditional_success() -> None:
 @pytest.mark.parametrize(
     ("workflow_name", "step_name", "send_step_id", "output_key"),
     [
-        ("lordchrist-quote-v6-publisher.yml", "Archive Telegram outcome for recovery without retries", "send", "result"),
-        ("lordchrist-quote-v6-publisher.yml", "Persist verified publication or uncertain-effect blocker", "send", "result"),
-        ("legendary-poet-illustrated-quiz.yml", "Archive provider outcome before state transition", "send", "exit_code"),
+        (
+            "lordchrist-quote-v6-publisher.yml",
+            "Archive Telegram outcome for recovery without retries",
+            "send",
+            "result",
+        ),
+        (
+            "lordchrist-quote-v6-publisher.yml",
+            "Persist verified publication or uncertain-effect blocker",
+            "send",
+            "result",
+        ),
+        (
+            "legendary-poet-illustrated-quiz.yml",
+            "Archive provider outcome before state transition",
+            "send",
+            "exit_code",
+        ),
         ("legendary-poet-illustrated-quiz.yml", "Apply exact outcome and verify protected state", "send", "exit_code"),
         (
             "lordchrist-telegram-poster.yml",
@@ -186,4 +201,3 @@ def test_legendary_poet_max_publication_lag_within_runtime_cap() -> None:
         now=datetime.now(tz=UTC),
         max_lag_minutes=lag,
     )
-

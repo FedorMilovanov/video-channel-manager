@@ -562,7 +562,13 @@ def test_retirement_cannot_suppress_unresolved_effect_on_another_track(tmp_path:
             {
                 "project_key": PROJECT_KEY,
                 "channel_username": TELEGRAM_CHANNEL_USERNAME,
-                "entries": {"legacy-safe": {"publication_id": "legacy-safe", "state": "published", "provider_effect": "verified"}},
+                "entries": {
+                    "legacy-safe": {
+                        "publication_id": "legacy-safe",
+                        "state": "published",
+                        "provider_effect": "verified",
+                    }
+                },
             }
         ),
         encoding="utf-8",
@@ -580,7 +586,9 @@ def test_retirement_cannot_suppress_unresolved_effect_on_another_track(tmp_path:
             {
                 "project_key": PROJECT_KEY,
                 "channel_username": TELEGRAM_CHANNEL_USERNAME,
-                "entries": {"rich-safe": {"publication_id": "rich-safe", "state": "published", "provider_effect": "verified"}},
+                "entries": {
+                    "rich-safe": {"publication_id": "rich-safe", "state": "published", "provider_effect": "verified"}
+                },
             }
         ),
         encoding="utf-8",
@@ -632,7 +640,6 @@ def test_forged_or_stub_retirement_is_rejected_even_in_same_track(tmp_path: Path
     )
     with pytest.raises(ValueError, match="invalid Lordchrist research retirement evidence"):
         require_existing_lordchrist_state_clear([d / "publication-ledger.json"])
-
 
 
 def test_generic_cross_track_guard_can_include_future_shorts_track() -> None:

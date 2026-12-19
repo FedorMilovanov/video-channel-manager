@@ -227,7 +227,7 @@ def validate_public(
     try:
         manifest = _read_manifest(manifest_path)
         settings = get_settings()
-        with httpx.Client(timeout=settings.instagram_request_timeout_seconds) as media_client:
+        with httpx.Client(timeout=settings.instagram_request_timeout_seconds, trust_env=False) as media_client:
             evidence = verify_instagram_manifest_media(
                 manifest,
                 allowed_hosts=settings.instagram_media_allowed_hosts,
