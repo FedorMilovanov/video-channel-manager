@@ -160,3 +160,11 @@ def test_charnock_qc_editor_is_registered_as_a_read_only_reader() -> None:
     assert entry["status"] == "independent_tool"
     assert entry["provider_write_capable"] is False
     assert entry["callers"] == [".github/workflows/lordchrist-charnock-qc-reissue.yml"]
+
+
+def test_exact_youtube_metadata_repair_declares_single_attempt_write_lifecycle() -> None:
+    by_path = {entry["path"]: entry for entry in _registry()["executors"]}
+    entry = by_path["scripts/youtube_exact_video_metadata_repair.py"]
+    assert entry["status"] == "independent_tool"
+    assert entry["provider_write_capable"] is True
+    assert entry["provider_write_lifecycle"] == "single_attempt_per_target"
