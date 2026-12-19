@@ -1,0 +1,155 @@
+{
+  "include_veritas": true,
+  "total": 11,
+  "killed": 11,
+  "survived": [],
+  "results": [
+    {
+      "id": "M1_cross_track_drop_may_exist",
+      "rel_path": "src/video_channel_manager/lordchrist_cross_track_effect_guard.py",
+      "old": "if (entry.state == \"dispatching\" or entry.provider_effect == \"may_exist\")",
+      "new": "if (entry.state == \"dispatching\")",
+      "baseline_test_files": [
+        "tests/test_lordchrist_cross_track_effect_guard.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M2_freshness_allow_over_360",
+      "rel_path": "src/video_channel_manager/telegram_publication_freshness.py",
+      "old": "    if not 1 <= max_lag_minutes <= 360:\n        raise ValueError(\"max publication lag must be between 1 and 360 minutes\")\n\n    item = next((candidate for candidate in release.items",
+      "new": "    if max_lag_minutes < 1:\n        raise ValueError(\"max publication lag must be between 1 and 360 minutes\")\n\n    item = next((candidate for candidate in release.items",
+      "baseline_test_files": [
+        "tests/test_telegram_publication_freshness.py",
+        "tests/test_legendary_poet_illustrated_quiz.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M3_charnock_drop_prepost_window",
+      "rel_path": "src/video_channel_manager/lordchrist_charnock_reschedule.py",
+      "old": "        if datetime.now(tz=MOSCOW).hour not in LIVE_WINDOW_HOUR:\n            raise RuntimeError(\"Charnock Telegram send window expired before provider POST\")",
+      "new": "        if False:\n            raise RuntimeError(\"Charnock Telegram send window expired before provider POST\")",
+      "baseline_test_files": [
+        "tests/test_lordchrist_charnock_reschedule.py",
+        "tests/test_lordchrist_charnock_single_scheduled_writer.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M4_charnock_drop_unique_msg_id",
+      "rel_path": "src/video_channel_manager/lordchrist_charnock_reschedule.py",
+      "old": "        _require_unique_replacement_message(ledger, args.publication_id, new_id)",
+      "new": "        pass  # mutated: skip unique check",
+      "baseline_test_files": [
+        "tests/test_lordchrist_charnock_reschedule.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M5_vk_flood_blind_release",
+      "rel_path": "src/video_channel_manager/platforms/vk/flood_control.py",
+      "old": "            if len(current) == 2 and current[1] == nonce:",
+      "new": "            if True:",
+      "baseline_test_files": [
+        "tests/test_vk_flood_control.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M7_telegram_drop_contradictory_response_check",
+      "rel_path": "src/video_channel_manager/telegram_transport.py",
+      "old": "        if not (consistent_success or consistent_rejection):",
+      "new": "        if False:",
+      "baseline_test_files": [
+        "tests/test_telegram_transport.py",
+        "tests/test_telegram_multichannel_cli.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 4
+    },
+    {
+      "id": "M8_telegram_429_may_exist_flip",
+      "rel_path": "src/video_channel_manager/telegram_transport.py",
+      "old": "                effect: ProviderEffect = \"confirmed_absent\"",
+      "new": "                effect: ProviderEffect = \"may_exist\"",
+      "baseline_test_files": [
+        "tests/test_telegram_transport.py",
+        "tests/test_telegram_multichannel_cli.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 4
+    },
+    {
+      "id": "M13_charnock_skip_deleted_msg_check",
+      "rel_path": "src/video_channel_manager/lordchrist_charnock_reschedule.py",
+      "old": "or new_id == source[\"deleted_telegram_message_id\"]",
+      "new": "",
+      "baseline_test_files": [
+        "tests/test_lordchrist_charnock_reschedule.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M14_telegraph_skip_outcome_intent_match",
+      "rel_path": "src/video_channel_manager/telegram_multichannel_cli.py",
+      "old": "    if outcome.intent_id != envelope.intent_id:\n        raise ValueError(\"new Telegram outcome is not bound to the consumed intent\")",
+      "new": "    if False:\n        raise ValueError(\"new Telegram outcome is not bound to the consumed intent\")",
+      "baseline_test_files": [
+        "tests/test_telegram_multichannel_cli.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M15_cross_track_ignore_retired_filter",
+      "rel_path": "src/video_channel_manager/lordchrist_cross_track_effect_guard.py",
+      "old": "and entry.publication_id not in retired",
+      "new": "",
+      "baseline_test_files": [
+        "tests/test_lordchrist_cross_track_effect_guard.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    },
+    {
+      "id": "M16_vk_flood_skip_iso_tz_check",
+      "rel_path": "src/video_channel_manager/platforms/vk/flood_control.py",
+      "old": "            if observed.tzinfo is None or observed.utcoffset() is None:\n                raise ValueError(f\"VK flood-control {field} must be timezone-aware\")",
+      "new": "            if False:\n                raise ValueError(f\"VK flood-control {field} must be timezone-aware\")",
+      "baseline_test_files": [
+        "tests/test_vk_flood_control.py"
+      ],
+      "veritas_test_file": "tests/test_omega_iii_veritas_certification.py",
+      "include_veritas": true,
+      "status": "KILLED",
+      "pytest_rc": 1
+    }
+  ]
+}

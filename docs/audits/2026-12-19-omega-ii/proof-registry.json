@@ -1,0 +1,69 @@
+{
+  "schema": "vcm-omega-proof-registry-v1",
+  "baseline_commit": "aa52647f",
+  "proofs": [
+    {
+      "id": "P-H01-LIVE-STATE",
+      "type": "live-state-snapshot",
+      "artifact": "docs/audits/2026-12-19-omega-ii/live-state-reconciliation.json",
+      "summary": "Cloned state/lordchrist-telegram@3e968706, state/milovi-cake-telegram@8a5bea9f, state/svodka-telegram@b7c06009"
+    },
+    {
+      "id": "P-H05-SCHEDULER-LAG",
+      "type": "live-gh-api-measurement",
+      "artifact": "docs/audits/2026-12-19-omega-ii/scheduler-lag-2026-summary.json",
+      "summary": "713 schedule runs, 250 cron-matched (p50=380.43m, 82.4% > 115m; Charnock 53/53 > 115m)"
+    },
+    {
+      "id": "P-PATCH-1",
+      "type": "reference-patch",
+      "artifact": "docs/audits/2026-12-19-omega-ii/patches/patch-1-legendary-poet-quiz.diff",
+      "owner": "AXIOM (e84301e6)",
+      "verified_on": "aa52647f"
+    },
+    {
+      "id": "P-PATCH-2",
+      "type": "reference-patch",
+      "artifact": "docs/audits/2026-12-19-omega-ii/patches/patch-2-vk-flood-control-lock.diff",
+      "owner": "FORTIS (251c92ad)",
+      "verified_on": "aa52647f"
+    },
+    {
+      "id": "P-PATCH-3",
+      "type": "reference-patch",
+      "artifact": "docs/audits/2026-12-19-omega-ii/patches/patch-3-charnock-receipt-durability.diff",
+      "owner": "FORTIS (251c92ad)",
+      "verified_on": "aa52647f"
+    },
+    {
+      "id": "P-H04-EXP10",
+      "type": "reproducible-local-check",
+      "script": "docs/audits/2026-12-19-omega-ii/reproduce_omega_ii_audit.py",
+      "summary": "publication_deadline(..., max_lag_minutes=720) raises ValueError; 360 succeeds"
+    },
+    {
+      "id": "P-H10-SCHEMA-IMPORT-ORDER",
+      "type": "reproducible-local-check",
+      "script": "docs/audits/2026-12-19-omega-ii/reproduce_omega_ii_audit.py",
+      "summary": "Cold Database.create_schema() omits instagram_resumable_uploads until instagram.local_resumable imported"
+    },
+    {
+      "id": "P-H13-3RUNTIME-PROBE",
+      "type": "reproducible-local-check",
+      "script": "docs/audits/2026-12-19-omega-ii/reproduce_omega_ii_audit.py",
+      "summary": "Compares 429 and ConnectError handling across telegram_transport, telegram_rich_provider, platforms.telegram"
+    },
+    {
+      "id": "P-H16-IMPORT-MATRIX",
+      "type": "reproducible-local-check",
+      "script": "docs/audits/2026-12-19-omega-ii/reproduce_omega_ii_audit.py",
+      "summary": "Verifies top-level imports across core runtime modules succeed in any order"
+    },
+    {
+      "id": "P-MUT-SUITE",
+      "type": "mutation-certification",
+      "script": "docs/audits/2026-12-19-omega-ii/run_mutation_certification.py",
+      "summary": "11-mutant suite covering M1..M16; baseline kills 4/11, VERITAS suite kills 11/11"
+    }
+  ]
+}

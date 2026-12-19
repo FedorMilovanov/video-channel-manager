@@ -1,0 +1,458 @@
+{
+  "captured_at_utc": "2026-12-19T21:37:23.835829+00:00",
+  "branches": {
+    "state/lordchrist-telegram": {
+      "head_sha": "3e968706f9015d4efa1ecdbba393f4ffeedf0228",
+      "ledgers": {
+        "content/telegram/lordchrist/historical-editorial/archive/publication-ledger-v1-rejected-canary-1514.json": {
+          "total": 9,
+          "states": {
+            "published": 1,
+            "pending": 8
+          }
+        },
+        "content/telegram/lordchrist/historical-editorial/publication-ledger-spurgeon-v3-media.json": {
+          "total": 1,
+          "states": {
+            "published": 1
+          }
+        },
+        "content/telegram/lordchrist/historical-editorial/publication-ledger.json": {
+          "total": 9,
+          "states": {
+            "published": 1,
+            "pending": 8
+          }
+        },
+        "content/telegram/lordchrist/publication-ledger.json": {
+          "total": 30,
+          "states": {
+            "published": 30
+          }
+        },
+        "content/telegram/lordchrist/quiz/lordchrist-quiz-city-of-palms-ledger.json": {
+          "total": 1,
+          "states": {
+            "published": 1
+          }
+        },
+        "content/telegram/lordchrist/quiz/lordchrist-quiz-series-01-ledger.json": {
+          "total": 10,
+          "states": {
+            "skipped": 2,
+            "pending": 8
+          }
+        },
+        "content/telegram/lordchrist/quiz/lordchrist-quiz-series-02-ledger.json": {
+          "total": 10,
+          "states": {
+            "skipped": 2,
+            "published": 1,
+            "pending": 7
+          }
+        },
+        "content/telegram/lordchrist/quiz/lordchrist-quiz-series-03-ledger.json": {
+          "total": 10,
+          "states": {
+            "published": 2,
+            "pending": 8
+          }
+        },
+        "content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json": {
+          "total": 8,
+          "states": {
+            "skipped": 3,
+            "published": 5
+          }
+        },
+        "content/telegram/lordchrist/quote-v6-publication-ledger.json": {
+          "total": 30,
+          "states": {
+            "published": 30
+          }
+        },
+        "content/telegram/lordchrist/research-v2/publication-ledger.json": {
+          "total": 5,
+          "states": {
+            "unknown": 1,
+            "pending": 4
+          }
+        },
+        "content/telegram/lordchrist/rich-v1/live-canary-ledger.json": {
+          "total": 1,
+          "states": {
+            "published": 1
+          }
+        },
+        "content/telegram/lordchrist/rich-v1/live-canary-runs/32182712241-1/media-proof.json": {
+          "total": 3,
+          "states": {
+            "unknown": 3
+          }
+        },
+        "content/telegram/lordchrist/rich-v1/live-canary-runs/32182712241-1/media-recheck.json": {
+          "total": 3,
+          "states": {
+            "unknown": 3
+          }
+        },
+        "content/telegram/lordchrist/shorts-v1-publication-ledger.json": {
+          "total": 4,
+          "states": {
+            "pending": 4
+          }
+        },
+        "content/telegram/lordchrist/shorts-v2-publication-ledger.json": {
+          "total": 4,
+          "states": {
+            "pending": 4
+          }
+        },
+        "content/telegram/lordchrist/successor-depth-v2-publication-ledger.json": {
+          "total": 60,
+          "states": {
+            "published": 17,
+            "pending": 43
+          }
+        },
+        "content/telegram/lordchrist/successor-depth-v3-publication-ledger.json": {
+          "total": 60,
+          "states": {
+            "published": 30,
+            "pending": 30
+          }
+        },
+        "content/telegram/lordchrist/successor-publication-ledger.json": {
+          "total": 60,
+          "states": {
+            "published": 14,
+            "pending": 46
+          }
+        },
+        "content/telegram/lordchrist/telegraph-v1/publication-ledger.json": {
+          "total": 18,
+          "states": {
+            "unknown": 6,
+            "published": 12
+          }
+        }
+      }
+    },
+    "state/milovi-cake-telegram": {
+      "head_sha": "8a5bea9f44b69a44feae05f4b037fb381a2a941a",
+      "ledgers": {
+        "content/telegram/lordchrist/research-queues/calvin-spurgeon-macarthur-v2.json": {
+          "total": 5,
+          "states": {
+            "unknown": 5
+          }
+        },
+        "content/telegram/lordchrist/research-queues/editorial-successor-v3.json": {
+          "total": 4,
+          "states": {
+            "unknown": 4
+          }
+        },
+        "content/telegram/lordchrist/verified-30-posts.json": {
+          "total": 30,
+          "states": {
+            "unknown": 30
+          }
+        },
+        "content/telegram/milovi-cake/bootstrap-rollout-candidate-2026-08.json": {
+          "total": 10,
+          "states": {
+            "unknown": 10
+          }
+        },
+        "content/telegram/milovi-cake/feed/index.json": {
+          "total": 23,
+          "states": {
+            "pending": 20,
+            "published": 3
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20260821-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261106-001.json": {
+          "total": 1,
+          "states": {
+            "published": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261107-002.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261107-003.json": {
+          "total": 1,
+          "states": {
+            "published": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261108-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261109-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261110-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261111-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261112-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261113-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261114-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261115-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261116-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261117-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261117-002.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261118-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261119-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261120-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261121-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261121-002.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261122-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261124-001.json": {
+          "total": 1,
+          "states": {
+            "published": 1
+          }
+        },
+        "content/telegram/milovi-cake/feed/milovi-feed-20261125-001.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/follow-on-mixed-wave-plan-2026-08.json": {
+          "total": 12,
+          "states": {
+            "cake_copy_and_exact_media_not_yet_frozen": 3,
+            "cake_copy_not_yet_frozen": 6,
+            "selected_from_verified_candidate_pool_not_yet_operationally_frozen": 3
+          }
+        },
+        "content/telegram/milovi-cake/follow-on-wave-candidates-2026-08.json": {
+          "total": 12,
+          "states": {
+            "unknown": 12
+          }
+        },
+        "content/telegram/milovi-cake/media-source-map-2026-08.json": {
+          "total": 46,
+          "states": {
+            "unknown": 46
+          }
+        },
+        "content/telegram/milovi-cake/oneoff-canary-2026-08-18/publication-ledger.json": {
+          "total": 1,
+          "states": {
+            "pending": 1
+          }
+        },
+        "content/telegram/milovi-cake/oneoff-canary-2026-08-18-v2/publication-ledger.json": {
+          "total": 1,
+          "states": {
+            "published": 1
+          }
+        },
+        "content/telegram/milovi-cake/publication-ledger.json": {
+          "total": 10,
+          "states": {
+            "skipped": 10
+          }
+        },
+        "content/telegram/milovi-cake/queues/bootstrap-first-screen-queue-2026-08.json": {
+          "total": 10,
+          "states": {
+            "unknown": 10
+          }
+        },
+        "content/telegram/svodka/custom-emoji-catalog.json": {
+          "total": 67,
+          "states": {
+            "unknown": 67
+          }
+        },
+        "content/telegram/svodka/draft-14-posts-2026-08.json": {
+          "total": 14,
+          "states": {
+            "unknown": 14
+          }
+        },
+        "content/telegram/svodka/rich-v1/production-release-2026-08.json": {
+          "total": 14,
+          "states": {
+            "unknown": 14
+          }
+        }
+      }
+    },
+    "state/svodka-telegram": {
+      "head_sha": "b7c060099036c2faf061209178c03d5b46c2edcf",
+      "ledgers": {
+        "content/telegram/lordchrist/verified-30-posts.json": {
+          "total": 30,
+          "states": {
+            "unknown": 30
+          }
+        },
+        "content/telegram/svodka/draft-14-posts-2026-08.json": {
+          "total": 14,
+          "states": {
+            "unknown": 14
+          }
+        },
+        "content/telegram/svodka/publication-ledger.json": {
+          "total": 14,
+          "states": {
+            "skipped": 14
+          }
+        },
+        "content/telegram/svodka/rich-dispatches/31517401165-1/media-proof.json": {
+          "total": 1,
+          "states": {
+            "unknown": 1
+          }
+        },
+        "content/telegram/svodka/rich-dispatches/31580051298-1/media-proof.json": {
+          "total": 2,
+          "states": {
+            "unknown": 2
+          }
+        },
+        "content/telegram/svodka/rich-production-ledger.json": {
+          "total": 14,
+          "states": {
+            "published": 1,
+            "may_exist": 1,
+            "pending": 12
+          }
+        },
+        "content/telegram/svodka/rich-successor-dispatches/32147454449-1/media-proof.json": {
+          "total": 1,
+          "states": {
+            "unknown": 1
+          }
+        },
+        "content/telegram/svodka/rich-successor-ledger.json": {
+          "total": 2,
+          "states": {
+            "published": 1,
+            "pending": 1
+          }
+        },
+        "content/telegram/svodka/rich-successor-v3-dispatches/32168865064-1/media-proof.json": {
+          "total": 1,
+          "states": {
+            "unknown": 1
+          }
+        },
+        "content/telegram/svodka/rich-successor-v3-ledger.json": {
+          "total": 1,
+          "states": {
+            "failed_no_effect": 1
+          }
+        },
+        "content/telegram/svodka/rich-successor-v4-dispatches/32170511047-1/media-proof.json": {
+          "total": 1,
+          "states": {
+            "unknown": 1
+          }
+        },
+        "content/telegram/svodka/rich-successor-v4-ledger.json": {
+          "total": 1,
+          "states": {
+            "published": 1
+          }
+        }
+      }
+    }
+  }
+}
