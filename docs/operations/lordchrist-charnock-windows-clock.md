@@ -1,6 +1,8 @@
-# Чарнок — локальные резервные часы Windows (V3 owner fallback: №10, №12)
+# Архив: локальные резервные часы Windows для Charnock V3
 
-## Назначение
+> **Истёкший путь; не использовать для V4.** Все V3 даты закончились не позднее 18 декабря 2026 года. Ничего не устанавливать, не регистрировать, не перепривязывать к новому workflow и не запускать через `-Dispatch`. Скрипт намеренно закреплён за старым workflow blob и обязан завершиться отказом на V4. Новые публикации могут идти только после отдельного утверждения V4-календаря через единственный Actions writer и его gates. Этот архив сохранён для аудита прежнего fallback.
+
+## Историческое назначение на момент V3
 
 Issue [#997](https://github.com/FedorMilovanov/video-channel-manager/issues/997) фиксирует систематические поздние GitHub `schedule` runs в ноябре. Поэтому резервный ручной `workflow_dispatch` из [PR #1021](https://github.com/FedorMilovanov/video-channel-manager/pull/1021) (ограниченный в V3 выпусками `10–12`) дополнен **независимыми локальными часами**. Это не новый издатель: локальный скрипт вызывает только существующий owner-only GitHub Actions workflow. Он не знает Telegram/Telegraph токенов и не отправляет сообщения напрямую.
 
@@ -17,7 +19,7 @@ Issue [#997](https://github.com/FedorMilovanov/video-channel-manager/issues/997)
 
 `scripts/lordchrist_charnock_external_dispatch.ps1` проверяет текущего GitHub actor `FedorMilovanov`, SHA-256 исторического манифеста, актуальный SHA Git blob workflow `lordchrist-charnock-scheduled-reissue.yml` на `main`, структуру календаря V3 (`charnock-recovery-calendar-v3-20261124.json`), дату и точное окно `12:05–13:59 Europe/Moscow`, наличие непустых `release_approval.rights_receipt` и `release_approval.editorial_receipt` в режиме `-Dispatch`, оригинальную квитанцию в `state/lordchrist-telegram` и отсутствие любого `scheduled_reissue`. `-ProbeAt` разрешён только в режиме без отправки; с `-Dispatch` он запрещён. GitHub workflow сохраняет общий concurrency lock, runtime guards и запрет дублей. №06–08 (schedule-only в V3) и №13 (редакторский HOLD) в этот резерв не входят.
 
-Установка возможна только на Windows с часовой зоной `Russian Standard Time`, `pwsh` 7 и ранее авторизованным `gh api user = FedorMilovanov`.
+Исторически установщик требовал Windows с часовой зоной `Russian Standard Time`, `pwsh` 7 и ранее авторизованный `gh api user = FedorMilovanov`. Следующие команды — архивная справка, **не выполнять**: V3 слоты истекли.
 
 ```powershell
 pwsh -NoProfile -File scripts/install_lordchrist_charnock_windows_backup.ps1
