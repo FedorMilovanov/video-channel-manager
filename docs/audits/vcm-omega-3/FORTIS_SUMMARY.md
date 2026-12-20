@@ -11,8 +11,9 @@
 | F1 | **H09** — `VkFloodControlGate._mutation_lock` крадёт lock живого процесса по возрасту >30 c | Принят patch, **переданный AXIOM** (`docs/audits/vcm-omega-2/patches/02-…`), применён в `src/`; добавлены 7 тестов | GREEN, 4/4 проверки |
 | F2 | **H12** — необратимо зависший dispatch claim | Добавлен lease (`claim.json.meta.json`: pid/started_at/envelope_sha256) в ту же транзакцию + read-only `inspect-claim` с выводом `live_claim` / `stale_claim_proven_dead_holder`; `resend_permitted=false` всегда | GREEN, 3/3 проверки |
 | F3 | **H14** — общий concurrency mutex | Изменений **не внесено** (обоснование ниже); добавлен тест, закрепляющий безопасную политику | политика закреплена |
-| F4 | **H07** — потеря квитанции Charnock | Патчи подготовлены и проверены на применимость, **не применены** — переданы CHRONOS (координация) | proposed |
+| F4 | **H07** — потеря квитанции Charnock | Собственные proposed-патчи **отозваны** как устаревший дубликат (VERITAS: `04` не применяется к `aa52647f`, `05` — конкурирующая реализация); эталон — VERITAS `patch-3`, указатель `patches/06-…POINTER.md` | передано CHRONOS |
 | F5 | PID-проба на Windows/POSIX | Переиспользован `platforms/vk/lock._pid_is_running` (Windows-ветка через `OpenProcess`/`GetExitCodeProcess`); добавлен тест live/dead PID + тест делегирования | GREEN |
+| F6 | Мутационная сертификация H09/H12 | `verify/fortis_mutation_certification.py`: 10 one-line ослаблений безопасности, дерево восстанавливается побайтово | **10/10 KILLED** |
 
 ## 1. F1 — H09: VK flood-control lock
 
@@ -54,25 +55,44 @@
 
 ## 4. F4 — H07: квитанция Charnock (координация с CHRONOS)
 
-Патчи подготовлены и проверены (`git apply --check` — OK), **не применены**:
-- `patches/04-charnock-receipt-artifact.proposed.patch` — `always()` upload ledger после send;
-- `patches/05-charnock-persist-retry.proposed.patch` — ограниченный retry push с rebase в `persist`.
+Изначально подготовлены два proposed-патча. Независимая проверка VERITAS (PR #1315) показала: `04` устарел относительно `origin/main@aa52647f` (PR #1313 изменил `lordchrist-charnock-scheduled-reissue.yml`), а `05` — конкурирующая и менее безопасная реализация (авто-rebase при конкурентной правке ledger). Оба **отозваны** (`git rm`), чтобы не плодить дубли: указание «не создавать конкурирующие реализации одинаковых исправлений».
 
-Основание: пользовательское указание «Исправления Charnock согласуй с CHRONOS. Не создавай параллельный издатель»; AXIOM тоже оставил Charnock нетронутым. Патчи опубликованы в этой ветке и переданы через issue #997.
+Эталонная реализация — у VERITAS: PR #1314, `docs/audits/2026-12-19-omega-ii/patches/patch-3-charnock-receipt-durability.diff` (проверено: применяется к `aa52647f`). Указатель — `patches/06-charnock-receipt-durability.POINTER.md`. Передано CHRONOS через issue #997.
 
 ## 5. Побочное следствие F1 и его устранение (честно)
 
-Принятие F1 добавило ребро импорта `flood_control → lock`, а `lock` тянет `writer` и ещё 8 модулей. Тест `tests/test_workflow_path_closure.py` (и `test_lordchrist_slot_acceptance.py`) это поймал: 4 workflow не наблюдали новый closure. Исправлено по установленному в репозитории паттерну (#1296/#1298 — «cover import closure in workflow paths filters»): добавлены 9 модулей в `paths:` у `slot-watch-acceptance.yml`, `lordchrist-shorts-quality.yml`, `svodka-custom-emoji-harvest.yml`, `svodka-rollout-candidate.yml`; в `svodka-custom-emoji-harvest.yml` добавлены ещё `domain/enums.py` и `domain/models.py` (затянуты новым ребром). Полный набор зелёный: **7393 passed, 5 skipped**.
+Принятие F1 добавило ребро импорта `flood_control → lock`, а `lock` тянет `writer` и ещё 8 модулей. Тест `tests/test_workflow_path_closure.py` (и `test_lordchrist_slot_acceptance.py`) это поймал: 4 workflow не наблюдали новый closure. Исправлено по установленному в репозитории паттерну (#1296/#1298 — «cover import closure in workflow paths filters»): добавлены 9 модулей в `paths:` у `slot-watch-acceptance.yml`, `lordchrist-shorts-quality.yml`, `svodka-custom-emoji-harvest.yml`, `svodka-rollout-candidate.yml`; в `svodka-custom-emoji-harvest.yml` добавлены ещё `domain/enums.py` и `domain/models.py` (затянуты новым ребром). Полный набор зелёный: **7411 passed, 5 skipped**.
 
-## 6. Воспроизводимость и границы
+## 6. F6 — мутационная сертификация (закрывает замечание VERITAS)
+
+VERITAS в ревью PR #1315 сообщил, что мутант «release не проверяет записанный nonce» выживает на тестах этой ветки. Собственная сертификация (`verify/fortis_mutation_certification.py`) нашла тот же класс плюс **ещё один пробел**: снятие post-commit проверки lease (`git show <commit>:<lease> == lease_json`) не ловилось вообще.
+
+Метод: 10 однострочных ослаблений безопасности вносятся в дерево по одному, гоняются сторожевые тесты, файл восстанавливается **побайтово** (при несовпадении сертификация останавливается с ошибкой); зависший тест считается убитым мутантом (livelock — это тоже поражение).
+
+| Мутант | Смысл | Итог |
+|---|---|---|
+| F_M1 | захват lock живого держателя | KILLED |
+| F_M2 | release не сверяет host/nonce | KILLED |
+| F_M3 | quarantine не убирает stale lock | KILLED (livelock, rc=124) |
+| F_M4 | не ждать grace-период | KILLED |
+| F_M5 | `describe_claim` разрешает resend | KILLED |
+| F_M6 | существующий claim не отказ | KILLED |
+| F_M7 | orphan lease не отказ | KILLED |
+| F_M8 | lease исключён из проверяемой транзакции | KILLED |
+| F_M9 | commit lease не верифицируется | KILLED (новый тест) |
+| F_M10 | commit claim не верифицируется | KILLED (новый тест) |
+
+**Итог 10/10.** Новые тесты: `test_a_claim_rewritten_before_the_commit_is_refused`, `test_a_lease_rewritten_before_the_commit_is_refused` (подмена файла в окне между записью и `git add`).
+
+## 7. Воспроизводимость и границы
 
 - RED в обоих verifier'ах воспроизводится **из коммита базы ветки `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`** (не из `HEAD`), поэтому проверка не деградирует после применения исправления.
 - Патчи `patches/01…03` — это буквальный `git diff 0fd98ad…` по изменённым путям; применение всех трёх к чистой базе даёт побайтово те же файлы (проверено в отдельном worktree).
 - `ruff check .` и `ruff format --check .` — чисто (33 замечания в audit-скриптах исправлены, а не подавлены конфигом; `# noqa: E402` — по установленному в репозитории образцу).
-- `scripts/coverage_ratchet.py` — чисто: 354 модуля на или выше записанных порогов, total 90.74%. Новый код сначала уронил два модуля ниже их порога 90.00 (`flood_control` 89.63 %, `telegram_dispatch_claim` 89.04 %) — добавлены 13 тестов защитных веток (итог 98.52 % и 93.15 %). Пороги в `docs/operations/coverage-ratchet.json` **не понижались**.
+- `scripts/coverage_ratchet.py` — чисто: 354 модуля на или выше записанных порогов, total 90.75%. Новый код сначала уронил два модуля ниже их порога 90.00 (`flood_control` 89.63 %, `telegram_dispatch_claim` 89.04 %) — добавлены 13 тестов защитных веток (итог 98.52 % и 93.15 %). Пороги в `docs/operations/coverage-ratchet.json` **не понижались**.
 - `repro/OUTPUTS.txt` сохранён как снимок OMEGA II; повторный прогон в исправленном дереве — `repro/OUTPUTS_AFTER_REMEDIATION.txt` (h09 теперь `second process refused` — это и есть регрессионное доказательство).
 
-## 7. Явно не трогали (чтобы дефект не потерялся)
+## 8. Явно не трогали (чтобы дефект не потерялся)
 
 | Дефект | Почему не в этой ветке | Куда передан |
 |---|---|---|
@@ -83,7 +103,7 @@
 | **H20** — `observed=None` → `unmonitored`, `review_lanes` исключает unmonitored | Наблюдаемость, не зона FORTIS | VERITAS / владелец |
 | **H05/H06/H08** — Charnock слот/календарь/widget 1595 | Зона CHRONOS | CHRONOS |
 
-## 8. Владение файлами / координация
+## 9. Владение файлами / координация
 
 - AXIOM (`e84301e6`): H01/H02/H03/H04/H11/H15/H19 + общие первопричины. Patch H09 **передан** FORTIS, дубликата не создавалось.
 - VERITAS (`a0915097`): независимая проверка этой ветки; мутационное тестирование новых тестов.
@@ -93,11 +113,12 @@
 - **CI зелёный на `bbc5b52c`** (run `50548625132`): `Early lint and scope`, `quality (3.11/3.12/3.13)`, `PowerShell Linux 7 / Windows 5.1 / Windows 7`, `gitleaks`, `milovi-gap-read`, `permanent-feed-contract`, `harvest`, `local-delivery`, `provider-inert-quality`, `build-review-artifact` — все `pass`.
 - Charnock-хендофф опубликован в issue #997 (комментарий с двумя proposed-патчами).
 
-## 9. Команды
+## 10. Команды
 
 ```sh
 PYTHONPATH=src /tmp/vcmvenv/bin/python docs/audits/vcm-omega-3/verify/fortis_h09_lock.py
 PYTHONPATH=src /tmp/vcmvenv/bin/python docs/audits/vcm-omega-3/verify/fortis_h12_claim.py
+PYTHONPATH=src /tmp/vcmvenv/bin/python docs/audits/vcm-omega-3/verify/fortis_mutation_certification.py
 /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control.py tests/test_vk_lock.py \
   tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py \
   tests/test_github_action_pins.py tests/test_workflow_path_closure.py

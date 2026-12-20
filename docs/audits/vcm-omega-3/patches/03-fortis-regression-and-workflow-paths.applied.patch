@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/lordchrist-shorts-quality.yml b/.github/workflows/lordchrist-shorts-quality.yml
-index e19ccf46..3f5eae75 100644
+index e19ccf4..3f5eae7 100644
 --- a/.github/workflows/lordchrist-shorts-quality.yml
 +++ b/.github/workflows/lordchrist-shorts-quality.yml
 @@ -3,6 +3,15 @@ name: LordChrist Shorts provider-inert quality
@@ -19,7 +19,7 @@ index e19ccf46..3f5eae75 100644
        - content/telegram/lordchrist/shorts-historical-duration-baseline-20260729.json
        - content/telegram/lordchrist/production-schedule.json
 diff --git a/.github/workflows/slot-watch-acceptance.yml b/.github/workflows/slot-watch-acceptance.yml
-index dfced357..41cc9033 100644
+index dfced35..41cc903 100644
 --- a/.github/workflows/slot-watch-acceptance.yml
 +++ b/.github/workflows/slot-watch-acceptance.yml
 @@ -3,6 +3,15 @@ name: Slot alert acceptance
@@ -39,7 +39,7 @@ index dfced357..41cc9033 100644
        - ops/lordchrist-slot-watch/**
        - scripts/lordchrist_slot_*.py
 diff --git a/.github/workflows/svodka-custom-emoji-harvest.yml b/.github/workflows/svodka-custom-emoji-harvest.yml
-index 262d5d24..e6f490b3 100644
+index 262d5d2..e6f490b 100644
 --- a/.github/workflows/svodka-custom-emoji-harvest.yml
 +++ b/.github/workflows/svodka-custom-emoji-harvest.yml
 @@ -5,6 +5,17 @@ on:
@@ -79,7 +79,7 @@ index 262d5d24..e6f490b3 100644
        - "src/video_channel_manager/telegram_custom_emoji_harvest.py"
        - "src/video_channel_manager/telegram_html_entities.py"
 diff --git a/.github/workflows/svodka-rollout-candidate.yml b/.github/workflows/svodka-rollout-candidate.yml
-index 57557ed1..9e8714b2 100644
+index 57557ed..9e8714b 100644
 --- a/.github/workflows/svodka-rollout-candidate.yml
 +++ b/.github/workflows/svodka-rollout-candidate.yml
 @@ -3,6 +3,15 @@ name: Svodka rollout candidate
@@ -99,7 +99,7 @@ index 57557ed1..9e8714b2 100644
        - "content/telegram/channels/svodka*.json"
        - "src/video_channel_manager/svodka_queue.py"
 diff --git a/tests/test_github_action_pins.py b/tests/test_github_action_pins.py
-index 4e687081..4e96d240 100644
+index 4e68708..4e96d24 100644
 --- a/tests/test_github_action_pins.py
 +++ b/tests/test_github_action_pins.py
 @@ -160,3 +160,34 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
@@ -138,7 +138,7 @@ index 4e687081..4e96d240 100644
 +    assert "lordchrist-reconcile-provider-outcome.yml" in members
 +    assert "lordchrist-quote-v6-publisher.yml" in members
 diff --git a/tests/test_telegram_dispatch_claim.py b/tests/test_telegram_dispatch_claim.py
-index d741a63b..c582c048 100644
+index d741a63..10b56e3 100644
 --- a/tests/test_telegram_dispatch_claim.py
 +++ b/tests/test_telegram_dispatch_claim.py
 @@ -1,13 +1,22 @@
@@ -165,7 +165,7 @@ index d741a63b..c582c048 100644
  
  BRANCH = "state/test-telegram"
  CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
-@@ -256,3 +265,154 @@ def test_outcome_without_claim_is_recovery_only(repository):
+@@ -256,3 +265,182 @@ def test_outcome_without_claim_is_recovery_only(repository):
      with pytest.raises(ValueError, match="outcome already recorded"):
          consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
      assert not (root / CLAIM).exists()
@@ -320,8 +320,36 @@ index d741a63b..c582c048 100644
 +
 +    with pytest.raises(ValueError, match="lease path is redirected or invalid"):
 +        consume(root, BRANCH, claim, ENVELOPE, git)
++
++
++def test_a_claim_rewritten_before_the_commit_is_refused(repository) -> None:
++    """The post-commit readback must catch a claim tampered after it was written."""
++    root = repository("first")
++    claim = root / CLAIM
++
++    def tampering_runner(directory, *args):
++        if args[0] == "add":
++            claim.write_text('{"intent_id":"tampered"}', encoding="utf-8")
++        return git(directory, *args)
++
++    with pytest.raises(ValueError, match="committed dispatch claim differs from exact envelope"):
++        consume(root, BRANCH, claim, ENVELOPE, tampering_runner)
++
++
++def test_a_lease_rewritten_before_the_commit_is_refused(repository) -> None:
++    """The post-commit readback must catch a lease tampered after it was written."""
++    root = repository("first")
++    claim = root / CLAIM
++
++    def tampering_runner(directory, *args):
++        if args[0] == "add":
++            claim_lease_path(claim).write_text('{"tampered": true}\n', encoding="utf-8")
++        return git(directory, *args)
++
++    with pytest.raises(ValueError, match="lease differs from the recorded claimant"):
++        consume(root, BRANCH, claim, ENVELOPE, tampering_runner)
 diff --git a/tests/test_telegram_multichannel_cli.py b/tests/test_telegram_multichannel_cli.py
-index 9984657c..e97a4ae9 100644
+index 9984657..e97a4ae 100644
 --- a/tests/test_telegram_multichannel_cli.py
 +++ b/tests/test_telegram_multichannel_cli.py
 @@ -1,5 +1,6 @@
@@ -385,7 +413,7 @@ index 9984657c..e97a4ae9 100644
 +    with pytest.raises(ValueError, match="already claimed"):
 +        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")
 diff --git a/tests/test_vk_flood_control.py b/tests/test_vk_flood_control.py
-index 78ede4f9..cf36569c 100644
+index 78ede4f..cf36569 100644
 --- a/tests/test_vk_flood_control.py
 +++ b/tests/test_vk_flood_control.py
 @@ -1,5 +1,10 @@
@@ -678,7 +706,7 @@ index 78ede4f9..cf36569c 100644
 +        with gate._mutation_lock(timeout_seconds=1.0):
 +            pass
 diff --git a/tests/test_vk_lock.py b/tests/test_vk_lock.py
-index 0a8e2326..a1e7cd54 100644
+index 0a8e232..a1e7cd5 100644
 --- a/tests/test_vk_lock.py
 +++ b/tests/test_vk_lock.py
 @@ -91,6 +91,17 @@ def test_windows_pid_probe_fails_closed_on_access_denied() -> None:

@@ -1,39 +1,58 @@
-# FORTIS verification log — 2026-12-19T22:32:37Z
+# FORTIS verification log — 2026-12-20T06:02:10Z
 
 RED is reproduced from the branch base commit 0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f.
 
 ## H09 VK flood-control lock liveness
 PASS  RED live-holder lock stolen by pre-remediation code         ENTERED
 PASS  GREEN remediated code refuses a live holder                 REFUSED
-PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=125847
-PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=125841
+PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=41772
+PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=41766
 
 4/4 checks passed
 exit=0
 
 ## H12 dispatch-claim lease diagnosis
 PASS  RED pre-remediation claim has no lease evidence             lease_present=False verdict=claim_without_lease
-PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=125928 alive=True
-PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=126019
+PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=41853 alive=True
+PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=41944
 
 3/3 checks passed
 exit=0
 
+## Mutation certification (10 safety mutants)
+KILLED    F_M1_reclaim_a_live_holder  (pytest rc=1, 2 test file(s))
+KILLED    F_M2_release_never_checks_the_recorded_nonce  (pytest rc=1, 2 test file(s))
+KILLED    F_M3_quarantine_does_not_move_the_stale_lock  (pytest rc=124, 2 test file(s) (livelock: pytest timed out))
+KILLED    F_M4_lock_released_without_waiting_out_the_grace_period  (pytest rc=1, 2 test file(s))
+KILLED    F_M5_describe_claim_authorises_a_resend  (pytest rc=1, 2 test file(s))
+KILLED    F_M6_existing_claim_is_not_refused  (pytest rc=1, 2 test file(s))
+KILLED    F_M7_orphan_lease_is_not_refused  (pytest rc=1, 2 test file(s))
+KILLED    F_M8_lease_is_left_out_of_the_verified_transaction  (pytest rc=1, 2 test file(s))
+KILLED    F_M10_committed_claim_is_not_verified  (pytest rc=1, 2 test file(s))
+KILLED    F_M9_committed_lease_is_not_verified  (pytest rc=1, 2 test file(s))
+ERROR  the tree is dirty after certification:
+ M docs/audits/vcm-omega-3/FORTIS_SUMMARY.md
+ M docs/audits/vcm-omega-3/patches/03-fortis-regression-and-workflow-paths.applied.patch
+D  docs/audits/vcm-omega-3/patches/04-charnock-receipt-artifact.proposed.patch
+D  docs/audits/vcm-omega-3/patches/05-charnock-persist-retry.proposed.patch
+ M docs/audits/vcm-omega-3/verification.log
+exit=2
+
 ## H14 concurrency policy pin
 .                                                                        [100%]
-1 passed in 0.42s
+1 passed in 0.51s
 exit=0
 
 ## Lint and format (CI gate)
 All checks passed!
 ruff_check_exit=0
-1611 files already formatted
+1613 files already formatted
 
 ## Coverage ratchet (CI gate)
-coverage ratchet: 354 modules at or above their recorded floors (total 90.74%)
+coverage ratchet: 354 modules at or above their recorded floors (total 90.75%)
 ratchet_exit=0
 
 ## Full suite
 ........................................................................ [ 99%]
-......................................................................   [100%]
-7409 passed, 5 skipped in 106.31s (0:01:46)
+...........................                                              [100%]
+7411 passed, 5 skipped, 27 subtests passed in 124.47s (0:02:04)

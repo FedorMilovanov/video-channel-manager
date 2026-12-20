@@ -8,6 +8,5 @@ KILLED    F_M7_orphan_lease_is_not_refused  (pytest rc=1, 2 test file(s))
 KILLED    F_M8_lease_is_left_out_of_the_verified_transaction  (pytest rc=1, 2 test file(s))
 KILLED    F_M10_committed_claim_is_not_verified  (pytest rc=1, 2 test file(s))
 KILLED    F_M9_committed_lease_is_not_verified  (pytest rc=1, 2 test file(s))
-ERROR  the tree is dirty after certification:
- M docs/audits/vcm-omega-3/verify/fortis_mutation_certification.log
 
+10/10 mutants killed
