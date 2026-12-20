@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
 SERIES_05_PATH = QUIZ_DIR / "lordchrist-quiz-series-05.json"
 SERIES_06_PATH = QUIZ_DIR / "lordchrist-quiz-series-06.json"
+SERIES_07_PATH = QUIZ_DIR / "lordchrist-quiz-series-07.json"
 THEOLOGY_RESERVE_PATH = QUIZ_DIR / "SERIES_05_THEOLOGY_RESERVE_20261220.json"
 RECOVERY_HANDOFF_PATH = QUIZ_DIR / "SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json"
 MSK = ZoneInfo("Europe/Moscow")
@@ -107,9 +108,10 @@ def _assert_series_quality_and_balance(
     return candidate
 
 
-def test_series05_and_series06_christmas_payloads_build_cleanly_and_never_repeat_history() -> None:
+def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_history() -> None:
     series05 = quiz.load_quiz_series(SERIES_05_PATH)
     series06 = quiz.load_quiz_series(SERIES_06_PATH)
+    series07 = quiz.load_quiz_series(SERIES_07_PATH)
 
     _assert_series_quality_and_balance(
         series05,
@@ -127,6 +129,14 @@ def test_series05_and_series06_christmas_payloads_build_cleanly_and_never_repeat
         expected_historical_only=4,
         expected_mixed_source=1,
     )
+    _assert_series_quality_and_balance(
+        series07,
+        expected_series_id="lordchrist-quiz-series-07",
+        expected_prefix="lordchrist-quiz-s07-",
+        expected_start=datetime(2027, 2, 5, 13, 0, tzinfo=MSK),
+        expected_historical_only=2,
+        expected_mixed_source=0,
+    )
     # Series 06 continues seamlessly 48 hours after Series 05 finishes on 2027-01-08.
     assert series06.items[0].scheduled_at - series05.items[-1].scheduled_at == timedelta(days=2)
 
@@ -142,15 +152,13 @@ def test_series05_and_series06_christmas_payloads_build_cleanly_and_never_repeat
     for raw_reserve in reserve["items"]:
         quiz.LordchristQuizSpec.model_validate(raw_reserve)
 
-    s05_ids = {item.publication_id for item in series05.items}
-    s06_ids = {item.publication_id for item in series06.items}
-    s05_questions = {_norm_question(item.question) for item in series05.items}
-    s06_questions = {_norm_question(item.question) for item in series06.items}
+    all_items = [*series05.items, *series06.items, *series07.items]
+    all_ids = [item.publication_id for item in all_items]
+    all_questions = [_norm_question(item.question) for item in all_items]
+    assert len(set(all_ids)) == 30
+    assert len(set(all_questions)) == 30
 
-    assert not (s05_ids & s06_ids)
-    assert not (s05_questions & s06_questions)
-
-    for item in [*series05.items, *series06.items]:
+    for item in all_items:
         assert item.publication_id not in historical_ids
         assert item.publication_id not in reserve_ids
         assert _norm_question(item.question) not in historical_questions
@@ -231,8 +239,10 @@ def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs
     binding = load_target_binding(quiz.BINDING_PATH, profile)
     series05 = quiz.load_quiz_series(SERIES_05_PATH)
     series06 = quiz.load_quiz_series(SERIES_06_PATH)
-    christmas_ids = {item.publication_id for item in [*series05.items, *series06.items]}
+    series07 = quiz.load_quiz_series(SERIES_07_PATH)
+    christmas_ids = {item.publication_id for item in [*series05.items, *series06.items, *series07.items]}
     series06_last = series06.items[-1].scheduled_at
+    series07_first = series07.items[0].scheduled_at
 
     handoff = json.loads(RECOVERY_HANDOFF_PATH.read_text(encoding="utf-8"))
     assert handoff["separated_from_series_05"] is True
@@ -260,7 +270,7 @@ def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs
         assert spec.publication_id == entry["recovery_publication_id"]
         assert spec.publication_id not in christmas_ids
         assert not spec.publication_id.startswith("lordchrist-quiz-s04-")
-        assert spec.scheduled_at > series06_last
+        assert series06_last < spec.scheduled_at < series07_first
         assert spec.scheduled_at == datetime.fromisoformat(entry["proposed_scheduled_at"])
 
         orig = s04_by_id[entry["original_publication_id"]]
