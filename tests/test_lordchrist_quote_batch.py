@@ -4400,6 +4400,30 @@ def test_single_card_evening_start_and_partial_boundary_days_never_backfill() ->
     with pytest.raises(ValueError, match="morning and evening"):
         QuoteBatchCalendar(**common, slots=middle)
 
+    # Successor continuation after a predecessor's morning slot may start with
+    # (midday, evening) on min(days) and finish with (morning, midday) on max(days).
+    continuation = (
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 21), slot="midday", publication_id="p1"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 21), slot="evening", publication_id="p2"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 22), slot="morning", publication_id="p3"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 22), slot="evening", publication_id="p4"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 23), slot="morning", publication_id="p5"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 23), slot="midday", publication_id="p6"),
+    )
+    assert len(QuoteBatchCalendar(**common, slots=continuation).slots) == 6
+
+    # Interior days may NOT omit morning or evening.
+    bad_interior = (
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 21), slot="morning", publication_id="p1"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 21), slot="evening", publication_id="p2"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 22), slot="midday", publication_id="p3"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 22), slot="evening", publication_id="p4"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 23), slot="morning", publication_id="p5"),
+        QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 23), slot="evening", publication_id="p6"),
+    )
+    with pytest.raises(ValueError, match="morning and evening"):
+        QuoteBatchCalendar(**common, slots=bad_interior)
+
 
 def test_christmas_release_binds_exact_w27_and_owner_rights_confirmation() -> None:
     """Release files bind the two selected source spans; never access Telegram."""
