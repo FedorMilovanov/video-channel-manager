@@ -932,8 +932,36 @@ def test_send_refuses_if_network_preflight_crosses_1400(monkeypatch, tmp_path):
     assert original["scheduled_reissue"]["state"] == "claimed"
 
 
+def test_calendar_version_selector_binds_cli_flags_to_workflow_environment(monkeypatch):
+    args = argparse.Namespace(calendar_v3=False, calendar_v4=False)
+    monkeypatch.delenv("RECOVERY_CALENDAR_VERSION", raising=False)
+    assert m._selected_calendar_version(args) is None
+
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "4")
+    assert m._selected_calendar_version(args) == 4
+    args.calendar_v3 = True
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+
+    args.calendar_v3 = False
+    args.calendar_v4 = True
+    assert m._selected_calendar_version(args) == 4
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "3")
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+    args.calendar_v3 = True
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+
+    args.calendar_v3 = False
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "5")
+    with pytest.raises(RuntimeError, match="Unsupported"):
+        m._selected_calendar_version(args)
+
+
 @pytest.mark.parametrize("number", ["10", "11", "12"])
 def test_owner_dispatch_requires_real_event_payload_and_exact_approved_future_id(monkeypatch, tmp_path, number):
+    monkeypatch.delenv("RECOVERY_CALENDAR_VERSION", raising=False)
     article = "lordchrist-telegraph-charnock-" + number
     args = argparse.Namespace(publication_id=article)
     event_file = tmp_path / "github-event.json"
@@ -970,6 +998,32 @@ def test_owner_dispatch_requires_real_event_payload_and_exact_approved_future_id
         m._require_approved_recovery_trigger(args)
     monkeypatch.delenv("GITHUB_EVENT_PATH")
     with pytest.raises(RuntimeError, match="Missing authenticated"):
+        m._require_approved_recovery_trigger(args)
+
+
+@pytest.mark.parametrize("number", ["06", "07", "08", "10", "11", "12"])
+def test_v4_owner_dispatch_requires_versioned_confirmation_and_exact_slot(monkeypatch, tmp_path, number):
+    article = "lordchrist-telegraph-charnock-" + number
+    args = argparse.Namespace(publication_id=article, calendar_v3=False, calendar_v4=True)
+    event_file = tmp_path / "github-event-v4.json"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("GITHUB_ACTOR", "FedorMilovanov")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event_file))
+    payload = {"inputs": {"publication_id": article, "confirm": m.V4_OWNER_DISPATCH_CONFIRM}}
+    event_file.write_text(json.dumps(payload), encoding="utf-8")
+    m._require_approved_recovery_trigger(args)
+
+    for invalid_id in ("09", "13"):
+        args.publication_id = "lordchrist-telegraph-charnock-" + invalid_id
+        payload["inputs"]["publication_id"] = args.publication_id
+        event_file.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(RuntimeError, match="V4 dispatch cannot restore"):
+            m._require_approved_recovery_trigger(args)
+    args.publication_id = article
+    payload["inputs"]["publication_id"] = article
+    payload["inputs"]["confirm"] = m.OWNER_DISPATCH_CONFIRM
+    event_file.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="inputs do not bind"):
         m._require_approved_recovery_trigger(args)
 
 

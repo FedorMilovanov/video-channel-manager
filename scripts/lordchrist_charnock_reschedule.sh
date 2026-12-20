@@ -13,12 +13,14 @@ current_main_ci() {
 import json
 import os
 from pathlib import Path
-from video_channel_manager.lordchrist_charnock_reschedule import OWNER_DISPATCH_CONFIRM, OWNER_DISPATCH_IDS
+from video_channel_manager.lordchrist_charnock_reschedule import owner_dispatch_contract
+version=int(os.environ.get("RECOVERY_CALENDAR_VERSION", "3"))
+dispatch_ids, dispatch_confirm=owner_dispatch_contract(version)
 payload=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
 inputs=payload.get("inputs") or {}
-if (inputs.get("confirm") != OWNER_DISPATCH_CONFIRM or
+if (inputs.get("confirm") != dispatch_confirm or
         inputs.get("publication_id") != os.environ.get("PUBLICATION_ID") or
-        os.environ.get("PUBLICATION_ID") not in OWNER_DISPATCH_IDS):
+        os.environ.get("PUBLICATION_ID") not in dispatch_ids):
     raise SystemExit("Owner-dispatched recovery identity mismatch")
 PY
   elif [[ "$GITHUB_EVENT_NAME" != "schedule" ]]; then
