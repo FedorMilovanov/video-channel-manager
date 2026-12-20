@@ -370,7 +370,13 @@ def _evaluate_quote_batch(
                 reason="v8_release_id_mismatch",
             )
         v7_digest = v7_ledger.get("queue_digest")
-        if isinstance(v7_digest, str) and v7_digest and queue.get("predecessor_queue_digest") != v7_digest:
+        if not isinstance(v7_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", v7_digest) is None:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="v8_predecessor_queue_digest_invalid",
+            )
+        if queue.get("predecessor_queue_digest") != v7_digest:
             return DispatchDecision(
                 lane="quote-batch",
                 action="blocked",
