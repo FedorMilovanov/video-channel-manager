@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import json
+import unicodedata
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from video_channel_manager import lordchrist_quiz as quiz
+from video_channel_manager.telegram_channel_profile import load_channel_profile
+from video_channel_manager.telegram_multichannel_transport import GenericTrainerQuizPayload
+from video_channel_manager.telegram_target_binding import load_target_binding
+
+ROOT = Path(__file__).resolve().parents[1]
+QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
+SERIES_05_PATH = QUIZ_DIR / "lordchrist-quiz-series-05.json"
+RECOVERY_HANDOFF_PATH = QUIZ_DIR / "SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json"
+MSK = ZoneInfo("Europe/Moscow")
+
+PUBLISHED_SERIES_04_IDS = {
+    "lordchrist-quiz-s04-ark-right-order",
+    "lordchrist-quiz-s04-bronze-serpent",
+    "lordchrist-quiz-s04-isaac-return",
+    "lordchrist-quiz-s04-david-bread",
+    "lordchrist-quiz-s04-faith-and-works",
+}
+
+
+def _norm_question(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+def _historical_specs() -> list[dict[str, object]]:
+    specs: list[dict[str, object]] = []
+    for path in sorted(
+        list((QUIZ_DIR / "archived-old-queues").glob("*.json"))
+        + [QUIZ_DIR / "lordchrist-quiz-series-03.json", QUIZ_DIR / "lordchrist-quiz-series-04.json"]
+    ):
+        if path.name.endswith("-runtime.json"):
+            continue
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        items = raw.get("items") if isinstance(raw.get("items"), list) else [raw]
+        specs.extend(items)
+    return specs
+
+
+def test_series05_payload_builds_cleanly_and_never_repeats_history() -> None:
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    series = quiz.load_quiz_series(SERIES_05_PATH)
+
+    assert series.series_id == "lordchrist-quiz-series-05"
+    assert len(series.items) == 8
+    assert Counter(item.correct_option_index for item in series.items) == {0: 2, 1: 2, 2: 2, 3: 2}
+    assert series.items[0].scheduled_at == datetime(2026, 12, 23, 13, 0, tzinfo=MSK)
+    for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
+        assert curr.scheduled_at - prev.scheduled_at == timedelta(days=2)
+
+    candidate = quiz.build_series_candidate(profile, series, binding)
+    assert candidate.release_id == "lordchrist-quiz-series-05-v1"
+    assert candidate.release_authorized is False
+    for item in candidate.items:
+        payload = item.payload
+        assert isinstance(payload, GenericTrainerQuizPayload)
+        assert payload.description is None
+        assert payload.explanation is not None
+        assert payload.explanation.endswith(" Проверь себя ещё!")
+        assert len(payload.explanation) <= 200
+
+    historical = _historical_specs()
+    assert len(historical) == 40
+    historical_ids = {str(item["publication_id"]) for item in historical}
+    historical_questions = {_norm_question(str(item["question"])) for item in historical}
+    historical_refs = {str(ref) for item in historical for ref in item["scripture_references"]}  # type: ignore[attr-defined]
+
+    for spec_item in series.items:
+        assert spec_item.publication_id.startswith("lordchrist-quiz-s05-")
+        assert spec_item.publication_id not in historical_ids
+        assert _norm_question(spec_item.question) not in historical_questions
+        assert not set(spec_item.scripture_references) & historical_refs
+
+    assert not quiz.series_runtime_path("lordchrist-quiz-series-05").exists()
+    assert not (QUIZ_DIR / "lordchrist-quiz-series-05-editorial-signoff.json").exists()
+
+
+def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs() -> None:
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    series05 = quiz.load_quiz_series(SERIES_05_PATH)
+    series05_ids = {item.publication_id for item in series05.items}
+    series05_last = series05.items[-1].scheduled_at
+
+    handoff = json.loads(RECOVERY_HANDOFF_PATH.read_text(encoding="utf-8"))
+    assert handoff["separated_from_series_05"] is True
+    assert handoff["release_authorized"] is False
+    assert {entry["publication_id"] for entry in handoff["do_not_replay_published_series_04_items"]} == (
+        PUBLISHED_SERIES_04_IDS
+    )
+
+    candidates = handoff["skipped_items_recovery_candidates"]
+    assert len(candidates) == 3
+    assert {c["original_publication_id"] for c in candidates} == {
+        "lordchrist-quiz-s04-melchizedek-greater",
+        "lordchrist-quiz-s04-one-sacrifice",
+        "lordchrist-quiz-s04-adam-christ",
+    }
+    assert not ({c["original_publication_id"] for c in candidates} & PUBLISHED_SERIES_04_IDS)
+
+    series04 = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
+    s04_by_id = {item.publication_id: item for item in series04.items}
+
+    for entry in candidates:
+        spec_path = ROOT / entry["recovery_spec_path"]
+        assert spec_path.is_file()
+        spec = quiz.load_quiz_spec(spec_path)
+        assert spec.publication_id == entry["recovery_publication_id"]
+        assert spec.publication_id not in series05_ids
+        assert not spec.publication_id.startswith("lordchrist-quiz-s04-")
+        assert spec.scheduled_at > series05_last
+        assert spec.scheduled_at == datetime.fromisoformat(entry["proposed_scheduled_at"])
+
+        orig = s04_by_id[entry["original_publication_id"]]
+        assert spec.question == orig.question
+        assert spec.options == orig.options
+        assert spec.correct_option_index == orig.correct_option_index
+        assert spec.explanation == orig.explanation
+        assert spec.scripture_references == orig.scripture_references
+
+        candidate = quiz.build_quiz_candidate(profile, spec, binding)
+        assert candidate.release_authorized is False
+        payload = candidate.items[0].payload
+        assert isinstance(payload, GenericTrainerQuizPayload)
+        assert payload.description is None
+        assert payload.explanation is not None
+        assert payload.explanation.endswith(" Проверь себя ещё!")
+        assert len(payload.explanation) <= 200

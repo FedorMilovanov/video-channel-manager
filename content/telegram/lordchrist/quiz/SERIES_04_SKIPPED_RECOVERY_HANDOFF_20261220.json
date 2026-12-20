@@ -1,0 +1,98 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-skipped-recovery-handoff",
+  "schema_version": 1,
+  "project_key": "lord-god-strength",
+  "channel": "@lordchrist",
+  "timezone": "Europe/Moscow",
+  "source_series_id": "lordchrist-quiz-series-04",
+  "source_release_id": "lordchrist-quiz-series-04-v1",
+  "source_ledger_branch": "state/lordchrist-telegram",
+  "source_ledger_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json",
+  "separated_from_series_05": true,
+  "do_not_replay_published_series_04_items": [
+    {
+      "publication_id": "lordchrist-quiz-s04-ark-right-order",
+      "state": "published",
+      "provider_effect": "verified",
+      "message_id": 1639
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-bronze-serpent",
+      "state": "published",
+      "provider_effect": "verified",
+      "message_id": 1641
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-isaac-return",
+      "state": "published",
+      "provider_effect": "verified",
+      "message_id": 1646
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-david-bread",
+      "state": "published",
+      "provider_effect": "verified",
+      "message_id": 1649
+    },
+    {
+      "publication_id": "lordchrist-quiz-s04-faith-and-works",
+      "state": "published",
+      "provider_effect": "verified",
+      "message_id": 1655
+    }
+  ],
+  "skipped_items_recovery_candidates": [
+    {
+      "original_publication_id": "lordchrist-quiz-s04-melchizedek-greater",
+      "original_scheduled_at": "2026-12-01T13:00:00+03:00",
+      "original_ledger_state": "skipped",
+      "original_provider_effect": "impossible",
+      "original_last_error": "publication freshness deadline expired at 2026-12-01T16:00:00+00:00 before dispatch",
+      "recovery_publication_id": "lordchrist-quiz-recovery-s04-melchizedek-greater",
+      "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-melchizedek-greater.json",
+      "proposed_scheduled_at": "2027-01-08T13:00:00+03:00",
+      "scripture_references": [
+        "Евр. 7:4–10"
+      ],
+      "source_url": "https://bible.by/syn/65/7/",
+      "trainer_cta": true
+    },
+    {
+      "original_publication_id": "lordchrist-quiz-s04-one-sacrifice",
+      "original_scheduled_at": "2026-12-11T13:00:00+03:00",
+      "original_ledger_state": "skipped",
+      "original_provider_effect": "impossible",
+      "original_last_error": "publication freshness deadline expired at 2026-12-11T16:00:00+00:00 before dispatch",
+      "recovery_publication_id": "lordchrist-quiz-recovery-s04-one-sacrifice",
+      "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-one-sacrifice.json",
+      "proposed_scheduled_at": "2027-01-10T13:00:00+03:00",
+      "scripture_references": [
+        "Евр. 10:11–14"
+      ],
+      "source_url": "https://bible.by/syn/65/10/",
+      "trainer_cta": true
+    },
+    {
+      "original_publication_id": "lordchrist-quiz-s04-adam-christ",
+      "original_scheduled_at": "2026-12-15T13:00:00+03:00",
+      "original_ledger_state": "skipped",
+      "original_provider_effect": "impossible",
+      "original_last_error": "publication freshness deadline expired at 2026-12-15T16:00:00+00:00 before dispatch",
+      "recovery_publication_id": "lordchrist-quiz-recovery-s04-adam-christ",
+      "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-adam-christ.json",
+      "proposed_scheduled_at": "2027-01-12T13:00:00+03:00",
+      "scripture_references": [
+        "Рим. 5:17–19"
+      ],
+      "source_url": "https://bible.by/syn/52/5/",
+      "trainer_cta": true
+    }
+  ],
+  "execution_status": "PROPOSED_SEPARATE_RECOVERY_HOLD",
+  "release_authorized": false,
+  "notes": [
+    "These 3 skipped Series 04 items (provider_effect=impossible) are kept strictly separate from lordchrist-quiz-series-05.",
+    "Original Series 04 v1 ledger and runtime remain immutable; recovery specs use distinct non-legacy publication_ids so default trainer CTA applies and legacy prefixes stay quarantined.",
+    "No runtime, signoff, or execution authority is created here; operator/human review and execution routing are required before any send."
+  ]
+}
