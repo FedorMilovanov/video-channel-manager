@@ -1516,7 +1516,8 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "345c8aae04e3d38ff885c7c5cfbf1a9c0be85191b67349472dbf6c0c3aace8d2",
+      "provider_write_lifecycle": "single_attempt_per_target",
+      "sha256": "27645e4840d03bf7b1f0a2d6061ab7d66b998916180f175e6bf32e3e2a127ebf",
       "status": "independent_tool"
     },
     {
