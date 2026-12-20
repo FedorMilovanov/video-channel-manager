@@ -1,6 +1,6 @@
 # VCM OMEGA III — FORTIS (`251c92ad`) Production Remediation
 
-**Branch:** `arena/251c92ad-video-channel-manager` (branched from `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`; original sync included VERITAS PR #1314, AXIOM PR #1316, quote-batch PR #1317 and owner-authorized content PR #1318; PR #1315 was later merged as `0e57a851`; follow-up base is `origin/main@68f77151` after PR #1321; VK source/test/cert commit in PR #1323 is `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`)
+**Branch:** `arena/251c92ad-video-channel-manager` (branched from `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`; original sync included VERITAS PR #1314, AXIOM PR #1316, quote-batch PR #1317 and owner-authorized content PR #1318; PR #1315 was later merged as `0e57a851`; follow-up base is `origin/main@68f77151` after PR #1321; VK source/test/cert commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681` from PR #1323 is in main merge `d55e95947e820a6c51e73d3a1c6d868015cd7ffa`; audit-evidence commit `87fdc16bafe274f2d710f855d3d9b8daef2db688` was pushed afterward and remains only on this topic branch)
 **Zone:** VK locks · Windows/POSIX PID safety · concurrency resilience · receipt preservation · safe recovery after an unknown send outcome.
 **Принцип:** ноль предположений; каждый пункт — запущенным кодом или цитатой исходника. MERGED/зелёный CI/HTTP 200 — не доказательство.
 
@@ -123,7 +123,7 @@ VERITAS в ревью PR #1315 сообщил, что мутант «release н�
 - MAIN не обходился; реальных публикаций и provider mutations не выполнялось.
 - Первоначальная FORTIS main-sync и patch-reproduction запись выше относится к историческому snapshot до merge PR #1321 и не считается проверкой follow-up.
 - **PR #1315** — https://github.com/FedorMilovanov/video-channel-manager/pull/1315 — был MERGED (`0e57a851131b6812dc66d23ff8d5cfee0eb10a9e`); его CI относится к опубликованному тогда head и не сертифицирует последующую правку.
-- **Follow-up PR #1323** — https://github.com/FedorMilovanov/video-channel-manager/pull/1323, base `main@68f77151dc63b135ffce64fa9d9f27e2cd798d0b`, VK source/test/cert commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`. На этом точном кодовом коммите hosted checks были **14/14 SUCCESS**; PR остаётся OPEN, `mergeStateStatus=CLEAN`. Не мержить без отдельного указания автора. Реальные публикации и provider mutations не запускались.
+- **Follow-up PR #1323** — https://github.com/FedorMilovanov/video-channel-manager/pull/1323, base `main@68f77151dc63b135ffce64fa9d9f27e2cd798d0b`, VK source/test/cert commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`. На этом точном кодовом коммите hosted checks прошли **14/14**; GitHub сейчас показывает PR как MERGED в `d55e95947e820a6c51e73d3a1c6d868015cd7ffa` (merged by `FedorMilovanov`, 2026-12-20T11:36:18Z). Агент не запускал команду merge. Audit-evidence commit `87fdc16bafe274f2d710f855d3d9b8daef2db688` был создан в 11:37:52Z — уже после merge — поэтому три обновлённых audit-файла не вошли в `main` и остались в topic-ветке. Не выполнялись revert, повторное открытие или новый PR. Реальные публикации и provider mutations не запускались.
 - Charnock-патчи `04`/`05` отозваны. В issue #997 опубликована передача владельцу CHRONOS; эталон — VERITAS patch-3 и указатель `patches/06-charnock-receipt-durability.POINTER.md`, а не конкурирующие FORTIS-патчи.
 
 ## 10. Команды

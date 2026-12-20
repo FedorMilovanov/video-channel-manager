@@ -138,6 +138,10 @@ The code commit changes exactly three files relative to that base: `src/video_ch
 
 ### Hosted checks on the exact pushed code head
 
-`gh pr view 1323` reported `headRefOid=7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`, `state=OPEN`, and `mergeStateStatus=CLEAN`. All **14/14** hosted status checks completed successfully: Early lint and scope; quality (Python 3.11, 3.12, 3.13); PowerShell Linux 7, Windows 5.1 and Windows 7; gitleaks; provider-inert-quality; permanent-feed-contract; milovi-gap-read; local-delivery; harvest; and build-review-artifact. CI run IDs: `50619282093` (CI matrix), `50619282074`, `50619282072`, `50619282077`, `50619282106`, `50619282091`, `50619282080`, and `50619282100`.
+At the pre-merge status snapshot, `gh pr view 1323` reported `headRefOid=7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`, `state=OPEN`, and `mergeStateStatus=CLEAN`. All **14/14** hosted status checks completed successfully: Early lint and scope; quality (Python 3.11, 3.12, 3.13); PowerShell Linux 7, Windows 5.1 and Windows 7; gitleaks; provider-inert-quality; permanent-feed-contract; milovi-gap-read; local-delivery; harvest; and build-review-artifact. CI run IDs: `50619282093` (CI matrix), `50619282074`, `50619282072`, `50619282077`, `50619282106`, `50619282091`, `50619282080`, and `50619282100`.
 
-The Windows PowerShell checks are not a native Windows Python runtime test. The `msvcrt` lock path was simulated on Linux; a real Windows Python runtime was not run locally. No VK/Telegram provider calls, real publications, or provider mutations were performed. PR #1323 has **not** been merged.
+The Windows PowerShell checks are not a native Windows Python runtime test. The `msvcrt` lock path was simulated on Linux; a real Windows Python runtime was not run locally. No VK/Telegram provider calls, real publications, or provider mutations were performed.
+
+### Subsequent repository-state update
+
+GitHub now reports PR #1323 **MERGED** at `2026-12-20T11:36:18Z`, merged by `FedorMilovanov`, with merge commit `d55e95947e820a6c51e73d3a1c6d868015cd7ffa`. The merged PR head is the tested code commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`; all 14 checks above were green before merge. This agent did not invoke a merge command. Audit-evidence commit `87fdc16bafe274f2d710f855d3d9b8daef2db688` was committed at `2026-12-20T11:37:52Z`, after the merge, so it is not part of `main`; it remains on the topic branch. No revert, new PR, or additional merge action was performed.

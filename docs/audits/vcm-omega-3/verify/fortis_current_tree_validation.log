@@ -67,6 +67,8 @@ Coverage: **90.739490% (53745/59230)**. `scripts/coverage_ratchet.py --report co
 
 ### Hosted CI for exact pushed code head
 
-All **14/14** PR #1323 hosted checks succeeded at `headRefOid=7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`: Early lint and scope; quality (3.11/3.12/3.13); PowerShell Linux 7 and Windows 5.1/7; gitleaks; provider-inert-quality; permanent-feed-contract; milovi-gap-read; local-delivery; harvest; and build-review-artifact. The PR is OPEN with `mergeStateStatus=CLEAN`; it was not merged.
+At the pre-merge snapshot, all **14/14** PR #1323 hosted checks had succeeded at `headRefOid=7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`: Early lint and scope; quality (3.11/3.12/3.13); PowerShell Linux 7 and Windows 5.1/7; gitleaks; provider-inert-quality; permanent-feed-contract; milovi-gap-read; local-delivery; harvest; and build-review-artifact. GitHub then recorded PR #1323 as MERGED at `2026-12-20T11:36:18Z`, by `FedorMilovanov`, with merge commit `d55e95947e820a6c51e73d3a1c6d868015cd7ffa`. The merged head is the tested code commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`; this agent did not invoke a merge command.
+
+Audit-evidence commit `87fdc16bafe274f2d710f855d3d9b8daef2db688` was committed at `2026-12-20T11:37:52Z`, after the PR merge, and therefore is not included in `main`; the three audit documentation files remain on the topic branch. No revert, new PR, or additional merge action was performed.
 
 Limitation: Linux simulation covers the `msvcrt` branch; an actual Windows Python runtime was not available locally. Windows PowerShell hosted checks do not assert native Windows Python behavior. No provider calls, publications, or live mutations were made.
