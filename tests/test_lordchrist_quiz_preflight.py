@@ -465,3 +465,95 @@ def test_future_claim_path_routing_does_not_grant_execution(
     assert evidence.as_posix() == "content/telegram/lordchrist/quiz-series-dispatches/123-1"
     with pytest.raises(EditorialExecutionHold):
         require_execution_not_held(release)
+
+
+def test_future_series_protected_claim_is_one_shot_across_real_local_git_clones(
+    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Exercise the existing claim primitive alone; no sender or authority bypass."""
+    from tests.test_telegram_multichannel_cli import _protected_runtime_checkout
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager.telegram_channel_profile import load_channel_profile
+    from video_channel_manager.telegram_multichannel_state import (
+        GenericDispatchEnvelope,
+        GenericPublicationLedger,
+        load_ledger,
+    )
+    from video_channel_manager.telegram_multichannel_transport import GenericTargetProof
+
+    _, runtime, ledger_data = future_data
+    release = GenericReleaseQueue.model_validate(runtime)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    ledger = GenericPublicationLedger.model_validate(ledger_data)
+    item = release.items[0]
+    now = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
+    assert release.bot_id is not None and release.bot_username is not None and release.chat_id is not None
+    target = GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        bot_id=release.bot_id,
+        bot_username=release.bot_username,
+        chat_id=release.chat_id,
+        chat_username="lordchrist",
+        chat_title="Offline fixture",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now,
+    )
+    intent = "protected-git-v1-" + "a" * 32
+    envelope = GenericDispatchEnvelope(
+        schema_name="video-channel-manager.telegram-generic-dispatch",
+        schema_version=1,
+        release_digest=release.digest,
+        release_id=release.release_id,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        publication_id=item.publication_id,
+        sequence=item.sequence,
+        provider_payload_sha256=item.payload.provider_payload_sha256,
+        intent_id=intent,
+        dispatch_mode="manual",
+        workflow_run_id="777",
+        workflow_run_attempt="1",
+        github_sha="a" * 40,
+        github_workflow_sha="b" * 40,
+        target=target,
+        prepared_at_utc=now,
+    )
+    entry = ledger.entries[item.publication_id]
+    ledger.entries[item.publication_id] = entry.model_copy(
+        update={
+            "state": "dispatching",
+            "provider_effect": "may_exist",
+            "intent_id": intent,
+            "dispatch_mode": "manual",
+            "workflow_run_id": "777",
+            "workflow_run_attempt": "1",
+            "github_sha": "a" * 40,
+            "github_workflow_sha": "b" * 40,
+            "attempted_at_utc": now,
+            "actual_chat_id": target.chat_id,
+            "actual_chat_username": target.chat_username,
+            "bot_id": target.bot_id,
+            "bot_username": target.bot_username,
+        }
+    )
+    root, origin, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)  # type: ignore[no-untyped-call]
+    # Actual public send path must remain quarantined, even for an exact synthetic intent.
+    with pytest.raises(EditorialExecutionHold):
+        cli._send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "outcome.json")
+    cli._consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
+    fresh = tmp_path / "fresh-claim-state"
+    cli._state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
+    fresh_ledger = fresh / ledger_path.relative_to(root)
+    with pytest.raises(ValueError, match="already claimed"):
+        cli._consume_protected_generic_intent(
+            profile, release, fresh_ledger, load_ledger(fresh_ledger, release), envelope
+        )
+    assert load_ledger(fresh_ledger, release).entries[item.publication_id].provider_effect == "may_exist"
+    assert not (tmp_path / "outcome.json").exists()
