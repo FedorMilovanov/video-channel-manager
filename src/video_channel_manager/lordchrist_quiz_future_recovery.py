@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import re
 import zipfile
 from datetime import UTC, datetime
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from video_channel_manager.telegram_evidence import parse_evidence
@@ -27,6 +28,7 @@ from video_channel_manager.telegram_github_outcome_artifact import (
 )
 from video_channel_manager.telegram_lordchrist_quiz_outcome_artifact import WORKFLOW_PATH
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
 
 SEND_STEP = "Dispatch exact future quiz through the existing writer"
@@ -228,3 +230,82 @@ def fetch_verified_future_outcome(
         f"{base}/artifacts/{proof.artifact_id}/zip", token=token, max_bytes=MAX_OUTCOME_ARCHIVE_BYTES
     )
     return proof, validate_future_outcome_archive(archive, proof, dispatch)
+
+
+def verify_protected_future_claim(
+    *,
+    state_checkout: Path,
+    release: GenericReleaseQueue,
+    dispatch: GenericDispatchEnvelope,
+) -> tuple[str, str]:
+    """Witness an unchanged protected claim and its exact dispatching ledger.
+
+    The caller must hold the shared channel lock. This is read-only and does
+    not itself authenticate an archived outcome or authorize a resend.
+    """
+    from video_channel_manager.lordchrist_quiz_preflight import verify_quiz_state_checkout
+    from video_channel_manager.telegram_dispatch_claim import (
+        claim_lease_path,
+        dispatch_state_paths,
+        verify_committed_dispatch_claim,
+    )
+    from video_channel_manager.telegram_evidence import unique_json_object
+    from video_channel_manager.telegram_multichannel_cli import _remote_state_head, _state_git
+    from video_channel_manager.telegram_multichannel_state import load_ledger, verify_persisted_intent
+
+    match = re.fullmatch(r"(lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9]))-v1", release.release_id)
+    if match is None or dispatch.release_id != release.release_id:
+        raise ValueError("future quiz claim requires an exact series release")
+    root = state_checkout.absolute()
+    head = verify_quiz_state_checkout(root, match.group(1))
+    ledger_rel, evidence_rel = dispatch_state_paths(
+        release.project_key,
+        "state/lordchrist-telegram",
+        release.release_id,
+        dispatch.publication_id,
+        dispatch.workflow_run_id,
+        dispatch.workflow_run_attempt,
+    )
+    ledger_path, dispatch_path = root / ledger_rel, root / evidence_rel / "dispatch.json"
+    claim = root / evidence_rel / "claim.json"
+    lease = claim_lease_path(claim)
+    for path in (ledger_path, dispatch_path, claim, lease):
+        relative = path.relative_to(root).as_posix()
+        if (
+            path.resolve() != path
+            or not path.is_file()
+            or _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}"
+        ):
+            raise ValueError("future quiz claim evidence is missing, redirected or untracked")
+    result_path = root / evidence_rel / "outcome.json"
+    if result_path.exists() or result_path.is_symlink():
+        raise ValueError("future quiz outcome already recorded; inspect without replay")
+    try:
+        persisted = GenericDispatchEnvelope.model_validate(
+            json.loads(dispatch_path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
+    except (OSError, ValueError) as exc:
+        raise ValueError("future quiz protected dispatch is invalid") from exc
+    if persisted != dispatch:
+        raise ValueError("future quiz protected dispatch differs from recovery request")
+    verify_persisted_intent(release, load_ledger(ledger_path, release), dispatch)
+    claim_rel, lease_rel = claim.relative_to(root).as_posix(), lease.relative_to(root).as_posix()
+    revisions = _state_git(root, "log", "--format=%H", "HEAD", "--", claim_rel, lease_rel).splitlines()
+    if len(revisions) != 1 or re.fullmatch(r"[0-9a-f]{40}", revisions[0]) is None:
+        raise ValueError("future quiz claim history was changed or is ambiguous")
+    claim_commit = revisions[0]
+
+    # Reuse the existing exact claim+lease commit verifier against the unique
+    # ancestor, while every object is still read from this canonical checkout.
+    def historical_git(directory: Path, *args: str) -> str:
+        if args == ("rev-parse", "HEAD"):
+            return claim_commit
+        return _state_git(directory, *args)
+
+    verify_committed_dispatch_claim(root, claim, dispatch.model_dump_json(), claim_commit, historical_git)
+    committed_dispatch = _state_git(root, "show", f"{claim_commit}^:{dispatch_path.relative_to(root).as_posix()}")
+    if GenericDispatchEnvelope.model_validate(parse_evidence(committed_dispatch)) != dispatch:
+        raise ValueError("future quiz claim parent differs from the exact dispatch")
+    if _remote_state_head(root, "state/lordchrist-telegram") != head:
+        raise ValueError("future quiz protected state advanced during claim proof")
+    return head, claim_commit

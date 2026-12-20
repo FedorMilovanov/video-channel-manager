@@ -47,8 +47,10 @@ remain unfinished. The provider-inert
 `video_channel_manager.lordchrist_quiz_future_recovery` verifies run/artifact
 provenance and exact intent, target and receipt binding. Its read-only fetcher
 uses fixed canonical GitHub Actions API paths, fails on incomplete inventory and
-validates the downloaded archive; it does not prove the protected claim, apply a
-ledger transition or permit replay.
+validates the downloaded archive. Its read-only claim witness checks the exact
+still-dispatching ledger, canonical claim/lease commit and source dispatch,
+even if an unrelated protected-state commit followed. It does not apply a
+ledger transition or permit replay; caller must hold the shared lock.
 Independent review and hosted CI are required before any activation. Nothing
 here activates a series or proves Telegram delivery.
 

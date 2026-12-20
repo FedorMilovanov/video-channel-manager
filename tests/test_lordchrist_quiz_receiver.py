@@ -168,12 +168,50 @@ def test_receiver_protected_git_mock_no_replay(
     assert (fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/outcome.json").is_file() == (
         effect != "crash"
     )
+    from video_channel_manager.lordchrist_quiz_future_recovery import verify_protected_future_claim
+    from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+
+    dispatch_path = fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/dispatch.json"
+    persisted = GenericDispatchEnvelope.model_validate_json(dispatch_path.read_text())
+    with pytest.raises(ValueError, match="exact series release"):
+        verify_protected_future_claim(
+            state_checkout=fresh,
+            release=release.model_copy(update={"release_id": "lordchrist-quiz-series-05-v2"}),
+            dispatch=persisted,
+        )
+    if effect == "crash":
+        initial, claim_commit = verify_protected_future_claim(state_checkout=fresh, release=release, dispatch=persisted)
+        assert initial == claim_commit
+        # An unrelated later state commit must not invalidate the historical
+        # claim, but changing the claim itself must never be silently accepted.
+        _git(fresh, "config", "user.name", "Test")
+        _git(fresh, "config", "user.email", "test@example.invalid")
+        (fresh / "other-lane.txt").write_text("unrelated state\n")
+        _git(fresh, "add", "other-lane.txt")
+        _git(fresh, "commit", "-m", "unrelated state")
+        _git(fresh, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
+        advanced, preserved = verify_protected_future_claim(state_checkout=fresh, release=release, dispatch=persisted)
+        assert advanced != claim_commit and preserved == claim_commit
+        with pytest.raises(ValueError, match="differs from recovery"):
+            verify_protected_future_claim(
+                state_checkout=fresh, release=release, dispatch=persisted.model_copy(update={"github_sha": "f" * 40})
+            )
+    else:
+        with pytest.raises(ValueError, match="outcome already recorded"):
+            verify_protected_future_claim(state_checkout=fresh, release=release, dispatch=persisted)
     args["state_checkout"] = fresh
     args["run_id"] = "778"
     args["outcome_path"] = tmp_path / "again.json"
     with pytest.raises(ValueError):
         receiver.dispatch_future_quiz(**args)
     assert calls == [effect]
+    if effect == "crash":
+        claim_rel = "content/telegram/lordchrist/quiz-series-dispatches/777-1/claim.json"
+        _git(fresh, "rm", claim_rel)
+        _git(fresh, "commit", "-m", "remove fixture claim")
+        _git(fresh, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
+        with pytest.raises(ValueError, match="evidence is missing"):
+            verify_protected_future_claim(state_checkout=fresh, release=release, dispatch=persisted)
 
 
 @pytest.mark.parametrize("effect,status", [("verified", 0), ("may_exist", 4)])
