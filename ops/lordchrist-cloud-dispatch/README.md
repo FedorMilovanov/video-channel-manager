@@ -7,7 +7,7 @@ This is an **opt-in deployment template**, not an active service. It is intended
 - **Single-host scope** — `flock` and the local journal do not coordinate separate hosts; never install multiple active copies.
 - **Replay-safety activation gate** — do not enable until the exact current `main` validates journal schema and records, fsyncs the journal file and containing directory before POST, handles the real ledger/calendar, and passes lost-response tests for both lanes. The local journal is single-host suppression, not a distributed lock or delivery proof.
 - **No catch-up** — `Persistent=false` prevents replaying missed windows after host downtime.
-- **Quiz** — Series 04 is expired and never dispatched. With no future-series activation the lane is inert. The future selector targets the existing shared writer, but rejects the current execution HOLD before recording any dispatch. Exact authorization, independent review, future-series reconciliation and both execution boundaries remain required; this trigger is not editorial approval or provider authority.
+- **Quiz** — Series 04 is expired and never dispatched. With no future-series activation the lane is inert. The future selector targets the existing shared writer, but rejects the current execution HOLD before recording any dispatch. Future-series outcome reconciliation is implemented in the proposed shared-writer path, but is not deployed or independently accepted. Exact authorization, independent review and both execution boundaries remain required; this trigger is not editorial approval or provider authority.
 
 ## Minimal Operator Handoff
 
@@ -18,7 +18,7 @@ This is an **opt-in deployment template**, not an active service. It is intended
 2. **Install (read-only checkout of `main`):**
    - Create or verify the non-login account and primary group required by the unit: `getent passwd vcm-cloud-dispatch || sudo useradd --system --user-group --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin vcm-cloud-dispatch`; confirm `getent group vcm-cloud-dispatch` succeeds.
    - Check out the exact 40-hex `main` commit whose post-merge CI is green into `/opt/vcm-cloud-dispatch/repo`; do not use a PR or a floating branch checkout. Create `/opt/vcm-cloud-dispatch/venv` with `requirements/telegram-publisher.txt`. Keep the checkout and venv root-owned and read/execute-only for the service account; the unit's `StateDirectory` supplies its writable state directory.
-   - After any `main` advance, disable the timer using step 6; update the checkout to the exact new green `main` SHA and repeat the dry run before any owner-authorized reactivation.
+   - After any `main` advance, disable the timer using step 6; update the checkout to the exact new green `main` SHA and repeat the dry run before reactivation.
    - Copy `vcm-cloud-dispatch.service` and `vcm-cloud-dispatch.timer` to `/etc/systemd/system/`.
    - Validate the installed unit files only: `systemd-analyze verify vcm-cloud-dispatch.service vcm-cloud-dispatch.timer` (this does not authorize activation).
 3. **Dry-run verification (read-only GitHub GETs; no workflow-dispatch POST):**
@@ -39,7 +39,8 @@ This is an **opt-in deployment template**, not an active service. It is intended
    - Require green CI for that exact `main` SHA and confirm the lost-response regressions cover both quote-batch and Charnock, including a failed directory fsync with zero POSTs.
    - Run the tokenized read-only dry run from step 3 and confirm it makes no workflow-dispatch POST. A successful dry run is not activation approval.
    - Confirm one owner-account PAT and one persistent Linux host only. The timer can trigger both `quote-batch` and `charnock-v4`; it does not publish quiz posts or establish delivery.
-5. **Owner-authorized activation — only after step 4 and separate owner approval:**
+5. **Activation — only after step 4:**
+   - Use infrastructure already authorized by the owner; do not create paid infrastructure without approval. Previously granted publication authorization does not need to be requested again.
    - Do not weaken either workflow's `github.actor == 'FedorMilovanov'` guard; the PAT must belong to the repository owner.
    - Enable and inspect the timer:
      ```sh
