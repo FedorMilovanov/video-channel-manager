@@ -681,6 +681,33 @@ def test_cloud_dispatch_v8_non_404_activation_error_fails_closed(tmp_path: Path)
 
 
 @pytest.mark.parametrize(
+    ("digest_present", "digest_value"),
+    [
+        (False, None),
+        (True, None),
+        (True, ""),
+        (True, "sha256:" + ("g" * 64)),
+        (True, 42),
+    ],
+    ids=["missing", "null", "empty", "invalid-hex", "non-string"],
+)
+def test_cloud_dispatch_v8_fails_closed_on_invalid_v7_queue_digest(
+    tmp_path: Path, digest_present: bool, digest_value: Any
+) -> None:
+    client = _v8_fixture()
+    if digest_present:
+        client.quote_ledger["queue_digest"] = digest_value
+    else:
+        client.quote_ledger.pop("queue_digest", None)
+
+    evening = datetime(2026, 12, 21, 20, 10, tzinfo=MSK).astimezone(UTC)
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == "invalid_v7_predecessor_queue_digest"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
     "bad_a47",
     [
         {"state": "pending", "provider_effect": "impossible", "message_id": None, "published_at_utc": None},
