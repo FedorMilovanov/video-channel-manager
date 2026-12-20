@@ -13,7 +13,7 @@
 PYTHONPATH=src python -m scripts.lordchrist_slot_watch
 ```
 
-Команда выполняет **один** замер, выводит JSON и завершается. Она читает две копии ledger по одному SHA `state/lordchrist-telegram` и проверяет обе вершины повторно. При смене `main` или state во время чтения не использовать старый вывод — повторить замер с актуальной версией. Поддержаны текущие закреплённые релизы Quote V6 (spacing v6) и Quiz 04 v1; при смене релиза сначала пересмотреть привязку и часы. Время берётся с машины наблюдателя, нужна синхронизация часов.
+Команда выполняет **один** замер, выводит JSON и завершается. Она читает ledger по одному SHA `state/lordchrist-telegram` и проверяет обе вершины повторно. При смене `main` или state во время чтения не использовать старый вывод — повторить замер с актуальной версией. Наблюдатель поддерживает Quote V6 (spacing v6) и Quiz 04 v1; он **не поддерживает successor batch**. При активном batch он возвращает для Quote `unknown` и общий код 2, а не состояние завершённого V6. Для batch необходимо отдельно проверять его очередь, защищённый ledger и квитанции; этот наблюдатель их не контролирует. Время берётся с машины наблюдателя, нужна синхронизация часов.
 
 - `0` — нет открытых карточек в `lanes.quiz.recovery.items` и нет текущей тревоги: ещё рано, первые 30 минут окна, дневной лимит закрыт, есть запись о публикации либо очередь завершена. Не подтверждает доступность сообщения у провайдера или наличие следующей очереди.
 - `1` — после 30 минут нет квитанции, срок истёк, голова заблокирована либо есть незакрытая карточка Quiz S04, даже из прошлого окна. Окна МСК: Quote `[10:00,21:00)`, Quiz — только даты выпуска, `[13:00,19:00)`. Порог наблюдения не меняет сроки отправки.
@@ -290,3 +290,115 @@ GitHub `schedule` работает только на default branch и испо�
 6. обновить production schedule release binding;
 7. выполнить read-only preflight;
 8. только затем разрешать следующий campaign.
+
+## Quote successor batch — scheduled wiring and stop conditions
+
+The quote-v6 publisher workflow contains a successor-batch lane sharing the
+`lordchrist-telegram-publisher` concurrency group with V6. The existing 07:00
+UTC trigger covers the 10:00 MSK morning window; the existing 12:00 UTC trigger
+covers 15:00 MSK midday for an activated batch; the added 17:00 UTC trigger
+covers 20:00 MSK evening. Midday is a no-op unless the reviewed calendar
+assigns that slot. A first or final calendar day can contain one morning or
+evening card if only one accepted card or one remaining window is available;
+midday is never a standalone or second slot. This is a future plan, not permission
+to move or backfill an already missed card. Batch-only half-open dispatch windows are 10:00–11:00,
+15:00–16:00 and 20:00–21:00 Moscow time. The actual cron event must also be
+either its anchor or the same-slot offset attempt (07:00/07:23, 12:00/12:23,
+17:00/17:23 UTC respectively). The offset attempts are only additional opportunities,
+not a guarantee: GitHub may delay or drop all events. A delayed event cannot
+dispatch a different slot. The writer rechecks the trigger after the shared lock
+and before provider send; a verified or uncertain outcome is never replayed.
+Events outside their window are closed, not replayed as a missed slot. These
+limits do not change the legacy V6 sender's windows. With no batch activation,
+new batch-only events do not invoke V6 and pre-existing V6 triggers keep their behavior.
+
+The read-only admission is only a hint. Under the shared lock the batch writer
+re-reads the exact activation, queue, calendar, protected ledgers,
+the selected admission record and current-main CI; it preflights the exact Telegram
+target, records a durable intent and remote claim, calls the existing writer
+once and records verified or uncertain outcome. An uncertain result, a lost
+state push/readback or a claimed intent without an outcome requires
+reconciliation; never replay it blindly. Previous V6 receipts are not changed.
+The batch admission and the send path before and after its durable claim also
+read the protected Charnock Telegraph ledger and refuse an unresolved, malformed
+or missing scheduled-reissue state; a verified reissue must bind the expected
+channel and a valid message ID. The Charnock V4 new-send shell, merged in PR #1317,
+also checks the exact protected quote-batch ledger before preparation and before
+the provider send; unresolved, malformed, stale, redirected or historically deleted
+batch state blocks a new send. An absent ledger is accepted only after complete
+protected history shows no prior batch ledger or dispatch. The shell fetches
+full history if necessary; failure to do so blocks a send. Receipt-only Charnock
+reconciliation bypasses this new-send barrier, never a provider mutation. A
+failure after a durable claim requires reconciliation, never automatic replay.
+The Charnock Python `prepare` and `send` stages enforce the same barrier even
+when invoked directly, and `send` rechecks it immediately before POST; the time
+window is checked after that recheck. The shell only expands shallow history,
+and both `verify` and `reconcile` remain receipt-only paths. Both guards are
+present in the merged `main` implementation (PR #1317), but code presence or
+passing CI does not prove live writer execution, an authorized provider effect,
+or an independent end-to-end audit of all recovery behavior.
+
+**Admitted package, not delivery evidence:** current `main` contains the
+admitted V2 activation/queue/review package for
+`lordchrist-quote-v7-christmas-2026` (`intake_schema: preaccepted-v1`). These
+checked-in artifacts establish package admission, not whether the protected
+ledger has been initialized, an in-window dispatch has occurred, what provider
+outcome resulted, or whether Telegram delivery was verified. A delivery claim
+requires the exact verified protected receipt and public Telegram readback.
+This quote batch is separate from Charnock V4 and does not establish Charnock
+execution or delivery. For every successor, activation, queue and review must
+bind to the exact terminal predecessor; each selected item must have completed
+source, translation, meaning and rights checks upstream. The exact batch ledger
+must match that package. A missing ledger permits only an advisory candidate;
+it is **not** evidence of empty history or permission to initialize. Under the
+existing shared writer lock, an exact scheduled first-slot invocation may
+initialize it only after inspecting the full non-shallow protected history,
+proving terminal predecessor and eligible strict-next item, exact release and
+all admission checks, target preflight, manual canary, cross-track guards and
+current-main CI. The open window and planned first item are checked again just
+before state write. A previously existing or deleted ledger or dispatch history
+is an error, never a reason to recreate state. Never reset the ledger by hand;
+admission alone does not bypass the live-window, preflight, protected-state or
+no-replay checks.
+
+For a separately admitted successor the owner may alternatively use the
+workflow's separate manual `initialize-batch` action, under the same channel
+lock, with an exact confirmation:
+
+`INIT-BATCH:<queue digest>:<review bytes sha256>:<protected state commit>`
+
+Both digest fields include their `sha256:` prefix; the final field is the
+40-character current protected state commit. Obtain them from read-only
+inspection of the exact reviewed activation and current protected ref, not
+from these instructions or an old snapshot. This action performs no Telegram
+call. It requires owner dispatch from current main, clean exact source and
+protected checkouts, non-shallow state history, current-main CI, a terminal and
+exact predecessor, cross-track clearance, and the selected admission check for
+**every** item. It refuses any current or historical batch ledger
+or batch dispatch evidence and never overwrites previous receipts. A stale
+confirmation, lost push/readback or unknown outcome requires fresh inspection
+and reconciliation; do not retry blindly. This first-ledger initializer does
+not implement migration or replacement of an existing batch release. This
+experimental implementation supports two non-interchangeable admission modes.
+V1 retains the legacy per-item independent GitHub review readback. V2 selects
+`schema_version: 2` and `intake_schema: preaccepted-v1`, with no `approvals`
+field. It trusts upstream work recorded in the exact release on main, rather
+than requiring a second editorial or rights approval from inside the sender.
+Its item `intake_acceptance` records `schema_name`, exact `release_id`,
+`accepted_by`, `accepted_at_utc`, and nonempty `source_evidence`,
+`translation_evidence`, `meaning_evidence` and `rights_evidence`. Each item
+also needs the existing explicit admission, rights and write-authority flags,
+`PASS_MEANING`, `verified_before_intake` for source and translation, and
+`contiguous_source_span_verified: true`. These are records of completed upstream
+work, not proof that claims are true or that an author is authorized. Never
+invent them or turn a HOLD into an acceptance to make the machinery pass.
+
+V2 checks exact release, record, text hashes, render and queue, and rechecks the
+clean tracked source checkout and selected activation before initialization,
+intent and both sides of the claim. An exact main checkout and CI are technical
+provenance checks, not independent content review. V1 and V2 may not be mixed;
+selecting V2 in an arbitrary item cannot override a V1 activation. The V2 mode
+is implemented on `main`, and the admitted package is named above. Code presence,
+green CI and mock tests do not prove protected-ledger initialization, an
+in-window dispatch, a provider outcome or public delivery; any delivery claim
+requires the exact verified protected receipt and public Telegram readback.

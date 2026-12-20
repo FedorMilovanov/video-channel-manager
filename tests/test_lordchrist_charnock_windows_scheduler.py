@@ -43,7 +43,8 @@ def test_no_forged_clock_can_dispatch() -> None:
     assert "WOULD_DISPATCH" in content
 
 
-def test_verified_git_actor_and_immutable_artifacts() -> None:
+def test_expired_v3_windows_dispatcher_is_stale_and_fails_closed() -> None:
+    import re
     import subprocess
 
     actual_workflow_blob = subprocess.check_output(
@@ -51,11 +52,14 @@ def test_verified_git_actor_and_immutable_artifacts() -> None:
         text=True,
     ).strip()
     content = _dispatch()
+    pinned_workflow_blob = re.search(r"approvedWorkflowBlob = '([0-9a-f]{40})'", content)
+    assert pinned_workflow_blob is not None
+    assert pinned_workflow_blob.group(1) != actual_workflow_blob
     assert "repo = 'FedorMilovanov/video-channel-manager'" in content
     assert "actor -cne 'FedorMilovanov'" in content
     assert "approvedManifestSha256 = '13f3716d5dffc32291ac3c9ee12f82591389bcb5154e7ecf0a534741c6b960fd'" in content
-    assert f"approvedWorkflowBlob = '{actual_workflow_blob}'" in content
     assert "workflowFile.Blob -cne $approvedWorkflowBlob" in content
+    assert "Approved publisher workflow changed on main; no dispatch" in content
     assert "hash -cne $approvedManifestSha256" in content
     assert "charnock-recovery-calendar-v3-20261124.json" in content
     assert "rights_receipt" in content

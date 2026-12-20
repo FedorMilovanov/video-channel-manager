@@ -1,0 +1,39 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quote-batch-queue",
+  "schema_version": 1,
+  "release_id": "lordchrist-quote-v7-christmas-2026",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "predecessor_queue_digest": "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f",
+  "predecessor_ledger_sha256": "sha256:1f56a340c08bd40baf934af6cde04f3a9778205b46435075f9cc521a5c667335",
+  "release_state": "provider_inert_candidate",
+  "provider_writes_authorized": false,
+  "posts": [
+    {
+      "publication_id": "lordchrist-christmas-a01",
+      "research_id": "A01",
+      "sequence": 1,
+      "author": "Томас Уотсон",
+      "work": "Основы богословия",
+      "source_url": "https://www.fivesolas.com/Watson/humilia.htm",
+      "source_span_sha256": "sha256:64616132cb0c7089fee10a2b6ba05ea16d57a170d3a69093e722ba6d49723fee",
+      "translation_sha256": "sha256:8a285afdb54f7d3eff4dd430fad949b1ebcdba71c961c017180319d22efe7146",
+      "html_text": "Христос принял на Себя нашу плоть, <b>чтобы принять на Себя наши грехи.</b>\n\n<i>— Томас Уотсон, «Основы богословия».</i>\n\n#ТомасУотсон #Воплощение #Искупление",
+      "preview_html_sha256": "sha256:a5c2f153ce12008aeb9c0b496b80012dfda2107335cc9fb5144b1db4e57ece90",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a47",
+      "research_id": "A47",
+      "sequence": 2,
+      "author": "Чарльз Сперджен",
+      "work": "Смерть Христа",
+      "source_url": "https://www.spurgeon.org/sermons/the-death-of-christ",
+      "source_span_sha256": "sha256:49b962a61dd7b55e3ee7fea53ea9252e92d0a5d14eea7982c29f1467041076ee",
+      "translation_sha256": "sha256:73a9c635cb378b36e529083bc7430fe8c0e74fba5c0d911d0e5534cd8d28da31",
+      "html_text": "Иисус Христос умер не для того, чтобы пробудить в Боге любовь, <b>но потому, что Бог уже любил.</b>\n\n<i>— Чарльз Сперджен, «Смерть Христа».</i>\n\n#Сперджен #ЛюбовьБожья #Искупление",
+      "preview_html_sha256": "sha256:b2bfd75065c698ad59b89c502d9a2e753ff79ee46832093768164835aa249386",
+      "format_code": "А"
+    }
+  ]
+}

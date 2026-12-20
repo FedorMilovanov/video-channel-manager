@@ -1496,6 +1496,32 @@
           "claim": "crash of durable result persistence after provider success leaves original dispatching may_exist intent blocking the second send"
         }
       ]
+    },
+    {
+      "boundary_id": "lordchrist.quote.batch.telegram.send",
+      "proofs": [
+        {
+          "stages": [
+            "before_dispatch"
+          ],
+          "test_id": "tests/test_lordchrist_quote_batch.py::test_batch_approval_revoked_after_claim_prevents_send_and_replay",
+          "claim": "Revoked reviewed admission after a protected claim causes zero Telegram calls and blocks replay."
+        },
+        {
+          "stages": [
+            "after_dispatch_before_response"
+          ],
+          "test_id": "tests/test_lordchrist_quote_batch.py::test_committed_batch_end_to_end_offline_single_send_and_replay_block[unknown]",
+          "claim": "Lost response causes one mocked Telegram call, persists unknown may_exist, and blocks replay."
+        },
+        {
+          "stages": [
+            "after_response_before_commit"
+          ],
+          "test_id": "tests/test_lordchrist_quote_batch.py::test_batch_provider_success_then_outcome_failure_never_replays",
+          "claim": "A successful mocked provider response followed by outcome persistence failure leaves the durable claim and blocks replay."
+        }
+      ]
     }
   ],
   "cross_cutting_proofs": [

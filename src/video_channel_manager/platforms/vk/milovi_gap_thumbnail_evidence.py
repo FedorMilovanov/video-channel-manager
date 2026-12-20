@@ -479,6 +479,7 @@ def build_gap_thumbnail_evidence(
 
     with httpx.Client(
         follow_redirects=True,
+        trust_env=False,
         headers={"User-Agent": "video-channel-manager/milovi-gap-read"},
     ) as client:
         for remote_id in sorted(wall_clips):

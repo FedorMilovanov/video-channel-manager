@@ -248,7 +248,7 @@ def test_workflow_refuses_deprecated_manual_state_writes() -> None:
     rejected = workflow.split(guard, 1)[1].split("fi", 1)[0]
     assert "exit 2" in rejected
     assert "pull-requests: read" in workflow
-    assert workflow.count("GITHUB_TOKEN: ${{ github.token }}") == 2
+    assert workflow.count("GITHUB_TOKEN: ${{ github.token }}") == 6
 
 
 def test_prepare_rejects_before_provider_preflight_or_ledger_write(monkeypatch, tmp_path, capsys):

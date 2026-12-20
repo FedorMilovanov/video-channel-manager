@@ -1,4 +1,8 @@
 name: Lordchrist new quote-v6 publisher
+# Preserve the actual event cron in run metadata for lag diagnostics; the
+# schedule string is evidence of a trigger, not an eligibility decision.
+run-name: >-
+  Quote ${{ github.event_name }} / ${{ github.event.schedule || inputs.action || 'no-slot' }}
 
 on:
   workflow_dispatch:
@@ -8,15 +12,17 @@ on:
         required: true
         type: choice
         options:
+          - initialize-batch
+          - publish-batch
           - migrate-attribution-spacing-v6
           - skip-blocked
           - publish
       publication_id:
-        description: Exact strict-next publication ID (manual publish or skip-blocked)
+        description: Exact strict-next publication ID (manual publish, publish-batch, or skip-blocked)
         required: false
         type: string
       confirm:
-        description: Confirm with MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
+        description: Confirm INIT-BATCH:<queue digest>:<review SHA256>:<state commit>, PUBLISH-BATCH:<publication_id>, MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
         required: false
         type: string
       reason:
@@ -38,7 +44,15 @@ on:
     # the SAME morning slot and durable ledger; never two daily quotes.
     - cron: "23 7 * * *"
     - cron: "0 10 * * *"
+    # 12:00 UTC is also the batch midday trigger; the reviewed calendar
+    # must assign a third card before that slot can dispatch. Existing V6
+    # retains its historical morning fallback behavior at this trigger.
     - cron: "0 12 * * *"
+    # Offset attempts are bound to the same batch slot and durable state.
+    - cron: "23 12 * * *"
+    # 17:00 UTC = 20:00 MSK, batch evening only (never a V6 fallback).
+    - cron: "0 17 * * *"
+    - cron: "23 17 * * *"
 
 permissions:
   contents: write
@@ -52,6 +66,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     concurrency:
       group: lordchrist-quote-v6-admission-${{ github.run_id }}
       cancel-in-progress: false
@@ -59,6 +74,7 @@ jobs:
     timeout-minutes: 12
     outputs:
       requires_writer: ${{ steps.admission.outputs.requires_writer }}
+      writer_kind: ${{ steps.admission.outputs.writer_kind }}
     env:
       PYTHONPATH: src:.
     steps:
@@ -89,16 +105,42 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TRIGGER_SCHEDULE: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           python - <<'PY'
           import os
+          import sys
           from pathlib import Path
           from scripts import lordchrist_quote_v6_publisher as publisher
+          from video_channel_manager.lordchrist_quote_batch import CANONICAL_BATCH_SCHEDULE_CRONS, quote_slot_window
           from video_channel_manager.telegram_quote_status import REPLENISHMENT_THRESHOLD
 
           root = Path(".")
+          now = publisher.utc_now()
+          batch = publisher.preview_batch_schedule(
+              root, now=now, github_get=publisher._get_json, github_token=os.environ.get("GITHUB_TOKEN", "")
+          )
+          if batch["status"] != "inactive":
+              slot = publisher.resolve_quote_slot(now)
+              matching_trigger = slot is not None and os.environ.get("TRIGGER_SCHEDULE") in CANONICAL_BATCH_SCHEDULE_CRONS
+              required = batch["status"] == "candidate" and matching_trigger
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                  print(f"requires_writer={str(required).lower()}", file=out)
+                  print("writer_kind=batch", file=out)
+                  if required:
+                      local = now.astimezone(publisher.MOSCOW)
+                      _, deadline = quote_slot_window(local.date(), slot)
+                      print(f"deadline={deadline.isoformat()}", file=out)
+              print(f"Batch admission (advisory only): {batch}")
+              sys.exit(0)
+          if os.environ.get("TRIGGER_SCHEDULE") in {"23 12 * * *", "0 17 * * *", "23 17 * * *"}:
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                  print("requires_writer=false", file=out)
+              print("Batch evening trigger inactive; V6 behavior unchanged")
+              sys.exit(0)
           queue = publisher.dispatch_release_and_queue(root)
           ledger = publisher.load_ledger(root / publisher.STATE_PATH / publisher.STATE_LEDGER, queue)
           publisher.guard_cross_track(root)
@@ -213,7 +255,49 @@ jobs:
           set -euo pipefail
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 0
 
+      - name: Recheck and run one scheduled reviewed batch card
+        if: github.event_name == 'schedule' && needs.scheduled-admission.outputs.writer_kind == 'batch'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BATCH_TRIGGER_SCHEDULE: ${{ github.event.schedule }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m scripts.lordchrist_quote_v6_publisher scheduled-batch
+
+      - name: Recheck and run one owner-dispatched reviewed batch card (in-window fallback)
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'publish-batch'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BATCH_CONFIRM: ${{ inputs.confirm }}
+          BATCH_PUBLICATION_ID: ${{ inputs.publication_id }}
+          BATCH_REASON: ${{ inputs.reason }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTOR" == "FedorMilovanov" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 2
+          [[ -z "$BATCH_REASON" ]] || exit 2
+          [[ "$BATCH_PUBLICATION_ID" =~ ^lordchrist-[a-z0-9][a-z0-9-]{4,100}$ ]] || exit 2
+          [[ "$BATCH_CONFIRM" == "PUBLISH-BATCH:$BATCH_PUBLICATION_ID" ]] || exit 2
+          python -m scripts.lordchrist_quote_v6_publisher publish-batch \
+            --publication-id "$BATCH_PUBLICATION_ID" \
+            --confirm "$BATCH_CONFIRM"
+
+      - name: Initialize the exact reviewed successor ledger (no Telegram send)
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'initialize-batch'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BATCH_CONFIRM: ${{ inputs.confirm }}
+          BATCH_PUBLICATION_ID: ${{ inputs.publication_id }}
+          BATCH_REASON: ${{ inputs.reason }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -z "$BATCH_PUBLICATION_ID" && -z "$BATCH_REASON" ]]
+          python -m scripts.lordchrist_quote_v6_publisher initialize-batch --confirm "$BATCH_CONFIRM"
+
       - name: Determine exact v6 invocation
+        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch'
         id: invocation
         shell: bash
         env:
@@ -323,7 +407,7 @@ jobs:
 
       - name: Preflight exact Telegram bot and prepare one quote (no provider write)
         id: prepare
-        if: steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
+        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
         shell: bash
         env:
           EXPECTED_V6_PUBLICATION_ID: ${{ inputs.publication_id }}
@@ -407,7 +491,7 @@ jobs:
           exit 0
 
       - name: Archive Telegram outcome for recovery without retries
-        if: steps.send.outcome == 'success'
+        if: ${{ !cancelled() && steps.send.outputs.result != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lordchrist-v6-outcome-${{ github.run_id }}-${{ github.run_attempt }}
@@ -417,12 +501,16 @@ jobs:
           include-hidden-files: true
 
       - name: Persist verified publication or uncertain-effect blocker
-        # A failed artifact upload must not suppress the primary protected-state write.
-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
+        # A failed artifact upload OR non-zero provider exit must not suppress persisting the outcome.
+        if: ${{ !cancelled() && steps.send.outputs.result != '' }}
         shell: bash
         run: |
           set -euo pipefail
           evidence="content/telegram/lordchrist/dispatches/v6/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          [[ -f .runtime/lordchrist-v6-outcome.json ]] || {
+            echo "No v6 outcome file was produced. Durable intent remains blocking; do not retry." >&2
+            exit 4
+          }
           cp .runtime/lordchrist-v6-outcome.json "$STATE_DIR/$evidence/outcome.json"
           git -C "$STATE_DIR" add -- "$STATE_LEDGER" "$evidence"
           git -C "$STATE_DIR" diff --cached --quiet && exit 3

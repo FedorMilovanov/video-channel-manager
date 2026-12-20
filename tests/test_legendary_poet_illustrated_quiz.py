@@ -56,3 +56,7 @@ def test_manual_workflow_scopes_state_and_dispatch_to_exact_quiz() -> None:
     assert "inputs.operation == 'publish'" in send and "send-once" in send
     assert raw.index("verify-intent") < raw.index("send-once")
     assert "push --no-force" in raw and "push --force" not in raw
+    outcome = raw.split("- name: Apply exact outcome and verify protected state", 1)[1].split("- name:", 1)[0]
+    assert "claim.meta.json" in outcome
+    assert "verify_committed_dispatch_claim(" in outcome
+    assert outcome.index("verify_committed_dispatch_claim(") < outcome.index("apply-outcome")

@@ -1,0 +1,147 @@
+# FORTIS verification log — historical checkpoints and follow-up PR #1323
+
+This file preserves earlier verification checkpoints for traceability. The current follow-up evidence is appended at the end and supersedes those pre-follow-up results for the VK flood-control change. Earlier sections are historical and do not certify the follow-up code head.
+
+## Historical pre-follow-up checkpoint
+Recorded: 2026-12-20T07:48:59Z
+
+Code-under-test: 710d5a1d588776f24f9b2e2ab9d7d08af79c2383
+Main base for that sync: cd03f60d60ae4d4b173cc13b012aaa8b4ecaa553
+
+## H09 VK flood-control lock liveness
+PASS  RED live-holder lock stolen by pre-remediation code         ENTERED
+PASS  GREEN remediated code refuses a live holder                 REFUSED
+PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=327066
+PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=327059
+
+4/4 checks passed
+
+## H12 dispatch-claim lease diagnosis
+PASS  RED pre-remediation claim has no lease evidence             lease_present=False verdict=claim_without_lease
+PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=327148 alive=True
+PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=327239
+
+3/3 checks passed
+
+## Mutation certification (12 safety mutants)
+KILLED    F_M1_reclaim_a_live_holder  (pytest rc=1, 2 test file(s))
+KILLED    F_M2_release_never_checks_the_recorded_nonce  (pytest rc=1, 2 test file(s))
+KILLED    F_M3_quarantine_does_not_move_the_stale_lock  (pytest rc=124, 2 test file(s) (livelock: pytest timed out))
+KILLED    F_M4_lock_released_without_waiting_out_the_grace_period  (pytest rc=1, 2 test file(s))
+KILLED    F_M5_describe_claim_authorises_a_resend  (pytest rc=1, 2 test file(s))
+KILLED    F_M6_existing_claim_is_not_refused  (pytest rc=1, 2 test file(s))
+KILLED    F_M7_orphan_lease_is_not_refused  (pytest rc=1, 2 test file(s))
+KILLED    F_M8_lease_is_left_out_of_the_verified_transaction  (pytest rc=1, 2 test file(s))
+KILLED    F_M10_committed_claim_is_not_verified  (pytest rc=1, 2 test file(s))
+KILLED    F_M9_committed_lease_is_not_verified  (pytest rc=1, 2 test file(s))
+KILLED    F_M11_committed_claim_lease_digest_is_not_verified  (pytest rc=1, 2 test file(s))
+KILLED    F_M12_witness_wrongly_requires_a_claim_only_commit  (pytest rc=1, 1 test file(s))
+
+12/12 mutants killed
+
+## Main-sync quote-batch integration RED/GREEN
+# Quote-batch / H12 claim-lease integration proof
+
+Scope: local repository fixtures and bare Git remotes only; no provider calls or real publications.
+
+## RED — main-synced pre-fix tree
+
+Commit: `dec398ff` (main merge at `origin/main@e82f3258`, before the claim/lease consumer adapter).
+Command: `PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_lordchrist_quote_batch.py`
+Result: **24 failed, 138 passed in 26.44s; exit 1**.
+Representative exceptions from the captured run:
+- `batch outcome must follow the exact single-file claim commit`
+- `batch effect witness must follow the exact single-file claim commit`
+
+The stale assumption was that the durable post-send claim transaction changed only `claim.json`. H12 correctly commits `claim.json` and its lease together, so both quote-batch consumers rejected a valid transaction.
+
+## GREEN — shared exact claim/lease verifier
+
+The quote-batch effect guard and outcome persister now use `verify_committed_dispatch_claim()`, which verifies the exact two-file commit, claim envelope, lease schema, digest, PID, UTC timestamp and nonce. The tracked local regression suite is in `../pytest-affected.log`:
+
+`tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py tests/test_workflow_path_closure.py`
+
+After the subsequent main merge #1318, the same affected-file set passed: **307 passed in 35.14s; exit 0**. Full suite on the latest synced tree: **7671 passed, 5 skipped, 27 subtests passed** (`../verification.log`).
+
+## Negative controls
+
+- A lease with an envelope-digest mismatch is rejected by the shared verifier.
+- A later commit that changes only the lease is rejected by the quote-batch effect guard; it cannot be mistaken for the original exact claim/lease transaction.
+- Mutation F_M12 changes the verifier to require claim-only commits; the quote-batch regression tests kill it (`rc=1`). See `fortis_mutation_certification.log` (12/12 killed).
+
+## H14 concurrency policy pin
+.                                                                        [100%]
+1 passed in 0.50s
+exit=0
+
+## Lint and format
+All checks passed!
+ruff_exit=0
+1659 files already formatted
+format_exit=0
+
+## Coverage ratchet (full pytest-cov on Python 3.11)
+$ python -m pytest --cov=video_channel_manager --cov-report=json:/tmp/cov_final4.json -o addopts="" -q
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.11.2-final-0 ________________
+
+Coverage JSON written to file /tmp/cov_final4.json
+7671 passed, 5 skipped, 27 subtests passed in 235.12s (0:03:55)
+pytest_cov_exit=0
+coverage ratchet: 356 modules at or above their recorded floors (total 90.74%)
+ratchet_exit=0
+
+## Patch reproduction
+APPLIED 01-vk-flood-lock-pid-liveness.applied.patch to 0fd98ad1fc3e
+APPLIED 02-telegram-dispatch-claim-lease.applied.patch to 0fd98ad1fc3e
+APPLIED 03-fortis-regression-and-workflow-paths.applied.patch to 0fd98ad1fc3e
+PASS original-base FORTIS patch stack: 8/8 files byte-identical to current HEAD
+APPLIED 01-vk-flood-lock-pid-liveness.applied.patch to cd03f60d60ae
+APPLIED 02-telegram-dispatch-claim-lease.applied.patch to cd03f60d60ae
+APPLIED 03-fortis-regression-and-workflow-paths.applied.patch to cd03f60d60ae
+APPLIED 04-fortis-quote-batch-claim-lease-integration.applied.patch to cd03f60d60ae
+PASS main-synced FORTIS patch stack: 16/16 files byte-identical to current HEAD
+
+## Affected regression suite
+$ /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py tests/test_workflow_path_closure.py
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 70%]
+........................................................................ [ 93%]
+...................                                                      [100%]
+307 passed in 35.14s
+exit=0
+
+## Prior current-worktree validation — superseded pre-push checkpoint
+
+The preceding results are preserved as the earlier checkpoint on `710d5a1d` / the then-current main sync; they do not certify later changes. At local base `995bde7a` with `origin/main@cd03f60d`, the recorded results were **319 targeted tests; full suite 7676 passed, 5 skipped, 27 subtests; coverage ratchet 356/356 at 90.73%; H09/H12 4/4 and 3/3; mutation 13/13; patch reconstruction 8/8 + 20/20**. They are historical local evidence, not GitHub CI or production evidence.
+
+## Main-synced continuation validation — pre-push checkpoint
+
+After merging `origin/main@1923ef804a2dcba4016badc1d4ee589225aa02c1` (local merge commit `36b76b3005ba1be49cb94876abf58ab555b3340b`), the current worktree validation recorded in `verify/fortis_current_tree_validation.log` is: **321 targeted tests passed; full suite 7680 passed, 5 skipped, 27 subtests; coverage 356/356 at 90.731583%; H09/H12 4/4 and 3/3; mutation 14/14; patch reproduction 8/8 original-base + 20/20 main-synced paths**. Ruff, format, mypy, workflow YAML, extracted bash syntax, and `git diff --check` passed. These are local results, not GitHub CI or production evidence. Actual Windows Python runtime and exact-head CI for this main-synced diff were NOT VERIFIED at this pre-push checkpoint; no live provider operations were performed.
+
+## Follow-up PR #1323 — exact code-head validation
+
+PR: https://github.com/FedorMilovanov/video-channel-manager/pull/1323
+Code-under-test: `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`
+Base/parent: `origin/main@68f77151dc63b135ffce64fa9d9f27e2cd798d0b` (merged PR #1321)
+The code commit changes exactly three files relative to that base: `src/video_channel_manager/platforms/vk/flood_control.py`, `tests/test_vk_flood_control.py`, and `docs/audits/vcm-omega-3/verify/fortis_mutation_certification.py`.
+
+### Local verification on this tree
+
+- Focused VK lock regression command (`tests/test_vk_flood_control.py`, `tests/test_vk_lock.py`, `tests/test_lock_reclaim_toctou.py`): **70 passed**.
+- Full pytest suite: **7700 passed, 5 skipped, 27 subtests**.
+- Coverage: **90.739490% (53745/59230)**; `scripts/coverage_ratchet.py --report coverage.json --register docs/operations/coverage-ratchet.json`: **356/356 modules at or above unchanged floors**. `flood_control.py`: **94.791667%**. `docs/operations/coverage-ratchet.json` remained unchanged.
+- `fortis_h09_lock.py`: **4/4**; `fortis_h12_claim.py`: **3/3**; `fortis_mutation_certification.py`: **14/14 mutants killed**, watched source files byte-identical after restoration.
+- Mypy for `flood_control.py`, Ruff check, Ruff format check for the three changed files, and `git diff --check`: passed.
+- Full suite was run with optional Playwright and Pillow packages absent, accounting for the five skips; coverage floors were not altered.
+
+### Hosted checks on the exact pushed code head
+
+At the pre-merge status snapshot, `gh pr view 1323` reported `headRefOid=7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`, `state=OPEN`, and `mergeStateStatus=CLEAN`. All **14/14** hosted status checks completed successfully: Early lint and scope; quality (Python 3.11, 3.12, 3.13); PowerShell Linux 7, Windows 5.1 and Windows 7; gitleaks; provider-inert-quality; permanent-feed-contract; milovi-gap-read; local-delivery; harvest; and build-review-artifact. CI run IDs: `50619282093` (CI matrix), `50619282074`, `50619282072`, `50619282077`, `50619282106`, `50619282091`, `50619282080`, and `50619282100`.
+
+The Windows PowerShell checks are not a native Windows Python runtime test. The `msvcrt` lock path was simulated on Linux; a real Windows Python runtime was not run locally. No VK/Telegram provider calls, real publications, or provider mutations were performed.
+
+### Subsequent repository-state update
+
+GitHub now reports PR #1323 **MERGED** at `2026-12-20T11:36:18Z`, merged by `FedorMilovanov`, with merge commit `d55e95947e820a6c51e73d3a1c6d868015cd7ffa`. The merged PR head is the tested code commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`; all 14 checks above were green before merge. This agent did not invoke a merge command. Audit-evidence commit `87fdc16bafe274f2d710f855d3d9b8daef2db688` was committed at `2026-12-20T11:37:52Z`, after the merge, so it is not part of `main`; it remains on the topic branch. A separate documentation-only PR #1324 was subsequently opened to propose the three audit files; it has not been merged. No revert or additional merge action was performed.

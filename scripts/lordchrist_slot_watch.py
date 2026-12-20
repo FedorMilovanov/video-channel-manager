@@ -173,7 +173,21 @@ def _quote_slot(path: Path, now: datetime) -> dict:
     return {"publication_id": item.publication_id, "start": start, "end": end, "stock": stock}
 
 
+def _batch_activation_present() -> bool:
+    # lstat detects dangling links and malformed files as well as valid activation.
+    # Inspection errors propagate: inaccessible is not the same as absent.
+    try:
+        (ROOT / "content/telegram/lordchrist/quote-batch-activation.json").lstat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def observe(lane: str, sha: str, now: datetime) -> dict:
+    # This observer understands the legacy V6 ledger only. A selected successor
+    # supersedes it; never report its terminal predecessor as the live queue.
+    if lane == "quote" and _batch_activation_present():
+        return {"status": "unknown", "reason": "active quote batch is not supported by this observer"}
     filename = "quote-v6-publication-ledger.json" if lane == "quote" else f"{QUIZ}-ledger.json"
     raw = _get(f"contents/content/telegram/lordchrist/{filename}?ref={sha}")
     doc = parse_evidence(raw)

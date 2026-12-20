@@ -227,7 +227,7 @@ def test_shared_writer_lock_and_state_first_send_last() -> None:
     assert "lordchrist-ryle-religion-cost" in workflow
     assert "PUBLISH:$V6_PUBLICATION_ID" in workflow
     assert "actions/upload-artifact@" in workflow
-    assert "if: steps.send.outcome == 'success'" in workflow
+    assert "if: ${{ !cancelled() && steps.send.outputs.result != '' }}" in workflow
 
 
 def test_v6_guard_uses_all_historical_provider_effect_tracks() -> None:
@@ -409,7 +409,7 @@ def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
     # PyYAML resolves the unquoted YAML 1.1 key `on` to True.
     triggers = workflow.get("on", workflow.get(True))
     options = triggers["workflow_dispatch"]["inputs"]["action"]["options"]
-    assert options == ["migrate-attribution-spacing-v6", "skip-blocked", "publish"]
+    assert options == ["initialize-batch", "publish-batch", "migrate-attribution-spacing-v6", "skip-blocked", "publish"]
 
     text = WORKFLOW.read_text(encoding="utf-8")
     for action in RETIRED_MUTATIONS:
@@ -554,7 +554,7 @@ def test_scheduled_admission_is_read_only_and_writer_rechecks_quality_without_wa
     assert "concurrency" not in workflow
     admission = workflow["jobs"]["scheduled-admission"]
     writer = workflow["jobs"]["quote-v6"]
-    assert admission["permissions"] == {"contents": "read", "actions": "read"}
+    assert admission["permissions"] == {"contents": "read", "actions": "read", "pull-requests": "read"}
     assert admission["concurrency"] == {
         "group": "lordchrist-quote-v6-admission-${{ github.run_id }}",
         "cancel-in-progress": False,
@@ -574,7 +574,7 @@ def test_scheduled_admission_is_read_only_and_writer_rechecks_quality_without_wa
     assert len(gates) == 2
     assert all("--wait-seconds 0" in gate for gate in gates)
     persist = next(step for step in writer["steps"] if step.get("name", "").startswith("Persist verified publication"))
-    assert persist["if"] == "${{ !cancelled() && steps.send.outcome == 'success' }}"
+    assert persist["if"] == "${{ !cancelled() && steps.send.outputs.result != '' }}"
 
 
 @pytest.mark.parametrize(
@@ -591,6 +591,9 @@ def test_read_only_admission_executes_without_provider_or_state_write(
     tmp_path, monkeypatch, capsys, hour, pending, closed, required, status
 ) -> None:
     from scripts import lordchrist_quote_v6_publisher as publisher
+
+    # These cases exercise the legacy V6 branch, independent of a live batch release.
+    monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: {"status": "inactive"})
 
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["scheduled-admission"]["steps"] if s.get("id") == "admission")
@@ -869,6 +872,9 @@ def test_v6_inventory_warning_never_requests_a_writer_for_a_closed_slot(
     monkeypatch, tmp_path, capsys, remaining, blocked
 ):
     from scripts import lordchrist_quote_v6_publisher as publisher
+
+    # These cases exercise the legacy V6 branch, independent of a live batch release.
+    monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: {"status": "inactive"})
     import runpy
 
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
@@ -979,3 +985,87 @@ def test_resolver_refuses_a_rejection_that_carries_a_retry_after(monkeypatch, tm
     with pytest.raises(ValueError, match="non-retryable client rejection"):
         _skip_terminal(publisher, tmp_path)
     assert path.read_bytes() == before
+
+
+def test_existing_v6_writer_mock_success_persists_one_receipt_to_offline_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Baseline for the existing V6 writer; this is not successor-batch integration."""
+    from video_channel_manager.telegram_state import daily_slot_closed_reason, load_ledger
+
+    publisher, queue, ledger_path, envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    html, plain, entities = make_rendered(queue.posts[0])
+    calls = []
+
+    def mock_send(_client, **kwargs):
+        calls.append(kwargs)
+        assert kwargs["method"] == "sendMessage"
+        assert kwargs["payload"]["text"] == html
+        return {
+            "chat": {"id": -1001295216957, "username": "lordchrist", "type": "channel"},
+            "text": plain,
+            "entities": [entity.model_dump(mode="json") for entity in entities],
+            "message_id": 99123,
+        }
+
+    monkeypatch.setattr(publisher, "_api_call", mock_send)
+    assert publisher.send(tmp_path) == 0
+    assert len(calls) == 1
+    ledger = load_ledger(ledger_path, queue)
+    entry = ledger.entries[envelope.publication_id]
+    assert (entry.state, entry.provider_effect, entry.message_id) == ("published", "verified", 99123)
+    assert daily_slot_closed_reason(ledger, mode="manual", scheduled_slot=None, now=publisher.utc_now()) is not None
+    outcome = json.loads((tmp_path / ".runtime/lordchrist-v6-outcome.json").read_text(encoding="utf-8"))
+    assert (outcome["publication_id"], outcome["message_id"]) == (envelope.publication_id, 99123)
+
+    # Mirror the workflow's protected-state receipt commit to the isolated bare remote.
+    state_root = tmp_path / publisher.STATE_PATH
+    evidence = Path("content/telegram/lordchrist/dispatches/v6/777-1")
+    (state_root / evidence / "outcome.json").write_text(json.dumps(outcome), encoding="utf-8")
+    git = publisher._state_git
+    git(state_root, "add", "--", publisher.STATE_LEDGER.as_posix(), (evidence / "outcome.json").as_posix())
+    git(state_root, "commit", "--no-gpg-sign", "-m", "Record offline receipt")
+    git(state_root, "push", "origin", "HEAD:state/lordchrist-telegram")
+    remote = git(state_root, "ls-remote", "origin", "refs/heads/state/lordchrist-telegram").split()[0]
+    receipt = json.loads(git(state_root, "show", f"{remote}:{publisher.STATE_LEDGER.as_posix()}"))
+    assert receipt["entries"][envelope.publication_id]["message_id"] == 99123
+    assert json.loads(git(state_root, "show", f"{remote}:{(evidence / 'outcome.json').as_posix()}")) == outcome
+
+
+def test_existing_v6_writer_mock_revoked_admission_never_sends(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Baseline only: the V6 gate is checked again before the provider adapter."""
+    from scripts.lordchrist_quote_v6_semantic_gate import SemanticApprovalHold
+
+    publisher, _queue, _ledger_path, _envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    calls = []
+
+    def deny(*_args):
+        raise SemanticApprovalHold("offline fixture: approval revoked")
+
+    monkeypatch.setattr(publisher, "require_semantic_approval", deny)
+    monkeypatch.setattr(publisher, "_api_call", lambda *args, **kwargs: calls.append(kwargs))
+    with pytest.raises(SemanticApprovalHold, match="revoked"):
+        publisher.send(tmp_path)
+    assert calls == []
+    assert not (tmp_path / publisher.STATE_PATH / "content/telegram/lordchrist/dispatches/v6/777-1/claim.json").exists()
+
+
+def test_existing_v6_writer_mock_unknown_cannot_be_sent_twice(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from video_channel_manager.telegram_state import load_ledger
+    from video_channel_manager.telegram_transport import TelegramApiError
+
+    publisher, queue, ledger_path, _envelope = _prepared_v6_fault_fixture(monkeypatch, tmp_path)
+    calls = []
+
+    def unknown(*args, **kwargs):
+        calls.append(kwargs)
+        raise TelegramApiError("offline response lost", provider_effect="may_exist")
+
+    monkeypatch.setattr(publisher, "_api_call", unknown)
+    assert publisher.send(tmp_path) == 6
+    assert len(calls) == 1
+    entry = load_ledger(ledger_path, queue).entries[FIRST_ID]
+    assert (entry.state, entry.provider_effect) == ("unknown", "may_exist")
+    with pytest.raises(ValueError):
+        publisher.send(tmp_path)
+    assert len(calls) == 1

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -115,3 +116,34 @@ def test_http_client_constructors_match_reviewed_ownership_inventory() -> None:
                     observed[str(path.relative_to(ROOT)).replace("\\", "/")] += 1
 
     assert observed == EXPECTED_CONSTRUCTORS
+
+
+def test_active_http_clients_explicitly_disable_trust_env() -> None:
+    """Every active httpx.Client constructor must isolate itself from ambient proxy env."""
+
+    registry = json.loads((ROOT / "scripts" / "wave-executors.json").read_text(encoding="utf-8"))
+    retired_scripts = {entry["path"] for entry in registry["executors"] if entry["status"] == "retired"}
+    # platforms/http.py defaults trust_env=False via parameter (tested in test_http_client_lifecycle.py).
+    # instagram/production.py direct mode (meta_proxy_url=None) is pinned to legacy semantics in
+    # tests/test_instagram_meta_proxy_route.py::test_unset_proxy_retains_legacy_network_semantics.
+    # telegram_historical_media.py is a token-free public archival download reader.
+    exempt = {
+        "src/video_channel_manager/platforms/http.py",
+        "src/video_channel_manager/instagram/production.py",
+        "src/video_channel_manager/telegram_historical_media.py",
+    }
+
+    offenders: list[str] = []
+    for search_root in (ROOT / "src", ROOT / "scripts"):
+        for path in sorted(search_root.rglob("*.py")):
+            relative = str(path.relative_to(ROOT)).replace("\\", "/")
+            if relative in exempt or relative in retired_scripts:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and _qualified_name(node.func) == "httpx.Client":
+                    trust_env = {kw.arg: kw.value for kw in node.keywords}.get("trust_env")
+                    if not (isinstance(trust_env, ast.Constant) and trust_env.value is False):
+                        offenders.append(f"{relative}:{node.lineno}")
+
+    assert offenders == [], f"Active httpx.Client calls missing trust_env=False: {offenders}"
