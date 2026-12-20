@@ -407,7 +407,7 @@ jobs:
 
       - name: Preflight exact Telegram bot and prepare one quote (no provider write)
         id: prepare
-        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && inputs.action != 'initialize-batch' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
+        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
         shell: bash
         env:
           EXPECTED_V6_PUBLICATION_ID: ${{ inputs.publication_id }}
