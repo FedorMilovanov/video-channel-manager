@@ -3272,7 +3272,7 @@ def test_alternative_editorial_package_offline_rejects_unbound_or_promoted_cards
     assert old_file.read_bytes() == raw and list(tmp_path.iterdir()) == [old_file]
 
 
-@pytest.mark.parametrize("trigger", ["0 12 * * *", "0 17 * * *", "23 12 * * *", "", "untrusted"])
+@pytest.mark.parametrize("trigger", ["", "untrusted", "* * * * *"])
 def test_scheduled_batch_wrong_trigger_stops_before_any_claim_or_provider_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trigger: str
 ) -> None:
@@ -3333,7 +3333,7 @@ def test_scheduled_batch_late_window_stops_before_claim_or_provider_call(
     assert publisher._state_git(state, "rev-parse", "HEAD") == before
 
 
-@pytest.mark.parametrize("trigger", ["0 7 * * *", "0 17 * * *", "23 7 * * *", ""])
+@pytest.mark.parametrize("trigger", ["", "untrusted", "* * * * *"])
 def test_workflow_admission_wrong_trigger_never_selects_another_slot_or_legacy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trigger: str
 ) -> None:
@@ -3357,7 +3357,7 @@ def test_workflow_admission_wrong_trigger_never_selects_another_slot_or_legacy(
     assert output.read_text().splitlines() == ["requires_writer=false", "writer_kind=batch"]
 
 
-@pytest.mark.parametrize("trigger", ["0 12 * * *", "0 17 * * *", "23 12 * * *", ""])
+@pytest.mark.parametrize("trigger", ["", "untrusted", "* * * * *"])
 def test_scheduled_batch_entrypoint_rejects_foreign_trigger_before_preflight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trigger: str
 ) -> None:
@@ -3389,9 +3389,57 @@ def test_scheduled_batch_entrypoint_rejects_foreign_trigger_before_preflight(
     result = publisher.run_scheduled_batch(
         tmp_path, github_get=lambda *_a: pytest.fail("unexpected GitHub read"), github_token="offline"
     )
-    assert result == {"sent": False, "status": "closed", "reason": "trigger does not match the current batch slot"}
+    assert result == {
+        "sent": False,
+        "status": "closed",
+        "reason": "trigger does not match the canonical workflow schedule",
+    }
     assert git(state, "rev-parse", "HEAD") == before
     assert (state / publisher.STATE_LEDGER).read_bytes() == predecessor
+
+
+def test_canonical_batch_schedule_crons_match_workflow_and_accept_delayed_cron(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import yaml
+
+    from video_channel_manager.lordchrist_quote_batch import CANONICAL_BATCH_SCHEDULE_CRONS
+
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
+    )
+    triggers = workflow.get("on", workflow.get(True))
+    declared_crons = {entry["cron"] for entry in triggers["schedule"]}
+    assert declared_crons == CANONICAL_BATCH_SCHEDULE_CRONS
+
+    # Delayed canonical crons arriving during an open evening slot proceed to
+    # live slot/selection eligibility instead of failing on trigger string mismatch.
+    (publisher, _queue, _ledger, _envelope, _state, _origin, _evidence), args, _calendar, _quality, _items = (
+        _offline_scheduled_batch_fixture(tmp_path, monkeypatch)
+    )
+    git = publisher._state_git
+    monkeypatch.setenv("BATCH_TRIGGER_SCHEDULE", "0 12 * * *")
+    monkeypatch.setenv(
+        "GITHUB_WORKFLOW_REF",
+        "FedorMilovanov/video-channel-manager/.github/workflows/lordchrist-quote-v6-publisher.yml@refs/heads/main",
+    )
+
+    def source_git(path, *command):
+        if path == tmp_path:
+            return {
+                ("rev-parse", "--show-toplevel"): str(tmp_path),
+                ("rev-parse", "HEAD"): args["github_sha"],
+                ("status", "--porcelain=v1", "--untracked-files=no"): "",
+            }[command]
+        return git(path, *command)
+
+    monkeypatch.setattr(publisher, "_state_git", source_git)
+    monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: None)
+    monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: {"status": "inactive", "reason": "ok"})
+    result = publisher.run_scheduled_batch(
+        tmp_path, github_get=lambda *_a: pytest.fail("unexpected GitHub read"), github_token="offline"
+    )
+    assert result == {"sent": False, "status": "inactive", "reason": "ok"}
 
 
 def test_batch_window_closes_after_claim_no_provider_or_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -3714,7 +3762,7 @@ def test_scheduled_auto_initialization_failure_never_writes_or_sends(
     monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
     monkeypatch.setattr(publisher, "target_from_provider", lambda: (args["target"], "offline"))
     if failure == "wrong_trigger":
-        monkeypatch.setenv("BATCH_TRIGGER_SCHEDULE", "0 17 * * *")
+        monkeypatch.setenv("BATCH_TRIGGER_SCHEDULE", "* * * * *")
     elif failure == "expired":
         monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 12, 19, 11, 0, tzinfo=MSK))
     elif failure == "unknown_charnock":
