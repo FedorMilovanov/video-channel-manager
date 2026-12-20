@@ -140,6 +140,8 @@ def main() -> int:
         text=True,
         check=False,
     ).stdout
+    # This script's own transcript is written into the tree by the caller.
+    dirty = "\n".join(line for line in dirty.splitlines() if "fortis_mutation_certification.log" not in line)
     if dirty:
         print(f"ERROR  the tree is dirty after certification:\n{dirty}")
         return 2
