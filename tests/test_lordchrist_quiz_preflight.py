@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from tests.test_lordchrist_quiz_cloud_route import future_data as future_data
+from tests.test_lordchrist_quiz_successor_history import historical_state as historical_state
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.lordchrist_quiz_preflight import preflight_future_quiz
 from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold, require_execution_not_held
@@ -198,4 +199,170 @@ def test_preflight_rejects_symlinked_activation_and_ledger(
     ledger.unlink()
     ledger.symlink_to(saved)
     with pytest.raises(ValueError, match="ledger may not be a symlink"):
+        preflight_future_quiz(**args)
+
+
+def test_preflight_composes_actual_review_and_five_historical_ledgers(
+    historical_state: tuple[Path, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only GitHub's external review witness is faked; no provider or state write occurs."""
+    from datetime import timedelta
+
+    from video_channel_manager.telegram_channel_profile import load_channel_profile
+    from video_channel_manager.telegram_multichannel_state import (
+        GenericLedgerEntry,
+        GenericPublicationLedger,
+        save_ledger,
+    )
+    from video_channel_manager.telegram_release_review import authorize_release_candidate
+    from video_channel_manager.telegram_target_binding import load_target_binding
+
+    state, _ = historical_state
+    original = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
+    old_paths = {
+        f"lordchrist-quiz-series-{n:02d}": quiz.series_runtime_path(f"lordchrist-quiz-series-{n:02d}")
+        for n in range(1, 5)
+    }
+    series_id = "lordchrist-quiz-series-05"
+    items = tuple(
+        quiz.LordchristQuizSpec.model_validate(
+            {
+                **item.model_dump(mode="json"),
+                "publication_id": f"lordchrist-quiz-s05-fresh-{n}",
+                "question": f"Какой новый тестовый вопрос номер {n}?",
+                "explanation": f"Пояснение теста.\n\n{item.scripture_references[0]}",
+                "scheduled_at": (datetime(2026, 12, 23, 10, tzinfo=UTC) + timedelta(days=2 * n)).isoformat(),
+                "trainer_cta": True,
+            }
+        )
+        for n, item in enumerate(original.items)
+    )
+    series = quiz.LordchristQuizSeriesSpec.model_validate(
+        {**original.model_dump(mode="json"), "series_id": series_id, "items": items}
+    )
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    candidate = quiz.build_series_candidate(profile, series, binding)
+    release = authorize_release_candidate(
+        candidate,
+        profile=profile,
+        binding=binding,
+        expected_candidate_sha256=candidate.candidate_digest(),
+        reviewed_by="test reviewer",
+        reviewed_at=datetime(2026, 12, 20, tzinfo=UTC),
+    )
+    bundle = state / "fixture-source"
+    bundle.mkdir()
+    spec_path = bundle / f"{series_id}.json"
+    spec_path.write_text(series.model_dump_json(indent=2), encoding="utf-8")
+    runtime_path = bundle / f"{series_id}-runtime.json"
+    runtime_path.write_text(release.model_dump_json(indent=2), encoding="utf-8")
+    reviews = [
+        {
+            "publication_id": item.publication_id,
+            "source_sha256": quiz.spec_source_sha256(item),
+            "status": "approved",
+            "reviewer_type": "human",
+            "prepared_by": "preparer",
+            "reviewed_by": "reviewer",
+            "review_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/123#pullrequestreview-456",
+            "scripture_context_checked": True,
+            "russian_reader_checked": True,
+            "single_correct_answer_checked": True,
+            "three_distractors_checked": True,
+            "post_vote_explanation_checked": True,
+        }
+        for item in series.items
+    ]
+    (bundle / f"{series_id}-editorial-signoff.json").write_text(
+        json.dumps(
+            {
+                "series_id": series_id,
+                "approval_state": "independent_human_approved",
+                "items": reviews,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(quiz, "QUIZ_DIR", bundle)
+    monkeypatch.setattr(quiz, "series_spec_path", lambda sid: spec_path if sid == series_id else Path("unavailable"))
+    monkeypatch.setattr(quiz, "series_runtime_path", lambda sid: runtime_path if sid == series_id else old_paths[sid])
+    # Exercise the real GitHub provenance verifier using only a mock API boundary.
+    import base64
+
+    from tests.test_lordchrist_quiz_review_provenance import SHA, evidence
+    from video_channel_manager.lordchrist_quiz_review_provenance import verify_quiz_review_provenance
+
+    responses = evidence()
+    content_path = f"/contents/content/telegram/lordchrist/quiz/{series_id}.json?ref={SHA}"
+    content = responses[content_path]
+    assert isinstance(content, dict)
+    content["content"] = base64.b64encode(spec_path.read_bytes()).decode()
+    witness: list[str] = []
+
+    def mock_github(path: str, token: str) -> Any:
+        assert token == "test-only"
+        witness.append(path)
+        return responses[path]
+
+    def verify_fixture(**kwargs: Any) -> None:
+        verify_quiz_review_provenance(**kwargs, github_get=mock_github)
+
+    monkeypatch.setattr(quiz, "verify_quiz_review_provenance", verify_fixture)
+    monkeypatch.setenv("GITHUB_TOKEN", "test-only")
+    ledger_path = state / quiz.series_ledger_relative_path(series_id)
+    # Fixture only: construct a pristine ledger without opening the real execution HOLD.
+    ledger = GenericPublicationLedger(
+        schema_name="video-channel-manager.telegram-generic-publication-ledger",
+        schema_version=1,
+        release_digest=release.digest,
+        release_id=release.release_id,
+        project_key=release.project_key,
+        channel_username=release.channel_username,
+        profile_sha256=release.profile_sha256,
+        entries={
+            item.publication_id: GenericLedgerEntry(
+                publication_id=item.publication_id, provider_payload_sha256=item.payload.provider_payload_sha256
+            )
+            for item in release.items
+        },
+    )
+    save_ledger(ledger_path, ledger)
+    activation_path = state / "activation.json"
+    activation_path.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.lordchrist-quiz-activation",
+                "schema_version": 1,
+                "series_id": series_id,
+                "release_digest": release.digest,
+                "automatic_execution": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    args: dict[str, Any] = dict(
+        series_id=series_id,
+        publication_id=items[0].publication_id,
+        release_digest=release.digest,
+        source_main_sha="a" * 40,
+        verified_main_sha="a" * 40,
+        confirm=f"PUBLISH-SLOT:@lordchrist:{series_id}:{items[0].publication_id}",
+        activation_path=activation_path,
+        state_checkout=state,
+        now=datetime(2026, 12, 23, 10, 5, tzinfo=UTC),
+    )
+    before = {p: p.read_bytes() for p in state.rglob("*.json")}
+    assert preflight_future_quiz(**args).release_digest == release.digest
+    assert len(witness) == 4
+    assert {p: p.read_bytes() for p in state.rglob("*.json")} == before
+    api_reviews = responses["/pulls/123/reviews?per_page=100"]
+    assert isinstance(api_reviews, list)
+    api_reviews[0]["state"] = "CHANGES_REQUESTED"
+    with pytest.raises(ValueError, match="provenance is not independently verified"):
+        preflight_future_quiz(**args)
+    assert {p: p.read_bytes() for p in state.rglob("*.json")} == before
+    api_reviews[0]["state"] = "APPROVED"
+    (state / f"{quiz.STATE_LEDGER_PREFIX}/lordchrist-quiz-series-02-ledger.json").unlink()
+    with pytest.raises(ValueError, match="historical ledger unavailable"):
         preflight_future_quiz(**args)
