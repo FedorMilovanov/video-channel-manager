@@ -27,7 +27,11 @@ from video_channel_manager.telegram_multichannel_outcome import GenericProviderO
 from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
 
 WORKFLOW_PATH = ".github/workflows/lordchrist-quiz-series-04-poster.yml"
+FUTURE_WORKFLOW_PATH = ".github/workflows/lordchrist-quiz-future-poster.yml"
+ALLOWED_WORKFLOW_PATHS = frozenset({WORKFLOW_PATH, FUTURE_WORKFLOW_PATH})
 ALLOWED_EVENTS = frozenset({"schedule", "workflow_dispatch"})
+_FUTURE_PUBLICATION_RE = re.compile(r"lordchrist-quiz-s(?:0[5-9]|[1-9][0-9])-[a-z0-9-]+\Z")
+_FUTURE_RELEASE_RE = re.compile(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])-v1\Z")
 ARTIFACT_NAME_PREFIX = "lordchrist-quiz-series-outcome-"
 OUTCOME_FILENAME = "lordchrist-quiz-series-outcome.json"
 PERSIST_STEP = "Persist exact intent in release ledger before mutation"
@@ -67,10 +71,13 @@ def prove_provider_outcome_artifact(
         raise ValueError("source provider run already succeeded; archived-outcome recovery is inconsistent")
 
     workflow_path = str(run_payload.get("path") or "").split("@", 1)[0]
-    if workflow_path != WORKFLOW_PATH:
+    if workflow_path not in ALLOWED_WORKFLOW_PATHS:
         raise ValueError(f"source run is not the Series 04 quiz provider workflow: {workflow_path}")
     source_event = str(run_payload.get("event") or "")
-    if source_event not in ALLOWED_EVENTS:
+    if workflow_path == FUTURE_WORKFLOW_PATH:
+        if source_event != "workflow_dispatch":
+            raise ValueError("source provider run event does not match future quiz workflow contract")
+    elif source_event not in ALLOWED_EVENTS:
         raise ValueError("source provider run event does not match Series 04 quiz workflow contract")
 
     if dispatch.project_key != "lord-god-strength" or dispatch.channel_username.casefold() != "@lordchrist".casefold():
@@ -81,8 +88,14 @@ def prove_provider_outcome_artifact(
         raise ValueError("persisted dispatch run attempt differs from archived-outcome recovery request")
     if dispatch.publication_id != requested_publication_id:
         raise ValueError("persisted dispatch publication differs from recovery request")
-    if not requested_publication_id.startswith("lordchrist-quiz-s04-"):
-        raise ValueError("requested publication_id is not a Series 04 quiz item")
+    if workflow_path == WORKFLOW_PATH:
+        if not requested_publication_id.startswith("lordchrist-quiz-s04-"):
+            raise ValueError("requested publication_id is not a Series 04 quiz item")
+    else:
+        if _FUTURE_PUBLICATION_RE.fullmatch(requested_publication_id) is None:
+            raise ValueError("requested publication_id is not a future Series 05+ quiz item")
+        if _FUTURE_RELEASE_RE.fullmatch(dispatch.release_id) is None:
+            raise ValueError("persisted dispatch release_id is not a future Series 05+ quiz release")
 
     head_sha = str(run_payload.get("head_sha") or "")
     if head_sha != dispatch.github_sha:

@@ -787,3 +787,176 @@ def test_e2e_uncertain_outcome_blocks_replay_for_same_and_next_slots(
         cli_main()
 
     assert send_calls == 1
+
+
+def test_future_quiz_outcome_artifact_recovery_round_trip() -> None:
+    import hashlib
+    import io
+    import zipfile
+
+    import video_channel_manager.telegram_lordchrist_quiz_outcome_artifact as outcome_art
+    from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
+    from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+
+    run_id = "61234000009"
+    attempt = "1"
+    pub_id = "lordchrist-quiz-s05-matthew1-missing-kings"
+    release_id = "lordchrist-quiz-series-05-v1"
+    payload_sha = "sha256:" + "3" * 64
+    profile_sha = "sha256:" + "4" * 64
+    release_sha = "sha256:" + "5" * 64
+    now = datetime(2026, 12, 21, 10, 5, tzinfo=UTC)
+
+    target = GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username="@lordchrist",
+        profile_sha256=profile_sha,
+        bot_id=8716602202,
+        bot_username="preaching_mp3_bot",
+        chat_id=-1001295216957,
+        chat_username="lordchrist",
+        chat_title="Господь Бог — Сила Моя",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now,
+    )
+
+    def _mk_dispatch(
+        *,
+        dispatch_pub_id: str = pub_id,
+        dispatch_release_id: str = release_id,
+    ) -> GenericDispatchEnvelope:
+        return GenericDispatchEnvelope(
+            schema_name="video-channel-manager.telegram-generic-dispatch",
+            schema_version=1,
+            release_digest=release_sha,
+            release_id=dispatch_release_id,
+            project_key="lord-god-strength",
+            channel_username="@lordchrist",
+            profile_sha256=profile_sha,
+            publication_id=dispatch_pub_id,
+            sequence=1,
+            provider_payload_sha256=payload_sha,
+            intent_id="intent-lordchrist-quiz-s05-test",
+            dispatch_mode="manual",
+            workflow_run_id=run_id,
+            workflow_run_attempt=attempt,
+            github_sha=GITHUB_SHA,
+            github_workflow_sha=WORKFLOW_SHA,
+            target=target,
+            prepared_at_utc=now,
+        )
+
+    outcome = GenericProviderOutcome(
+        schema_name="video-channel-manager.telegram-generic-provider-outcome",
+        schema_version=1,
+        publication_id=pub_id,
+        provider_payload_sha256=payload_sha,
+        intent_id="intent-lordchrist-quiz-s05-test",
+        provider_effect="verified",
+        receipt=GenericSendReceipt(
+            schema_name="video-channel-manager.telegram-generic-send-receipt",
+            schema_version=1,
+            project_key="lord-god-strength",
+            publication_id=pub_id,
+            provider_payload_sha256=payload_sha,
+            message_id=3101,
+            message_url="https://t.me/lordchrist/3101",
+            chat_id=-1001295216957,
+            chat_username="lordchrist",
+            verified_at_utc=now,
+        ),
+    )
+    outcome_bytes = (outcome.model_dump_json(indent=2) + "\n").encode("utf-8")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(outcome_art.OUTCOME_FILENAME, outcome_bytes)
+    archive_bytes = buf.getvalue()
+    digest = "sha256:" + hashlib.sha256(archive_bytes).hexdigest()
+
+    run_payload = {
+        "run_attempt": 1,
+        "head_branch": "main",
+        "head_sha": GITHUB_SHA,
+        "status": "completed",
+        "conclusion": "failure",
+        "path": f"{outcome_art.FUTURE_WORKFLOW_PATH}@main",
+        "event": "workflow_dispatch",
+    }
+    jobs_payload = {
+        "jobs": [
+            {
+                "steps": [
+                    {"name": outcome_art.PERSIST_STEP, "conclusion": "success"},
+                    {"name": outcome_art.SEND_STEP, "conclusion": "success"},
+                    {"name": outcome_art.ARCHIVE_STEP, "conclusion": "success"},
+                    {"name": outcome_art.FINAL_STATE_STEP, "conclusion": "failure"},
+                ]
+            }
+        ]
+    }
+    artifacts_payload = {
+        "artifacts": [
+            {
+                "id": 902,
+                "name": outcome_art.artifact_name(run_id, attempt),
+                "expired": False,
+                "digest": digest,
+                "size_in_bytes": len(archive_bytes),
+                "workflow_run": {"id": int(run_id), "head_sha": GITHUB_SHA},
+            }
+        ]
+    }
+
+    proof = outcome_art.prove_provider_outcome_artifact(
+        run_payload=run_payload,
+        jobs_payload=jobs_payload,
+        artifacts_payload=artifacts_payload,
+        dispatch=_mk_dispatch(),
+        source_run_id=run_id,
+        source_run_attempt=attempt,
+        requested_publication_id=pub_id,
+        now=now,
+    )
+    assert proof.workflow_path == outcome_art.FUTURE_WORKFLOW_PATH
+    assert proof.event == "workflow_dispatch"
+    assert outcome_art.verify_provider_outcome_archive(archive_bytes, proof) == outcome_bytes
+
+    with pytest.raises(ValueError, match="future quiz workflow contract"):
+        outcome_art.prove_provider_outcome_artifact(
+            run_payload={**run_payload, "event": "schedule"},
+            jobs_payload=jobs_payload,
+            artifacts_payload=artifacts_payload,
+            dispatch=_mk_dispatch(),
+            source_run_id=run_id,
+            source_run_attempt=attempt,
+            requested_publication_id=pub_id,
+            now=now,
+        )
+
+    with pytest.raises(ValueError, match="future Series 05\\+ quiz item"):
+        outcome_art.prove_provider_outcome_artifact(
+            run_payload=run_payload,
+            jobs_payload=jobs_payload,
+            artifacts_payload=artifacts_payload,
+            dispatch=_mk_dispatch(dispatch_pub_id="lordchrist-quiz-s04-melchizedek-greater"),
+            source_run_id=run_id,
+            source_run_attempt=attempt,
+            requested_publication_id="lordchrist-quiz-s04-melchizedek-greater",
+            now=now,
+        )
+
+    with pytest.raises(ValueError, match="future Series 05\\+ quiz release"):
+        outcome_art.prove_provider_outcome_artifact(
+            run_payload=run_payload,
+            jobs_payload=jobs_payload,
+            artifacts_payload=artifacts_payload,
+            dispatch=_mk_dispatch(dispatch_release_id="lordchrist-quiz-series-04-v1"),
+            source_run_id=run_id,
+            source_run_attempt=attempt,
+            requested_publication_id=pub_id,
+            now=now,
+        )
