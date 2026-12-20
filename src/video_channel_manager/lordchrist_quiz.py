@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -673,9 +674,70 @@ def activate_series04_trainer_successor(state_checkout: Path, *, confirm: str) -
     return migrated
 
 
+def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, state_checkout: Path) -> None:
+    """Check protected QUIZ history before a future series can be initialized.
+
+    The caller must hold the existing channel writer lock and operate on the
+    exact protected checkout. Equality detects the same normalized question,
+    not semantically equivalent paraphrases. This check grants no authority.
+    """
+    match = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id)
+    if match is None or release.release_id != f"{series_id}-v1":
+        raise ValueError("quiz history check requires an exact future series release")
+    if release.chat_id is None or release.target_binding_sha256 is None:
+        raise ValueError("quiz history check requires an exact target binding")
+    candidate_questions: set[str] = set()
+    candidate_ids = {item.publication_id for item in release.items}
+    for item in release.items:
+        if not isinstance(item.payload, GenericPollPayload) or item.payload.poll_type != "quiz":
+            raise ValueError("quiz successor requires native quiz payloads")
+        question = " ".join(unicodedata.normalize("NFKC", item.payload.question).casefold().split())
+        if question in candidate_questions:
+            raise ValueError("quiz successor repeats a question")
+        candidate_questions.add(question)
+
+    number = int(match.group(1))
+    history_ids = ["lordchrist-quiz-city-of-palms"] + [f"lordchrist-quiz-series-{i:02d}" for i in range(1, number)]
+    predecessor = f"lordchrist-quiz-series-{number - 1:02d}"
+    for old_id in history_ids:
+        ledger_path = state_checkout / f"{STATE_LEDGER_PREFIX}/{old_id}-ledger.json"
+        if ledger_path.is_symlink() or not ledger_path.is_file():
+            raise ValueError(f"quiz historical ledger unavailable: {old_id}")
+        if old_id == "lordchrist-quiz-city-of-palms":
+            old_release = load_quiz_release(runtime_path(old_id))
+        elif old_id == "lordchrist-quiz-series-04":
+            old_release = load_quiz_release(select_series04_runtime(state_checkout))
+        else:
+            old_release = load_quiz_release(series_runtime_path(old_id))
+        if (
+            not old_release.release_authorized
+            or old_release.project_key != release.project_key
+            or old_release.channel_username.casefold() != release.channel_username.casefold()
+            or old_release.chat_id != release.chat_id
+        ):
+            raise ValueError(f"quiz historical release differs from the exact channel: {old_id}")
+        ledger = load_ledger(ledger_path, old_release)
+        for item in old_release.items:
+            entry = ledger.entries[item.publication_id]
+            if item.publication_id in candidate_ids:
+                raise ValueError("quiz successor repeats a historical publication identity")
+            if entry.provider_effect == "may_exist" or entry.state in {"dispatching", "unknown"}:
+                raise ValueError("quiz history contains an unresolved provider effect")
+            if old_id == predecessor and entry.state not in {"published", "skipped"}:
+                raise ValueError("quiz immediate predecessor is not terminal")
+            if entry.state == "published":
+                if not isinstance(item.payload, GenericPollPayload) or item.payload.poll_type != "quiz":
+                    raise ValueError("quiz historical receipt is not a native quiz")
+                question = " ".join(unicodedata.normalize("NFKC", item.payload.question).casefold().split())
+                if question in candidate_questions:
+                    raise ValueError("quiz successor repeats a published question")
+
+
 def series_state_init(series_id: str, state_checkout: Path) -> Path:
     _, release = _load_series_bundle(series_id)
     require_execution_not_held(release)
+    if re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id):
+        check_future_quiz_history(series_id, release, state_checkout)
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if ledger_path.exists():
         if series_id == "lordchrist-quiz-series-04":

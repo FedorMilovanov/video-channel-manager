@@ -17,7 +17,8 @@ This is an **opt-in deployment template**, not an active service. It is intended
    - Store PAT as root-only file `/etc/vcm-cloud-dispatch/github-dispatch` (mode `0600`).
 2. **Install (read-only checkout of `main`):**
    - Create or verify the non-login account and primary group required by the unit: `getent passwd vcm-cloud-dispatch || sudo useradd --system --user-group --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin vcm-cloud-dispatch`; confirm `getent group vcm-cloud-dispatch` succeeds.
-   - Clone `main` into `/opt/vcm-cloud-dispatch/repo` and create `/opt/vcm-cloud-dispatch/venv` with `requirements/telegram-publisher.txt`. Keep the checkout and venv root-owned and read/execute-only for the service account; the unit's `StateDirectory` supplies its writable state directory.
+   - Check out the exact 40-hex `main` commit whose post-merge CI is green into `/opt/vcm-cloud-dispatch/repo`; do not use a PR or a floating branch checkout. Create `/opt/vcm-cloud-dispatch/venv` with `requirements/telegram-publisher.txt`. Keep the checkout and venv root-owned and read/execute-only for the service account; the unit's `StateDirectory` supplies its writable state directory.
+   - After any `main` advance, disable the timer using step 6; update the checkout to the exact new green `main` SHA and repeat the dry run before any owner-authorized reactivation.
    - Copy `vcm-cloud-dispatch.service` and `vcm-cloud-dispatch.timer` to `/etc/systemd/system/`.
    - Validate the installed unit files only: `systemd-analyze verify vcm-cloud-dispatch.service vcm-cloud-dispatch.timer` (this does not authorize activation).
 3. **Dry-run verification (read-only GitHub GETs; no workflow-dispatch POST):**
@@ -34,8 +35,18 @@ This is an **opt-in deployment template**, not an active service. It is intended
    - Do not add `--dispatch` for this check. Expected JSON lists `quote-batch`, `charnock-v4`, and `quiz` with `"dispatched": false`.
 4. **Pre-activation gate — keep the timer disabled until every check passes:**
    - Verify the exact deployed `main` SHA validates journal schema and every dispatch record; fsyncs the journal file and containing directory before POST; recognizes untouched quote-batch `pending/impossible` entries; and selects by the reviewed calendar's exact date/slot and daily cap.
-   - Run the lost-response regression for both quote-batch and Charnock: simulate an accepted POST whose response is lost, then verify a subsequent local tick blocks pending reconciliation and does not issue another POST.
-   - Require green CI for that exact `main` SHA and a read-only dry run. A successful dry run is not activation approval.
-   - This README intentionally provides **no timer-enable command** until these conditions are independently verified. Do not weaken either workflow's `github.actor == 'FedorMilovanov'` guard; any future owner-authorized deployment must use the owner account.
-5. **Rollback (if an operator already enabled it):**
-   - `systemctl disable --now vcm-cloud-dispatch.timer` and revoke the fine-grained PAT. Protected ledgers on `state/lordchrist-telegram` remain untouched.
+   - Require green CI for that exact `main` SHA and confirm the lost-response regressions cover both quote-batch and Charnock, including a failed directory fsync with zero POSTs.
+   - Run the tokenized read-only dry run from step 3 and confirm it makes no workflow-dispatch POST. A successful dry run is not activation approval.
+   - Confirm one owner-account PAT and one persistent Linux host only. The timer can trigger both `quote-batch` and `charnock-v4`; it does not publish quiz posts or establish delivery.
+5. **Owner-authorized activation — only after step 4 and separate owner approval:**
+   - Do not weaken either workflow's `github.actor == 'FedorMilovanov'` guard; the PAT must belong to the repository owner.
+   - Enable and inspect the timer:
+     ```sh
+     sudo systemctl daemon-reload
+     sudo systemctl enable --now vcm-cloud-dispatch.timer
+     sudo systemctl list-timers --all vcm-cloud-dispatch.timer
+     sudo systemctl status vcm-cloud-dispatch.timer --no-pager
+     ```
+   - A running timer or accepted workflow-dispatch request is not a publication receipt. Verify each workflow outcome against its exact protected receipt and required public readback. If an outcome is ambiguous, disable the timer while reconciling; do not clear the journal or replay.
+6. **Rollback (if an operator already enabled it):**
+   - `sudo systemctl disable --now vcm-cloud-dispatch.timer` and revoke the fine-grained PAT. Protected ledgers on `state/lordchrist-telegram` remain untouched.

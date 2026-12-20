@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from video_channel_manager import lordchrist_quiz as q
+from video_channel_manager.telegram_multichannel_state import GenericLedgerEntry, GenericPublicationLedger, save_ledger
+
+
+@pytest.fixture
+def historical_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, object]:
+    ids = ["lordchrist-quiz-city-of-palms"] + [f"lordchrist-quiz-series-{i:02d}" for i in range(1, 5)]
+    s04 = q.load_quiz_release(q.series_runtime_path("lordchrist-quiz-series-04"))
+    monkeypatch.setattr(q, "select_series04_runtime", lambda _: q.series_runtime_path("lordchrist-quiz-series-04"))
+    for old_id in ids:
+        path = q.runtime_path(old_id) if old_id.endswith("city-of-palms") else q.series_runtime_path(old_id)
+        old = q.load_quiz_release(path)
+        entries = {}
+        for i, item in enumerate(old.items):
+            state = "skipped" if old_id.endswith("04") else "pending"
+            entry = GenericLedgerEntry(
+                publication_id=item.publication_id,
+                provider_payload_sha256=item.payload.provider_payload_sha256,
+                state=state,
+            )
+            if old_id.endswith("04") and i == 0:
+                now = datetime(2026, 12, 1, tzinfo=UTC)
+                entry = GenericLedgerEntry(
+                    publication_id=item.publication_id,
+                    provider_payload_sha256=item.payload.provider_payload_sha256,
+                    state="published",
+                    provider_effect="verified",
+                    intent_id="i" * 20,
+                    dispatch_mode="scheduled",
+                    workflow_run_id="1",
+                    workflow_run_attempt="1",
+                    github_sha="a" * 40,
+                    github_workflow_sha="b" * 40,
+                    attempted_at_utc=now,
+                    published_at_utc=now,
+                    message_id=123,
+                    message_url=f"https://t.me/{old.channel_username.removeprefix('@')}/123",
+                    actual_chat_id=old.chat_id,
+                    actual_chat_username=old.channel_username.removeprefix("@"),
+                    bot_id=old.bot_id,
+                    bot_username=old.bot_username,
+                )
+            entries[item.publication_id] = entry
+        ledger = GenericPublicationLedger(
+            schema_name="video-channel-manager.telegram-generic-publication-ledger",
+            schema_version=1,
+            release_digest=old.digest,
+            release_id=old.release_id,
+            project_key=old.project_key,
+            channel_username=old.channel_username,
+            profile_sha256=old.profile_sha256,
+            entries=entries,
+        )
+        dest = tmp_path / f"{q.STATE_LEDGER_PREFIX}/{old_id}-ledger.json"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        save_ledger(dest, ledger)
+    items = []
+    for i, item in enumerate(s04.items):
+        pid = f"lordchrist-quiz-s05-test-{i}"
+        payload = item.payload.model_copy(
+            update={"publication_id": pid, "question": f"Какой новый тестовый вопрос номер {i}?"}
+        )
+        items.append(item.model_copy(update={"publication_id": pid, "payload": payload}))
+    successor = s04.model_copy(update={"release_id": "lordchrist-quiz-series-05-v1", "items": tuple(items)})
+    return tmp_path, successor
+
+
+def test_history_accepts_fresh_questions_without_terminalizing_retired_holds(
+    historical_state: tuple[Path, object],
+) -> None:
+    state, successor = historical_state
+    q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
+
+
+def test_history_rejects_replayed_question_under_new_id(historical_state: tuple[Path, object]) -> None:
+    state, successor = historical_state
+    old = q.load_quiz_release(q.series_runtime_path("lordchrist-quiz-series-04"))
+    first = successor.items[0]  # type: ignore[attr-defined]
+    repeat = first.model_copy(
+        update={"payload": first.payload.model_copy(update={"question": old.items[0].payload.question.upper()})}
+    )
+    candidate = successor.model_copy(update={"items": (repeat, *successor.items[1:])})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="repeats a published question"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", candidate, state)
+
+
+def test_history_missing_ledger_fails_closed(historical_state: tuple[Path, object]) -> None:
+    state, successor = historical_state
+    (state / f"{q.STATE_LEDGER_PREFIX}/lordchrist-quiz-series-02-ledger.json").unlink()
+    with pytest.raises(ValueError, match="historical ledger unavailable"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
+
+
+def test_history_requires_terminal_immediate_predecessor(historical_state: tuple[Path, object]) -> None:
+    state, successor = historical_state
+    path = state / f"{q.STATE_LEDGER_PREFIX}/lordchrist-quiz-series-04-ledger.json"
+    release = q.load_quiz_release(q.series_runtime_path("lordchrist-quiz-series-04"))
+    ledger = q.load_ledger(path, release)
+    item = release.items[1]
+    ledger.entries[item.publication_id] = GenericLedgerEntry(
+        publication_id=item.publication_id, provider_payload_sha256=item.payload.provider_payload_sha256
+    )
+    save_ledger(path, ledger)
+    with pytest.raises(ValueError, match="predecessor is not terminal"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
+
+
+def test_history_blocks_unknown_effect(historical_state: tuple[Path, object]) -> None:
+    state, successor = historical_state
+    path = state / f"{q.STATE_LEDGER_PREFIX}/lordchrist-quiz-series-03-ledger.json"
+    release = q.load_quiz_release(q.series_runtime_path("lordchrist-quiz-series-03"))
+    ledger = q.load_ledger(path, release)
+    item = release.items[0]
+    now = datetime(2026, 12, 1, tzinfo=UTC)
+    ledger.entries[item.publication_id] = GenericLedgerEntry(
+        publication_id=item.publication_id,
+        provider_payload_sha256=item.payload.provider_payload_sha256,
+        state="unknown",
+        provider_effect="may_exist",
+        intent_id="i" * 20,
+        dispatch_mode="scheduled",
+        workflow_run_id="1",
+        workflow_run_attempt="1",
+        github_sha="a" * 40,
+        github_workflow_sha="b" * 40,
+        attempted_at_utc=now,
+        actual_chat_id=release.chat_id,
+        actual_chat_username=release.channel_username.removeprefix("@"),
+        bot_id=release.bot_id,
+        bot_username=release.bot_username,
+    )
+    save_ledger(path, ledger)
+    with pytest.raises(ValueError, match="unresolved provider effect"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
+
+
+def test_future_history_utility_does_not_open_execution_hold(historical_state: tuple[Path, object]) -> None:
+    from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold, require_execution_not_held
+
+    _, successor = historical_state
+    with pytest.raises(EditorialExecutionHold):
+        require_execution_not_held(successor)  # type: ignore[arg-type]
