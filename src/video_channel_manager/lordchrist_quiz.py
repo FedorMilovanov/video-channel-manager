@@ -1057,6 +1057,10 @@ def main(argv: list[str] | None = None) -> int:
     series_init.add_argument("--series-id", required=True)
     series_init.add_argument("--state-checkout", type=Path, required=True)
 
+    history_check = sub.add_parser("check-series-history")
+    history_check.add_argument("--series-id", required=True)
+    history_check.add_argument("--state-checkout", type=Path, required=True)
+
     series_check = sub.add_parser("series-state-check")
     series_check.add_argument("--series-id", required=True)
     series_check.add_argument("--state-checkout", type=Path, required=True)
@@ -1113,6 +1117,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False))
     elif args.command == "series-state-init":
         print(series_state_init(args.series_id, args.state_checkout))
+    elif args.command == "check-series-history":
+        _, release = _load_series_bundle(args.series_id)
+        check_future_quiz_history(args.series_id, release, args.state_checkout)
+        print("quiz history check passed; this does not authorize publication")
     elif args.command == "series-state-check":
         counts = series_state_check(args.series_id, args.state_checkout)
         print(json.dumps({"series_id": args.series_id, "ledger_states": counts}, ensure_ascii=False))

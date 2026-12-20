@@ -147,3 +147,14 @@ def test_future_history_utility_does_not_open_execution_hold(historical_state: t
     _, successor = historical_state
     with pytest.raises(EditorialExecutionHold):
         require_execution_not_held(successor)  # type: ignore[arg-type]
+
+
+def test_history_check_cli_is_read_only_and_grants_no_authority(
+    historical_state: tuple[Path, object], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state, successor = historical_state
+    monkeypatch.setattr(q, "_load_series_bundle", lambda _: (None, successor))
+    before = {path: path.read_bytes() for path in state.rglob("*.json")}
+    q.main(["check-series-history", "--series-id", "lordchrist-quiz-series-05", "--state-checkout", str(state)])
+    assert "does not authorize publication" in capsys.readouterr().out
+    assert {path: path.read_bytes() for path in state.rglob("*.json")} == before
