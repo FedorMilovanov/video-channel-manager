@@ -261,7 +261,7 @@ def download_verified_provider_outcome(
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(description="Prove and validate archived LordChrist Series 04 quiz outcomes")
+    root = argparse.ArgumentParser(description="Prove and validate archived LordChrist Series 04+ quiz outcomes")
     sub = root.add_subparsers(dest="command", required=True)
     prove = sub.add_parser("prove")
     prove.add_argument("--dispatch", type=Path, required=True)
@@ -283,8 +283,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     if args.command == "fetch":
         proof = ProviderOutcomeArtifactProof.model_validate(parse_evidence(args.proof.read_text(encoding="utf-8")))
-        if proof.workflow_path != WORKFLOW_PATH or not proof.artifact_name.startswith(ARTIFACT_NAME_PREFIX):
-            raise ValueError("proof is not an exact Series 04 quiz provider-outcome proof")
+        if proof.workflow_path not in ALLOWED_WORKFLOW_PATHS or not proof.artifact_name.startswith(
+            ARTIFACT_NAME_PREFIX
+        ):
+            raise ValueError("proof is not an exact quiz provider-outcome proof")
         download_verified_provider_outcome(
             api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
             repository=os.environ.get("GITHUB_REPOSITORY", ""),

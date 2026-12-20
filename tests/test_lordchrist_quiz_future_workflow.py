@@ -62,12 +62,13 @@ def _signoff_payload(series: quiz.LordchristQuizSeriesSpec) -> dict[str, Any]:
             "reviewed_by": "IndependentHumanReviewer",
             "prepared_by": "AuthorBot",
             "review_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1342#pullrequestreview-9990001",
-            "scripture_context_checked": True,
             "russian_reader_checked": True,
             "single_correct_answer_checked": True,
             "three_distractors_checked": True,
             "post_vote_explanation_checked": True,
         }
+        if spec.scripture_references:
+            item_review["scripture_context_checked"] = True
         if spec.historical_references:
             item_review["source_context_checked"] = True
         items.append(item_review)
@@ -223,7 +224,15 @@ def test_future_quiz_workflow_contract_and_shared_lock() -> None:
     assert "--require-release-authorized" in gate_run
     assert "validate-admitted-slot" in gate_run
 
-    # Reconcile steps must never receive bot tokens or secrets.
+    # Reconcile steps must never receive bot tokens or secrets and must not block on unrelated CI.
+    ci_gate_step = next(
+        step
+        for step in job["steps"]
+        if step.get("name") == "Require exact current-main CI before any state or provider work"
+    )
+    assert "initialize-state" in ci_gate_step["if"]
+    assert "publish" in ci_gate_step["if"]
+    assert "!= 'validate'" not in ci_gate_step["if"]
     reconcile_steps = [
         step
         for step in job["steps"]
@@ -338,6 +347,7 @@ def test_approval_checked_once_at_exact_release_admission_not_per_slot(
         "non_dict_review_item",
         "self_reviewed_item",
         "missing_historical_context",
+        "missing_mixed_source_scripture",
         "missing_ledger",
     ],
 )
@@ -393,6 +403,14 @@ def test_validate_admitted_series_slot_negative_cases(
         series = quiz.load_quiz_series(quiz_dir / f"{SERIES_ID}.json")
         hist_idx = next(i for i, item in enumerate(series.items) if item.historical_references)
         raw["items"][hist_idx]["source_context_checked"] = False
+        signoff_path.write_text(json.dumps(raw), encoding="utf-8")
+    elif case == "missing_mixed_source_scripture":
+        raw = json.loads(signoff_path.read_text(encoding="utf-8"))
+        series = quiz.load_quiz_series(quiz_dir / f"{SERIES_ID}.json")
+        mixed_idx = next(
+            i for i, item in enumerate(series.items) if item.historical_references and item.scripture_references
+        )
+        raw["items"][mixed_idx]["scripture_context_checked"] = False
         signoff_path.write_text(json.dumps(raw), encoding="utf-8")
     elif case == "missing_ledger":
         ledger_path.unlink()
@@ -789,7 +807,10 @@ def test_e2e_uncertain_outcome_blocks_replay_for_same_and_next_slots(
     assert send_calls == 1
 
 
-def test_future_quiz_outcome_artifact_recovery_round_trip() -> None:
+def test_future_quiz_outcome_artifact_recovery_round_trip(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import hashlib
     import io
     import zipfile
@@ -924,6 +945,68 @@ def test_future_quiz_outcome_artifact_recovery_round_trip() -> None:
     assert proof.workflow_path == outcome_art.FUTURE_WORKFLOW_PATH
     assert proof.event == "workflow_dispatch"
     assert outcome_art.verify_provider_outcome_archive(archive_bytes, proof) == outcome_bytes
+
+    # Exercise CLI prove -> fetch -> validate end-to-end for future series.
+    dispatch_path = tmp_path / "dispatch.json"
+    dispatch_path.write_text(_mk_dispatch().model_dump_json(indent=2), encoding="utf-8")
+    proof_path = tmp_path / "proof.json"
+    recovered_path = tmp_path / "recovered-outcome.json"
+
+    def fake_json(url: str, *, token: str) -> dict[str, Any]:
+        assert token == "gh-token"
+        if "/jobs?" in url:
+            return jobs_payload
+        if "/artifacts?" in url:
+            return artifacts_payload
+        return run_payload
+
+    monkeypatch.setattr(outcome_art, "_safe_github_json", fake_json)
+    monkeypatch.setattr(outcome_art, "_safe_github_bytes", lambda url, *, token, max_bytes: archive_bytes)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "FedorMilovanov/video-channel-manager")
+    monkeypatch.setenv("GH_TOKEN", "gh-token")
+
+    assert (
+        outcome_art.main(
+            [
+                "prove",
+                "--dispatch",
+                str(dispatch_path),
+                "--source-run-id",
+                run_id,
+                "--source-run-attempt",
+                attempt,
+                "--publication-id",
+                pub_id,
+                "--proof-output",
+                str(proof_path),
+            ]
+        )
+        == 0
+    )
+    assert outcome_art.main(["fetch", "--proof", str(proof_path), "--outcome-output", str(recovered_path)]) == 0
+    assert (
+        outcome_art.main(
+            [
+                "validate",
+                "--dispatch",
+                str(dispatch_path),
+                "--outcome",
+                str(recovered_path),
+                "--publication-id",
+                pub_id,
+            ]
+        )
+        == 0
+    )
+    assert json.loads(recovered_path.read_text(encoding="utf-8"))["receipt"]["message_id"] == 3101
+
+    bad_proof = tmp_path / "bad-proof.json"
+    bad_proof.write_text(
+        proof.model_copy(update={"workflow_path": ".github/workflows/evil.yml"}).model_dump_json(),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="exact quiz provider-outcome proof"):
+        outcome_art.main(["fetch", "--proof", str(bad_proof), "--outcome-output", str(tmp_path / "bad.json")])
 
     with pytest.raises(ValueError, match="future quiz workflow contract"):
         outcome_art.prove_provider_outcome_artifact(

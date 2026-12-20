@@ -779,6 +779,9 @@ def validate_admitted_series_slot(
         reviewer = review.get("reviewed_by")
         preparer = review.get("prepared_by")
         review_url = review.get("review_url")
+        item_requirements: tuple[str, ...] = requirements if spec.scripture_references else requirements[1:]
+        if spec.historical_references:
+            item_requirements += ("source_context_checked",)
         if (
             review.get("publication_id") != spec.publication_id
             or review.get("source_sha256") != spec_source_sha256(spec)
@@ -792,11 +795,9 @@ def validate_admitted_series_slot(
             or not isinstance(review_url, str)
             or not review_url.startswith("https://github.com/FedorMilovanov/video-channel-manager/pull/")
             or "#pullrequestreview-" not in review_url
-            or any(review.get(field) is not True for field in requirements)
+            or any(review.get(field) is not True for field in item_requirements)
         ):
             raise ValueError(f"admitted future quiz editorial signoff invalid for {spec.publication_id}")
-        if spec.historical_references and review.get("source_context_checked") is not True:
-            raise ValueError(f"admitted historical quiz missing source_context_checked for {spec.publication_id}")
 
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if ledger_path.is_symlink() or not ledger_path.exists():

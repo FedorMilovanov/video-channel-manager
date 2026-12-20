@@ -263,7 +263,7 @@ jobs:
           echo "ledger_path=$STATE_DIR/$ledger_rel" >> "$GITHUB_OUTPUT"
 
       - name: Require exact current-main CI before any state or provider work
-        if: steps.gate.outputs.operation != 'validate'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
