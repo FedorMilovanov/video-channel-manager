@@ -170,3 +170,10 @@ def test_historical_source_cta_limit_and_utf16_offsets() -> None:
     data["explanation"] = f"{body}а\n\n{label}"
     with pytest.raises(ValueError, match="exceeds Telegram explanation limit"):
         q.LordchristQuizSpec.model_validate(data)
+
+
+def test_mixed_source_scripture_must_be_in_source_line() -> None:
+    data = _historical_data()
+    data.update(scripture_references=["Лк. 2:1"], explanation="Лк. 2:1 содержит контекст.\n\nХронограф 354 г.")
+    with pytest.raises(ValueError, match="scripture in the post-vote source line"):
+        q.LordchristQuizSpec.model_validate(data)

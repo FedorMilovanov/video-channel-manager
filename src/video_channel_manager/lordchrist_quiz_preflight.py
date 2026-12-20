@@ -1,0 +1,104 @@
+"""Provider-inert pre-intent checks for a future LordChrist QUIZ.
+
+This is not execution authority. A receiver must independently verify that its
+runtime SHA is the current main SHA, its state checkout is current protected
+state, and that it holds the existing channel writer lock. Call this before
+persisting an intent; do not re-run network provenance after an intent exists.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from video_channel_manager import lordchrist_quiz as quiz
+from video_channel_manager.telegram_evidence import parse_evidence
+from video_channel_manager.telegram_multichannel_state import load_ledger
+from video_channel_manager.telegram_publication_freshness import next_publication_freshness
+
+_SERIES = re.compile(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])\Z")
+_SHA = re.compile(r"[0-9a-f]{40}\Z")
+
+
+@dataclass(frozen=True)
+class QuizPreflight:
+    series_id: str
+    release_digest: str
+    publication_id: str
+    source_main_sha: str
+
+
+def preflight_future_quiz(
+    *,
+    series_id: str,
+    publication_id: str,
+    release_digest: str,
+    source_main_sha: str,
+    verified_main_sha: str,
+    confirm: str,
+    activation_path: Path,
+    state_checkout: Path,
+    now: datetime,
+) -> QuizPreflight:
+    """Validate exact activation, review, history and strict-next before intent.
+
+    ``verified_main_sha`` is an externally verified current main checkout, not
+    a value to trust merely because it came from the dispatch request. The
+    caller must verify it and protect the state checkout as described above.
+    Success does not bypass the transport HOLD or authorize a provider write.
+    """
+    if (
+        not _SERIES.fullmatch(series_id)
+        or not _SHA.fullmatch(source_main_sha)
+        or source_main_sha != verified_main_sha
+        or confirm != f"PUBLISH-SLOT:@lordchrist:{series_id}:{publication_id}"
+    ):
+        raise ValueError("quiz dispatch does not match the verified source and exact slot")
+    if activation_path.is_symlink():
+        raise ValueError("quiz activation may not be a symlink")
+    try:
+        activation = parse_evidence(activation_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError("quiz activation is unavailable or invalid") from exc
+    if (
+        not isinstance(activation, dict)
+        or set(activation) != {"schema_name", "schema_version", "series_id", "release_digest", "automatic_execution"}
+        or activation.get("schema_name") != "video-channel-manager.lordchrist-quiz-activation"
+        or type(activation.get("schema_version")) is not int
+        or activation["schema_version"] != 1
+        or activation.get("automatic_execution") is not True
+        or activation.get("series_id") != series_id
+        or activation.get("release_digest") != release_digest
+    ):
+        raise ValueError("quiz dispatch differs from the exact active series")
+
+    # This verifies rebuilt candidate, target binding and real GitHub review.
+    # It is intentionally before state changes and before intent persistence.
+    quiz.validate_series(series_id, require_release_authorized=True)
+    _, release = quiz._load_series_bundle(series_id)
+    if (
+        not release.release_authorized
+        or release.release_id != f"{series_id}-v1"
+        or release.digest != release_digest
+        or release.project_key != "lord-god-strength"
+        or release.channel_username.casefold() != "@lordchrist"
+        or release.chat_id != -1001295216957
+        or release.target_binding_sha256 is None
+    ):
+        raise ValueError("quiz dispatch release or target differs from the activation")
+    quiz.check_future_quiz_history(series_id, release, state_checkout)
+    ledger_path = state_checkout / quiz.series_ledger_relative_path(series_id)
+    if ledger_path.is_symlink():
+        raise ValueError("quiz ledger may not be a symlink")
+    ledger = load_ledger(ledger_path, release)
+    if any(
+        entry.state in {"unknown", "dispatching"} or entry.provider_effect == "may_exist"
+        for entry in ledger.entries.values()
+    ):
+        raise ValueError("quiz state has an unresolved provider effect")
+    due = next_publication_freshness(release, ledger, now=now, max_lag_minutes=360)
+    if not due.eligible or due.publication_id != publication_id:
+        raise ValueError(f"quiz exact slot is not fresh strict-next: {due.reason}")
+    return QuizPreflight(series_id, release_digest, publication_id, source_main_sha)
