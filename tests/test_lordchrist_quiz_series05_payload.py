@@ -56,7 +56,13 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
 
     assert series.series_id == "lordchrist-quiz-series-05"
     assert len(series.items) == 10
-    assert Counter(item.correct_option_index for item in series.items) == {0: 2, 1: 2, 2: 3, 3: 3}
+    answer_indices = [item.correct_option_index for item in series.items]
+    assert Counter(answer_indices) == {0: 2, 1: 3, 2: 3, 3: 2}
+    # Guard against adjacent repeats and predictable periodic cycles (period 2..4).
+    assert all(a != b for a, b in zip(answer_indices[:-1], answer_indices[1:], strict=True))
+    for period in (2, 3, 4):
+        assert any(answer_indices[i] != answer_indices[i % period] for i in range(len(answer_indices)))
+
     assert series.items[0].scheduled_at == datetime(2026, 12, 23, 13, 0, tzinfo=MSK)
     for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
         assert curr.scheduled_at - prev.scheduled_at == timedelta(days=2)
@@ -66,7 +72,7 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
     historical_only = [item for item in series.items if item.historical_references and not item.scripture_references]
     mixed_source = [item for item in series.items if item.historical_references and item.scripture_references]
     assert len(historical_only) == 3
-    assert len(mixed_source) == 2
+    assert len(mixed_source) == 1
 
     candidate = quiz.build_series_candidate(profile, series, binding)
     assert candidate.release_id == "lordchrist-quiz-series-05-v1"
@@ -94,14 +100,20 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
         quiz.LordchristQuizSpec.model_validate(raw_reserve)
 
     s06_reserve = json.loads(SERIES_06_RESERVE_PATH.read_text(encoding="utf-8"))
-    assert len(s06_reserve["items"]) == 3
+    assert len(s06_reserve["items"]) == 7
     s06_ids = {str(item["publication_id"]) for item in s06_reserve["items"]}
     s06_questions = {_norm_question(str(item["question"])) for item in s06_reserve["items"]}
     for raw_s06 in s06_reserve["items"]:
-        quiz.LordchristQuizSpec.model_validate(raw_s06)
+        s06_spec = quiz.LordchristQuizSpec.model_validate(raw_s06)
+        assert "*" not in s06_spec.question
+        assert all("*" not in opt and len(opt) < 100 for opt in s06_spec.options)
+        assert len(s06_spec.explanation) <= 180
 
     for spec_item in series.items:
         assert spec_item.publication_id.startswith("lordchrist-quiz-s05-")
+        assert "*" not in spec_item.question
+        assert all("*" not in opt and len(opt) < 100 for opt in spec_item.options)
+        assert len(spec_item.explanation) <= 180
         assert spec_item.publication_id not in historical_ids
         assert spec_item.publication_id not in reserve_ids
         assert spec_item.publication_id not in s06_ids
