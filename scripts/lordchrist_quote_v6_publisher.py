@@ -1537,6 +1537,23 @@ def _prepare_batch_provider_outcome(
     }
 
 
+def _require_exact_root_v6_ledger_model(
+    root_ledger: TelegramLedger | None,
+    root_ledger_bytes: bytes | None,
+) -> None:
+    """Bind the in-memory v6 ancestor to the exact protected-ledger bytes."""
+    if root_ledger is None or not isinstance(root_ledger_bytes, bytes):
+        raise ValueError("v8 batch outcome requires exact root v6 ledger bytes and model")
+    try:
+        parsed = TelegramLedger.model_validate(
+            json.loads(root_ledger_bytes.decode("utf-8"), object_pairs_hook=unique_json_object)
+        )
+    except (TypeError, UnicodeDecodeError, ValueError) as exc:
+        raise ValueError("v8 batch outcome requires valid root v6 ledger bytes") from exc
+    if parsed != root_ledger:
+        raise ValueError("root v6 ledger model differs from exact root v6 ledger bytes")
+
+
 def _persist_batch_provider_outcome(
     root: Path,
     queue: QuoteBatchQueue,
@@ -1559,6 +1576,8 @@ def _persist_batch_provider_outcome(
     """
     _require_canonical_batch_track(track)
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    if track == _V8_BATCH_TRACK:
+        _require_exact_root_v6_ledger_model(root_ledger, root_ledger_bytes)
     updated, outcome = _prepare_batch_provider_outcome(
         queue,
         ledger,

@@ -852,6 +852,34 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
                 root_ledger=v6_ledger,
                 root_ledger_bytes=v6_bytes + b" ",
             )
+        # Exact v6 bytes cannot be paired with a different valid in-memory root model.
+        reused_v6_message_id = next(
+            entry.message_id for entry in v6_ledger.entries.values() if entry.message_id is not None
+        )
+        mismatched_root_ledger = TelegramLedger.model_validate({**v6_ledger.model_dump(mode="json"), "entries": {}})
+        _, exact_plain, exact_entities = publisher.make_rendered_batch(v8_ctx.queue.posts[0])
+        with pytest.raises(ValueError, match="root v6 ledger model differs from exact root v6 ledger bytes"):
+            publisher._persist_batch_provider_outcome(
+                ws,
+                v8_ctx.queue,
+                prepared,
+                envelope,
+                predecessor_queue=v7_queue,
+                predecessor_ledger=v7_ledger,
+                predecessor_ledger_bytes=v7_bytes,
+                message={
+                    "chat": {"id": publisher.EXPECTED_CHAT_ID, "username": "lordchrist", "type": "channel"},
+                    "text": exact_plain,
+                    "entities": exact_entities,
+                    "message_id": reused_v6_message_id,
+                },
+                observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+                track=publisher._V8_BATCH_TRACK,
+                root_ledger=mismatched_root_ledger,
+                root_ledger_bytes=v6_bytes,
+            )
+        assert not (state_root / publisher.V8_DISPATCH_DIR / "50700000200-1/outcome.json").exists()
+
         # Record uncertain outcome (timeout) -> v8 ledger stays unknown/may_exist; v6 & v7 untouched.
         outcome = publisher._persist_batch_provider_outcome(
             ws,
