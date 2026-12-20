@@ -800,3 +800,16 @@ def test_cloud_dispatch_v8_dispatches_a12_when_a47_verified_and_guards_ledger_an
     assert uncertain_quote["action"] == "blocked"
     assert uncertain_quote["reason"] == "unresolved_no_retry:lordchrist-christmas-a12:unknown:may_exist"
     assert uncertain.dispatches == []
+
+
+@pytest.mark.parametrize("digest", [None, "", "sha256:wrong", 42])
+def test_cloud_v8_requires_valid_predecessor_digest(tmp_path: Path, digest: Any) -> None:
+    client = _v8_fixture()
+    if digest is None:
+        del client.quote_ledger["queue_digest"]
+    else:
+        client.quote_ledger["queue_digest"] = digest
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+    decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
+    assert decision["reason"] == "v8_predecessor_queue_digest_invalid"
+    assert client.dispatches == []
