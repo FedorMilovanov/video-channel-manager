@@ -10,16 +10,49 @@ import argparse
 import hashlib
 import json
 import os
+import stat
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
+from video_channel_manager.lordchrist_quote_batch import (
+    QuoteBatchActivation,
+    QuoteBatchCalendar,
+    QuoteBatchLedger,
+    QuoteBatchPost,
+    QuoteBatchQueue,
+    QUOTE_SLOT_CRONS,
+    preview_batch_next,
+    preview_planned_batch_next,
+    quote_daily_slot_closed_reason,
+    require_quote_send_window,
+    require_reviewed_calendar_binding,
+    require_successor_item_admission,
+    resolve_quote_slot,
+    sha256_prefixed,
+    validate_batch_calendar,
+    validate_format_a_html,
+    verify_predecessor_terminal,
+)
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
+    QUOTE_BATCH_LEDGER_FILENAME,
     require_no_cross_track_unresolved_effects,
 )
 from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX, consume_dispatch_claim
 from video_channel_manager.telegram_evidence import unique_json_object
-from video_channel_manager.telegram_models import DispatchEnvelope, TelegramLedger
+from video_channel_manager.telegram_github_quality_gate import require_successful_quality_run
+from video_channel_manager.telegram_models import (
+    DispatchEnvelope,
+    DispatchMode,
+    LedgerEntry,
+    ScheduledSlot,
+    TargetProof,
+    TelegramLedger,
+)
+from video_channel_manager.telegram_quote_runtime import prepare_with_history
 from video_channel_manager.telegram_multichannel_cli import _require_state_origin, _state_git
 from video_channel_manager.telegram_presentation import (
     TelegramTextEntity,
@@ -28,6 +61,7 @@ from video_channel_manager.telegram_presentation import (
 )
 from video_channel_manager.telegram_retry_policy import RetryAttempt, RetryDecision, plan_recorded_retry
 from video_channel_manager.telegram_state import (
+    _prepare_next_with_daily_guard,
     blocking_publication_id,
     daily_slot_closed_reason,
     initialize_ledger,
@@ -48,7 +82,12 @@ from video_channel_manager.telegram_transport import (
     preflight_target,
 )
 
-from scripts.lordchrist_quote_v6_semantic_gate import SemanticApprovalHold, bound_review, require_semantic_approval
+from scripts.lordchrist_quote_v6_semantic_gate import (
+    SemanticApprovalHold,
+    _get_json,
+    bound_review,
+    require_semantic_approval,
+)
 
 from scripts.lordchrist_quote_v6_native_readonly import (
     SOURCE_PATH,
@@ -70,6 +109,10 @@ RELEASE_PATH = Path("content/telegram/lordchrist/quote-v6-owner-release.json")
 PROFILE_PATH = Path("content/telegram/channels/lordchrist.json")
 STATE_PATH = Path(".state/lordchrist")
 STATE_LEDGER = Path("content/telegram/lordchrist/quote-v6-publication-ledger.json")
+BATCH_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_LEDGER_FILENAME
+BATCH_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-activation.json")
+BATCH_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-queue.json")
+BATCH_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-review.json")
 LEGACY_QUEUE = Path("content/telegram/lordchrist/verified-30-posts.json")
 LEGACY_LEDGER = Path("content/telegram/lordchrist/publication-ledger.json")
 PREVIOUS_V2_DIGEST = "sha256:13cac1b9630072b7929d8d96244153284779dc41961469d3f106e289df94eb0d"
@@ -117,6 +160,255 @@ EXPECTED_BOT_ID = 8716602202
 EXPECTED_BOT_USERNAME = "preaching_mp3_bot"
 FIRST_ID = "lordchrist-ryle-religion-cost"
 MOSCOW = ZoneInfo("Europe/Moscow")
+
+
+@dataclass(frozen=True)
+class BatchReleaseContext:
+    """Loaded release inputs only; this is not publication authorization."""
+
+    queue: QuoteBatchQueue
+    calendar: QuoteBatchCalendar
+    review_bytes: bytes
+    items: dict[str, dict[str, Any]]
+    activation_version: Literal[1, 2] = 1
+
+
+def _read_batch_release_file(root: Path, relative: Path, *, optional: bool = False) -> bytes | None:
+    root = root.resolve()
+    path = root / relative
+    if path.resolve() != path:
+        raise ValueError(f"batch release path is redirected: {relative}")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        if optional:
+            return None
+        raise ValueError(f"required batch release file is missing: {relative}") from None
+    except OSError as exc:
+        raise ValueError(f"batch release file cannot be inspected: {relative}") from exc
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"batch release file is not regular: {relative}")
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise ValueError(f"batch release file cannot be read: {relative}") from exc
+
+
+def load_batch_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read exact optional activation, queue and review; no state or network writes.
+
+    V1 approval or V2 upstream acceptance is checked later for selected items.
+    A missing activation means no batch is selected, never implicit authorization.
+    """
+    raw_activation = _read_batch_release_file(root, BATCH_ACTIVATION_PATH, optional=True)
+    if raw_activation is None:
+        return None
+    raw_queue = _read_batch_release_file(root, BATCH_QUEUE_PATH)
+    raw_review = _read_batch_release_file(root, BATCH_REVIEW_PATH)
+    assert raw_queue is not None and raw_review is not None
+    try:
+        activation = QuoteBatchActivation.model_validate(
+            json.loads(raw_activation, object_pairs_hook=unique_json_object)
+        )
+        queue = QuoteBatchQueue.model_validate(json.loads(raw_queue, object_pairs_hook=unique_json_object))
+        review = json.loads(raw_review, object_pairs_hook=unique_json_object)
+        if not isinstance(review, dict):
+            raise ValueError("review is not an object")
+        calendar = QuoteBatchCalendar.model_validate(review.get("calendar"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid batch activation, queue or review") from exc
+    if (
+        activation.release_id != queue.release_id
+        or activation.queue_digest != queue.digest
+        or activation.review_sha256 != sha256_prefixed(raw_review)
+        or (
+            activation.schema_version == 1
+            and (
+                activation.approvals is None
+                or set(activation.approvals) != {post.publication_id for post in queue.posts}
+            )
+        )
+    ):
+        raise ValueError("batch activation differs from exact queue, review bytes or approval coverage")
+    validate_batch_calendar(calendar, queue)
+    require_reviewed_calendar_binding(calendar, queue, raw_review)
+    rows = review.get("items")
+    if not isinstance(rows, list) or len(rows) != len(queue.posts):
+        raise ValueError("batch review does not cover the exact queue")
+    items: dict[str, dict[str, Any]] = {}
+    for post, row in zip(queue.posts, rows, strict=True):
+        if not isinstance(row, dict) or row.get("research_id") != post.research_id:
+            raise ValueError("batch review is not in exact queue order")
+        if activation.schema_version == 1:
+            if row.get("intake_acceptance") is not None or activation.approvals is None:
+                raise ValueError("version 1 cannot mix preaccepted intake and approval pointers")
+            pointer = activation.approvals[post.publication_id]
+            if (
+                pointer.release_id != queue.release_id
+                or pointer.source_span_sha256 != post.source_span_sha256
+                or pointer.translation_sha256 != post.translation_sha256
+                or pointer.html_preview_sha256 != post.preview_html_sha256
+            ):
+                raise ValueError("batch approval pointer differs from exact post")
+            items[post.publication_id] = {**row, "independent_review": pointer.model_dump(mode="json")}
+        else:
+            if row.get("intake_acceptance") is None or row.get("independent_review") is not None:
+                raise ValueError("version 2 requires preaccepted intake without legacy approval")
+            items[post.publication_id] = row
+    return BatchReleaseContext(
+        queue=queue,
+        calendar=calendar,
+        review_bytes=raw_review,
+        items=items,
+        activation_version=activation.schema_version,
+    )
+
+
+def _load_exact_preaccepted_source(root: Path, sha: str) -> BatchReleaseContext:
+    """Rebind the upstream acceptance to the clean, tracked scheduled checkout."""
+    root = root.resolve()
+    if (
+        Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root
+        or _state_git(root, "rev-parse", "HEAD") != sha
+        or _state_git(root, "status", "--porcelain=v1", "--untracked-files=no")
+    ):
+        raise ValueError("preaccepted batch requires clean exact source checkout")
+    for path in (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH):
+        if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
+            raise ValueError("preaccepted batch requires tracked exact source inputs")
+    active = load_batch_release_context(root)
+    if active is None or active.activation_version != 2:
+        raise ValueError("preaccepted batch requires an exact version 2 activation")
+    return active
+
+
+def require_resolved_charnock_reissues(state_root: Path) -> None:
+    """Block quote batches while a Charnock reissue may have a Telegram effect.
+
+    This is a read-only, one-direction barrier. The shared writer lock and the
+    committed-state checks remain mandatory; receipt-only reconciliation does
+    not call this function. Missing, redirected and malformed state fail closed.
+    """
+    path = Path("content/telegram/lordchrist/telegraph-v1/publication-ledger.json")
+    raw = _read_batch_release_file(state_root, path)
+    assert raw is not None
+    try:
+        data = json.loads(raw, object_pairs_hook=unique_json_object)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid Charnock reissue ledger") from exc
+    if (
+        not isinstance(data, dict)
+        or data.get("schema_name") != "video-channel-manager.lordchrist-telegraph-ledger"
+        or type(data.get("schema_version")) is not int
+        or data["schema_version"] != 1
+        or data.get("project_key") != "lord-god-strength"
+        or not isinstance(data.get("entries"), dict)
+        or not data["entries"]
+    ):
+        raise ValueError("invalid Charnock reissue ledger identity or entries")
+    for publication_id, entry in data["entries"].items():
+        if (
+            not isinstance(publication_id, str)
+            or not isinstance(entry, dict)
+            or entry.get("publication_id") != publication_id
+        ):
+            raise ValueError("invalid Charnock reissue ledger entry")
+        if "scheduled_reissue" not in entry:
+            continue
+        receipt = entry["scheduled_reissue"]
+        if not isinstance(receipt, dict):
+            raise ValueError(f"invalid Charnock reissue receipt: {publication_id}")
+        if (receipt.get("state"), receipt.get("provider_effect")) != ("verified", "verified"):
+            raise ValueError(f"unresolved Charnock reissue blocks quote batch: {publication_id}")
+        if (
+            entry.get("telegram_chat_id") != EXPECTED_CHAT_ID
+            or type(receipt.get("new_message_id")) is not int
+            or receipt["new_message_id"] <= 0
+            or not isinstance(receipt.get("verified_at_moscow"), str)
+            or not receipt["verified_at_moscow"].strip()
+        ):
+            raise ValueError(f"invalid verified Charnock reissue receipt: {publication_id}")
+
+
+def _pending_batch_ledger(queue: QuoteBatchQueue) -> QuoteBatchLedger:
+    """Construct a pending candidate only; never proves that state is absent."""
+    return QuoteBatchLedger(
+        schema_name="video-channel-manager.telegram-quote-batch-ledger",
+        schema_version=1,
+        release_id=queue.release_id,
+        predecessor_queue_digest=queue.predecessor_queue_digest,
+        predecessor_ledger_sha256=queue.predecessor_ledger_sha256,
+        queue_digest=queue.digest,
+        entries={
+            post.publication_id: LedgerEntry(publication_id=post.publication_id, payload_sha256=post.payload_sha256)
+            for post in queue.posts
+        },
+    )
+
+
+def preview_batch_schedule(root: Path, *, now: datetime, github_get: Any, github_token: str) -> dict[str, Any]:
+    """Read-only scheduling hint, not a send decision or state transaction.
+
+    The writer must repeat all checks under the shared lock against fresh state.
+    Missing activation is inactive; invalid or inaccessible evidence fails closed.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("batch schedule preview requires a timezone-aware timestamp")
+    context = load_batch_release_context(root)
+    if context is None:
+        return {"status": "inactive", "publication_id": None, "advisory_only": True}
+    state_root = root.resolve() / STATE_PATH
+    raw_predecessor = _read_batch_release_file(state_root, STATE_LEDGER)
+    raw_batch = _read_batch_release_file(state_root, BATCH_STATE_LEDGER, optional=True)
+    assert raw_predecessor is not None
+    try:
+        predecessor = TelegramLedger.model_validate(json.loads(raw_predecessor, object_pairs_hook=unique_json_object))
+        # A missing file is only an advisory candidate, not proof that the
+        # protected history is clear. The locked initializer checks full history.
+        ledger = (
+            _pending_batch_ledger(context.queue)
+            if raw_batch is None
+            else QuoteBatchLedger.model_validate(json.loads(raw_batch, object_pairs_hook=unique_json_object))
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid protected quote ledger in batch schedule preview") from exc
+    predecessor_queue = dispatch_release_and_queue(root)
+    guard_cross_track(root)
+    require_resolved_charnock_reissues(state_root)
+    selection = preview_planned_batch_next(
+        context.calendar,
+        context.queue,
+        ledger,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor,
+        predecessor_ledger_bytes=raw_predecessor,
+        now=now,
+    )
+    if selection.publication_id is None:
+        return {
+            "status": "closed",
+            "publication_id": None,
+            "reason": selection.reason,
+            "advisory_only": True,
+        }
+    post = next(post for post in context.queue.posts if post.publication_id == selection.publication_id)
+    require_successor_item_admission(
+        context.items[post.publication_id],
+        expected_release_id=context.queue.release_id,
+        github_get=github_get,
+        github_token=github_token,
+        review_path=BATCH_REVIEW_PATH.as_posix(),
+        review_bytes=context.review_bytes,
+        expected_post=post,
+        activation_version=context.activation_version,
+    )
+    return {
+        "status": "candidate",
+        "publication_id": post.publication_id,
+        "needs_initialization": raw_batch is None,
+        "reason": "read-only hint; lock, target, main CI and durable transaction still required",
+        "advisory_only": True,
+    }
 
 
 def _read_release(root: Path) -> dict[str, object]:
@@ -203,7 +495,9 @@ def dispatch_release_and_queue(root: Path) -> QuoteV6NativeQueue:
     raise ValueError("unrecognized quote-v6 protected ledger digest")
 
 
-def guard_cross_track(root: Path) -> None:
+def guard_cross_track(
+    root: Path, *, own_quote_batch_intent: DispatchEnvelope | None = None, require_quote_batch_claim: bool = False
+) -> None:
     # The active quote-v6 queue is now v5, while the channel-wide barrier must
     # still bind the immutable archived predecessor ledger. Reuse the existing
     # cross-track barrier rather than treating this pending-only migration as
@@ -220,6 +514,8 @@ def guard_cross_track(root: Path) -> None:
             legacy_queue_path=root / LEGACY_QUEUE,
             legacy_ledger_path=ledger,
             research_ledger_path=root / STATE_PATH / "content/telegram/lordchrist/research-v2/publication-ledger.json",
+            own_quote_batch_intent=own_quote_batch_intent,
+            require_quote_batch_claim=require_quote_batch_claim,
         )
     finally:
         for key, previous in (
@@ -270,44 +566,242 @@ def require_quote_only(post: QuoteV6NativePost) -> None:
         raise SemanticApprovalHold(f"quote-only lane forbids editorial prose: {post.publication_id}")
 
 
+def _render_exact_html(html_text: str, text: str) -> tuple[str, str, tuple[TelegramTextEntity, ...]]:
+    """Derive native entities from validated HTML using the existing V6 renderer."""
+    import html
+    import re
+
+    plain_parts: list[str] = []
+    entities: list[TelegramTextEntity] = []
+    stack: list[tuple[str, int]] = []
+    utf16_offset = 0
+    tag_map = {"b": "bold", "i": "italic", "blockquote": "blockquote"}
+    for token in re.split(r"(</?(?:b|i|blockquote)>)", html_text):
+        if not token:
+            continue
+        if token.startswith("</") and token.endswith(">"):
+            tname = token[2:-1]
+            if not stack or stack[-1][0] != tname:
+                raise ValueError("unbalanced closing tag in editorial_l1_v3 HTML")
+            _, start = stack.pop()
+            if utf16_offset == start:
+                raise ValueError("empty formatting entity in reviewed HTML")
+            entities.append(TelegramTextEntity(type=tag_map[tname], offset=start, length=utf16_offset - start))
+        elif token.startswith("<") and token.endswith(">"):
+            tname = token[1:-1]
+            if tname not in tag_map:
+                raise ValueError("unsupported tag in editorial_l1_v3 HTML")
+            stack.append((tname, utf16_offset))
+        else:
+            if "<" in token or ">" in token:
+                raise ValueError("unescaped angle bracket in editorial_l1_v3 HTML")
+            piece = html.unescape(token)
+            plain_parts.append(piece)
+            utf16_offset += len(piece.encode("utf-16-le")) // 2
+    if stack:
+        raise ValueError("unclosed tag in editorial_l1_v3 HTML")
+    plain_text = "".join(plain_parts)
+    if plain_text != text:
+        raise ValueError("source-bound v6 formatting differs from canonical native rendering")
+    ordered = tuple(sorted(entities, key=lambda e: (e.offset, -e.length, e.type)))
+    return html_text, plain_text, ordered
+
+
+def make_rendered_batch(post: QuoteBatchPost) -> tuple[str, str, tuple[TelegramTextEntity, ...]]:
+    """Render a compact quote candidate without authorizing or dispatching it."""
+    post = QuoteBatchPost.model_validate(post.model_dump(mode="json"))
+    return _render_exact_html(post.html_text, validate_format_a_html(post.html_text).plain_text)
+
+
+def _batch_runtime_queue(queue: QuoteBatchQueue) -> Any:
+    """Project a validated batch into the existing dispatch verifier shape."""
+    queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
+    return SimpleNamespace(
+        digest=queue.digest,
+        posts=tuple(
+            SimpleNamespace(
+                publication_id=entry.publication_id,
+                sequence=entry.sequence,
+                payload_sha256=entry.payload_sha256,
+                text=validate_format_a_html(entry.html_text).plain_text,
+                source=SimpleNamespace(author=entry.author),
+            )
+            for entry in queue.posts
+        ),
+    )
+
+
+def prepare_batch_intent_preview(
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    *,
+    predecessor_queue: QuoteV6NativeQueue,
+    predecessor_ledger: TelegramLedger,
+    predecessor_ledger_bytes: bytes,
+    item: dict[str, Any],
+    review_path: str,
+    review_bytes: bytes,
+    github_get: Any,
+    github_token: str,
+    target: TargetProof,
+    mode: DispatchMode,
+    scheduled_slot: ScheduledSlot | None,
+    expected_id: str | None,
+    now: datetime,
+    run_id: str,
+    run_attempt: str,
+    github_sha: str,
+    github_workflow_sha: str,
+    calendar: QuoteBatchCalendar | None = None,
+    activation_version: Literal[1, 2] = 1,
+) -> tuple[DispatchEnvelope, QuoteBatchLedger]:
+    """Build an offline intent preview through the existing state preparer.
+
+    The returned copy is NOT a durable intent or permission to send. It never
+    mutates the input ledger, writes protected state, claims a dispatch, contacts
+    Telegram, or checks the complete historical/manual and cross-track inventory.
+    Live use requires a separate reviewed release and transaction integration.
+    """
+    for value in (run_id, run_attempt):
+        if not value.isascii() or not value.isdecimal() or value.startswith("0"):
+            raise ValueError("batch preview requires exact positive numeric run provenance")
+    target = TargetProof.model_validate(target.model_dump(mode="json"))
+    if (
+        target.chat_id != EXPECTED_CHAT_ID
+        or target.bot_id != EXPECTED_BOT_ID
+        or target.bot_username.casefold() != EXPECTED_BOT_USERNAME
+    ):
+        raise ValueError("batch preview target differs from the exact production binding")
+    if mode == "scheduled":
+        if calendar is None or scheduled_slot is None:
+            raise ValueError("scheduled batch preview requires an exact calendar and slot")
+        require_reviewed_calendar_binding(calendar, queue, review_bytes)
+        selection = preview_planned_batch_next(
+            calendar,
+            queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor_ledger,
+            predecessor_ledger_bytes=predecessor_ledger_bytes,
+            now=now,
+        )
+        if resolve_quote_slot(now) != scheduled_slot:
+            raise ValueError("scheduled batch preview slot does not match the current window")
+    else:
+        if calendar is not None:
+            raise ValueError("manual batch preview does not accept a scheduled calendar")
+        selection = preview_batch_next(
+            queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor_ledger,
+            predecessor_ledger_bytes=predecessor_ledger_bytes,
+            now=now,
+            mode=mode,
+            scheduled_slot=scheduled_slot,
+        )
+    if selection.publication_id is None:
+        raise ValueError(f"batch preview blocked: {selection.reason}")
+    post = next(post for post in queue.posts if post.publication_id == selection.publication_id)
+    require_successor_item_admission(
+        item,
+        expected_release_id=queue.release_id,
+        github_get=github_get,
+        github_token=github_token,
+        review_path=review_path,
+        review_bytes=review_bytes,
+        expected_post=post,
+        activation_version=activation_version,
+    )
+    require_quote_send_window(
+        prepared_at_utc=now,
+        dispatch_mode=mode,
+        scheduled_slot=scheduled_slot,
+        now=now,
+        run_attempt=run_attempt,
+    )
+    make_rendered_batch(post)
+    runtime_queue = _batch_runtime_queue(queue)
+    shadow = TelegramLedger(
+        schema_name="video-channel-manager.telegram-publication-ledger",
+        schema_version=3,
+        project_key=ledger.project_key,
+        channel_username=ledger.channel_username,
+        queue_digest=ledger.queue_digest,
+        entries={key: entry.model_copy(deep=True) for key, entry in ledger.entries.items()},
+    )
+    prepare_callable: Any = prepare_next
+    if mode == "scheduled":
+        from functools import partial
+
+        def batch_daily_guard(
+            combined: TelegramLedger,
+            *,
+            mode: DispatchMode,
+            scheduled_slot: ScheduledSlot | None,
+            publication_timezone: str,
+            now: datetime,
+        ) -> str | None:
+            # Never let a caller use this policy for arbitrary state or a
+            # different time/slot. This is still only an in-memory preview.
+            expected_entries = {**predecessor_ledger.entries, **ledger.entries}
+            if (
+                combined.entries != expected_entries
+                or mode != "scheduled"
+                or scheduled_slot != selection_slot
+                or publication_timezone != "Europe/Moscow"
+                or now != preview_time
+            ):
+                raise ValueError("batch daily guard differs from exact validated preview")
+            return quote_daily_slot_closed_reason(
+                [predecessor_ledger, ledger],
+                mode=mode,
+                scheduled_slot=scheduled_slot,
+                publication_timezone=publication_timezone,
+                now=now,
+                max_daily_quotes=3,
+                predecessor_queue=predecessor_queue,
+                predecessor_ledger_bytes=predecessor_ledger_bytes,
+            )
+
+        selection_slot = scheduled_slot
+        preview_time = now
+        prepare_callable = partial(_prepare_next_with_daily_guard, daily_guard=batch_daily_guard)
+
+    prepared = prepare_with_history(
+        runtime_queue,
+        shadow,
+        predecessor_ledger,
+        prepare_callable,
+        run_id=run_id,
+        run_attempt=run_attempt,
+        github_sha=github_sha,
+        github_workflow_sha=github_workflow_sha,
+        mode=mode,
+        target=target,
+        expected_publication_id=expected_id,
+        scheduled_slot=scheduled_slot,
+        now=now,
+        remote_claim_required=True,
+    )
+    if prepared.envelope is None or prepared.envelope.publication_id != selection.publication_id:
+        raise ValueError(f"batch state preparer refused exact selection: {prepared.reason}")
+    preview_ledger = QuoteBatchLedger.model_validate(
+        {
+            **ledger.model_dump(mode="json"),
+            "entries": {key: value.model_dump(mode="json") for key, value in shadow.entries.items()},
+        }
+    )
+    return prepared.envelope, preview_ledger
+
+
 def make_rendered(post: QuoteV6NativePost) -> tuple[str, str, tuple]:
     """Re-derive Telegram entities from reviewed HTML, never from guessed prose."""
     import html
     import re
 
     if post.presentation_style == "editorial_l1_v3":
-        plain_parts: list[str] = []
-        entities: list[TelegramTextEntity] = []
-        stack: list[tuple[str, int]] = []
-        utf16_offset = 0
-        tag_map = {"b": "bold", "i": "italic", "blockquote": "blockquote"}
-        for token in re.split(r"(</?(?:b|i|blockquote)>)", post.html_text):
-            if not token:
-                continue
-            if token.startswith("</") and token.endswith(">"):
-                tname = token[2:-1]
-                if not stack or stack[-1][0] != tname:
-                    raise ValueError("unbalanced closing tag in editorial_l1_v3 HTML")
-                _, start = stack.pop()
-                entities.append(TelegramTextEntity(type=tag_map[tname], offset=start, length=utf16_offset - start))
-            elif token.startswith("<") and token.endswith(">"):
-                tname = token[1:-1]
-                if tname not in tag_map:
-                    raise ValueError("unsupported tag in editorial_l1_v3 HTML")
-                stack.append((tname, utf16_offset))
-            else:
-                if "<" in token or ">" in token:
-                    raise ValueError("unescaped angle bracket in editorial_l1_v3 HTML")
-                piece = html.unescape(token)
-                plain_parts.append(piece)
-                utf16_offset += len(piece.encode("utf-16-le")) // 2
-        if stack:
-            raise ValueError("unclosed tag in editorial_l1_v3 HTML")
-        plain_text = "".join(plain_parts)
-        if plain_text != post.text:
-            raise ValueError("source-bound v6 formatting differs from canonical native rendering")
-        ordered = tuple(sorted(entities, key=lambda e: (e.offset, -e.length, e.type)))
-        return post.html_text, plain_text, ordered
+        return _render_exact_html(post.html_text, post.text)
 
     builder = _RenderBuilder()
     gap = "\n\n" if post.presentation_style == "editorial_short_v6" else "\n"
@@ -492,6 +986,961 @@ def _consume_v6_intent(
     )
 
 
+def _validate_batch_intent(
+    queue: QuoteBatchQueue, ledger: QuoteBatchLedger, envelope: DispatchEnvelope
+) -> tuple[QuoteBatchQueue, QuoteBatchLedger, DispatchEnvelope]:
+    """Validate an exact batch dispatch before claim or outcome processing."""
+    import re
+
+    queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
+    ledger = QuoteBatchLedger.model_validate(ledger.model_dump(mode="json"))
+    envelope = DispatchEnvelope.model_validate(envelope.model_dump(mode="json"))
+    if not re.fullmatch(re.escape(REMOTE_CLAIM_INTENT_PREFIX) + r"[0-9a-f]{32}", envelope.intent_id):
+        raise ValueError("batch intent must use exact protected-claim provenance")
+    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+    if any(not value.isascii() or not value.isdecimal() or value.startswith("0") for value in (run, attempt)):
+        raise ValueError("batch intent requires exact positive numeric run provenance")
+    if envelope.dispatch_mode == "scheduled" and attempt != "1":
+        raise ValueError("batch scheduled re-run is forbidden")
+    if (
+        ledger.release_id != queue.release_id
+        or ledger.queue_digest != queue.digest
+        or ledger.predecessor_queue_digest != queue.predecessor_queue_digest
+        or ledger.predecessor_ledger_sha256 != queue.predecessor_ledger_sha256
+        or set(ledger.entries) != {post.publication_id for post in queue.posts}
+        or any(ledger.entries[post.publication_id].payload_sha256 != post.payload_sha256 for post in queue.posts)
+    ):
+        raise ValueError("batch ledger does not match the exact queue and predecessor")
+    if (
+        envelope.target.chat_id != EXPECTED_CHAT_ID
+        or envelope.target.bot_id != EXPECTED_BOT_ID
+        or envelope.target.bot_username.casefold() != EXPECTED_BOT_USERNAME
+    ):
+        raise ValueError("batch dispatch differs from the exact production target")
+    target_index = next(
+        (index for index, post in enumerate(queue.posts) if post.publication_id == envelope.publication_id), None
+    )
+    if (
+        target_index is None
+        or any(
+            ledger.entries[post.publication_id].state not in {"published", "skipped"}
+            for post in queue.posts[:target_index]
+        )
+        or any(ledger.entries[post.publication_id].state != "pending" for post in queue.posts[target_index + 1 :])
+    ):
+        raise ValueError("batch intent is not the unique strict-next dispatch")
+    shadow = TelegramLedger(
+        schema_name="video-channel-manager.telegram-publication-ledger",
+        schema_version=3,
+        project_key=ledger.project_key,
+        channel_username=ledger.channel_username,
+        queue_digest=ledger.queue_digest,
+        entries=ledger.entries,
+    )
+    verify_persisted_intent(_batch_runtime_queue(queue), shadow, envelope)
+
+    return queue, ledger, envelope
+
+
+def _persist_batch_intent(
+    root: Path,
+    queue: QuoteBatchQueue,
+    before: QuoteBatchLedger,
+    prepared: QuoteBatchLedger,
+    envelope: DispatchEnvelope,
+    *,
+    predecessor_ledger_bytes: bytes,
+) -> str:
+    """Persist a prepared intent with a non-force CAS; never call Telegram.
+
+    This primitive does not authorize a release or acquire the channel lock.
+    Its caller must perform all admission, clock, target, main, CI and cross-track
+    checks under that lock, both before this call and again before sending.
+    A push/readback failure is ambiguous and must be reconciled, not retried.
+    """
+    queue, prepared, envelope = _validate_batch_intent(queue, prepared, envelope)
+    before = QuoteBatchLedger.model_validate(before.model_dump(mode="json"))
+    publication_id = envelope.publication_id
+    if (
+        before.model_dump(exclude={"entries"}) != prepared.model_dump(exclude={"entries"})
+        or set(before.entries) != set(prepared.entries)
+        or any(before.entries[key] != prepared.entries[key] for key in before.entries if key != publication_id)
+        or before.entries.get(publication_id)
+        != LedgerEntry(publication_id=publication_id, payload_sha256=prepared.entries[publication_id].payload_sha256)
+    ):
+        raise ValueError("batch intent must change only the exact pristine pending entry")
+    if sha256_prefixed(predecessor_ledger_bytes) != queue.predecessor_ledger_sha256:
+        raise ValueError("batch intent predecessor bytes differ from exact bound snapshot")
+    state_root = root.resolve() / STATE_PATH
+    if (
+        state_root.resolve() != state_root
+        or Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root
+    ):
+        raise ValueError("batch intent requires its canonical state checkout")
+    _require_state_origin(state_root)
+    if _state_git(state_root, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise ValueError("batch intent requires a clean protected checkout")
+    base = _state_git(state_root, "rev-parse", "HEAD")
+    ref = "refs/heads/state/lordchrist-telegram"
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [base, ref]:
+        raise ValueError("batch intent checkout is not the exact current remote state")
+    for path in (STATE_LEDGER, BATCH_STATE_LEDGER):
+        if (state_root / path).resolve() != state_root / path or _state_git(
+            state_root, "ls-files", "-v", "--", path.as_posix()
+        ) != f"H {path.as_posix()}":
+            raise ValueError("batch intent requires tracked exact state ledgers")
+    recorded = QuoteBatchLedger.model_validate(
+        json.loads(
+            _state_git(state_root, "show", f"{base}:{BATCH_STATE_LEDGER.as_posix()}"),
+            object_pairs_hook=unique_json_object,
+        )
+    )
+    if recorded != before or (state_root / STATE_LEDGER).read_bytes() != predecessor_ledger_bytes:
+        raise ValueError("batch intent differs from exact committed ledgers")
+    evidence = (
+        Path("content/telegram/lordchrist/dispatches/quote-batch")
+        / f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
+    )
+    dispatch_rel = evidence / "dispatch.json"
+    evidence_path = state_root / evidence
+    if evidence_path.resolve() != evidence_path or evidence_path.exists() or evidence_path.is_symlink():
+        raise ValueError("batch intent evidence already exists or is redirected; reconcile without replay")
+    evidence_path.mkdir(parents=True, exist_ok=False)
+    ledger_path = state_root / BATCH_STATE_LEDGER
+    temporary = ledger_path.with_suffix(ledger_path.suffix + ".tmp")
+    with temporary.open("x", encoding="utf-8", newline="\n") as handle:
+        handle.write(prepared.model_dump_json(indent=2) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    temporary.replace(ledger_path)
+    with (state_root / dispatch_rel).open("x", encoding="utf-8", newline="\n") as handle:
+        handle.write(envelope.model_dump_json(indent=2) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    paths = (BATCH_STATE_LEDGER.as_posix(), dispatch_rel.as_posix())
+    _state_git(state_root, "add", "--", *paths)
+    if set(_state_git(state_root, "diff", "--cached", "--name-only").splitlines()) != set(paths):
+        raise ValueError("batch intent staged unexpected files")
+    _state_git(
+        state_root,
+        "-c",
+        "user.name=telegram-dispatch-state",
+        "-c",
+        "user.email=telegram-dispatch-state@users.noreply.github.com",
+        "commit",
+        "--only",
+        "-m",
+        f"Record batch intent {envelope.workflow_run_id}/{envelope.workflow_run_attempt}",
+        "--",
+        *paths,
+    )
+    committed = _state_git(state_root, "rev-parse", "HEAD")
+    if _state_git(state_root, "rev-list", "--parents", "-n", "1", committed).split() != [committed, base]:
+        raise ValueError("batch intent commit does not extend exact state")
+    _state_git(state_root, "push", "--no-force", "--no-follow-tags", "origin", f"{committed}:{ref}")
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [committed, ref]:
+        raise ValueError("batch intent remote readback failed; reconcile without replay")
+    return committed
+
+
+def _consume_batch_intent(
+    root: Path,
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    envelope: DispatchEnvelope,
+) -> None:
+    """Claim an exact committed batch intent; never contact the provider.
+
+    This low-level primitive is not a complete live writer: callers must still
+    independently enforce admission, calendar, fresh target/clock, all other
+    channel effects, current-main CI and receipt persistence. It is not wired
+    to a CLI or workflow and is not permission to send.
+    """
+    queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+
+    state_root = root.resolve() / STATE_PATH
+    if state_root.resolve() != state_root:
+        raise ValueError("batch protected checkout must not be redirected")
+    if Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root:
+        raise ValueError("batch dispatch requires its canonical state checkout")
+    _require_state_origin(state_root)
+    evidence = Path("content/telegram/lordchrist/dispatches/quote-batch") / f"{run}-{attempt}"
+    dispatch_rel = evidence / "dispatch.json"
+    base = _state_git(state_root, "rev-parse", "HEAD")
+    for path in (BATCH_STATE_LEDGER, dispatch_rel):
+        relative = path.as_posix()
+        if (state_root / path).resolve() != state_root / path:
+            raise ValueError("batch ledger or dispatch path is redirected")
+        if _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError("batch requires tracked ledger and committed dispatch")
+    committed_ledger = QuoteBatchLedger.model_validate(
+        json.loads(
+            _state_git(state_root, "show", f"{base}:{BATCH_STATE_LEDGER.as_posix()}"),
+            object_pairs_hook=unique_json_object,
+        )
+    )
+    committed_dispatch = DispatchEnvelope.model_validate(
+        json.loads(
+            _state_git(state_root, "show", f"{base}:{dispatch_rel.as_posix()}"), object_pairs_hook=unique_json_object
+        )
+    )
+    if committed_ledger != ledger or committed_dispatch != envelope:
+        raise ValueError("batch runtime differs from committed ledger or dispatch")
+    consume_dispatch_claim(
+        state_root,
+        "state/lordchrist-telegram",
+        state_root / evidence / "claim.json",
+        envelope.model_dump_json(),
+        base,
+        _state_git,
+    )
+
+
+def _prepare_batch_provider_outcome(
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    envelope: DispatchEnvelope,
+    *,
+    predecessor_queue: QuoteV6NativeQueue,
+    predecessor_ledger: TelegramLedger,
+    predecessor_ledger_bytes: bytes,
+    message: Any,
+    observed_at: datetime,
+) -> tuple[QuoteBatchLedger, dict[str, Any]]:
+    """Validate a provider response into a local outcome; never send or persist it.
+
+    Missing or inconsistent provider evidence is conservative unknown/may_exist.
+    A caller must prove the exact protected claim and durably commit this result.
+    """
+    queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    proof = verify_predecessor_terminal(
+        predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_ledger_bytes
+    )
+    if (
+        proof.predecessor_queue_digest != queue.predecessor_queue_digest
+        or proof.predecessor_ledger_sha256 != queue.predecessor_ledger_sha256
+    ):
+        raise ValueError("batch outcome predecessor binding differs")
+    if observed_at.tzinfo is None or observed_at.utcoffset() is None or observed_at < envelope.prepared_at_utc:
+        raise ValueError("batch outcome requires an aware observation after preparation")
+    post = next(post for post in queue.posts if post.publication_id == envelope.publication_id)
+    _, plain, entities = make_rendered_batch(post)
+    known_ids = {
+        entry.message_id
+        for track in (ledger, predecessor_ledger)
+        for entry in track.entries.values()
+        if entry.message_id is not None
+    }
+    chat = message.get("chat") if isinstance(message, dict) else None
+    mid = message.get("message_id") if isinstance(message, dict) else None
+    valid = (
+        isinstance(message, dict)
+        and isinstance(chat, dict)
+        and type(chat.get("id")) is int
+        and chat["id"] == EXPECTED_CHAT_ID
+        and isinstance(chat.get("username"), str)
+        and chat["username"].casefold() == "lordchrist"
+        and chat.get("type") == "channel"
+        and message.get("text") == plain
+        and formatting_entities_match(entities, message.get("entities"))
+        and type(mid) is int
+        and mid > 0
+        and mid not in known_ids
+        and observed_at.astimezone(MOSCOW).date() == envelope.prepared_at_utc.astimezone(MOSCOW).date()
+    )
+    updated = ledger.model_copy(deep=True)
+    entry = updated.entries[envelope.publication_id]
+    if valid:
+        entry.state = "published"
+        entry.provider_effect = "verified"
+        entry.message_id = mid
+        entry.message_url = f"https://t.me/lordchrist/{mid}"
+        entry.published_at_utc = observed_at
+        entry.last_error = None
+    else:
+        entry.state = "unknown"
+        entry.provider_effect = "may_exist"
+        entry.last_error = (
+            "provider response missing or did not verify exact target, text, entities, date, and message id"
+        )
+    updated = QuoteBatchLedger.model_validate(updated.model_dump(mode="json"))
+    return updated, {
+        "publication_id": envelope.publication_id,
+        "queue_digest": envelope.queue_digest,
+        "state": entry.state,
+        "provider_effect": entry.provider_effect,
+        "message_id": entry.message_id,
+        "message_url": entry.message_url,
+        "intent_id": envelope.intent_id,
+        "run_id": envelope.workflow_run_id,
+        "attempt": envelope.workflow_run_attempt,
+    }
+
+
+def _persist_batch_provider_outcome(
+    root: Path,
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    envelope: DispatchEnvelope,
+    *,
+    predecessor_queue: QuoteV6NativeQueue,
+    predecessor_ledger: TelegramLedger,
+    predecessor_ledger_bytes: bytes,
+    message: Any,
+    observed_at: datetime,
+) -> dict[str, Any]:
+    """Persist one claimed outcome on the protected state ref; no provider call.
+
+    A failure at any point requires reconciliation, never another send. This
+    primitive alone is not an admission check or a complete live writer.
+    """
+    queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    updated, outcome = _prepare_batch_provider_outcome(
+        queue,
+        ledger,
+        envelope,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor_ledger,
+        predecessor_ledger_bytes=predecessor_ledger_bytes,
+        message=message,
+        observed_at=observed_at,
+    )
+    state_root = root.resolve() / STATE_PATH
+    if state_root.resolve() != state_root:
+        raise ValueError("batch protected checkout must not be redirected")
+    if Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root:
+        raise ValueError("batch outcome requires its canonical state checkout")
+    _require_state_origin(state_root)
+    if _state_git(state_root, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise ValueError("batch outcome requires a clean protected checkout")
+    base = _state_git(state_root, "rev-parse", "HEAD")
+    ref = "refs/heads/state/lordchrist-telegram"
+    remote = _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split()
+    if remote != [base, ref]:
+        raise ValueError("batch outcome checkout is not the exact current remote state")
+    evidence = Path("content/telegram/lordchrist/dispatches/quote-batch") / (
+        f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
+    )
+    dispatch_rel, claim_rel, outcome_rel = (evidence / name for name in ("dispatch.json", "claim.json", "outcome.json"))
+    for path in (STATE_LEDGER, BATCH_STATE_LEDGER, dispatch_rel, claim_rel):
+        relative = path.as_posix()
+        if (state_root / path).resolve() != state_root / path:
+            raise ValueError("batch outcome evidence path is redirected")
+        if _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError("batch outcome requires tracked exact state and claim")
+    target_path = state_root / outcome_rel
+    if target_path.exists() or target_path.is_symlink() or target_path.resolve() != target_path:
+        raise ValueError("batch outcome already exists or is redirected; reconcile without replay")
+    parents = _state_git(state_root, "rev-list", "--parents", "-n", "1", base).split()
+    changed = _state_git(state_root, "diff-tree", "--no-commit-id", "--name-only", "-r", base).splitlines()
+    if len(parents) != 2 or parents[0] != base or changed != [claim_rel.as_posix()]:
+        raise ValueError("batch outcome must follow the exact single-file claim commit")
+    committed_ledger = QuoteBatchLedger.model_validate(
+        json.loads(
+            _state_git(state_root, "show", f"{base}:{BATCH_STATE_LEDGER.as_posix()}"),
+            object_pairs_hook=unique_json_object,
+        )
+    )
+    for path in (dispatch_rel, claim_rel):
+        recorded = DispatchEnvelope.model_validate(
+            json.loads(
+                _state_git(state_root, "show", f"{base}:{path.as_posix()}"), object_pairs_hook=unique_json_object
+            )
+        )
+        if recorded != envelope:
+            raise ValueError("batch outcome dispatch or claim differs from exact intent")
+    if committed_ledger != ledger or (state_root / STATE_LEDGER).read_bytes() != predecessor_ledger_bytes:
+        raise ValueError("batch outcome differs from exact committed ledgers")
+
+    # From here on a failure leaves the remote claim as the durable no-replay
+    # barrier, even if a local file or the subsequent push is interrupted.
+    ledger_path = state_root / BATCH_STATE_LEDGER
+    temporary = ledger_path.with_suffix(ledger_path.suffix + ".tmp")
+    with temporary.open("x", encoding="utf-8", newline="\n") as handle:
+        handle.write(updated.model_dump_json(indent=2) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    temporary.replace(ledger_path)
+    with target_path.open("x", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(outcome, ensure_ascii=False, indent=2) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    _state_git(state_root, "add", "--", BATCH_STATE_LEDGER.as_posix(), outcome_rel.as_posix())
+    staged = _state_git(state_root, "diff", "--cached", "--name-only").splitlines()
+    if set(staged) != {BATCH_STATE_LEDGER.as_posix(), outcome_rel.as_posix()}:
+        raise ValueError("batch outcome staged unexpected files")
+    _state_git(
+        state_root,
+        "-c",
+        "user.name=telegram-dispatch-state",
+        "-c",
+        "user.email=telegram-dispatch-state@users.noreply.github.com",
+        "commit",
+        "--only",
+        "-m",
+        f"Record batch outcome {envelope.workflow_run_id}/{envelope.workflow_run_attempt}",
+        "--",
+        BATCH_STATE_LEDGER.as_posix(),
+        outcome_rel.as_posix(),
+    )
+    committed = _state_git(state_root, "rev-parse", "HEAD")
+    parents = _state_git(state_root, "rev-list", "--parents", "-n", "1", committed).split()
+    if parents != [committed, base]:
+        raise ValueError("batch outcome commit does not extend exact claim")
+    _state_git(state_root, "push", "--no-force", "--no-follow-tags", "origin", f"{committed}:{ref}")
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [committed, ref]:
+        raise ValueError("batch outcome remote readback failed; reconcile without replay")
+    return outcome
+
+
+def _telegram_send_client() -> Any:
+    """Own one bounded HTTP client per single-attempt Telegram send."""
+    import httpx
+
+    return httpx.Client(timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15), trust_env=False)
+
+
+def _send_committed_batch(
+    root: Path,
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    envelope: DispatchEnvelope,
+    *,
+    calendar: QuoteBatchCalendar,
+    predecessor_queue: QuoteV6NativeQueue,
+    predecessor_ledger: TelegramLedger,
+    predecessor_ledger_bytes: bytes,
+    item: dict[str, Any],
+    review_path: str,
+    review_bytes: bytes,
+    github_get: Any,
+    github_token: str,
+    activation_version: Literal[1, 2] = 1,
+) -> dict[str, Any]:
+    """Dispatch one committed scheduled batch item under the shared writer lock.
+
+    The caller must hold the shared channel writer lock and create the exact
+    pre-send intent on the protected state ref. This method never authorizes a
+    package: it rechecks release admission, calendar and quality immediately
+    before the single provider call. Any post-claim failure requires reconciliation.
+    """
+    queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    if envelope.dispatch_mode != "scheduled" or envelope.scheduled_slot is None:
+        raise ValueError("batch dispatch requires one explicit scheduled slot")
+    if os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[envelope.scheduled_slot]:
+        raise ValueError("batch dispatch trigger does not match the exact scheduled slot")
+    expected_env = {
+        "GITHUB_EVENT_NAME": "schedule",
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_RUN_ID": envelope.workflow_run_id,
+        "GITHUB_RUN_ATTEMPT": envelope.workflow_run_attempt,
+        "GITHUB_SHA": envelope.github_sha,
+        "GITHUB_WORKFLOW_SHA": envelope.github_workflow_sha,
+    }
+    if any(os.environ.get(key) != value for key, value in expected_env.items()):
+        raise ValueError("batch dispatch requires exact scheduled main workflow provenance")
+    if os.environ.get("GITHUB_REPOSITORY", "").casefold() != "fedormilovanov/video-channel-manager":
+        raise ValueError("batch dispatch requires the exact canonical repository")
+    token = os.environ.get("LORDCHRIST_TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("missing Telegram credential")
+    require_reviewed_calendar_binding(calendar, queue, review_bytes)
+    post = next(post for post in queue.posts if post.publication_id == envelope.publication_id)
+    snapshot = ledger.model_copy(deep=True)
+    snapshot.entries[post.publication_id] = LedgerEntry(
+        publication_id=post.publication_id, payload_sha256=post.payload_sha256
+    )
+
+    # Selection is evaluated on the state immediately before this exact intent;
+    # other unresolved entries and the historical ledger are never removed.
+    def check_selection(now: datetime) -> None:
+        selection = preview_planned_batch_next(
+            calendar,
+            queue,
+            snapshot,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor_ledger,
+            predecessor_ledger_bytes=predecessor_ledger_bytes,
+            now=now,
+        )
+        if selection.publication_id != envelope.publication_id:
+            raise ValueError(f"batch dispatch is not the planned strict-next item: {selection.reason}")
+        require_quote_send_window(
+            prepared_at_utc=envelope.prepared_at_utc,
+            dispatch_mode=envelope.dispatch_mode,
+            scheduled_slot=envelope.scheduled_slot,
+            now=now,
+            run_attempt=envelope.workflow_run_attempt,
+        )
+        age = now - envelope.target.checked_at_utc
+        if not -timedelta(minutes=1) <= age <= timedelta(minutes=15):
+            raise ValueError("batch dispatch target proof is stale")
+        if (root.resolve() / STATE_PATH / STATE_LEDGER).read_bytes() != predecessor_ledger_bytes:
+            raise ValueError("batch dispatch predecessor differs from protected state")
+        if not any(
+            entry.state == "published"
+            and entry.provider_effect == "verified"
+            and entry.dispatch_mode == "manual"
+            and entry.message_id is not None
+            and entry.actual_chat_id == envelope.target.chat_id
+            and entry.bot_id == envelope.target.bot_id
+            for track in (predecessor_ledger, ledger)
+            for entry in track.entries.values()
+        ):
+            raise ValueError("scheduled batch dispatch requires an exact verified manual canary")
+
+    def check_admission() -> None:
+        require_successor_item_admission(
+            item,
+            expected_release_id=queue.release_id,
+            github_get=github_get,
+            github_token=github_token,
+            review_path=review_path,
+            review_bytes=review_bytes,
+            expected_post=post,
+            activation_version=activation_version,
+        )
+
+    def check_quality() -> None:
+        require_successful_quality_run(
+            api_url="https://api.github.com",
+            repository="FedorMilovanov/video-channel-manager",
+            token=github_token,
+            workflow_file="ci.yml",
+            head_sha=envelope.github_sha,
+            wait_seconds=0,
+        )
+
+    def check_preaccepted_binding() -> None:
+        if activation_version != 2:
+            return
+        active = _load_exact_preaccepted_source(root, envelope.github_sha)
+        if (
+            active.queue != queue
+            or active.review_bytes != review_bytes
+            or active.calendar != calendar
+            or active.items.get(post.publication_id) != item
+            or review_path != BATCH_REVIEW_PATH.as_posix()
+        ):
+            raise ValueError("preaccepted batch differs from exact active source inputs")
+
+    check_selection(utc_now())
+    check_preaccepted_binding()
+    check_admission()
+    check_quality()
+    guard_cross_track(root, own_quote_batch_intent=envelope)
+    require_resolved_charnock_reissues(root.resolve() / STATE_PATH)
+    _consume_batch_intent(root, queue, ledger, envelope)
+    check_preaccepted_binding()
+    check_admission()
+    check_quality()
+    guard_cross_track(root, own_quote_batch_intent=envelope, require_quote_batch_claim=True)
+    require_resolved_charnock_reissues(root.resolve() / STATE_PATH)
+    check_selection(utc_now())
+    rich, plain, _entities = make_rendered_batch(post)
+    if envelope.text != plain:
+        raise ValueError("batch dispatch differs from exact reviewed render")
+    message: Any = None
+    try:
+        with _telegram_send_client() as client:
+            message = _api_call(
+                client,
+                api_base="https://api.telegram.org",
+                token=token,
+                method="sendMessage",
+                mutation=True,
+                payload={
+                    "chat_id": envelope.target.chat_id,
+                    "text": rich,
+                    "parse_mode": "HTML",
+                    "link_preview_options": {"is_disabled": True},
+                },
+            )
+    except Exception:
+        # No retry: a timeout or other exception can hide a successful send.
+        message = None
+    return _persist_batch_provider_outcome(
+        root,
+        queue,
+        ledger,
+        envelope,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor_ledger,
+        predecessor_ledger_bytes=predecessor_ledger_bytes,
+        message=message,
+        observed_at=utc_now(),
+    )
+
+
+def initialize_batch_ledger(
+    root: Path, *, confirm: str, github_get: Any, github_token: str, automatic: bool = False
+) -> dict[str, Any]:
+    """Create the first protected batch ledger, once, without contacting Telegram.
+
+    The caller must hold the shared channel lock. Manual initialization requires
+    an owner-bound confirmation; scheduled initialization additionally proves
+    the exact open slot, due item, target and canary before any state write.
+    Initialization itself does not send or authorize a later provider call.
+    Any ambiguous push/readback needs reconciliation.
+    """
+    import re
+
+    root = root.resolve()
+    sha = os.environ.get("GITHUB_SHA", "")
+    expected = {
+        "GITHUB_EVENT_NAME": "schedule" if automatic else "workflow_dispatch",
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_REPOSITORY": "FedorMilovanov/video-channel-manager",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_WORKFLOW_REF": "FedorMilovanov/video-channel-manager/.github/workflows/lordchrist-quote-v6-publisher.yml@refs/heads/main",
+    }
+    if not automatic:
+        expected["GITHUB_ACTOR"] = "FedorMilovanov"
+    if any(os.environ.get(key) != value for key, value in expected.items()) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("batch initialization requires the exact permitted main workflow")
+    if automatic and confirm:
+        raise ValueError("scheduled batch initialization cannot accept a manual confirmation")
+    if os.environ.get("GITHUB_WORKFLOW_SHA") != sha:
+        raise ValueError("batch initialization workflow SHA differs from main")
+    if (
+        Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root
+        or _state_git(root, "rev-parse", "HEAD") != sha
+    ):
+        raise ValueError("batch initialization requires the exact main source checkout")
+    if _state_git(root, "status", "--porcelain=v1", "--untracked-files=no"):
+        raise ValueError("batch initialization requires clean tracked source")
+    context = load_batch_release_context(root)
+    if context is None:
+        raise ValueError("batch initialization requires an exact active release")
+    for path in (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH):
+        if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
+            raise ValueError("batch initialization requires tracked exact release inputs")
+    state_root = root / STATE_PATH
+    if (
+        state_root.resolve() != state_root
+        or Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root
+    ):
+        raise ValueError("batch initialization requires the canonical protected checkout")
+    _require_state_origin(state_root)
+    if _state_git(state_root, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise ValueError("batch initialization requires clean protected state")
+    if _state_git(state_root, "rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("batch initialization requires complete protected state history")
+    base = _state_git(state_root, "rev-parse", "HEAD")
+    ref = "refs/heads/state/lordchrist-telegram"
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [base, ref]:
+        raise ValueError("batch initialization state is not the exact current remote")
+    expected_confirmation = f"INIT-BATCH:{context.queue.digest}:{sha256_prefixed(context.review_bytes)}:{base}"
+    if not automatic and confirm != expected_confirmation:
+        raise ValueError("batch initialization requires exact queue, review and protected-state confirmation")
+    ledger_path = state_root / BATCH_STATE_LEDGER
+    evidence_dir = state_root / "content/telegram/lordchrist/dispatches/quote-batch"
+    if (
+        ledger_path.resolve() != ledger_path
+        or ledger_path.exists()
+        or ledger_path.is_symlink()
+        or evidence_dir.resolve() != evidence_dir
+        or evidence_dir.exists()
+        or evidence_dir.is_symlink()
+    ):
+        raise ValueError("batch ledger or dispatch history already exists; never reinitialize")
+    if _state_git(
+        state_root,
+        "log",
+        "--format=%H",
+        base,
+        "--",
+        BATCH_STATE_LEDGER.as_posix(),
+        "content/telegram/lordchrist/dispatches/quote-batch",
+    ):
+        raise ValueError("batch state existed in protected history; never reinitialize")
+    if _state_git(state_root, "ls-files", "-v", "--", STATE_LEDGER.as_posix()) != f"H {STATE_LEDGER.as_posix()}":
+        raise ValueError("batch initialization requires tracked predecessor ledger")
+    raw_predecessor = _read_batch_release_file(state_root, STATE_LEDGER)
+    assert raw_predecessor is not None
+    predecessor = TelegramLedger.model_validate(json.loads(raw_predecessor, object_pairs_hook=unique_json_object))
+    predecessor_queue = dispatch_release_and_queue(root)
+    proof = verify_predecessor_terminal(predecessor_queue, predecessor, raw_ledger_bytes=raw_predecessor)
+    if (context.queue.predecessor_queue_digest, context.queue.predecessor_ledger_sha256) != (
+        proof.predecessor_queue_digest,
+        proof.predecessor_ledger_sha256,
+    ):
+        raise ValueError("batch initialization predecessor differs from reviewed queue")
+    ledger = _pending_batch_ledger(context.queue)
+    # Validate full queue coverage and deduplication, regardless of whether the
+    # current daily slot happens to be closed; this is not a dispatch preview.
+    preview_batch_next(
+        context.queue,
+        ledger,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor,
+        predecessor_ledger_bytes=raw_predecessor,
+        now=utc_now(),
+        mode="manual",
+        max_daily_quotes=3,
+    )
+    for post in context.queue.posts:
+        require_successor_item_admission(
+            context.items[post.publication_id],
+            expected_release_id=context.queue.release_id,
+            github_get=github_get,
+            github_token=github_token,
+            review_path=BATCH_REVIEW_PATH.as_posix(),
+            review_bytes=context.review_bytes,
+            expected_post=post,
+            activation_version=context.activation_version,
+        )
+    guard_cross_track(root)
+    if automatic:
+        # Eligibility is proved on the exact terminal predecessor and first
+        # calendar item, not inferred from a missing successor file.
+        now = utc_now()
+        slot = resolve_quote_slot(now)
+        if slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[slot]:
+            raise ValueError("scheduled batch initialization requires the exact open slot trigger")
+        selection = preview_planned_batch_next(
+            context.calendar,
+            context.queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor,
+            predecessor_ledger_bytes=raw_predecessor,
+            now=now,
+        )
+        if selection.publication_id != context.queue.posts[0].publication_id:
+            raise ValueError("scheduled batch initialization requires the planned strict-next item")
+        if not any(
+            entry.state == "published"
+            and entry.provider_effect == "verified"
+            and entry.dispatch_mode == "manual"
+            and entry.message_id is not None
+            and entry.actual_chat_id == EXPECTED_CHAT_ID
+            and entry.bot_id == EXPECTED_BOT_ID
+            for entry in predecessor.entries.values()
+        ):
+            raise ValueError("scheduled batch initialization requires an exact verified manual canary")
+        require_resolved_charnock_reissues(state_root)
+        target_from_provider()  # Read-only exact bot/channel target preflight.
+    quality_args = dict(
+        api_url="https://api.github.com",
+        repository="FedorMilovanov/video-channel-manager",
+        token=github_token,
+        workflow_file="ci.yml",
+        head_sha=sha,
+        wait_seconds=0,
+    )
+    require_successful_quality_run(**quality_args)
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [base, ref]:
+        raise ValueError("batch initialization state advanced during review")
+    if (state_root / STATE_LEDGER).read_bytes() != raw_predecessor:
+        raise ValueError("batch initialization predecessor changed during review")
+    guard_cross_track(root)
+    require_successful_quality_run(**quality_args)
+    if automatic:
+        now = utc_now()
+        slot = resolve_quote_slot(now)
+        if slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[slot]:
+            raise ValueError("scheduled batch initialization slot expired before state write")
+        selected = preview_planned_batch_next(
+            context.calendar,
+            context.queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor,
+            predecessor_ledger_bytes=raw_predecessor,
+            now=now,
+        )
+        if selected.publication_id != context.queue.posts[0].publication_id:
+            raise ValueError("scheduled batch initialization selection changed before state write")
+        require_resolved_charnock_reissues(state_root)
+    if context.activation_version == 2 and _load_exact_preaccepted_source(root, sha) != context:
+        raise ValueError("preaccepted batch source changed before initialization")
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    with ledger_path.open("x", encoding="utf-8", newline="\n") as handle:
+        handle.write(ledger.model_dump_json(indent=2) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    relative = BATCH_STATE_LEDGER.as_posix()
+    _state_git(state_root, "add", "--", relative)
+    if _state_git(state_root, "diff", "--cached", "--name-only").splitlines() != [relative]:
+        raise ValueError("batch initialization staged unexpected files")
+    _state_git(
+        state_root,
+        "-c",
+        "user.name=telegram-dispatch-state",
+        "-c",
+        "user.email=telegram-dispatch-state@users.noreply.github.com",
+        "commit",
+        "--only",
+        "-m",
+        "Initialize exact reviewed quote batch ledger",
+        "--",
+        relative,
+    )
+    committed = _state_git(state_root, "rev-parse", "HEAD")
+    if _state_git(state_root, "rev-list", "--parents", "-n", "1", committed).split() != [committed, base]:
+        raise ValueError("batch initialization commit does not extend exact state")
+    _state_git(state_root, "push", "--no-force", "--no-follow-tags", "origin", f"{committed}:{ref}")
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [committed, ref]:
+        raise ValueError("batch initialization remote readback failed; reconcile without replay")
+    recorded = QuoteBatchLedger.model_validate(
+        json.loads(_state_git(state_root, "show", f"{committed}:{relative}"), object_pairs_hook=unique_json_object)
+    )
+    if recorded != ledger or (state_root / STATE_LEDGER).read_bytes() != raw_predecessor:
+        raise ValueError("batch initialization readback differs; reconcile without replay")
+    return {
+        "initialized": True,
+        "release_id": context.queue.release_id,
+        "queue_digest": context.queue.digest,
+        "state_commit": committed,
+    }
+
+
+def run_scheduled_batch(root: Path, *, github_get: Any, github_token: str) -> dict[str, Any]:
+    """Run one planned successor under the workflow's shared channel lock.
+
+    Only the exact scheduled main workflow may call this function. An absent
+    activation or an unplanned slot is a no-op; uncertain state is an error.
+    The workflow must hold ``lordchrist-telegram-publisher`` throughout.
+    """
+    import re
+
+    root = root.resolve()
+    sha = os.environ.get("GITHUB_SHA", "")
+    expected = {
+        "GITHUB_EVENT_NAME": "schedule",
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_REPOSITORY": "FedorMilovanov/video-channel-manager",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_WORKFLOW_REF": "FedorMilovanov/video-channel-manager/.github/workflows/lordchrist-quote-v6-publisher.yml@refs/heads/main",
+    }
+    if any(os.environ.get(key) != value for key, value in expected.items()) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("batch writer requires the exact scheduled canonical main workflow")
+    if os.environ.get("GITHUB_WORKFLOW_SHA") != sha:
+        raise ValueError("batch writer workflow SHA differs from scheduled main")
+    if (
+        Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root
+        or _state_git(root, "rev-parse", "HEAD") != sha
+    ):
+        raise ValueError("batch writer requires the exact scheduled checkout")
+    # The nested protected checkout is deliberately untracked in the source
+    # tree. Reject changes to tracked source, then require every active release
+    # input to be a tracked, ordinary index entry in this exact commit.
+    if _state_git(root, "status", "--porcelain=v1", "--untracked-files=no"):
+        raise ValueError("batch writer requires a clean tracked source checkout")
+    context = load_batch_release_context(root)
+    if context is not None:
+        for path in (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH):
+            relative = path.as_posix()
+            if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
+                raise ValueError("batch release inputs must be tracked in exact scheduled source")
+    now = utc_now()
+    current_slot = resolve_quote_slot(now)
+    if current_slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[current_slot]:
+        return {"sent": False, "status": "closed", "reason": "trigger does not match the current batch slot"}
+    hint = preview_batch_schedule(root, now=now, github_get=github_get, github_token=github_token)
+    if hint["status"] != "candidate":
+        return {"sent": False, "status": hint["status"], "reason": hint.get("reason")}
+    context = load_batch_release_context(root)
+    if context is None:
+        raise ValueError("batch activation disappeared after preview")
+    if hint.get("needs_initialization") is True:
+        initialize_batch_ledger(root, confirm="", github_get=github_get, github_token=github_token, automatic=True)
+    state_root = root / STATE_PATH
+    raw_predecessor = _read_batch_release_file(state_root, STATE_LEDGER)
+    raw_batch = _read_batch_release_file(state_root, BATCH_STATE_LEDGER)
+    assert raw_predecessor is not None and raw_batch is not None
+    predecessor = TelegramLedger.model_validate(json.loads(raw_predecessor, object_pairs_hook=unique_json_object))
+    ledger = QuoteBatchLedger.model_validate(json.loads(raw_batch, object_pairs_hook=unique_json_object))
+    predecessor_queue = dispatch_release_and_queue(root)
+    slot = resolve_quote_slot(now)
+    if slot is None:
+        raise ValueError("batch schedule closed after preview")
+    if not any(
+        entry.state == "published"
+        and entry.provider_effect == "verified"
+        and entry.dispatch_mode == "manual"
+        and entry.message_id is not None
+        and entry.actual_chat_id == EXPECTED_CHAT_ID
+        and entry.bot_id == EXPECTED_BOT_ID
+        for track in (predecessor, ledger)
+        for entry in track.entries.values()
+    ):
+        raise ValueError("scheduled batch dispatch requires an exact verified manual canary")
+    require_successful_quality_run(
+        api_url="https://api.github.com",
+        repository="FedorMilovanov/video-channel-manager",
+        token=github_token,
+        workflow_file="ci.yml",
+        head_sha=sha,
+        wait_seconds=0,
+    )
+    guard_cross_track(root)
+    proof, _token = target_from_provider()
+    now = utc_now()
+    selected_id = hint["publication_id"]
+    if selected_id not in context.items:
+        raise ValueError("batch candidate changed after preview")
+    envelope, prepared = prepare_batch_intent_preview(
+        context.queue,
+        ledger,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor,
+        predecessor_ledger_bytes=raw_predecessor,
+        item=context.items[selected_id],
+        review_path=BATCH_REVIEW_PATH.as_posix(),
+        review_bytes=context.review_bytes,
+        github_get=github_get,
+        github_token=github_token,
+        target=proof,
+        mode="scheduled",
+        scheduled_slot=slot,
+        expected_id=None,
+        now=now,
+        run_id=os.environ["GITHUB_RUN_ID"],
+        run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+        github_sha=sha,
+        github_workflow_sha=os.environ["GITHUB_WORKFLOW_SHA"],
+        calendar=context.calendar,
+        activation_version=context.activation_version,
+    )
+    if envelope.publication_id != selected_id:
+        raise ValueError("batch candidate changed while preparing intent")
+    require_successful_quality_run(
+        api_url="https://api.github.com",
+        repository="FedorMilovanov/video-channel-manager",
+        token=github_token,
+        workflow_file="ci.yml",
+        head_sha=sha,
+        wait_seconds=0,
+    )
+    guard_cross_track(root)
+    if context.activation_version == 2 and _load_exact_preaccepted_source(root, sha) != context:
+        raise ValueError("preaccepted batch source changed before intent")
+    _persist_batch_intent(root, context.queue, ledger, prepared, envelope, predecessor_ledger_bytes=raw_predecessor)
+    outcome = _send_committed_batch(
+        root,
+        context.queue,
+        prepared,
+        envelope,
+        calendar=context.calendar,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor,
+        predecessor_ledger_bytes=raw_predecessor,
+        item=context.items[selected_id],
+        review_path=BATCH_REVIEW_PATH.as_posix(),
+        review_bytes=context.review_bytes,
+        github_get=github_get,
+        github_token=github_token,
+        activation_version=context.activation_version,
+    )
+    return {
+        "sent": outcome.get("state") == "published" and outcome.get("provider_effect") == "verified",
+        "outcome": outcome,
+    }
+
+
 def _require_v6_send_window(envelope: DispatchEnvelope, now: datetime) -> None:
     prepared = envelope.prepared_at_utc
     if (
@@ -525,11 +1974,9 @@ def send(root: Path) -> int:
     # A slow state transaction must not extend the publication lease.
     _require_v6_send_window(envelope, utc_now())
     # Never retry sendMessage. If outcome is ambiguous, leave a blocking may_exist state.
-    import httpx
-
     rejection = None
     try:
-        with httpx.Client(timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15), trust_env=False) as client:
+        with _telegram_send_client() as client:
             msg = _api_call(
                 client,
                 api_base="https://api.telegram.org",
@@ -1267,6 +2714,8 @@ def main() -> int:
             "resolve-blocked",
             "prepare",
             "send",
+            "scheduled-batch",
+            "initialize-batch",
         ),
     )
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -1320,6 +2769,16 @@ def main() -> int:
         return 0
     if args.command == "prepare":
         return prepare(root, mode=args.mode, expected_id=args.publication_id)
+    if args.command == "initialize-batch":
+        result = initialize_batch_ledger(
+            root, confirm=args.confirm, github_get=_get_json, github_token=os.environ.get("GITHUB_TOKEN", "")
+        )
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
+    if args.command == "scheduled-batch":
+        result = run_scheduled_batch(root, github_get=_get_json, github_token=os.environ.get("GITHUB_TOKEN", ""))
+        print(json.dumps(result, ensure_ascii=False))
+        return 2 if "outcome" in result and not result["sent"] else 0
     return send(root)
 
 

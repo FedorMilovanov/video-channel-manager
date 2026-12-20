@@ -790,6 +790,16 @@
       "status": "independent_tool"
     },
     {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_quote_successor.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "b52405962cd98446c7560af056a52ed2454ab9b2742f804038a4e20ca8821f07",
+      "status": "independent_tool"
+    },
+    {
       "callers": [
         ".github/workflows/lordchrist-quote-v6-publisher.yml"
       ],
@@ -798,7 +808,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "561c066bc8fdd20b8ec1d0e1dd12ab902ef5ae1abeee3a6aa42926791262b565",
+      "sha256": "d77950a36134cfc3716d04e420e9e357906c51d1c83407d1255701e6fbad22b6",
       "status": "independent_tool"
     },
     {

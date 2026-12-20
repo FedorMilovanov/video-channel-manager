@@ -1,0 +1,18 @@
+{
+  "id": "A33",
+  "kind": "alternative_continuous_source_span_not_original_a33",
+  "status": "INERT_TRANSLATION_AND_MEANING_REVIEW",
+  "source_url": "https://www.spurgeon.org/sermons/jesus",
+  "source_location": "Sermon 1434, section I, paragraph on Emmanuel; two consecutive sentences before O Jesus",
+  "source_span": "Indeed, brethren, he is Jesus, the Saviour, because he is Emmanuel, God with us; and as soon as he was born, and so became Emmanuel, the incarnate God, he became by that very fact Jesus, the Saviour. By coming down from heaven into this earth, and taking upon himself our nature, he bridged the otherwise bridgeless gulf between God and man: by suffering in that human nature and imparting through his divine nature an infinite efficacy to those sufferings he removed that which would have destroyed us, and brought us everlasting life and salvation.",
+  "source_span_sha256": "sha256:47064fb9b725bb66ddd6c93f86ac9ae3a04c8ead23687c39221a13ae0a6cecae",
+  "russian_proposed": "Воистину, братья, Он — Иисус, Спаситель, потому что Он — Эммануил, Бог с нами; и, родившись и став таким образом Эммануилом, воплощённым Богом, Он тем самым стал Иисусом, Спасителем. Сойдя с небес на землю и приняв нашу природу, Он перекинул мост через пропасть между Богом и человеком, через которую иначе не было бы моста; пострадав в этой человеческой природе и придав Своим страданиям бесконечную действенность через Свою божественную природу, Он устранил то, что погубило бы нас, и принёс нам вечную жизнь и спасение.",
+  "russian_sha256": "sha256:adfa5317fa303c9fdf9626c742408392d77772764b59b14557f489e8ec9446ea",
+  "quote_sender_payload": false,
+  "queue_modified": false,
+  "gates": [
+    "HOLD_TRANSLATION",
+    "HOLD_MEANING",
+    "HOLD_INDEPENDENT_READER"
+  ]
+}
