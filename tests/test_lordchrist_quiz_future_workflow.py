@@ -223,6 +223,8 @@ def test_future_quiz_workflow_contract_and_shared_lock() -> None:
     assert "validate-series" in gate_run
     assert "--require-release-authorized" in gate_run
     assert "validate-admitted-slot" in gate_run
+    assert 'series_num="${BASH_REMATCH[1]}"' in gate_run
+    assert "lordchrist-quiz-s${series_num}-" in gate_run
 
     # Reconcile steps must never receive bot tokens or secrets and must not block on unrelated CI.
     ci_gate_step = next(
@@ -1041,6 +1043,18 @@ def test_future_quiz_outcome_artifact_recovery_round_trip(
             source_run_id=run_id,
             source_run_attempt=attempt,
             requested_publication_id=pub_id,
+            now=now,
+        )
+
+    with pytest.raises(ValueError, match="publication_id series differs from persisted dispatch release_id"):
+        outcome_art.prove_provider_outcome_artifact(
+            run_payload=run_payload,
+            jobs_payload=jobs_payload,
+            artifacts_payload=artifacts_payload,
+            dispatch=_mk_dispatch(dispatch_pub_id="lordchrist-quiz-s06-chronography-354"),
+            source_run_id=run_id,
+            source_run_attempt=attempt,
+            requested_publication_id="lordchrist-quiz-s06-chronography-354",
             now=now,
         )
 

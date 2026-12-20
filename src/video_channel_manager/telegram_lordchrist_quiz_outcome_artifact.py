@@ -30,8 +30,8 @@ WORKFLOW_PATH = ".github/workflows/lordchrist-quiz-series-04-poster.yml"
 FUTURE_WORKFLOW_PATH = ".github/workflows/lordchrist-quiz-future-poster.yml"
 ALLOWED_WORKFLOW_PATHS = frozenset({WORKFLOW_PATH, FUTURE_WORKFLOW_PATH})
 ALLOWED_EVENTS = frozenset({"schedule", "workflow_dispatch"})
-_FUTURE_PUBLICATION_RE = re.compile(r"lordchrist-quiz-s(?:0[5-9]|[1-9][0-9])-[a-z0-9-]+\Z")
-_FUTURE_RELEASE_RE = re.compile(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])-v1\Z")
+_FUTURE_PUBLICATION_RE = re.compile(r"lordchrist-quiz-s(0[5-9]|[1-9][0-9])-[a-z0-9-]+\Z")
+_FUTURE_RELEASE_RE = re.compile(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v1\Z")
 ARTIFACT_NAME_PREFIX = "lordchrist-quiz-series-outcome-"
 OUTCOME_FILENAME = "lordchrist-quiz-series-outcome.json"
 PERSIST_STEP = "Persist exact intent in release ledger before mutation"
@@ -92,10 +92,14 @@ def prove_provider_outcome_artifact(
         if not requested_publication_id.startswith("lordchrist-quiz-s04-"):
             raise ValueError("requested publication_id is not a Series 04 quiz item")
     else:
-        if _FUTURE_PUBLICATION_RE.fullmatch(requested_publication_id) is None:
+        pub_match = _FUTURE_PUBLICATION_RE.fullmatch(requested_publication_id)
+        if pub_match is None:
             raise ValueError("requested publication_id is not a future Series 05+ quiz item")
-        if _FUTURE_RELEASE_RE.fullmatch(dispatch.release_id) is None:
+        rel_match = _FUTURE_RELEASE_RE.fullmatch(dispatch.release_id)
+        if rel_match is None:
             raise ValueError("persisted dispatch release_id is not a future Series 05+ quiz release")
+        if pub_match.group(1) != rel_match.group(1):
+            raise ValueError("requested publication_id series differs from persisted dispatch release_id")
 
     head_sha = str(run_payload.get("head_sha") or "")
     if head_sha != dispatch.github_sha:

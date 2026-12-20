@@ -139,6 +139,7 @@ jobs:
             echo "future quiz workflow supports only lordchrist-quiz-series-05+" >&2
             exit 3
           }
+          series_num="${BASH_REMATCH[1]}"
           if [[ -n "$RELEASE_DIGEST" && ! "$RELEASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
             echo "release_digest must be sha256:<64-hex>" >&2
             exit 3
@@ -209,8 +210,8 @@ jobs:
                 "${digest_args[@]}"
               ;;
             publish-exact-slot)
-              [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s(0[5-9]|[1-9][0-9])-[a-z0-9-]+$ ]] || {
-                echo "exact-slot dispatch requires one future series publication_id" >&2
+              [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s${series_num}-[a-z0-9-]+$ ]] || {
+                echo "exact-slot dispatch requires one matching future series publication_id" >&2
                 exit 3
               }
               [[ "$CONFIRM" == "PUBLISH-SLOT:@lordchrist:$SERIES_ID:$PUBLICATION_ID" ]] || {
@@ -237,8 +238,8 @@ jobs:
                 echo "source_run_attempt must be a positive integer" >&2
                 exit 2
               }
-              [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s(0[5-9]|[1-9][0-9])-[a-z0-9-]+$ ]] || {
-                echo "publication_id must be an exact future series quiz id" >&2
+              [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s${series_num}-[a-z0-9-]+$ ]] || {
+                echo "publication_id must match exact future series quiz id" >&2
                 exit 2
               }
               expected_confirm="RECOVER-LORDCHRIST-QUIZ:$SOURCE_RUN_ID:$SOURCE_RUN_ATTEMPT:$PUBLICATION_ID"
