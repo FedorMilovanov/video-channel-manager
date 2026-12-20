@@ -1,0 +1,27 @@
+[Unit]
+Description=Independent Linux cloud dispatcher for @lordchrist shared GitHub Actions writers
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vcm-cloud-dispatch
+Group=vcm-cloud-dispatch
+WorkingDirectory=/opt/vcm-cloud-dispatch/repo
+Environment=PYTHONPATH=src:.
+LoadCredential=github-dispatch:/etc/vcm-cloud-dispatch/github-dispatch
+ExecStart=/bin/sh -ec 'GH_TOKEN="$(cat "${CREDENTIALS_DIRECTORY}/github-dispatch")"; test -n "$GH_TOKEN"; export GH_TOKEN; exec /opt/vcm-cloud-dispatch/venv/bin/python -B -m scripts.lordchrist_cloud_dispatch --dispatch --state-dir /var/lib/vcm-cloud-dispatch'
+StateDirectory=vcm-cloud-dispatch
+StateDirectoryMode=0700
+TimeoutStartSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+LimitCORE=0
