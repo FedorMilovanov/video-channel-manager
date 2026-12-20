@@ -159,3 +159,43 @@ def test_preflight_never_replays_verified_receipt(
     path.write_text(json.dumps(ledger))
     with pytest.raises(ValueError, match="not fresh strict-next"):
         preflight_future_quiz(**args)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        '{"schema_name":"x","schema_name":"y"}',
+        "[]",
+        "null",
+    ],
+)
+def test_preflight_rejects_ambiguous_activation(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue], bad: str
+) -> None:
+    args, calls, _ = ready
+    args["activation_path"].write_text(bad, encoding="utf-8")
+    with pytest.raises(ValueError):
+        preflight_future_quiz(**args)
+    assert not calls
+
+
+def test_preflight_rejects_symlinked_activation_and_ledger(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue], tmp_path: Path
+) -> None:
+    args, _, _ = ready
+    activation = args["activation_path"]
+    original = tmp_path / "real-activation.json"
+    original.write_bytes(activation.read_bytes())
+    activation.unlink()
+    activation.symlink_to(original)
+    with pytest.raises(ValueError, match="activation may not be a symlink"):
+        preflight_future_quiz(**args)
+    activation.unlink()
+    activation.write_bytes(original.read_bytes())
+    ledger = args["state_checkout"] / quiz.series_ledger_relative_path(args["series_id"])
+    saved = tmp_path / "real-ledger.json"
+    saved.write_bytes(ledger.read_bytes())
+    ledger.unlink()
+    ledger.symlink_to(saved)
+    with pytest.raises(ValueError, match="ledger may not be a symlink"):
+        preflight_future_quiz(**args)
