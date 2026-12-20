@@ -54,6 +54,8 @@ def test_workflow_exposes_guarded_publish_batch_fallback_under_shared_lock() -> 
 
     v6_step = steps["Determine exact v6 invocation"]
     assert "inputs.action != 'publish-batch'" in v6_step["if"]
+    prepare_step = steps["Preflight exact Telegram bot and prepare one quote (no provider write)"]
+    assert "inputs.action != 'publish-batch'" in prepare_step["if"]
 
 
 def test_run_scheduled_batch_manual_fallback_validates_owner_and_confirmation(
