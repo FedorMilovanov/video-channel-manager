@@ -105,6 +105,29 @@ def _lane(report: dict[str, Any], name: str) -> dict[str, Any]:
     return cast(dict[str, Any], next(row for row in report["lanes"] if row["lane"] == name))
 
 
+def test_duplicate_json_keys_in_repo_evidence_fail_closed_before_dispatch(tmp_path: Path) -> None:
+    client = FakeGitHubClient()
+    original_get_json = client.get_json
+    valid_calendar = json.dumps(client.quote_review["calendar"], ensure_ascii=False).encode("utf-8")
+    duplicate_review = b'{"calendar":{"slots":[]},"calendar":' + valid_calendar + b"}"
+
+    def get_json(path: str) -> Any:
+        if path.startswith(f"contents/{cd.QUOTE_REVIEW_PATH}?"):
+            return {
+                "encoding": "base64",
+                "content": base64.b64encode(duplicate_review).decode("ascii"),
+            }
+        return original_get_json(path)
+
+    client.get_json = get_json  # type: ignore[method-assign]
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+
+    assert _lane(report, "quote-batch")["action"] == "evidence_unknown"
+    assert client.dispatches == []
+
+
 def test_quote_batch_open_evening_slot_dry_run_then_dispatch_once(tmp_path: Path) -> None:
     client = FakeGitHubClient()
     now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)

@@ -363,6 +363,25 @@ def test_malformed_journal_records_fail_closed_before_dispatch(tmp_path: Path, e
     assert client.dispatches == []
 
 
+def test_duplicate_dispatches_key_in_journal_fails_closed_before_dispatch(tmp_path: Path) -> None:
+    state_dir = tmp_path / "duplicate-journal"
+    state_dir.mkdir()
+    # A default json.loads would keep the last key and erase the persisted intent,
+    # allowing the same slot to be dispatched again.
+    raw = (
+        '{"schema_version":1,'
+        '"dispatches":{"quote-batch:lordchrist-christmas-a01:2026-12-20:evening":{"status":"intent"}},'
+        '"dispatches":{}}'
+    )
+    (state_dir / "cloud-dispatch-journal.json").write_text(raw, encoding="utf-8")
+    client = _real_repo_client()
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    with pytest.raises(ValueError, match="journal is corrupt or unsupported"):
+        cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=state_dir, execute=True)
+    assert client.dispatches == []
+
+
 @pytest.mark.parametrize("schema_version", [None, 2, "1", True])
 def test_unsupported_journal_schema_fails_closed_before_dispatch(tmp_path: Path, schema_version: Any) -> None:
     state_dir = tmp_path / "unsupported-journal"

@@ -33,6 +33,7 @@ from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger, verify_ledger_against_release
 from video_channel_manager.telegram_publication_freshness import next_publication_freshness
+from video_channel_manager.telegram_evidence import unique_json_object
 
 REPO = "FedorMilovanov/video-channel-manager"
 API_BASE = f"https://api.github.com/repos/{REPO}"
@@ -165,7 +166,7 @@ def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, A
     ):
         raise ValueError(f"unexpected GitHub contents response for {path}@{ref}")
     raw = base64.b64decode(response["content"], validate=False).decode("utf-8")
-    parsed = json.loads(raw)
+    parsed = json.loads(raw, object_pairs_hook=unique_json_object)
     if not isinstance(parsed, dict):
         raise ValueError(f"expected JSON object for {path}@{ref}")
     return parsed
@@ -184,7 +185,10 @@ def _has_active_run(client: GitHubClient, workflow_file: str) -> bool:
 def _load_journal(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"schema_version": 1, "dispatches": {}}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    except (OSError, ValueError) as exc:
+        raise ValueError("cloud dispatch journal is corrupt or unsupported; refusing dispatch") from exc
     dispatches = data.get("dispatches") if isinstance(data, dict) else None
     if (
         not isinstance(data, dict)
