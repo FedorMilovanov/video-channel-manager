@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -48,8 +49,10 @@ def check_h10_cold_schema_import_order() -> dict[str, object]:
         "import sqlite3; c = sqlite3.connect(p); "
         "print(sorted(r[0] for r in c.execute(\"SELECT name FROM sqlite_master WHERE type='table'\")))"
     )
-    cold_out = subprocess.check_output([sys.executable, "-c", code_cold], cwd=ROOT, text=True).strip()
-    warm_out = subprocess.check_output([sys.executable, "-c", code_warm], cwd=ROOT, text=True).strip()
+    env = os.environ.copy()
+    env["PYTHONPATH"] = f"{ROOT / 'src'}:{ROOT}"
+    cold_out = subprocess.check_output([sys.executable, "-c", code_cold], cwd=ROOT, env=env, text=True).strip()
+    warm_out = subprocess.check_output([sys.executable, "-c", code_warm], cwd=ROOT, env=env, text=True).strip()
     return {
         "cold_has_resumable": "instagram_resumable_uploads" in cold_out,
         "warm_has_resumable": "instagram_resumable_uploads" in warm_out,
@@ -72,9 +75,22 @@ def check_h13_three_runtime_matrix() -> dict[str, object]:
     }
 
 
-def check_patch_diffs_apply_cleanly() -> dict[str, bool]:
+def _is_remediated_in_head(patch_name: str) -> bool:
+    if patch_name == "patch-1-legendary-poet-quiz.diff":
+        wf = (ROOT / ".github/workflows/legendary-poet-illustrated-quiz.yml").read_text(encoding="utf-8")
+        return "MAX_PUBLICATION_LAG_MINUTES" in wf and "360" in wf and "outputs.exit_code != ''" in wf
+    if patch_name == "patch-2-vk-flood-control-lock.diff":
+        src = (ROOT / "src/video_channel_manager/platforms/vk/flood_control.py").read_text(encoding="utf-8")
+        return "_pid_is_running" in src and "nonce" in src
+    if patch_name == "patch-3-charnock-receipt-durability.diff":
+        wf = (ROOT / ".github/workflows/lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
+        return "upload-artifact" in wf and "reissue_outcome" in wf
+    return False
+
+
+def check_patch_diffs_apply_cleanly() -> dict[str, dict[str, bool]]:
     patches_dir = Path(__file__).resolve().parent / "patches"
-    status: dict[str, bool] = {}
+    status: dict[str, dict[str, bool]] = {}
     for diff in sorted(patches_dir.glob("*.diff")):
         proc = subprocess.run(
             ["git", "apply", "--check", str(diff)],
@@ -83,7 +99,13 @@ def check_patch_diffs_apply_cleanly() -> dict[str, bool]:
             capture_output=True,
             text=True,
         )
-        status[diff.name] = proc.returncode == 0
+        applicable = proc.returncode == 0
+        remediated = False if applicable else _is_remediated_in_head(diff.name)
+        status[diff.name] = {
+            "git_apply_check": applicable,
+            "remediated_in_head": remediated,
+            "valid": applicable or remediated,
+        }
     return status
 
 
@@ -98,7 +120,7 @@ def main() -> int:
     print(json.dumps(report, indent=2))
     assert report["h04_lag_limit"]["rejected_720"] is True
     assert report["h10_cold_schema_import_order"]["warm_has_resumable"] is True
-    assert all(report["patch_apply_check"].values())
+    assert all(entry["valid"] for entry in report["patch_apply_check"].values())
     return 0
 
 

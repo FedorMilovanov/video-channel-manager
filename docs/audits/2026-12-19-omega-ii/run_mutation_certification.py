@@ -29,6 +29,7 @@ class SafetyMutation:
     new: str
     baseline_test_files: tuple[str, ...]
     veritas_test_file: str = "tests/test_omega_iii_veritas_certification.py"
+    alt_replacements: tuple[tuple[str, str], ...] = ()
 
 
 MUTATIONS: tuple[SafetyMutation, ...] = (
@@ -86,6 +87,12 @@ MUTATIONS: tuple[SafetyMutation, ...] = (
         old="            if len(current) == 2 and current[1] == nonce:",
         new="            if True:",
         baseline_test_files=("tests/test_vk_flood_control.py",),
+        alt_replacements=(
+            (
+                "            if len(current) == 3 and current[0] == host and current[2] == nonce:",
+                "            if True:",
+            ),
+        ),
     ),
     SafetyMutation(
         id="M7_telegram_drop_contradictory_response_check",
@@ -174,10 +181,13 @@ def run_suite(*, include_veritas: bool, json_output: Path | None) -> int:
         for mut in MUTATIONS:
             target = work / mut.rel_path
             orig = target.read_text(encoding="utf-8")
-            count = orig.count(mut.old)
-            if count != 1:
-                raise RuntimeError(f"{mut.id}: expected 1 match in {mut.rel_path}, got {count}")
-            target.write_text(orig.replace(mut.old, mut.new, 1), encoding="utf-8")
+            candidates = ((mut.old, mut.new), *mut.alt_replacements)
+            matched = [(old, new) for old, new in candidates if orig.count(old) == 1]
+            if len(matched) != 1:
+                counts = [orig.count(old) for old, _ in candidates]
+                raise RuntimeError(f"{mut.id}: expected 1 unique match in {mut.rel_path}, got counts={counts}")
+            old_str, new_str = matched[0]
+            target.write_text(orig.replace(old_str, new_str, 1), encoding="utf-8")
             try:
                 tests = list(mut.baseline_test_files)
                 if include_veritas and (work / mut.veritas_test_file).is_file():

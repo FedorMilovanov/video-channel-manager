@@ -1,25 +1,25 @@
-=== VCM OMEGA III VERITAS CERTIFICATION LOG ===
-Sat Dec 19 22:41:13 UTC 2026
-71149819f3d3f727b8beeaed2cefd2965d914280
+=== VCM OMEGA III VERITAS FINAL INTEGRATION CERTIFICATION LOG ===
+Sun Dec 20 06:01:23 UTC 2026
+Base main HEAD: f26c656d593278dbd5506394ef68820b66a0ee5b
 
 --- RUFF CHECK ---
 All checks passed!
 
 --- RUFF FORMAT CHECK ---
-1600 files already formatted
+1602 files already formatted
 
 --- MYPY SRC ---
 Success: no issues found in 354 source files
 
 --- REPRODUCE OMEGA II AUDIT ---
 {
-  "checked_at_utc": "2026-12-19T22:41:13.787752+00:00",
+  "checked_at_utc": "2026-12-20T06:01:34.210560+00:00",
   "h04_lag_limit": {
     "rejected_720": true,
     "accepted_360": "2026-12-09T21:00:00+00:00"
   },
   "h10_cold_schema_import_order": {
-    "cold_has_resumable": false,
+    "cold_has_resumable": true,
     "warm_has_resumable": true
   },
   "h13_three_runtime_matrix": {
@@ -30,27 +30,23 @@ Success: no issues found in 354 source files
     "httpx_status_error": "HTTPStatusError"
   },
   "patch_apply_check": {
-    "patch-1-legendary-poet-quiz.diff": true,
-    "patch-2-vk-flood-control-lock.diff": true,
-    "patch-3-charnock-receipt-durability.diff": true
+    "patch-1-legendary-poet-quiz.diff": {
+      "git_apply_check": false,
+      "remediated_in_head": true,
+      "valid": true
+    },
+    "patch-2-vk-flood-control-lock.diff": {
+      "git_apply_check": true,
+      "remediated_in_head": false,
+      "valid": true
+    },
+    "patch-3-charnock-receipt-durability.diff": {
+      "git_apply_check": true,
+      "remediated_in_head": false,
+      "valid": true
+    }
   }
 }
-
---- MUTATION CERTIFICATION (BASELINE ONLY) ---
-M1_cross_track_drop_may_exist                  -> SURVIVED (rc=0)
-M2_freshness_allow_over_360                    -> SURVIVED (rc=0)
-M3_charnock_drop_prepost_window                -> KILLED (rc=1)
-M4_charnock_drop_unique_msg_id                 -> KILLED (rc=1)
-M5_vk_flood_blind_release                      -> SURVIVED (rc=0)
-M7_telegram_drop_contradictory_response_check  -> KILLED (rc=4)
-M8_telegram_429_may_exist_flip                 -> KILLED (rc=4)
-M13_charnock_skip_deleted_msg_check            -> SURVIVED (rc=0)
-M14_telegraph_skip_outcome_intent_match        -> SURVIVED (rc=0)
-M15_cross_track_ignore_retired_filter          -> SURVIVED (rc=0)
-M16_vk_flood_skip_iso_tz_check                 -> SURVIVED (rc=0)
-M19_cross_track_ignore_single_predecessor_env  -> SURVIVED (rc=0)
-
-SUMMARY: 4/12 killed, 8 survived: ['M1_cross_track_drop_may_exist', 'M2_freshness_allow_over_360', 'M5_vk_flood_blind_release', 'M13_charnock_skip_deleted_msg_check', 'M14_telegraph_skip_outcome_intent_match', 'M15_cross_track_ignore_retired_filter', 'M16_vk_flood_skip_iso_tz_check', 'M19_cross_track_ignore_single_predecessor_env']
 
 --- MUTATION CERTIFICATION (WITH VERITAS TESTS) ---
 M1_cross_track_drop_may_exist                  -> KILLED (rc=1)
@@ -68,7 +64,7 @@ M19_cross_track_ignore_single_predecessor_env  -> KILLED (rc=1)
 
 SUMMARY: 12/12 killed, 0 survived: []
 
---- FULL PYTEST SUITE ---
+--- FULL PYTEST + COVERAGE RATCHET ---
 ........................................................................ [  0%]
 ........................................................................ [  1%]
 ........................................................................ [  2%]
@@ -102,8 +98,8 @@ SUMMARY: 12/12 killed, 0 survived: []
 ........................................................................ [ 30%]
 ........................................................................ [ 31%]
 ........................................................................ [ 32%]
+........................................................................ [ 32%]
 ........................................................................ [ 33%]
-........................................................................ [ 34%]
 ........................................................................ [ 34%]
 ........................................................................ [ 35%]
 ........................................................................ [ 36%]
@@ -114,7 +110,7 @@ SUMMARY: 12/12 killed, 0 survived: []
 ........................................................................ [ 41%]
 ........................................................................ [ 42%]
 ........................................................................ [ 43%]
-...........................s............................................ [ 44%]
+...............................s........................................ [ 44%]
 ........................................................................ [ 45%]
 ........................................................................ [ 46%]
 ........................................................................ [ 47%]
@@ -132,7 +128,7 @@ SUMMARY: 12/12 killed, 0 survived: []
 ........................................................................ [ 59%]
 ........................................................................ [ 60%]
 ........................................................................ [ 61%]
-....................................................ssss................ [ 62%]
+........................................................ssss............ [ 62%]
 ........................................................................ [ 63%]
 ........................................................................ [ 64%]
 ........................................................................ [ 65%]
@@ -155,12 +151,12 @@ SUMMARY: 12/12 killed, 0 survived: []
 ........................................................................ [ 82%]
 ........................................................................ [ 83%]
 ........................................................................ [ 84%]
+........................................................................ [ 84%]
 ........................................................................ [ 85%]
 ........................................................................ [ 86%]
 ........................................................................ [ 87%]
 ........................................................................ [ 88%]
 ........................................................................ [ 89%]
-........................................................................ [ 90%]
 ........................................................................ [ 90%]
 ........................................................................ [ 91%]
 ........................................................................ [ 92%]
@@ -171,7 +167,9 @@ SUMMARY: 12/12 killed, 0 survived: []
 ........................................................................ [ 97%]
 ........................................................................ [ 98%]
 ........................................................................ [ 99%]
-....................                                                     [100%]
+...................................                                      [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.11.2-final-0 ________________
 
-=== CERTIFICATION SUMMARY ===
-Mutation certification: 4/12 killed baseline -> 12/12 killed (0 survived) with VERITAS certification
+Coverage JSON written to file /tmp/cov-1314.json
+coverage ratchet: 354 modules at or above their recorded floors (total 90.70%)
