@@ -429,3 +429,112 @@ def test_pre_dispatch_directory_entry_is_fsynced_before_post(tmp_path: Path, mon
     assert _lane(report, "quote-batch")["dispatched"] is True
     assert directory_syncs
     assert len(client.dispatches) == 1
+
+
+def test_future_published_timestamp_is_rejected_before_daily_cap_dispatch(tmp_path: Path) -> None:
+    client = _RepoBackedClient(
+        quote_queue={
+            "posts": [
+                {"sequence": 1, "publication_id": "lordchrist-christmas-a01"},
+                {"sequence": 2, "publication_id": "lordchrist-christmas-a47"},
+            ]
+        },
+        quote_review={
+            "calendar": {
+                "slots": [
+                    {"scheduled_on": "2026-12-20", "slot": "morning", "publication_id": "lordchrist-christmas-a01"},
+                    {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a47"},
+                ]
+            }
+        },
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "scheduled_slot": "morning",
+                    "published_at_utc": "2026-12-21T07:05:00+00:00",
+                },
+                "lordchrist-christmas-a47": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                    "published_at_utc": None,
+                },
+            }
+        },
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    evening = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    report = cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True)
+
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == "future_published_timestamp"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    ("report", "cli_args", "expected_exit_code", "expected_execute"),
+    [
+        (
+            {"mode": "dispatch", "lanes": [{"action": "noop", "dispatched": False}]},
+            ("--dispatch",),
+            0,
+            True,
+        ),
+        (
+            {"mode": "dry-run", "lanes": [{"action": "dispatch", "dispatched": False}]},
+            (),
+            0,
+            False,
+        ),
+        (
+            {"mode": "dispatch", "lanes": [{"action": "dispatch", "dispatched": True}]},
+            ("--dispatch",),
+            0,
+            True,
+        ),
+        (
+            {"mode": "dispatch", "lanes": [{"action": "dispatch_failed_no_retry", "dispatched": False}]},
+            ("--dispatch",),
+            1,
+            True,
+        ),
+        (
+            {"status": "evidence_unknown", "mode": "dry-run", "lanes": []},
+            (),
+            1,
+            False,
+        ),
+        (
+            {"mode": "dispatch", "lanes": [{"action": "blocked", "dispatched": False}]},
+            ("--dispatch",),
+            1,
+            True,
+        ),
+    ],
+)
+def test_cli_exit_code_keeps_noop_and_dry_run_successful(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    report: dict[str, Any],
+    cli_args: tuple[str, ...],
+    expected_exit_code: int,
+    expected_execute: bool,
+) -> None:
+    monkeypatch.setenv("GH_TOKEN", "test-token")
+    monkeypatch.setattr(cd, "StdlibGitHubClient", lambda _token: object())
+    execute_values: list[bool] = []
+
+    def fake_evaluate(_client: Any, **kwargs: Any) -> dict[str, Any]:
+        execute_values.append(kwargs["execute"])
+        return report
+
+    monkeypatch.setattr(cd, "evaluate_and_dispatch", fake_evaluate)
+    args = [*cli_args, "--state-dir", str(tmp_path)]
+
+    assert cd.main(args) == expected_exit_code
+    assert execute_values == [expected_execute]
