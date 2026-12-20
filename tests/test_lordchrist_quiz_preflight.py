@@ -467,10 +467,14 @@ def test_future_claim_path_routing_does_not_grant_execution(
         require_execution_not_held(release)
 
 
-def test_future_series_protected_claim_is_one_shot_across_real_local_git_clones(
-    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize("effect", ["verified", "unknown", "crash"])
+def test_future_series_mock_sender_with_protected_claim_across_real_local_git_clones(
+    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    effect: str,
 ) -> None:
-    """Exercise the existing claim primitive alone; no sender or authority bypass."""
+    """Simulate missing future authority and provider; never enables the real sender."""
     from tests.test_telegram_multichannel_cli import _protected_runtime_checkout
     from video_channel_manager import telegram_multichannel_cli as cli
     from video_channel_manager.telegram_channel_profile import load_channel_profile
@@ -547,13 +551,73 @@ def test_future_series_protected_claim_is_one_shot_across_real_local_git_clones(
     # Actual public send path must remain quarantined, even for an exact synthetic intent.
     with pytest.raises(EditorialExecutionHold):
         cli._send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "outcome.json")
-    cli._consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
+    # Only this offline test substitutes the as-yet-unimplemented future
+    # authorization and provider; real production HOLD is never changed.
+    from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome, apply_provider_outcome
+    from video_channel_manager.telegram_multichannel_state import save_ledger
+    from video_channel_manager.telegram_multichannel_transport import GenericSendReceipt
+
+    monkeypatch.setattr(cli, "require_execution_not_held", lambda _: None)
+    calls: list[str] = []
+
+    def mock_sender(*args: Any) -> GenericProviderOutcome:
+        calls.append(effect)
+        if effect == "crash":
+            raise RuntimeError("offline crash after possible dispatch")
+        receipt = None
+        if effect == "verified":
+            receipt = GenericSendReceipt(
+                schema_name="video-channel-manager.telegram-generic-send-receipt",
+                schema_version=1,
+                project_key=profile.project_key,
+                publication_id=item.publication_id,
+                provider_payload_sha256=item.payload.provider_payload_sha256,
+                chat_id=target.chat_id,
+                chat_username=target.chat_username,
+                message_id=999,
+                message_url="https://t.me/lordchrist/999",
+                verified_at_utc=now,
+            )
+        return GenericProviderOutcome(
+            schema_name="video-channel-manager.telegram-generic-provider-outcome",
+            schema_version=1,
+            publication_id=item.publication_id,
+            provider_payload_sha256=item.payload.provider_payload_sha256,
+            intent_id=intent,
+            provider_effect="verified" if receipt else "may_exist",
+            receipt=receipt,
+            error=None if receipt else "offline ambiguous provider effect",
+        )
+
+    monkeypatch.setattr(cli, "_send_exact_payload", mock_sender)
+    output = tmp_path / "outcome.json"
+    if effect == "crash":
+        with pytest.raises(RuntimeError, match="offline crash"):
+            cli._send_persisted_once(profile, release, ledger_path, envelope, output)
+        assert not output.exists()
+    else:
+        outcome = cli._send_persisted_once(profile, release, ledger_path, envelope, output)
+        assert GenericProviderOutcome.model_validate_json(output.read_text(encoding="utf-8")) == outcome
+        applied = load_ledger(ledger_path, release)
+        apply_provider_outcome(applied, envelope, outcome)
+        save_ledger(ledger_path, applied)
+        evidence = root / "content/telegram/lordchrist/quiz-series-dispatches/777-1/outcome.json"
+        evidence.write_bytes(output.read_bytes())
+        cli._state_git(
+            root, "add", "--", ledger_path.relative_to(root).as_posix(), evidence.relative_to(root).as_posix()
+        )
+        cli._state_git(root, "commit", "--no-gpg-sign", "-m", "Offline outcome")
+        cli._state_git(root, "push", "origin", profile.state_branch)
     fresh = tmp_path / "fresh-claim-state"
     cli._state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
     fresh_ledger = fresh / ledger_path.relative_to(root)
-    with pytest.raises(ValueError, match="already claimed"):
-        cli._consume_protected_generic_intent(
-            profile, release, fresh_ledger, load_ledger(fresh_ledger, release), envelope
-        )
-    assert load_ledger(fresh_ledger, release).entries[item.publication_id].provider_effect == "may_exist"
-    assert not (tmp_path / "outcome.json").exists()
+    reloaded = load_ledger(fresh_ledger, release).entries[item.publication_id]
+    assert reloaded.state == {"verified": "published", "unknown": "unknown", "crash": "dispatching"}[effect]
+    assert reloaded.provider_effect == ("verified" if effect == "verified" else "may_exist")
+    expected_error = (
+        "already claimed" if effect == "crash" else "persisted ledger is not in conservative dispatching state"
+    )
+    with pytest.raises(ValueError, match=expected_error):
+        cli._send_persisted_once(profile, release, fresh_ledger, envelope, tmp_path / "second-outcome.json")
+    assert calls == [effect]
+    assert not (tmp_path / "second-outcome.json").exists()
