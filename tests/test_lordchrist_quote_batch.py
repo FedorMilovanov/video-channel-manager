@@ -4235,3 +4235,36 @@ def test_interrupted_batch_claim_blocks_repeat_without_provider_reconciliation(
         publisher._send_committed_batch(tmp_path, queue, ledger, envelope, **kwargs)
     assert len(calls) == (0 if interruption == "after_claim" else 1)
     assert (state / publisher.STATE_LEDGER).read_bytes() == predecessor_before
+
+
+@pytest.mark.parametrize("outcome_kind", ["file", "dangling_symlink"])
+def test_cross_track_witness_rejects_existing_outcome_with_dispatching_ledger(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome_kind: str
+) -> None:
+    """A remote outcome cannot be hidden by a stale dispatching ledger."""
+    from video_channel_manager.lordchrist_cross_track_effect_guard import require_no_cross_track_unresolved_effects
+
+    publisher, _queue, _ledger, envelope, state, _origin, evidence = _offline_batch_intent_fixture(
+        tmp_path, monkeypatch
+    )
+    outcome = state / evidence / "outcome.json"
+    if outcome_kind == "file":
+        outcome.write_text('{"state":"published"}\n', encoding="utf-8")
+    else:
+        outcome.symlink_to("missing-outcome")
+    git = publisher._state_git
+    git(state, "add", "--", outcome.relative_to(state).as_posix())
+    git(state, "commit", "--no-gpg-sign", "-m", "Offline outcome with stale ledger")
+    git(state, "push", "origin", "HEAD:state/lordchrist-telegram")
+    old_queue = ROOT / "content/telegram/lordchrist/archived-old-queues/verified-30-posts.json"
+    old_ledger = state / publisher.LEGACY_LEDGER
+    monkeypatch.setenv("LORDCHRIST_PREDECESSOR_QUEUE_PATH", str(old_queue))
+    monkeypatch.setenv("LORDCHRIST_PREDECESSOR_LEDGER_PATH", str(old_ledger))
+    with pytest.raises(ValueError, match="already has an outcome"):
+        require_no_cross_track_unresolved_effects(
+            profile_path=ROOT / publisher.PROFILE_PATH,
+            legacy_queue_path=ROOT / publisher.LEGACY_QUEUE,
+            legacy_ledger_path=old_ledger,
+            research_ledger_path=state / "content/telegram/lordchrist/research-v2/publication-ledger.json",
+            own_quote_batch_intent=envelope,
+        )
