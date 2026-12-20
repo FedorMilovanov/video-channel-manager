@@ -1253,6 +1253,58 @@ def test_deletion_requires_exact_owner_evidence_and_unambiguous_widget(monkeypat
         m._prove_owner_deletion({**entry, "publication_id": "different"}, root)
 
 
+def test_deletion_control_message_falls_back_when_1595_unavailable(monkeypatch) -> None:
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+    calls: list[str] = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        if "/1595?" in url:
+            return m.httpx.Response(
+                404,
+                text="Not Found",
+                headers={"content-type": "text/plain"},
+                request=m.httpx.Request("GET", url),
+            )
+        if "/1630?" in url:
+            return m.httpx.Response(
+                200,
+                text='<div class="tgme_widget_message" data-post="lordchrist/1630">verified</div>',
+                headers={"content-type": "text/html"},
+                request=m.httpx.Request("GET", url),
+            )
+        return m.httpx.Response(
+            200,
+            text='<div class="tgme_widget_message_error">Post not found</div>',
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    m._prove_owner_deletion(entry, root)
+    assert any("/1595?" in url for url in calls)
+    assert any("/1630?" in url for url in calls)
+    assert any(f"/{entry['deleted_telegram_message_id']}?" in url for url in calls)
+
+
+def test_deletion_fails_closed_when_all_control_messages_unavailable(monkeypatch) -> None:
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+
+    def get(url, **kwargs):
+        return m.httpx.Response(
+            404,
+            text="Not Found",
+            headers={"content-type": "text/plain"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    with pytest.raises(RuntimeError, match="Known-good channel readback unavailable"):
+        m._prove_owner_deletion(entry, root)
+
+
 @pytest.mark.parametrize(
     "html",
     [

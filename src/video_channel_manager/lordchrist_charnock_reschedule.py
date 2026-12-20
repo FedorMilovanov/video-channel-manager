@@ -53,6 +53,7 @@ from video_channel_manager.telegram_html_entities import (
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 MOSCOW = ZoneInfo("Europe/Moscow")
+KNOWN_GOOD_CHANNEL_MESSAGE_IDS: tuple[int, ...] = (1595, 1630, 1632)
 MANIFEST = Path("content/telegram/lordchrist/telegraph-v1/charnock/charnock-reschedule-2026.json")
 # Historical 2026-11 manifest is immutable. This separate SHA-pinned v2 binding
 # authorizes only the already-published #10 QC article+cover URL on 24 November.
@@ -1094,6 +1095,16 @@ def _public_widget(*, message_id: int, timeout: int) -> _PublicWidgetEvidence:
     return evidence
 
 
+def _any_control_message_visible(control_ids: tuple[int, ...]) -> bool:
+    for message_id in control_ids:
+        try:
+            if _public_widget(message_id=message_id, timeout=15).status == "visible":
+                return True
+        except httpx.HTTPError:
+            continue
+    return False
+
+
 def _prove_owner_deletion(entry: dict[str, Any], repo_root: Path) -> None:
     # A widget corroborates absence, not deletion. Independent evidence is
     # the exact owner-deleted incident manifest already pinned in this module.
@@ -1109,7 +1120,12 @@ def _prove_owner_deletion(entry: dict[str, Any], repo_root: Path) -> None:
     ]
     if len(matches) != 1:
         raise RuntimeError("Independent owner-deletion evidence does not bind the exact original")
-    if _public_widget(message_id=1595, timeout=15).status != "visible":
+    control_ids = tuple(
+        message_id
+        for message_id in KNOWN_GOOD_CHANNEL_MESSAGE_IDS
+        if message_id != entry["deleted_telegram_message_id"]
+    )
+    if not _any_control_message_visible(control_ids):
         raise RuntimeError("Known-good channel readback unavailable; cannot corroborate original deletion")
     status = _public_widget(message_id=entry["deleted_telegram_message_id"], timeout=15).status
     if status == "visible":
