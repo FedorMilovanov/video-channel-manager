@@ -255,3 +255,10 @@ def test_operator_handoff_prepares_service_account_and_tokenized_dry_run() -> No
     assert "--state-dir /tmp/vcm-dry" in readme
     assert "read-only GitHub GETs; no workflow-dispatch POST" in readme
     assert "Do not add `--dispatch` for this check." in readme
+    assert "No measured GitHub schedule lag or delivery SLA is claimed here" in readme
+    assert "Single-host scope" in readme
+    assert "fsyncs the journal file and containing directory before POST" in readme
+    assert "validates journal schema and every dispatch record" in readme
+    assert "accepted POST whose response is lost" in readme
+    assert "This README intentionally provides **no timer-enable command**" in readme
+    assert "systemctl enable --now" not in readme
