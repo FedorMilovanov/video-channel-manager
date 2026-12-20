@@ -36,7 +36,11 @@ MOSCOW = ZoneInfo("Europe/Moscow")
 
 QUOTE_WORKFLOW = "lordchrist-quote-v6-publisher.yml"
 QUOTE_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-queue.json"
+QUOTE_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-review.json"
 QUOTE_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-publication-ledger.json"
+MAX_DAILY_QUOTES = 3
+_VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
+_UNTOUCHED_PENDING_EFFECTS = frozenset({"impossible", "", "none", "None"})
 
 CHARNOCK_WORKFLOW = "lordchrist-charnock-scheduled-reissue.yml"
 CHARNOCK_CALENDAR_V4_PATH = (
@@ -198,6 +202,43 @@ def _journal_key(lane: str, publication_id: str, slot_key: str) -> str:
     return f"{lane}:{publication_id}:{slot_key}"
 
 
+def _journal_gate(
+    journal: dict[str, Any],
+    *,
+    lane: str,
+    publication_id: str,
+    slot_key: str,
+) -> DispatchDecision | None:
+    record = journal["dispatches"].get(_journal_key(lane, publication_id, slot_key))
+    if not isinstance(record, dict):
+        return None
+    status = record.get("status")
+    if status == "dispatched" or (status is None and record.get("http_status") in (200, 201, 204)):
+        return DispatchDecision(
+            lane=lane,
+            action="noop",
+            reason="already_dispatched_in_local_journal",
+            publication_id=publication_id,
+            slot_key=slot_key,
+        )
+    return DispatchDecision(
+        lane=lane,
+        action="blocked",
+        reason="uncertain_dispatch_intent_requires_reconcile",
+        publication_id=publication_id,
+        slot_key=slot_key,
+    )
+
+
+def _parse_utc_timestamp(raw: Any) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed
+
+
 def _evaluate_quote_batch(
     client: GitHubClient,
     *,
@@ -209,10 +250,13 @@ def _evaluate_quote_batch(
     if slot is None:
         return DispatchDecision(lane="quote-batch", action="noop", reason="outside_open_quote_slot")
     queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
+    review = _read_repo_json(client, QUOTE_REVIEW_PATH, ref=main_sha)
     ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
     posts = queue.get("posts")
     entries = ledger.get("entries")
-    if not isinstance(posts, list) or not isinstance(entries, dict):
+    calendar = review.get("calendar")
+    calendar_slots = calendar.get("slots") if isinstance(calendar, dict) else None
+    if not isinstance(posts, list) or not isinstance(entries, dict) or not isinstance(calendar_slots, list):
         return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_queue_or_ledger_schema")
 
     # Never skip past an unresolved/failed/uncertain item (strict-next, no blind retry).
@@ -228,7 +272,12 @@ def _evaluate_quote_batch(
         effect = str(entry.get("provider_effect", ""))
         if state in {"published", "skipped"}:
             continue
-        if state != "pending" or effect not in {"", "none", "None"}:
+        if (
+            state != "pending"
+            or effect not in _UNTOUCHED_PENDING_EFFECTS
+            or entry.get("intent_id") is not None
+            or entry.get("attempted_at_utc") is not None
+        ):
             return DispatchDecision(
                 lane="quote-batch",
                 action="blocked",
@@ -243,23 +292,68 @@ def _evaluate_quote_batch(
 
     local_date = now_utc.astimezone(MOSCOW).date().isoformat()
     slot_key = f"{local_date}:{slot}"
-    if any(
-        isinstance(entry, dict) and entry.get("published_at_utc", "").startswith(local_date)
-        for entry in entries.values()
-        if isinstance(entry.get("published_at_utc"), str)
-    ):
-        return DispatchDecision(
-            lane="quote-batch", action="noop", reason="already_published_today", publication_id=target_id
-        )
 
-    if _journal_key("quote-batch", target_id, slot_key) in journal["dispatches"]:
+    planned_matches = [
+        item
+        for item in calendar_slots
+        if isinstance(item, dict) and item.get("scheduled_on") == local_date and item.get("slot") == slot
+    ]
+    if not planned_matches:
         return DispatchDecision(
             lane="quote-batch",
             action="noop",
-            reason="already_dispatched_in_local_journal",
+            reason="no_quote_planned_for_slot",
+            slot_key=slot_key,
+        )
+    if len(planned_matches) != 1:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="ambiguous_quote_calendar_slot",
+            slot_key=slot_key,
+        )
+    planned_id = planned_matches[0].get("publication_id")
+    if planned_id != target_id:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="planned_quote_not_strict_next",
+            publication_id=planned_id if isinstance(planned_id, str) else None,
+            slot_key=slot_key,
+        )
+
+    published_today_count = 0
+    for entry in entries.values():
+        if not isinstance(entry, dict) or entry.get("state") != "published":
+            continue
+        pub_dt = _parse_utc_timestamp(entry.get("published_at_utc"))
+        if pub_dt is None:
+            continue
+        if pub_dt.astimezone(MOSCOW).date().isoformat() != local_date:
+            continue
+        published_today_count += 1
+        entry_slot = entry.get("scheduled_slot")
+        resolved_slot = entry_slot if entry_slot in _VALID_QUOTE_SLOTS else resolve_quote_slot(pub_dt)
+        if resolved_slot == slot:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="noop",
+                reason="slot_already_published",
+                publication_id=target_id,
+                slot_key=slot_key,
+            )
+    if published_today_count >= MAX_DAILY_QUOTES:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="noop",
+            reason="daily_quote_cap_reached",
             publication_id=target_id,
             slot_key=slot_key,
         )
+
+    journal_decision = _journal_gate(journal, lane="quote-batch", publication_id=target_id, slot_key=slot_key)
+    if journal_decision is not None:
+        return journal_decision
 
     if _has_active_run(client, QUOTE_WORKFLOW):
         return DispatchDecision(
@@ -337,14 +431,9 @@ def _evaluate_charnock_v4(
                 slot_key=today_msk,
             )
 
-    if _journal_key("charnock-v4", pub_id, today_msk) in journal["dispatches"]:
-        return DispatchDecision(
-            lane="charnock-v4",
-            action="noop",
-            reason="already_dispatched_in_local_journal",
-            publication_id=pub_id,
-            slot_key=today_msk,
-        )
+    journal_decision = _journal_gate(journal, lane="charnock-v4", publication_id=pub_id, slot_key=today_msk)
+    if journal_decision is not None:
+        return journal_decision
 
     if _has_active_run(client, CHARNOCK_WORKFLOW):
         return DispatchDecision(
@@ -424,15 +513,43 @@ def evaluate_and_dispatch(
                 and decision.publication_id
                 and decision.slot_key
             ):
+                key = _journal_key(decision.lane, decision.publication_id, decision.slot_key)
+                try:
+                    # Durable pre-dispatch intent MUST land on disk before any remote POST,
+                    # so a timeout/crash after an accepted POST never triggers a second dispatch.
+                    journal["dispatches"][key] = {
+                        "status": "intent",
+                        "workflow": decision.workflow,
+                        "publication_id": decision.publication_id,
+                        "slot_key": decision.slot_key,
+                        "intent_at_utc": now_utc.astimezone(UTC).isoformat(),
+                        "main_sha": main_sha,
+                    }
+                    _write_unique_atomic_json(journal_path, journal)
+                except Exception as exc:
+                    decision = DispatchDecision(
+                        lane=decision.lane,
+                        action="dispatch_failed_no_retry",
+                        reason=f"intent_persist_error:{type(exc).__name__}",
+                        workflow=decision.workflow,
+                        publication_id=decision.publication_id,
+                        slot_key=decision.slot_key,
+                        inputs=decision.inputs,
+                        dispatched=False,
+                    )
+                    decisions.append(decision)
+                    continue
+
                 try:
                     status = client.dispatch_workflow(decision.workflow, decision.inputs)
                     if status not in (200, 201, 204):
                         raise RuntimeError(f"unexpected HTTP {status}")
-                    key = _journal_key(decision.lane, decision.publication_id, decision.slot_key)
                     journal["dispatches"][key] = {
+                        "status": "dispatched",
                         "workflow": decision.workflow,
                         "publication_id": decision.publication_id,
                         "slot_key": decision.slot_key,
+                        "intent_at_utc": journal["dispatches"][key]["intent_at_utc"],
                         "dispatched_at_utc": now_utc.astimezone(UTC).isoformat(),
                         "main_sha": main_sha,
                         "http_status": status,
@@ -450,6 +567,20 @@ def evaluate_and_dispatch(
                         http_status=status,
                     )
                 except Exception as exc:
+                    try:
+                        journal["dispatches"][key] = {
+                            "status": "uncertain",
+                            "workflow": decision.workflow,
+                            "publication_id": decision.publication_id,
+                            "slot_key": decision.slot_key,
+                            "intent_at_utc": journal["dispatches"][key]["intent_at_utc"],
+                            "uncertain_at_utc": now_utc.astimezone(UTC).isoformat(),
+                            "main_sha": main_sha,
+                            "error": type(exc).__name__,
+                        }
+                        _write_unique_atomic_json(journal_path, journal)
+                    except Exception:
+                        pass
                     decision = DispatchDecision(
                         lane=decision.lane,
                         action="dispatch_failed_no_retry",

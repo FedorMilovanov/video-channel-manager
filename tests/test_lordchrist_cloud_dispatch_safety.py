@@ -1,0 +1,304 @@
+from __future__ import annotations
+
+import base64
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from scripts import lordchrist_cloud_dispatch as cd
+from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger
+from video_channel_manager.telegram_models import SHA256_PATTERN
+
+ROOT = Path(__file__).resolve().parents[1]
+MSK = ZoneInfo("Europe/Moscow")
+MAIN_SHA = "b" * 40
+
+
+def _b64(payload: dict[str, Any]) -> dict[str, Any]:
+    return {"encoding": "base64", "content": base64.b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")}
+
+
+def _lane(report: dict[str, Any], name: str) -> dict[str, Any]:
+    return next(row for row in report["lanes"] if row["lane"] == name)
+
+
+class _RepoBackedClient:
+    def __init__(
+        self,
+        *,
+        quote_queue: dict[str, Any],
+        quote_review: dict[str, Any],
+        quote_ledger: dict[str, Any],
+        charnock_calendar: dict[str, Any],
+        charnock_ledger: dict[str, Any] | None = None,
+        dispatch_exc: Exception | None = None,
+        state_dir: Path | None = None,
+    ) -> None:
+        self.quote_queue = quote_queue
+        self.quote_review = quote_review
+        self.quote_ledger = quote_ledger
+        self.charnock_calendar = charnock_calendar
+        self.charnock_ledger = charnock_ledger or {"entries": {}}
+        self.dispatch_exc = dispatch_exc
+        self.state_dir = state_dir
+        self.observed_pre_post_journal: dict[str, Any] | None = None
+        self.dispatches: list[tuple[str, dict[str, str]]] = []
+
+    def get_json(self, path: str) -> Any:
+        if path == "git/ref/heads/main":
+            return {"ref": "refs/heads/main", "object": {"sha": MAIN_SHA, "type": "commit"}}
+        if path.startswith(f"contents/{cd.QUOTE_QUEUE_PATH}?"):
+            return _b64(self.quote_queue)
+        if path.startswith(f"contents/{cd.QUOTE_REVIEW_PATH}?"):
+            return _b64(self.quote_review)
+        if path.startswith(f"contents/{cd.QUOTE_LEDGER_PATH}?"):
+            return _b64(self.quote_ledger)
+        if path.startswith(f"contents/{cd.CHARNOCK_CALENDAR_V4_PATH}?"):
+            return _b64(self.charnock_calendar)
+        if path.startswith(f"contents/{cd.CHARNOCK_LEDGER_PATH}?"):
+            return _b64(self.charnock_ledger)
+        if path.startswith("actions/workflows/"):
+            return {"workflow_runs": [{"status": "completed"}]}
+        raise AssertionError(f"unexpected GET {path}")
+
+    def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
+        if self.state_dir is not None:
+            journal_path = self.state_dir / "cloud-dispatch-journal.json"
+            self.observed_pre_post_journal = json.loads(journal_path.read_text(encoding="utf-8"))
+        self.dispatches.append((workflow_file, inputs))
+        if self.dispatch_exc is not None:
+            raise self.dispatch_exc
+        return 204
+
+
+def _real_repo_client(**kwargs: Any) -> _RepoBackedClient:
+    queue = json.loads((ROOT / cd.QUOTE_QUEUE_PATH).read_text(encoding="utf-8"))
+    review = json.loads((ROOT / cd.QUOTE_REVIEW_PATH).read_text(encoding="utf-8"))
+    charnock_cal = json.loads((ROOT / cd.CHARNOCK_CALENDAR_V4_PATH).read_text(encoding="utf-8"))
+    # Construct a real QuoteBatchLedger schema with untouched pending/impossible entries.
+    real_entries = {
+        post["publication_id"]: {
+            "publication_id": post["publication_id"],
+            "payload_sha256": "sha256:" + ("0" * 64),
+            "state": "pending",
+            "provider_effect": "impossible",
+            "intent_id": None,
+            "dispatch_mode": None,
+            "scheduled_slot": None,
+            "workflow_run_id": None,
+            "workflow_run_attempt": None,
+            "github_sha": None,
+            "github_workflow_sha": None,
+            "attempted_at_utc": None,
+            "published_at_utc": None,
+            "resolved_at_utc": None,
+            "resolved_by": None,
+            "reconciliation_note": None,
+            "message_id": None,
+            "message_url": None,
+            "actual_chat_id": None,
+            "actual_chat_username": None,
+            "bot_id": None,
+            "bot_username": None,
+            "last_error": None,
+        }
+        for post in queue["posts"]
+    }
+    ledger = QuoteBatchLedger.model_validate(
+        {
+            "schema_name": "video-channel-manager.telegram-quote-batch-ledger",
+            "schema_version": 1,
+            "release_id": queue["release_id"],
+            "project_key": "lord-god-strength",
+            "channel_username": "@lordchrist",
+            "predecessor_queue_digest": queue["predecessor_queue_digest"],
+            "predecessor_ledger_sha256": queue["predecessor_ledger_sha256"],
+            "queue_digest": "sha256:" + ("1" * 64),
+            "entries": real_entries,
+        }
+    ).model_dump(mode="json")
+    assert SHA256_PATTERN
+    quote_ledger = kwargs.pop("quote_ledger", ledger)
+    return _RepoBackedClient(
+        quote_queue=queue,
+        quote_review=review,
+        quote_ledger=quote_ledger,
+        charnock_calendar=charnock_cal,
+        **kwargs,
+    )
+
+
+def test_real_repo_quote_batch_pending_impossible_dispatches_in_20_msk_slot(tmp_path: Path) -> None:
+    client = _real_repo_client(state_dir=tmp_path)
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] == "dispatch"
+    assert quote["dispatched"] is True
+    assert quote["publication_id"] == "lordchrist-christmas-a01"
+    assert quote["slot_key"] == "2026-12-20:evening"
+
+    # Pre-POST durable intent must have been flushed before dispatch_workflow ran.
+    assert client.observed_pre_post_journal is not None
+    pre_record = client.observed_pre_post_journal["dispatches"][
+        "quote-batch:lordchrist-christmas-a01:2026-12-20:evening"
+    ]
+    assert pre_record["status"] == "intent"
+
+    post_journal = json.loads((tmp_path / "cloud-dispatch-journal.json").read_text(encoding="utf-8"))
+    assert (
+        post_journal["dispatches"]["quote-batch:lordchrist-christmas-a01:2026-12-20:evening"]["status"] == "dispatched"
+    )
+
+
+def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_or_cap_does(tmp_path: Path) -> None:
+    queue = {
+        "posts": [
+            {"sequence": 1, "publication_id": "lordchrist-christmas-a01"},
+            {"sequence": 2, "publication_id": "lordchrist-christmas-a47"},
+        ]
+    }
+    review = {
+        "calendar": {
+            "slots": [
+                {"scheduled_on": "2026-12-20", "slot": "morning", "publication_id": "lordchrist-christmas-a01"},
+                {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a47"},
+            ]
+        }
+    }
+    # A01 was published in 10:05 MSK (07:05 UTC) morning slot; A47 is still pending/impossible for 20:00 MSK evening.
+    ledger = {
+        "entries": {
+            "lordchrist-christmas-a01": {
+                "state": "published",
+                "provider_effect": "verified",
+                "scheduled_slot": "morning",
+                "published_at_utc": "2026-12-20T07:05:00+00:00",
+            },
+            "lordchrist-christmas-a47": {
+                "state": "pending",
+                "provider_effect": "impossible",
+                "intent_id": None,
+                "attempted_at_utc": None,
+                "published_at_utc": None,
+            },
+        }
+    }
+    client = _RepoBackedClient(
+        quote_queue=queue,
+        quote_review=review,
+        quote_ledger=ledger,
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    evening = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+    report = cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path / "ok", execute=True)
+    assert _lane(report, "quote-batch")["action"] == "dispatch"
+    assert _lane(report, "quote-batch")["publication_id"] == "lordchrist-christmas-a47"
+    assert _lane(report, "quote-batch")["dispatched"] is True
+
+    # Open midday slot with no calendar entry must noop cleanly.
+    midday = datetime(2026, 12, 20, 15, 5, tzinfo=MSK).astimezone(UTC)
+    midday_report = cd.evaluate_and_dispatch(client, now_utc=midday, state_dir=tmp_path / "midday", execute=True)
+    assert _lane(midday_report, "quote-batch")["reason"] == "no_quote_planned_for_slot"
+
+    # Midnight boundary: 2026-12-19T21:05:00Z is 2026-12-20 00:05 MSK (belongs to 2026-12-20 Moscow date!).
+    capped_ledger = {
+        "entries": {
+            "lordchrist-christmas-q1": {
+                "state": "published",
+                "provider_effect": "verified",
+                "scheduled_slot": "morning",
+                "published_at_utc": "2026-12-19T21:05:00+00:00",
+            },
+            "lordchrist-christmas-q2": {
+                "state": "published",
+                "provider_effect": "verified",
+                "scheduled_slot": "midday",
+                "published_at_utc": "2026-12-20T12:05:00+00:00",
+            },
+            "lordchrist-christmas-q3": {
+                "state": "published",
+                "provider_effect": "verified",
+                "scheduled_slot": "morning",
+                "published_at_utc": "2026-12-20T07:10:00+00:00",
+            },
+            "lordchrist-christmas-a47": {
+                "state": "pending",
+                "provider_effect": "impossible",
+                "intent_id": None,
+                "attempted_at_utc": None,
+            },
+        }
+    }
+    capped_client = _RepoBackedClient(
+        quote_queue={"posts": [{"sequence": 1, "publication_id": "lordchrist-christmas-a47"}]},
+        quote_review=review,
+        quote_ledger=capped_ledger,
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    capped_report = cd.evaluate_and_dispatch(capped_client, now_utc=evening, state_dir=tmp_path / "cap", execute=True)
+    assert _lane(capped_report, "quote-batch")["reason"] == "daily_quote_cap_reached"
+    assert capped_client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    "entry_patch",
+    [
+        {"state": "pending", "provider_effect": "not_dispatched"},
+        {"state": "pending", "provider_effect": "confirmed_absent"},
+        {"state": "pending", "provider_effect": "impossible", "intent_id": "prev-intent"},
+        {"state": "pending", "provider_effect": "impossible", "attempted_at_utc": "2026-12-20T16:59:00Z"},
+    ],
+)
+def test_quote_batch_refuses_blind_retry_after_prior_attempt(tmp_path: Path, entry_patch: dict[str, Any]) -> None:
+    client = _real_repo_client(
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": entry_patch,
+                "lordchrist-christmas-a47": {"state": "pending", "provider_effect": "impossible"},
+            }
+        }
+    )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+    report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+    assert _lane(report, "quote-batch")["action"] == "blocked"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    ("lane_name", "now_msk"),
+    [
+        ("quote-batch", datetime(2026, 12, 20, 20, 5, tzinfo=MSK)),
+        ("charnock-v4", datetime(2026, 12, 22, 12, 10, tzinfo=MSK)),
+    ],
+)
+def test_lost_post_response_persists_uncertain_intent_and_blocks_next_tick(
+    tmp_path: Path, lane_name: str, now_msk: datetime
+) -> None:
+    now_utc = now_msk.astimezone(UTC)
+    client = _real_repo_client(state_dir=tmp_path, dispatch_exc=TimeoutError("simulated lost HTTP response"))
+
+    first = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+    assert _lane(first, lane_name)["action"] == "dispatch_failed_no_retry"
+    assert len(client.dispatches) == 1
+
+    # Simulated crash-before-uncertain-update: even a raw "intent" record must suppress replay.
+    second = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+    assert _lane(second, lane_name)["action"] == "blocked"
+    assert _lane(second, lane_name)["reason"] == "uncertain_dispatch_intent_requires_reconcile"
+    assert len(client.dispatches) == 1
+
+    journal = json.loads((tmp_path / "cloud-dispatch-journal.json").read_text(encoding="utf-8"))
+    for rec in journal["dispatches"].values():
+        rec["status"] = "intent"
+    (tmp_path / "cloud-dispatch-journal.json").write_text(json.dumps(journal), encoding="utf-8")
+
+    third = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+    assert _lane(third, lane_name)["action"] == "blocked"
+    assert _lane(third, lane_name)["reason"] == "uncertain_dispatch_intent_requires_reconcile"
+    assert len(client.dispatches) == 1
