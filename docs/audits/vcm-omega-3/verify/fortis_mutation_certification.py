@@ -37,8 +37,8 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "F_M2_release_never_checks_the_recorded_nonce",
         FLOOD,
-        "            if len(current) == 3 and current[0] == host and current[2] == nonce:\n",
-        "            if True:  # mutant\n",
+        "        if current == [host, str(owner_pid), nonce]:\n",
+        "        if True:  # mutant: ignore owner host, PID, and nonce\n",
         FLOOD_TESTS,
     ),
     (
@@ -49,24 +49,24 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         FLOOD_TESTS,
     ),
     (
-        "F_M4_lock_released_without_waiting_out_the_grace_period",
+        "F_M4_corrupt_lock_reclaimed_without_waiting_out_the_grace_period",
         FLOOD,
-        "        if time.monotonic() >= deadline:\n",
-        "        if True:  # mutant: never wait\n",
+        "        # Empty/corrupt lock: wait out grace period so a concurrent writer can finish flushing metadata.\n        return age_seconds > 30.0\n",
+        "        # Empty/corrupt lock: wait out grace period so a concurrent writer can finish flushing metadata.\n        return True  # mutant: bypass grace period\n",
         FLOOD_TESTS,
     ),
     (
-        "F_M13_reclaim_does_not_revalidate_after_serialization",
+        "F_M13_reclaim_skips_pre_move_owner_snapshot_revalidation",
         FLOOD,
-        "            if not self._is_reclaimable_stale_lock(age_seconds):\n                return False\n",
-        "            if False:  # mutant: trust the earlier stale-lock probe\n                return False\n",
+        "        if self._lock_snapshot(self.lock_path) != snapshot:\n            return False\n",
+        "        if False:  # mutant: rename the path despite an owner change\n            return False\n",
         FLOOD_TESTS,
     ),
     (
         "F_M14_reclaim_ignores_the_quarantined_owner_payload",
         FLOOD,
-        "            if quarantined is None or quarantined != snapshot:\n",
-        "            if quarantined is None or quarantined[:4] != snapshot[:4]:  # mutant: ignore nonce/payload changes\n",
+        "            or quarantined != snapshot\n",
+        "            or quarantined[:4] != snapshot[:4]  # mutant: ignore the changed payload\n",
         FLOOD_TESTS,
     ),
     (
