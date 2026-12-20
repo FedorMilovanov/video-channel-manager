@@ -26,6 +26,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     QuoteBatchLedger,
     QuoteBatchPost,
     QuoteBatchQueue,
+    QuoteChainNoReplayProof,
     preview_batch_next,
     preview_planned_batch_next,
     quote_daily_slot_closed_reason,
@@ -37,9 +38,13 @@ from video_channel_manager.lordchrist_quote_batch import (
     validate_batch_calendar,
     validate_format_a_html,
     verify_predecessor_terminal,
+    verify_quote_chain_no_replay,
 )
 from video_channel_manager.lordchrist_cross_track_effect_guard import (
+    QUOTE_BATCH_DISPATCH_SUBDIR,
     QUOTE_BATCH_LEDGER_FILENAME,
+    QUOTE_BATCH_V8_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V8_LEDGER_FILENAME,
     require_no_cross_track_unresolved_effects,
 )
 from video_channel_manager.telegram_dispatch_claim import (
@@ -116,9 +121,17 @@ PROFILE_PATH = Path("content/telegram/channels/lordchrist.json")
 STATE_PATH = Path(".state/lordchrist")
 STATE_LEDGER = Path("content/telegram/lordchrist/quote-v6-publication-ledger.json")
 BATCH_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_LEDGER_FILENAME
+BATCH_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_DISPATCH_SUBDIR
 BATCH_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-activation.json")
 BATCH_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-queue.json")
 BATCH_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-review.json")
+V8_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-batch-v8-candidate.json")
+V8_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V8_LEDGER_FILENAME
+V8_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V8_DISPATCH_SUBDIR
+V8_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v8-activation.json")
+V8_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v8-queue.json")
+V8_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v8-review.json")
+V8_REQUIRED_PREDECESSOR_PUBLICATIONS = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
 LEGACY_QUEUE = Path("content/telegram/lordchrist/verified-30-posts.json")
 LEGACY_LEDGER = Path("content/telegram/lordchrist/publication-ledger.json")
 PREVIOUS_V2_DIGEST = "sha256:13cac1b9630072b7929d8d96244153284779dc41961469d3f106e289df94eb0d"
@@ -200,17 +213,60 @@ def _read_batch_release_file(root: Path, relative: Path, *, optional: bool = Fal
         raise ValueError(f"batch release file cannot be read: {relative}") from exc
 
 
-def load_batch_release_context(root: Path) -> BatchReleaseContext | None:
+@dataclass(frozen=True)
+class _BatchTrackSpec:
+    """Canonical path pairing for one successor quote-batch release."""
+
+    name: Literal["v7", "v8"]
+    activation_path: Path
+    queue_path: Path
+    review_path: Path
+    state_ledger_path: Path
+    predecessor_ledger_path: Path
+    dispatch_dir: Path
+    ledger_filename: str
+
+
+_V7_BATCH_TRACK = _BatchTrackSpec(
+    name="v7",
+    activation_path=BATCH_ACTIVATION_PATH,
+    queue_path=BATCH_QUEUE_PATH,
+    review_path=BATCH_REVIEW_PATH,
+    state_ledger_path=BATCH_STATE_LEDGER,
+    predecessor_ledger_path=STATE_LEDGER,
+    dispatch_dir=BATCH_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_LEDGER_FILENAME,
+)
+_V8_BATCH_TRACK = _BatchTrackSpec(
+    name="v8",
+    activation_path=V8_ACTIVATION_PATH,
+    queue_path=V8_QUEUE_PATH,
+    review_path=V8_REVIEW_PATH,
+    state_ledger_path=V8_STATE_LEDGER,
+    predecessor_ledger_path=BATCH_STATE_LEDGER,
+    dispatch_dir=V8_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_V8_LEDGER_FILENAME,
+)
+
+
+def _require_canonical_batch_track(track: _BatchTrackSpec) -> _BatchTrackSpec:
+    if track not in (_V7_BATCH_TRACK, _V8_BATCH_TRACK):
+        raise ValueError("unsupported quote batch track binding")
+    return track
+
+
+def _load_release_context_for_track(root: Path, track: _BatchTrackSpec) -> BatchReleaseContext | None:
     """Read exact optional activation, queue and review; no state or network writes.
 
     V1 approval or V2 upstream acceptance is checked later for selected items.
     A missing activation means no batch is selected, never implicit authorization.
     """
-    raw_activation = _read_batch_release_file(root, BATCH_ACTIVATION_PATH, optional=True)
+    _require_canonical_batch_track(track)
+    raw_activation = _read_batch_release_file(root, track.activation_path, optional=True)
     if raw_activation is None:
         return None
-    raw_queue = _read_batch_release_file(root, BATCH_QUEUE_PATH)
-    raw_review = _read_batch_release_file(root, BATCH_REVIEW_PATH)
+    raw_queue = _read_batch_release_file(root, track.queue_path)
+    raw_review = _read_batch_release_file(root, track.review_path)
     assert raw_queue is not None and raw_review is not None
     try:
         activation = QuoteBatchActivation.model_validate(
@@ -270,8 +326,91 @@ def load_batch_release_context(root: Path) -> BatchReleaseContext | None:
     )
 
 
-def _load_exact_preaccepted_source(root: Path, sha: str) -> BatchReleaseContext:
+def load_batch_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read exact optional v7 activation, queue and review; no state or network writes."""
+    return _load_release_context_for_track(root, _V7_BATCH_TRACK)
+
+
+def load_v8_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read optional v8 activation bound to frozen v8 candidate and active v7.
+
+    A missing ``quote-batch-v8-activation.json`` keeps v7 unchanged.
+    Once present, v8 must match ``quote-batch-v8-candidate.json`` verbatim while
+    that candidate stays provider-inert, and must chain directly from active v7.
+    """
+    v8 = _load_release_context_for_track(root, _V8_BATCH_TRACK)
+    if v8 is None:
+        return None
+    v7 = load_batch_release_context(root)
+    if v7 is None:
+        raise ValueError("v8 batch activation requires active intact v7 predecessor inputs")
+    raw_candidate = _read_batch_release_file(root, V8_CANDIDATE_PATH)
+    assert raw_candidate is not None
+    try:
+        candidate = json.loads(raw_candidate, object_pairs_hook=unique_json_object)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid staged v8 candidate") from exc
+    if (
+        not isinstance(candidate, dict)
+        or candidate.get("release_state") != "provider_inert_candidate"
+        or candidate.get("release_authorized") is not False
+        or candidate.get("provider_writes_authorized") is not False
+    ):
+        raise ValueError("staged v8 candidate must remain provider_inert_candidate")
+    if (
+        v8.queue.release_id != candidate.get("release_id")
+        or candidate.get("predecessor_release_id") != v7.queue.release_id
+        or candidate.get("predecessor_queue_digest") != v7.queue.digest
+        or v8.queue.predecessor_queue_digest != v7.queue.digest
+        or [post.model_dump(mode="json") for post in v8.queue.posts] != candidate.get("posts")
+        or [slot.model_dump(mode="json") for slot in v8.calendar.slots] != candidate.get("calendar_slots")
+    ):
+        raise ValueError("v8 batch activation differs from staged v8 candidate or active v7")
+    return v8
+
+
+def _verify_v8_chain_or_raise(
+    v8_queue: QuoteBatchQueue,
+    v8_ledger: QuoteBatchLedger,
+    *,
+    v6_queue: QuoteV6NativeQueue,
+    v6_ledger: TelegramLedger,
+    raw_v6: bytes,
+    v7_queue: QuoteBatchQueue,
+    v7_ledger: QuoteBatchLedger,
+    raw_v7: bytes,
+) -> QuoteChainNoReplayProof:
+    """Enforce full transitive v6 -> v7 -> v8 no-replay and verified A01/A47 receipts."""
+    return verify_quote_chain_no_replay(
+        v8_queue,
+        v8_ledger,
+        ancestors=(
+            (v6_queue, v6_ledger, raw_v6),
+            (v7_queue, v7_ledger, raw_v7),
+        ),
+        require_verified_publications=V8_REQUIRED_PREDECESSOR_PUBLICATIONS,
+    )
+
+
+def _load_active_batch_target(
+    root: Path,
+) -> tuple[_BatchTrackSpec, BatchReleaseContext, BatchReleaseContext | None] | None:
+    v8 = load_v8_release_context(root)
+    if v8 is not None:
+        v7 = load_batch_release_context(root)
+        assert v7 is not None
+        return _V8_BATCH_TRACK, v8, v7
+    v7 = load_batch_release_context(root)
+    if v7 is None:
+        return None
+    return _V7_BATCH_TRACK, v7, None
+
+
+def _load_exact_preaccepted_source(
+    root: Path, sha: str, *, track: _BatchTrackSpec = _V7_BATCH_TRACK
+) -> BatchReleaseContext:
     """Rebind the upstream acceptance to the clean, tracked scheduled checkout."""
+    _require_canonical_batch_track(track)
     root = root.resolve()
     if (
         Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root
@@ -279,10 +418,13 @@ def _load_exact_preaccepted_source(root: Path, sha: str) -> BatchReleaseContext:
         or _state_git(root, "status", "--porcelain=v1", "--untracked-files=no")
     ):
         raise ValueError("preaccepted batch requires clean exact source checkout")
-    for path in (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH):
+    tracked = (track.activation_path, track.queue_path, track.review_path)
+    if track == _V8_BATCH_TRACK:
+        tracked = tracked + (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH, V8_CANDIDATE_PATH)
+    for path in tracked:
         if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
             raise ValueError("preaccepted batch requires tracked exact source inputs")
-    active = load_batch_release_context(root)
+    active = load_v8_release_context(root) if track == _V8_BATCH_TRACK else load_batch_release_context(root)
     if active is None or active.activation_version != 2:
         raise ValueError("preaccepted batch requires an exact version 2 activation")
     return active
@@ -360,27 +502,59 @@ def preview_batch_schedule(root: Path, *, now: datetime, github_get: Any, github
     """
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("batch schedule preview requires a timezone-aware timestamp")
-    context = load_batch_release_context(root)
-    if context is None:
+    target = _load_active_batch_target(root)
+    if target is None:
         return {"status": "inactive", "publication_id": None, "advisory_only": True}
+    track, context, v7_context = target
     state_root = root.resolve() / STATE_PATH
-    raw_predecessor = _read_batch_release_file(state_root, STATE_LEDGER)
-    raw_batch = _read_batch_release_file(state_root, BATCH_STATE_LEDGER, optional=True)
-    assert raw_predecessor is not None
-    try:
-        predecessor = TelegramLedger.model_validate(json.loads(raw_predecessor, object_pairs_hook=unique_json_object))
-        # A missing file is only an advisory candidate, not proof that the
-        # protected history is clear. The locked initializer checks full history.
-        ledger = (
-            _pending_batch_ledger(context.queue)
-            if raw_batch is None
-            else QuoteBatchLedger.model_validate(json.loads(raw_batch, object_pairs_hook=unique_json_object))
-        )
-    except (TypeError, ValueError) as exc:
-        raise ValueError("invalid protected quote ledger in batch schedule preview") from exc
-    predecessor_queue = dispatch_release_and_queue(root)
+    raw_v6 = _read_batch_release_file(state_root, STATE_LEDGER)
+    assert raw_v6 is not None
+    v6_queue = dispatch_release_and_queue(root)
     guard_cross_track(root)
     require_resolved_charnock_reissues(state_root)
+    try:
+        v6_ledger = TelegramLedger.model_validate(json.loads(raw_v6, object_pairs_hook=unique_json_object))
+        if track == _V8_BATCH_TRACK:
+            assert v7_context is not None
+            raw_v7 = _read_batch_release_file(state_root, BATCH_STATE_LEDGER)
+            raw_v8 = _read_batch_release_file(state_root, V8_STATE_LEDGER, optional=True)
+            assert raw_v7 is not None
+            v7_ledger = QuoteBatchLedger.model_validate(json.loads(raw_v7, object_pairs_hook=unique_json_object))
+            ledger = (
+                _pending_batch_ledger(context.queue)
+                if raw_v8 is None
+                else QuoteBatchLedger.model_validate(json.loads(raw_v8, object_pairs_hook=unique_json_object))
+            )
+            raw_predecessor = raw_v7
+            predecessor_queue: Any = v7_context.queue
+            predecessor: TelegramLedger | QuoteBatchLedger = v7_ledger
+            raw_batch = raw_v8
+        else:
+            raw_batch = _read_batch_release_file(state_root, BATCH_STATE_LEDGER, optional=True)
+            # A missing file is only an advisory candidate, not proof that the
+            # protected history is clear. The locked initializer checks full history.
+            ledger = (
+                _pending_batch_ledger(context.queue)
+                if raw_batch is None
+                else QuoteBatchLedger.model_validate(json.loads(raw_batch, object_pairs_hook=unique_json_object))
+            )
+            raw_predecessor = raw_v6
+            predecessor_queue = v6_queue
+            predecessor = v6_ledger
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid protected quote ledger in batch schedule preview") from exc
+    if track == _V8_BATCH_TRACK:
+        assert v7_context is not None and isinstance(predecessor, QuoteBatchLedger)
+        _verify_v8_chain_or_raise(
+            context.queue,
+            ledger,
+            v6_queue=v6_queue,
+            v6_ledger=v6_ledger,
+            raw_v6=raw_v6,
+            v7_queue=v7_context.queue,
+            v7_ledger=predecessor,
+            raw_v7=raw_predecessor,
+        )
     selection = preview_planned_batch_next(
         context.calendar,
         context.queue,
@@ -403,7 +577,7 @@ def preview_batch_schedule(root: Path, *, now: datetime, github_get: Any, github
         expected_release_id=context.queue.release_id,
         github_get=github_get,
         github_token=github_token,
-        review_path=BATCH_REVIEW_PATH.as_posix(),
+        review_path=track.review_path.as_posix(),
         review_bytes=context.review_bytes,
         expected_post=post,
         activation_version=context.activation_version,
@@ -411,6 +585,7 @@ def preview_batch_schedule(root: Path, *, now: datetime, github_get: Any, github
     return {
         "status": "candidate",
         "publication_id": post.publication_id,
+        "release_id": context.queue.release_id,
         "needs_initialization": raw_batch is None,
         "reason": "read-only hint; lock, target, main CI and durable transaction still required",
         "advisory_only": True,
@@ -502,7 +677,11 @@ def dispatch_release_and_queue(root: Path) -> QuoteV6NativeQueue:
 
 
 def guard_cross_track(
-    root: Path, *, own_quote_batch_intent: DispatchEnvelope | None = None, require_quote_batch_claim: bool = False
+    root: Path,
+    *,
+    own_quote_batch_intent: DispatchEnvelope | None = None,
+    own_quote_batch_ledger_filename: str = QUOTE_BATCH_LEDGER_FILENAME,
+    require_quote_batch_claim: bool = False,
 ) -> None:
     # The active quote-v6 queue is now v5, while the channel-wide barrier must
     # still bind the immutable archived predecessor ledger. Reuse the existing
@@ -521,6 +700,7 @@ def guard_cross_track(
             legacy_ledger_path=ledger,
             research_ledger_path=root / STATE_PATH / "content/telegram/lordchrist/research-v2/publication-ledger.json",
             own_quote_batch_intent=own_quote_batch_intent,
+            own_quote_batch_ledger_filename=own_quote_batch_ledger_filename,
             require_quote_batch_claim=require_quote_batch_claim,
         )
     finally:
@@ -641,8 +821,8 @@ def prepare_batch_intent_preview(
     queue: QuoteBatchQueue,
     ledger: QuoteBatchLedger,
     *,
-    predecessor_queue: QuoteV6NativeQueue,
-    predecessor_ledger: TelegramLedger,
+    predecessor_queue: QuoteV6NativeQueue | QuoteBatchQueue,
+    predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     item: dict[str, Any],
     review_path: str,
@@ -660,6 +840,9 @@ def prepare_batch_intent_preview(
     github_workflow_sha: str,
     calendar: QuoteBatchCalendar | None = None,
     activation_version: Literal[1, 2] = 1,
+    root_queue: QuoteV6NativeQueue | None = None,
+    root_ledger: TelegramLedger | None = None,
+    root_ledger_bytes: bytes | None = None,
 ) -> tuple[DispatchEnvelope, QuoteBatchLedger]:
     """Build an offline intent preview through the existing state preparer.
 
@@ -668,6 +851,25 @@ def prepare_batch_intent_preview(
     Telegram, or checks the complete historical/manual and cross-track inventory.
     Live use requires a separate reviewed release and transaction integration.
     """
+    has_root = any(value is not None for value in (root_queue, root_ledger, root_ledger_bytes))
+    if has_root and not all(value is not None for value in (root_queue, root_ledger, root_ledger_bytes)):
+        raise ValueError("batch preview root ancestor arguments must be supplied together")
+    if isinstance(predecessor_queue, QuoteBatchQueue):
+        if not has_root or not isinstance(predecessor_ledger, QuoteBatchLedger):
+            raise ValueError("chained quote batch preview requires exact root v6 and v7 ancestors")
+        assert root_queue is not None and root_ledger is not None and root_ledger_bytes is not None
+        _verify_v8_chain_or_raise(
+            queue,
+            ledger,
+            v6_queue=root_queue,
+            v6_ledger=root_ledger,
+            raw_v6=root_ledger_bytes,
+            v7_queue=predecessor_queue,
+            v7_ledger=predecessor_ledger,
+            raw_v7=predecessor_ledger_bytes,
+        )
+    elif has_root:
+        raise ValueError("root ancestor arguments are only valid for chained quote batches")
     for value in (run_id, run_attempt):
         if not value.isascii() or not value.isdecimal() or value.startswith("0"):
             raise ValueError("batch preview requires exact positive numeric run provenance")
@@ -736,6 +938,27 @@ def prepare_batch_intent_preview(
         queue_digest=ledger.queue_digest,
         entries={key: entry.model_copy(deep=True) for key, entry in ledger.entries.items()},
     )
+    if root_ledger is not None:
+        overlap = set(root_ledger.entries).intersection(predecessor_ledger.entries)
+        if overlap:
+            raise ValueError(f"upstream quote ledgers overlap publication IDs: {sorted(overlap)}")
+        history_entries = {
+            **{key: value.model_copy(deep=True) for key, value in root_ledger.entries.items()},
+            **{key: value.model_copy(deep=True) for key, value in predecessor_ledger.entries.items()},
+        }
+        history_ledger = TelegramLedger(
+            schema_name="video-channel-manager.telegram-publication-ledger",
+            schema_version=3,
+            project_key=root_ledger.project_key,
+            channel_username=root_ledger.channel_username,
+            queue_digest=root_ledger.queue_digest,
+            entries=history_entries,
+        )
+        daily_ledgers: list[TelegramLedger | QuoteBatchLedger] = [root_ledger, predecessor_ledger, ledger]
+    else:
+        history_entries = dict(predecessor_ledger.entries)
+        history_ledger = predecessor_ledger
+        daily_ledgers = [predecessor_ledger, ledger]
     prepare_callable: Any = prepare_next
     if mode == "scheduled":
         from functools import partial
@@ -750,7 +973,7 @@ def prepare_batch_intent_preview(
         ) -> str | None:
             # Never let a caller use this policy for arbitrary state or a
             # different time/slot. This is still only an in-memory preview.
-            expected_entries = {**predecessor_ledger.entries, **ledger.entries}
+            expected_entries = {**history_entries, **ledger.entries}
             if (
                 combined.entries != expected_entries
                 or mode != "scheduled"
@@ -760,7 +983,7 @@ def prepare_batch_intent_preview(
             ):
                 raise ValueError("batch daily guard differs from exact validated preview")
             return quote_daily_slot_closed_reason(
-                [predecessor_ledger, ledger],
+                daily_ledgers,
                 mode=mode,
                 scheduled_slot=scheduled_slot,
                 publication_timezone=publication_timezone,
@@ -777,7 +1000,7 @@ def prepare_batch_intent_preview(
     prepared = prepare_with_history(
         runtime_queue,
         shadow,
-        predecessor_ledger,
+        history_ledger,
         prepare_callable,
         run_id=run_id,
         run_attempt=run_attempt,
@@ -1076,6 +1299,7 @@ def _persist_batch_intent(
     envelope: DispatchEnvelope,
     *,
     predecessor_ledger_bytes: bytes,
+    track: _BatchTrackSpec = _V7_BATCH_TRACK,
 ) -> str:
     """Persist a prepared intent with a non-force CAS; never call Telegram.
 
@@ -1084,6 +1308,7 @@ def _persist_batch_intent(
     checks under that lock, both before this call and again before sending.
     A push/readback failure is ambiguous and must be reconciled, not retried.
     """
+    _require_canonical_batch_track(track)
     queue, prepared, envelope = _validate_batch_intent(queue, prepared, envelope)
     before = QuoteBatchLedger.model_validate(before.model_dump(mode="json"))
     publication_id = envelope.publication_id
@@ -1110,35 +1335,32 @@ def _persist_batch_intent(
     ref = "refs/heads/state/lordchrist-telegram"
     if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [base, ref]:
         raise ValueError("batch intent checkout is not the exact current remote state")
-    for path in (STATE_LEDGER, BATCH_STATE_LEDGER):
+    for path in (track.predecessor_ledger_path, track.state_ledger_path):
         if (state_root / path).resolve() != state_root / path or _state_git(
             state_root, "ls-files", "-v", "--", path.as_posix()
         ) != f"H {path.as_posix()}":
             raise ValueError("batch intent requires tracked exact state ledgers")
     recorded = QuoteBatchLedger.model_validate(
         json.loads(
-            _state_git(state_root, "show", f"{base}:{BATCH_STATE_LEDGER.as_posix()}"),
+            _state_git(state_root, "show", f"{base}:{track.state_ledger_path.as_posix()}"),
             object_pairs_hook=unique_json_object,
         )
     )
-    if recorded != before or (state_root / STATE_LEDGER).read_bytes() != predecessor_ledger_bytes:
+    if recorded != before or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes:
         raise ValueError("batch intent differs from exact committed ledgers")
-    evidence = (
-        Path("content/telegram/lordchrist/dispatches/quote-batch")
-        / f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
-    )
+    evidence = track.dispatch_dir / f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
     dispatch_rel = evidence / "dispatch.json"
     evidence_path = state_root / evidence
     if evidence_path.resolve() != evidence_path or evidence_path.exists() or evidence_path.is_symlink():
         raise ValueError("batch intent evidence already exists or is redirected; reconcile without replay")
     evidence_path.mkdir(parents=True, exist_ok=False)
-    ledger_path = state_root / BATCH_STATE_LEDGER
+    ledger_path = state_root / track.state_ledger_path
     _write_unique_atomic_json(ledger_path, prepared.model_dump_json(indent=2) + "\n")
     with (state_root / dispatch_rel).open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(envelope.model_dump_json(indent=2) + "\n")
         handle.flush()
         os.fsync(handle.fileno())
-    paths = (BATCH_STATE_LEDGER.as_posix(), dispatch_rel.as_posix())
+    paths = (track.state_ledger_path.as_posix(), dispatch_rel.as_posix())
     _state_git(state_root, "add", "--", *paths)
     if set(_state_git(state_root, "diff", "--cached", "--name-only").splitlines()) != set(paths):
         raise ValueError("batch intent staged unexpected files")
@@ -1169,6 +1391,8 @@ def _consume_batch_intent(
     queue: QuoteBatchQueue,
     ledger: QuoteBatchLedger,
     envelope: DispatchEnvelope,
+    *,
+    track: _BatchTrackSpec = _V7_BATCH_TRACK,
 ) -> None:
     """Claim an exact committed batch intent; never contact the provider.
 
@@ -1177,6 +1401,7 @@ def _consume_batch_intent(
     channel effects, current-main CI and receipt persistence. It is not wired
     to a CLI or workflow and is not permission to send.
     """
+    _require_canonical_batch_track(track)
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
 
@@ -1186,10 +1411,10 @@ def _consume_batch_intent(
     if Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root:
         raise ValueError("batch dispatch requires its canonical state checkout")
     _require_state_origin(state_root)
-    evidence = Path("content/telegram/lordchrist/dispatches/quote-batch") / f"{run}-{attempt}"
+    evidence = track.dispatch_dir / f"{run}-{attempt}"
     dispatch_rel = evidence / "dispatch.json"
     base = _state_git(state_root, "rev-parse", "HEAD")
-    for path in (BATCH_STATE_LEDGER, dispatch_rel):
+    for path in (track.state_ledger_path, dispatch_rel):
         relative = path.as_posix()
         if (state_root / path).resolve() != state_root / path:
             raise ValueError("batch ledger or dispatch path is redirected")
@@ -1197,7 +1422,7 @@ def _consume_batch_intent(
             raise ValueError("batch requires tracked ledger and committed dispatch")
     committed_ledger = QuoteBatchLedger.model_validate(
         json.loads(
-            _state_git(state_root, "show", f"{base}:{BATCH_STATE_LEDGER.as_posix()}"),
+            _state_git(state_root, "show", f"{base}:{track.state_ledger_path.as_posix()}"),
             object_pairs_hook=unique_json_object,
         )
     )
@@ -1223,11 +1448,12 @@ def _prepare_batch_provider_outcome(
     ledger: QuoteBatchLedger,
     envelope: DispatchEnvelope,
     *,
-    predecessor_queue: QuoteV6NativeQueue,
-    predecessor_ledger: TelegramLedger,
+    predecessor_queue: QuoteV6NativeQueue | QuoteBatchQueue,
+    predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     message: Any,
     observed_at: datetime,
+    root_ledger: TelegramLedger | None = None,
 ) -> tuple[QuoteBatchLedger, dict[str, Any]]:
     """Validate a provider response into a local outcome; never send or persist it.
 
@@ -1235,6 +1461,8 @@ def _prepare_batch_provider_outcome(
     A caller must prove the exact protected claim and durably commit this result.
     """
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    if isinstance(predecessor_queue, QuoteBatchQueue) and root_ledger is None:
+        raise ValueError("chained quote batch outcome requires root v6 ledger")
     proof = verify_predecessor_terminal(
         predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_ledger_bytes
     )
@@ -1247,11 +1475,11 @@ def _prepare_batch_provider_outcome(
         raise ValueError("batch outcome requires an aware observation after preparation")
     post = next(post for post in queue.posts if post.publication_id == envelope.publication_id)
     _, plain, entities = make_rendered_batch(post)
+    tracks: tuple[TelegramLedger | QuoteBatchLedger, ...] = (
+        (ledger, predecessor_ledger, root_ledger) if root_ledger is not None else (ledger, predecessor_ledger)
+    )
     known_ids = {
-        entry.message_id
-        for track in (ledger, predecessor_ledger)
-        for entry in track.entries.values()
-        if entry.message_id is not None
+        entry.message_id for track in tracks for entry in track.entries.values() if entry.message_id is not None
     }
     chat = message.get("chat") if isinstance(message, dict) else None
     mid = message.get("message_id") if isinstance(message, dict) else None
@@ -1305,17 +1533,20 @@ def _persist_batch_provider_outcome(
     ledger: QuoteBatchLedger,
     envelope: DispatchEnvelope,
     *,
-    predecessor_queue: QuoteV6NativeQueue,
-    predecessor_ledger: TelegramLedger,
+    predecessor_queue: QuoteV6NativeQueue | QuoteBatchQueue,
+    predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     message: Any,
     observed_at: datetime,
+    track: _BatchTrackSpec = _V7_BATCH_TRACK,
+    root_ledger: TelegramLedger | None = None,
 ) -> dict[str, Any]:
     """Persist one claimed outcome on the protected state ref; no provider call.
 
     A failure at any point requires reconciliation, never another send. This
     primitive alone is not an admission check or a complete live writer.
     """
+    _require_canonical_batch_track(track)
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     updated, outcome = _prepare_batch_provider_outcome(
         queue,
@@ -1326,6 +1557,7 @@ def _persist_batch_provider_outcome(
         predecessor_ledger_bytes=predecessor_ledger_bytes,
         message=message,
         observed_at=observed_at,
+        root_ledger=root_ledger,
     )
     state_root = root.resolve() / STATE_PATH
     if state_root.resolve() != state_root:
@@ -1340,12 +1572,10 @@ def _persist_batch_provider_outcome(
     remote = _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split()
     if remote != [base, ref]:
         raise ValueError("batch outcome checkout is not the exact current remote state")
-    evidence = Path("content/telegram/lordchrist/dispatches/quote-batch") / (
-        f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
-    )
+    evidence = track.dispatch_dir / f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
     dispatch_rel, claim_rel, outcome_rel = (evidence / name for name in ("dispatch.json", "claim.json", "outcome.json"))
     lease_rel = claim_lease_path(state_root / claim_rel).relative_to(state_root)
-    for path in (STATE_LEDGER, BATCH_STATE_LEDGER, dispatch_rel, claim_rel, lease_rel):
+    for path in (track.predecessor_ledger_path, track.state_ledger_path, dispatch_rel, claim_rel, lease_rel):
         relative = path.as_posix()
         if (state_root / path).resolve() != state_root / path:
             raise ValueError("batch outcome evidence path is redirected")
@@ -1363,7 +1593,7 @@ def _persist_batch_provider_outcome(
     )
     committed_ledger = QuoteBatchLedger.model_validate(
         json.loads(
-            _state_git(state_root, "show", f"{base}:{BATCH_STATE_LEDGER.as_posix()}"),
+            _state_git(state_root, "show", f"{base}:{track.state_ledger_path.as_posix()}"),
             object_pairs_hook=unique_json_object,
         )
     )
@@ -1375,20 +1605,23 @@ def _persist_batch_provider_outcome(
         )
         if recorded != envelope:
             raise ValueError("batch outcome dispatch or claim differs from exact intent")
-    if committed_ledger != ledger or (state_root / STATE_LEDGER).read_bytes() != predecessor_ledger_bytes:
+    if (
+        committed_ledger != ledger
+        or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes
+    ):
         raise ValueError("batch outcome differs from exact committed ledgers")
 
     # From here on a failure leaves the remote claim as the durable no-replay
     # barrier, even if a local file or the subsequent push is interrupted.
-    ledger_path = state_root / BATCH_STATE_LEDGER
+    ledger_path = state_root / track.state_ledger_path
     _write_unique_atomic_json(ledger_path, updated.model_dump_json(indent=2) + "\n")
     with target_path.open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(outcome, ensure_ascii=False, indent=2) + "\n")
         handle.flush()
         os.fsync(handle.fileno())
-    _state_git(state_root, "add", "--", BATCH_STATE_LEDGER.as_posix(), outcome_rel.as_posix())
+    _state_git(state_root, "add", "--", track.state_ledger_path.as_posix(), outcome_rel.as_posix())
     staged = _state_git(state_root, "diff", "--cached", "--name-only").splitlines()
-    if set(staged) != {BATCH_STATE_LEDGER.as_posix(), outcome_rel.as_posix()}:
+    if set(staged) != {track.state_ledger_path.as_posix(), outcome_rel.as_posix()}:
         raise ValueError("batch outcome staged unexpected files")
     _state_git(
         state_root,
@@ -1401,7 +1634,7 @@ def _persist_batch_provider_outcome(
         "-m",
         f"Record batch outcome {envelope.workflow_run_id}/{envelope.workflow_run_attempt}",
         "--",
-        BATCH_STATE_LEDGER.as_posix(),
+        track.state_ledger_path.as_posix(),
         outcome_rel.as_posix(),
     )
     committed = _state_git(state_root, "rev-parse", "HEAD")
@@ -1428,8 +1661,8 @@ def _send_committed_batch(
     envelope: DispatchEnvelope,
     *,
     calendar: QuoteBatchCalendar,
-    predecessor_queue: QuoteV6NativeQueue,
-    predecessor_ledger: TelegramLedger,
+    predecessor_queue: QuoteV6NativeQueue | QuoteBatchQueue,
+    predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     item: dict[str, Any],
     review_path: str,
@@ -1438,6 +1671,10 @@ def _send_committed_batch(
     github_token: str,
     activation_version: Literal[1, 2] = 1,
     manual_owner_trigger: bool = False,
+    track: _BatchTrackSpec = _V7_BATCH_TRACK,
+    root_queue: QuoteV6NativeQueue | None = None,
+    root_ledger: TelegramLedger | None = None,
+    root_ledger_bytes: bytes | None = None,
 ) -> dict[str, Any]:
     """Dispatch one committed scheduled batch item under the shared writer lock.
 
@@ -1446,6 +1683,18 @@ def _send_committed_batch(
     package: it rechecks release admission, calendar and quality immediately
     before the single provider call. Any post-claim failure requires reconciliation.
     """
+    _require_canonical_batch_track(track)
+    if track == _V8_BATCH_TRACK:
+        if (
+            root_queue is None
+            or root_ledger is None
+            or root_ledger_bytes is None
+            or not isinstance(predecessor_queue, QuoteBatchQueue)
+            or not isinstance(predecessor_ledger, QuoteBatchLedger)
+        ):
+            raise ValueError("v8 batch dispatch requires exact root v6 and v7 ancestors")
+    elif any(value is not None for value in (root_queue, root_ledger, root_ledger_bytes)):
+        raise ValueError("root ancestor arguments are only valid for chained quote batches")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     if envelope.dispatch_mode != "scheduled" or envelope.scheduled_slot is None:
         raise ValueError("batch dispatch requires one explicit scheduled slot")
@@ -1484,6 +1733,26 @@ def _send_committed_batch(
     # Selection is evaluated on the state immediately before this exact intent;
     # other unresolved entries and the historical ledger are never removed.
     def check_selection(now: datetime) -> None:
+        if track == _V8_BATCH_TRACK:
+            assert (
+                root_queue is not None
+                and root_ledger is not None
+                and root_ledger_bytes is not None
+                and isinstance(predecessor_queue, QuoteBatchQueue)
+                and isinstance(predecessor_ledger, QuoteBatchLedger)
+            )
+            _verify_v8_chain_or_raise(
+                queue,
+                snapshot,
+                v6_queue=root_queue,
+                v6_ledger=root_ledger,
+                raw_v6=root_ledger_bytes,
+                v7_queue=predecessor_queue,
+                v7_ledger=predecessor_ledger,
+                raw_v7=predecessor_ledger_bytes,
+            )
+            if (root.resolve() / STATE_PATH / STATE_LEDGER).read_bytes() != root_ledger_bytes:
+                raise ValueError("v8 batch dispatch root v6 ledger differs from protected state")
         selection = preview_planned_batch_next(
             calendar,
             queue,
@@ -1505,8 +1774,11 @@ def _send_committed_batch(
         age = now - envelope.target.checked_at_utc
         if not -timedelta(minutes=1) <= age <= timedelta(minutes=15):
             raise ValueError("batch dispatch target proof is stale")
-        if (root.resolve() / STATE_PATH / STATE_LEDGER).read_bytes() != predecessor_ledger_bytes:
+        if (root.resolve() / STATE_PATH / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes:
             raise ValueError("batch dispatch predecessor differs from protected state")
+        canary_tracks: tuple[TelegramLedger | QuoteBatchLedger, ...] = (
+            (root_ledger, predecessor_ledger, ledger) if root_ledger is not None else (predecessor_ledger, ledger)
+        )
         if not any(
             entry.state == "published"
             and entry.provider_effect == "verified"
@@ -1514,8 +1786,8 @@ def _send_committed_batch(
             and entry.message_id is not None
             and entry.actual_chat_id == envelope.target.chat_id
             and entry.bot_id == envelope.target.bot_id
-            for track in (predecessor_ledger, ledger)
-            for entry in track.entries.values()
+            for canary_track in canary_tracks
+            for entry in canary_track.entries.values()
         ):
             raise ValueError("scheduled batch dispatch requires an exact verified manual canary")
 
@@ -1544,13 +1816,13 @@ def _send_committed_batch(
     def check_preaccepted_binding() -> None:
         if activation_version != 2:
             return
-        active = _load_exact_preaccepted_source(root, envelope.github_sha)
+        active = _load_exact_preaccepted_source(root, envelope.github_sha, track=track)
         if (
             active.queue != queue
             or active.review_bytes != review_bytes
             or active.calendar != calendar
             or active.items.get(post.publication_id) != item
-            or review_path != BATCH_REVIEW_PATH.as_posix()
+            or review_path != track.review_path.as_posix()
         ):
             raise ValueError("preaccepted batch differs from exact active source inputs")
 
@@ -1558,13 +1830,22 @@ def _send_committed_batch(
     check_preaccepted_binding()
     check_admission()
     check_quality()
-    guard_cross_track(root, own_quote_batch_intent=envelope)
+    guard_cross_track(
+        root,
+        own_quote_batch_intent=envelope,
+        own_quote_batch_ledger_filename=track.ledger_filename,
+    )
     require_resolved_charnock_reissues(root.resolve() / STATE_PATH)
-    _consume_batch_intent(root, queue, ledger, envelope)
+    _consume_batch_intent(root, queue, ledger, envelope, track=track)
     check_preaccepted_binding()
     check_admission()
     check_quality()
-    guard_cross_track(root, own_quote_batch_intent=envelope, require_quote_batch_claim=True)
+    guard_cross_track(
+        root,
+        own_quote_batch_intent=envelope,
+        own_quote_batch_ledger_filename=track.ledger_filename,
+        require_quote_batch_claim=True,
+    )
     require_resolved_charnock_reissues(root.resolve() / STATE_PATH)
     check_selection(utc_now())
     rich, plain, _entities = make_rendered_batch(post)
@@ -1599,6 +1880,8 @@ def _send_committed_batch(
         predecessor_ledger_bytes=predecessor_ledger_bytes,
         message=message,
         observed_at=utc_now(),
+        track=track,
+        root_ledger=root_ledger,
     )
 
 
@@ -1639,10 +1922,19 @@ def initialize_batch_ledger(
         raise ValueError("batch initialization requires the exact main source checkout")
     if _state_git(root, "status", "--porcelain=v1", "--untracked-files=no"):
         raise ValueError("batch initialization requires clean tracked source")
-    context = load_batch_release_context(root)
-    if context is None:
+    target = _load_active_batch_target(root)
+    if target is None:
         raise ValueError("batch initialization requires an exact active release")
-    for path in (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH):
+    track, context, v7_context = target
+    tracked_inputs = (track.activation_path, track.queue_path, track.review_path)
+    if track == _V8_BATCH_TRACK:
+        tracked_inputs = tracked_inputs + (
+            BATCH_ACTIVATION_PATH,
+            BATCH_QUEUE_PATH,
+            BATCH_REVIEW_PATH,
+            V8_CANDIDATE_PATH,
+        )
+    for path in tracked_inputs:
         if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
             raise ValueError("batch initialization requires tracked exact release inputs")
     state_root = root / STATE_PATH
@@ -1663,8 +1955,8 @@ def initialize_batch_ledger(
     expected_confirmation = f"INIT-BATCH:{context.queue.digest}:{sha256_prefixed(context.review_bytes)}:{base}"
     if not automatic and confirm != expected_confirmation:
         raise ValueError("batch initialization requires exact queue, review and protected-state confirmation")
-    ledger_path = state_root / BATCH_STATE_LEDGER
-    evidence_dir = state_root / "content/telegram/lordchrist/dispatches/quote-batch"
+    ledger_path = state_root / track.state_ledger_path
+    evidence_dir = state_root / track.dispatch_dir
     if (
         ledger_path.resolve() != ledger_path
         or ledger_path.exists()
@@ -1680,23 +1972,50 @@ def initialize_batch_ledger(
         "--format=%H",
         base,
         "--",
-        BATCH_STATE_LEDGER.as_posix(),
-        "content/telegram/lordchrist/dispatches/quote-batch",
+        track.state_ledger_path.as_posix(),
+        track.dispatch_dir.as_posix(),
     ):
         raise ValueError("batch state existed in protected history; never reinitialize")
     if _state_git(state_root, "ls-files", "-v", "--", STATE_LEDGER.as_posix()) != f"H {STATE_LEDGER.as_posix()}":
         raise ValueError("batch initialization requires tracked predecessor ledger")
-    raw_predecessor = _read_batch_release_file(state_root, STATE_LEDGER)
-    assert raw_predecessor is not None
-    predecessor = TelegramLedger.model_validate(json.loads(raw_predecessor, object_pairs_hook=unique_json_object))
-    predecessor_queue = dispatch_release_and_queue(root)
+    raw_v6 = _read_batch_release_file(state_root, STATE_LEDGER)
+    assert raw_v6 is not None
+    v6_ledger = TelegramLedger.model_validate(json.loads(raw_v6, object_pairs_hook=unique_json_object))
+    v6_queue = dispatch_release_and_queue(root)
+    ledger = _pending_batch_ledger(context.queue)
+    if track == _V8_BATCH_TRACK:
+        assert v7_context is not None
+        if (
+            _state_git(state_root, "ls-files", "-v", "--", BATCH_STATE_LEDGER.as_posix())
+            != f"H {BATCH_STATE_LEDGER.as_posix()}"
+        ):
+            raise ValueError("batch initialization requires tracked v7 predecessor ledger")
+        raw_v7 = _read_batch_release_file(state_root, BATCH_STATE_LEDGER)
+        assert raw_v7 is not None
+        v7_ledger = QuoteBatchLedger.model_validate(json.loads(raw_v7, object_pairs_hook=unique_json_object))
+        _verify_v8_chain_or_raise(
+            context.queue,
+            ledger,
+            v6_queue=v6_queue,
+            v6_ledger=v6_ledger,
+            raw_v6=raw_v6,
+            v7_queue=v7_context.queue,
+            v7_ledger=v7_ledger,
+            raw_v7=raw_v7,
+        )
+        raw_predecessor = raw_v7
+        predecessor: TelegramLedger | QuoteBatchLedger = v7_ledger
+        predecessor_queue: QuoteV6NativeQueue | QuoteBatchQueue = v7_context.queue
+    else:
+        raw_predecessor = raw_v6
+        predecessor = v6_ledger
+        predecessor_queue = v6_queue
     proof = verify_predecessor_terminal(predecessor_queue, predecessor, raw_ledger_bytes=raw_predecessor)
     if (context.queue.predecessor_queue_digest, context.queue.predecessor_ledger_sha256) != (
         proof.predecessor_queue_digest,
         proof.predecessor_ledger_sha256,
     ):
         raise ValueError("batch initialization predecessor differs from reviewed queue")
-    ledger = _pending_batch_ledger(context.queue)
     # Validate full queue coverage and deduplication, regardless of whether the
     # current daily slot happens to be closed; this is not a dispatch preview.
     preview_batch_next(
@@ -1715,7 +2034,7 @@ def initialize_batch_ledger(
             expected_release_id=context.queue.release_id,
             github_get=github_get,
             github_token=github_token,
-            review_path=BATCH_REVIEW_PATH.as_posix(),
+            review_path=track.review_path.as_posix(),
             review_bytes=context.review_bytes,
             expected_post=post,
             activation_version=context.activation_version,
@@ -1746,7 +2065,7 @@ def initialize_batch_ledger(
             and entry.message_id is not None
             and entry.actual_chat_id == EXPECTED_CHAT_ID
             and entry.bot_id == EXPECTED_BOT_ID
-            for entry in predecessor.entries.values()
+            for entry in v6_ledger.entries.values()
         ):
             raise ValueError("scheduled batch initialization requires an exact verified manual canary")
         require_resolved_charnock_reissues(state_root)
@@ -1762,7 +2081,9 @@ def initialize_batch_ledger(
     require_successful_quality_run(**quality_args)
     if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [base, ref]:
         raise ValueError("batch initialization state advanced during review")
-    if (state_root / STATE_LEDGER).read_bytes() != raw_predecessor:
+    if (state_root / STATE_LEDGER).read_bytes() != raw_v6 or (
+        state_root / track.predecessor_ledger_path
+    ).read_bytes() != raw_predecessor:
         raise ValueError("batch initialization predecessor changed during review")
     guard_cross_track(root)
     require_successful_quality_run(**quality_args)
@@ -1783,14 +2104,14 @@ def initialize_batch_ledger(
         if selected.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization selection changed before state write")
         require_resolved_charnock_reissues(state_root)
-    if context.activation_version == 2 and _load_exact_preaccepted_source(root, sha) != context:
+    if context.activation_version == 2 and _load_exact_preaccepted_source(root, sha, track=track) != context:
         raise ValueError("preaccepted batch source changed before initialization")
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
     with ledger_path.open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(ledger.model_dump_json(indent=2) + "\n")
         handle.flush()
         os.fsync(handle.fileno())
-    relative = BATCH_STATE_LEDGER.as_posix()
+    relative = track.state_ledger_path.as_posix()
     _state_git(state_root, "add", "--", relative)
     if _state_git(state_root, "diff", "--cached", "--name-only").splitlines() != [relative]:
         raise ValueError("batch initialization staged unexpected files")
@@ -1816,7 +2137,11 @@ def initialize_batch_ledger(
     recorded = QuoteBatchLedger.model_validate(
         json.loads(_state_git(state_root, "show", f"{committed}:{relative}"), object_pairs_hook=unique_json_object)
     )
-    if recorded != ledger or (state_root / STATE_LEDGER).read_bytes() != raw_predecessor:
+    if (
+        recorded != ledger
+        or (state_root / STATE_LEDGER).read_bytes() != raw_v6
+        or (state_root / track.predecessor_ledger_path).read_bytes() != raw_predecessor
+    ):
         raise ValueError("batch initialization readback differs; reconcile without replay")
     return {
         "initialized": True,
@@ -1876,9 +2201,18 @@ def run_scheduled_batch(
     # input to be a tracked, ordinary index entry in this exact commit.
     if _state_git(root, "status", "--porcelain=v1", "--untracked-files=no"):
         raise ValueError("batch writer requires a clean tracked source checkout")
-    context = load_batch_release_context(root)
-    if context is not None:
-        for path in (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH):
+    target = _load_active_batch_target(root)
+    if target is not None:
+        track, context, v7_context = target
+        tracked_inputs = (track.activation_path, track.queue_path, track.review_path)
+        if track == _V8_BATCH_TRACK:
+            tracked_inputs = tracked_inputs + (
+                BATCH_ACTIVATION_PATH,
+                BATCH_QUEUE_PATH,
+                BATCH_REVIEW_PATH,
+                V8_CANDIDATE_PATH,
+            )
+        for path in tracked_inputs:
             relative = path.as_posix()
             if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
                 raise ValueError("batch release inputs must be tracked in exact scheduled source")
@@ -1893,20 +2227,49 @@ def run_scheduled_batch(
         return {"sent": False, "status": hint["status"], "reason": hint.get("reason")}
     if manual_owner_trigger and hint.get("publication_id") != manual_publication_id:
         raise ValueError("publish-batch target does not match the exact due strict-next item")
-    context = load_batch_release_context(root)
-    if context is None:
+    target = _load_active_batch_target(root)
+    if target is None:
         raise ValueError("batch activation disappeared after preview")
+    track, context, v7_context = target
     if hint.get("needs_initialization") is True:
         if manual_owner_trigger:
             raise ValueError("publish-batch requires an already-initialized batch ledger")
         initialize_batch_ledger(root, confirm="", github_get=github_get, github_token=github_token, automatic=True)
     state_root = root / STATE_PATH
-    raw_predecessor = _read_batch_release_file(state_root, STATE_LEDGER)
-    raw_batch = _read_batch_release_file(state_root, BATCH_STATE_LEDGER)
-    assert raw_predecessor is not None and raw_batch is not None
-    predecessor = TelegramLedger.model_validate(json.loads(raw_predecessor, object_pairs_hook=unique_json_object))
+    raw_v6 = _read_batch_release_file(state_root, STATE_LEDGER)
+    raw_batch = _read_batch_release_file(state_root, track.state_ledger_path)
+    assert raw_v6 is not None and raw_batch is not None
+    v6_ledger = TelegramLedger.model_validate(json.loads(raw_v6, object_pairs_hook=unique_json_object))
     ledger = QuoteBatchLedger.model_validate(json.loads(raw_batch, object_pairs_hook=unique_json_object))
-    predecessor_queue = dispatch_release_and_queue(root)
+    v6_queue = dispatch_release_and_queue(root)
+    if track == _V8_BATCH_TRACK:
+        assert v7_context is not None
+        raw_v7 = _read_batch_release_file(state_root, BATCH_STATE_LEDGER)
+        assert raw_v7 is not None
+        v7_ledger = QuoteBatchLedger.model_validate(json.loads(raw_v7, object_pairs_hook=unique_json_object))
+        _verify_v8_chain_or_raise(
+            context.queue,
+            ledger,
+            v6_queue=v6_queue,
+            v6_ledger=v6_ledger,
+            raw_v6=raw_v6,
+            v7_queue=v7_context.queue,
+            v7_ledger=v7_ledger,
+            raw_v7=raw_v7,
+        )
+        predecessor_queue: QuoteV6NativeQueue | QuoteBatchQueue = v7_context.queue
+        predecessor: TelegramLedger | QuoteBatchLedger = v7_ledger
+        raw_predecessor = raw_v7
+        root_queue: QuoteV6NativeQueue | None = v6_queue
+        root_ledger: TelegramLedger | None = v6_ledger
+        root_ledger_bytes: bytes | None = raw_v6
+    else:
+        predecessor_queue = v6_queue
+        predecessor = v6_ledger
+        raw_predecessor = raw_v6
+        root_queue = None
+        root_ledger = None
+        root_ledger_bytes = None
     slot = resolve_quote_slot(now)
     if slot is None:
         raise ValueError("batch schedule closed after preview")
@@ -1917,8 +2280,8 @@ def run_scheduled_batch(
         and entry.message_id is not None
         and entry.actual_chat_id == EXPECTED_CHAT_ID
         and entry.bot_id == EXPECTED_BOT_ID
-        for track in (predecessor, ledger)
-        for entry in track.entries.values()
+        for canary_track in (v6_ledger, predecessor, ledger)
+        for entry in canary_track.entries.values()
     ):
         raise ValueError("scheduled batch dispatch requires an exact verified manual canary")
     require_successful_quality_run(
@@ -1942,7 +2305,7 @@ def run_scheduled_batch(
         predecessor_ledger=predecessor,
         predecessor_ledger_bytes=raw_predecessor,
         item=context.items[selected_id],
-        review_path=BATCH_REVIEW_PATH.as_posix(),
+        review_path=track.review_path.as_posix(),
         review_bytes=context.review_bytes,
         github_get=github_get,
         github_token=github_token,
@@ -1957,6 +2320,9 @@ def run_scheduled_batch(
         github_workflow_sha=os.environ["GITHUB_WORKFLOW_SHA"],
         calendar=context.calendar,
         activation_version=context.activation_version,
+        root_queue=root_queue,
+        root_ledger=root_ledger,
+        root_ledger_bytes=root_ledger_bytes,
     )
     if envelope.publication_id != selected_id:
         raise ValueError("batch candidate changed while preparing intent")
@@ -1969,9 +2335,17 @@ def run_scheduled_batch(
         wait_seconds=0,
     )
     guard_cross_track(root)
-    if context.activation_version == 2 and _load_exact_preaccepted_source(root, sha) != context:
+    if context.activation_version == 2 and _load_exact_preaccepted_source(root, sha, track=track) != context:
         raise ValueError("preaccepted batch source changed before intent")
-    _persist_batch_intent(root, context.queue, ledger, prepared, envelope, predecessor_ledger_bytes=raw_predecessor)
+    _persist_batch_intent(
+        root,
+        context.queue,
+        ledger,
+        prepared,
+        envelope,
+        predecessor_ledger_bytes=raw_predecessor,
+        track=track,
+    )
     outcome = _send_committed_batch(
         root,
         context.queue,
@@ -1982,12 +2356,16 @@ def run_scheduled_batch(
         predecessor_ledger=predecessor,
         predecessor_ledger_bytes=raw_predecessor,
         item=context.items[selected_id],
-        review_path=BATCH_REVIEW_PATH.as_posix(),
+        review_path=track.review_path.as_posix(),
         review_bytes=context.review_bytes,
         github_get=github_get,
         github_token=github_token,
         activation_version=context.activation_version,
         manual_owner_trigger=manual_owner_trigger,
+        track=track,
+        root_queue=root_queue,
+        root_ledger=root_ledger,
+        root_ledger_bytes=root_ledger_bytes,
     )
     return {
         "sent": outcome.get("state") == "published" and outcome.get("provider_effect") == "verified",
