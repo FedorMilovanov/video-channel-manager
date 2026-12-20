@@ -1849,7 +1849,7 @@ def _offline_scheduled_batch_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyP
     )
     old = TelegramLedger.model_validate(old.model_dump(mode="json"))
     raw = old.model_dump_json(indent=2).encode()
-    assert count in (2, 3)
+    assert count in (1, 2, 3)
     items = [args["item"]]
     posts = [_post_from_item(args["item"])]
     for index in range(2, count + 1):
@@ -1890,7 +1890,7 @@ def _offline_scheduled_batch_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyP
         slots=tuple(
             QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 19), slot=slot, publication_id=post.publication_id)
             for slot, post in zip(
-                ("morning", "evening") if count == 2 else ("morning", "midday", "evening"),
+                {1: ("evening",), 2: ("morning", "evening"), 3: ("morning", "midday", "evening")}[count],
                 queue.posts,
                 strict=True,
             )
@@ -1907,12 +1907,12 @@ def _offline_scheduled_batch_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyP
             return {"encoding": "base64", "content": base64.b64encode(review_raw).decode()}
         return original_get(url, token)
 
-    now = datetime(2026, 12, 19, 10, 5, tzinfo=MSK)
+    now = datetime(2026, 12, 19, 20 if count == 1 else 10, 5, tzinfo=MSK)
     args.update(
         predecessor_ledger=old,
         predecessor_ledger_bytes=raw,
         mode="scheduled",
-        scheduled_slot="morning",
+        scheduled_slot="evening" if count == 1 else "morning",
         expected_id=None,
         calendar=calendar,
         now=now,
@@ -1931,7 +1931,7 @@ def _offline_scheduled_batch_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyP
         "GITHUB_RUN_ATTEMPT": envelope.workflow_run_attempt,
         "GITHUB_SHA": envelope.github_sha,
         "GITHUB_WORKFLOW_SHA": envelope.github_workflow_sha,
-        "BATCH_TRIGGER_SCHEDULE": "0 7 * * *",
+        "BATCH_TRIGGER_SCHEDULE": "0 17 * * *" if count == 1 else "0 7 * * *",
         "LORDCHRIST_TELEGRAM_BOT_TOKEN": "offline-fixture-token",
     }.items():
         monkeypatch.setenv(key, value)
@@ -2578,8 +2578,8 @@ def test_workflow_batch_admission_is_advisory_and_never_falls_back_to_v6(
     assert ("deadline=2026-12-19T16:00:00+03:00" in text) is (status == "candidate")
 
 
-@pytest.mark.parametrize("count", [2, 3])
-def test_scheduled_entrypoint_two_and_three_slots_end_to_end(
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_scheduled_entrypoint_one_two_and_three_slots_end_to_end(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, count: int
 ) -> None:
     (publisher, queue, _prepared, _envelope, state, _origin, evidence), args, calendar, _quality, items = (
@@ -2648,7 +2648,7 @@ def test_scheduled_entrypoint_two_and_three_slots_end_to_end(
         )
         monkeypatch.setenv("GITHUB_RUN_ID", str(777 + index))
         result = publisher.run_scheduled_batch(tmp_path, github_get=github_get, github_token="fixture")
-        planned = count == 3 or hour != 15
+        planned = hour == 20 if count == 1 else count == 3 or hour != 15
         assert result["sent"] is planned
         if not planned:
             assert "no quote planned" in result["reason"]
