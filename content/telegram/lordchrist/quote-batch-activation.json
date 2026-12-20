@@ -4,7 +4,7 @@
   "release_id": "lordchrist-quote-v7-christmas-2026",
   "channel_username": "@lordchrist",
   "queue_digest": "sha256:77261e43df0464423c3cdae8ab7de732f4042bc33833cf23bfc4625c55ebcaaf",
-  "review_sha256": "sha256:3cdafeb8b99e0fd38410de1adc712bcb8452ccc6714a18ee7627e6b701498acf",
+  "review_sha256": "sha256:4e3e6b83e5f65f390d95f227f72547f302ab9d73eb1adff76965469dcc3e30a2",
   "automatic_execution": true,
   "intake_schema": "preaccepted-v1"
 }
