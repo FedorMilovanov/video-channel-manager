@@ -63,6 +63,13 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         FLOOD_TESTS,
     ),
     (
+        "F_M14_reclaim_ignores_the_quarantined_owner_payload",
+        FLOOD,
+        "            if quarantined is None or quarantined != snapshot:\n",
+        "            if quarantined is None or quarantined[:4] != snapshot[:4]:  # mutant: ignore nonce/payload changes\n",
+        FLOOD_TESTS,
+    ),
+    (
         "F_M5_describe_claim_authorises_a_resend",
         CLAIM,
         '        "resend_permitted": False,\n',

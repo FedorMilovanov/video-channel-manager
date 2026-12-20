@@ -104,12 +104,32 @@ class VkFloodControlGate:
         self.path = data_dir / "vk" / "flood-control" / f"{normalized_alias}.json"
         self.lock_path = self.path.with_name(f"{self.path.name}.lock")
 
+    @staticmethod
+    def _lock_snapshot(path: Path) -> tuple[int, int, int, int, bytes] | None:
+        """Read payload and file identity from one stable open file description."""
+        try:
+            with path.open("rb") as stream:
+                before = os.fstat(stream.fileno())
+                payload = stream.read()
+                after = os.fstat(stream.fileno())
+        except OSError:
+            return None
+
+        before_identity = (before.st_dev, before.st_ino, before.st_mtime_ns, before.st_size)
+        after_identity = (after.st_dev, after.st_ino, after.st_mtime_ns, after.st_size)
+        if before_identity != after_identity or len(payload) != after.st_size:
+            return None
+        return (*after_identity, payload)
+
     def _is_reclaimable_stale_lock(self, age_seconds: float) -> bool:
+        return self._is_reclaimable_stale_lock_at(self.lock_path, age_seconds)
+
+    def _is_reclaimable_stale_lock_at(self, path: Path, age_seconds: float) -> bool:
         """Only reclaim locks proven dead on this host; never steal by age alone."""
         from video_channel_manager.platforms.vk.lock import _pid_is_running
 
         try:
-            raw = self.lock_path.read_text(encoding="utf-8").strip()
+            raw = path.read_text(encoding="utf-8").strip()
         except FileNotFoundError:
             return False
         except OSError:
@@ -216,19 +236,32 @@ class VkFloodControlGate:
             deadline = time.monotonic() + 5.0
 
         with self._stale_lock_reclaim_guard(deadline):
-            try:
-                age_seconds = max(0.0, time.time() - self.lock_path.stat().st_mtime)
-            except OSError:
+            snapshot = self._lock_snapshot(self.lock_path)
+            if snapshot is None:
                 return False
+            mtime_ns = snapshot[2]
+            age_seconds = max(0.0, time.time() - mtime_ns / 1_000_000_000)
             if not self._is_reclaimable_stale_lock(age_seconds):
                 return False
 
+            # The owner may have replaced the file while liveness was checked.
+            # Move the current pathname to a private name, then prove that it is
+            # still the exact dead-owner snapshot before unlinking anything.
             quarantine = self.lock_path.with_name(f"{self.lock_path.name}.stale.{uuid.uuid4().hex}")
             try:
                 os.replace(self.lock_path, quarantine)
             except FileNotFoundError:
                 return False
             except OSError:
+                return False
+
+            quarantined = self._lock_snapshot(quarantine)
+            if quarantined is None or quarantined != snapshot:
+                try:
+                    if not self.lock_path.exists():
+                        os.replace(quarantine, self.lock_path)
+                except OSError:
+                    pass
                 return False
             try:
                 quarantine.unlink(missing_ok=True)

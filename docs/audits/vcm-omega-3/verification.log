@@ -107,6 +107,10 @@ $ /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control
 307 passed in 35.14s
 exit=0
 
-## Superseding current-worktree validation — pre-push
+## Prior current-worktree validation — superseded pre-push checkpoint
 
-The preceding results are preserved as the earlier checkpoint on `710d5a1d` / the then-current main sync; they do not certify the continuation diff. At local base `995bde7a` with `origin/main@cd03f60d`, the current-worktree validation recorded in `verify/fortis_current_tree_validation.log` is: **319 targeted tests passed; full suite 7676 passed, 5 skipped, 27 subtests; coverage ratchet 356/356 at 90.73%; H09/H12 4/4 and 3/3; mutation 13/13; patch reconstruction 8/8 + 20/20**. These are local results, not GitHub CI or production evidence. Actual Windows Python runtime and exact-head CI for the continuation diff were NOT VERIFIED at this pre-push checkpoint; no live provider operations were performed.
+The preceding results are preserved as the earlier checkpoint on `710d5a1d` / the then-current main sync; they do not certify later changes. At local base `995bde7a` with `origin/main@cd03f60d`, the recorded results were **319 targeted tests; full suite 7676 passed, 5 skipped, 27 subtests; coverage ratchet 356/356 at 90.73%; H09/H12 4/4 and 3/3; mutation 13/13; patch reconstruction 8/8 + 20/20**. They are historical local evidence, not GitHub CI or production evidence.
+
+## Main-synced continuation validation — pre-push checkpoint
+
+After merging `origin/main@1923ef804a2dcba4016badc1d4ee589225aa02c1` (local merge commit `36b76b3005ba1be49cb94876abf58ab555b3340b`), the current worktree validation recorded in `verify/fortis_current_tree_validation.log` is: **321 targeted tests passed; full suite 7680 passed, 5 skipped, 27 subtests; coverage 356/356 at 90.731583%; H09/H12 4/4 and 3/3; mutation 14/14; patch reproduction 8/8 original-base + 20/20 main-synced paths**. Ruff, format, mypy, workflow YAML, extracted bash syntax, and `git diff --check` passed. These are local results, not GitHub CI or production evidence. Actual Windows Python runtime and exact-head CI for this main-synced diff were NOT VERIFIED at this pre-push checkpoint; no live provider operations were performed.

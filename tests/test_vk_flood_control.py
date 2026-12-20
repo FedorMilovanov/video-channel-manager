@@ -453,6 +453,44 @@ def test_reclaim_rechecks_identity_after_another_contender_replaces_a_dead_lock(
             continue_reclaim.set()
 
 
+@pytest.mark.parametrize("replace_atomically", [False, True], ids=["same-inode", "new-inode"])
+def test_reclaim_preserves_lock_replaced_after_owner_probe(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    replace_atomically: bool,
+) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    stale_pid = f"{_dead_pid():020d}"
+    live_pid = f"{os.getpid():020d}"
+    stale_payload = f"{socket.gethostname()} {stale_pid} stale-nonce\n"
+    live_payload = f"{socket.gethostname()} {live_pid} fresh-nonce\n"
+    assert len(stale_payload) == len(live_payload)
+    gate.lock_path.write_text(stale_payload, encoding="utf-8")
+    _backdate(gate.lock_path)
+    initial_stat = gate.lock_path.stat()
+    original_probe = gate._is_reclaimable_stale_lock
+
+    def replace_after_probe(age_seconds: float) -> bool:
+        assert original_probe(age_seconds) is True
+        if replace_atomically:
+            replacement = gate.lock_path.with_name(f"{gate.lock_path.name}.replacement")
+            replacement.write_text(live_payload, encoding="utf-8")
+            os.utime(replacement, ns=(initial_stat.st_atime_ns, initial_stat.st_mtime_ns))
+            os.replace(replacement, gate.lock_path)
+        else:
+            gate.lock_path.write_text(live_payload, encoding="utf-8")
+            os.utime(gate.lock_path, ns=(initial_stat.st_atime_ns, initial_stat.st_mtime_ns))
+        return True
+
+    monkeypatch.setattr(gate, "_is_reclaimable_stale_lock", replace_after_probe)
+
+    assert gate._quarantine_stale_lock() is False
+    assert gate.lock_path.read_text(encoding="utf-8") == live_payload
+    assert gate.lock_path.stat().st_mtime_ns == initial_stat.st_mtime_ns
+    assert not list(gate.lock_path.parent.glob(f"{gate.lock_path.name}.stale.*"))
+
+
 def test_legacy_two_field_lock_still_requires_proven_dead_pid(tmp_path: Path) -> None:
     gate = VkFloodControlGate(tmp_path, "legendary-poet")
     gate.lock_path.parent.mkdir(parents=True, exist_ok=True)

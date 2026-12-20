@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 BASE_SHA = "0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f"
-MAIN_SHA = "cd03f60d60ae4d4b173cc13b012aaa8b4ecaa553"
+MAIN_SHA = "1923ef804a2dcba4016badc1d4ee589225aa02c1"
 PATCH_DIR = ROOT / "docs/audits/vcm-omega-3/patches"
 BASE_PATCHES = (
     "01-vk-flood-lock-pid-liveness.applied.patch",
@@ -75,7 +75,7 @@ def assert_identical(worktree: Path, paths: tuple[str, ...], label: str) -> None
     ]
     if mismatches:
         raise RuntimeError(f"{label}: non-identical files: {', '.join(mismatches)}")
-    print(f"PASS {label}: {len(paths)}/{len(paths)} files byte-identical to current HEAD")
+    print(f"PASS {label}: {len(paths)}/{len(paths)} files byte-identical to the current worktree")
 
 
 def main() -> int:

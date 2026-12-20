@@ -1,5 +1,5 @@
 diff --git a/src/video_channel_manager/platforms/vk/flood_control.py b/src/video_channel_manager/platforms/vk/flood_control.py
-index a2c090b8..c7333154 100644
+index a2c090b8..f7748e2f 100644
 --- a/src/video_channel_manager/platforms/vk/flood_control.py
 +++ b/src/video_channel_manager/platforms/vk/flood_control.py
 @@ -2,0 +3 @@ from __future__ import annotations
@@ -29,13 +29,33 @@ index a2c090b8..c7333154 100644
 +            36,
 +        }
 +    return exc.errno in {errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK}
-@@ -82,0 +107,132 @@ class VkFloodControlGate:
+@@ -82,0 +107,165 @@ class VkFloodControlGate:
++    @staticmethod
++    def _lock_snapshot(path: Path) -> tuple[int, int, int, int, bytes] | None:
++        """Read payload and file identity from one stable open file description."""
++        try:
++            with path.open("rb") as stream:
++                before = os.fstat(stream.fileno())
++                payload = stream.read()
++                after = os.fstat(stream.fileno())
++        except OSError:
++            return None
++
++        before_identity = (before.st_dev, before.st_ino, before.st_mtime_ns, before.st_size)
++        after_identity = (after.st_dev, after.st_ino, after.st_mtime_ns, after.st_size)
++        if before_identity != after_identity or len(payload) != after.st_size:
++            return None
++        return (*after_identity, payload)
++
 +    def _is_reclaimable_stale_lock(self, age_seconds: float) -> bool:
++        return self._is_reclaimable_stale_lock_at(self.lock_path, age_seconds)
++
++    def _is_reclaimable_stale_lock_at(self, path: Path, age_seconds: float) -> bool:
 +        """Only reclaim locks proven dead on this host; never steal by age alone."""
 +        from video_channel_manager.platforms.vk.lock import _pid_is_running
 +
 +        try:
-+            raw = self.lock_path.read_text(encoding="utf-8").strip()
++            raw = path.read_text(encoding="utf-8").strip()
 +        except FileNotFoundError:
 +            return False
 +        except OSError:
@@ -142,13 +162,17 @@ index a2c090b8..c7333154 100644
 +            deadline = time.monotonic() + 5.0
 +
 +        with self._stale_lock_reclaim_guard(deadline):
-+            try:
-+                age_seconds = max(0.0, time.time() - self.lock_path.stat().st_mtime)
-+            except OSError:
++            snapshot = self._lock_snapshot(self.lock_path)
++            if snapshot is None:
 +                return False
++            mtime_ns = snapshot[2]
++            age_seconds = max(0.0, time.time() - mtime_ns / 1_000_000_000)
 +            if not self._is_reclaimable_stale_lock(age_seconds):
 +                return False
 +
++            # The owner may have replaced the file while liveness was checked.
++            # Move the current pathname to a private name, then prove that it is
++            # still the exact dead-owner snapshot before unlinking anything.
 +            quarantine = self.lock_path.with_name(f"{self.lock_path.name}.stale.{uuid.uuid4().hex}")
 +            try:
 +                os.replace(self.lock_path, quarantine)
@@ -156,15 +180,24 @@ index a2c090b8..c7333154 100644
 +                return False
 +            except OSError:
 +                return False
++
++            quarantined = self._lock_snapshot(quarantine)
++            if quarantined is None or quarantined != snapshot:
++                try:
++                    if not self.lock_path.exists():
++                        os.replace(quarantine, self.lock_path)
++                except OSError:
++                    pass
++                return False
 +            try:
 +                quarantine.unlink(missing_ok=True)
 +            except OSError:
 +                pass
 +            return True
 +
-@@ -86,0 +243 @@ class VkFloodControlGate:
+@@ -86,0 +276 @@ class VkFloodControlGate:
 +        host = socket.gethostname()
-@@ -106,5 +263,2 @@ class VkFloodControlGate:
+@@ -106,5 +296,2 @@ class VkFloodControlGate:
 -                if age > 30.0:
 -                    try:
 -                        self.lock_path.unlink()
@@ -172,12 +205,12 @@ index a2c090b8..c7333154 100644
 -                        pass
 +                if self._is_reclaimable_stale_lock(age):
 +                    self._quarantine_stale_lock(deadline=deadline)
-@@ -116 +270 @@ class VkFloodControlGate:
+@@ -116 +303 @@ class VkFloodControlGate:
 -            payload = f"{os.getpid()} {nonce}\n".encode("ascii")
 +            payload = f"{host} {os.getpid()} {nonce}\n".encode("utf-8")
-@@ -132 +286 @@ class VkFloodControlGate:
+@@ -132 +319 @@ class VkFloodControlGate:
 -                current = self.lock_path.read_text(encoding="ascii").strip().split()
 +                current = self.lock_path.read_text(encoding="utf-8").strip().split()
-@@ -135 +289 @@ class VkFloodControlGate:
+@@ -135 +322 @@ class VkFloodControlGate:
 -            if len(current) == 2 and current[1] == nonce:
 +            if len(current) == 3 and current[0] == host and current[2] == nonce:
