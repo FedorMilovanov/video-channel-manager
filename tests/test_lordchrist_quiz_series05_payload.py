@@ -160,6 +160,17 @@ def test_historical_references_contract_preserves_legacy_sha_and_rejects_missing
             }
         )
 
+    with pytest.raises(ValueError, match="mixed-source quiz must cite scripture"):
+        quiz.LordchristQuizSpec.model_validate(
+            {
+                **base,
+                "trainer_cta": True,
+                "scripture_references": ["Лк. 2:1–5"],
+                "historical_references": ["Jos. Ant. 18.1"],
+                "explanation": "Упоминание Лк. 2:1–5 в теле.\n\nJos. Ant. 18.1",
+            }
+        )
+
 
 def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs() -> None:
     profile = load_channel_profile(quiz.PROFILE_PATH)

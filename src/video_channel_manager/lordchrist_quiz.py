@@ -111,6 +111,10 @@ class LordchristQuizSpec(BaseModel):
                 reference in self.explanation.split("\n\n")[-1] for reference in self.historical_references
             ):
                 raise ValueError("historical source must be cited in the post-vote source line")
+            if self.scripture_references and not any(
+                reference in self.explanation.split("\n\n")[-1] for reference in self.scripture_references
+            ):
+                raise ValueError("mixed-source quiz must cite scripture in the post-vote source line")
         if any(not option.strip() or len(option) > 100 for option in self.options):
             raise ValueError("quiz options must contain 1..100 visible characters")
         if len({option.casefold() for option in self.options}) != len(self.options):
