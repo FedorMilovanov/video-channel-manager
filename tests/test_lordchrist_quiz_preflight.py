@@ -870,6 +870,7 @@ def test_protected_quiz_registration_local_git_and_hold(
         ("state-advanced", "protected state advanced after review"),
         ("redirected", "ledger path is redirected or unavailable"),
         ("exists-race", "cannot overwrite an existing ledger"),
+        ("exclusive-race", "cannot overwrite an existing ledger"),
         ("parent", "unexpected parent"),
         ("witness", "push witness differs"),
     ],
@@ -936,6 +937,16 @@ def test_registration_rejects_boundary_races(
     monkeypatch.setattr(pre, "require_tracked_future_source", lambda *a: None)
     monkeypatch.setattr(pre, "verify_quiz_state_checkout", fake_state)
     monkeypatch.setattr(pre, "initialize_ledger", fake_initialize)
+    if fault == "exclusive-race":
+        original_open = Path.open
+
+        def competing_open(path: Path, *args: Any, **kwargs: Any) -> Any:
+            if path == target and args and args[0] == "x":
+                path.write_text("competing writer", encoding="utf-8")
+                raise FileExistsError(str(path))
+            return original_open(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "open", competing_open)
     monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, release))
     preview = pre.QuizRegistrationPreview(
         activation["series_id"],
@@ -955,6 +966,9 @@ def test_registration_rejects_boundary_races(
         )
     if fault == "exists-race":
         assert target.read_text() == "preexisting"
+    if fault == "exclusive-race":
+        assert target.read_text() == "competing writer"
+        assert not calls["committed"]
 
 
 def test_registration_cli_requires_exact_confirmation(
@@ -1011,3 +1025,15 @@ def test_preflight_rejects_series_ids_that_cannot_be_recovered(
     monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, altered))
     with pytest.raises(ValueError, match="release or target differs"):
         preflight_future_quiz(**args)
+
+
+def test_registration_helpers_reject_non_future_series(tmp_path: Path) -> None:
+    from video_channel_manager.lordchrist_quiz_preflight import (
+        _require_pristine_future_registration,
+        require_tracked_future_source,
+    )
+
+    with pytest.raises(ValueError, match="exact future series"):
+        require_tracked_future_source(tmp_path, "lordchrist-quiz-series-04", tmp_path / "active.json")
+    with pytest.raises(ValueError, match="exact future series"):
+        _require_pristine_future_registration(tmp_path, "lordchrist-quiz-series-04")

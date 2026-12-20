@@ -9,9 +9,10 @@ protected state branch, not a parallel writer or a Windows-only clock. The
 cloud selector targets that same workflow and refuses held releases.
 
 Before persisting an intent, the receiver must independently establish that
-its checked-out runtime SHA equals the exact current main SHA, admission inputs
-are normally tracked files in that clean runtime (not untracked, ignored or
-redirected), and the state checkout is the current canonical protected ref. The read-only
+its checked-out runtime SHA equals the exact current main SHA, the activation,
+current series spec, runtime, signoff, profile and binding are normally tracked
+files in that clean runtime (not untracked or redirected), and the state checkout
+is the current canonical protected ref. The read-only
 `verify_quiz_state_checkout` witnesses a clean canonical checkout, normal tracked
 historical ledger paths and the exact remote protected tip. This is a snapshot,
 not a lock or a substitute for a non-forced update; the caller must still hold
