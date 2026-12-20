@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import urllib.error
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -84,6 +85,8 @@ class _RepoBackedClient:
     def get_json(self, path: str) -> Any:
         if path == "git/ref/heads/main":
             return {"ref": "refs/heads/main", "object": {"sha": MAIN_SHA, "type": "commit"}}
+        if path.startswith(f"contents/{cd.QUOTE_V8_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
         if path.startswith(f"contents/{cd.QUOTE_QUEUE_PATH}?"):
             return _b64(self.quote_queue)
         if path.startswith(f"contents/{cd.QUOTE_REVIEW_PATH}?"):
@@ -546,6 +549,7 @@ def test_cli_exit_code_keeps_noop_and_dry_run_successful(
         None,
         {"mode": "unexpected", "lanes": [{"action": "noop", "dispatched": False}]},
         {"status": "unexpected", "mode": "dispatch", "lanes": [{"action": "noop", "dispatched": False}]},
+        {"status": None, "mode": "dispatch", "lanes": [{"action": "noop", "dispatched": False}]},
         {"mode": "dispatch", "lanes": []},
         {"mode": "dispatch", "lanes": [{"action": "dispatch", "dispatched": False}]},
         {"mode": "dry-run", "lanes": [{"action": "dispatch", "dispatched": True}]},
@@ -556,6 +560,7 @@ def test_cli_exit_code_keeps_noop_and_dry_run_successful(
         "non-object",
         "unknown-mode",
         "unknown-status",
+        "null-status",
         "empty-lanes",
         "dispatch-not-sent",
         "dry-run-sent",
@@ -565,3 +570,262 @@ def test_cli_exit_code_keeps_noop_and_dry_run_successful(
 )
 def test_report_exit_code_fails_closed_on_malformed_report(report: Any) -> None:
     assert cd._report_exit_code(report) == 1
+
+
+class _V8AwareClient(_RepoBackedClient):
+    def __init__(
+        self,
+        *,
+        v8_activation: dict[str, Any] | None = None,
+        v8_activation_error: Exception | None = None,
+        v8_queue: dict[str, Any] | None = None,
+        v8_review: dict[str, Any] | None = None,
+        v8_ledger: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(**kwargs)
+        self.v8_activation = v8_activation
+        self.v8_activation_error = v8_activation_error
+        self.v8_queue = v8_queue
+        self.v8_review = v8_review
+        self.v8_ledger = v8_ledger
+
+    def get_json(self, path: str) -> Any:
+        if path.startswith(f"contents/{cd.QUOTE_V8_ACTIVATION_PATH}?"):
+            if self.v8_activation_error is not None:
+                raise self.v8_activation_error
+            if self.v8_activation is None:
+                raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
+            return _b64(self.v8_activation)
+        if path.startswith(f"contents/{cd.QUOTE_V8_QUEUE_PATH}?"):
+            assert self.v8_queue is not None
+            return _b64(self.v8_queue)
+        if path.startswith(f"contents/{cd.QUOTE_V8_REVIEW_PATH}?"):
+            assert self.v8_review is not None
+            return _b64(self.v8_review)
+        if path.startswith(f"contents/{cd.QUOTE_V8_LEDGER_PATH}?"):
+            if self.v8_ledger is None:
+                raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
+            return _b64(self.v8_ledger)
+        return super().get_json(path)
+
+
+def _v8_fixture(
+    *,
+    a47_entry: dict[str, Any] | None = None,
+    v8_ledger: dict[str, Any] | None = None,
+    predecessor_digest: str = "sha256:" + ("7" * 64),
+    v8_activation_error: Exception | None = None,
+    v8_activation_release_id: str = "lordchrist-quote-v8-christmas-2026",
+) -> _V8AwareClient:
+    v7_queue = {
+        "posts": [
+            {"sequence": 1, "publication_id": "lordchrist-christmas-a01"},
+            {"sequence": 2, "publication_id": "lordchrist-christmas-a47"},
+        ]
+    }
+    v7_ledger = {
+        "queue_digest": "sha256:" + ("7" * 64),
+        "entries": {
+            "lordchrist-christmas-a01": {
+                "state": "published",
+                "provider_effect": "verified",
+                "message_id": 1662,
+                "scheduled_slot": "evening",
+                "published_at_utc": "2026-12-20T17:27:11Z",
+            },
+            "lordchrist-christmas-a47": a47_entry
+            if a47_entry is not None
+            else {
+                "state": "published",
+                "provider_effect": "verified",
+                "message_id": 1663,
+                "scheduled_slot": "morning",
+                "published_at_utc": "2026-12-21T07:05:10Z",
+            },
+        },
+    }
+    v8_activation = {
+        "schema_name": cd.QUOTE_ACTIVATION_SCHEMA,
+        "schema_version": 2,
+        "release_id": v8_activation_release_id,
+    }
+    v8_queue = {
+        "release_id": "lordchrist-quote-v8-christmas-2026",
+        "predecessor_queue_digest": predecessor_digest,
+        "posts": [
+            {"sequence": 1, "publication_id": "lordchrist-christmas-a12"},
+            {"sequence": 2, "publication_id": "lordchrist-christmas-a58"},
+        ],
+    }
+    v8_review = {
+        "calendar": {
+            "slots": [
+                {"scheduled_on": "2026-12-21", "slot": "evening", "publication_id": "lordchrist-christmas-a12"},
+                {"scheduled_on": "2026-12-22", "slot": "morning", "publication_id": "lordchrist-christmas-a58"},
+            ]
+        }
+    }
+    default_v8_ledger = {
+        "release_id": "lordchrist-quote-v8-christmas-2026",
+        "entries": {
+            "lordchrist-christmas-a12": {
+                "state": "pending",
+                "provider_effect": "impossible",
+                "intent_id": None,
+                "attempted_at_utc": None,
+                "published_at_utc": None,
+            },
+            "lordchrist-christmas-a58": {
+                "state": "pending",
+                "provider_effect": "impossible",
+                "intent_id": None,
+                "attempted_at_utc": None,
+                "published_at_utc": None,
+            },
+        },
+    }
+    return _V8AwareClient(
+        quote_queue=v7_queue,
+        quote_review={"calendar": {"slots": []}},
+        quote_ledger=v7_ledger,
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+        v8_activation=v8_activation,
+        v8_activation_error=v8_activation_error,
+        v8_queue=v8_queue,
+        v8_review=v8_review,
+        v8_ledger=default_v8_ledger if v8_ledger is None else v8_ledger,
+    )
+
+
+def test_cloud_dispatch_v8_non_404_activation_error_fails_closed(tmp_path: Path) -> None:
+    client = _v8_fixture(
+        v8_activation_error=urllib.error.HTTPError("contents", 500, "Server Error", None, None)  # type: ignore[arg-type]
+    )
+    evening = datetime(2026, 12, 21, 20, 10, tzinfo=MSK).astimezone(UTC)
+    report = cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True)
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] == "evidence_unknown"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    "bad_a47",
+    [
+        {"state": "pending", "provider_effect": "impossible", "message_id": None, "published_at_utc": None},
+        {
+            "state": "skipped",
+            "provider_effect": "impossible",
+            "message_id": None,
+            "published_at_utc": "2026-12-21T07:05:10Z",
+        },
+        {"state": "unknown", "provider_effect": "may_exist", "message_id": None, "published_at_utc": None},
+        {
+            "state": "published",
+            "provider_effect": "verified",
+            "message_id": True,
+            "published_at_utc": "2026-12-21T07:05:10Z",
+        },
+    ],
+    ids=["pending", "skipped", "unknown", "bool-message-id"],
+)
+def test_cloud_dispatch_v8_blocks_without_verified_a47_receipt(tmp_path: Path, bad_a47: dict[str, Any]) -> None:
+    client = _v8_fixture(a47_entry=bad_a47)
+    evening = datetime(2026, 12, 21, 20, 10, tzinfo=MSK).astimezone(UTC)
+    report = cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True)
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] == "blocked"
+    assert quote["reason"].startswith("v8_predecessor_not_verified:lordchrist-christmas-a47:")
+    assert client.dispatches == []
+
+
+def test_cloud_dispatch_v8_dispatches_a12_when_a47_verified_and_guards_ledger_and_digest(tmp_path: Path) -> None:
+    evening = datetime(2026, 12, 21, 20, 10, tzinfo=MSK).astimezone(UTC)
+
+    # 1) Digest mismatch fails closed.
+    bad_digest = _v8_fixture(predecessor_digest="sha256:" + ("9" * 64))
+    assert (
+        _lane(
+            cd.evaluate_and_dispatch(bad_digest, now_utc=evening, state_dir=tmp_path / "d", execute=True), "quote-batch"
+        )["reason"]
+        == "v8_predecessor_queue_digest_mismatch"
+    )
+    assert bad_digest.dispatches == []
+
+    # 2) Missing v8 ledger (404) blocks until scheduled initialization creates it.
+    uninitialized = _v8_fixture()
+    uninitialized.v8_ledger = None
+    assert (
+        _lane(
+            cd.evaluate_and_dispatch(uninitialized, now_utc=evening, state_dir=tmp_path / "u", execute=True),
+            "quote-batch",
+        )["reason"]
+        == "v8_ledger_not_initialized"
+    )
+    assert uninitialized.dispatches == []
+
+    # 3) Verified A01 + A47 (morning) + initialized v8 ledger -> dispatches exactly A12 (evening).
+    ready = _v8_fixture()
+    report = cd.evaluate_and_dispatch(ready, now_utc=evening, state_dir=tmp_path / "ok", execute=True)
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] == "dispatch"
+    assert quote["dispatched"] is True
+    assert quote["publication_id"] == "lordchrist-christmas-a12"
+    assert quote["slot_key"] == "2026-12-21:evening"
+    assert ready.dispatches == [
+        (
+            cd.QUOTE_WORKFLOW,
+            {
+                "action": "publish-batch",
+                "publication_id": "lordchrist-christmas-a12",
+                "confirm": "PUBLISH-BATCH:lordchrist-christmas-a12",
+            },
+        )
+    ]
+
+    # 4) If A47 had already been published in the evening slot today, v8 must NOT double-post evening.
+    same_slot = _v8_fixture(
+        a47_entry={
+            "state": "published",
+            "provider_effect": "verified",
+            "message_id": 1663,
+            "scheduled_slot": "evening",
+            "published_at_utc": "2026-12-21T17:02:00Z",
+        }
+    )
+    assert (
+        _lane(
+            cd.evaluate_and_dispatch(same_slot, now_utc=evening, state_dir=tmp_path / "ss", execute=True), "quote-batch"
+        )["reason"]
+        == "slot_already_published"
+    )
+    assert same_slot.dispatches == []
+
+    # 5) Uncertain A12 (unknown/may_exist) blocks retry.
+    uncertain = _v8_fixture(
+        v8_ledger={
+            "release_id": "lordchrist-quote-v8-christmas-2026",
+            "entries": {
+                "lordchrist-christmas-a12": {
+                    "state": "unknown",
+                    "provider_effect": "may_exist",
+                    "intent_id": "protected-git-v1-a12",
+                    "attempted_at_utc": "2026-12-21T17:05:00Z",
+                    "published_at_utc": None,
+                },
+                "lordchrist-christmas-a58": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                    "published_at_utc": None,
+                },
+            },
+        }
+    )
+    uncertain_quote = _lane(
+        cd.evaluate_and_dispatch(uncertain, now_utc=evening, state_dir=tmp_path / "unc", execute=True), "quote-batch"
+    )
+    assert uncertain_quote["action"] == "blocked"
+    assert uncertain_quote["reason"] == "unresolved_no_retry:lordchrist-christmas-a12:unknown:may_exist"
+    assert uncertain.dispatches == []

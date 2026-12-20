@@ -40,6 +40,12 @@ QUOTE_WORKFLOW = "lordchrist-quote-v6-publisher.yml"
 QUOTE_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-queue.json"
 QUOTE_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-review.json"
 QUOTE_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-publication-ledger.json"
+QUOTE_V8_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-v8-activation.json"
+QUOTE_V8_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v8-queue.json"
+QUOTE_V8_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v8-review.json"
+QUOTE_V8_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v8-publication-ledger.json"
+QUOTE_V8_REQUIRED_PREDECESSORS = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
+QUOTE_ACTIVATION_SCHEMA = "video-channel-manager.lordchrist-quote-batch-activation"
 MAX_DAILY_QUOTES = 3
 _VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
 _UNTOUCHED_PENDING_EFFECTS = frozenset({"impossible", "", "none", "None"})
@@ -163,6 +169,15 @@ def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, A
     return parsed
 
 
+def _read_optional_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, Any] | None:
+    try:
+        return _read_repo_json(client, path, ref=ref)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+
+
 def _has_active_run(client: GitHubClient, workflow_file: str) -> bool:
     response = client.get_json(f"actions/workflows/{workflow_file}/runs?per_page=10")
     if not isinstance(response, dict) or not isinstance(response.get("workflow_runs"), list):
@@ -256,6 +271,57 @@ def _parse_utc_timestamp(raw: Any) -> datetime | None:
     return parsed
 
 
+def _verify_v8_predecessor(
+    v7_queue: dict[str, Any],
+    v7_ledger: dict[str, Any],
+) -> DispatchDecision | None:
+    posts = v7_queue.get("posts")
+    entries = v7_ledger.get("entries")
+    if not isinstance(posts, list) or not isinstance(entries, dict):
+        return DispatchDecision(
+            lane="quote-batch",
+            action="evidence_unknown",
+            reason="invalid_v7_predecessor_schema",
+        )
+    required_ids: list[str] = list(QUOTE_V8_REQUIRED_PREDECESSORS)
+    for post in sorted(posts, key=lambda item: int(item.get("sequence", 0))):
+        pub_id = post.get("publication_id")
+        if not isinstance(pub_id, str) or not _QUOTE_ID_RE.fullmatch(pub_id):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="invalid_v7_publication_id",
+            )
+        if pub_id not in required_ids:
+            required_ids.append(pub_id)
+    for pub_id in required_ids:
+        entry = entries.get(pub_id)
+        if not isinstance(entry, dict):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"v8_predecessor_missing:{pub_id}",
+                publication_id=pub_id,
+            )
+        state = str(entry.get("state", ""))
+        effect = str(entry.get("provider_effect", ""))
+        message_id = entry.get("message_id")
+        if (
+            state != "published"
+            or effect != "verified"
+            or type(message_id) is not int
+            or message_id <= 0
+            or _parse_utc_timestamp(entry.get("published_at_utc")) is None
+        ):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"v8_predecessor_not_verified:{pub_id}:{state}:{effect}",
+                publication_id=pub_id,
+            )
+    return None
+
+
 def _evaluate_quote_batch(
     client: GitHubClient,
     *,
@@ -266,9 +332,62 @@ def _evaluate_quote_batch(
     slot = resolve_quote_slot(now_utc)
     if slot is None:
         return DispatchDecision(lane="quote-batch", action="noop", reason="outside_open_quote_slot")
-    queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
-    review = _read_repo_json(client, QUOTE_REVIEW_PATH, ref=main_sha)
-    ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
+    v8_activation = _read_optional_repo_json(client, QUOTE_V8_ACTIVATION_PATH, ref=main_sha)
+    history_entries: list[dict[str, Any]] = []
+    if v8_activation is not None:
+        if v8_activation.get("schema_name") != QUOTE_ACTIVATION_SCHEMA:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="invalid_v8_activation_schema",
+            )
+        v7_queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
+        v7_ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
+        predecessor_block = _verify_v8_predecessor(v7_queue, v7_ledger)
+        if predecessor_block is not None:
+            return predecessor_block
+        queue = _read_repo_json(client, QUOTE_V8_QUEUE_PATH, ref=main_sha)
+        review = _read_repo_json(client, QUOTE_V8_REVIEW_PATH, ref=main_sha)
+        activation_release_id = v8_activation.get("release_id")
+        queue_release_id = queue.get("release_id")
+        if (
+            not isinstance(activation_release_id, str)
+            or not activation_release_id
+            or queue_release_id != activation_release_id
+        ):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="v8_release_id_mismatch",
+            )
+        v7_digest = v7_ledger.get("queue_digest")
+        if isinstance(v7_digest, str) and v7_digest and queue.get("predecessor_queue_digest") != v7_digest:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason="v8_predecessor_queue_digest_mismatch",
+            )
+        optional_ledger = _read_optional_repo_json(client, QUOTE_V8_LEDGER_PATH, ref=STATE_BRANCH)
+        if optional_ledger is None:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason="v8_ledger_not_initialized",
+            )
+        if optional_ledger.get("release_id") != activation_release_id:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="v8_ledger_release_id_mismatch",
+            )
+        ledger = optional_ledger
+        v7_entries = v7_ledger.get("entries")
+        if isinstance(v7_entries, dict):
+            history_entries = [entry for entry in v7_entries.values() if isinstance(entry, dict)]
+    else:
+        queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
+        review = _read_repo_json(client, QUOTE_REVIEW_PATH, ref=main_sha)
+        ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
     posts = queue.get("posts")
     entries = ledger.get("entries")
     calendar = review.get("calendar")
@@ -343,7 +462,7 @@ def _evaluate_quote_batch(
         )
 
     published_today_count = 0
-    for entry in entries.values():
+    for entry in (*history_entries, *entries.values()):
         if not isinstance(entry, dict) or entry.get("state") != "published":
             continue
         pub_dt = _parse_utc_timestamp(entry.get("published_at_utc"))
@@ -640,8 +759,7 @@ def _report_exit_code(report: dict[str, Any]) -> int:
     """Return failure for malformed reports, safety holds, and uncertain outcomes."""
     if not isinstance(report, dict):
         return 1
-    status = report.get("status")
-    if status is not None and status != "success":
+    if "status" in report and report["status"] != "success":
         return 1
 
     mode = report.get("mode")
