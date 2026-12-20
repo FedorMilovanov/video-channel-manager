@@ -474,11 +474,25 @@ def quote_daily_slot_closed_reason(
         raise ValueError("at least one quote ledger is required for daily budget enforcement")
     if predecessor_queue is None or predecessor_ledger_bytes is None:
         raise ValueError("exact predecessor queue and ledger bytes required")
-    predecessors = [ledger for ledger in ledgers if isinstance(ledger, TelegramLedger)]
-    if len(predecessors) != 1:
-        raise ValueError("exactly one predecessor ledger is required")
-    proof = verify_predecessor_terminal(predecessor_queue, predecessors[0], raw_ledger_bytes=predecessor_ledger_bytes)
-    for ledger in ledgers:
+    predecessor_obj: TelegramLedger | QuoteBatchLedger
+    if isinstance(predecessor_queue, QuoteBatchQueue):
+        predecessors = [
+            ledger
+            for ledger in ledgers
+            if isinstance(ledger, QuoteBatchLedger) and ledger.queue_digest == predecessor_queue.digest
+        ]
+        if len(predecessors) != 1:
+            raise ValueError("exactly one predecessor ledger is required")
+        predecessor_obj = predecessors[0]
+        successors = [ledger for ledger in ledgers if ledger is not predecessor_obj]
+    else:
+        legacy_predecessors = [ledger for ledger in ledgers if isinstance(ledger, TelegramLedger)]
+        if len(legacy_predecessors) != 1:
+            raise ValueError("exactly one predecessor ledger is required")
+        predecessor_obj = legacy_predecessors[0]
+        successors = [ledger for ledger in ledgers if ledger is not predecessor_obj]
+    proof = verify_predecessor_terminal(predecessor_queue, predecessor_obj, raw_ledger_bytes=predecessor_ledger_bytes)
+    for ledger in successors:
         if isinstance(ledger, QuoteBatchLedger) and (
             ledger.predecessor_queue_digest != proof.predecessor_queue_digest
             or ledger.predecessor_ledger_sha256 != proof.predecessor_ledger_sha256
@@ -727,7 +741,7 @@ def preview_batch_next(
     ledger: QuoteBatchLedger,
     *,
     predecessor_queue: Any,
-    predecessor_ledger: TelegramLedger,
+    predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     now: datetime,
     mode: DispatchMode,
@@ -743,7 +757,12 @@ def preview_batch_next(
     """
     queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
     ledger = QuoteBatchLedger.model_validate(ledger.model_dump(mode="json"))
-    predecessor_ledger = TelegramLedger.model_validate(predecessor_ledger.model_dump(mode="json"))
+    validated_predecessor: TelegramLedger | QuoteBatchLedger = (
+        QuoteBatchLedger.model_validate(predecessor_ledger.model_dump(mode="json"))
+        if isinstance(predecessor_ledger, QuoteBatchLedger)
+        else TelegramLedger.model_validate(predecessor_ledger.model_dump(mode="json"))
+    )
+    predecessor_ledger = validated_predecessor
     proof = verify_predecessor_terminal(
         predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_ledger_bytes
     )
@@ -767,9 +786,15 @@ def preview_batch_next(
     old_source_hashes: set[str] = set()
     old_translation_hashes: set[str] = set()
     for old_post in predecessor_queue.posts:
-        source = getattr(old_post, "source", None)
-        source_hash = getattr(source, "original_english_span_sha256", None)
-        translation_hash = getattr(source, "original_ru_quote_sha256", None)
+        source_hash: Any
+        translation_hash: Any
+        if isinstance(old_post, QuoteBatchPost):
+            source_hash = old_post.source_span_sha256
+            translation_hash = old_post.translation_sha256
+        else:
+            source = getattr(old_post, "source", None)
+            source_hash = getattr(source, "original_english_span_sha256", None)
+            translation_hash = getattr(source, "original_ru_quote_sha256", None)
         if not isinstance(source_hash, str) or not isinstance(translation_hash, str):
             raise ValueError("predecessor source fingerprints are unavailable")
         old_source_hashes.add(source_hash)
@@ -830,7 +855,7 @@ def preview_planned_batch_next(
     ledger: QuoteBatchLedger,
     *,
     predecessor_queue: Any,
-    predecessor_ledger: TelegramLedger,
+    predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     now: datetime,
 ) -> QuoteBatchNextPreview:
