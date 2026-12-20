@@ -1,0 +1,24 @@
+# Future LordChrist quiz execution: engineering boundary
+
+`video_channel_manager.lordchrist_quiz_preflight` is a provider-inert building
+block; it is not wired to a workflow and does not authorize a publication.
+The live execution HOLD remains in effect. A future receiver must use the
+existing `lordchrist-telegram-publisher` lock and the protected state branch,
+not a parallel writer or a Windows-only clock.
+
+Before persisting an intent, the receiver must independently establish that
+its checked-out runtime SHA equals the exact current main SHA and that the
+state checkout is the current canonical protected ref. Under the shared writer
+lock it may then call `preflight_future_quiz`, binding the dispatch slot,
+activation, release digest, target, real editorial provenance, history, and
+fresh strict-next ledger entry. The caller supplies the independently verified
+main SHA; repeating a request value is not verification. A preflight result is
+neither a provider claim nor a receipt and does not bypass transport HOLD.
+
+Once intent has been durably persisted, do not perform a second remote review
+lookup that could strand an intent if GitHub is unavailable. The existing
+writer's protected claim, one-shot transport, exact outcome and reconciliation
+rules remain necessary. An unknown provider effect is not a retry signal.
+Implementation, mock success/unknown/no-replay testing and independent review
+are required before a receiver can be activated. Nothing in this document
+activates a series or proves Telegram delivery.
