@@ -503,6 +503,8 @@ def verify_quote_chain_no_replay(
     ledger = QuoteBatchLedger.model_validate(ledger.model_dump(mode="json"))
     if not ancestors:
         raise ValueError("at least one upstream ancestor is required")
+    if isinstance(ancestors[0][0], QuoteBatchQueue) or isinstance(ancestors[0][1], QuoteBatchLedger):
+        raise ValueError("upstream quote chain must start at the root legacy release")
     if ledger.release_id != queue.release_id or ledger.queue_digest != queue.digest:
         raise ValueError("batch ledger does not match the exact release and queue")
     if set(ledger.entries) != {post.publication_id for post in queue.posts}:
@@ -510,6 +512,7 @@ def verify_quote_chain_no_replay(
 
     ancestor_proofs: list[PredecessorTerminalProof] = []
     seen_ids: set[str] = set()
+    seen_research_ids: set[str] = set()
     seen_source_hashes: set[str] = set()
     seen_translation_hashes: set[str] = set()
     seen_message_ids: set[int] = set()
@@ -535,6 +538,11 @@ def verify_quote_chain_no_replay(
         src_hashes, ru_hashes = _extract_quote_source_fingerprints(ancestor_queue)
         if src_hashes & seen_source_hashes or ru_hashes & seen_translation_hashes:
             raise ValueError("upstream quote chain contains duplicate content fingerprints")
+        if isinstance(ancestor_queue, QuoteBatchQueue):
+            batch_rids = {post.research_id for post in ancestor_queue.posts}
+            if batch_rids & seen_research_ids:
+                raise ValueError("upstream quote chain repeats a research id")
+            seen_research_ids.update(batch_rids)
         if set(ancestor_ledger.entries) & seen_ids:
             raise ValueError("upstream quote chain repeats a publication id")
         for pub_id, entry in ancestor_ledger.entries.items():
@@ -572,6 +580,7 @@ def verify_quote_chain_no_replay(
             raise ValueError(f"batch ledger payload differs for {post.publication_id}")
         if (
             post.publication_id in seen_ids
+            or post.research_id in seen_research_ids
             or post.source_span_sha256 in seen_source_hashes
             or post.translation_sha256 in seen_translation_hashes
         ):
