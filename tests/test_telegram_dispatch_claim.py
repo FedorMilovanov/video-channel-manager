@@ -416,3 +416,31 @@ def test_lease_path_must_not_be_redirected(repository) -> None:
 
     with pytest.raises(ValueError, match="lease path is redirected or invalid"):
         consume(root, BRANCH, claim, ENVELOPE, git)
+
+
+def test_a_claim_rewritten_before_the_commit_is_refused(repository) -> None:
+    """The post-commit readback must catch a claim tampered after it was written."""
+    root = repository("first")
+    claim = root / CLAIM
+
+    def tampering_runner(directory, *args):
+        if args[0] == "add":
+            claim.write_text('{"intent_id":"tampered"}', encoding="utf-8")
+        return git(directory, *args)
+
+    with pytest.raises(ValueError, match="committed dispatch claim differs from exact envelope"):
+        consume(root, BRANCH, claim, ENVELOPE, tampering_runner)
+
+
+def test_a_lease_rewritten_before_the_commit_is_refused(repository) -> None:
+    """The post-commit readback must catch a lease tampered after it was written."""
+    root = repository("first")
+    claim = root / CLAIM
+
+    def tampering_runner(directory, *args):
+        if args[0] == "add":
+            claim_lease_path(claim).write_text('{"tampered": true}\n', encoding="utf-8")
+        return git(directory, *args)
+
+    with pytest.raises(ValueError, match="lease differs from the recorded claimant"):
+        consume(root, BRANCH, claim, ENVELOPE, tampering_runner)
