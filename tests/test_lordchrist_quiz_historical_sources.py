@@ -152,3 +152,21 @@ def test_mixed_scripture_and_history_require_both_real_references() -> None:
     data["explanation"] = "Лк. 2:1 относится к источникам.\n\nДругой документ."
     with pytest.raises(ValueError, match="historical source"):
         q.LordchristQuizSpec.model_validate(data)
+
+
+def test_historical_source_cta_limit_and_utf16_offsets() -> None:
+    label = "Хронограф 354 г."
+    invitation = "Проверь себя ещё!"
+    # The renderer replaces the source separator with one newline and adds one space.
+    body = "😀" + "а" * (200 - 1 - len(label) - 1 - len(invitation) - 1)
+    data = _historical_data()
+    data["explanation"] = f"{body}\n\n{label}"
+    spec = q.LordchristQuizSpec.model_validate(data)
+    payload = q._render_spec_poll(load_channel_profile(q.PROFILE_PATH), spec, include_trainer_cta=True)
+    assert isinstance(payload, GenericTrainerQuizPayload)
+    assert payload.explanation is not None and len(payload.explanation) == 200
+    expected_offset = len(payload.explanation[: payload.explanation.index(invitation)].encode("utf-16-le")) // 2
+    assert payload.explanation_entities[0].offset == expected_offset
+    data["explanation"] = f"{body}а\n\n{label}"
+    with pytest.raises(ValueError, match="exceeds Telegram explanation limit"):
+        q.LordchristQuizSpec.model_validate(data)
