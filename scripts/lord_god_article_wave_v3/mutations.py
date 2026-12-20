@@ -34,9 +34,7 @@ from .wall import (
     wall_snapshot,
 )
 
-_UNEXPECTED_OWNER_RE = re.compile(
-    r"^RuntimeError: Saved wall photo has unexpected owner: (-?\d+)$"
-)
+_UNEXPECTED_OWNER_RE = re.compile(r"^RuntimeError: Saved wall photo has unexpected owner: (-?\d+)$")
 _RECOVERY_WINDOW_SECONDS = 10 * 60
 
 
@@ -44,6 +42,7 @@ def upload_photo_bytes(upload_url: str, *, operation_id: str, jpeg: bytes) -> di
     with httpx.Client(
         follow_redirects=True,
         timeout=UPLOAD_TIMEOUT_SECONDS,
+        trust_env=False,
     ) as http:
         response = http.post(
             upload_url,
@@ -122,9 +121,7 @@ def _photo_has_expected_dimensions(photo: dict[str, Any]) -> bool:
     if not isinstance(sizes, list):
         return False
     return any(
-        isinstance(item, dict)
-        and item.get("width") == JPEG_WIDTH
-        and item.get("height") == JPEG_HEIGHT
+        isinstance(item, dict) and item.get("width") == JPEG_WIDTH and item.get("height") == JPEG_HEIGHT
         for item in sizes
     )
 
@@ -137,9 +134,7 @@ def recover_saved_photo_token(
 ) -> str:
     owner_id = unexpected_saved_photo_owner(entry)
     if owner_id != current_user_id:
-        raise RuntimeError(
-            "Unexpected-owner photo recovery is allowed only for the current token user"
-        )
+        raise RuntimeError("Unexpected-owner photo recovery is allowed only for the current token user")
     try:
         reference_time = datetime.fromisoformat(str(entry["updated_at"])).timestamp()
     except (KeyError, TypeError, ValueError) as exc:
@@ -175,8 +170,7 @@ def recover_saved_photo_token(
 
     if len(candidates) != 1:
         raise RuntimeError(
-            "Saved-photo recovery did not find exactly one recent 1200x630 wall photo; "
-            f"candidates={len(candidates)}"
+            f"Saved-photo recovery did not find exactly one recent 1200x630 wall photo; candidates={len(candidates)}"
         )
     token = photo_token(candidates[0])
     if not token:
@@ -197,11 +191,7 @@ def saved_photo_token(
             "hash": str(upload_payload["hash"]),
         },
     )
-    photos = (
-        [item for item in response if isinstance(item, dict)]
-        if isinstance(response, list)
-        else []
-    )
+    photos = [item for item in response if isinstance(item, dict)] if isinstance(response, list) else []
     if len(photos) != 1:
         raise RuntimeError(f"photos.saveWallPhoto returned {len(photos)} photos")
     token = photo_token(photos[0])
@@ -210,9 +200,7 @@ def saved_photo_token(
     owner_id = photos[0].get("owner_id")
     if owner_id != OWNER_ID:
         get_current_user = getattr(mutation_client, "get_current_user", None)
-        current_user_id = (
-            get_current_user().user_id if callable(get_current_user) else None
-        )
+        current_user_id = get_current_user().user_id if callable(get_current_user) else None
         if owner_id != current_user_id:
             raise RuntimeError(f"Saved wall photo has unexpected owner: {owner_id!r}")
     return token
@@ -273,11 +261,7 @@ def prepare_photo_token(
             "photos.getWallUploadServer",
             params={"group_id": COMMUNITY_ID},
         )
-        upload_url = (
-            str(server.get("upload_url") or "").strip()
-            if isinstance(server, dict)
-            else ""
-        )
+        upload_url = str(server.get("upload_url") or "").strip() if isinstance(server, dict) else ""
         parsed = urlsplit(upload_url)
         if parsed.scheme != "https" or not parsed.netloc:
             set_journal_stage(
@@ -320,11 +304,7 @@ def prepare_photo_token(
     try:
         token = saved_photo_token(mutation_client, upload_payload)
     except VkApiError as exc:
-        stage = (
-            "photo_save_rejected"
-            if exc.code is not None and not exc.retryable
-            else "photo_save_unknown"
-        )
+        stage = "photo_save_rejected" if exc.code is not None and not exc.retryable else "photo_save_unknown"
         set_journal_stage(
             journal,
             journal_path,
@@ -332,9 +312,7 @@ def prepare_photo_token(
             stage,
             error=f"{type(exc).__name__}: {exc}",
         )
-        raise RuntimeError(
-            f"Photo save outcome is {stage}; do not retry blindly: {operation_id}"
-        ) from exc
+        raise RuntimeError(f"Photo save outcome is {stage}; do not retry blindly: {operation_id}") from exc
     except Exception as exc:
         set_journal_stage(
             journal,
@@ -343,9 +321,7 @@ def prepare_photo_token(
             "photo_save_unknown",
             error=f"{type(exc).__name__}: {exc}",
         )
-        raise RuntimeError(
-            f"Photo save outcome is unknown; do not retry blindly: {operation_id}"
-        ) from exc
+        raise RuntimeError(f"Photo save outcome is unknown; do not retry blindly: {operation_id}") from exc
 
     set_journal_stage(
         journal,
@@ -358,13 +334,7 @@ def prepare_photo_token(
 
 
 def response_post_id(response: object) -> int:
-    value = (
-        response
-        if isinstance(response, int)
-        else response.get("post_id")
-        if isinstance(response, dict)
-        else None
-    )
+    value = response if isinstance(response, int) else response.get("post_id") if isinstance(response, dict) else None
     if isinstance(value, int) and value > 0:
         return value
     raise RuntimeError(f"wall.post returned no positive post ID: {response!r}")
@@ -412,23 +382,14 @@ def wait_for_exact_post(
             if reference["date"] != operation["publish_date"]:
                 raise RuntimeError(f"Accepted post time differs: {operation['operation_id']}")
             if normalize_url(operation["url"]) not in reference["text_urls"]:
-                raise RuntimeError(
-                    f"Accepted post text lacks article URL: {operation['operation_id']}"
-                )
+                raise RuntimeError(f"Accepted post text lacks article URL: {operation['operation_id']}")
             expected_identity = photo_identity_from_token(photo_token_value)
-            if (
-                expected_identity is None
-                or expected_identity not in reference["photo_identities"]
-            ):
-                raise RuntimeError(
-                    f"Accepted post has a different wall photo: {operation['operation_id']}"
-                )
+            if expected_identity is None or expected_identity not in reference["photo_identities"]:
+                raise RuntimeError(f"Accepted post has a different wall photo: {operation['operation_id']}")
             return reference
         time.sleep(3)
     if last is None:
-        raise RuntimeError(
-            f"Accepted postponed post is not visible after {POST_WAIT_SECONDS}s"
-        )
+        raise RuntimeError(f"Accepted postponed post is not visible after {POST_WAIT_SECONDS}s")
     raise RuntimeError(f"Accepted postponed post is not exact after {POST_WAIT_SECONDS}s")
 
 
@@ -494,9 +455,7 @@ def submit_wall_post(
                     reconciled_from="wall_post_unknown",
                 )
                 return post_id, reconciled
-        raise RuntimeError(
-            f"wall.post outcome is {stage}; do not retry blindly: {operation_id}"
-        ) from exc
+        raise RuntimeError(f"wall.post outcome is {stage}; do not retry blindly: {operation_id}") from exc
     except Exception as exc:
         set_journal_stage(
             journal,
@@ -525,9 +484,7 @@ def submit_wall_post(
                 reconciled_from="wall_post_unknown",
             )
             return post_id, reconciled
-        raise RuntimeError(
-            f"wall.post outcome is unknown; do not retry blindly: {operation_id}"
-        ) from exc
+        raise RuntimeError(f"wall.post outcome is unknown; do not retry blindly: {operation_id}") from exc
 
     post_id = response_post_id(response)
     set_journal_stage(

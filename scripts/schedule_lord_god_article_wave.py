@@ -234,7 +234,7 @@ def webp_dimensions(payload: bytes) -> tuple[int, int] | None:
 def verify_live_sources(policy: dict[str, Any]) -> list[dict[str, Any]]:
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/148 Safari/537.36"}
     checks: list[dict[str, Any]] = []
-    with httpx.Client(headers=headers, follow_redirects=True, timeout=45.0) as http:
+    with httpx.Client(headers=headers, follow_redirects=True, timeout=45.0, trust_env=False) as http:
         for operation in policy["operations"]:
             expected_url = normalize_url(operation["url"])
             expected_image = normalize_url(operation["og_image"])

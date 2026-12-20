@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import stat
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from pathlib import Path
@@ -1047,6 +1048,26 @@ def _validate_batch_intent(
     return queue, ledger, envelope
 
 
+def _write_unique_atomic_json(path: Path, text: str) -> None:
+    """Atomically replace ``path`` via a unique exclusive temp file.
+
+    A fixed ``.tmp`` filename with ``O_EXCL`` protects against symlink clobber
+    but turns a mid-write crash leftover into a permanent ``FileExistsError``
+    on retry. Using a UUID suffix preserves ``O_EXCL`` safety and cleans up
+    its own temp file on pre-replace failure.
+    """
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with temporary.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def _persist_batch_intent(
     root: Path,
     queue: QuoteBatchQueue,
@@ -1112,12 +1133,7 @@ def _persist_batch_intent(
         raise ValueError("batch intent evidence already exists or is redirected; reconcile without replay")
     evidence_path.mkdir(parents=True, exist_ok=False)
     ledger_path = state_root / BATCH_STATE_LEDGER
-    temporary = ledger_path.with_suffix(ledger_path.suffix + ".tmp")
-    with temporary.open("x", encoding="utf-8", newline="\n") as handle:
-        handle.write(prepared.model_dump_json(indent=2) + "\n")
-        handle.flush()
-        os.fsync(handle.fileno())
-    temporary.replace(ledger_path)
+    _write_unique_atomic_json(ledger_path, prepared.model_dump_json(indent=2) + "\n")
     with (state_root / dispatch_rel).open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(envelope.model_dump_json(indent=2) + "\n")
         handle.flush()
@@ -1365,12 +1381,7 @@ def _persist_batch_provider_outcome(
     # From here on a failure leaves the remote claim as the durable no-replay
     # barrier, even if a local file or the subsequent push is interrupted.
     ledger_path = state_root / BATCH_STATE_LEDGER
-    temporary = ledger_path.with_suffix(ledger_path.suffix + ".tmp")
-    with temporary.open("x", encoding="utf-8", newline="\n") as handle:
-        handle.write(updated.model_dump_json(indent=2) + "\n")
-        handle.flush()
-        os.fsync(handle.fileno())
-    temporary.replace(ledger_path)
+    _write_unique_atomic_json(ledger_path, updated.model_dump_json(indent=2) + "\n")
     with target_path.open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(outcome, ensure_ascii=False, indent=2) + "\n")
         handle.flush()
@@ -1426,6 +1437,7 @@ def _send_committed_batch(
     github_get: Any,
     github_token: str,
     activation_version: Literal[1, 2] = 1,
+    manual_owner_trigger: bool = False,
 ) -> dict[str, Any]:
     """Dispatch one committed scheduled batch item under the shared writer lock.
 
@@ -1437,10 +1449,18 @@ def _send_committed_batch(
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     if envelope.dispatch_mode != "scheduled" or envelope.scheduled_slot is None:
         raise ValueError("batch dispatch requires one explicit scheduled slot")
-    if os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[envelope.scheduled_slot]:
-        raise ValueError("batch dispatch trigger does not match the exact scheduled slot")
+    if manual_owner_trigger:
+        if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+            raise ValueError("manual batch trigger requires workflow_dispatch provenance")
+        if os.environ.get("GITHUB_ACTOR") != "FedorMilovanov":
+            raise ValueError("manual batch trigger is owner-only")
+        expected_event = "workflow_dispatch"
+    else:
+        if os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[envelope.scheduled_slot]:
+            raise ValueError("batch dispatch trigger does not match the exact scheduled slot")
+        expected_event = "schedule"
     expected_env = {
-        "GITHUB_EVENT_NAME": "schedule",
+        "GITHUB_EVENT_NAME": expected_event,
         "GITHUB_REF": "refs/heads/main",
         "GITHUB_RUN_ID": envelope.workflow_run_id,
         "GITHUB_RUN_ATTEMPT": envelope.workflow_run_attempt,
@@ -1806,26 +1826,44 @@ def initialize_batch_ledger(
     }
 
 
-def run_scheduled_batch(root: Path, *, github_get: Any, github_token: str) -> dict[str, Any]:
+def run_scheduled_batch(
+    root: Path,
+    *,
+    github_get: Any,
+    github_token: str,
+    manual_publication_id: str | None = None,
+    manual_confirm: str | None = None,
+) -> dict[str, Any]:
     """Run one planned successor under the workflow's shared channel lock.
 
-    Only the exact scheduled main workflow may call this function. An absent
-    activation or an unplanned slot is a no-op; uncertain state is an error.
-    The workflow must hold ``lordchrist-telegram-publisher`` throughout.
+    Accepts either the exact scheduled main workflow trigger or the guarded
+    owner-only ``publish-batch`` manual fallback while a planned slot is open.
+    Trigger provenance is separated from slot eligibility; both paths share the
+    exact same idempotent writer, lock, claim, receipt and no-replay checks.
     """
     import re
+
+    manual_owner_trigger = manual_publication_id is not None or manual_confirm is not None
+    if manual_owner_trigger:
+        if not manual_publication_id or not re.fullmatch(r"lordchrist-[a-z0-9][a-z0-9-]{4,100}", manual_publication_id):
+            raise ValueError("publish-batch requires an exact valid publication_id")
+        if manual_confirm != f"PUBLISH-BATCH:{manual_publication_id}":
+            raise ValueError("publish-batch confirmation mismatch")
+        if os.environ.get("GITHUB_ACTOR") != "FedorMilovanov":
+            raise ValueError("publish-batch is owner-only")
+    expected_event = "workflow_dispatch" if manual_owner_trigger else "schedule"
 
     root = root.resolve()
     sha = os.environ.get("GITHUB_SHA", "")
     expected = {
-        "GITHUB_EVENT_NAME": "schedule",
+        "GITHUB_EVENT_NAME": expected_event,
         "GITHUB_REF": "refs/heads/main",
         "GITHUB_REPOSITORY": "FedorMilovanov/video-channel-manager",
         "GITHUB_RUN_ATTEMPT": "1",
         "GITHUB_WORKFLOW_REF": "FedorMilovanov/video-channel-manager/.github/workflows/lordchrist-quote-v6-publisher.yml@refs/heads/main",
     }
     if any(os.environ.get(key) != value for key, value in expected.items()) or not re.fullmatch(r"[0-9a-f]{40}", sha):
-        raise ValueError("batch writer requires the exact scheduled canonical main workflow")
+        raise ValueError("batch writer requires the exact canonical main workflow")
     if os.environ.get("GITHUB_WORKFLOW_SHA") != sha:
         raise ValueError("batch writer workflow SHA differs from scheduled main")
     if (
@@ -1846,15 +1884,21 @@ def run_scheduled_batch(root: Path, *, github_get: Any, github_token: str) -> di
                 raise ValueError("batch release inputs must be tracked in exact scheduled source")
     now = utc_now()
     current_slot = resolve_quote_slot(now)
-    if current_slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[current_slot]:
+    if current_slot is None:
+        return {"sent": False, "status": "closed", "reason": "no planned batch slot is currently open"}
+    if not manual_owner_trigger and os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[current_slot]:
         return {"sent": False, "status": "closed", "reason": "trigger does not match the current batch slot"}
     hint = preview_batch_schedule(root, now=now, github_get=github_get, github_token=github_token)
     if hint["status"] != "candidate":
         return {"sent": False, "status": hint["status"], "reason": hint.get("reason")}
+    if manual_owner_trigger and hint.get("publication_id") != manual_publication_id:
+        raise ValueError("publish-batch target does not match the exact due strict-next item")
     context = load_batch_release_context(root)
     if context is None:
         raise ValueError("batch activation disappeared after preview")
     if hint.get("needs_initialization") is True:
+        if manual_owner_trigger:
+            raise ValueError("publish-batch requires an already-initialized batch ledger")
         initialize_batch_ledger(root, confirm="", github_get=github_get, github_token=github_token, automatic=True)
     state_root = root / STATE_PATH
     raw_predecessor = _read_batch_release_file(state_root, STATE_LEDGER)
@@ -1943,6 +1987,7 @@ def run_scheduled_batch(root: Path, *, github_get: Any, github_token: str) -> di
         github_get=github_get,
         github_token=github_token,
         activation_version=context.activation_version,
+        manual_owner_trigger=manual_owner_trigger,
     )
     return {
         "sent": outcome.get("state") == "published" and outcome.get("provider_effect") == "verified",
@@ -2724,6 +2769,7 @@ def main() -> int:
             "prepare",
             "send",
             "scheduled-batch",
+            "publish-batch",
             "initialize-batch",
         ),
     )
@@ -2786,6 +2832,16 @@ def main() -> int:
         return 0
     if args.command == "scheduled-batch":
         result = run_scheduled_batch(root, github_get=_get_json, github_token=os.environ.get("GITHUB_TOKEN", ""))
+        print(json.dumps(result, ensure_ascii=False))
+        return 2 if "outcome" in result and not result["sent"] else 0
+    if args.command == "publish-batch":
+        result = run_scheduled_batch(
+            root,
+            github_get=_get_json,
+            github_token=os.environ.get("GITHUB_TOKEN", ""),
+            manual_publication_id=args.publication_id,
+            manual_confirm=args.confirm,
+        )
         print(json.dumps(result, ensure_ascii=False))
         return 2 if "outcome" in result and not result["sent"] else 0
     return send(root)
