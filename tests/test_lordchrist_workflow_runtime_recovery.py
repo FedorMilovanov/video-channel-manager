@@ -37,3 +37,80 @@ def test_quiz_series_creates_freshness_directory_before_redirecting_output() -> 
     # must still be read so a non-eligible quiz is never dispatched.
     assert "set +e" in step
     assert 'decision.get("eligible") and decision.get("publication_id")' in step
+
+
+def test_future_quiz_registration_reuses_existing_lock_and_never_exposes_provider_token() -> None:
+    import yaml  # type: ignore[import-untyped]
+
+    workflow = yaml.safe_load(QUIZ.read_text(encoding="utf-8"))
+    writer = workflow["jobs"]["exact-control-plane"]
+    assert writer["concurrency"]["group"] == "lordchrist-telegram-publisher"
+    assert writer["concurrency"]["cancel-in-progress"] is False
+    steps = writer["steps"]
+    names = [step.get("name") for step in steps]
+    quality = names.index("Require exact current-main CI proof before state/provider path")
+    checkout = names.index("Check out isolated durable lordchrist state")
+    registration = names.index("Register exact future quiz series through the existing writer")
+    assert quality < checkout < registration
+    assert "register-future" in steps[quality]["if"]
+    assert steps[checkout]["with"]["ref"] == "state/lordchrist-telegram"
+    register = steps[registration]
+    assert register["if"] == "steps.gate.outputs.operation == 'register-future'"
+    assert "lordchrist_quiz_preflight" in register["run"]
+    assert "secrets." not in str(register)
+    assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in str(register)
+    assert "send-once" not in register["run"]
+    gate = next(step for step in steps if step.get("id") == "gate")
+    for required in (
+        "register-future)",
+        "FUTURE_SERIES_ID",
+        "FUTURE_RELEASE_DIGEST",
+        "SOURCE_MAIN_SHA",
+        "REGISTER:@lordchrist:",
+    ):
+        assert required in gate["run"]
+
+
+def test_future_registration_workflow_gate_accepts_only_exact_dispatch(tmp_path: Path) -> None:
+    import os
+    import subprocess
+
+    import yaml
+
+    workflow = yaml.safe_load(QUIZ.read_text(encoding="utf-8"))
+    gate = next(s for s in workflow["jobs"]["exact-control-plane"]["steps"] if s.get("id") == "gate")
+    digest = "sha256:" + "a" * 64
+    sha = "b" * 40
+    series = "lordchrist-quiz-series-05"
+    env = {
+        **os.environ,
+        "EVENT_NAME": "workflow_dispatch",
+        "INPUT_OPERATION": "register-future",
+        "CONFIRM": f"REGISTER:@lordchrist:{series}:{digest}",
+        "SOURCE_RUN_ID": "",
+        "SOURCE_RUN_ATTEMPT": "1",
+        "PUBLICATION_ID": "",
+        "FUTURE_SERIES_ID": series,
+        "FUTURE_RELEASE_DIGEST": digest,
+        "SOURCE_MAIN_SHA": sha,
+        "GITHUB_SHA": sha,
+        "GITHUB_OUTPUT": str(tmp_path / "outputs"),
+        "SERIES_ID": "lordchrist-quiz-series-04",
+        "STATE_DIR": ".state/lordchrist",
+    }
+
+    def run(**updates: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", "-e", "-c", gate["run"]], env={**env, **updates}, capture_output=True, text=True, check=False
+        )
+
+    assert run().returncode == 0
+    assert "operation=register-future" in (tmp_path / "outputs").read_text()
+    for update in (
+        {"FUTURE_SERIES_ID": "lordchrist-quiz-series-04"},
+        {"FUTURE_SERIES_ID": "lordchrist-quiz-series-05;echo bad"},
+        {"FUTURE_RELEASE_DIGEST": "sha256:wrong"},
+        {"SOURCE_MAIN_SHA": "c" * 40},
+        {"CONFIRM": "REGISTER:@lordchrist:wrong"},
+    ):
+        assert run(**update).returncode != 0

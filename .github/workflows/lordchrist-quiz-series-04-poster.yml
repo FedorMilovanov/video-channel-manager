@@ -13,6 +13,7 @@ on:
         options:
           - validate
           - initialize-state
+          - register-future
           - publish
           - publish-exact-slot
           - reconcile-outcome
@@ -29,6 +30,18 @@ on:
         description: Exact source workflow run attempt (reconcile-outcome only)
         required: false
         default: "1"
+        type: string
+      series_id:
+        description: Exact future Series 05–99 identifier (register-future only)
+        required: false
+        type: string
+      release_digest:
+        description: Exact authorized future release digest (register-future only)
+        required: false
+        type: string
+      source_main_sha:
+        description: Exact current main SHA (register-future only)
+        required: false
         type: string
       publication_id:
         description: Exact Series 04 publication_id (publish-exact-slot or reconcile-outcome)
@@ -193,6 +206,9 @@ jobs:
           SOURCE_RUN_ID: ${{ inputs.source_run_id || '' }}
           SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt || '1' }}
           PUBLICATION_ID: ${{ inputs.publication_id || '' }}
+          FUTURE_SERIES_ID: ${{ inputs.series_id || '' }}
+          FUTURE_RELEASE_DIGEST: ${{ inputs.release_digest || '' }}
+          SOURCE_MAIN_SHA: ${{ inputs.source_main_sha || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -216,6 +232,20 @@ jobs:
               python -m video_channel_manager.lordchrist_quiz validate-series \
                 --series-id "$SERIES_ID" \
                 --require-release-authorized
+              ;;
+            register-future)
+              [[ "$EVENT_NAME" == "workflow_dispatch" && "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ ]] || {
+                echo "future registration requires an exact Series 05–99 identity" >&2
+                exit 3
+              }
+              [[ "$FUTURE_RELEASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$SOURCE_MAIN_SHA" == "$GITHUB_SHA" ]] || {
+                echo "future registration requires the exact digest and current runtime SHA" >&2
+                exit 3
+              }
+              [[ "$CONFIRM" == "REGISTER:@lordchrist:$FUTURE_SERIES_ID:$FUTURE_RELEASE_DIGEST" ]] || {
+                echo "future registration confirmation does not match the series and digest" >&2
+                exit 3
+              }
               ;;
             publish)
               if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -298,7 +328,7 @@ jobs:
         run: echo "Exact lordchrist quiz series bundle is valid. This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main CI proof before state/provider path
-        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'activate-trainer-successor'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'register-future' || steps.gate.outputs.operation == 'activate-trainer-successor'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -352,6 +382,24 @@ jobs:
           path: .state/lordchrist
           fetch-depth: 0
           persist-credentials: true
+
+      - name: Register exact future quiz series through the existing writer
+        if: steps.gate.outputs.operation == 'register-future'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FUTURE_SERIES_ID: ${{ inputs.series_id }}
+          FUTURE_RELEASE_DIGEST: ${{ inputs.release_digest }}
+          SOURCE_MAIN_SHA: ${{ inputs.source_main_sha }}
+          CONFIRM: ${{ inputs.confirm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.lordchrist_quiz_preflight \
+            --series-id "$FUTURE_SERIES_ID" \
+            --release-digest "$FUTURE_RELEASE_DIGEST" \
+            --source-main-sha "$SOURCE_MAIN_SHA" \
+            --confirm "$CONFIRM" \
+            --state-checkout "$STATE_DIR"
 
       - name: Activate separately authorized trainer successor without provider access
         if: steps.gate.outputs.operation == 'activate-trainer-successor'

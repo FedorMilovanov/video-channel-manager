@@ -8,10 +8,12 @@ persisting an intent; do not re-run network provenance after an intent exists.
 
 from __future__ import annotations
 
+import argparse
+import json
 import os
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from video_channel_manager import lordchrist_quiz as quiz
@@ -320,3 +322,30 @@ def verify_preflight_intent_binding(
     ):
         raise ValueError("quiz intent differs from preflight source, payload or target binding")
     verify_persisted_intent(release, ledger, envelope)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Register through the existing serialized writer, never publish a poll."""
+    parser = argparse.ArgumentParser(description="Protected future LordChrist QUIZ registration")
+    parser.add_argument("--series-id", required=True)
+    parser.add_argument("--release-digest", required=True)
+    parser.add_argument("--source-main-sha", required=True)
+    parser.add_argument("--confirm", required=True)
+    parser.add_argument("--state-checkout", required=True, type=Path)
+    args = parser.parse_args(argv)
+    if args.confirm != f"REGISTER:@lordchrist:{args.series_id}:{args.release_digest}":
+        raise ValueError("quiz registration confirmation differs from the exact series and digest")
+    head = register_future_quiz_protected(
+        series_id=args.series_id,
+        release_digest=args.release_digest,
+        source_main_sha=args.source_main_sha,
+        activation_path=quiz.QUIZ_DIR / "active-series.json",
+        state_checkout=args.state_checkout,
+        now=datetime.now(UTC),
+    )
+    print(json.dumps({"registered": True, "series_id": args.series_id, "protected_state_sha": head}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

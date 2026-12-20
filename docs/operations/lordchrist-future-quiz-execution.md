@@ -1,7 +1,8 @@
 # Future LordChrist quiz execution: engineering boundary
 
-`video_channel_manager.lordchrist_quiz_preflight` is a provider-inert building
-block; it is not wired to a workflow and does not authorize a publication.
+`video_channel_manager.lordchrist_quiz_preflight` is provider-inert and does
+not authorize a publication. Registration is routed through the existing
+Series 04 control-plane workflow under its existing shared writer lock.
 The live execution HOLD remains in effect. A future receiver must use the
 existing `lordchrist-telegram-publisher` lock and the protected state branch,
 not a parallel writer or a Windows-only clock.
@@ -23,8 +24,9 @@ calendar. It is read-only. `register_future_quiz_protected` composes that
 preview with independently checked runtime main and protected state and writes
 a new ledger through a non-forced Git update. Its caller must hold the shared
 writer lock; a lost push witness requires inspection, never blind retry. It is
-not wired to a scheduler or a provider and the existing execution HOLD still
-blocks registration for future series. A preflight result is neither a provider
+not wired to a scheduler or a provider. The existing workflow exposes only an
+exact `register-future` operation with exact main CI; the existing execution
+HOLD still blocks registration for future series. A preflight result is neither a provider
 claim nor a receipt and does not bypass transport HOLD.
 
 Once intent has been durably persisted, do not perform a second remote review

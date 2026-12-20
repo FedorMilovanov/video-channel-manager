@@ -898,3 +898,40 @@ def test_registration_rejects_boundary_races(
         )
     if fault == "exists-race":
         assert target.read_text() == "preexisting"
+
+
+def test_registration_cli_requires_exact_confirmation(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from video_channel_manager import lordchrist_quiz_preflight as pre
+
+    series = "lordchrist-quiz-series-05"
+    digest = "sha256:" + "a" * 64
+    args = [
+        "--series-id",
+        series,
+        "--release-digest",
+        digest,
+        "--source-main-sha",
+        "b" * 40,
+        "--state-checkout",
+        "/tmp/state",
+        "--confirm",
+    ]
+    with pytest.raises(ValueError, match="confirmation differs"):
+        pre.main([*args, "incorrect"])
+    captured: list[dict[str, Any]] = []
+
+    def fake_register(**kwargs: Any) -> str:
+        captured.append(kwargs)
+        return "c" * 40
+
+    monkeypatch.setattr(pre, "register_future_quiz_protected", fake_register)
+    assert pre.main([*args, f"REGISTER:@lordchrist:{series}:{digest}"]) == 0
+    assert captured[0]["series_id"] == series
+    assert captured[0]["release_digest"] == digest
+    assert captured[0]["source_main_sha"] == "b" * 40
+    assert captured[0]["activation_path"] == quiz.QUIZ_DIR / "active-series.json"
+    assert captured[0]["state_checkout"] == Path("/tmp/state")
+    assert captured[0]["now"].utcoffset().total_seconds() == 0
+    assert json.loads(capsys.readouterr().out)["protected_state_sha"] == "c" * 40
