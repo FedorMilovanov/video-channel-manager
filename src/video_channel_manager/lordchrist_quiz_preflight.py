@@ -90,6 +90,9 @@ def _checked_active_release(
 ) -> GenericReleaseQueue:
     if not _SERIES.fullmatch(series_id) or not _SHA.fullmatch(source_main_sha) or source_main_sha != verified_main_sha:
         raise ValueError("quiz activation does not match the verified source")
+    canonical_activation = quiz.QUIZ_DIR / "active-series.json"
+    if activation_path.absolute() != canonical_activation.absolute():
+        raise ValueError("quiz activation must be the canonical active-series path")
     if activation_path.is_symlink():
         raise ValueError("quiz activation may not be a symlink")
     try:

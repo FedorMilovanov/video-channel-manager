@@ -10,8 +10,8 @@ Before persisting an intent, the receiver must independently establish that
 its checked-out runtime SHA equals the exact current main SHA and that the
 state checkout is the current canonical protected ref. Under the shared writer
 lock it may then call `preflight_future_quiz`, binding the dispatch slot,
-activation, release digest, target, real editorial provenance, history, and
-fresh strict-next ledger entry. The caller supplies the independently verified
+canonical `active-series.json`, release digest, target, real editorial
+provenance, history, and fresh strict-next ledger entry. The caller supplies the independently verified
 main SHA; repeating a request value is not verification. For a new series,
 `preview_future_quiz_registration` checks the same review and history before
 state initialization, rejects an existing ledger and requires a wholly future

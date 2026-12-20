@@ -21,7 +21,8 @@ def ready(
 ) -> tuple[dict[str, Any], list[str], GenericReleaseQueue]:
     activation, runtime, ledger = future_data
     release = GenericReleaseQueue.model_validate(runtime)
-    activation_path = tmp_path / "activation.json"
+    monkeypatch.setattr(quiz, "QUIZ_DIR", tmp_path)
+    activation_path = tmp_path / "active-series.json"
     activation_path.write_text(json.dumps(activation), encoding="utf-8")
     ledger_path = tmp_path / quiz.series_ledger_relative_path(activation["series_id"])
     ledger_path.parent.mkdir(parents=True)
@@ -328,7 +329,7 @@ def test_preflight_composes_actual_review_and_five_historical_ledgers(
         },
     )
     save_ledger(ledger_path, ledger)
-    activation_path = state / "activation.json"
+    activation_path = bundle / "active-series.json"
     activation_path.write_text(
         json.dumps(
             {
@@ -437,3 +438,15 @@ def test_registration_preview_fails_closed_without_history(
     with pytest.raises(ValueError, match="history unavailable"):
         preview_future_quiz_registration(**reg)
     assert not ledger.exists()
+
+
+def test_preflight_rejects_noncanonical_activation_even_if_bytes_match(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+) -> None:
+    args, calls, _ = ready
+    other = args["state_checkout"] / "alternate.json"
+    other.write_bytes(args["activation_path"].read_bytes())
+    args["activation_path"] = other
+    with pytest.raises(ValueError, match="canonical active-series path"):
+        preflight_future_quiz(**args)
+    assert calls == []
