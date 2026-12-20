@@ -358,6 +358,12 @@ def _evaluate_quote_batch(
         pub_dt = _parse_utc_timestamp(entry.get("published_at_utc"))
         if pub_dt is None:
             continue
+        if pub_dt > now_utc.astimezone(UTC):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="future_published_timestamp",
+            )
         if pub_dt.astimezone(MOSCOW).date().isoformat() != local_date:
             continue
         published_today_count += 1
@@ -718,6 +724,26 @@ def evaluate_and_dispatch(
         }
 
 
+def _report_exit_code(report: dict[str, Any]) -> int:
+    """Surface safety holds and uncertain dispatch outcomes to systemd."""
+    if report.get("status") in {"error", "evidence_unknown"}:
+        return 1
+
+    lanes = report.get("lanes")
+    if not isinstance(lanes, list):
+        return 1
+    attention_actions = {"blocked", "evidence_unknown", "dispatch_blocked", "dispatch_failed_no_retry"}
+    known_actions = attention_actions | {"noop", "dispatch"}
+    for lane in lanes:
+        if not isinstance(lane, dict) or lane.get("action") not in known_actions:
+            return 1
+        if report.get("mode") == "dispatch" and lane["action"] == "dispatch" and lane.get("dispatched") is not True:
+            return 1
+        if lane["action"] in attention_actions:
+            return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Independent cloud dispatcher for @lordchrist shared writers.")
     parser.add_argument("--dispatch", action="store_true", help="Send workflow_dispatch requests (default is dry-run).")
@@ -736,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
         execute=bool(args.dispatch),
     )
     print(json.dumps(report, ensure_ascii=False, sort_keys=True))
-    return 0
+    return _report_exit_code(report)
 
 
 if __name__ == "__main__":
