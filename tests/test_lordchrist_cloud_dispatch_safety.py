@@ -836,3 +836,168 @@ def test_cloud_v8_requires_valid_predecessor_digest(tmp_path: Path, digest: Any)
     decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
     assert decision["reason"] == "v8_predecessor_queue_digest_invalid"
     assert client.dispatches == []
+
+
+def test_cloud_v8_blocks_stray_unresolved_v7_entry_and_disabled_activation(tmp_path: Path) -> None:
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+
+    stray_v7 = _v8_fixture()
+    stray_v7.quote_ledger["entries"]["lordchrist-christmas-stray"] = {
+        "state": "unknown",
+        "provider_effect": "may_exist",
+    }
+    res_stray = _lane(
+        cd.evaluate_and_dispatch(stray_v7, now_utc=evening, state_dir=tmp_path / "stray", execute=True), "quote-batch"
+    )
+    assert res_stray["action"] == "blocked"
+    assert res_stray["reason"] == "unresolved_v7_predecessor_entry:lordchrist-christmas-stray:unknown:may_exist"
+    assert stray_v7.dispatches == []
+
+    disabled = _v8_fixture()
+    disabled.v8_activation["automatic_execution"] = False
+    res_dis = _lane(
+        cd.evaluate_and_dispatch(disabled, now_utc=evening, state_dir=tmp_path / "dis", execute=True), "quote-batch"
+    )
+    assert res_dis["action"] == "blocked"
+    assert res_dis["reason"] == "v8_automatic_execution_disabled"
+    assert disabled.dispatches == []
+
+    stale_ledger = _v8_fixture()
+    stale_ledger.v8_ledger["predecessor_queue_digest"] = "sha256:" + ("0" * 64)
+    res_stale = _lane(
+        cd.evaluate_and_dispatch(stale_ledger, now_utc=evening, state_dir=tmp_path / "stale", execute=True),
+        "quote-batch",
+    )
+    assert res_stale["action"] == "blocked"
+    assert res_stale["reason"] == "v8_ledger_predecessor_digest_mismatch"
+    assert stale_ledger.dispatches == []
+
+
+def test_cloud_v8_rejects_invalid_timestamp_duplicate_mid_corrupt_terminal_and_manual_day(tmp_path: Path) -> None:
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+
+    bad_ts = _v8_fixture(
+        v8_ledger={
+            "release_id": "lordchrist-quote-v8-christmas-2026",
+            "entries": {
+                "lordchrist-christmas-a12": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "message_id": 1664,
+                    "published_at_utc": "not-a-timestamp",
+                },
+                "lordchrist-christmas-a58": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                    "published_at_utc": None,
+                },
+            },
+        }
+    )
+    res_ts = _lane(
+        cd.evaluate_and_dispatch(bad_ts, now_utc=evening, state_dir=tmp_path / "ts", execute=True), "quote-batch"
+    )
+    assert res_ts["action"] == "evidence_unknown"
+    assert res_ts["reason"] == "invalid_published_timestamp"
+    assert bad_ts.dispatches == []
+
+    dup_mid = _v8_fixture(
+        v8_ledger={
+            "release_id": "lordchrist-quote-v8-christmas-2026",
+            "entries": {
+                "lordchrist-christmas-a12": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "message_id": 1662,  # duplicates v7 A01!
+                    "published_at_utc": "2026-12-21T17:01:00Z",
+                },
+                "lordchrist-christmas-a58": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                    "published_at_utc": None,
+                },
+            },
+        }
+    )
+    res_dup = _lane(
+        cd.evaluate_and_dispatch(dup_mid, now_utc=evening, state_dir=tmp_path / "dup", execute=True), "quote-batch"
+    )
+    assert res_dup["action"] == "evidence_unknown"
+    assert res_dup["reason"] == "duplicate_message_id_across_tracks"
+    assert dup_mid.dispatches == []
+
+    corrupt_term = _v8_fixture(
+        v8_ledger={
+            "release_id": "lordchrist-quote-v8-christmas-2026",
+            "entries": {
+                "lordchrist-christmas-a12": {
+                    "state": "skipped",
+                    "provider_effect": "may_exist",
+                },
+                "lordchrist-christmas-a58": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                    "published_at_utc": None,
+                },
+            },
+        }
+    )
+    res_corrupt = _lane(
+        cd.evaluate_and_dispatch(corrupt_term, now_utc=evening, state_dir=tmp_path / "corrupt", execute=True),
+        "quote-batch",
+    )
+    assert res_corrupt["action"] == "blocked"
+    assert res_corrupt["reason"] == "corrupt_terminal_entry:lordchrist-christmas-a12:skipped:may_exist"
+    assert corrupt_term.dispatches == []
+
+    manual_day = _v8_fixture(
+        a47_entry={
+            "state": "published",
+            "provider_effect": "verified",
+            "dispatch_mode": "manual",
+            "message_id": 1663,
+            "scheduled_slot": "morning",
+            "published_at_utc": "2026-12-21T07:05:10Z",
+        }
+    )
+    res_manual = _lane(
+        cd.evaluate_and_dispatch(manual_day, now_utc=evening, state_dir=tmp_path / "manual", execute=True),
+        "quote-batch",
+    )
+    assert res_manual["action"] == "noop"
+    assert res_manual["reason"] == "manual_quote_already_published_today"
+    assert manual_day.dispatches == []
+
+    # Future published timestamp must be caught even on a completed queue / closed slot.
+    future_done = _v8_fixture(
+        v8_ledger={
+            "release_id": "lordchrist-quote-v8-christmas-2026",
+            "entries": {
+                "lordchrist-christmas-a12": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "message_id": 1664,
+                    "published_at_utc": "2026-12-22T00:00:00Z",
+                },
+                "lordchrist-christmas-a58": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "message_id": 1665,
+                    "published_at_utc": "2026-12-21T17:10:00Z",
+                },
+            },
+        }
+    )
+    res_future = _lane(
+        cd.evaluate_and_dispatch(future_done, now_utc=evening, state_dir=tmp_path / "future", execute=True),
+        "quote-batch",
+    )
+    assert res_future["action"] == "evidence_unknown"
+    assert res_future["reason"] == "future_published_timestamp"
+    assert future_done.dispatches == []
