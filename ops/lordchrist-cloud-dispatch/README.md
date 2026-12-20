@@ -15,12 +15,22 @@ This is an **opt-in deployment template**, not an active service in the reposito
    - Fine-grained GitHub PAT scoped **only** to `FedorMilovanov/video-channel-manager` with `actions: write` and `contents: read` (do **not** grant Telegram/Telegraph secrets).
    - Store PAT as root-only file `/etc/vcm-cloud-dispatch/github-dispatch` (mode `0600`).
 2. **Install (read-only checkout of `main`):**
-   - Clone `main` into `/opt/vcm-cloud-dispatch/repo` and create `/opt/vcm-cloud-dispatch/venv` with `requirements/telegram-publisher.txt`.
+   - Create or verify the non-login account and primary group required by the unit: `getent passwd vcm-cloud-dispatch || sudo useradd --system --user-group --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin vcm-cloud-dispatch`; confirm `getent group vcm-cloud-dispatch` succeeds.
+   - Clone `main` into `/opt/vcm-cloud-dispatch/repo` and create `/opt/vcm-cloud-dispatch/venv` with `requirements/telegram-publisher.txt`. Keep the checkout and venv root-owned and read/execute-only for the service account; the unit's `StateDirectory` supplies its writable state directory.
    - Copy `vcm-cloud-dispatch.service` and `vcm-cloud-dispatch.timer` to `/etc/systemd/system/`.
    - Verify before enabling: `systemd-analyze verify vcm-cloud-dispatch.service vcm-cloud-dispatch.timer`.
-3. **Dry-run verification (zero remote mutations):**
-   - Run `/opt/vcm-cloud-dispatch/venv/bin/python -B -m scripts.lordchrist_cloud_dispatch --state-dir /tmp/vcm-dry` (without `--dispatch`).
-   - Expected JSON lists `quote-batch`, `charnock-v4`, and `quiz` with `"dispatched": false`.
+3. **Dry-run verification (read-only GitHub GETs; no workflow-dispatch POST):**
+   - The CLI requires `GH_TOKEN` even in dry-run mode. Read it from the root-only credential file without putting the token in shell history or command arguments:
+     ```sh
+     sudo sh -ec '
+       cd /opt/vcm-cloud-dispatch/repo
+       GH_TOKEN="$(cat /etc/vcm-cloud-dispatch/github-dispatch)"
+       test -n "$GH_TOKEN"
+       export GH_TOKEN PYTHONPATH=src:.
+       exec /opt/vcm-cloud-dispatch/venv/bin/python -B -m scripts.lordchrist_cloud_dispatch --state-dir /tmp/vcm-dry
+     '
+     ```
+   - Do not add `--dispatch` for this check. Expected JSON lists `quote-batch`, `charnock-v4`, and `quiz` with `"dispatched": false`.
 4. **Enable & verify:**
    - `systemctl daemon-reload && systemctl enable --now vcm-cloud-dispatch.timer`
    - `systemctl list-timers vcm-cloud-dispatch.timer`

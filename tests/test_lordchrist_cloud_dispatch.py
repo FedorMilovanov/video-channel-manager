@@ -225,3 +225,14 @@ def test_systemd_template_is_hardened_and_no_catchup() -> None:
     assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in service
     assert "Persistent=false" in timer
     assert "OnCalendar=*-*-* *:00/10:00 UTC" in timer
+
+
+def test_operator_handoff_prepares_service_account_and_tokenized_dry_run() -> None:
+    readme = (ROOT / "ops/lordchrist-cloud-dispatch/README.md").read_text(encoding="utf-8")
+    assert "getent passwd vcm-cloud-dispatch" in readme
+    assert "useradd --system --user-group" in readme
+    assert "getent group vcm-cloud-dispatch" in readme
+    assert 'GH_TOKEN="$(cat /etc/vcm-cloud-dispatch/github-dispatch)"' in readme
+    assert "--state-dir /tmp/vcm-dry" in readme
+    assert "read-only GitHub GETs; no workflow-dispatch POST" in readme
+    assert "Do not add `--dispatch` for this check." in readme
