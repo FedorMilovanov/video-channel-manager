@@ -450,3 +450,18 @@ def test_preflight_rejects_noncanonical_activation_even_if_bytes_match(
     with pytest.raises(ValueError, match="canonical active-series path"):
         preflight_future_quiz(**args)
     assert calls == []
+
+
+def test_future_claim_path_routing_does_not_grant_execution(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+) -> None:
+    from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
+
+    args, _, release = ready
+    ledger, evidence = dispatch_state_paths(
+        release.project_key, "state/lordchrist-telegram", release.release_id, args["publication_id"], "123", "1"
+    )
+    assert ledger.as_posix() == quiz.series_ledger_relative_path(args["series_id"])
+    assert evidence.as_posix() == "content/telegram/lordchrist/quiz-series-dispatches/123-1"
+    with pytest.raises(EditorialExecutionHold):
+        require_execution_not_held(release)

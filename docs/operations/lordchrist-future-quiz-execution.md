@@ -26,3 +26,10 @@ rules remain necessary. An unknown provider effect is not a retry signal.
 Implementation, mock success/unknown/no-replay testing and independent review
 are required before a receiver can be activated. Nothing in this document
 activates a series or proves Telegram delivery.
+
+The generic protected-claim path resolver also recognizes a future
+`lordchrist-quiz-series-XX-v1` and maps it to that series' own
+`quiz/lordchrist-quiz-series-XX-ledger.json`, with run evidence in the existing
+`quiz-series-dispatches/<run>-<attempt>` directory. This deterministic path
+mapping does not initialize the ledger, confer execution authority, or permit a
+second sender. Historical Series 04 paths remain unchanged.
