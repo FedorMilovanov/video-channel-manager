@@ -57,6 +57,9 @@ def test_receiver_protected_git_mock_no_replay(
         "binding.json",
     ):
         (qdir / name).write_text("{}\n")
+    archived = qdir / "archived-old-queues"
+    archived.mkdir()
+    (archived / "lordchrist-quiz-book-without-gods-name.json").write_text("{}\n")
     _git(source, "add", ".")
     _git(source, "commit", "-m", "main")
     _git(source, "remote", "add", "origin", str(remote))
@@ -82,6 +85,7 @@ def test_receiver_protected_git_mock_no_replay(
     _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(root))
     monkeypatch.chdir(source)
     monkeypatch.setattr(quiz, "QUIZ_DIR", qdir)
+    monkeypatch.setattr(quiz, "ARCHIVED_QUIZ_DIR", archived)
     monkeypatch.setattr(quiz, "PROFILE_PATH", qdir / "profile.json")
     monkeypatch.setattr(quiz, "BINDING_PATH", qdir / "binding.json")
     monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, release))

@@ -753,6 +753,9 @@ def test_protected_quiz_registration_local_git_and_hold(
         "binding.json",
     ):
         (activation_dir / name).write_text("{}\n")
+    archived = activation_dir / "archived-old-queues"
+    archived.mkdir()
+    (archived / "lordchrist-quiz-book-without-gods-name.json").write_text("{}\n")
     git(source, "add", ".")
     git(source, "commit", "-m", "main fixture")
     git(source, "remote", "add", "origin", str(remote))
@@ -779,6 +782,7 @@ def test_protected_quiz_registration_local_git_and_hold(
     git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(stale))
     monkeypatch.chdir(source)
     monkeypatch.setattr(quiz, "QUIZ_DIR", activation_dir)
+    monkeypatch.setattr(quiz, "ARCHIVED_QUIZ_DIR", archived)
     monkeypatch.setattr(quiz, "PROFILE_PATH", activation_dir / "profile.json")
     monkeypatch.setattr(quiz, "BINDING_PATH", activation_dir / "binding.json")
     # The local test only replaces external GitHub identity/review and history;
@@ -815,6 +819,15 @@ def test_protected_quiz_registration_local_git_and_hold(
         require_tracked_future_source(source, activation["series_id"], activation_path)
     spec.unlink()
     git(source, "checkout", "--", rel)
+    retired = quiz.spec_path("lordchrist-quiz-book-without-gods-name")
+    retired_rel = str(retired.relative_to(source))
+    git(source, "update-index", "--skip-worktree", retired_rel)
+    retired.write_text('{"question":"changed history"}')
+    assert not git(source, "status", "--porcelain=v1", "--untracked-files=no")
+    with pytest.raises(ValueError, match="not normally tracked"):
+        require_tracked_future_source(source, activation["series_id"], activation_path)
+    git(source, "update-index", "--no-skip-worktree", retired_rel)
+    git(source, "checkout", "--", retired_rel)
     with pytest.raises(ValueError, match="outside the exact runtime"):
         require_tracked_future_source(source, activation["series_id"], tmp_path / "outside.json")
     with pytest.raises(EditorialExecutionHold):

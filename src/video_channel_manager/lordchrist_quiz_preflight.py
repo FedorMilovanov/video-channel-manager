@@ -227,6 +227,9 @@ def require_tracked_future_source(runtime: Path, series_id: str, activation_path
         quiz.QUIZ_DIR / f"{series_id}-editorial-signoff.json",
         quiz.PROFILE_PATH,
         quiz.BINDING_PATH,
+        # Unlike past releases, this retired question has no ledger digest to
+        # bind its bytes; history comparisons must read the exact main copy.
+        quiz.spec_path("lordchrist-quiz-book-without-gods-name"),
     )
     for candidate in paths:
         path = candidate.absolute()

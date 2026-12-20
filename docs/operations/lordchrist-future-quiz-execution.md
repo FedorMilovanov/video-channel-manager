@@ -10,8 +10,8 @@ cloud selector targets that same workflow and refuses held releases.
 
 Before persisting an intent, the receiver must independently establish that
 its checked-out runtime SHA equals the exact current main SHA, the activation,
-current series spec, runtime, signoff, profile and binding are normally tracked
-files in that clean runtime (not untracked or redirected), and the state checkout
+current series spec, runtime, signoff, profile, binding and retired one-off
+question source are normally tracked files in that clean runtime (not untracked or redirected), and the state checkout
 is the current canonical protected ref. The read-only
 `verify_quiz_state_checkout` witnesses a clean canonical checkout, normal tracked
 historical ledger paths and the exact remote protected tip. This is a snapshot,
