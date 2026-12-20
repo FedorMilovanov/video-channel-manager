@@ -592,6 +592,9 @@ def test_read_only_admission_executes_without_provider_or_state_write(
 ) -> None:
     from scripts import lordchrist_quote_v6_publisher as publisher
 
+    # These cases exercise the legacy V6 branch, independent of a live batch release.
+    monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: {"status": "inactive"})
+
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["scheduled-admission"]["steps"] if s.get("id") == "admission")
     script = step["run"].split("python - <<'PY'\n", 1)[1].split("\nPY", 1)[0]
@@ -869,6 +872,9 @@ def test_v6_inventory_warning_never_requests_a_writer_for_a_closed_slot(
     monkeypatch, tmp_path, capsys, remaining, blocked
 ):
     from scripts import lordchrist_quote_v6_publisher as publisher
+
+    # These cases exercise the legacy V6 branch, independent of a live batch release.
+    monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: {"status": "inactive"})
     import runpy
 
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
