@@ -745,6 +745,14 @@ def test_protected_quiz_registration_local_git_and_hold(
     activation_dir.mkdir(parents=True)
     activation_path = activation_dir / "active-series.json"
     activation_path.write_text(json.dumps(activation))
+    for name in (
+        f"{activation['series_id']}.json",
+        f"{activation['series_id']}-runtime.json",
+        f"{activation['series_id']}-editorial-signoff.json",
+        "profile.json",
+        "binding.json",
+    ):
+        (activation_dir / name).write_text("{}\n")
     git(source, "add", ".")
     git(source, "commit", "-m", "main fixture")
     git(source, "remote", "add", "origin", str(remote))
@@ -771,6 +779,8 @@ def test_protected_quiz_registration_local_git_and_hold(
     git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(stale))
     monkeypatch.chdir(source)
     monkeypatch.setattr(quiz, "QUIZ_DIR", activation_dir)
+    monkeypatch.setattr(quiz, "PROFILE_PATH", activation_dir / "profile.json")
+    monkeypatch.setattr(quiz, "BINDING_PATH", activation_dir / "binding.json")
     # The local test only replaces external GitHub identity/review and history;
     # both refs, normal tracking, commits and non-forced pushes remain real Git.
     monkeypatch.setattr(cli, "_require_state_origin", lambda _: None)
@@ -786,6 +796,27 @@ def test_protected_quiz_registration_local_git_and_hold(
         now=datetime(2026, 12, 20, tzinfo=UTC),
     )
     target = checkout / quiz.series_ledger_relative_path(activation["series_id"])
+    from video_channel_manager.lordchrist_quiz_preflight import require_tracked_future_source
+
+    require_tracked_future_source(source, activation["series_id"], activation_path)
+    spec = quiz.series_spec_path(activation["series_id"])
+    rel = str(spec.relative_to(source))
+    git(source, "rm", "--cached", rel)
+    with pytest.raises(ValueError, match="not normally tracked"):
+        require_tracked_future_source(source, activation["series_id"], activation_path)
+    git(source, "reset", "HEAD", "--", rel)
+    git(source, "update-index", "--skip-worktree", rel)
+    with pytest.raises(ValueError, match="not normally tracked"):
+        require_tracked_future_source(source, activation["series_id"], activation_path)
+    git(source, "update-index", "--no-skip-worktree", rel)
+    spec.unlink()
+    spec.symlink_to(activation_path)
+    with pytest.raises(ValueError, match="redirected"):
+        require_tracked_future_source(source, activation["series_id"], activation_path)
+    spec.unlink()
+    git(source, "checkout", "--", rel)
+    with pytest.raises(ValueError, match="outside the exact runtime"):
+        require_tracked_future_source(source, activation["series_id"], tmp_path / "outside.json")
     with pytest.raises(EditorialExecutionHold):
         register_future_quiz_protected(**args)
     assert not target.exists()  # real HOLD rejects synthetic review before any state write
@@ -803,6 +834,29 @@ def test_protected_quiz_registration_local_git_and_hold(
     args["state_checkout"] = stale
     with pytest.raises(ValueError, match="not the current protected state"):
         register_future_quiz_protected(**args)
+
+    # Deleting an initialized ledger must not make the same series pristine.
+    git(fresh, "config", "user.name", "Test")
+    git(fresh, "config", "user.email", "test@example.invalid")
+    relative = quiz.series_ledger_relative_path(activation["series_id"])
+    git(fresh, "rm", relative)
+    git(fresh, "commit", "-m", "delete old ledger fixture")
+    git(fresh, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
+    deleted_tip = git(fresh, "rev-parse", "HEAD")
+    args["state_checkout"] = fresh
+    with pytest.raises(ValueError, match="existed in protected history"):
+        register_future_quiz_protected(**args)
+    assert git(fresh, "rev-parse", "HEAD") == deleted_tip
+    assert not (fresh / relative).exists()
+
+    # A clone whose history was truncated cannot prove non-existence either.
+    shallow = tmp_path / "shallow"
+    git(tmp_path, "clone", "--depth", "1", "--branch", "state/lordchrist-telegram", remote.as_uri(), str(shallow))
+    assert git(shallow, "rev-parse", "--is-shallow-repository") == "true"
+    args["state_checkout"] = shallow
+    with pytest.raises(ValueError, match="complete protected history"):
+        register_future_quiz_protected(**args)
+    assert not (shallow / relative).exists()
 
 
 @pytest.mark.parametrize(
@@ -854,6 +908,8 @@ def test_registration_rejects_boundary_races(
             return "modified" if fault == "dirty" else ""
         if args[:2] == ("rev-parse", "HEAD"):
             return new_head if calls["committed"] else main
+        if args[:2] == ("rev-parse", "--is-shallow-repository"):
+            return "false"
         if args[:2] == ("rev-parse", "HEAD^"):
             return main if fault == "parent" else base
         if args[0] == "-c":
@@ -877,6 +933,7 @@ def test_registration_rejects_boundary_races(
 
     monkeypatch.setattr(cli, "_state_git", fake_git)
     monkeypatch.setattr(cli, "_remote_state_head", fake_remote)
+    monkeypatch.setattr(pre, "require_tracked_future_source", lambda *a: None)
     monkeypatch.setattr(pre, "verify_quiz_state_checkout", fake_state)
     monkeypatch.setattr(pre, "initialize_ledger", fake_initialize)
     monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, release))
@@ -935,3 +992,22 @@ def test_registration_cli_requires_exact_confirmation(
     assert captured[0]["state_checkout"] == Path("/tmp/state")
     assert captured[0]["now"].utcoffset().total_seconds() == 0
     assert json.loads(capsys.readouterr().out)["protected_state_sha"] == "c" * 40
+
+
+@pytest.mark.parametrize("publication_id", ["lordchrist-quiz-s06-foreign", "lordchrist-quiz-s05-"])
+def test_preflight_rejects_series_ids_that_cannot_be_recovered(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+    monkeypatch: pytest.MonkeyPatch,
+    publication_id: str,
+) -> None:
+    args, _, release = ready
+    altered = release.model_copy(
+        update={"items": (release.items[0].model_copy(update={"publication_id": publication_id}), *release.items[1:])}
+    )
+    activation = json.loads(args["activation_path"].read_text())
+    activation["release_digest"] = altered.digest
+    args["activation_path"].write_text(json.dumps(activation))
+    args["release_digest"] = altered.digest
+    monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, altered))
+    with pytest.raises(ValueError, match="release or target differs"):
+        preflight_future_quiz(**args)

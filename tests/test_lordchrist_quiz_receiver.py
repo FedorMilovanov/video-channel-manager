@@ -49,6 +49,14 @@ def test_receiver_protected_git_mock_no_replay(
     qdir = source / "content/telegram/lordchrist/quiz"
     qdir.mkdir(parents=True)
     (qdir / "active-series.json").write_text(json.dumps(activation))
+    for name in (
+        f"{activation['series_id']}.json",
+        f"{activation['series_id']}-runtime.json",
+        f"{activation['series_id']}-editorial-signoff.json",
+        "profile.json",
+        "binding.json",
+    ):
+        (qdir / name).write_text("{}\n")
     _git(source, "add", ".")
     _git(source, "commit", "-m", "main")
     _git(source, "remote", "add", "origin", str(remote))
@@ -74,6 +82,8 @@ def test_receiver_protected_git_mock_no_replay(
     _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(root))
     monkeypatch.chdir(source)
     monkeypatch.setattr(quiz, "QUIZ_DIR", qdir)
+    monkeypatch.setattr(quiz, "PROFILE_PATH", qdir / "profile.json")
+    monkeypatch.setattr(quiz, "BINDING_PATH", qdir / "binding.json")
     monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, release))
     reviews: list[str] = []
     monkeypatch.setattr(quiz, "validate_series", lambda *a, **kw: reviews.append("review"))

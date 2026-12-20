@@ -166,6 +166,10 @@ def _checked_active_release(
         or release.channel_username.casefold() != "@lordchrist"
         or release.chat_id != -1001295216957
         or release.target_binding_sha256 is None
+        or any(
+            re.fullmatch(rf"lordchrist-quiz-s{series_id[-2:]}-[a-z0-9][a-z0-9-]*", item.publication_id) is None
+            for item in release.items
+        )
     ):
         raise ValueError("quiz dispatch release or target differs from the activation")
     return release
@@ -205,6 +209,61 @@ def preview_future_quiz_registration(
     return QuizRegistrationPreview(series_id, release_digest, source_main_sha, release.items[0].scheduled_at)
 
 
+def require_tracked_future_source(runtime: Path, series_id: str, activation_path: Path) -> None:
+    """Bind every admission input to the clean checked-out main commit.
+
+    A clean tracked status alone does not exclude untracked or ignored files.
+    Call only after the caller verifies exact current main and canonical origin.
+    """
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    if not _SERIES.fullmatch(series_id):
+        raise ValueError("quiz source check requires an exact future series")
+    root = runtime.resolve()
+    paths = (
+        activation_path,
+        quiz.series_spec_path(series_id),
+        quiz.series_runtime_path(series_id),
+        quiz.QUIZ_DIR / f"{series_id}-editorial-signoff.json",
+        quiz.PROFILE_PATH,
+        quiz.BINDING_PATH,
+    )
+    for candidate in paths:
+        path = candidate.absolute()
+        try:
+            relative = path.relative_to(root).as_posix()
+        except ValueError as exc:
+            raise ValueError("quiz source input is outside the exact runtime") from exc
+        if (
+            path.resolve() != path
+            or not path.is_file()
+            or _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}"
+        ):
+            raise ValueError("quiz source input is missing, redirected or not normally tracked")
+
+
+def _require_pristine_future_registration(state_checkout: Path, series_id: str) -> None:
+    """Never recreate a series whose protected ledger existed in reachable history.
+
+    The caller verifies this is the exact clean canonical protected checkout.
+    Complete history is required: file absence in a shallow clone is not proof
+    that a release has never been initialized or sent.
+    """
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    if not _SERIES.fullmatch(series_id):
+        raise ValueError("quiz registration requires an exact future series")
+    root = state_checkout.absolute()
+    if _state_git(root, "rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("quiz registration requires complete protected history")
+    relative = quiz.series_ledger_relative_path(series_id)
+    path = root / relative
+    if path.exists() or path.is_symlink():
+        raise ValueError("quiz registration cannot overwrite an existing ledger")
+    if _state_git(root, "log", "--full-history", "--format=%H", "HEAD", "--", relative):
+        raise ValueError("quiz ledger existed in protected history; never reinitialize")
+
+
 def register_future_quiz_protected(
     *,
     series_id: str,
@@ -233,7 +292,9 @@ def register_future_quiz_protected(
     current = _state_git(runtime, "rev-parse", "HEAD")
     if not _SHA.fullmatch(current) or current != source_main_sha or _remote_state_head(runtime, "main") != current:
         raise ValueError("quiz registration runtime is not exact current main")
+    require_tracked_future_source(runtime, series_id, activation_path)
     base = verify_quiz_state_checkout(state_checkout, series_id)
+    _require_pristine_future_registration(state_checkout, series_id)
     preview = preview_future_quiz_registration(
         series_id=series_id,
         release_digest=release_digest,
@@ -251,6 +312,7 @@ def register_future_quiz_protected(
         raise ValueError("quiz registration main advanced after review")
     if verify_quiz_state_checkout(state_checkout, series_id) != base:
         raise ValueError("quiz registration protected state advanced after review")
+    _require_pristine_future_registration(state_checkout, series_id)
     root = state_checkout.absolute()
     path = root / quiz.series_ledger_relative_path(series_id)
     if path.resolve() != path or not path.parent.is_dir():

@@ -9,8 +9,9 @@ protected state branch, not a parallel writer or a Windows-only clock. The
 cloud selector targets that same workflow and refuses held releases.
 
 Before persisting an intent, the receiver must independently establish that
-its checked-out runtime SHA equals the exact current main SHA and that the
-state checkout is the current canonical protected ref. The read-only
+its checked-out runtime SHA equals the exact current main SHA, admission inputs
+are normally tracked files in that clean runtime (not untracked, ignored or
+redirected), and the state checkout is the current canonical protected ref. The read-only
 `verify_quiz_state_checkout` witnesses a clean canonical checkout, normal tracked
 historical ledger paths and the exact remote protected tip. This is a snapshot,
 not a lock or a substitute for a non-forced update; the caller must still hold
@@ -23,8 +24,10 @@ main SHA; repeating a request value is not verification. For a new series,
 state initialization, rejects an existing ledger and requires a wholly future
 calendar. It is read-only. `register_future_quiz_protected` composes that
 preview with independently checked runtime main and protected state and writes
-a new ledger through a non-forced Git update. Its caller must hold the shared
-writer lock; a lost push witness requires inspection, never blind retry. It is
+a new ledger through a non-forced Git update. Registration requires full protected
+history and rejects a series ledger that existed and was later deleted; a missing
+file in a shallow checkout is not evidence of a pristine release. Its caller must
+hold the shared writer lock; a lost push witness requires inspection, never blind retry. It is
 routed through the same workflow's exact `register-future` operation with
 exact main CI; the existing execution HOLD still blocks registration for future
 series. A preflight result is neither a provider claim nor a receipt and does
@@ -63,8 +66,9 @@ The generic protected-claim path resolver also recognizes a future
 `lordchrist-quiz-series-XX-v1` and maps it to that series' own
 `quiz/lordchrist-quiz-series-XX-ledger.json`, with run evidence in the existing
 `quiz-series-dispatches/<run>-<attempt>` directory. This deterministic path
-mapping does not initialize the ledger, confer execution authority, or permit a
-second sender. Historical Series 04 paths remain unchanged.
+mapping requires each future publication ID to carry the same `sXX` series number;
+it does not initialize the ledger, confer execution authority, or permit a second
+sender. Historical Series 04 paths remain unchanged.
 
 History checks compare normalized question text against all recorded historical
 series items, including pending/HOLD and skipped items, as well as the retired

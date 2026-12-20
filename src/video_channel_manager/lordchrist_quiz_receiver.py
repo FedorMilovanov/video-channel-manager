@@ -13,6 +13,7 @@ from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.lordchrist_quiz_preflight import (
     _SHA,
     preflight_future_quiz,
+    require_tracked_future_source,
     verify_preflight_intent_binding,
     verify_quiz_state_checkout,
 )
@@ -89,6 +90,7 @@ def dispatch_future_quiz(
     current = _state_git(runtime, "rev-parse", "HEAD")
     if not _SHA.fullmatch(current) or source_main_sha != current or _remote_state_head(runtime, "main") != current:
         raise ValueError("quiz receiver runtime is not exact current main")
+    require_tracked_future_source(runtime, series_id, quiz.QUIZ_DIR / "active-series.json")
     root = state_checkout.absolute()
     base = verify_quiz_state_checkout(root, series_id)
     proof = preflight_future_quiz(
