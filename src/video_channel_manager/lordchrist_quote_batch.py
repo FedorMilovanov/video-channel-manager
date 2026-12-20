@@ -548,7 +548,7 @@ class QuoteBatchCalendarSlot(BaseModel):
 
 
 class QuoteBatchCalendar(BaseModel):
-    """Exact plan: 2–3/day, with a partial first or final day when needed."""
+    """Structural plan: 2–3/day; unproved partial midday boundaries are draft-only."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -576,7 +576,7 @@ class QuoteBatchCalendar(BaseModel):
             partial_end = day == last_day and slots in ({"morning"}, {"evening"}, {"morning", "midday"})
             if not (full_day or partial_start or partial_end):
                 raise ValueError(
-                    "planned days require morning and evening, optional midday, or a valid boundary continuation"
+                    "planned days require morning and evening, optional midday, or a structurally valid boundary shape"
                 )
         return self
 
@@ -589,6 +589,61 @@ def validate_batch_calendar(calendar: QuoteBatchCalendar, queue: QuoteBatchQueue
         raise ValueError("calendar differs from exact batch release or queue")
     if [slot.publication_id for slot in calendar.slots] != [post.publication_id for post in queue.posts]:
         raise ValueError("calendar must cover the exact batch in queue order")
+
+
+def quote_calendar_boundary_block_reason(calendar_slots: Any) -> str | None:
+    """Keep unproved cross-release midday boundaries non-authorizing.
+
+    A first-day ``midday + evening`` continuation requires the exact adjacent
+    release calendar and its verified morning receipt. A final-day
+    ``morning + midday`` continuation requires the exact adjacent evening plan.
+    The current release contract does not carry either proof, so these shapes
+    may be inspected as drafts but cannot be selected or dispatched.
+    """
+    if not isinstance(calendar_slots, (list, tuple)) or not calendar_slots:
+        return "invalid_quote_calendar_slots"
+
+    by_day: dict[date, set[str]] = {}
+    seen: set[tuple[date, str]] = set()
+    for item in calendar_slots:
+        day: date
+        slot: str
+        if isinstance(item, QuoteBatchCalendarSlot):
+            day, slot = item.scheduled_on, item.slot
+        elif isinstance(item, Mapping):
+            raw_day = item.get("scheduled_on")
+            if isinstance(raw_day, date) and not isinstance(raw_day, datetime):
+                day = raw_day
+            elif isinstance(raw_day, str):
+                try:
+                    day = date.fromisoformat(raw_day)
+                except ValueError:
+                    return "invalid_quote_calendar_slots"
+                if day.isoformat() != raw_day:
+                    return "invalid_quote_calendar_slots"
+            else:
+                return "invalid_quote_calendar_slots"
+            candidate_slot = item.get("slot")
+            if not isinstance(candidate_slot, str):
+                return "invalid_quote_calendar_slots"
+            slot = candidate_slot
+        else:
+            return "invalid_quote_calendar_slots"
+
+        if not isinstance(day, date) or slot not in _SLOT_ORDER:
+            return "invalid_quote_calendar_slots"
+        key = (day, slot)
+        if key in seen:
+            return "invalid_quote_calendar_slots"
+        seen.add(key)
+        by_day.setdefault(day, set()).add(slot)
+
+    first_day, last_day = min(by_day), max(by_day)
+    if by_day[first_day] == {"midday", "evening"}:
+        return "partial_start_requires_adjacent_calendar_and_verified_morning_receipt"
+    if by_day[last_day] == {"morning", "midday"}:
+        return "partial_end_requires_adjacent_calendar_and_evening_plan"
+    return None
 
 
 class QuoteBatchApprovalPointer(BaseModel):
@@ -787,6 +842,9 @@ def preview_planned_batch_next(
     calendar = QuoteBatchCalendar.model_validate(calendar.model_dump(mode="json"))
     queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
     validate_batch_calendar(calendar, queue)
+    boundary_reason = quote_calendar_boundary_block_reason(calendar.slots)
+    if boundary_reason is not None:
+        return QuoteBatchNextPreview(None, boundary_reason)
     current = _require_aware(now, "now").astimezone(_zone(PUBLICATION_TIMEZONE))
     slot = resolve_quote_slot(current)
     planned = next((item for item in calendar.slots if item.scheduled_on == current.date() and item.slot == slot), None)
