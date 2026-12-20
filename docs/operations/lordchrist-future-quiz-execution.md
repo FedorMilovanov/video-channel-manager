@@ -20,9 +20,13 @@ result is neither a provider claim nor a receipt and does not bypass transport
 HOLD.
 
 Once intent has been durably persisted, do not perform a second remote review
-lookup that could strand an intent if GitHub is unavailable. The existing
-writer's protected claim, one-shot transport, exact outcome and reconciliation
-rules remain necessary. An unknown provider effect is not a retry signal.
+lookup that could strand an intent if GitHub is unavailable. The local
+`verify_preflight_intent_binding` compares the selected release, slot, SHA,
+payload, target and persisted intent without remote I/O. It checks integrity;
+a caller-created preflight object is not proof of provenance or permission to
+send. The existing writer's protected claim, one-shot transport, exact outcome
+and reconciliation rules remain necessary. An unknown provider effect is not
+a retry signal.
 Implementation, mock success/unknown/no-replay testing and independent review
 are required before a receiver can be activated. Nothing in this document
 activates a series or proves Telegram delivery.

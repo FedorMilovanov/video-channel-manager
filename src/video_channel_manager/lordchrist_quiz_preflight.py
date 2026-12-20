@@ -16,7 +16,12 @@ from pathlib import Path
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
-from video_channel_manager.telegram_multichannel_state import load_ledger
+from video_channel_manager.telegram_multichannel_state import (
+    GenericDispatchEnvelope,
+    GenericPublicationLedger,
+    load_ledger,
+    verify_persisted_intent,
+)
 from video_channel_manager.telegram_publication_freshness import next_publication_freshness
 
 _SERIES = re.compile(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])\Z")
@@ -160,3 +165,41 @@ def preview_future_quiz_registration(
     if release.items[0].scheduled_at <= now:
         raise ValueError("quiz registration requires a fully future schedule")
     return QuizRegistrationPreview(series_id, release_digest, source_main_sha, release.items[0].scheduled_at)
+
+
+def verify_preflight_intent_binding(
+    preflight: QuizPreflight,
+    release: GenericReleaseQueue,
+    ledger: GenericPublicationLedger,
+    envelope: GenericDispatchEnvelope,
+) -> None:
+    """Check a prepared intent against a prior preflight without remote I/O.
+
+    This checks integrity only: a caller-created preflight object is not proof
+    of GitHub approval or authority to send. The caller must preserve a genuine
+    preflight and the canonical protected claim. No GitHub review lookup occurs
+    after the intent has been persisted.
+    """
+    target = envelope.target
+    if (
+        not _SERIES.fullmatch(preflight.series_id)
+        or not _SHA.fullmatch(preflight.source_main_sha)
+        or release.release_id != f"{preflight.series_id}-v1"
+        or release.digest != preflight.release_digest
+        or envelope.release_digest != preflight.release_digest
+        or envelope.publication_id != preflight.publication_id
+        or envelope.github_sha != preflight.source_main_sha
+        or envelope.project_key != release.project_key
+        or envelope.channel_username.casefold() != release.channel_username.casefold()
+        or envelope.profile_sha256 != release.profile_sha256
+        or target.project_key != release.project_key
+        or target.channel_username.casefold() != release.channel_username.casefold()
+        or target.profile_sha256 != release.profile_sha256
+        or target.chat_id != release.chat_id
+        or target.chat_username.casefold() != release.channel_username.removeprefix("@").casefold()
+        or target.bot_id != release.bot_id
+        or target.bot_username.casefold() != (release.bot_username or "").casefold()
+        or release.target_binding_sha256 is None
+    ):
+        raise ValueError("quiz intent differs from preflight source, payload or target binding")
+    verify_persisted_intent(release, ledger, envelope)

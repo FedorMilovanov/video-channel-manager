@@ -547,6 +547,34 @@ def test_future_series_mock_sender_with_protected_claim_across_real_local_git_cl
             "bot_username": target.bot_username,
         }
     )
+    # Local-only post-intent integrity comparison: no GitHub review, history or
+    # provider lookup can happen here. A synthetic preflight is not authority.
+    from dataclasses import replace
+    from video_channel_manager.lordchrist_quiz_preflight import QuizPreflight, verify_preflight_intent_binding
+
+    proof = QuizPreflight("lordchrist-quiz-series-05", release.digest, item.publication_id, "a" * 40)
+
+    def no_remote(*args: Any, **kwargs: Any) -> None:
+        pytest.fail("post-intent binding must not re-query provenance or history")
+
+    monkeypatch.setattr(quiz, "validate_series", no_remote)
+    monkeypatch.setattr(quiz, "check_future_quiz_history", no_remote)
+    verify_preflight_intent_binding(proof, release, ledger, envelope)
+    for bad in (
+        replace(proof, source_main_sha="c" * 40),
+        replace(proof, publication_id="wrong-slot"),
+        replace(proof, release_digest="sha256:" + "0" * 64),
+    ):
+        with pytest.raises(ValueError, match="differs from preflight"):
+            verify_preflight_intent_binding(bad, release, ledger, envelope)
+    wrong_target = target.model_copy(update={"chat_id": -1009999999999})
+    with pytest.raises(ValueError, match="differs from preflight"):
+        verify_preflight_intent_binding(proof, release, ledger, envelope.model_copy(update={"target": wrong_target}))
+    bad_ledger = ledger.model_copy(deep=True)
+    bad_ledger.entries[item.publication_id].intent_id = "different-intent-000000"
+    with pytest.raises(ValueError, match="persisted ledger intent differs"):
+        verify_preflight_intent_binding(proof, release, bad_ledger, envelope)
+
     root, origin, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)  # type: ignore[no-untyped-call]
     # Actual public send path must remain quarantined, even for an exact synthetic intent.
     with pytest.raises(EditorialExecutionHold):
