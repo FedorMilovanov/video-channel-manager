@@ -1043,3 +1043,220 @@ def test_future_quiz_outcome_artifact_recovery_round_trip(
             requested_publication_id=pub_id,
             now=now,
         )
+
+
+def test_future_quiz_e2e_reconcile_outcome_recovers_crashed_apply_without_provider(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Prove crashed Series 05 post-send state recovers via reconcile-outcome + apply-outcome."""
+    import hashlib
+    import io
+    import zipfile
+
+    import video_channel_manager.telegram_lordchrist_quiz_outcome_artifact as outcome_art
+    from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
+    from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+
+    _, release_path, state_checkout, release, ledger_path = _setup_isolated_quiz_env(monkeypatch, tmp_path)
+    slot_time = datetime(2026, 12, 21, 10, 5, tzinfo=UTC)
+    target_proof_path = tmp_path / "target-proof.json"
+    target_proof_path.write_text(_target_proof(slot_time).model_dump_json(indent=2), encoding="utf-8")
+    envelope_path = tmp_path / "dispatch.json"
+
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli.prepare_next",
+        lambda *args, **kwargs: prepare_next(*args, **{**kwargs, "now": slot_time}),
+    )
+
+    run_id = "61234000077"
+    attempt = "1"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "prepare",
+            "--profile",
+            str(quiz.PROFILE_PATH),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--target-proof",
+            str(target_proof_path),
+            "--mode",
+            "manual",
+            "--publication-id",
+            FIRST_SLOT_ID,
+            "--run-id",
+            run_id,
+            "--run-attempt",
+            attempt,
+            "--github-sha",
+            GITHUB_SHA,
+            "--github-workflow-sha",
+            WORKFLOW_SHA,
+            "--envelope-output",
+            str(envelope_path),
+        ],
+    )
+    assert cli_main() == 0
+    _commit_and_push_intent(state_checkout, release, run_id, attempt, envelope_path, target_proof_path)
+
+    # Simulate archived outcome from failed run where apply-outcome crashed after upload-artifact.
+    dispatch = GenericDispatchEnvelope.model_validate_json(envelope_path.read_text(encoding="utf-8"))
+    archived_outcome = GenericProviderOutcome(
+        schema_name="video-channel-manager.telegram-generic-provider-outcome",
+        schema_version=1,
+        publication_id=FIRST_SLOT_ID,
+        provider_payload_sha256=dispatch.provider_payload_sha256,
+        intent_id=dispatch.intent_id,
+        provider_effect="verified",
+        receipt=GenericSendReceipt(
+            schema_name="video-channel-manager.telegram-generic-send-receipt",
+            schema_version=1,
+            project_key="lord-god-strength",
+            publication_id=FIRST_SLOT_ID,
+            provider_payload_sha256=dispatch.provider_payload_sha256,
+            message_id=905777,
+            message_url="https://t.me/lordchrist/905777",
+            chat_id=-1001295216957,
+            chat_username="lordchrist",
+            verified_at_utc=slot_time,
+        ),
+    )
+    outcome_bytes = (archived_outcome.model_dump_json(indent=2) + "\n").encode("utf-8")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(outcome_art.OUTCOME_FILENAME, outcome_bytes)
+    archive_bytes = buf.getvalue()
+    digest = "sha256:" + hashlib.sha256(archive_bytes).hexdigest()
+
+    run_payload = {
+        "run_attempt": 1,
+        "head_branch": "main",
+        "head_sha": GITHUB_SHA,
+        "status": "completed",
+        "conclusion": "failure",
+        "path": f"{outcome_art.FUTURE_WORKFLOW_PATH}@main",
+        "event": "workflow_dispatch",
+    }
+    jobs_payload = {
+        "jobs": [
+            {
+                "steps": [
+                    {"name": outcome_art.PERSIST_STEP, "conclusion": "success"},
+                    {"name": outcome_art.SEND_STEP, "conclusion": "success"},
+                    {"name": outcome_art.ARCHIVE_STEP, "conclusion": "success"},
+                    {"name": outcome_art.FINAL_STATE_STEP, "conclusion": "failure"},
+                ]
+            }
+        ]
+    }
+    artifacts_payload = {
+        "artifacts": [
+            {
+                "id": 977,
+                "name": outcome_art.artifact_name(run_id, attempt),
+                "expired": False,
+                "digest": digest,
+                "size_in_bytes": len(archive_bytes),
+                "workflow_run": {"id": int(run_id), "head_sha": GITHUB_SHA},
+            }
+        ]
+    }
+
+    def fake_json(url: str, *, token: str) -> dict[str, Any]:
+        if "/jobs?" in url:
+            return jobs_payload
+        if "/artifacts?" in url:
+            return artifacts_payload
+        return run_payload
+
+    monkeypatch.setattr(outcome_art, "_safe_github_json", fake_json)
+    monkeypatch.setattr(outcome_art, "_safe_github_bytes", lambda url, *, token, max_bytes: archive_bytes)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "FedorMilovanov/video-channel-manager")
+    monkeypatch.setenv("GH_TOKEN", "gh-token")
+
+    persisted_dispatch = (
+        state_checkout / f"content/telegram/lordchrist/quiz-series-dispatches/{run_id}-{attempt}/dispatch.json"
+    )
+    proof_path = tmp_path / "recovery-proof.json"
+    recovered_outcome_path = tmp_path / "recovered-outcome.json"
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "verify-intent",
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(persisted_dispatch),
+        ],
+    )
+    assert cli_main() == 0
+    assert (
+        outcome_art.main(
+            [
+                "prove",
+                "--dispatch",
+                str(persisted_dispatch),
+                "--source-run-id",
+                run_id,
+                "--source-run-attempt",
+                attempt,
+                "--publication-id",
+                FIRST_SLOT_ID,
+                "--proof-output",
+                str(proof_path),
+            ]
+        )
+        == 0
+    )
+    assert outcome_art.main(["fetch", "--proof", str(proof_path), "--outcome-output", str(recovered_outcome_path)]) == 0
+    assert (
+        outcome_art.main(
+            [
+                "validate",
+                "--dispatch",
+                str(persisted_dispatch),
+                "--outcome",
+                str(recovered_outcome_path),
+                "--publication-id",
+                FIRST_SLOT_ID,
+            ]
+        )
+        == 0
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "apply-outcome",
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(persisted_dispatch),
+            "--outcome",
+            str(recovered_outcome_path),
+        ],
+    )
+    assert cli_main() == 0
+
+    updated = load_ledger(ledger_path, release)
+    assert updated.entries[FIRST_SLOT_ID].state == "published"
+    assert updated.entries[FIRST_SLOT_ID].provider_effect == "verified"
+    assert updated.entries[FIRST_SLOT_ID].message_id == 905777
+
+    next_slot_time = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
+    due_next = next_publication_freshness(release, updated, now=next_slot_time, max_lag_minutes=360)
+    assert due_next.eligible is True
+    assert due_next.publication_id == SECOND_SLOT_ID
