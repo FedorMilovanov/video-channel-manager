@@ -25,6 +25,7 @@ class FakeGitHubClient:
         self,
         *,
         quote_queue: dict[str, Any] | None = None,
+        quote_review: dict[str, Any] | None = None,
         quote_ledger: dict[str, Any] | None = None,
         charnock_calendar: dict[str, Any] | None = None,
         charnock_ledger: dict[str, Any] | None = None,
@@ -37,10 +38,26 @@ class FakeGitHubClient:
                 {"sequence": 2, "publication_id": "lordchrist-christmas-a47"},
             ]
         }
+        self.quote_review = quote_review or {
+            "calendar": {
+                "slots": [
+                    {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a01"},
+                    {"scheduled_on": "2026-12-21", "slot": "morning", "publication_id": "lordchrist-christmas-a47"},
+                ]
+            }
+        }
         self.quote_ledger = quote_ledger or {
             "entries": {
-                "lordchrist-christmas-a01": {"state": "pending", "provider_effect": "none", "published_at_utc": None},
-                "lordchrist-christmas-a47": {"state": "pending", "provider_effect": "none", "published_at_utc": None},
+                "lordchrist-christmas-a01": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "published_at_utc": None,
+                },
+                "lordchrist-christmas-a47": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "published_at_utc": None,
+                },
             }
         }
         self.charnock_calendar = charnock_calendar or {
@@ -61,6 +78,8 @@ class FakeGitHubClient:
             return {"ref": "refs/heads/main", "object": {"sha": self.main_sha, "type": "commit"}}
         if path.startswith(f"contents/{cd.QUOTE_QUEUE_PATH}?"):
             return _b64_content(self.quote_queue)
+        if path.startswith(f"contents/{cd.QUOTE_REVIEW_PATH}?"):
+            return _b64_content(self.quote_review)
         if path.startswith(f"contents/{cd.QUOTE_LEDGER_PATH}?"):
             return _b64_content(self.quote_ledger)
         if path.startswith(f"contents/{cd.CHARNOCK_CALENDAR_V4_PATH}?"):
