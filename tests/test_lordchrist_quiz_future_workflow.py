@@ -1,0 +1,711 @@
+"""End-to-end and contract verification for the future QUIZ publisher workflow.
+
+Verifies before activation that:
+1. ``.github/workflows/lordchrist-quiz-future-poster.yml`` connects to the
+   existing canonical publisher under the shared ``lordchrist-telegram-publisher``
+   lock and preserves HOLD (no schedule until accepted and activated).
+2. Editorial approval provenance is checked once at exact-release admission
+   (``build_series_runtime`` / ``validate_series(require_release_authorized=True)``
+   + ``series_state_init``) and is not re-fetched on every published slot.
+3. Successful end-to-end send persists a durable receipt in the ledger and
+   advances strict-next to the following slot.
+4. An uncertain provider outcome (``may_exist``) persists ``unknown`` and
+   blocks any replay for both the affected slot and subsequent slots.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from _workflow_actions import assert_actions_pinned
+from video_channel_manager import lordchrist_quiz as quiz
+from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
+from video_channel_manager.telegram_multichannel_cli import _state_git
+from video_channel_manager.telegram_multichannel_cli import main as cli_main
+from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, save_release
+from video_channel_manager.telegram_multichannel_state import load_ledger, prepare_next
+from video_channel_manager.telegram_multichannel_transport import (
+    GenericPollPayload,
+    GenericSendReceipt,
+    GenericTargetProof,
+)
+from video_channel_manager.telegram_publication_freshness import next_publication_freshness
+from video_channel_manager.telegram_release_review import authorize_release_candidate
+from video_channel_manager.telegram_target_binding import load_target_binding
+from video_channel_manager.telegram_transport import TelegramApiError
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW_PATH = ROOT / ".github/workflows/lordchrist-quiz-future-poster.yml"
+SERIES_ID = "lordchrist-quiz-series-05"
+FIRST_SLOT_ID = "lordchrist-quiz-s05-matthew1-missing-kings"
+SECOND_SLOT_ID = "lordchrist-quiz-s05-origen-chrysostom-star"
+GITHUB_SHA = "a" * 40
+WORKFLOW_SHA = "b" * 40
+
+
+def _signoff_payload(series: quiz.LordchristQuizSeriesSpec) -> dict[str, Any]:
+    items = []
+    for spec in series.items:
+        item_review: dict[str, Any] = {
+            "publication_id": spec.publication_id,
+            "source_sha256": quiz.spec_source_sha256(spec),
+            "status": "approved",
+            "reviewer_type": "human",
+            "reviewed_by": "IndependentHumanReviewer",
+            "prepared_by": "AuthorBot",
+            "review_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1342#pullrequestreview-9990001",
+            "scripture_context_checked": True,
+            "russian_reader_checked": True,
+            "single_correct_answer_checked": True,
+            "three_distractors_checked": True,
+            "post_vote_explanation_checked": True,
+        }
+        if spec.historical_references:
+            item_review["source_context_checked"] = True
+        items.append(item_review)
+    return {
+        "schema_name": "video-channel-manager.lordchrist-quiz-editorial-signoff",
+        "schema_version": 1,
+        "series_id": series.series_id,
+        "approval_state": "independent_human_approved",
+        "items": items,
+    }
+
+
+def _setup_isolated_quiz_env(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> tuple[Path, Path, Path, GenericReleaseQueue, Path]:
+    """Create an isolated QUIZ_DIR + protected bare-git state checkout for Series 05."""
+    quiz_dir = tmp_path / "quiz"
+    quiz_dir.mkdir(parents=True, exist_ok=True)
+    src_spec = ROOT / "content/telegram/lordchrist/quiz" / f"{SERIES_ID}.json"
+    shutil.copy2(src_spec, quiz_dir / f"{SERIES_ID}.json")
+
+    series = quiz.load_quiz_series(quiz_dir / f"{SERIES_ID}.json")
+    signoff_path = quiz_dir / f"{SERIES_ID}-editorial-signoff.json"
+    signoff_path.write_text(json.dumps(_signoff_payload(series), indent=2) + "\n", encoding="utf-8")
+
+    monkeypatch.setattr(quiz, "QUIZ_DIR", quiz_dir)
+
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    candidate = quiz.build_series_candidate(profile, series, binding)
+    release = authorize_release_candidate(
+        candidate,
+        profile=profile,
+        binding=binding,
+        expected_candidate_sha256=candidate.candidate_digest(),
+        reviewed_by="IndependentHumanReviewer",
+        reviewed_at=datetime(2026, 12, 20, 20, 0, tzinfo=UTC),
+    )
+    release_path = quiz_dir / f"{SERIES_ID}-runtime.json"
+    save_release(release_path, release)
+
+    origin = tmp_path / "state-origin.git"
+    origin.mkdir()
+    _state_git(origin, "init", "--bare")
+
+    state_checkout = tmp_path / "state-checkout"
+    state_checkout.mkdir()
+    _state_git(state_checkout, "init")
+    _state_git(state_checkout, "config", "user.name", "Offline Test")
+    _state_git(state_checkout, "config", "user.email", "offline@example.test")
+    _state_git(state_checkout, "checkout", "-b", profile.state_branch)
+
+    def verify_offline_origin(checkout: Path) -> None:
+        assert Path(_state_git(checkout, "remote", "get-url", "origin")).resolve() == origin.resolve()
+
+    monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._require_state_origin", verify_offline_origin)
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_editorial_hold._is_authorized_quiz_series_release",
+        lambda rel: rel.release_id == release.release_id and rel.digest == release.digest,
+    )
+    ledger_path = quiz.series_state_init(SERIES_ID, state_checkout)
+    ledger_rel = quiz.series_ledger_relative_path(SERIES_ID)
+    _state_git(state_checkout, "add", "--", ledger_rel)
+    _state_git(state_checkout, "commit", "--no-gpg-sign", "-m", "Initialize Series 05 ledger")
+    _state_git(state_checkout, "remote", "add", "origin", str(origin))
+    _state_git(state_checkout, "push", "origin", profile.state_branch)
+
+    return quiz_dir, release_path, state_checkout, release, ledger_path
+
+
+def _commit_and_push_intent(
+    state_checkout: Path,
+    release: GenericReleaseQueue,
+    run_id: str,
+    attempt: str,
+    envelope_path: Path,
+    target_proof_path: Path,
+) -> None:
+    ledger_rel = quiz.series_ledger_relative_path(SERIES_ID)
+    evidence_rel = f"content/telegram/lordchrist/quiz-series-dispatches/{run_id}-{attempt}"
+    evidence_dir = state_checkout / evidence_rel
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(envelope_path, evidence_dir / "dispatch.json")
+    shutil.copy2(target_proof_path, evidence_dir / "target-proof.json")
+    _state_git(state_checkout, "add", "--", ledger_rel, evidence_rel)
+    _state_git(state_checkout, "commit", "--no-gpg-sign", "-m", f"Intent {run_id}/{attempt}")
+    _state_git(state_checkout, "push", "origin", "HEAD:state/lordchrist-telegram")
+
+
+def _target_proof(now: datetime) -> GenericTargetProof:
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    return GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        bot_id=binding.bot_id,
+        bot_username=binding.bot_username,
+        chat_id=binding.chat_id,
+        chat_username=binding.chat_username,
+        chat_title="Господь Иисус Христос",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now,
+    )
+
+
+def test_future_quiz_workflow_contract_and_shared_lock() -> None:
+    workflow_text = WORKFLOW_PATH.read_text(encoding="utf-8")
+    parsed = yaml.safe_load(workflow_text)
+    pins = assert_actions_pinned(workflow_text, source="lordchrist-quiz-future-poster.yml")
+    assert any(pin.action == "actions/upload-artifact" for pin in pins)
+
+    # Remains on HOLD: no recurring schedule and no retroactive catch-up.
+    on_block = parsed.get("on", parsed.get(True))
+    assert "schedule" not in on_block
+    assert "- cron:" not in workflow_text
+    assert "workflow_dispatch" in on_block
+
+    # Exact dispatch interface compatible with cloud dispatch controller (#1336).
+    inputs = on_block["workflow_dispatch"]["inputs"]
+    assert set(inputs["operation"]["options"]) == {
+        "validate",
+        "initialize-state",
+        "publish",
+        "publish-exact-slot",
+        "reconcile-outcome",
+    }
+    for name in ("series_id", "confirm", "publication_id", "release_digest", "source_main_sha", "source_run_id"):
+        assert name in inputs
+
+    # Connected to the canonical publisher under the shared channel lock.
+    job = parsed["jobs"]["exact-control-plane"]
+    assert job["concurrency"] == {
+        "group": "lordchrist-telegram-publisher",
+        "cancel-in-progress": False,
+        "queue": "max",
+    }
+    assert job["runs-on"] == "ubuntu-24.04"
+    assert "telegram_channel_cli preflight" in workflow_text
+    assert "telegram_multichannel_cli prepare" in workflow_text
+    assert "telegram_multichannel_cli send-once" in workflow_text
+    assert "telegram_multichannel_cli apply-outcome" in workflow_text
+    assert "telegram_lordchrist_quiz_outcome_artifact prove" in workflow_text
+
+    # Single-admission provenance gate vs per-slot admitted check.
+    gate_run = next(step["run"] for step in job["steps"] if step.get("id") == "gate")
+    assert "validate-series" in gate_run
+    assert "--require-release-authorized" in gate_run
+    assert "validate-admitted-slot" in gate_run
+
+    # Reconcile steps must never receive bot tokens or secrets.
+    reconcile_steps = [
+        step
+        for step in job["steps"]
+        if "reconcile" in step.get("name", "").lower() or "archived quiz" in step.get("name", "").lower()
+    ]
+    for step in reconcile_steps:
+        dumped = yaml.safe_dump(step)
+        assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in dumped
+        assert "secrets." not in dumped
+
+    # Series 05 stays strictly on HOLD on branch right now (no runtime file yet).
+    with pytest.raises(ValueError):
+        quiz.validate_series(SERIES_ID, require_release_authorized=True)
+    with pytest.raises(ValueError):
+        quiz.validate_admitted_series_slot(SERIES_ID, ROOT / ".nonexistent-state")
+
+
+def test_approval_checked_once_at_exact_release_admission_not_per_slot(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    signoff_calls = 0
+
+    def counting_signoff(series: quiz.LordchristQuizSeriesSpec) -> None:
+        nonlocal signoff_calls
+        signoff_calls += 1
+        assert series.series_id == SERIES_ID
+
+    monkeypatch.setattr(quiz, "require_future_series_editorial_signoff", counting_signoff)
+    quiz_dir, _release_path, state_checkout, release, ledger_path = _setup_isolated_quiz_env(monkeypatch, tmp_path)
+
+    # Step 1: Admitting the exact release checks full provenance once.
+    quiz.validate_series(SERIES_ID, require_release_authorized=True)
+    assert signoff_calls == 1
+
+    # Step 2: Subsequent per-slot checks validate the sealed runtime + initialized
+    # protected ledger without re-running GitHub approval provenance on every slot.
+    signoff_calls = 0
+    for _ in range(3):
+        result = quiz.validate_admitted_series_slot(
+            SERIES_ID,
+            state_checkout,
+            expected_release_digest=release.digest,
+        )
+        assert result["release_digest"] == release.digest
+        assert result["ledger_states"] == {"pending": 10}
+    assert (
+        quiz.main(
+            [
+                "validate-admitted-slot",
+                "--series-id",
+                SERIES_ID,
+                "--state-checkout",
+                str(state_checkout),
+                "--expected-release-digest",
+                release.digest,
+            ]
+        )
+        == 0
+    )
+    assert signoff_calls == 0
+
+    # Negative: wrong expected_release_digest fails closed.
+    with pytest.raises(ValueError, match="release_digest differs"):
+        quiz.validate_admitted_series_slot(
+            SERIES_ID,
+            state_checkout,
+            expected_release_digest="sha256:" + "0" * 64,
+        )
+
+    # Negative: tampering with spec after admission fails closed.
+    spec_path = quiz_dir / f"{SERIES_ID}.json"
+    raw_spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    raw_spec["items"][0]["question"] = raw_spec["items"][0]["question"] + "!"
+    spec_path.write_text(json.dumps(raw_spec, ensure_ascii=False, indent=2), encoding="utf-8")
+    with pytest.raises(ValueError, match="does not match the checked-in spec"):
+        quiz.validate_admitted_series_slot(SERIES_ID, state_checkout)
+
+    # Restore spec and verify HOLD fails closed.
+    shutil.copy2(ROOT / "content/telegram/lordchrist/quiz" / f"{SERIES_ID}.json", spec_path)
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_editorial_hold._is_authorized_quiz_series_release",
+        lambda _rel: False,
+    )
+    with pytest.raises(ValueError, match="owner-authorized rollout"):
+        quiz.validate_admitted_series_slot(SERIES_ID, state_checkout)
+
+    # Restore allowlist and verify tampered ledger fails closed.
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_editorial_hold._is_authorized_quiz_series_release",
+        lambda rel: rel.release_id == release.release_id and rel.digest == release.digest,
+    )
+    raw_ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    raw_ledger["release_digest"] = "sha256:" + "f" * 64
+    ledger_path.write_text(json.dumps(raw_ledger, indent=2), encoding="utf-8")
+    with pytest.raises(ValueError):
+        quiz.validate_admitted_series_slot(SERIES_ID, state_checkout)
+
+
+def test_e2e_successful_send_persists_durable_receipt_via_cli(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _, release_path, state_checkout, release, ledger_path = _setup_isolated_quiz_env(monkeypatch, tmp_path)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    monkeypatch.setenv(profile.bot_token_env, "123456:offline-test-token")
+
+    slot_time = datetime(2026, 12, 21, 10, 5, tzinfo=UTC)  # 13:05 MSK (first S05 slot)
+    due = next_publication_freshness(release, load_ledger(ledger_path, release), now=slot_time, max_lag_minutes=360)
+    assert due.eligible is True
+    assert due.publication_id == FIRST_SLOT_ID
+
+    target_proof_path = tmp_path / "target-proof.json"
+    target_proof_path.write_text(_target_proof(slot_time).model_dump_json(indent=2), encoding="utf-8")
+    envelope_path = tmp_path / "dispatch.json"
+    outcome_path = tmp_path / "outcome.json"
+
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli.prepare_next",
+        lambda *args, **kwargs: prepare_next(*args, **{**kwargs, "now": slot_time}),
+    )
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli._preflight_release_target",
+        lambda *_args, **_kwargs: _target_proof(slot_time),
+    )
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli.publication_freshness",
+        lambda rel, pub_id, *, now=None, max_lag_minutes=360: next_publication_freshness(
+            rel, load_ledger(ledger_path, rel), now=slot_time, max_lag_minutes=max_lag_minutes
+        ),
+    )
+
+    send_calls: list[str] = []
+
+    def fake_send_poll_once(
+        prof: TelegramChannelProfile,
+        tgt: GenericTargetProof,
+        payload: GenericPollPayload,
+        *,
+        token: str,
+        now: datetime | None = None,
+    ) -> GenericSendReceipt:
+        send_calls.append(payload.publication_id)
+        return GenericSendReceipt(
+            schema_name="video-channel-manager.telegram-generic-send-receipt",
+            schema_version=1,
+            project_key=prof.project_key,
+            publication_id=payload.publication_id,
+            provider_payload_sha256=payload.provider_payload_sha256,
+            chat_id=tgt.chat_id,
+            chat_username=tgt.chat_username,
+            message_id=905001,
+            message_url="https://t.me/lordchrist/905001",
+            verified_at_utc=slot_time,
+        )
+
+    monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli.send_poll_once", fake_send_poll_once)
+
+    # 1. Prepare exact slot intent
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "prepare",
+            "--profile",
+            str(quiz.PROFILE_PATH),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--target-proof",
+            str(target_proof_path),
+            "--mode",
+            "manual",
+            "--publication-id",
+            FIRST_SLOT_ID,
+            "--run-id",
+            "5001",
+            "--run-attempt",
+            "1",
+            "--github-sha",
+            GITHUB_SHA,
+            "--github-workflow-sha",
+            WORKFLOW_SHA,
+            "--envelope-output",
+            str(envelope_path),
+        ],
+    )
+    assert cli_main() == 0
+    assert load_ledger(ledger_path, release).entries[FIRST_SLOT_ID].state == "dispatching"
+    _commit_and_push_intent(state_checkout, release, "5001", "1", envelope_path, target_proof_path)
+
+    # 2. Send once through the canonical runtime
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "send-once",
+            "--profile",
+            str(quiz.PROFILE_PATH),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--outcome-output",
+            str(outcome_path),
+        ],
+    )
+    assert cli_main() == 0
+    assert send_calls == [FIRST_SLOT_ID]
+    outcome = GenericProviderOutcome.model_validate_json(outcome_path.read_text(encoding="utf-8"))
+    assert outcome.provider_effect == "verified"
+    assert outcome.receipt is not None
+    assert outcome.receipt.message_id == 905001
+
+    # 3. Apply outcome and verify durable receipt in ledger
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "apply-outcome",
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--outcome",
+            str(outcome_path),
+        ],
+    )
+    assert cli_main() == 0
+
+    persisted = load_ledger(ledger_path, release).entries[FIRST_SLOT_ID]
+    assert persisted.state == "published"
+    assert persisted.provider_effect == "verified"
+    assert persisted.message_id == 905001
+    assert persisted.message_url == "https://t.me/lordchrist/905001"
+    assert persisted.published_at_utc == slot_time
+
+    # 4. Re-sending or re-preparing the published slot is refused; strict-next moves to slot #2.
+    replay_path = tmp_path / "replay-published.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "prepare",
+            "--profile",
+            str(quiz.PROFILE_PATH),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--target-proof",
+            str(target_proof_path),
+            "--mode",
+            "manual",
+            "--publication-id",
+            FIRST_SLOT_ID,
+            "--run-id",
+            "5099",
+            "--run-attempt",
+            "1",
+            "--github-sha",
+            GITHUB_SHA,
+            "--github-workflow-sha",
+            WORKFLOW_SHA,
+            "--envelope-output",
+            str(replay_path),
+        ],
+    )
+    assert cli_main() == 3
+    assert not replay_path.exists()
+    assert send_calls == [FIRST_SLOT_ID]
+
+    slot2_time = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
+    next_due = next_publication_freshness(
+        release, load_ledger(ledger_path, release), now=slot2_time, max_lag_minutes=360
+    )
+    assert next_due.eligible is True
+    assert next_due.publication_id == SECOND_SLOT_ID
+
+
+def test_e2e_uncertain_outcome_blocks_replay_for_same_and_next_slots(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _, release_path, state_checkout, release, ledger_path = _setup_isolated_quiz_env(monkeypatch, tmp_path)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    monkeypatch.setenv(profile.bot_token_env, "123456:offline-test-token")
+
+    slot_time = datetime(2026, 12, 21, 10, 5, tzinfo=UTC)
+    target_proof_path = tmp_path / "target-proof.json"
+    target_proof_path.write_text(_target_proof(slot_time).model_dump_json(indent=2), encoding="utf-8")
+    envelope_path = tmp_path / "dispatch.json"
+    outcome_path = tmp_path / "outcome.json"
+
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli.prepare_next",
+        lambda *args, **kwargs: prepare_next(*args, **{**kwargs, "now": slot_time}),
+    )
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli._preflight_release_target",
+        lambda *_args, **_kwargs: _target_proof(slot_time),
+    )
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli.publication_freshness",
+        lambda rel, pub_id, *, now=None, max_lag_minutes=360: next_publication_freshness(
+            rel, load_ledger(ledger_path, rel), now=slot_time, max_lag_minutes=max_lag_minutes
+        ),
+    )
+
+    send_calls = 0
+
+    def uncertain_send_poll_once(*_args: object, **_kwargs: object) -> GenericSendReceipt:
+        nonlocal send_calls
+        send_calls += 1
+        raise TelegramApiError(
+            "gateway timeout after POST sendPoll",
+            provider_effect="may_exist",
+            retryable=False,
+        )
+
+    monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli.send_poll_once", uncertain_send_poll_once)
+
+    # 1. Prepare and commit durable intent
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "prepare",
+            "--profile",
+            str(quiz.PROFILE_PATH),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--target-proof",
+            str(target_proof_path),
+            "--mode",
+            "manual",
+            "--publication-id",
+            FIRST_SLOT_ID,
+            "--run-id",
+            "5002",
+            "--run-attempt",
+            "1",
+            "--github-sha",
+            GITHUB_SHA,
+            "--github-workflow-sha",
+            WORKFLOW_SHA,
+            "--envelope-output",
+            str(envelope_path),
+        ],
+    )
+    assert cli_main() == 0
+    _commit_and_push_intent(state_checkout, release, "5002", "1", envelope_path, target_proof_path)
+
+    # 2. send-once returns non-zero and records uncertain may_exist outcome
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "send-once",
+            "--profile",
+            str(quiz.PROFILE_PATH),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--outcome-output",
+            str(outcome_path),
+        ],
+    )
+    exit_code = cli_main()
+    assert exit_code != 0
+    assert send_calls == 1
+
+    outcome = GenericProviderOutcome.model_validate_json(outcome_path.read_text(encoding="utf-8"))
+    assert outcome.provider_effect == "may_exist"
+    assert outcome.retryable is False
+    assert outcome.receipt is None
+
+    # 3. Apply outcome -> durable unknown state blocks blind replay
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "apply-outcome",
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--outcome",
+            str(outcome_path),
+        ],
+    )
+    assert cli_main() == 0
+
+    persisted = load_ledger(ledger_path, release).entries[FIRST_SLOT_ID]
+    assert persisted.state == "unknown"
+    assert persisted.provider_effect == "may_exist"
+    assert persisted.message_id is None
+
+    # 4. Blind replay of the same slot OR advancing to the next slot is completely blocked.
+    replay_blocked = next_publication_freshness(
+        release,
+        load_ledger(ledger_path, release),
+        now=datetime(2026, 12, 23, 10, 5, tzinfo=UTC),
+        max_lag_minutes=360,
+    )
+    assert replay_blocked.eligible is False
+    assert "unknown" in replay_blocked.reason or "unresolved" in replay_blocked.reason
+
+    for target_slot in (FIRST_SLOT_ID, SECOND_SLOT_ID):
+        replay_path = tmp_path / f"replay-{target_slot}.json"
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "telegram_multichannel_cli",
+                "prepare",
+                "--profile",
+                str(quiz.PROFILE_PATH),
+                "--release",
+                str(release_path),
+                "--ledger",
+                str(ledger_path),
+                "--target-proof",
+                str(target_proof_path),
+                "--mode",
+                "manual",
+                "--publication-id",
+                target_slot,
+                "--run-id",
+                "5003",
+                "--run-attempt",
+                "1",
+                "--github-sha",
+                GITHUB_SHA,
+                "--github-workflow-sha",
+                WORKFLOW_SHA,
+                "--envelope-output",
+                str(replay_path),
+            ],
+        )
+        assert cli_main() == 5
+        assert not replay_path.exists()
+
+    # Also verify that calling send-once again on the consumed intent refuses replay.
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "send-once",
+            "--profile",
+            str(quiz.PROFILE_PATH),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--outcome-output",
+            str(tmp_path / "replay-outcome.json"),
+        ],
+    )
+    with pytest.raises(ValueError):
+        cli_main()
+
+    assert send_calls == 1

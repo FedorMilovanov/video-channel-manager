@@ -283,6 +283,10 @@ def dispatch_state_paths(
         root = Path("content/telegram/lordchrist")
         if release_id in {"lordchrist-quiz-series-04-v1", "lordchrist-quiz-series-04-v2"}:
             return root / "quiz/lordchrist-quiz-series-04-ledger.json", root / "quiz-series-dispatches" / run
+        future_match = re.fullmatch(r"(lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9]))-v1", release_id)
+        if future_match:
+            series_id = future_match.group(1)
+            return root / f"quiz/{series_id}-ledger.json", root / "quiz-series-dispatches" / run
         waves = {"lordchrist-shorts-v1-20261106": "v1", "lordchrist-shorts-v2-20261106": "v2"}
         if release_id in waves:
             wave = waves[release_id]

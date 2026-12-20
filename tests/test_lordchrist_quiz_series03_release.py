@@ -110,7 +110,9 @@ def test_old_quiz_workflows_are_absent_from_all_executable_paths() -> None:
     assert (ARCHIVE / "lordchrist-quiz-series-02-poster.yml").exists()
     assert ACTIVE.exists()
     executable = sorted(p.name for p in WORKFLOW_DIR.glob("*.yml") if "quiz" in p.name.lower())
-    assert executable == sorted([ACTIVE_S04.name, "legendary-poet-illustrated-quiz.yml"])
+    assert executable == sorted(
+        [ACTIVE_S04.name, "lordchrist-quiz-future-poster.yml", "legendary-poet-illustrated-quiz.yml"]
+    )
     other = (WORKFLOW_DIR / "legendary-poet-illustrated-quiz.yml").read_text(encoding="utf-8")
     assert "STATE_BRANCH: state/legendary-poet-telegram" in other
     assert "group: legendary-poet-telegram-publisher" in other

@@ -187,6 +187,14 @@ def test_validated_base_cannot_change_before_claim(repository):
             "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/ledger.json",
             "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/dispatches",
         ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v1",
+            "lordchrist-quiz-s05-matthew1-missing-kings",
+            "lordchrist/quiz/lordchrist-quiz-series-05-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
     ],
 )
 def test_paths_bind_existing_lane(project, branch, release, publication, ledger, evidence):
@@ -206,6 +214,7 @@ def test_paths_bind_existing_lane(project, branch, release, publication, ledger,
         ("milovi-cake", "state/milovi-cake-telegram", "milovi-feed-123", "milovi-feed-123", "777", "1"),
         ("milovi-cake", "state/milovi-cake-telegram", "milovi-feed-../x", "milovi-feed-../x", "777", "1"),
         ("lord-god-strength", "state/lordchrist-telegram", "retired-release", "post", "777", "1"),
+        ("lord-god-strength", "state/lordchrist-telegram", "lordchrist-quiz-series-03-v1", "post", "777", "1"),
     ],
 )
 def test_paths_reject_unreviewed_state(project, branch, release, publication, run, attempt):
