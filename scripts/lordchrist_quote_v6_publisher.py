@@ -223,7 +223,10 @@ def load_batch_release_context(root: Path) -> BatchReleaseContext | None:
         or activation.review_sha256 != sha256_prefixed(raw_review)
         or (
             activation.schema_version == 1
-            and (activation.approvals is None or set(activation.approvals) != {post.publication_id for post in queue.posts})
+            and (
+                activation.approvals is None
+                or set(activation.approvals) != {post.publication_id for post in queue.posts}
+            )
         )
     ):
         raise ValueError("batch activation differs from exact queue, review bytes or approval coverage")
@@ -253,7 +256,10 @@ def load_batch_release_context(root: Path) -> BatchReleaseContext | None:
                 raise ValueError("version 2 requires preaccepted intake without legacy approval")
             items[post.publication_id] = row
     return BatchReleaseContext(
-        queue=queue, calendar=calendar, review_bytes=raw_review, items=items,
+        queue=queue,
+        calendar=calendar,
+        review_bytes=raw_review,
+        items=items,
         activation_version=activation.schema_version,
     )
 
@@ -301,7 +307,11 @@ def require_resolved_charnock_reissues(state_root: Path) -> None:
     ):
         raise ValueError("invalid Charnock reissue ledger identity or entries")
     for publication_id, entry in data["entries"].items():
-        if not isinstance(publication_id, str) or not isinstance(entry, dict) or entry.get("publication_id") != publication_id:
+        if (
+            not isinstance(publication_id, str)
+            or not isinstance(entry, dict)
+            or entry.get("publication_id") != publication_id
+        ):
             raise ValueError("invalid Charnock reissue ledger entry")
         if "scheduled_reissue" not in entry:
             continue
@@ -1508,8 +1518,10 @@ def _send_committed_batch(
         active = _load_exact_preaccepted_source(root, envelope.github_sha)
         if (
             active.queue != queue
-            or active.review_bytes != review_bytes or active.calendar != calendar
-            or active.items.get(post.publication_id) != item or review_path != BATCH_REVIEW_PATH.as_posix()
+            or active.review_bytes != review_bytes
+            or active.calendar != calendar
+            or active.items.get(post.publication_id) != item
+            or review_path != BATCH_REVIEW_PATH.as_posix()
         ):
             raise ValueError("preaccepted batch differs from exact active source inputs")
 
@@ -1688,15 +1700,23 @@ def initialize_batch_ledger(
         if slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[slot]:
             raise ValueError("scheduled batch initialization requires the exact open slot trigger")
         selection = preview_planned_batch_next(
-            context.calendar, context.queue, ledger, predecessor_queue=predecessor_queue,
-            predecessor_ledger=predecessor, predecessor_ledger_bytes=raw_predecessor, now=now,
+            context.calendar,
+            context.queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor,
+            predecessor_ledger_bytes=raw_predecessor,
+            now=now,
         )
         if selection.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization requires the planned strict-next item")
         if not any(
-            entry.state == "published" and entry.provider_effect == "verified"
-            and entry.dispatch_mode == "manual" and entry.message_id is not None
-            and entry.actual_chat_id == EXPECTED_CHAT_ID and entry.bot_id == EXPECTED_BOT_ID
+            entry.state == "published"
+            and entry.provider_effect == "verified"
+            and entry.dispatch_mode == "manual"
+            and entry.message_id is not None
+            and entry.actual_chat_id == EXPECTED_CHAT_ID
+            and entry.bot_id == EXPECTED_BOT_ID
             for entry in predecessor.entries.values()
         ):
             raise ValueError("scheduled batch initialization requires an exact verified manual canary")
@@ -1723,8 +1743,13 @@ def initialize_batch_ledger(
         if slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in QUOTE_SLOT_CRONS[slot]:
             raise ValueError("scheduled batch initialization slot expired before state write")
         selected = preview_planned_batch_next(
-            context.calendar, context.queue, ledger, predecessor_queue=predecessor_queue,
-            predecessor_ledger=predecessor, predecessor_ledger_bytes=raw_predecessor, now=now,
+            context.calendar,
+            context.queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor,
+            predecessor_ledger_bytes=raw_predecessor,
+            now=now,
         )
         if selected.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization selection changed before state write")

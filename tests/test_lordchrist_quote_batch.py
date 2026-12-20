@@ -1477,19 +1477,28 @@ def test_scheduled_batch_intent_preview_uses_three_slot_policy_only_for_exact_ca
 def _write_offline_charnock_ledger(state_root: Path) -> Path:
     path = state_root / "content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({
-        "schema_name": "video-channel-manager.lordchrist-telegraph-ledger",
-        "schema_version": 1,
-        "project_key": "lord-god-strength",
-        "entries": {"lordchrist-telegraph-charnock-09": {
-            "publication_id": "lordchrist-telegraph-charnock-09",
-            "telegram_chat_id": -1001295216957,
-            "scheduled_reissue": {
-                "state": "verified", "provider_effect": "verified", "new_message_id": 1630,
-                "verified_at_moscow": "2026-11-01T12:30:00+03:00",
-            },
-        }},
-    }), encoding="utf-8")
+    path.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.lordchrist-telegraph-ledger",
+                "schema_version": 1,
+                "project_key": "lord-god-strength",
+                "entries": {
+                    "lordchrist-telegraph-charnock-09": {
+                        "publication_id": "lordchrist-telegraph-charnock-09",
+                        "telegram_chat_id": -1001295216957,
+                        "scheduled_reissue": {
+                            "state": "verified",
+                            "provider_effect": "verified",
+                            "new_message_id": 1630,
+                            "verified_at_moscow": "2026-11-01T12:30:00+03:00",
+                        },
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     return path
 
 
@@ -3020,12 +3029,24 @@ def test_editorial_candidate_adapter_builds_inert_exact_twelve_offline(
     from scripts import lordchrist_quote_v6_publisher as publisher
 
     monkeypatch.setattr(publisher, "_api_call", lambda *_a, **_kw: pytest.fail("unexpected provider call"))
-    assert successor_cli.main([
-        "build-editorial-inert-candidate", "--editorial", str(folder / "review-manifest.json"),
-        "--observations", str(folder / "additional-source-observations.json"),
-        "--w27", str(base / "W27-successor-intake.json"), "--predecessor-ledger", str(old_file),
-        "--release-id", queue.release_id,
-    ]) == 0
+    assert (
+        successor_cli.main(
+            [
+                "build-editorial-inert-candidate",
+                "--editorial",
+                str(folder / "review-manifest.json"),
+                "--observations",
+                str(folder / "additional-source-observations.json"),
+                "--w27",
+                str(base / "W27-successor-intake.json"),
+                "--predecessor-ledger",
+                str(old_file),
+                "--release-id",
+                queue.release_id,
+            ]
+        )
+        == 0
+    )
     assert json.loads(capsys.readouterr().out) == {"queue": queue.model_dump(mode="json"), "review": review}
     assert old_file.read_bytes() == raw and list(tmp_path.iterdir()) == [old_file]
 
@@ -3040,8 +3061,12 @@ def test_editorial_adapter_rejects_drift_promotion_and_incomplete_predecessor() 
     w27 = json.loads((base / "W27-successor-intake.json").read_text())
     old_queue, old = _make_terminal_v6_ledger()
     raw = old.model_dump_json(indent=2).encode()
-    args = dict(predecessor_queue=old_queue, predecessor_ledger=old, predecessor_ledger_bytes=raw,
-                release_id="lordchrist-quote-v7-christmas-review")
+    args = dict(
+        predecessor_queue=old_queue,
+        predecessor_ledger=old,
+        predecessor_ledger_bytes=raw,
+        release_id="lordchrist-quote-v7-christmas-review",
+    )
     bad = copy.deepcopy(editorial)
     bad["cards"][0]["telegram_html_proposed"] += " changed"
     with pytest.raises(ValueError, match="evidence does not bind"):
@@ -3072,9 +3097,16 @@ def test_editorial_adapter_rejects_drift_promotion_and_incomplete_predecessor() 
         publication_id=first.publication_id, payload_sha256=first.payload_sha256
     )
     with pytest.raises(ValueError, match="not terminal"):
-        successor_cli.build_editorial_inert_candidate(editorial, observations, w27, **dict(
-            args, predecessor_ledger=incomplete, predecessor_ledger_bytes=incomplete.model_dump_json(indent=2).encode()
-        ))
+        successor_cli.build_editorial_inert_candidate(
+            editorial,
+            observations,
+            w27,
+            **dict(
+                args,
+                predecessor_ledger=incomplete,
+                predecessor_ledger_bytes=incomplete.model_dump_json(indent=2).encode(),
+            ),
+        )
 
 
 def test_editorial_adapter_accepts_two_and_three_slots_and_rejects_bad_days() -> None:
@@ -3088,11 +3120,17 @@ def test_editorial_adapter_accepts_two_and_three_slots_and_rejects_bad_days() ->
     a02 = next(item for item in w27["items"] if item["research_id"] == "A02")
     # Test-only slot, not an editorial recommendation or activation.
     card = {
-        "id": "A02", "author": a02["author"], "work": a02["work"],
-        "source_url": a02["source_url"], "source_locator": a02["source_locator"],
-        "russian_working_text": a02["russian_translation"], "telegram_html_proposed": a02["html_preview"],
-        "translation_sha256": a02["translation_sha256"], "html_sha256": a02["html_preview_sha256"],
-        "ready_for_upload": False, "open_gates": ["not approved"],
+        "id": "A02",
+        "author": a02["author"],
+        "work": a02["work"],
+        "source_url": a02["source_url"],
+        "source_locator": a02["source_locator"],
+        "russian_working_text": a02["russian_translation"],
+        "telegram_html_proposed": a02["html_preview"],
+        "translation_sha256": a02["translation_sha256"],
+        "html_sha256": a02["html_preview_sha256"],
+        "ready_for_upload": False,
+        "open_gates": ["not approved"],
     }
     three = copy.deepcopy(editorial)
     three["cards"].insert(1, card)
@@ -3100,8 +3138,12 @@ def test_editorial_adapter_accepts_two_and_three_slots_and_rejects_bad_days() ->
     three["calendar"].insert(1, {"day": 1, "slot": "день", "time_moscow": "15:00", "id": "A02"})
     old_queue, old = _make_terminal_v6_ledger()
     raw = old.model_dump_json(indent=2).encode()
-    args = dict(predecessor_queue=old_queue, predecessor_ledger=old, predecessor_ledger_bytes=raw,
-                release_id="lordchrist-quote-v7-three-slot-test")
+    args = dict(
+        predecessor_queue=old_queue,
+        predecessor_ledger=old,
+        predecessor_ledger_bytes=raw,
+        release_id="lordchrist-quote-v7-three-slot-test",
+    )
     queue, review = successor_cli.build_editorial_inert_candidate(three, observations, w27, **args)
     assert len(queue.posts) == 13 and queue.posts[1].research_id == "A02"
     assert review["calendar"] is None and review["release_authorized"] is False
@@ -3178,11 +3220,24 @@ def test_alternative_editorial_package_offline_rejects_unbound_or_promoted_cards
     from scripts import lordchrist_quote_v6_publisher as publisher
 
     monkeypatch.setattr(publisher, "_api_call", lambda *_a, **_kw: pytest.fail("unexpected provider call"))
-    assert successor_cli.main([
-        "build-editorial-inert-candidate", "--editorial", str(folder / "editorial.json"),
-        "--observations", str(folder / "observations.json"), "--w27", str(base / "W27-successor-intake.json"),
-        "--predecessor-ledger", str(old_file), "--release-id", saved.release_id,
-    ]) == 0
+    assert (
+        successor_cli.main(
+            [
+                "build-editorial-inert-candidate",
+                "--editorial",
+                str(folder / "editorial.json"),
+                "--observations",
+                str(folder / "observations.json"),
+                "--w27",
+                str(base / "W27-successor-intake.json"),
+                "--predecessor-ledger",
+                str(old_file),
+                "--release-id",
+                saved.release_id,
+            ]
+        )
+        == 0
+    )
     actual = json.loads(capsys.readouterr().out)
     assert actual == {"queue": queue.model_dump(mode="json"), "review": review}
     assert old_file.read_bytes() == raw and list(tmp_path.iterdir()) == [old_file]
@@ -3201,11 +3256,19 @@ def test_scheduled_batch_wrong_trigger_stops_before_any_claim_or_provider_call(
     monkeypatch.setattr(publisher, "_api_call", lambda *_a, **_kw: pytest.fail("unexpected provider call"))
     with pytest.raises(ValueError, match="trigger does not match"):
         publisher._send_committed_batch(
-            tmp_path, queue, ledger, envelope, calendar=calendar,
-            predecessor_queue=args["predecessor_queue"], predecessor_ledger=args["predecessor_ledger"],
-            predecessor_ledger_bytes=args["predecessor_ledger_bytes"], item=args["item"],
-            review_path=args["review_path"], review_bytes=args["review_bytes"],
-            github_get=args["github_get"], github_token=args["github_token"],
+            tmp_path,
+            queue,
+            ledger,
+            envelope,
+            calendar=calendar,
+            predecessor_queue=args["predecessor_queue"],
+            predecessor_ledger=args["predecessor_ledger"],
+            predecessor_ledger_bytes=args["predecessor_ledger_bytes"],
+            item=args["item"],
+            review_path=args["review_path"],
+            review_bytes=args["review_bytes"],
+            github_get=args["github_get"],
+            github_token=args["github_token"],
         )
     assert quality == [] and not (state / evidence / "claim.json").exists()
     assert publisher._state_git(state, "rev-parse", "HEAD") == before
@@ -3223,11 +3286,19 @@ def test_scheduled_batch_late_window_stops_before_claim_or_provider_call(
     monkeypatch.setattr(publisher, "_api_call", lambda *_a, **_kw: pytest.fail("unexpected provider call"))
     with pytest.raises(ValueError, match="planned strict-next item"):
         publisher._send_committed_batch(
-            tmp_path, queue, ledger, envelope, calendar=calendar,
-            predecessor_queue=args["predecessor_queue"], predecessor_ledger=args["predecessor_ledger"],
-            predecessor_ledger_bytes=args["predecessor_ledger_bytes"], item=args["item"],
-            review_path=args["review_path"], review_bytes=args["review_bytes"],
-            github_get=args["github_get"], github_token=args["github_token"],
+            tmp_path,
+            queue,
+            ledger,
+            envelope,
+            calendar=calendar,
+            predecessor_queue=args["predecessor_queue"],
+            predecessor_ledger=args["predecessor_ledger"],
+            predecessor_ledger_bytes=args["predecessor_ledger_bytes"],
+            item=args["item"],
+            review_path=args["review_path"],
+            review_bytes=args["review_bytes"],
+            github_get=args["github_get"],
+            github_token=args["github_token"],
         )
     assert quality == [] and not (state / evidence / "claim.json").exists()
     assert publisher._state_git(state, "rev-parse", "HEAD") == before
@@ -3286,16 +3357,15 @@ def test_scheduled_batch_entrypoint_rejects_foreign_trigger_before_preflight(
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: pytest.fail("unexpected state read"))
     monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("unexpected provider read"))
-    result = publisher.run_scheduled_batch(tmp_path, github_get=lambda *_a: pytest.fail("unexpected GitHub read"),
-                                           github_token="offline")
+    result = publisher.run_scheduled_batch(
+        tmp_path, github_get=lambda *_a: pytest.fail("unexpected GitHub read"), github_token="offline"
+    )
     assert result == {"sent": False, "status": "closed", "reason": "trigger does not match the current batch slot"}
     assert git(state, "rev-parse", "HEAD") == before
     assert (state / publisher.STATE_LEDGER).read_bytes() == predecessor
 
 
-def test_batch_window_closes_after_claim_no_provider_or_replay(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_batch_window_closes_after_claim_no_provider_or_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (publisher, queue, ledger, envelope, state, _origin, evidence), args, calendar, _quality, _items = (
         _offline_scheduled_batch_fixture(tmp_path, monkeypatch)
     )
@@ -3311,9 +3381,15 @@ def test_batch_window_closes_after_claim_no_provider_or_replay(
     monkeypatch.setattr(publisher, "_consume_batch_intent", claim_then_close)
     monkeypatch.setattr(publisher, "_api_call", lambda *_a, **_kw: calls.append("unexpected"))
     kwargs = dict(
-        calendar=calendar, predecessor_queue=args["predecessor_queue"], predecessor_ledger=args["predecessor_ledger"],
-        predecessor_ledger_bytes=args["predecessor_ledger_bytes"], item=args["item"], review_path=args["review_path"],
-        review_bytes=args["review_bytes"], github_get=args["github_get"], github_token=args["github_token"],
+        calendar=calendar,
+        predecessor_queue=args["predecessor_queue"],
+        predecessor_ledger=args["predecessor_ledger"],
+        predecessor_ledger_bytes=args["predecessor_ledger_bytes"],
+        item=args["item"],
+        review_path=args["review_path"],
+        review_bytes=args["review_bytes"],
+        github_get=args["github_get"],
+        github_token=args["github_token"],
     )
     with pytest.raises(ValueError, match="planned strict-next item"):
         publisher._send_committed_batch(tmp_path, queue, ledger, envelope, **kwargs)
@@ -3341,11 +3417,13 @@ def test_missed_planned_slot_never_catches_up_on_a_later_slot_or_day(slots, miss
     old_queue, old_ledger = _make_terminal_v6_ledger()
     raw = old_ledger.model_dump_json(indent=2).encode()
     original_predecessor = old_ledger.model_dump_json()
-    queue = QuoteBatchQueue.model_validate({
-        **_make_batch_queue(len(slots)).model_dump(mode="json"),
-        "predecessor_queue_digest": old_queue.digest,
-        "predecessor_ledger_sha256": sha256_prefixed(raw),
-    })
+    queue = QuoteBatchQueue.model_validate(
+        {
+            **_make_batch_queue(len(slots)).model_dump(mode="json"),
+            "predecessor_queue_digest": old_queue.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(raw),
+        }
+    )
     ledger = _make_batch_ledger(queue)
     calendar = QuoteBatchCalendar(
         schema_name="video-channel-manager.lordchrist-quote-batch-calendar",
@@ -3362,16 +3440,23 @@ def test_missed_planned_slot_never_catches_up_on_a_later_slot_or_day(slots, miss
         day, slot = slots[index]
         post = queue.posts[index]
         entry = _published_entry(
-            post.publication_id, when_utc=datetime(2026, 12, day, hours[slot], 5, tzinfo=MSK),
-            slot=slot, message_id=31000 + index,
+            post.publication_id,
+            when_utc=datetime(2026, 12, day, hours[slot], 5, tzinfo=MSK),
+            slot=slot,
+            message_id=31000 + index,
         )
         entry.payload_sha256 = post.payload_sha256
         ledger.entries[post.publication_id] = entry
     before = ledger.model_dump_json()
     day, slot = slots[probe]
     result = preview_planned_batch_next(
-        calendar, queue, ledger, predecessor_queue=old_queue, predecessor_ledger=old_ledger,
-        predecessor_ledger_bytes=raw, now=datetime(2026, 12, day, hours[slot], 5, tzinfo=MSK),
+        calendar,
+        queue,
+        ledger,
+        predecessor_queue=old_queue,
+        predecessor_ledger=old_ledger,
+        predecessor_ledger_bytes=raw,
+        now=datetime(2026, 12, day, hours[slot], 5, tzinfo=MSK),
     )
     assert result.publication_id is None and "without catch-up" in result.reason
     assert ledger.entries[queue.posts[missed].publication_id].state == "pending"
@@ -3404,7 +3489,9 @@ def test_backup_trigger_admits_only_its_open_batch_slot(
         runpy.run_path(str(script))
     assert exited.value.code == 0
     assert output.read_text().splitlines() == [
-        "requires_writer=true", "writer_kind=batch", f"deadline=2026-12-19T{hour + 1:02d}:00:00+03:00"
+        "requires_writer=true",
+        "writer_kind=batch",
+        f"deadline=2026-12-19T{hour + 1:02d}:00:00+03:00",
     ]
 
 
@@ -3463,11 +3550,19 @@ def test_unresolved_charnock_reissue_blocks_quote_before_claim_or_provider(
     monkeypatch.setattr(publisher, "_api_call", lambda *_a, **_kw: calls.append("provider"))
     with pytest.raises(ValueError, match="Charnock reissue"):
         publisher._send_committed_batch(
-            tmp_path, queue, ledger, envelope, calendar=calendar,
-            predecessor_queue=args["predecessor_queue"], predecessor_ledger=args["predecessor_ledger"],
-            predecessor_ledger_bytes=args["predecessor_ledger_bytes"], item=args["item"],
-            review_path=args["review_path"], review_bytes=args["review_bytes"],
-            github_get=args["github_get"], github_token=args["github_token"],
+            tmp_path,
+            queue,
+            ledger,
+            envelope,
+            calendar=calendar,
+            predecessor_queue=args["predecessor_queue"],
+            predecessor_ledger=args["predecessor_ledger"],
+            predecessor_ledger_bytes=args["predecessor_ledger_bytes"],
+            item=args["item"],
+            review_path=args["review_path"],
+            review_bytes=args["review_bytes"],
+            github_get=args["github_get"],
+            github_token=args["github_token"],
         )
     assert calls == [] and not (state / evidence / "claim.json").exists()
     assert git(state, "rev-parse", "HEAD") == before
@@ -3519,9 +3614,15 @@ def test_charnock_barrier_after_claim_prevents_provider_and_replay(
     monkeypatch.setattr(publisher, "require_resolved_charnock_reissues", blocked_after_claim)
     monkeypatch.setattr(publisher, "_api_call", lambda *_a, **_kw: calls.append("provider"))
     kwargs = dict(
-        calendar=calendar, predecessor_queue=args["predecessor_queue"], predecessor_ledger=args["predecessor_ledger"],
-        predecessor_ledger_bytes=args["predecessor_ledger_bytes"], item=args["item"], review_path=args["review_path"],
-        review_bytes=args["review_bytes"], github_get=args["github_get"], github_token=args["github_token"],
+        calendar=calendar,
+        predecessor_queue=args["predecessor_queue"],
+        predecessor_ledger=args["predecessor_ledger"],
+        predecessor_ledger_bytes=args["predecessor_ledger_bytes"],
+        item=args["item"],
+        review_path=args["review_path"],
+        review_bytes=args["review_bytes"],
+        github_get=args["github_get"],
+        github_token=args["github_token"],
     )
     with pytest.raises(ValueError, match="unresolved Charnock"):
         publisher._send_committed_batch(tmp_path, queue, ledger, envelope, **kwargs)
@@ -3591,7 +3692,8 @@ def test_scheduled_auto_initialization_failure_never_writes_or_sends(
         path = _write_offline_charnock_ledger(state)
         data = json.loads(path.read_text(encoding="utf-8"))
         data["entries"]["lordchrist-telegraph-charnock-09"]["scheduled_reissue"] = {
-            "state": "unknown", "provider_effect": "may_exist_until_reconciled"
+            "state": "unknown",
+            "provider_effect": "may_exist_until_reconciled",
         }
         path.write_text(json.dumps(data), encoding="utf-8")
         git(state, "add", "--", path.relative_to(state).as_posix())
@@ -3615,9 +3717,7 @@ def test_scheduled_auto_initialization_failure_never_writes_or_sends(
     assert (state / publisher.STATE_LEDGER).read_bytes() == predecessor and calls == []
 
 
-def test_scheduled_auto_never_recreates_a_deleted_batch_ledger(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_scheduled_auto_never_recreates_a_deleted_batch_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     publisher, root, state, _origin, queue, _context, args, _quality, git, getter, _confirm = (
         _offline_batch_initialization_fixture(tmp_path, monkeypatch)
     )
@@ -3722,8 +3822,11 @@ def test_activation_versions_reject_mixed_admission() -> None:
     }
     assert QuoteBatchActivation.model_validate(base).schema_version == 2
     for bad in (
-        dict(base, approvals={}), dict(base, approvals=None), dict(base, intake_schema=None),
-        dict(base, schema_version=1, approvals={}), dict(base, schema_version=True),
+        dict(base, approvals={}),
+        dict(base, approvals=None),
+        dict(base, intake_schema=None),
+        dict(base, schema_version=1, approvals={}),
+        dict(base, schema_version=True),
     ):
         with pytest.raises(ValueError):
             QuoteBatchActivation.model_validate(bad)
@@ -3731,21 +3834,23 @@ def test_activation_versions_reject_mixed_admission() -> None:
 
 def _preaccepted_fixture() -> dict:
     item = _make_admitted_item()
-    item.update({
-        "independent_review": None,
-        "original_collation": "verified_before_intake",
-        "russian_translation_review": "verified_before_intake",
-        "intake_acceptance": {
-            "schema_name": "lordchrist.quote-preaccepted-v1",
-            "release_id": "lordchrist-quote-v7-christmas-pilot",
-            "accepted_by": "fixture-editor",
-            "accepted_at_utc": "2026-12-19T08:00:00Z",
-            "source_evidence": "Fixture source verification, not evidence for real publication.",
-            "translation_evidence": "Fixture translation verification, not evidence for real publication.",
-            "meaning_evidence": "Fixture meaning verification, not evidence for real publication.",
-            "rights_evidence": "Fixture rights verification, not evidence for real publication.",
-        },
-    })
+    item.update(
+        {
+            "independent_review": None,
+            "original_collation": "verified_before_intake",
+            "russian_translation_review": "verified_before_intake",
+            "intake_acceptance": {
+                "schema_name": "lordchrist.quote-preaccepted-v1",
+                "release_id": "lordchrist-quote-v7-christmas-pilot",
+                "accepted_by": "fixture-editor",
+                "accepted_at_utc": "2026-12-19T08:00:00Z",
+                "source_evidence": "Fixture source verification, not evidence for real publication.",
+                "translation_evidence": "Fixture translation verification, not evidence for real publication.",
+                "meaning_evidence": "Fixture meaning verification, not evidence for real publication.",
+                "rights_evidence": "Fixture rights verification, not evidence for real publication.",
+            },
+        }
+    )
     return item
 
 
@@ -3769,13 +3874,22 @@ def test_preaccepted_offline_is_inert_and_does_not_bypass_live_gate() -> None:
         require_successor_item_admission(item, expected_release_id="lordchrist-quote-v7-christmas-pilot")
 
 
-@pytest.mark.parametrize(("field", "value"), [
-    ("admitted", False), ("formal_rights_clearance", False), ("provider_writes_authorized", False),
-    ("editorial_verdict", "HOLD_MEANING"), ("original_collation", "not_checked"),
-    ("russian_translation_review", "not_checked"), ("contiguous_source_span_verified", False),
-    ("independent_review", {"state": "APPROVED"}), ("source_span_sha256", "sha256:" + "0" * 64),
-    ("translation_sha256", "sha256:" + "0" * 64), ("html_preview_sha256", "sha256:" + "0" * 64),
-])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("admitted", False),
+        ("formal_rights_clearance", False),
+        ("provider_writes_authorized", False),
+        ("editorial_verdict", "HOLD_MEANING"),
+        ("original_collation", "not_checked"),
+        ("russian_translation_review", "not_checked"),
+        ("contiguous_source_span_verified", False),
+        ("independent_review", {"state": "APPROVED"}),
+        ("source_span_sha256", "sha256:" + "0" * 64),
+        ("translation_sha256", "sha256:" + "0" * 64),
+        ("html_preview_sha256", "sha256:" + "0" * 64),
+    ],
+)
 def test_preaccepted_offline_rejects_open_or_inconsistent_fields(field: str, value: object) -> None:
     item = _preaccepted_fixture()
     post = _post_from_item(item)
@@ -3784,12 +3898,21 @@ def test_preaccepted_offline_rejects_open_or_inconsistent_fields(field: str, val
         _check_preaccepted_fixture(item, post=post)
 
 
-@pytest.mark.parametrize(("field", "value"), [
-    ("accepted_by", ""), ("source_evidence", ""), ("translation_evidence", None),
-    ("meaning_evidence", " "), ("rights_evidence", ""), ("schema_name", "wrong"),
-    ("release_id", "lordchrist-quote-v6-20261106"), ("accepted_at_utc", "2026-12-20T09:00:00Z"),
-    ("accepted_at_utc", "2026-12-19T08:00:00+00:00"), ("accepted_at_utc", None),
-])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("accepted_by", ""),
+        ("source_evidence", ""),
+        ("translation_evidence", None),
+        ("meaning_evidence", " "),
+        ("rights_evidence", ""),
+        ("schema_name", "wrong"),
+        ("release_id", "lordchrist-quote-v6-20261106"),
+        ("accepted_at_utc", "2026-12-20T09:00:00Z"),
+        ("accepted_at_utc", "2026-12-19T08:00:00+00:00"),
+        ("accepted_at_utc", None),
+    ],
+)
 def test_preaccepted_offline_rejects_missing_receipt_evidence(field: str, value: object) -> None:
     item = _preaccepted_fixture()
     item["intake_acceptance"][field] = value
@@ -3829,11 +3952,18 @@ def _write_preaccepted_release(publisher, root: Path, queue, calendar, items: li
             intake_acceptance=dict(receipt, accepted_at_utc="2026-12-19T06:00:00Z"),
         )
         rows.append(row)
-    raw = json.dumps({"release_id": queue.release_id, "items": rows, "calendar": calendar.model_dump(mode="json")}).encode()
+    raw = json.dumps(
+        {"release_id": queue.release_id, "items": rows, "calendar": calendar.model_dump(mode="json")}
+    ).encode()
     activation = {
-        "schema_name": "video-channel-manager.lordchrist-quote-batch-activation", "schema_version": 2,
-        "release_id": queue.release_id, "channel_username": "@lordchrist", "queue_digest": queue.digest,
-        "review_sha256": sha256_prefixed(raw), "automatic_execution": True, "intake_schema": "preaccepted-v1",
+        "schema_name": "video-channel-manager.lordchrist-quote-batch-activation",
+        "schema_version": 2,
+        "release_id": queue.release_id,
+        "channel_username": "@lordchrist",
+        "queue_digest": queue.digest,
+        "review_sha256": sha256_prefixed(raw),
+        "automatic_execution": True,
+        "intake_schema": "preaccepted-v1",
     }
     for path in (publisher.BATCH_ACTIVATION_PATH, publisher.BATCH_QUEUE_PATH, publisher.BATCH_REVIEW_PATH):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -3843,9 +3973,7 @@ def _write_preaccepted_release(publisher, root: Path, queue, calendar, items: li
     return rows, raw
 
 
-def test_preaccepted_release_loader_binds_mode_and_exact_queue(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_preaccepted_release_loader_binds_mode_and_exact_queue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (publisher, queue, _prepared, _envelope, _state, _origin, _evidence), _args, calendar, _quality, items = (
         _offline_scheduled_batch_fixture(tmp_path, monkeypatch)
     )
@@ -3855,8 +3983,12 @@ def test_preaccepted_release_loader_binds_mode_and_exact_queue(
     assert context is not None and context.activation_version == 2
     for post, row in zip(queue.posts, rows, strict=True):
         require_successor_item_admission(
-            row, expected_release_id=queue.release_id, review_bytes=raw, expected_post=post,
-            github_get=lambda *_: pytest.fail("v2 must not require a second GitHub approval"), activation_version=2,
+            row,
+            expected_release_id=queue.release_id,
+            review_bytes=raw,
+            expected_post=post,
+            github_get=lambda *_: pytest.fail("v2 must not require a second GitHub approval"),
+            activation_version=2,
         )
         with pytest.raises(QuoteBatchAdmissionError, match="version 1 cannot mix"):
             require_successor_item_admission(row, expected_release_id=queue.release_id)
@@ -3888,15 +4020,23 @@ def test_preaccepted_dispatch_rechecks_tracked_activation_before_and_after_claim
         activation.pop("intake_schema")
         activation.update(
             schema_version=1,
-            approvals={post.publication_id: item["independent_review"] for post, item in zip(queue.posts, items, strict=True)},
+            approvals={
+                post.publication_id: item["independent_review"] for post, item in zip(queue.posts, items, strict=True)
+            },
         )
         path.write_text(json.dumps(activation))
     git = publisher._state_git
     git(tmp_path, "init")
     git(tmp_path, "config", "user.name", "Fixture")
     git(tmp_path, "config", "user.email", "fixture@example.test")
-    git(tmp_path, "add", "--", publisher.BATCH_ACTIVATION_PATH.as_posix(), publisher.BATCH_QUEUE_PATH.as_posix(),
-        publisher.BATCH_REVIEW_PATH.as_posix())
+    git(
+        tmp_path,
+        "add",
+        "--",
+        publisher.BATCH_ACTIVATION_PATH.as_posix(),
+        publisher.BATCH_QUEUE_PATH.as_posix(),
+        publisher.BATCH_REVIEW_PATH.as_posix(),
+    )
     git(tmp_path, "commit", "--no-gpg-sign", "-m", "offline exact release")
     sha = git(tmp_path, "rev-parse", "HEAD")
     envelope = envelope.model_copy(update={"github_sha": sha, "github_workflow_sha": sha})
@@ -3922,10 +4062,15 @@ def test_preaccepted_dispatch_rechecks_tracked_activation_before_and_after_claim
     if drift == "before":
         activation_path.write_text(activation_path.read_text() + " ")
     kwargs = dict(
-        calendar=calendar, predecessor_queue=args["predecessor_queue"], predecessor_ledger=args["predecessor_ledger"],
-        predecessor_ledger_bytes=args["predecessor_ledger_bytes"], item=rows[0],
-        review_path=publisher.BATCH_REVIEW_PATH.as_posix(), review_bytes=raw,
-        github_get=lambda *_: pytest.fail("unexpected second review"), github_token="fixture",
+        calendar=calendar,
+        predecessor_queue=args["predecessor_queue"],
+        predecessor_ledger=args["predecessor_ledger"],
+        predecessor_ledger_bytes=args["predecessor_ledger_bytes"],
+        item=rows[0],
+        review_path=publisher.BATCH_REVIEW_PATH.as_posix(),
+        review_bytes=raw,
+        github_get=lambda *_: pytest.fail("unexpected second review"),
+        github_token="fixture",
         activation_version=1 if drift == "wrong_mode" else 2,
     )
     if drift == "none":
@@ -3947,8 +4092,11 @@ def test_preaccepted_scheduled_auto_init_no_repeat_review_and_no_replay(
     originals = [context.items[post.publication_id] for post in queue.posts]
     rows, raw = _write_preaccepted_release(publisher, tmp_path / "release-input", queue, context.calendar, originals)
     v2 = publisher.BatchReleaseContext(
-        queue=queue, calendar=context.calendar, review_bytes=raw,
-        items={post.publication_id: row for post, row in zip(queue.posts, rows, strict=True)}, activation_version=2,
+        queue=queue,
+        calendar=context.calendar,
+        review_bytes=raw,
+        items={post.publication_id: row for post, row in zip(queue.posts, rows, strict=True)},
+        activation_version=2,
     )
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: v2)
     monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
@@ -3963,12 +4111,16 @@ def test_preaccepted_scheduled_auto_init_no_repeat_review_and_no_replay(
             raise TimeoutError("offline response lost")
         return {
             "chat": {"id": -1001295216957, "username": "lordchrist", "type": "channel"},
-            "text": plain, "entities": [entity.model_dump(mode="json") for entity in entities], "message_id": 99882,
+            "text": plain,
+            "entities": [entity.model_dump(mode="json") for entity in entities],
+            "message_id": 99882,
         }
 
     monkeypatch.setattr(publisher, "_api_call", provider)
+
     def no_repeat_review(*_a):
         pytest.fail("preaccepted release requested another GitHub review")
+
     result = publisher.run_scheduled_batch(root, github_get=no_repeat_review, github_token="fixture")
     assert result["outcome"]["state"] == ("published" if provider_result == "success" else "unknown")
     assert calls == ["sendMessage"] and (state / publisher.STATE_LEDGER).read_bytes() == before
@@ -3991,17 +4143,27 @@ def test_preaccepted_initialization_rejects_unaccepted_or_changed_source_without
     rows, _raw = _write_preaccepted_release(publisher, tmp_path / "init-input", queue, context.calendar, originals)
     if failure == "unaccepted_second_item":
         rows[1]["admitted"] = False
-    raw = json.dumps({"release_id": queue.release_id, "items": rows, "calendar": context.calendar.model_dump(mode="json")}).encode()
+    raw = json.dumps(
+        {"release_id": queue.release_id, "items": rows, "calendar": context.calendar.model_dump(mode="json")}
+    ).encode()
     v2 = publisher.BatchReleaseContext(
-        queue=queue, calendar=context.calendar, review_bytes=raw,
-        items={post.publication_id: row for post, row in zip(queue.posts, rows, strict=True)}, activation_version=2,
+        queue=queue,
+        calendar=context.calendar,
+        review_bytes=raw,
+        items={post.publication_id: row for post, row in zip(queue.posts, rows, strict=True)},
+        activation_version=2,
     )
     selected = [v2]
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: selected[0])
     if failure == "source_changed":
+
         def quality(**_kw):
             selected[0] = publisher.BatchReleaseContext(
-                queue=queue, calendar=context.calendar, review_bytes=raw + b" ", items=v2.items, activation_version=2,
+                queue=queue,
+                calendar=context.calendar,
+                review_bytes=raw + b" ",
+                items=v2.items,
+                activation_version=2,
             )
 
         monkeypatch.setattr(publisher, "require_successful_quality_run", quality)
@@ -4011,7 +4173,10 @@ def test_preaccepted_initialization_rejects_unaccepted_or_changed_source_without
     base = git(state, "rev-parse", "HEAD")
     with pytest.raises(ValueError):
         publisher.initialize_batch_ledger(
-            root, confirm="", github_get=lambda *_a: pytest.fail("unexpected repeated review"),
-            github_token="fixture", automatic=True,
+            root,
+            confirm="",
+            github_get=lambda *_a: pytest.fail("unexpected repeated review"),
+            github_token="fixture",
+            automatic=True,
         )
     assert git(state, "rev-parse", "HEAD") == base and not (state / publisher.BATCH_STATE_LEDGER).exists()

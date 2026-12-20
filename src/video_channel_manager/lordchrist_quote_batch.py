@@ -986,11 +986,14 @@ def validate_preaccepted_item_offline(
     rows = document.get("items")
     matches = (
         [row for row in rows if isinstance(row, dict) and row.get("research_id") == rid]
-        if isinstance(rows, list) else []
+        if isinstance(rows, list)
+        else []
     )
     if len(matches) != 1 or matches[0] != item:
         raise QuoteBatchAdmissionError(f"{rid}: acceptance register differs from exact item")
-    if any(item.get(field) is not True for field in ("admitted", "formal_rights_clearance", "provider_writes_authorized")):
+    if any(
+        item.get(field) is not True for field in ("admitted", "formal_rights_clearance", "provider_writes_authorized")
+    ):
         raise QuoteBatchAdmissionError(f"{rid}: content, rights or publication admission is open")
     if (
         item.get("editorial_verdict") != "PASS_MEANING"
@@ -1002,12 +1005,21 @@ def validate_preaccepted_item_offline(
         raise QuoteBatchAdmissionError(f"{rid}: pre-intake checks incomplete or mixed with legacy approval")
     acceptance = item.get("intake_acceptance")
     fields = {
-        "schema_name", "release_id", "accepted_by", "accepted_at_utc", "source_evidence",
-        "translation_evidence", "meaning_evidence", "rights_evidence",
+        "schema_name",
+        "release_id",
+        "accepted_by",
+        "accepted_at_utc",
+        "source_evidence",
+        "translation_evidence",
+        "meaning_evidence",
+        "rights_evidence",
     }
     if not isinstance(acceptance, dict) or set(acceptance) != fields:
         raise QuoteBatchAdmissionError(f"{rid}: incomplete acceptance record")
-    if acceptance.get("schema_name") != "lordchrist.quote-preaccepted-v1" or acceptance.get("release_id") != expected_release_id:
+    if (
+        acceptance.get("schema_name") != "lordchrist.quote-preaccepted-v1"
+        or acceptance.get("release_id") != expected_release_id
+    ):
         raise QuoteBatchAdmissionError(f"{rid}: acceptance identity mismatch")
     for field in ("accepted_by", "source_evidence", "translation_evidence", "meaning_evidence", "rights_evidence"):
         value = acceptance.get(field)
@@ -1036,10 +1048,16 @@ def validate_preaccepted_item_offline(
     except (AttributeError, ValueError) as exc:
         raise QuoteBatchAdmissionError(f"{rid}: invalid successor post") from exc
     bound = {
-        "research_id": post.research_id, "runtime_publication_id": post.publication_id,
-        "author": post.author, "work": post.work, "source_url": post.source_url,
-        "source_span_sha256": post.source_span_sha256, "translation_sha256": post.translation_sha256,
-        "html_preview": post.html_text, "html_preview_sha256": post.preview_html_sha256, "format": post.format_code,
+        "research_id": post.research_id,
+        "runtime_publication_id": post.publication_id,
+        "author": post.author,
+        "work": post.work,
+        "source_url": post.source_url,
+        "source_span_sha256": post.source_span_sha256,
+        "translation_sha256": post.translation_sha256,
+        "html_preview": post.html_text,
+        "html_preview_sha256": post.preview_html_sha256,
+        "format": post.format_code,
     }
     if any(item.get(field) != value for field, value in bound.items()):
         raise QuoteBatchAdmissionError(f"{rid}: acceptance differs from exact successor post")
@@ -1069,8 +1087,11 @@ def require_successor_item_admission(
         if review_bytes is None or expected_post is None:
             raise QuoteBatchAdmissionError("preaccepted intake requires exact register bytes and post")
         validate_preaccepted_item_offline(
-            item, expected_release_id=expected_release_id, register_bytes=review_bytes,
-            expected_post=expected_post, now=utc_now(),
+            item,
+            expected_release_id=expected_release_id,
+            register_bytes=review_bytes,
+            expected_post=expected_post,
+            now=utc_now(),
         )
         return
     if item.get("intake_acceptance") is not None:

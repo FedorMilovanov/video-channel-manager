@@ -197,7 +197,6 @@ def build_inert_candidate(
     return queue, review
 
 
-
 def build_editorial_inert_candidate(
     editorial: dict[str, Any],
     observations: dict[str, Any],
@@ -281,13 +280,19 @@ def build_editorial_inert_candidate(
     if len(by_observation) != len(evidence):
         raise ValueError("duplicate source observation")
     by_w27 = {item["research_id"]: item for item in w27["items"]}
-    proof = verify_predecessor_terminal(predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_ledger_bytes)
+    proof = verify_predecessor_terminal(
+        predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_ledger_bytes
+    )
     posts: list[QuoteBatchPost] = []
     rows: list[dict[str, Any]] = []
     normalized_spans: set[str] = set()
     for card in cards:
         rid = card["id"]
-        if card.get("ready_for_upload") is not False or not isinstance(card.get("open_gates"), list) or not card["open_gates"]:
+        if (
+            card.get("ready_for_upload") is not False
+            or not isinstance(card.get("open_gates"), list)
+            or not card["open_gates"]
+        ):
             raise ValueError(f"{rid}: non-inert or missing editorial gates")
         source = by_w27.get(rid) or by_observation.get(rid)
         if not isinstance(source, dict):
@@ -311,7 +316,8 @@ def build_editorial_inert_candidate(
             raise ValueError(f"{rid}: missing Russian text or HTML")
         if (
             source.get("source_url") != card.get("source_url")
-            or source.get("translation_sha256" if rid in by_w27 else "russian_translation_sha256") != card.get("translation_sha256")
+            or source.get("translation_sha256" if rid in by_w27 else "russian_translation_sha256")
+            != card.get("translation_sha256")
             or source.get("html_preview_sha256" if rid in by_w27 else "html_sha256") != card.get("html_sha256")
             or sha256_prefixed(ru) != card.get("translation_sha256")
             or sha256_prefixed(html_text) != card.get("html_sha256")
@@ -320,44 +326,89 @@ def build_editorial_inert_candidate(
         if rid in by_w27 and (source.get("russian_translation") != ru or source.get("html_preview") != html_text):
             raise ValueError(f"{rid}: W27 text mismatch")
         post = QuoteBatchPost(
-            publication_id=f"lordchrist-christmas-{rid.lower()}", research_id=rid, sequence=len(posts) + 1,
-            author=card["author"], work=card["work"], source_url=card["source_url"],
-            source_span_sha256=source["source_span_sha256"], translation_sha256=card["translation_sha256"],
-            html_text=html_text, preview_html_sha256=card["html_sha256"], format_code="А",
+            publication_id=f"lordchrist-christmas-{rid.lower()}",
+            research_id=rid,
+            sequence=len(posts) + 1,
+            author=card["author"],
+            work=card["work"],
+            source_url=card["source_url"],
+            source_span_sha256=source["source_span_sha256"],
+            translation_sha256=card["translation_sha256"],
+            html_text=html_text,
+            preview_html_sha256=card["html_sha256"],
+            format_code="А",
         )
         make_rendered_batch(post)
         posts.append(post)
-        rows.append({
-            "research_id": rid, "runtime_publication_id": post.publication_id,
-            "author": post.author, "work": post.work, "source_url": post.source_url,
-            "source_locator": card.get("source_locator"), "source_span": span,
-            "source_span_sha256": post.source_span_sha256, "russian_translation": ru,
-            "translation_sha256": post.translation_sha256, "html_preview": html_text,
-            "html_preview_sha256": post.preview_html_sha256, "format": "А",
-            "editorial_verdict": "REVIEW_REQUIRED", "formal_rights_clearance": False,
-            "admitted": False, "provider_writes_authorized": False,
-            "original_collation": "working_review_not_independent",
-            "russian_translation_review": "not_independently_reviewed", "contiguous_source_span_verified": False,
-            "edition_and_rights_note": "Not independently reviewed; source witness, translation and rights require decision.",
-            "open_gates": card["open_gates"],
-        })
+        rows.append(
+            {
+                "research_id": rid,
+                "runtime_publication_id": post.publication_id,
+                "author": post.author,
+                "work": post.work,
+                "source_url": post.source_url,
+                "source_locator": card.get("source_locator"),
+                "source_span": span,
+                "source_span_sha256": post.source_span_sha256,
+                "russian_translation": ru,
+                "translation_sha256": post.translation_sha256,
+                "html_preview": html_text,
+                "html_preview_sha256": post.preview_html_sha256,
+                "format": "А",
+                "editorial_verdict": "REVIEW_REQUIRED",
+                "formal_rights_clearance": False,
+                "admitted": False,
+                "provider_writes_authorized": False,
+                "original_collation": "working_review_not_independent",
+                "russian_translation_review": "not_independently_reviewed",
+                "contiguous_source_span_verified": False,
+                "edition_and_rights_note": "Not independently reviewed; source witness, translation and rights require decision.",
+                "open_gates": card["open_gates"],
+            }
+        )
     queue = QuoteBatchQueue(
-        schema_name="video-channel-manager.lordchrist-quote-batch-queue", schema_version=1, release_id=release_id,
-        predecessor_queue_digest=proof.predecessor_queue_digest, predecessor_ledger_sha256=proof.predecessor_ledger_sha256,
+        schema_name="video-channel-manager.lordchrist-quote-batch-queue",
+        schema_version=1,
+        release_id=release_id,
+        predecessor_queue_digest=proof.predecessor_queue_digest,
+        predecessor_ledger_sha256=proof.predecessor_ledger_sha256,
         posts=tuple(posts),
     )
     ledger = QuoteBatchLedger(
-        schema_name="video-channel-manager.telegram-quote-batch-ledger", schema_version=1, release_id=release_id,
-        predecessor_queue_digest=queue.predecessor_queue_digest, predecessor_ledger_sha256=queue.predecessor_ledger_sha256,
+        schema_name="video-channel-manager.telegram-quote-batch-ledger",
+        schema_version=1,
+        release_id=release_id,
+        predecessor_queue_digest=queue.predecessor_queue_digest,
+        predecessor_ledger_sha256=queue.predecessor_ledger_sha256,
         queue_digest=queue.digest,
-        entries={p.publication_id: LedgerEntry(publication_id=p.publication_id, payload_sha256=p.payload_sha256) for p in posts},
+        entries={
+            p.publication_id: LedgerEntry(publication_id=p.publication_id, payload_sha256=p.payload_sha256)
+            for p in posts
+        },
     )
-    preview_batch_next(queue, ledger, predecessor_queue=predecessor_queue, predecessor_ledger=predecessor_ledger,
-                       predecessor_ledger_bytes=predecessor_ledger_bytes, now=datetime.now(UTC), mode="manual", max_daily_quotes=3)
-    review = {"schema_name": "video-channel-manager.lordchrist-quote-batch-review-candidate", "schema_version": 1,
-              "release_id": release_id, "queue_digest": queue.digest, "candidate_state": "inert_not_approved",
-              "calendar": None, "items": rows, "release_authorized": False, "provider_writes_authorized": False}
+    preview_batch_next(
+        queue,
+        ledger,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor_ledger,
+        predecessor_ledger_bytes=predecessor_ledger_bytes,
+        now=datetime.now(UTC),
+        mode="manual",
+        max_daily_quotes=3,
+    )
+    review = {
+        "schema_name": "video-channel-manager.lordchrist-quote-batch-review-candidate",
+        "schema_version": 1,
+        "release_id": release_id,
+        "queue_digest": queue.digest,
+        "candidate_state": "inert_not_approved",
+        "calendar": None,
+        "items": rows,
+        "release_authorized": False,
+        "provider_writes_authorized": False,
+    }
     return queue, review
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only @lordchrist quote successor validator")
@@ -373,7 +424,9 @@ def main(argv: list[str] | None = None) -> int:
     candidate.add_argument("--release-id", required=True)
     candidate.add_argument("--item", action="append", required=True, help="Exact research ID in requested order")
 
-    editorial_candidate = sub.add_parser("build-editorial-inert-candidate", help="Convert reviewed draft to inert JSON on stdout")
+    editorial_candidate = sub.add_parser(
+        "build-editorial-inert-candidate", help="Convert reviewed draft to inert JSON on stdout"
+    )
     editorial_candidate.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     editorial_candidate.add_argument("--editorial", type=Path, required=True)
     editorial_candidate.add_argument("--observations", type=Path, required=True)
@@ -423,11 +476,19 @@ def main(argv: list[str] | None = None) -> int:
         raw = args.predecessor_ledger.read_bytes()
         old = TelegramLedger.model_validate(json.loads(raw, object_pairs_hook=unique_json_object))
         draft_queue, draft_review = build_editorial_inert_candidate(
-            _load_json(args.editorial), _load_json(args.observations), _load_json(args.w27),
-            predecessor_queue=active_release_and_queue(args.root.resolve()), predecessor_ledger=old,
-            predecessor_ledger_bytes=raw, release_id=args.release_id,
+            _load_json(args.editorial),
+            _load_json(args.observations),
+            _load_json(args.w27),
+            predecessor_queue=active_release_and_queue(args.root.resolve()),
+            predecessor_ledger=old,
+            predecessor_ledger_bytes=raw,
+            release_id=args.release_id,
         )
-        print(json.dumps({"queue": draft_queue.model_dump(mode="json"), "review": draft_review}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"queue": draft_queue.model_dump(mode="json"), "review": draft_review}, ensure_ascii=False, indent=2
+            )
+        )
         return 0
 
     if args.command == "build-inert-candidate":

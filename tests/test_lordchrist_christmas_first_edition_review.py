@@ -35,10 +35,7 @@ def digest(value):
 def test_first_edition_is_consistent_and_inert():
     manifest = json.loads((PACKAGE / "review-manifest.json").read_text())
     source = (ROOT / "README.md").read_text()
-    w27 = {
-        item["research_id"]: item
-        for item in json.loads((ROOT / "W27-successor-intake.json").read_text())["items"]
-    }
+    w27 = {item["research_id"]: item for item in json.loads((ROOT / "W27-successor-intake.json").read_text())["items"]}
     assert manifest["schema"] == "editorial-review-only-not-vcm-import"
     assert manifest["status"] == "HOLD_NOT_READY_FOR_UPLOAD"
     assert manifest["calendar_is_active"] is manifest["provider_writes_authorized"] is False
@@ -50,9 +47,7 @@ def test_first_edition_is_consistent_and_inert():
     calendar = manifest["calendar"]
     assert [slot["id"] for slot in calendar] == ids
     assert [(slot["day"], slot["slot"], slot["time_moscow"]) for slot in calendar] == [
-        (day, slot, time)
-        for day in range(1, 7)
-        for slot, time in (("утро", "10:00"), ("вечер", "20:00"))
+        (day, slot, time) for day in range(1, 7) for slot, time in (("утро", "10:00"), ("вечер", "20:00"))
     ]
     payloads = set()
     for card in cards:
@@ -74,15 +69,11 @@ def test_first_edition_is_consistent_and_inert():
             assert text == w27[card["id"]]["russian_translation"]
             assert payload == w27[card["id"]]["html_preview"]
         else:
-            block = re.search(
-                rf"(?ms)^### {card['id']} [^\n]*\n(.*?)(?=^### |^## |\Z)", source
-            )
+            block = re.search(rf"(?ms)^### {card['id']} [^\n]*\n(.*?)(?=^### |^## |\Z)", source)
             assert block
             assert re.search(r"^RU(?: working(?: from[^:]*)?)?: (.+)$", block[1], re.M)[1] == text
     triage = (PACKAGE / "triage.md").read_text()
-    assert re.findall(r"^\| (A\d\d) \|", triage, re.M) == [
-        f"A{number:02}" for number in range(1, 66)
-    ]
+    assert re.findall(r"^\| (A\d\d) \|", triage, re.M) == [f"A{number:02}" for number in range(1, 66)]
     assert "EX-001" not in ids
 
 
@@ -93,9 +84,7 @@ def test_additional_source_observations_bind_exact_review_bytes():
     assert evidence["status"] == "HOLD"
     assert manifest["calendar_requires_reselection"] is True
     entries = evidence["entries"]
-    assert {entry["id"] for entry in entries} == {
-        "A03", "A18", "A21", "A25", "A33", "A50", "A52", "A61"
-    }
+    assert {entry["id"] for entry in entries} == {"A03", "A18", "A21", "A25", "A33", "A50", "A52", "A61"}
     withdrawn = {card["id"]: card for card in manifest["withdrawn_cards"]}
     assert set(withdrawn) == {"A61"}
     for entry in entries:
@@ -186,8 +175,7 @@ def test_owner_delegated_calendar_is_bound_but_not_activated():
     validate_batch_calendar(calendar, queue)
     assert review["calendar"] is None and review["provider_writes_authorized"] is False
     assert [(item.scheduled_on, item.slot) for item in calendar.slots] == [
-        (date(2026, 12, 20) + timedelta(days=day), slot)
-        for day in range(6) for slot in ("morning", "evening")
+        (date(2026, 12, 20) + timedelta(days=day), slot) for day in range(6) for slot in ("morning", "evening")
     ]
 
 
@@ -450,8 +438,10 @@ def test_a17_a50_continuous_alternatives_are_source_bound_and_not_promoted():
 
 
 def test_both_inert_reviews_mark_a50_and_a52_meaning_risks():
-    for folder, editorial_name in (("vcm-inert", "review-manifest.json"),
-                                    ("vcm-alternative-inert", "vcm-alternative-inert/editorial.json")):
+    for folder, editorial_name in (
+        ("vcm-inert", "review-manifest.json"),
+        ("vcm-alternative-inert", "vcm-alternative-inert/editorial.json"),
+    ):
         review = json.loads((PACKAGE / folder / "review.json").read_text())
         editorial = json.loads((PACKAGE / editorial_name).read_text())
         cards = {card["id"]: card for card in editorial["cards"]}
@@ -495,9 +485,11 @@ def test_distinct_booth_excerpt_archive_filter_and_inertness():
         assert match
         records[research_id] = match[1]
     assert len(records) == len(blocks) == draft["corpus_russian_records_checked"] == 65
-    assert [rid for rid, text in records.items() if matches(draft["candidate_russian"], text)] == draft[
-        "corpus_lexical_matches"
-    ] == []
+    assert (
+        [rid for rid, text in records.items() if matches(draft["candidate_russian"], text)]
+        == draft["corpus_lexical_matches"]
+        == []
+    )
     archives = [
         Path("docs/audits/2026-11-06-lordchrist-quote-v6-provider-payload-candidate-inert.json"),
         Path("content/telegram/lordchrist/archived-old-queues/verified-30-posts.json"),
@@ -508,9 +500,15 @@ def test_distinct_booth_excerpt_archive_filter_and_inertness():
         data = json.loads(path.read_text())
         rows.extend(data.get("items", data.get("posts", [])))
     assert len(rows) == draft["archive_rows_checked"] == 90
-    assert [i for i, row in enumerate(rows) if matches(
-        draft["candidate_russian"], row.get("text", row.get("html_text", ""))
-    )] == draft["archive_lexical_match_indexes"] == []
+    assert (
+        [
+            i
+            for i, row in enumerate(rows)
+            if matches(draft["candidate_russian"], row.get("text", row.get("html_text", "")))
+        ]
+        == draft["archive_lexical_match_indexes"]
+        == []
+    )
 
 
 def test_calvin_distinct_latin_excerpt_is_inert_and_filter_is_reproducible():
@@ -536,9 +534,13 @@ def test_calvin_distinct_latin_excerpt_is_inert_and_filter_is_reproducible():
         x, y = words(a), words(b)
         if not x or not y:
             return False
-        return (" ".join(x) in " ".join(y) or " ".join(y) in " ".join(x) or
-                bool(set(zip(*(x[i:] for i in range(5)), strict=False)) &
-                     set(zip(*(y[i:] for i in range(5)), strict=False))))
+        return (
+            " ".join(x) in " ".join(y)
+            or " ".join(y) in " ".join(x)
+            or bool(
+                set(zip(*(x[i:] for i in range(5)), strict=False)) & set(zip(*(y[i:] for i in range(5)), strict=False))
+            )
+        )
 
     blocks = re.findall(r"(?ms)^### (A\d\d) [^\n]*\n(.*?)(?=^### |^## |\Z)", source)
     records = {}
@@ -549,9 +551,11 @@ def test_calvin_distinct_latin_excerpt_is_inert_and_filter_is_reproducible():
     filt = data["lexical_filter"]
     assert digest(source) == filt["source_readme_sha256"]
     assert len(records) == len(blocks) == filt["source_records"] == 65
-    assert [rid for rid, text in records.items() if matches(data["russian_proposed"], text)] == filt[
-        "corpus_matches"
-    ] == []
+    assert (
+        [rid for rid, text in records.items() if matches(data["russian_proposed"], text)]
+        == filt["corpus_matches"]
+        == []
+    )
     paths = [
         Path("docs/audits/2026-11-06-lordchrist-quote-v6-provider-payload-candidate-inert.json"),
         Path("content/telegram/lordchrist/archived-old-queues/verified-30-posts.json"),
@@ -562,9 +566,15 @@ def test_calvin_distinct_latin_excerpt_is_inert_and_filter_is_reproducible():
         snapshot = json.loads(path.read_text())
         rows.extend(snapshot.get("items", snapshot.get("posts", [])))
     assert len(rows) == filt["archive_rows"] == 90
-    assert [i for i, row in enumerate(rows) if matches(
-        data["russian_proposed"], row.get("text", row.get("html_text", ""))
-    )] == filt["archive_match_indexes"] == []
+    assert (
+        [
+            i
+            for i, row in enumerate(rows)
+            if matches(data["russian_proposed"], row.get("text", row.get("html_text", "")))
+        ]
+        == filt["archive_match_indexes"]
+        == []
+    )
     for folder in ("vcm-inert", "vcm-alternative-inert"):
         review = json.loads((PACKAGE / folder / "review.json").read_text())
         a21 = next(row for row in review["items"] if row["research_id"] == "A21")

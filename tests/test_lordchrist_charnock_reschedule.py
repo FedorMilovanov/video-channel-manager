@@ -1562,7 +1562,9 @@ def test_quote_barrier_rechecked_immediately_before_provider_post(monkeypatch, t
     args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
     args.stage = "send"
     monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token")
-    monkeypatch.setattr(m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN"))
+    monkeypatch.setattr(
+        m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN")
+    )
     monkeypatch.setattr(m, "load_target_binding", lambda *a, **kw: SimpleNamespace(bot_id=8716602202, chat_id=CHAT))
     monkeypatch.setattr(m, "render_channel_post", lambda *a, **kw: _announcement_fixture())
     calls = []
@@ -1593,7 +1595,9 @@ def test_barrier_delay_cannot_push_charnock_send_past_window(monkeypatch, tmp_pa
     args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
     args.stage = "send"
     monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token")
-    monkeypatch.setattr(m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN"))
+    monkeypatch.setattr(
+        m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN")
+    )
     monkeypatch.setattr(m, "load_target_binding", lambda *a, **kw: SimpleNamespace(bot_id=8716602202, chat_id=CHAT))
     monkeypatch.setattr(m, "render_channel_post", lambda *a, **kw: _announcement_fixture())
     clock = [_at_noon()]

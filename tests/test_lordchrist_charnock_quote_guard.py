@@ -21,17 +21,29 @@ def _ledger(state: str) -> QuoteBatchLedger:
     entry_args: dict = {"publication_id": pub, "payload_sha256": "sha256:" + "1" * 64}
     if state in {"dispatching", "unknown"}:
         entry_args.update(
-            state=state, provider_effect="may_exist", intent_id="fixture-intent", dispatch_mode="scheduled",
-            scheduled_slot="morning", workflow_run_id="1", workflow_run_attempt="1", github_sha="1" * 40,
-            github_workflow_sha="1" * 40, attempted_at_utc=datetime(2026, 12, 19, tzinfo=UTC),
-            actual_chat_id=-1001295216957, actual_chat_username="lordchrist", bot_id=123,
+            state=state,
+            provider_effect="may_exist",
+            intent_id="fixture-intent",
+            dispatch_mode="scheduled",
+            scheduled_slot="morning",
+            workflow_run_id="1",
+            workflow_run_attempt="1",
+            github_sha="1" * 40,
+            github_workflow_sha="1" * 40,
+            attempted_at_utc=datetime(2026, 12, 19, tzinfo=UTC),
+            actual_chat_id=-1001295216957,
+            actual_chat_username="lordchrist",
+            bot_id=123,
             bot_username="fixture_bot",
         )
     entry = LedgerEntry(**entry_args)
     return QuoteBatchLedger(
-        schema_name="video-channel-manager.telegram-quote-batch-ledger", schema_version=1,
-        release_id="lordchrist-quote-v7-fixture", predecessor_queue_digest="sha256:" + "2" * 64,
-        predecessor_ledger_sha256="sha256:" + "3" * 64, queue_digest="sha256:" + "4" * 64,
+        schema_name="video-channel-manager.telegram-quote-batch-ledger",
+        schema_version=1,
+        release_id="lordchrist-quote-v7-fixture",
+        predecessor_queue_digest="sha256:" + "2" * 64,
+        predecessor_ledger_sha256="sha256:" + "3" * 64,
+        queue_digest="sha256:" + "4" * 64,
         entries={pub: entry},
     )
 
@@ -51,9 +63,13 @@ def _repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     git(state, "commit", "--no-gpg-sign", "-m", "offline state")
     git(state, "remote", "add", "origin", str(origin))
     git(state, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
-    monkeypatch.setattr(guard, "_require_state_origin", lambda checkout: (
-        None if git(checkout, "remote", "get-url", "origin") == str(origin) else pytest.fail("wrong fixture origin")
-    ))
+    monkeypatch.setattr(
+        guard,
+        "_require_state_origin",
+        lambda checkout: (
+            None if git(checkout, "remote", "get-url", "origin") == str(origin) else pytest.fail("wrong fixture origin")
+        ),
+    )
     return state, origin
 
 
@@ -91,9 +107,7 @@ def test_uninitialized_batch_is_safe_only_with_complete_clean_remote_history(
 
 
 @pytest.mark.parametrize("status", ["dispatching", "unknown"])
-def test_uncertain_quote_effect_blocks_charnock(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: str
-) -> None:
+def test_uncertain_quote_effect_blocks_charnock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: str) -> None:
     state, _origin = _repo(tmp_path, monkeypatch)
     _write_ledger(state, status)
     _commit(state)
@@ -153,9 +167,11 @@ def test_charnock_barrier_is_enforced_inside_new_send_stages_only() -> None:
     reconcile = shell.split('if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then', 1)[1].split("\nfi\n", 1)[0]
     assert "stage reconcile" in reconcile and "exit 0" in reconcile and "--unshallow" not in reconcile
     assert shell.index("--unshallow") < shell.index("stage prepare") < shell.index("stage send")
-    assert 'owner_dispatch_contract(version)' in shell  # V4 dispatch contract was retained.
+    assert "owner_dispatch_contract(version)" in shell  # V4 dispatch contract was retained.
     assert source.index('if args.stage == "reconcile":') < source.index('if args.stage in {"prepare", "send"}:')
-    assert source.index('_require_quote_batch_barrier(args, ledger_path)', source.index('if args.stage == "send":')) < source.index('sent = transport.post_json(')
+    assert source.index(
+        "_require_quote_batch_barrier(args, ledger_path)", source.index('if args.stage == "send":')
+    ) < source.index("sent = transport.post_json(")
 
 
 @pytest.mark.parametrize("case", ["clear", "blocked_before", "blocked_after", "reconcile"])
@@ -168,17 +184,17 @@ def test_charnock_shell_mock_barrier_controls_send_without_blocking_recovery(tmp
     ledger.parent.mkdir(parents=True)
     ledger.write_text("fixture")
     scripts = {
-        "gh": '#!/bin/bash\necho 1111111111111111111111111111111111111111\n',
-        "sleep": '#!/bin/bash\nexit 0\n',
-        "git": r'''#!/bin/bash
+        "gh": "#!/bin/bash\necho 1111111111111111111111111111111111111111\n",
+        "sleep": "#!/bin/bash\nexit 0\n",
+        "git": r"""#!/bin/bash
 args=" $* "
 if [[ "$args" == *" diff --cached --quiet "* ]]; then exit 1; fi
 if [[ "$args" == *" rev-parse --is-shallow-repository "* ]]; then echo false; exit 0; fi
 if [[ "$args" == *" rev-parse HEAD "* ]]; then echo 1111111111111111111111111111111111111111; exit 0; fi
 if [[ "$args" == *" ls-remote "* ]]; then printf '1111111111111111111111111111111111111111\trefs/heads/state/lordchrist-telegram\n'; exit 0; fi
 exit 0
-''',
-        "python": r'''#!/bin/bash
+""",
+        "python": r"""#!/bin/bash
 if [[ "$1" == "-m" && "$2" == "video_channel_manager.lordchrist_charnock_reschedule" ]]; then
   if [[ "$3" == "prepare" || "$3" == "send" ]]; then
     n=0; [[ -f "$TEST_COUNTER" ]] && n=$(cat "$TEST_COUNTER"); n=$((n+1)); echo "$n" > "$TEST_COUNTER"
@@ -189,23 +205,48 @@ if [[ "$1" == "-m" && "$2" == "video_channel_manager.lordchrist_charnock_resched
   echo "stage-$3" >> "$TEST_LOG"
 fi
 exit 0
-''',
+""",
     }
     for name, text in scripts.items():
         path = bin_dir / name
         path.write_text(text)
         path.chmod(0o755)
-    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", TEST_LOG=str(log), TEST_COUNTER=str(counter),
-        TEST_CASE=case, GITHUB_RUN_ATTEMPT="1", GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="schedule",
-        GITHUB_REPOSITORY="FedorMilovanov/video-channel-manager", GITHUB_SHA="1" * 40, GITHUB_RUN_ID="123",
-        PUBLICATION_ID="lordchrist-telegraph-charnock-11", LEDGER_PATH=str(ledger),
-        RECOVERY_MODE="reconcile" if case == "reconcile" else "send", RECOVERY_READBACK_ONLY="false",
-        EXPECTED_RECEIPT_SHA256="a" * 64)
-    result = subprocess.run(["bash", str(ROOT / "scripts/lordchrist_charnock_reschedule.sh")], cwd=tmp_path,
-        env=env, capture_output=True, text=True, timeout=20, check=False)
+    env = dict(
+        os.environ,
+        PATH=f"{bin_dir}:{os.environ['PATH']}",
+        TEST_LOG=str(log),
+        TEST_COUNTER=str(counter),
+        TEST_CASE=case,
+        GITHUB_RUN_ATTEMPT="1",
+        GITHUB_REF="refs/heads/main",
+        GITHUB_EVENT_NAME="schedule",
+        GITHUB_REPOSITORY="FedorMilovanov/video-channel-manager",
+        GITHUB_SHA="1" * 40,
+        GITHUB_RUN_ID="123",
+        PUBLICATION_ID="lordchrist-telegraph-charnock-11",
+        LEDGER_PATH=str(ledger),
+        RECOVERY_MODE="reconcile" if case == "reconcile" else "send",
+        RECOVERY_READBACK_ONLY="false",
+        EXPECTED_RECEIPT_SHA256="a" * 64,
+    )
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts/lordchrist_charnock_reschedule.sh")],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
     calls = log.read_text().splitlines()
     if case == "clear":
-        assert result.returncode == 0 and calls == ["barrier-1", "stage-prepare", "barrier-2", "stage-send", "stage-verify"]
+        assert result.returncode == 0 and calls == [
+            "barrier-1",
+            "stage-prepare",
+            "barrier-2",
+            "stage-send",
+            "stage-verify",
+        ]
     elif case == "blocked_before":
         assert result.returncode != 0 and calls == ["barrier-1"]
     elif case == "blocked_after":
@@ -261,8 +302,13 @@ def test_unshallow_fetch_recovers_deleted_batch_history(tmp_path: Path, monkeypa
     assert git(clone, "rev-parse", "--is-shallow-repository") == "true"
     with pytest.raises(ValueError, match="complete protected history"):
         guard.require_clear_quote_batch_for_charnock(clone)
-    git(clone, "fetch", "--unshallow", "origin",
-        "+refs/heads/state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram")
+    git(
+        clone,
+        "fetch",
+        "--unshallow",
+        "origin",
+        "+refs/heads/state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram",
+    )
     assert git(clone, "rev-parse", "--is-shallow-repository") == "false"
     with pytest.raises(ValueError, match="existed in history"):
         guard.require_clear_quote_batch_for_charnock(clone)
@@ -298,7 +344,9 @@ def test_direct_charnock_stage_checks_real_quote_state_before_effect(
         charnock.execute(args)
 
 
-def test_charnock_direct_stage_rejects_noncanonical_ledger_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_charnock_direct_stage_rejects_noncanonical_ledger_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import argparse
 
     from video_channel_manager import lordchrist_charnock_reschedule as charnock
