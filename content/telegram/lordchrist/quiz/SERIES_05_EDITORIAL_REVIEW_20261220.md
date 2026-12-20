@@ -1,8 +1,8 @@
-# @lordchrist QUIZ — Редакционно усиленная Series 05, резерв Series 06 и отдельный recovery S04
+# @lordchrist QUIZ — Редакционно усиленная Series 05, Series 06 и отдельный recovery S04
 
 **Дата обновления:** 2026-12-20 (`arena/a0915097`, с учётом self-critique и редакционного аудита от 2026-12-20 поверх [#1342#issuecomment-7891016908](https://github.com/FedorMilovanov/video-channel-manager/pull/1342#issuecomment-7891016908))
 **Интеграция с execution contract:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336))
-**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:8c9aaf3ed2cddbbc16c5b03448cee4814c8ccbf0f197acea7f7ee03566a86bd4`); никаких поддельных `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии в PR на `main`.
+**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:5da2d8164a20515d63702fa5b389af4458afc64688687184d8a7c533184f5f74`); никаких поддельных `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии в PR на `main`.
 
 ---
 
@@ -29,22 +29,22 @@
 
 ## 2. Состав и баланс Series 05 (`lordchrist-quiz-series-05.json`)
 
-- **Размер и график (`Europe/Moscow`, `13:00 MSK`, шаг 48 ч):** 10 карточек `2026-12-23` .. `2027-01-10`, `layout: "v2"`, `trainer_cta: true`.
+- **Размер и график (`Europe/Moscow`, `13:00 MSK`, шаг 48 ч):** 10 карточек `2026-12-21` .. `2027-01-08`, `layout: "v2"`, `trainer_cta: true`.
 - **Сложность (20/50/30):** `medium` (`#03`, `#05`), `hard` (`#01`, `#04`, `#07`, `#08`, `#09`), `expert` (`#02`, `#06`, `#10`).
 - **Схема источников:** 3 `historical_only` (`#02`, `#05`, `#07`), 1 `mixed_source` (`#09`), 6 библейских (`#01`, `#03`, `#04`, `#06`, `#08`, `#10`).
 
 | # | Дата (`13:00 MSK`) | `publication_id` | Категория | Сложность | Правильный ответ | Ссылка после `\n\n` |
 |---|---|---|---|---|---|---|
-| 1 | `2026-12-23` | `lordchrist-quiz-s05-matthew1-missing-kings` | Scripture / Genealogy | hard | 3 (`index 2`) | `Мф. 1:8, 17; 1 Пар. 3:11–12` |
-| 2 | `2026-12-25` | `lordchrist-quiz-s05-origen-chrysostom-star` | Early Church History | expert | 2 (`index 1`) | `Ориген, Против Цельса I.58; Златоуст, Бес. 6` |
-| 3 | `2026-12-27` | `lordchrist-quiz-s05-hosea11-exodus-typology` | Scripture / Typology | medium | 4 (`index 3`) | `Ос. 11:1; Исх. 4:22; Мф. 2:15` |
-| 4 | `2026-12-29` | `lordchrist-quiz-s05-magnificat-hannah-vow` | Scripture / LXX | hard | 1 (`index 0`) | `1 Цар. 1:11; Быт. 29:32; Лк. 1:48` |
-| 5 | `2026-12-31` | `lordchrist-quiz-s05-julian-2100-to-2101` | Traditions / Calendar | medium | 3 (`index 2`) | `USNO, Calendars` |
-| 6 | `2027-01-02` | `lordchrist-quiz-s05-luke2-eudokia-letter` | Textual Criticism | expert | 4 (`index 3`) | `Лк. 2:14` |
-| 7 | `2027-01-04` | `lordchrist-quiz-s05-reformation-holidays` | Church History | hard | 2 (`index 1`) | `II Гельв. XXIV; Westm. DPW App.` |
-| 8 | `2027-01-06` | `lordchrist-quiz-s05-leviticus12-two-birds-insight` | Biblical Context / Torah | hard | 1 (`index 0`) | `Лев. 12:6–8; Чис. 18:16; Лк. 2:24` |
-| 9 | `2027-01-08` | `lordchrist-quiz-s05-ambrose-gigas-psalm18` | Hymns / Christology | hard | 2 (`index 1`) | `Пс. 18:6; Амвросий, Veni redemptor` |
-| 10 | `2027-01-10` | `lordchrist-quiz-s05-galatians4-romans8-abba` | Scripture / Theology | expert | 3 (`index 2`) | `Гал. 4:6; Рим. 8:15` |
+| 1 | `2026-12-21` | `lordchrist-quiz-s05-matthew1-missing-kings` | Scripture / Genealogy | hard | 3 (`index 2`) | `Мф. 1:8, 17; 1 Пар. 3:11–12` |
+| 2 | `2026-12-23` | `lordchrist-quiz-s05-origen-chrysostom-star` | Early Church History | expert | 2 (`index 1`) | `Ориген, Против Цельса I.58; Златоуст, Бес. 6` |
+| 3 | `2026-12-25` | `lordchrist-quiz-s05-hosea11-exodus-typology` | Scripture / Typology | medium | 4 (`index 3`) | `Ос. 11:1; Исх. 4:22; Мф. 2:15` |
+| 4 | `2026-12-27` | `lordchrist-quiz-s05-magnificat-hannah-vow` | Scripture / LXX | hard | 1 (`index 0`) | `1 Цар. 1:11; Быт. 29:32; Лк. 1:48` |
+| 5 | `2026-12-29` | `lordchrist-quiz-s05-julian-2100-to-2101` | Traditions / Calendar | medium | 3 (`index 2`) | `USNO, Calendars` |
+| 6 | `2026-12-31` | `lordchrist-quiz-s05-luke2-eudokia-letter` | Textual Criticism | expert | 4 (`index 3`) | `Лк. 2:14` |
+| 7 | `2027-01-02` | `lordchrist-quiz-s05-reformation-holidays` | Church History | hard | 2 (`index 1`) | `II Гельв. XXIV; Westm. DPW App.` |
+| 8 | `2027-01-04` | `lordchrist-quiz-s05-leviticus12-two-birds-insight` | Biblical Context / Torah | hard | 1 (`index 0`) | `Лев. 12:6–8; Чис. 18:16; Лк. 2:24` |
+| 9 | `2027-01-06` | `lordchrist-quiz-s05-ambrose-gigas-psalm18` | Hymns / Christology | hard | 2 (`index 1`) | `Пс. 18:6; Амвросий, Veni redemptor` |
+| 10 | `2027-01-08` | `lordchrist-quiz-s05-galatians4-romans8-abba` | Scripture / Theology | expert | 3 (`index 2`) | `Гал. 4:6; Рим. 8:15` |
 
 ---
 
@@ -63,8 +63,8 @@
 
 ---
 
-## 4. Изоляция резервов и recovery Series 04
+## 4. Сквозной календарь продолжения (Series 06, S04 recovery, Series 07)
 
-- **Резерв Series 06 (`SERIES_06_CHRISTMAS_RESERVE_20261220.json`):** 7 очищенных от багов рождественских вопросов (`chronography-354`, `augustine-march25-dec25`, `micah-david-shepherd`, `magi-paidion-brephos`, `katalyma-pandocheion`, `december-25-theories`, `luke-acts-censuses` с `Деян. 5:37`), статус `RESERVE_HOLD_FOR_FUTURE_SERIES`.
-- **Богословский резерв Series 05 (`SERIES_05_THEOLOGY_RESERVE_20261220.json`):** 8 исходных догматических `s05-*` вопросов, не пересекаются.
-- **Пропущенные 3 вопроса Series 04 (`2027-01-12` / `14` / `16` `13:00 MSK`):** отдельные файлы `lordchrist-quiz-recovery-s04-*.json` и `SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json`.
+- **Series 06 (`lordchrist-quiz-series-06.json`, `2027-01-10` .. `2027-01-28` `13:00 MSK`):** 7 рождественских карточек из прежнего резерва дополнены 3 новыми вопросами (`Дионисий Малый`, `Лк. 2:36–37` об Анне, `Мф. 2:23` о формуле «через пророков») до полноценного 10-вопросного продолжения; см. `SERIES_06_EDITORIAL_REVIEW_20261220.md`.
+- **Пропущенные 3 вопроса Series 04 (`2027-01-30` / `2027-02-01` / `2027-02-03` `13:00 MSK`):** отдельные файлы `lordchrist-quiz-recovery-s04-*.json` и `SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json` сдвинуты строго после завершения рождественско-святочных Series 05 и Series 06.
+- **Богословский резерв Series 07+ (`SERIES_05_THEOLOGY_RESERVE_20261220.json`):** 8 исходных догматических `s05-*` вопросов, не пересекаются.

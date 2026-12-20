@@ -11,14 +11,15 @@ import pytest
 
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_channel_profile import load_channel_profile
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_multichannel_transport import GenericTrainerQuizPayload
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 ROOT = Path(__file__).resolve().parents[1]
 QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
 SERIES_05_PATH = QUIZ_DIR / "lordchrist-quiz-series-05.json"
+SERIES_06_PATH = QUIZ_DIR / "lordchrist-quiz-series-06.json"
 THEOLOGY_RESERVE_PATH = QUIZ_DIR / "SERIES_05_THEOLOGY_RESERVE_20261220.json"
-SERIES_06_RESERVE_PATH = QUIZ_DIR / "SERIES_06_CHRISTMAS_RESERVE_20261220.json"
 RECOVERY_HANDOFF_PATH = QUIZ_DIR / "SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json"
 MSK = ZoneInfo("Europe/Moscow")
 
@@ -49,12 +50,19 @@ def _historical_specs() -> list[dict[str, object]]:
     return specs
 
 
-def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> None:
+def _assert_series_quality_and_balance(
+    series: quiz.LordchristQuizSeriesSpec,
+    *,
+    expected_series_id: str,
+    expected_prefix: str,
+    expected_start: datetime,
+    expected_historical_only: int,
+    expected_mixed_source: int,
+) -> GenericReleaseQueue:
     profile = load_channel_profile(quiz.PROFILE_PATH)
     binding = load_target_binding(quiz.BINDING_PATH, profile)
-    series = quiz.load_quiz_series(SERIES_05_PATH)
 
-    assert series.series_id == "lordchrist-quiz-series-05"
+    assert series.series_id == expected_series_id
     assert len(series.items) == 10
     answer_indices = [item.correct_option_index for item in series.items]
     assert Counter(answer_indices) == {0: 2, 1: 3, 2: 3, 3: 2}
@@ -63,19 +71,17 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
     for period in (2, 3, 4):
         assert any(answer_indices[i] != answer_indices[i % period] for i in range(len(answer_indices)))
 
-    assert series.items[0].scheduled_at == datetime(2026, 12, 23, 13, 0, tzinfo=MSK)
+    assert series.items[0].scheduled_at == expected_start
     for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
         assert curr.scheduled_at - prev.scheduled_at == timedelta(days=2)
 
-    # Pure historical cards carry historical_references without fake scripture_references;
-    # mixed-source cards carry both real scripture and historical references.
     historical_only = [item for item in series.items if item.historical_references and not item.scripture_references]
     mixed_source = [item for item in series.items if item.historical_references and item.scripture_references]
-    assert len(historical_only) == 3
-    assert len(mixed_source) == 1
+    assert len(historical_only) == expected_historical_only
+    assert len(mixed_source) == expected_mixed_source
 
     candidate = quiz.build_series_candidate(profile, series, binding)
-    assert candidate.release_id == "lordchrist-quiz-series-05-v1"
+    assert candidate.release_id == f"{expected_series_id}-v1"
     assert candidate.release_authorized is False
     for item in candidate.items:
         payload = item.payload
@@ -86,6 +92,43 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
         assert len(payload.explanation) <= 200
         assert len(payload.explanation_entities) == 1
         assert payload.explanation_entities[0].url == "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+
+    for spec_item in series.items:
+        assert spec_item.publication_id.startswith(expected_prefix)
+        assert "*" not in spec_item.question
+        assert all("*" not in opt and len(opt) < 100 for opt in spec_item.options)
+        assert len(spec_item.explanation) <= 180
+        assert any(
+            ref in spec_item.explanation for ref in (spec_item.scripture_references + spec_item.historical_references)
+        )
+
+    assert not quiz.series_runtime_path(expected_series_id).exists()
+    assert not (QUIZ_DIR / f"{expected_series_id}-editorial-signoff.json").exists()
+    return candidate
+
+
+def test_series05_and_series06_christmas_payloads_build_cleanly_and_never_repeat_history() -> None:
+    series05 = quiz.load_quiz_series(SERIES_05_PATH)
+    series06 = quiz.load_quiz_series(SERIES_06_PATH)
+
+    _assert_series_quality_and_balance(
+        series05,
+        expected_series_id="lordchrist-quiz-series-05",
+        expected_prefix="lordchrist-quiz-s05-",
+        expected_start=datetime(2026, 12, 21, 13, 0, tzinfo=MSK),
+        expected_historical_only=3,
+        expected_mixed_source=1,
+    )
+    _assert_series_quality_and_balance(
+        series06,
+        expected_series_id="lordchrist-quiz-series-06",
+        expected_prefix="lordchrist-quiz-s06-",
+        expected_start=datetime(2027, 1, 10, 13, 0, tzinfo=MSK),
+        expected_historical_only=4,
+        expected_mixed_source=1,
+    )
+    # Series 06 continues seamlessly 48 hours after Series 05 finishes on 2027-01-08.
+    assert series06.items[0].scheduled_at - series05.items[-1].scheduled_at == timedelta(days=2)
 
     historical = _historical_specs()
     assert len(historical) == 40
@@ -99,33 +142,19 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
     for raw_reserve in reserve["items"]:
         quiz.LordchristQuizSpec.model_validate(raw_reserve)
 
-    s06_reserve = json.loads(SERIES_06_RESERVE_PATH.read_text(encoding="utf-8"))
-    assert len(s06_reserve["items"]) == 7
-    s06_ids = {str(item["publication_id"]) for item in s06_reserve["items"]}
-    s06_questions = {_norm_question(str(item["question"])) for item in s06_reserve["items"]}
-    for raw_s06 in s06_reserve["items"]:
-        s06_spec = quiz.LordchristQuizSpec.model_validate(raw_s06)
-        assert "*" not in s06_spec.question
-        assert all("*" not in opt and len(opt) < 100 for opt in s06_spec.options)
-        assert len(s06_spec.explanation) <= 180
+    s05_ids = {item.publication_id for item in series05.items}
+    s06_ids = {item.publication_id for item in series06.items}
+    s05_questions = {_norm_question(item.question) for item in series05.items}
+    s06_questions = {_norm_question(item.question) for item in series06.items}
 
-    for spec_item in series.items:
-        assert spec_item.publication_id.startswith("lordchrist-quiz-s05-")
-        assert "*" not in spec_item.question
-        assert all("*" not in opt and len(opt) < 100 for opt in spec_item.options)
-        assert len(spec_item.explanation) <= 180
-        assert spec_item.publication_id not in historical_ids
-        assert spec_item.publication_id not in reserve_ids
-        assert spec_item.publication_id not in s06_ids
-        assert _norm_question(spec_item.question) not in historical_questions
-        assert _norm_question(spec_item.question) not in reserve_questions
-        assert _norm_question(spec_item.question) not in s06_questions
-        assert any(
-            ref in spec_item.explanation for ref in (spec_item.scripture_references + spec_item.historical_references)
-        )
+    assert not (s05_ids & s06_ids)
+    assert not (s05_questions & s06_questions)
 
-    assert not quiz.series_runtime_path("lordchrist-quiz-series-05").exists()
-    assert not (QUIZ_DIR / "lordchrist-quiz-series-05-editorial-signoff.json").exists()
+    for item in [*series05.items, *series06.items]:
+        assert item.publication_id not in historical_ids
+        assert item.publication_id not in reserve_ids
+        assert _norm_question(item.question) not in historical_questions
+        assert _norm_question(item.question) not in reserve_questions
 
 
 def test_historical_references_contract_preserves_legacy_sha_and_rejects_missing_refs() -> None:
@@ -201,8 +230,9 @@ def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs
     profile = load_channel_profile(quiz.PROFILE_PATH)
     binding = load_target_binding(quiz.BINDING_PATH, profile)
     series05 = quiz.load_quiz_series(SERIES_05_PATH)
-    series05_ids = {item.publication_id for item in series05.items}
-    series05_last = series05.items[-1].scheduled_at
+    series06 = quiz.load_quiz_series(SERIES_06_PATH)
+    christmas_ids = {item.publication_id for item in [*series05.items, *series06.items]}
+    series06_last = series06.items[-1].scheduled_at
 
     handoff = json.loads(RECOVERY_HANDOFF_PATH.read_text(encoding="utf-8"))
     assert handoff["separated_from_series_05"] is True
@@ -228,9 +258,9 @@ def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs
         assert spec_path.is_file()
         spec = quiz.load_quiz_spec(spec_path)
         assert spec.publication_id == entry["recovery_publication_id"]
-        assert spec.publication_id not in series05_ids
+        assert spec.publication_id not in christmas_ids
         assert not spec.publication_id.startswith("lordchrist-quiz-s04-")
-        assert spec.scheduled_at > series05_last
+        assert spec.scheduled_at > series06_last
         assert spec.scheduled_at == datetime.fromisoformat(entry["proposed_scheduled_at"])
 
         orig = s04_by_id[entry["original_publication_id"]]
