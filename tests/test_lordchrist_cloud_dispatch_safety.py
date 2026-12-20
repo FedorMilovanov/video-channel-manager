@@ -12,7 +12,13 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from scripts import lordchrist_cloud_dispatch as cd
-from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger
+from video_channel_manager.lordchrist_quote_batch import (
+    QuoteBatchLedger,
+    QuoteBatchPost,
+    QuoteBatchQueue,
+    sha256_prefixed,
+    validate_format_a_html,
+)
 from video_channel_manager.telegram_models import SHA256_PATTERN
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -213,6 +219,7 @@ def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_
             "lordchrist-christmas-a01": {
                 "state": "published",
                 "provider_effect": "verified",
+                "message_id": 1662,
                 "scheduled_slot": "morning",
                 "published_at_utc": "2026-12-20T07:05:00+00:00",
             },
@@ -616,19 +623,38 @@ def _v8_fixture(
             },
         },
     }
-    v8_activation = {
-        "schema_name": cd.QUOTE_ACTIVATION_SCHEMA,
-        "schema_version": 2,
-        "release_id": v8_activation_release_id,
-    }
-    v8_queue = {
-        "release_id": "lordchrist-quote-v8-christmas-2026",
-        "predecessor_queue_digest": predecessor_digest,
-        "posts": [
-            {"sequence": 1, "publication_id": "lordchrist-christmas-a12"},
-            {"sequence": 2, "publication_id": "lordchrist-christmas-a58"},
-        ],
-    }
+
+    def v8_post(sequence: int, publication_id: str, research_id: str) -> QuoteBatchPost:
+        html_text = (
+            f"Христос хранит Свой народ в испытаниях ({sequence}).\n\n"
+            f"<i>— Автор {sequence}, «Работа {sequence}».</i>\n\n"
+            f"#Цитата{sequence}"
+        )
+        return QuoteBatchPost(
+            publication_id=publication_id,
+            research_id=research_id,
+            sequence=sequence,
+            author=f"Автор {sequence}",
+            work=f"Работа {sequence}",
+            source_url=f"https://example.org/source/{sequence}",
+            source_span_sha256=sha256_prefixed(f"source span {sequence}"),
+            translation_sha256=sha256_prefixed(validate_format_a_html(html_text).body_text),
+            html_text=html_text,
+            preview_html_sha256=sha256_prefixed(html_text),
+        )
+
+    v8_queue_model = QuoteBatchQueue(
+        schema_name="video-channel-manager.lordchrist-quote-batch-queue",
+        schema_version=1,
+        release_id="lordchrist-quote-v8-christmas-2026",
+        predecessor_queue_digest=predecessor_digest,
+        predecessor_ledger_sha256=sha256_prefixed("v7 predecessor ledger"),
+        posts=(
+            v8_post(1, "lordchrist-christmas-a12", "A12"),
+            v8_post(2, "lordchrist-christmas-a58", "A58"),
+        ),
+    )
+    v8_queue = v8_queue_model.model_dump(mode="json")
     v8_review = {
         "calendar": {
             "slots": [
@@ -636,6 +662,16 @@ def _v8_fixture(
                 {"scheduled_on": "2026-12-22", "slot": "morning", "publication_id": "lordchrist-christmas-a58"},
             ]
         }
+    }
+    v8_activation = {
+        "schema_name": cd.QUOTE_ACTIVATION_SCHEMA,
+        "schema_version": 2,
+        "release_id": v8_activation_release_id,
+        "channel_username": "@lordchrist",
+        "queue_digest": v8_queue_model.digest,
+        "review_sha256": sha256_prefixed(json.dumps(v8_review).encode("utf-8")),
+        "automatic_execution": True,
+        "intake_schema": "preaccepted-v1",
     }
     default_v8_ledger = {
         "release_id": "lordchrist-quote-v8-christmas-2026",
@@ -848,6 +884,117 @@ def test_cloud_v8_blocks_stray_unresolved_v7_entry_and_disabled_activation(tmp_p
     assert res_stale["action"] == "blocked"
     assert res_stale["reason"] == "v8_ledger_predecessor_digest_mismatch"
     assert stale_ledger.dispatches == []
+
+
+@pytest.mark.parametrize("automatic_execution", ["missing", None], ids=["missing", "null"])
+def test_cloud_v8_requires_explicit_automatic_execution(tmp_path: Path, automatic_execution: Any) -> None:
+    client = _v8_fixture()
+    if automatic_execution == "missing":
+        client.v8_activation.pop("automatic_execution")
+    else:
+        client.v8_activation["automatic_execution"] = automatic_execution
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+    decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
+    assert decision["action"] == "blocked"
+    assert decision["reason"] == "v8_automatic_execution_disabled"
+    assert client.dispatches == []
+
+
+def test_cloud_v8_rejects_activation_missing_model_required_field(tmp_path: Path) -> None:
+    client = _v8_fixture()
+    client.v8_activation.pop("review_sha256")
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+    decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
+    assert decision["action"] == "evidence_unknown"
+    assert decision["reason"] == "invalid_v8_activation_schema"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize("field", ["queue_digest", "review_sha256"])
+def test_cloud_v8_activation_binds_exact_queue_and_review_digests(tmp_path: Path, field: str) -> None:
+    client = _v8_fixture()
+    client.v8_activation[field] = "sha256:" + ("9" * 64)
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+    decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
+    assert decision["action"] == "evidence_unknown"
+    assert decision["reason"] == "v8_activation_digest_mismatch"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    ("effect", "expected_action", "expected_reason"),
+    [
+        ("impossible", "dispatch", "open_slot_pending_strict_next"),
+        (
+            "confirmed_absent",
+            "blocked",
+            "corrupt_terminal_entry:lordchrist-christmas-a12:skipped:confirmed_absent",
+        ),
+    ],
+    ids=["valid-impossible", "invalid-confirmed-absent"],
+)
+def test_cloud_v8_skipped_terminal_requires_impossible(
+    tmp_path: Path, effect: str, expected_action: str, expected_reason: str
+) -> None:
+    client = _v8_fixture(
+        v8_ledger={
+            "release_id": "lordchrist-quote-v8-christmas-2026",
+            "entries": {
+                "lordchrist-christmas-a12": {
+                    "state": "skipped",
+                    "provider_effect": effect,
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                    "published_at_utc": None,
+                },
+                "lordchrist-christmas-a58": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                    "published_at_utc": None,
+                },
+            },
+        }
+    )
+    morning = datetime(2026, 12, 22, 10, 15, tzinfo=MSK).astimezone(UTC)
+    decision = _lane(
+        cd.evaluate_and_dispatch(client, now_utc=morning, state_dir=tmp_path / effect, execute=True), "quote-batch"
+    )
+    assert decision["action"] == expected_action
+    assert decision["reason"] == expected_reason
+    if expected_action == "dispatch":
+        assert decision["publication_id"] == "lordchrist-christmas-a58"
+        assert len(client.dispatches) == 1
+    else:
+        assert client.dispatches == []
+
+
+def test_cloud_v8_published_terminal_requires_positive_message_id(tmp_path: Path) -> None:
+    client = _v8_fixture(
+        v8_ledger={
+            "release_id": "lordchrist-quote-v8-christmas-2026",
+            "entries": {
+                "lordchrist-christmas-a12": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "published_at_utc": "2026-12-21T17:10:00Z",
+                },
+                "lordchrist-christmas-a58": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                    "published_at_utc": None,
+                },
+            },
+        }
+    )
+    morning = datetime(2026, 12, 22, 10, 15, tzinfo=MSK).astimezone(UTC)
+    decision = _lane(cd.evaluate_and_dispatch(client, now_utc=morning, state_dir=tmp_path, execute=True), "quote-batch")
+    assert decision["action"] == "blocked"
+    assert decision["reason"] == "corrupt_terminal_entry:lordchrist-christmas-a12:published:verified"
+    assert client.dispatches == []
 
 
 def test_cloud_v8_rejects_invalid_timestamp_duplicate_mid_corrupt_terminal_and_manual_day(tmp_path: Path) -> None:

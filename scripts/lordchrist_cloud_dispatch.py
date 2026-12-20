@@ -28,7 +28,13 @@ from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
-from video_channel_manager.lordchrist_quote_batch import quote_calendar_boundary_block_reason, resolve_quote_slot
+from video_channel_manager.lordchrist_quote_batch import (
+    QuoteBatchActivation,
+    QuoteBatchQueue,
+    quote_calendar_boundary_block_reason,
+    resolve_quote_slot,
+    sha256_prefixed,
+)
 from video_channel_manager.telegram_evidence import unique_json_object
 
 REPO = "FedorMilovanov/video-channel-manager"
@@ -154,7 +160,7 @@ class DispatchDecision:
         return out
 
 
-def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, Any]:
+def _read_repo_json_with_bytes(client: GitHubClient, path: str, *, ref: str) -> tuple[dict[str, Any], bytes]:
     response = client.get_json(f"contents/{path}?ref={ref}")
     if (
         not isinstance(response, dict)
@@ -162,10 +168,15 @@ def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, A
         or not isinstance(response.get("content"), str)
     ):
         raise ValueError(f"unexpected GitHub contents response for {path}@{ref}")
-    raw = base64.b64decode(response["content"], validate=False).decode("utf-8")
-    parsed = json.loads(raw, object_pairs_hook=unique_json_object)
+    raw = base64.b64decode(response["content"], validate=False)
+    parsed = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_object)
     if not isinstance(parsed, dict):
         raise ValueError(f"expected JSON object for {path}@{ref}")
+    return parsed, raw
+
+
+def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, Any]:
+    parsed, _ = _read_repo_json_with_bytes(client, path, ref=ref)
     return parsed
 
 
@@ -360,11 +371,19 @@ def _evaluate_quote_batch(
                 action="evidence_unknown",
                 reason="invalid_v8_activation_schema",
             )
-        if "automatic_execution" in v8_activation and v8_activation["automatic_execution"] is not True:
+        if v8_activation.get("automatic_execution") is not True:
             return DispatchDecision(
                 lane="quote-batch",
                 action="blocked",
                 reason="v8_automatic_execution_disabled",
+            )
+        try:
+            activation = QuoteBatchActivation.model_validate(v8_activation)
+        except (TypeError, ValueError):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="invalid_v8_activation_schema",
             )
         v7_queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
         v7_ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
@@ -372,18 +391,28 @@ def _evaluate_quote_batch(
         if predecessor_block is not None:
             return predecessor_block
         queue = _read_repo_json(client, QUOTE_V8_QUEUE_PATH, ref=main_sha)
-        review = _read_repo_json(client, QUOTE_V8_REVIEW_PATH, ref=main_sha)
-        activation_release_id = v8_activation.get("release_id")
-        queue_release_id = queue.get("release_id")
-        if (
-            not isinstance(activation_release_id, str)
-            or not activation_release_id
-            or queue_release_id != activation_release_id
-        ):
+        review, review_bytes = _read_repo_json_with_bytes(client, QUOTE_V8_REVIEW_PATH, ref=main_sha)
+        try:
+            queue_model = QuoteBatchQueue.model_validate(queue)
+        except (TypeError, ValueError):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="invalid_v8_queue_schema",
+            )
+        activation_release_id = activation.release_id
+        queue_release_id = queue_model.release_id
+        if queue_release_id != activation_release_id:
             return DispatchDecision(
                 lane="quote-batch",
                 action="evidence_unknown",
                 reason="v8_release_id_mismatch",
+            )
+        if activation.queue_digest != queue_model.digest or activation.review_sha256 != sha256_prefixed(review_bytes):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="v8_activation_digest_mismatch",
             )
         v7_digest = v7_ledger.get("queue_digest")
         if not isinstance(v7_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", v7_digest) is None:
@@ -481,9 +510,7 @@ def _evaluate_quote_batch(
         effect = str(post_entry.get("provider_effect", ""))
         if state == "published":
             message_id = post_entry.get("message_id")
-            if effect != "verified" or (
-                "message_id" in post_entry and (type(message_id) is not int or message_id <= 0)
-            ):
+            if effect != "verified" or type(message_id) is not int or message_id <= 0:
                 return DispatchDecision(
                     lane="quote-batch",
                     action="blocked",
@@ -492,7 +519,7 @@ def _evaluate_quote_batch(
                 )
             continue
         if state == "skipped":
-            if effect != "confirmed_absent":
+            if effect != "impossible":
                 return DispatchDecision(
                     lane="quote-batch",
                     action="blocked",
