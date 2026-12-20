@@ -81,7 +81,8 @@ class LordchristQuizSpec(BaseModel):
     options: tuple[str, ...] = Field(min_length=2, max_length=10)
     correct_option_index: int = Field(ge=0)
     explanation: str = Field(min_length=10, max_length=200)
-    scripture_references: tuple[str, ...] = Field(min_length=1, max_length=8)
+    scripture_references: tuple[str, ...] = Field(default=(), max_length=8)
+    historical_references: tuple[str, ...] = Field(default=(), max_length=8)
     scheduled_at: datetime
     hashtags: str = Field(default="", max_length=120)
     layout: Literal["v1", "v2"] = "v1"
@@ -93,11 +94,26 @@ class LordchristQuizSpec(BaseModel):
             raise ValueError("quiz scheduled_at must be timezone-aware")
         if self.layout == "v1" and not self.hashtags.strip():
             raise ValueError("layout v1 quiz specs require hashtags")
-        if self.layout == "v2" and not any(reference in self.explanation for reference in self.scripture_references):
+        if not self.scripture_references and not self.historical_references:
+            raise ValueError("quiz requires a scripture or historical source reference")
+        if self.layout == "v1" and (not self.scripture_references or self.historical_references):
+            raise ValueError("historical source questions require clean layout v2")
+        if (
+            self.layout == "v2"
+            and self.scripture_references
+            and not any(reference in self.explanation for reference in self.scripture_references)
+        ):
             raise ValueError(
                 "layout v2 quiz specs must cite at least one scripture reference in the "
                 "post-vote explanation (references are never shown before voting)"
             )
+        if self.historical_references:
+            if self.layout != "v2" or not self.trainer_cta:
+                raise ValueError("historical source questions require clean layout v2 and trainer CTA")
+            if "\n\n" not in self.explanation or not any(
+                reference in self.explanation.split("\n\n")[-1] for reference in self.historical_references
+            ):
+                raise ValueError("historical source must be cited in the post-vote source line")
         if any(not option.strip() or len(option) > 100 for option in self.options):
             raise ValueError("quiz options must contain 1..100 visible characters")
         if len({option.casefold() for option in self.options}) != len(self.options):
@@ -106,6 +122,8 @@ class LordchristQuizSpec(BaseModel):
             raise ValueError("quiz correct_option_index is outside the options list")
         if any(not reference.strip() for reference in self.scripture_references):
             raise ValueError("quiz scripture references must be non-empty")
+        if any(not reference.strip() for reference in self.historical_references):
+            raise ValueError("quiz historical references must be non-empty")
         if self.trainer_cta:
             if self.layout != "v2":
                 raise ValueError("trainer CTA requires clean quiz layout v2")
@@ -337,6 +355,9 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
         reviewer = review.get("reviewed_by")
         preparer = review.get("prepared_by")
         review_url = review.get("review_url")
+        item_requirements: tuple[str, ...] = requirements if spec.scripture_references else requirements[1:]
+        if spec.historical_references:
+            item_requirements += ("source_context_checked",)
         if (
             review.get("publication_id") != spec.publication_id
             or review.get("source_sha256") != spec_source_sha256(spec)
@@ -350,7 +371,7 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
             or not isinstance(review_url, str)
             or not review_url.startswith("https://github.com/FedorMilovanov/video-channel-manager/pull/")
             or "#pullrequestreview-" not in review_url
-            or any(review.get(field) is not True for field in requirements)
+            or any(review.get(field) is not True for field in item_requirements)
         ):
             raise ValueError(
                 f"future quiz editorial approval missing exact independent evidence for {spec.publication_id}"
