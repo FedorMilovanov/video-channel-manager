@@ -153,4 +153,16 @@ def test_operational_docs_reflect_merged_v4_without_claiming_delivery() -> None:
     assert "merged in PR #1317" in publisher_runbook
     assert "present in the merged `main` implementation (PR #1317)" in publisher_runbook
     assert "does not prove live writer execution" in publisher_runbook
+    assert "`lordchrist-quote-v7-christmas-2026`" in publisher_runbook
+    assert "`intake_schema: preaccepted-v1`" in publisher_runbook
+    assert "checked-in artifacts establish package admission" in publisher_runbook
+    assert (
+        "A delivery claim\nrequires the exact verified protected receipt and public Telegram readback."
+        in publisher_runbook
+    )
+    assert "This quote batch is separate from Charnock V4" in publisher_runbook
+    assert "read the protected Charnock Telegraph ledger and refuse an unresolved" in publisher_runbook
+    assert "checks the exact protected quote-batch ledger before preparation and before" in publisher_runbook
+    assert "contains no admitted successor activation/queue/review package" not in publisher_runbook
+    assert "no real V2 package is admitted" not in publisher_runbook
     assert "These local changes are not evidence" not in publisher_runbook
