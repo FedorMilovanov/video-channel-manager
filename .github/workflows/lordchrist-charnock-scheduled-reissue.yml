@@ -202,6 +202,15 @@ jobs:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ steps.due.outputs.mode == 'send' && secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN || '' }}
         run: bash scripts/lordchrist_charnock_reschedule.sh
 
+      - name: Archive Charnock receipt evidence before job exit
+        if: always() && steps.due.outputs.publication_id != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: charnock-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .runtime/charnock-receipts
+          if-no-files-found: ignore
+          retention-days: 30
+
   rejected-manual-dispatch:
     if: >-
       github.event_name == 'workflow_dispatch' &&
