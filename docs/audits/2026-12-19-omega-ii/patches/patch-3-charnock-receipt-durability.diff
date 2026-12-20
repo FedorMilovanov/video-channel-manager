@@ -1,0 +1,210 @@
+diff --git a/.github/workflows/lordchrist-charnock-scheduled-reissue.yml b/.github/workflows/lordchrist-charnock-scheduled-reissue.yml
+index dc370dc..3393bf5 100644
+--- a/.github/workflows/lordchrist-charnock-scheduled-reissue.yml
++++ b/.github/workflows/lordchrist-charnock-scheduled-reissue.yml
+@@ -202,6 +202,15 @@ jobs:
+           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ steps.due.outputs.mode == 'send' && secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN || '' }}
+         run: bash scripts/lordchrist_charnock_reschedule.sh
+ 
++      - name: Archive Charnock receipt evidence before job exit
++        if: always() && steps.due.outputs.publication_id != ''
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: charnock-receipt-${{ github.run_id }}-${{ github.run_attempt }}
++          path: .runtime/charnock-receipts
++          if-no-files-found: ignore
++          retention-days: 30
++
+   rejected-manual-dispatch:
+     if: >-
+       github.event_name == 'workflow_dispatch' &&
+diff --git a/scripts/lordchrist_charnock_reschedule.sh b/scripts/lordchrist_charnock_reschedule.sh
+index bc9b8dc..2a8760b 100644
+--- a/scripts/lordchrist_charnock_reschedule.sh
++++ b/scripts/lordchrist_charnock_reschedule.sh
+@@ -41,17 +41,27 @@ stage() {
+ }
+ 
+ persist() {
++  local stage_label="$1"
++  local receipt_dir=".runtime/charnock-receipts"
++  mkdir -p "$receipt_dir"
+   git -C "$state_dir" add -- "$ledger_rel"
+   if git -C "$state_dir" diff --cached --quiet; then
+-    echo "Charnock incident state has no new record: $1" >&2
++    echo "Charnock incident state has no new record: $stage_label" >&2
++    exit 3
++  fi
++  git -C "$state_dir" commit -m "chore(lordchrist): Charnock scheduled reissue $PUBLICATION_ID ($stage_label)"
++  if ! git -C "$state_dir" push origin HEAD:state/lordchrist-telegram; then
++    cp "$LEDGER_PATH" "$receipt_dir/${PUBLICATION_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${stage_label}-ledger.json" || true
++    echo "Charnock state push failed during $stage_label; local ledger preserved in $receipt_dir" >&2
+     exit 3
+   fi
+-  git -C "$state_dir" commit -m "chore(lordchrist): Charnock scheduled reissue $PUBLICATION_ID ($1)"
+-  git -C "$state_dir" push origin HEAD:state/lordchrist-telegram
+   local local_sha remote_sha
+   local_sha="$(git -C "$state_dir" rev-parse HEAD)"
+   remote_sha="$(git ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
+-  [[ "$local_sha" == "$remote_sha" ]] || exit 3
++  if [[ "$local_sha" != "$remote_sha" ]]; then
++    cp "$LEDGER_PATH" "$receipt_dir/${PUBLICATION_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${stage_label}-ledger.json" || true
++    exit 3
++  fi
+ }
+ 
+ current_main_ci
+@@ -73,7 +83,10 @@ fi
+ stage prepare
+ persist "prepare"
+ current_main_ci
+-stage send
++receipt_dir=".runtime/charnock-receipts"
++mkdir -p "$receipt_dir"
++receipt_file="$receipt_dir/${PUBLICATION_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
++stage send | tee "$receipt_file"
+ persist "provider-receipt"
+ sleep 10
+ stage verify
+diff --git a/tests/test_lordchrist_charnock_receipt_durability.py b/tests/test_lordchrist_charnock_receipt_durability.py
+new file mode 100644
+index 0000000..e2e4caf
+--- /dev/null
++++ b/tests/test_lordchrist_charnock_receipt_durability.py
+@@ -0,0 +1,136 @@
++from __future__ import annotations
++
++import json
++import os
++import subprocess
++from pathlib import Path
++
++import yaml
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def test_charnock_workflow_archives_receipt_with_always_condition() -> None:
++    workflow = yaml.safe_load(
++        (ROOT / ".github/workflows/lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
++    )
++    steps = workflow["jobs"]["scheduled-reissue"]["steps"]
++    archive_steps = [
++        s
++        for s in steps
++        if isinstance(s, dict) and s.get("name") == "Archive Charnock receipt evidence before job exit"
++    ]
++    assert len(archive_steps) == 1
++    step = archive_steps[0]
++    assert "always()" in str(step["if"])
++    assert "steps.due.outputs.publication_id != ''" in str(step["if"])
++    assert step["with"]["path"] == ".runtime/charnock-receipts"
++    assert step["with"]["if-no-files-found"] == "ignore"
++
++
++def test_charnock_reschedule_preserves_receipt_when_persist_push_conflicts(tmp_path: Path) -> None:
++    bare = tmp_path / "remote.git"
++    subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
++
++    seed = tmp_path / "seed"
++    subprocess.run(["git", "init", str(seed)], check=True, capture_output=True)
++    subprocess.run(["git", "-C", str(seed), "config", "user.name", "t"], check=True)
++    subprocess.run(["git", "-C", str(seed), "config", "user.email", "t@t"], check=True)
++    ledger_rel = "content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
++    (seed / Path(ledger_rel).parent).mkdir(parents=True, exist_ok=True)
++    (seed / ledger_rel).write_text(json.dumps({"entries": []}), encoding="utf-8")
++    subprocess.run(["git", "-C", str(seed), "add", "-A"], check=True)
++    subprocess.run(["git", "-C", str(seed), "commit", "-m", "init"], check=True, capture_output=True)
++    subprocess.run(
++        ["git", "-C", str(seed), "push", str(bare), "HEAD:refs/heads/state/lordchrist-telegram"],
++        check=True,
++        capture_output=True,
++    )
++    main_sha = subprocess.run(
++        ["git", "-C", str(seed), "rev-parse", "HEAD"],
++        check=True,
++        capture_output=True,
++        text=True,
++    ).stdout.strip()
++    subprocess.run(
++        ["git", "-C", str(seed), "push", str(bare), "HEAD:refs/heads/main"],
++        check=True,
++        capture_output=True,
++    )
++
++    runner = tmp_path / "runner"
++    subprocess.run(["git", "clone", str(bare), str(runner)], check=True, capture_output=True)
++    (runner / "scripts").mkdir(parents=True, exist_ok=True)
++    (runner / "scripts" / "lordchrist_charnock_reschedule.sh").write_text(
++        (ROOT / "scripts" / "lordchrist_charnock_reschedule.sh").read_text(encoding="utf-8"),
++        encoding="utf-8",
++    )
++
++    bin_dir = tmp_path / "bin"
++    bin_dir.mkdir()
++    (bin_dir / "gh").write_text(f"#!/usr/bin/env bash\necho '{main_sha}'\n", encoding="utf-8")
++    os.chmod(bin_dir / "gh", 0o755)
++    (bin_dir / "python").write_text(
++        f"""#!/usr/bin/env python3
++import json, subprocess, sys
++from pathlib import Path
++
++args = sys.argv[1:]
++if "telegram_github_quality_gate" in " ".join(args):
++    sys.exit(0)
++if "lordchrist_charnock_reschedule" in " ".join(args):
++    stage = args[2]
++    ledger_path = Path(".state/lordchrist/{ledger_rel}")
++    data = json.loads(ledger_path.read_text())
++    if stage == "prepare":
++        data["entries"].append({{"publication_id": "charnock-10", "state": "claimed"}})
++        ledger_path.write_text(json.dumps(data))
++    elif stage == "send":
++        racer = Path({str(tmp_path / 'racer')!r})
++        subprocess.run(["git", "clone", "-b", "state/lordchrist-telegram", {str(bare)!r}, str(racer)], check=True, capture_output=True)
++        subprocess.run(["git", "-C", str(racer), "config", "user.name", "r"], check=True)
++        subprocess.run(["git", "-C", str(racer), "config", "user.email", "r@r"], check=True)
++        (racer / "quote.txt").write_text("concurrent quote commit")
++        subprocess.run(["git", "-C", str(racer), "add", "quote.txt"], check=True)
++        subprocess.run(["git", "-C", str(racer), "commit", "-m", "concurrent"], check=True, capture_output=True)
++        subprocess.run(["git", "-C", str(racer), "push", "origin", "HEAD:state/lordchrist-telegram"], check=True, capture_output=True)
++        data["entries"][0].update({{"state": "sent", "new_message_id": 8888}})
++        ledger_path.write_text(json.dumps(data))
++        print(json.dumps({{"stage": "sent", "publication_id": "charnock-10", "message_id": 8888, "presentation_status": "matched"}}))
++sys.exit(0)
++""",
++        encoding="utf-8",
++    )
++    os.chmod(bin_dir / "python", 0o755)
++
++    env = os.environ.copy()
++    env.update(
++        {
++            "PATH": f"{bin_dir}:{env['PATH']}",
++            "GITHUB_RUN_ID": "9001",
++            "GITHUB_RUN_ATTEMPT": "1",
++            "GITHUB_REF": "refs/heads/main",
++            "GITHUB_EVENT_NAME": "schedule",
++            "GITHUB_REPOSITORY": "FedorMilovanov/video-channel-manager",
++            "GITHUB_SHA": main_sha,
++            "PUBLICATION_ID": "charnock-10",
++            "LEDGER_PATH": f".state/lordchrist/{ledger_rel}",
++            "RECOVERY_MODE": "send",
++            "RECOVERY_READBACK_ONLY": "false",
++        }
++    )
++    proc = subprocess.run(
++        ["bash", "scripts/lordchrist_charnock_reschedule.sh"],
++        cwd=runner,
++        env=env,
++        capture_output=True,
++        text=True,
++        check=False,
++    )
++    assert proc.returncode == 3
++    receipt = runner / ".runtime/charnock-receipts/charnock-10-9001-1.json"
++    ledger_snap = runner / ".runtime/charnock-receipts/charnock-10-9001-1-provider-receipt-ledger.json"
++    assert receipt.is_file()
++    assert ledger_snap.is_file()
++    assert json.loads(receipt.read_text(encoding="utf-8"))["message_id"] == 8888
++    assert json.loads(ledger_snap.read_text(encoding="utf-8"))["entries"][0]["new_message_id"] == 8888
