@@ -1,6 +1,10 @@
-# FORTIS current-tree validation — main-synced pre-push checkpoint
+# FORTIS current-tree validation — historical and follow-up checkpoints
 
-Base: merge commit `36b76b3005ba1be49cb94876abf58ab555b3340b`, which syncs the working branch through `origin/main@1923ef804a2dcba4016badc1d4ee589225aa02c1`. The validation below covers the local H09 owner-snapshot revalidation change, its regression tests, and updated verification artifacts. It is local evidence only; it does not claim GitHub CI or production verification.
+The original main-synced pre-push validation is retained below for history only. It is superseded by the exact-code-head follow-up validation appended at the end; do not treat the earlier results as certification of PR #1323.
+
+## Historical main-synced pre-push checkpoint
+
+Base: merge commit `36b76b3005ba1be49cb94876abf58ab555b3340b`, which syncs the working branch through `origin/main@1923ef804a2dcba4016badc1`. The validation below covers that earlier H09 owner-snapshot revalidation change and is local evidence only; it does not claim GitHub CI or production verification.
 
 ## Targeted regressions
 
@@ -34,3 +38,37 @@ Result: **7680 passed, 5 skipped, 27 subtests passed in 242.27s**. The coverage 
 ## Explicit limits and CI status
 
 The `msvcrt` branch was simulated on Linux; no actual Windows Python runtime was available locally. No live VK/Telegram provider calls, real publications, or provider mutations were made; tests used local/mock fixtures. At this checkpoint the updated local diff had not yet been pushed, so exact-head hosted CI was **NOT VERIFIED**. The existing remote checks apply to the older published head and do not certify this diff.
+
+## Follow-up PR #1323 — validation on exact code head
+
+PR: https://github.com/FedorMilovanov/video-channel-manager/pull/1323
+Code-under-test: `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`
+Base/parent: `origin/main@68f77151dc63b135ffce64fa9d9f27e2cd798d0b` (PR #1321)
+Relative to this base, the code change is limited to exactly three files: `flood_control.py`, `test_vk_flood_control.py`, and `fortis_mutation_certification.py`.
+
+### Targeted VK lock regressions
+
+Command:
+`PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_lock_reclaim_toctou.py`
+
+Result: **70 passed**.
+
+### Full suite and coverage
+
+Result on the code tree: **7700 passed, 5 skipped, 27 subtests**. Optional Playwright and Pillow packages were absent in this run; the five skips reflect those optional integrations.
+Coverage: **90.739490% (53745/59230)**. `scripts/coverage_ratchet.py --report coverage.json --register docs/operations/coverage-ratchet.json` passed with **356/356 modules at or above recorded floors**; `flood_control.py` measured **94.791667%**. The coverage-ratchet registry was not changed.
+
+### Security and static checks
+
+- `fortis_h09_lock.py`: **4/4 passed**.
+- `fortis_h12_claim.py`: **3/3 passed**.
+- `fortis_mutation_certification.py`: **14/14 mutants killed**; watched files byte-identical to their starting contents after each mutation cycle.
+- Mypy for `src/video_channel_manager/platforms/vk/flood_control.py`, Ruff check, Ruff format check for the three changed files, and `git diff --check`: passed.
+
+### Hosted CI for exact pushed code head
+
+At the pre-merge snapshot, all **14/14** PR #1323 hosted checks had succeeded at `headRefOid=7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`: Early lint and scope; quality (3.11/3.12/3.13); PowerShell Linux 7 and Windows 5.1/7; gitleaks; provider-inert-quality; permanent-feed-contract; milovi-gap-read; local-delivery; harvest; and build-review-artifact. GitHub then recorded PR #1323 as MERGED at `2026-12-20T11:36:18Z`, by `FedorMilovanov`, with merge commit `d55e95947e820a6c51e73d3a1c6d868015cd7ffa`. The merged head is the tested code commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`; this agent did not invoke a merge command.
+
+Audit-evidence commit `87fdc16bafe274f2d710f855d3d9b8daef2db688` was committed at `2026-12-20T11:37:52Z`, after the PR merge, and therefore is not included in `main`; the three audit documentation files remain on the topic branch. A separate documentation-only PR #1324 was subsequently opened to propose those files and has not been merged. No revert or additional merge action was performed.
+
+Limitation: Linux simulation covers the `msvcrt` branch; an actual Windows Python runtime was not available locally. Windows PowerShell hosted checks do not assert native Windows Python behavior. No provider calls, publications, or live mutations were made.

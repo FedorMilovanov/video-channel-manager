@@ -1,7 +1,12 @@
-# FORTIS verification log — 2026-12-20T07:48:59Z
+# FORTIS verification log — historical checkpoints and follow-up PR #1323
+
+This file preserves earlier verification checkpoints for traceability. The current follow-up evidence is appended at the end and supersedes those pre-follow-up results for the VK flood-control change. Earlier sections are historical and do not certify the follow-up code head.
+
+## Historical pre-follow-up checkpoint
+Recorded: 2026-12-20T07:48:59Z
 
 Code-under-test: 710d5a1d588776f24f9b2e2ab9d7d08af79c2383
-Main base for this sync: cd03f60d60ae4d4b173cc13b012aaa8b4ecaa553
+Main base for that sync: cd03f60d60ae4d4b173cc13b012aaa8b4ecaa553
 
 ## H09 VK flood-control lock liveness
 PASS  RED live-holder lock stolen by pre-remediation code         ENTERED
@@ -114,3 +119,29 @@ The preceding results are preserved as the earlier checkpoint on `710d5a1d` / th
 ## Main-synced continuation validation — pre-push checkpoint
 
 After merging `origin/main@1923ef804a2dcba4016badc1d4ee589225aa02c1` (local merge commit `36b76b3005ba1be49cb94876abf58ab555b3340b`), the current worktree validation recorded in `verify/fortis_current_tree_validation.log` is: **321 targeted tests passed; full suite 7680 passed, 5 skipped, 27 subtests; coverage 356/356 at 90.731583%; H09/H12 4/4 and 3/3; mutation 14/14; patch reproduction 8/8 original-base + 20/20 main-synced paths**. Ruff, format, mypy, workflow YAML, extracted bash syntax, and `git diff --check` passed. These are local results, not GitHub CI or production evidence. Actual Windows Python runtime and exact-head CI for this main-synced diff were NOT VERIFIED at this pre-push checkpoint; no live provider operations were performed.
+
+## Follow-up PR #1323 — exact code-head validation
+
+PR: https://github.com/FedorMilovanov/video-channel-manager/pull/1323
+Code-under-test: `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`
+Base/parent: `origin/main@68f77151dc63b135ffce64fa9d9f27e2cd798d0b` (merged PR #1321)
+The code commit changes exactly three files relative to that base: `src/video_channel_manager/platforms/vk/flood_control.py`, `tests/test_vk_flood_control.py`, and `docs/audits/vcm-omega-3/verify/fortis_mutation_certification.py`.
+
+### Local verification on this tree
+
+- Focused VK lock regression command (`tests/test_vk_flood_control.py`, `tests/test_vk_lock.py`, `tests/test_lock_reclaim_toctou.py`): **70 passed**.
+- Full pytest suite: **7700 passed, 5 skipped, 27 subtests**.
+- Coverage: **90.739490% (53745/59230)**; `scripts/coverage_ratchet.py --report coverage.json --register docs/operations/coverage-ratchet.json`: **356/356 modules at or above unchanged floors**. `flood_control.py`: **94.791667%**. `docs/operations/coverage-ratchet.json` remained unchanged.
+- `fortis_h09_lock.py`: **4/4**; `fortis_h12_claim.py`: **3/3**; `fortis_mutation_certification.py`: **14/14 mutants killed**, watched source files byte-identical after restoration.
+- Mypy for `flood_control.py`, Ruff check, Ruff format check for the three changed files, and `git diff --check`: passed.
+- Full suite was run with optional Playwright and Pillow packages absent, accounting for the five skips; coverage floors were not altered.
+
+### Hosted checks on the exact pushed code head
+
+At the pre-merge status snapshot, `gh pr view 1323` reported `headRefOid=7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`, `state=OPEN`, and `mergeStateStatus=CLEAN`. All **14/14** hosted status checks completed successfully: Early lint and scope; quality (Python 3.11, 3.12, 3.13); PowerShell Linux 7, Windows 5.1 and Windows 7; gitleaks; provider-inert-quality; permanent-feed-contract; milovi-gap-read; local-delivery; harvest; and build-review-artifact. CI run IDs: `50619282093` (CI matrix), `50619282074`, `50619282072`, `50619282077`, `50619282106`, `50619282091`, `50619282080`, and `50619282100`.
+
+The Windows PowerShell checks are not a native Windows Python runtime test. The `msvcrt` lock path was simulated on Linux; a real Windows Python runtime was not run locally. No VK/Telegram provider calls, real publications, or provider mutations were performed.
+
+### Subsequent repository-state update
+
+GitHub now reports PR #1323 **MERGED** at `2026-12-20T11:36:18Z`, merged by `FedorMilovanov`, with merge commit `d55e95947e820a6c51e73d3a1c6d868015cd7ffa`. The merged PR head is the tested code commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`; all 14 checks above were green before merge. This agent did not invoke a merge command. Audit-evidence commit `87fdc16bafe274f2d710f855d3d9b8daef2db688` was committed at `2026-12-20T11:37:52Z`, after the merge, so it is not part of `main`; it remains on the topic branch. A separate documentation-only PR #1324 was subsequently opened to propose the three audit files; it has not been merged. No revert or additional merge action was performed.
