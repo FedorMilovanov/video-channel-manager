@@ -2482,6 +2482,7 @@ def test_scheduled_batch_entrypoint_offline_runs_full_transaction_once(
         items=context_items,
     )
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: context)
+    monkeypatch.setattr(publisher, "load_v8_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: args["predecessor_queue"])
     monkeypatch.setattr(publisher, "target_from_provider", lambda: (args["target"], "offline"))
     monkeypatch.setenv(
@@ -2627,6 +2628,7 @@ def test_scheduled_entrypoint_one_two_and_three_slots_end_to_end(
         items={post.publication_id: item for post, item in zip(queue.posts, items, strict=True)},
     )
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: context)
+    monkeypatch.setattr(publisher, "load_v8_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: args["predecessor_queue"])
     monkeypatch.setenv(
         "GITHUB_WORKFLOW_REF",
@@ -2721,6 +2723,7 @@ def _offline_batch_initialization_fixture(tmp_path: Path, monkeypatch: pytest.Mo
         items={post.publication_id: item for post, item in zip(queue.posts, items, strict=True)},
     )
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: context)
+    monkeypatch.setattr(publisher, "load_v8_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: args["predecessor_queue"])
 
     def verify_offline_origin(checkout):
@@ -3386,6 +3389,7 @@ def test_scheduled_batch_entrypoint_rejects_foreign_trigger_before_preflight(
 
     monkeypatch.setattr(publisher, "_state_git", source_git)
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: None)
+    monkeypatch.setattr(publisher, "load_v8_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: pytest.fail("unexpected state read"))
     monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("unexpected provider read"))
     result = publisher.run_scheduled_batch(
@@ -3437,6 +3441,7 @@ def test_canonical_batch_schedule_crons_match_workflow_and_accept_delayed_cron(
 
     monkeypatch.setattr(publisher, "_state_git", source_git)
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: None)
+    monkeypatch.setattr(publisher, "load_v8_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: {"status": "inactive", "reason": "ok"})
     result = publisher.run_scheduled_batch(
         tmp_path, github_get=lambda *_a: pytest.fail("unexpected GitHub read"), github_token="offline"
