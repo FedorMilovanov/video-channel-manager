@@ -53,7 +53,7 @@
       "intake_acceptance": {
         "schema_name": "lordchrist.quote-preaccepted-v1",
         "release_id": "lordchrist-quote-v7-christmas-2026",
-        "accepted_by": "Owner instruction in conversation, 20 December 2026; preparation by session agent",
+        "accepted_by": "Publication authorized by owner; rights acceptance not established; prepared by session agent",
         "accepted_at_utc": "2026-12-20T07:04:45Z",
         "source_evidence": "https://baptistcatechism.org/watson1692/30; independent source and context comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322",
         "translation_evidence": "Independent source and Russian comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322; exact hashes retained",
@@ -91,7 +91,7 @@
       "intake_acceptance": {
         "schema_name": "lordchrist.quote-preaccepted-v1",
         "release_id": "lordchrist-quote-v7-christmas-2026",
-        "accepted_by": "Owner instruction in conversation, 20 December 2026; preparation by session agent",
+        "accepted_by": "Publication authorized by owner; rights acceptance not established; prepared by session agent",
         "accepted_at_utc": "2026-12-20T07:04:45Z",
         "source_evidence": "https://www.spurgeon.org/sermons/the-death-of-christ; independent source and context comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322",
         "translation_evidence": "Independent source and Russian comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322; exact hashes retained",
