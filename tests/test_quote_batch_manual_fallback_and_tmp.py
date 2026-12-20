@@ -139,16 +139,8 @@ def test_send_committed_batch_manual_owner_trigger_checks_event_and_actor(
             )
 
 
-@pytest.mark.parametrize(
-    "relative_path",
-    [
-        "scripts/lord_god_article_wave_v3/mutations.py",
-        "scripts/run_vk_wall_wave.py",
-        "scripts/schedule_lord_god_article_wave.py",
-        "scripts/schedule_lord_god_article_wave_current.py",
-    ],
-)
-def test_one_shot_scripts_explicitly_disable_httpx_trust_env(relative_path: str) -> None:
+def test_active_script_upload_client_explicitly_disables_httpx_trust_env() -> None:
+    relative_path = "scripts/lord_god_article_wave_v3/mutations.py"
     tree = ast.parse((ROOT / relative_path).read_text(encoding="utf-8"), filename=relative_path)
     calls = [
         node

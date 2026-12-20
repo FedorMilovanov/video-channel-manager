@@ -109,10 +109,7 @@ def _verify_required_urls(policy: dict[str, Any]) -> dict[str, Any]:
         }
     )
     with httpx.Client(
-        timeout=30.0,
-        follow_redirects=True,
-        headers={"User-Agent": "video-channel-manager/0.1"},
-        trust_env=False,
+        timeout=30.0, follow_redirects=True, headers={"User-Agent": "video-channel-manager/0.1"}
     ) as client:
         for url in required_urls:
             response = client.get(url)

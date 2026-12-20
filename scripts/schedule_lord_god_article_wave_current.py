@@ -209,7 +209,6 @@ def install_explicit_photo_flow(module: Any) -> None:
             headers=headers,
             follow_redirects=True,
             timeout=45.0,
-            trust_env=False,
         ) as http:
             for operation in policy["operations"]:
                 operation_id = str(operation["operation_id"])
@@ -270,7 +269,6 @@ def install_explicit_photo_flow(module: Any) -> None:
             headers=headers,
             follow_redirects=True,
             timeout=45.0,
-            trust_env=False,
         ) as http:
             image_response = http.get(image_url)
             image_response.raise_for_status()
@@ -288,7 +286,6 @@ def install_explicit_photo_flow(module: Any) -> None:
         with httpx.Client(
             follow_redirects=True,
             timeout=UPLOAD_TIMEOUT_SECONDS,
-            trust_env=False,
         ) as http:
             upload_response = http.post(
                 upload_url,
