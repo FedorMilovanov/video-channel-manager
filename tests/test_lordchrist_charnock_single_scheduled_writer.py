@@ -14,16 +14,27 @@ def _cron_triggers(filename: str) -> list[str]:
 
 
 def test_only_charnock_reissue_owns_tuesday_friday_midday_schedule() -> None:
+    prefire_triggers = ["7 3 * * 2,5", "37 4 * * 2,5", "13 6 * * 2,5"]
     approved_triggers = ["5 9 * * 2,5", "11 9 * * 2,5", "37 9 * * 2,5", "11 10 * * 2,5"]
-    assert _cron_triggers("lordchrist-charnock-scheduled-reissue.yml") == [*approved_triggers, "19 8 * * *"]
+    expected_send_triggers = [*prefire_triggers, *approved_triggers]
+    assert _cron_triggers("lordchrist-charnock-scheduled-reissue.yml") == [*expected_send_triggers, "19 8 * * *"]
     assert _cron_triggers("lordchrist-telegraph-poster.yml") == []
     assert _cron_triggers("lordchrist-telegram-poster.yml") == []
     all_midday_owners = {
         workflow.name
         for workflow in WORKFLOWS.glob("lordchrist-*.yml")
-        if set(approved_triggers) & set(_cron_triggers(workflow.name))
+        if set(expected_send_triggers) & set(_cron_triggers(workflow.name))
     }
     assert all_midday_owners == {"lordchrist-charnock-scheduled-reissue.yml"}
+
+    # Verify early pre-fire crons cover measured +3h..+7h GitHub Actions cron lag inside 12:05-13:59 MSK.
+    utc_minutes = [int(expr.split()[1]) * 60 + int(expr.split()[0]) for expr in expected_send_triggers]
+    window_start_utc = 9 * 60 + 5  # 12:05 MSK
+    window_end_utc = 10 * 60 + 59  # 13:59 MSK
+    for lag_minutes in (0, 180, 270, 360, 420):
+        assert any(window_start_utc <= start + lag_minutes <= window_end_utc for start in utc_minutes), (
+            f"no Charnock cron hits 12:05-13:59 MSK at lag={lag_minutes}m"
+        )
 
 
 def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -> None:
@@ -31,7 +42,10 @@ def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -
     assert "run-name:" in data and "inputs.publication_id || github.event.schedule" in data
     assert "LORDCHRIST_CHARNOCK_RECOVERY_V4_ENABLED" in data
     assert "LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256" in data
+    assert "now.hour < 12 or (now.hour == 12 and now.minute < 5)" in data
+    assert 'print("Pre-window scheduled attempt (before 12:05 MSK); no provider effect")' in data
     assert "now.hour not in (12,13)" in data
+    assert 'raise SystemExit("Late scheduled run: no catch-up")' in data
     # Draft V4 is a clean no-op; scheduled V4 needs exact execution digests, not duplicate item receipts.
     assert 'entries=load_recovery_calendar_v4(Path("."),require_approved=False)' in data
     assert 'approved_entries=load_recovery_calendar_v4(Path("."),require_approved=True)' in data
