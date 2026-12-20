@@ -13,7 +13,11 @@ BASE_PATCHES = (
     "02-telegram-dispatch-claim-lease.applied.patch",
     "03-fortis-regression-and-workflow-paths.applied.patch",
 )
-MAIN_PATCHES = (*BASE_PATCHES, "04-fortis-quote-batch-claim-lease-integration.applied.patch")
+MAIN_PATCHES = (
+    *BASE_PATCHES,
+    "04-fortis-quote-batch-claim-lease-integration.applied.patch",
+    "05-fortis-claim-lease-workflow-readers.applied.patch",
+)
 BASE_PATHS = (
     "src/video_channel_manager/platforms/vk/flood_control.py",
     "src/video_channel_manager/telegram_dispatch_claim.py",
@@ -34,6 +38,10 @@ MAIN_PATHS = (
     "scripts/wave-executors.json",
     "src/video_channel_manager/lordchrist_cross_track_effect_guard.py",
     "tests/test_lordchrist_quote_batch.py",
+    ".github/workflows/legendary-poet-illustrated-quiz.yml",
+    ".github/workflows/svodka-reconcile-skipped-send.yml",
+    "tests/test_legendary_poet_illustrated_quiz.py",
+    "tests/test_svodka_reconciliation_workflow.py",
 )
 
 
@@ -53,8 +61,11 @@ def apply_stack(worktree: Path, ref: str, patches: tuple[str, ...], registered: 
     registered.append(worktree)
     for patch_name in patches:
         patch = PATCH_DIR / patch_name
-        run(["git", "-C", str(worktree), "apply", "--check", str(patch)])
-        run(["git", "-C", str(worktree), "apply", str(patch)])
+        # Patch 01 is intentionally zero-context so its audit artifact has no
+        # whitespace-only context lines; the stack is pinned to immutable refs
+        # and verified byte-for-byte below.
+        run(["git", "-C", str(worktree), "apply", "--unidiff-zero", "--check", str(patch)])
+        run(["git", "-C", str(worktree), "apply", "--unidiff-zero", str(patch)])
         print(f"APPLIED {patch_name} to {ref[:12]}")
 
 

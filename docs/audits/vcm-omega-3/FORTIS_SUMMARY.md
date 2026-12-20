@@ -8,12 +8,12 @@
 
 | # | Дефект | Действие | Статус |
 |---|--------|----------|--------|
-| F1 | **H09** — `VkFloodControlGate._mutation_lock` крадёт lock живого процесса по возрасту >30 c | Принят patch, **переданный AXIOM** (`docs/audits/vcm-omega-2/patches/02-…`), применён в `src/`; добавлены 18 тестов flood-control | GREEN, 4/4 проверки |
+| F1 | **H09** — `VkFloodControlGate._mutation_lock` крадёт lock живого процесса по возрасту >30 c | Принят patch, **переданный AXIOM** (`docs/audits/vcm-omega-2/patches/02-…`), применён в `src/`; добавлены 23 теста flood-control относительно базы | GREEN, 4/4 проверки |
 | F2 | **H12** — необратимо зависший dispatch claim | Добавлен lease (`claim.meta.json`: pid/started_at/envelope_sha256) в ту же транзакцию + read-only `inspect-claim` с выводом `live_claim` / `stale_claim_proven_dead_holder`; `resend_permitted=false` всегда | GREEN, 3/3 проверки |
 | F3 | **H14** — общий concurrency mutex | Изменений **не внесено** (обоснование ниже); добавлен тест, закрепляющий безопасную политику | политика закреплена |
 | F4 | **H07** — потеря квитанции Charnock | Собственные proposed-патчи **отозваны** как устаревший дубликат (VERITAS: `04` не применяется к `aa52647f`, `05` — конкурирующая реализация); эталон — VERITAS `patch-3`, указатель `patches/06-…POINTER.md` | передано CHRONOS |
 | F5 | PID-проба на Windows/POSIX | Переиспользован `platforms/vk/lock._pid_is_running` (Windows-ветка через `OpenProcess`/`GetExitCodeProcess`); добавлен тест live/dead PID + тест делегирования | GREEN |
-| F6 | Мутационная сертификация H09/H12 | `verify/fortis_mutation_certification.py`: 12 one-line ослаблений безопасности, дерево восстанавливается побайтово | **12/12 KILLED** |
+| F6 | Мутационная сертификация H09/H12 | `verify/fortis_mutation_certification.py`: 13 one-line ослаблений безопасности, дерево восстанавливается побайтово | **13/13 KILLED** |
 
 ## 1. F1 — H09: VK flood-control lock
 
@@ -22,11 +22,11 @@
 **Исправление (patch AXIOM, принят без дублирования):**
 - lock-файл становится `"<host> <pid> <nonce>\n"`;
 - захват только если host совпал и `_pid_is_running(pid)` доказуемо `False` (legacy-формат `"<pid> <nonce>"` тоже обрабатывается);
-- stale lock сначала за quarantine (`os.replace` → `.stale.<uuid>`), затем удаляется — атомарно;
+- reclaimers синхронизируются process-local mutex + постоянный sidecar с OS advisory lock (`fcntl.flock` POSIX / `msvcrt.locking` Windows); пока sidecar удерживается, lock-файл повторно читается и PID перепроверяется, и только затем выполняется `os.replace` → `.stale.<uuid>`; это закрывает окно «старый lock заменили свежим после первого probe». Sidecar намеренно не удаляется: unlink locked inode мог бы разделить ожидающих по разным inode; kernel освобождает блокировку при завершении процесса;
 - возраст остаётся лишь грасом для пустого/битого lock-файла, а не основанием для кражи;
 - PID-проба — через lazy import `platforms/vk/lock._pid_is_running` (на Windows `os.kill` = `TerminateProcess`, поэтому прямой `os.kill(pid,0)` недопустим).
 
-**Доказательства:** `verify/fortis_h09_lock.py` → 4/4 (`RED` — старый код входит в critical section при живом держателе; `GREEN` — `REFUSED`; оба негативных контроля). Тесты относительно базы: `tests/test_vk_flood_control.py` (+18), `tests/test_vk_lock.py` (+1).
+**Доказательства:** `verify/fortis_h09_lock.py` → 4/4 (`RED` — старый код входит в critical section при живом держателе; `GREEN` — `REFUSED`; оба PID-негативных контроля). `verify/fortis_h09_toctou_repro.log` сохраняет RED F_M13 и GREEN пяти тестов (гонка второго contender, POSIX inter-process serialization, simulated `msvcrt` retry/unlock, recovery после аварийного завершения держателя sidecar и same-host/same-PID foreign-nonce release). От базы: `tests/test_vk_flood_control.py` (+23), `tests/test_vk_lock.py` (+1). Реальный Windows Python runtime пока не запускался локально.
 
 ## 2. F2 — H12: dispatch-claim lease и диагностика
 
@@ -44,7 +44,7 @@
 
 **Доказательства:** `verify/fortis_h12_claim.py` → 3/3. В `tests/test_telegram_dispatch_claim.py` добавлено 16 тестов относительно базы; CLI — +1 тест.
 
-**Main-sync совместимость:** после merge quote-batch PR #1317 локальный full-suite обнаружил 24 ошибки: его guard и outcome persister ожидали claim-only commit, несовместимый с H12 атомарной парой. Оба потребителя переведены на общий точный claim/lease verifier. Добавлены положительная проверка пары и отрицательные контроли для path escape, stale HEAD, лишнего commit-файла и неверного digest; quote-batch guard также отказывает при изменённом lease. Результат после исправления — весь suite зелёный; RED/GREEN и негативные контроли сохранены в `verify/fortis_quote_batch_claim_lease_integration.log`, а patch-цепочки — в `verify/fortis_patch_reproduction.log`.
+**Main-sync совместимость:** после merge quote-batch PR #1317 локальный full-suite обнаружил 24 ошибки: его guard и outcome persister ожидали claim-only commit, несовместимый с H12 атомарной парой. Оба batch-потребителя переведены на общий точный claim/lease verifier. Дополнительно обновлены найденные workflow-читатели: Legendary Poet проверяет точную пару плюс verifier до `apply-outcome`; Svodka skipped-send recovery закрывается при наличии `claim.json` **или** `claim.meta.json`. Добавлены положительная проверка пары и отрицательные контроли для path escape, stale HEAD, лишнего commit-файла и неверного digest; quote-batch guard также отказывает при изменённом lease. Предыдущий full-suite (7,671 passed, 5 skipped, 27 subtests) относился к дереву до этой последней серии изменений и не сертифицирует текущий diff. Текущие локальные результаты записаны отдельно в §7; exact-head CI после публикации diff ещё требуется.
 
 ## 3. F3 — H14: общий concurrency mutex (изменений нет)
 
@@ -64,13 +64,13 @@
 
 ## 5. Побочное следствие F1 и его устранение (честно)
 
-Принятие F1 добавило ребро импорта `flood_control → lock`, а `lock` тянет `writer` и ещё 8 модулей. Тест `tests/test_workflow_path_closure.py` (и `test_lordchrist_slot_acceptance.py`) это поймал: 4 workflow не наблюдали новый closure. Исправлено по установленному в репозитории паттерну (#1296/#1298 — «cover import closure in workflow paths filters»): добавлены 9 модулей в `paths:` у `slot-watch-acceptance.yml`, `lordchrist-shorts-quality.yml`, `svodka-custom-emoji-harvest.yml`, `svodka-rollout-candidate.yml`; в `svodka-custom-emoji-harvest.yml` добавлены ещё `domain/enums.py` и `domain/models.py` (затянуты новым ребром). Полный набор зелёный после синхронизации с `main` и main-sync claim/lease адаптации: **7671 passed, 5 skipped, 27 subtests passed**.
+Принятие F1 добавило ребро импорта `flood_control → lock`, а `lock` тянет `writer` и ещё 8 модулей. Тест `tests/test_workflow_path_closure.py` (и `test_lordchrist_slot_acceptance.py`) это поймал: 4 workflow не наблюдали новый closure. Исправлено по установленному в репозитории паттерну (#1296/#1298 — «cover import closure in workflow paths filters»): добавлены 9 модулей в `paths:` у `slot-watch-acceptance.yml`, `lordchrist-shorts-quality.yml`, `svodka-custom-emoji-harvest.yml`, `svodka-rollout-candidate.yml`; в `svodka-custom-emoji-harvest.yml` добавлены ещё `domain/enums.py` и `domain/models.py` (затянуты новым ребром). Исторический full-suite после синхронизации с `main` и quote-batch claim/lease адаптации: **7671 passed, 5 skipped, 27 subtests passed**. Он был до текущих reader/H09 изменений и не заменяет свежий прогон (§7).
 
 ## 6. F6 — мутационная сертификация (закрывает замечание VERITAS)
 
 VERITAS в ревью PR #1315 сообщил, что мутант «release не проверяет записанный nonce» выживает на тестах этой ветки. Собственная сертификация (`verify/fortis_mutation_certification.py`) нашла тот же класс плюс **ещё один пробел**: снятие post-commit проверки lease (`git show <commit>:<lease> == lease_json`) не ловилось вообще.
 
-Метод: 12 однострочных ослаблений безопасности вносятся в дерево по одному, гоняются сторожевые тесты, файл восстанавливается **побайтово** (при несовпадении сертификация останавливается с ошибкой); зависший тест считается убитым мутантом (livelock — это тоже поражение).
+Метод: 13 однострочных ослаблений безопасности вносятся в дерево по одному, гоняются сторожевые тесты, файл восстанавливается **побайтово** (при несовпадении сертификация останавливается с ошибкой); зависший тест считается убитым мутантом (livelock — это тоже поражение).
 
 | Мутант | Смысл | Итог |
 |---|---|---|
@@ -86,15 +86,19 @@ VERITAS в ревью PR #1315 сообщил, что мутант «release н�
 | F_M10 | commit claim не верифицируется | KILLED (новый тест) |
 | F_M11 | verifier принимает claim/lease с неверным envelope digest | KILLED (новый mutation test) |
 | F_M12 | quote-batch witness ошибочно требует claim-only commit | KILLED (quote-batch regression test) |
+| F_M13 | lock-reclaim пропускает revalidation после сериализации | KILLED (детерминированный TOCTOU-тест) |
 
-**Итог 12/12.** Mutation log: `verify/fortis_mutation_certification.log`. Дополнительные witness-тесты покрывают точную двухфайловую пару, path escape, stale HEAD, посторонний commit-файл и отказ при mismatch digest; F_M12 подтверждает, что quote-batch guard принимает атомарную пару, но отвергает claim-only expectation. Исходные F_M9/F_M10 ловят подмену claim/lease между записью и `git add`.
+**Итог 13/13.** Mutation log: `verify/fortis_mutation_certification.log`; каждый мутированный исходник восстановлен до точных starting bytes. Дополнительные witness-тесты покрывают точную двухфайловую пару, path escape, stale HEAD, посторонний commit-файл и отказ при mismatch digest; F_M12 подтверждает совместимость атомарной пары; F_M13 убит воспроизводимым TOCTOU-тестом (RED: `entered == [True]`, GREEN: исходная реализация сохраняет lock второго contender). Исходные F_M9/F_M10 ловят подмену claim/lease между записью и `git add`.
 
 ## 7. Воспроизводимость и границы
 
 - RED в обоих verifier'ах воспроизводится **из коммита базы ветки `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`** (не из `HEAD`), поэтому проверка не деградирует после применения исправления.
-- Патчи `01…03` воспроизводят FORTIS-дельту на базе `0fd98ad1…`; новый `04-fortis-quote-batch-claim-lease-integration.applied.patch` — main-sync интеграция поверх `origin/main@cd03f60d` (после `01…03`). `verify/fortis_patch_reproduction.py` повторяет обе цепочки: 8/8 исходно-базовых путей и 16/16 main-synced путей побайтово совпали с текущим `HEAD`; лог — `verify/fortis_patch_reproduction.log`.
-- `ruff check .` и `ruff format --check .` — чисто (33 замечания в audit-скриптах исправлены, а не подавлены конфигом; `# noqa: E402` — по установленному в репозитории образцу).
-- `scripts/coverage_ratchet.py` — чисто: **356 модулей** на или выше записанных порогов, total **90.74%**. `telegram_dispatch_claim.py` — 90.81%, `flood_control.py` — 98.52%. Новый код сначала уронил модули ниже 90.00; тесты расширены без снижения порогов в `docs/operations/coverage-ratchet.json`.
+- Патчи `01…03` воспроизводят FORTIS-дельту на базе `0fd98ad1…`; `04` — main-sync quote-batch adapter, `05` — дополнительные workflow-читатели claim/lease на `origin/main@cd03f60d`. `verify/fortis_patch_reproduction.py` повторяет обе цепочки: 8/8 исходно-базовых путей и 20/20 main-synced путей побайтово совпали с текущим деревом; лог — `verify/fortis_patch_reproduction.log`.
+- Текущая локальная регрессия: девять затронутых test files — **319 passed**; полный CI-style run `PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest --cov=video_channel_manager --cov-report=term-missing --cov-report=json:coverage.json` — **7676 passed, 5 skipped, 27 subtests** (252.35 s).
+- Текущий coverage ratchet — **356/356 модулей** на/выше неизменённых порогов, total **90.73%**; `telegram_dispatch_claim.py` — 90.81%, `flood_control.py` — 96.01%. Порог в `docs/operations/coverage-ratchet.json` не снижался.
+- `ruff check .`, `ruff format --check .` (1659 файлов) и `mypy src --show-error-codes` (356 файлов) — чисто; YAML обоих workflow разобран, extracted Legendary Poet step проходит `bash -n`.
+- F_M13 and full mutation certification — **13/13 KILLED**; patch reproduction — 8/8 original-base и 20/20 main-synced файлов byte-identical. Локально симулирована Windows `msvcrt` ветка, но реальный Windows Python runtime остаётся NOT VERIFIED.
+- Исторические 33 Ruff замечания в audit-скриптах были исправлены, а не подавлены конфигом; `# noqa: E402` — по установленному в репозитории образцу.
 - `repro/OUTPUTS.txt` сохранён как снимок OMEGA II; повторный прогон в исправленном дереве — `repro/OUTPUTS_AFTER_REMEDIATION.txt` (h09 теперь `second process refused` — это и есть регрессионное доказательство).
 
 ## 8. Явно не трогали (чтобы дефект не потерялся)
@@ -115,7 +119,7 @@ VERITAS в ревью PR #1315 сообщил, что мутант «release н�
 - CHRONOS: владелец Charnock (H05/H06/H07) — патчи переданы, не применены.
 - MAIN не обходился; реальных публикаций и provider mutations не выполнялось.
 - Ветка синхронизирована с `origin/main@cd03f60d` (VERITAS #1314, AXIOM #1316, quote-batch #1317, owner-authorized content #1318); последний merge-коммит в FORTIS-ветке — `710d5a1d`. Main-sync не был просто принят на веру: локально выявлена H12/quote-batch несовместимость, исправлена и закрыта тестами §2. #1318 добавляет inert release inputs/tests; реальные публикации не запускались.
-- **PR #1315** — https://github.com/FedorMilovanov/video-channel-manager/pull/1315 (base `main`, head `arena/251c92ad-video-channel-manager`). CI run `50548625132` на `bbc5b52c` остаётся историческим доказательством 14/14 зелёных checks; проверка окончательного HEAD записана в `verification.log`/PR checks после push.
+- **PR #1315** — https://github.com/FedorMilovanov/video-channel-manager/pull/1315 (base `main`, head `arena/251c92ad-video-channel-manager`). Перед текущими локальными изменениями PR был OPEN/CLEAN на `995bde7a`, exact-head run `50598372162` имел 14/14 SUCCESS; комментарии владельца после этого head удерживали HOLD из-за трёх неохваченных пунктов (quiz claim reader, H09 TOCTOU, 3-token nonce negative control). На pre-push checkpoint эти исправления присутствовали только в локальном diff; run `50598372162` не сертифицирует его. Для опубликованного diff требуется свежая проверка exact HEAD/CI; merge не выполнять.
 - Charnock-патчи `04`/`05` отозваны. В issue #997 опубликована передача владельцу CHRONOS; эталон — VERITAS patch-3 и указатель `patches/06-charnock-receipt-durability.POINTER.md`, а не конкурирующие FORTIS-патчи.
 
 ## 10. Команды
@@ -127,5 +131,9 @@ PYTHONPATH=src /tmp/vcmvenv/bin/python docs/audits/vcm-omega-3/verify/fortis_mut
 /tmp/vcmvenv/bin/python docs/audits/vcm-omega-3/verify/fortis_patch_reproduction.py
 /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control.py tests/test_vk_lock.py \
   tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py \
-  tests/test_github_action_pins.py tests/test_workflow_path_closure.py
+  tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py \
+  tests/test_workflow_path_closure.py tests/test_legendary_poet_illustrated_quiz.py \
+  tests/test_svodka_reconciliation_workflow.py
+PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest --cov=video_channel_manager \
+  --cov-report=term-missing --cov-report=json:coverage.json
 ```

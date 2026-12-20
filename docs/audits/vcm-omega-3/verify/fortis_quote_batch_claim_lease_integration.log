@@ -19,10 +19,10 @@ The quote-batch effect guard and outcome persister now use `verify_committed_dis
 
 `tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py tests/test_workflow_path_closure.py`
 
-After the subsequent main merge #1318, the same affected-file set passed: **307 passed in 35.14s; exit 0**. Full suite on the latest synced tree: **7671 passed, 5 skipped, 27 subtests passed** (`../verification.log`).
+After the subsequent main merge #1318, the same affected-file set passed: **307 passed in 35.14s; exit 0**. That checkpoint's full suite was **7671 passed, 5 skipped, 27 subtests passed** (`../verification.log`); it predates the later H09 TOCTOU and workflow-reader continuation. Current-worktree results are recorded in `fortis_current_tree_validation.log`.
 
 ## Negative controls
 
 - A lease with an envelope-digest mismatch is rejected by the shared verifier.
 - A later commit that changes only the lease is rejected by the quote-batch effect guard; it cannot be mistaken for the original exact claim/lease transaction.
-- Mutation F_M12 changes the verifier to require claim-only commits; the quote-batch regression tests kill it (`rc=1`). See `fortis_mutation_certification.log` (12/12 killed).
+- Mutation F_M12 changes the verifier to require claim-only commits; the quote-batch regression tests kill it (`rc=1`). At that historical checkpoint the cert log was 12/12; the current 13-mutant certification (including F_M13) is recorded in `fortis_mutation_certification.log` and `fortis_current_tree_validation.log`.

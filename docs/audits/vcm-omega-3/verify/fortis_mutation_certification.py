@@ -5,7 +5,7 @@ kill every one of them: a survivor means a test gap, not a harmless edit.
 
 The tree is mutated in place and restored from the exact original bytes after
 every run; the script refuses to continue if a restore does not reproduce the
-original content (checked against ``git diff``).
+starting working-tree bytes, even when the files were already intentionally modified.
 
 Usage:
     PYTHONPATH=src python docs/audits/vcm-omega-3/verify/fortis_mutation_certification.py
@@ -53,6 +53,13 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         FLOOD,
         "        if time.monotonic() >= deadline:\n",
         "        if True:  # mutant: never wait\n",
+        FLOOD_TESTS,
+    ),
+    (
+        "F_M13_reclaim_does_not_revalidate_after_serialization",
+        FLOOD,
+        "            if not self._is_reclaimable_stale_lock(age_seconds):\n                return False\n",
+        "            if False:  # mutant: trust the earlier stale-lock probe\n                return False\n",
         FLOOD_TESTS,
     ),
     (
@@ -128,19 +135,23 @@ def run_tests(tests: list[str]) -> int:
 
 def main() -> int:
     survivors: list[tuple[str, str]] = []
+    watched = sorted({relative for _name, relative, _original, _mutant, _tests in MUTANTS})
+    starting_bytes = {relative: (ROOT / relative).read_bytes() for relative in watched}
+
     for name, relative, original, mutant, tests in MUTANTS:
         path = ROOT / relative
-        before = path.read_text(encoding="utf-8")
-        if before.count(original) != 1:
-            print(f"ERROR  {name}: anchor occurs {before.count(original)} times in {relative}")
+        before = path.read_bytes()
+        original_bytes = original.encode("utf-8")
+        if before.count(original_bytes) != 1:
+            print(f"ERROR  {name}: anchor occurs {before.count(original_bytes)} times in {relative}")
             return 2
-        path.write_text(before.replace(original, mutant, 1), encoding="utf-8")
+        path.write_bytes(before.replace(original_bytes, mutant.encode("utf-8"), 1))
         rc = 1
         try:
             rc = run_tests(tests)
         finally:
-            path.write_text(before, encoding="utf-8")
-        if path.read_text(encoding="utf-8") != before:
+            path.write_bytes(before)
+        if path.read_bytes() != before:
             print(f"ERROR  {name}: restore did not reproduce the original bytes")
             return 2
         verdict = "KILLED" if rc != 0 else "SURVIVED"
@@ -149,19 +160,12 @@ def main() -> int:
         if rc == 0:
             survivors.append((name, relative))
 
-    # Only these files are ever mutated, so only they have to come back clean.
-    watched = [relative for _name, relative, _original, _mutant, _tests in MUTANTS]
-    dirty = subprocess.run(
-        ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no", "--", *watched],
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout
-    if dirty:
-        print(f"ERROR  a mutated file did not come back clean:\n{dirty}")
+    mismatches = [relative for relative, before in starting_bytes.items() if (ROOT / relative).read_bytes() != before]
+    if mismatches:
+        print(f"ERROR  mutated files differ from the exact starting working tree: {', '.join(mismatches)}")
         return 2
 
-    print(f"\n{len(MUTANTS) - len(survivors)}/{len(MUTANTS)} mutants killed")
+    print(f"\n{len(MUTANTS) - len(survivors)}/{len(MUTANTS)} mutants killed; watched files byte-identical to start")
     return 1 if survivors else 0
 
 

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import errno
 import json
 import os
 import socket
+import threading
 import time
 import uuid
 from contextlib import contextmanager
@@ -19,6 +21,27 @@ VK_FLOOD_CONTROL_SCHEMA = "video-manager.vk-flood-control"
 VK_FLOOD_CONTROL_VERSION = 1
 VK_FLOOD_CONTROL_CODE = 9
 _WINDOWS_LOCK_PERMISSION_IS_CONTENTION = os.name == "nt"
+_RECLAIM_MUTEXES: dict[str, Any] = {}
+_RECLAIM_MUTEXES_GUARD = threading.Lock()
+
+
+def _local_reclaim_mutex(path: Path) -> Any:
+    key = os.path.normcase(str(path.resolve()))
+    with _RECLAIM_MUTEXES_GUARD:
+        mutex = _RECLAIM_MUTEXES.get(key)
+        if mutex is None:
+            mutex = threading.Lock()
+            _RECLAIM_MUTEXES[key] = mutex
+        return mutex
+
+
+def _is_reclaim_lock_contention(exc: OSError) -> bool:
+    if os.name == "nt":
+        return exc.errno in {errno.EACCES, errno.EAGAIN, errno.EDEADLK} or getattr(exc, "winerror", None) in {
+            33,
+            36,
+        }
+    return exc.errno in {errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK}
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,18 +134,107 @@ class VkFloodControlGate:
         # Empty/corrupt lock: wait out grace period so a concurrent writer can finish flushing metadata.
         return age_seconds > 30.0
 
-    def _quarantine_stale_lock(self) -> None:
-        quarantine = self.lock_path.with_name(f"{self.lock_path.name}.stale.{uuid.uuid4().hex}")
+    @contextmanager
+    def _stale_lock_reclaim_guard(self, deadline: float) -> Iterator[None]:
+        """Serialize stale-lock revalidation and quarantine across threads/processes.
+
+        The sidecar is intentionally persistent: unlinking a locked inode could
+        let a waiter and a later contender lock different files with the same
+        pathname. Kernel advisory locks are released automatically on process
+        exit, including when a reclaimer crashes.
+        """
+        guard_path = self.lock_path.with_name(f"{self.lock_path.name}.reclaim")
+        guard_path.parent.mkdir(parents=True, exist_ok=True)
+        local_mutex = _local_reclaim_mutex(guard_path)
+        remaining = max(0.0, deadline - time.monotonic())
+        if not local_mutex.acquire(timeout=remaining):
+            raise TimeoutError(f"Timed out serializing VK flood-control lock recovery: {self.lock_path}")
+
+        descriptor: int | None = None
+        process_lock_acquired = False
         try:
-            os.replace(self.lock_path, quarantine)
-        except FileNotFoundError:
-            return
-        except OSError:
-            return
-        try:
-            quarantine.unlink(missing_ok=True)
-        except OSError:
-            pass
+            flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_BINARY", 0)
+            descriptor = os.open(guard_path, flags, 0o600)
+            if os.fstat(descriptor).st_size == 0:
+                os.lseek(descriptor, 0, os.SEEK_SET)
+                if os.write(descriptor, b"\0") != 1:
+                    raise OSError("could not initialize VK lock-recovery mutex")
+                os.fsync(descriptor)
+
+            while True:
+                try:
+                    if os.name == "nt":
+                        import msvcrt
+
+                        os.lseek(descriptor, 0, os.SEEK_SET)
+                        msvcrt_members = vars(msvcrt)
+                        locking = msvcrt_members["locking"]
+                        locking(descriptor, msvcrt_members["LK_NBLCK"], 1)
+                    else:
+                        import fcntl
+
+                        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError as exc:
+                    if not _is_reclaim_lock_contention(exc):
+                        raise
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError(
+                            f"Timed out serializing VK flood-control lock recovery: {self.lock_path}"
+                        ) from None
+                    time.sleep(min(0.01, remaining))
+                else:
+                    process_lock_acquired = True
+                    break
+
+            yield
+        finally:
+            if descriptor is not None:
+                if process_lock_acquired:
+                    try:
+                        if os.name == "nt":
+                            import msvcrt
+
+                            os.lseek(descriptor, 0, os.SEEK_SET)
+                            msvcrt_members = vars(msvcrt)
+                            locking = msvcrt_members["locking"]
+                            locking(descriptor, msvcrt_members["LK_UNLCK"], 1)
+                        else:
+                            import fcntl
+
+                            fcntl.flock(descriptor, fcntl.LOCK_UN)
+                    except OSError:
+                        # Closing the descriptor still releases the kernel lock.
+                        pass
+                os.close(descriptor)
+            local_mutex.release()
+
+    def _quarantine_stale_lock(self, *, deadline: float | None = None) -> bool:
+        if not self.lock_path.exists():
+            return False
+        if deadline is None:
+            deadline = time.monotonic() + 5.0
+
+        with self._stale_lock_reclaim_guard(deadline):
+            try:
+                age_seconds = max(0.0, time.time() - self.lock_path.stat().st_mtime)
+            except OSError:
+                return False
+            if not self._is_reclaimable_stale_lock(age_seconds):
+                return False
+
+            quarantine = self.lock_path.with_name(f"{self.lock_path.name}.stale.{uuid.uuid4().hex}")
+            try:
+                os.replace(self.lock_path, quarantine)
+            except FileNotFoundError:
+                return False
+            except OSError:
+                return False
+            try:
+                quarantine.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return True
 
     @contextmanager
     def _mutation_lock(self, *, timeout_seconds: float = 5.0) -> Iterator[None]:
@@ -149,7 +261,7 @@ class VkFloodControlGate:
                 if isinstance(exc, PermissionError) and not _WINDOWS_LOCK_PERMISSION_IS_CONTENTION:
                     raise
                 if self._is_reclaimable_stale_lock(age):
-                    self._quarantine_stale_lock()
+                    self._quarantine_stale_lock(deadline=deadline)
                     continue
                 if time.monotonic() >= deadline:
                     raise TimeoutError(f"Timed out waiting for VK flood-control state lock: {self.lock_path}") from None

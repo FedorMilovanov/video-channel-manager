@@ -19,13 +19,10 @@ index e19ccf4..3f5eae7 100644
        - content/telegram/lordchrist/shorts-historical-duration-baseline-20260729.json
        - content/telegram/lordchrist/production-schedule.json
 diff --git a/.github/workflows/slot-watch-acceptance.yml b/.github/workflows/slot-watch-acceptance.yml
-index dfced35..41cc903 100644
+index dfced357..41cc9033 100644
 --- a/.github/workflows/slot-watch-acceptance.yml
 +++ b/.github/workflows/slot-watch-acceptance.yml
-@@ -3,6 +3,15 @@ name: Slot alert acceptance
- on:
-   pull_request:
-     paths: &inputs
+@@ -5,0 +6,9 @@ on:
 +      - src/video_channel_manager/platforms/http.py
 +      - src/video_channel_manager/platforms/vk/flood_control.py
 +      - src/video_channel_manager/platforms/vk/lock.py
@@ -35,17 +32,11 @@ index dfced35..41cc903 100644
 +      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
 +      - src/video_channel_manager/platforms/vk/wall_safety.py
 +      - src/video_channel_manager/platforms/vk/writer.py
-       - .github/workflows/slot-watch-acceptance.yml
-       - ops/lordchrist-slot-watch/**
-       - scripts/lordchrist_slot_*.py
 diff --git a/.github/workflows/svodka-custom-emoji-harvest.yml b/.github/workflows/svodka-custom-emoji-harvest.yml
-index 262d5d2..e6f490b 100644
+index 262d5d24..e6f490b3 100644
 --- a/.github/workflows/svodka-custom-emoji-harvest.yml
 +++ b/.github/workflows/svodka-custom-emoji-harvest.yml
-@@ -5,6 +5,17 @@ on:
-     branches:
-       - main
-     paths:
+@@ -7,0 +8,11 @@ on:
 +      - src/video_channel_manager/domain/enums.py
 +      - src/video_channel_manager/domain/models.py
 +      - src/video_channel_manager/platforms/http.py
@@ -57,13 +48,7 @@ index 262d5d2..e6f490b 100644
 +      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
 +      - src/video_channel_manager/platforms/vk/wall_safety.py
 +      - src/video_channel_manager/platforms/vk/writer.py
-       - "content/telegram/svodka/custom-emoji-exemplars.json"
-       - "src/video_channel_manager/telegram_custom_emoji_harvest.py"
-       - "src/video_channel_manager/telegram_html_entities.py"
-@@ -22,6 +33,17 @@ on:
-     branches:
-       - main
-     paths:
+@@ -24,0 +36,11 @@ on:
 +      - src/video_channel_manager/domain/enums.py
 +      - src/video_channel_manager/domain/models.py
 +      - src/video_channel_manager/platforms/http.py
@@ -75,17 +60,11 @@ index 262d5d2..e6f490b 100644
 +      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
 +      - src/video_channel_manager/platforms/vk/wall_safety.py
 +      - src/video_channel_manager/platforms/vk/writer.py
-       - "content/telegram/svodka/custom-emoji-exemplars.json"
-       - "src/video_channel_manager/telegram_custom_emoji_harvest.py"
-       - "src/video_channel_manager/telegram_html_entities.py"
 diff --git a/.github/workflows/svodka-rollout-candidate.yml b/.github/workflows/svodka-rollout-candidate.yml
-index 57557ed..9e8714b 100644
+index 57557ed1..9e8714b2 100644
 --- a/.github/workflows/svodka-rollout-candidate.yml
 +++ b/.github/workflows/svodka-rollout-candidate.yml
-@@ -3,6 +3,15 @@ name: Svodka rollout candidate
- on:
-   pull_request:
-     paths:
+@@ -5,0 +6,9 @@ on:
 +      - src/video_channel_manager/platforms/http.py
 +      - src/video_channel_manager/platforms/vk/flood_control.py
 +      - src/video_channel_manager/platforms/vk/lock.py
@@ -95,17 +74,11 @@ index 57557ed..9e8714b 100644
 +      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
 +      - src/video_channel_manager/platforms/vk/wall_safety.py
 +      - src/video_channel_manager/platforms/vk/writer.py
-       - "content/telegram/svodka/**"
-       - "content/telegram/channels/svodka*.json"
-       - "src/video_channel_manager/svodka_queue.py"
 diff --git a/tests/test_github_action_pins.py b/tests/test_github_action_pins.py
 index 4e687081..4e96d240 100644
 --- a/tests/test_github_action_pins.py
 +++ b/tests/test_github_action_pins.py
-@@ -160,3 +160,34 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
-                     f"{candidate.relative_to(repo_root)}:{lineno} must use forced +refs/heads/... refspec "
-                     f"when fetching into refs/remotes/origin/: {line.strip()!r}"
-                 )
+@@ -162,0 +163,31 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
 +
 +
 +def test_lordchrist_publisher_group_never_cancels_an_in_flight_run() -> None:
@@ -141,19 +114,12 @@ diff --git a/tests/test_telegram_dispatch_claim.py b/tests/test_telegram_dispatc
 index d741a63b..656095b4 100644
 --- a/tests/test_telegram_dispatch_claim.py
 +++ b/tests/test_telegram_dispatch_claim.py
-@@ -1,13 +1,23 @@
- from __future__ import annotations
- 
+@@ -2,0 +3,2 @@ from __future__ import annotations
 +import json
 +import os
- import subprocess
+@@ -3,0 +6 @@ import subprocess
 +import sys
- from concurrent.futures import ThreadPoolExecutor
- from pathlib import Path
- from threading import Barrier
- 
- import pytest
- 
+@@ -10 +13,8 @@ import pytest
 -from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim, dispatch_state_paths
 +from video_channel_manager.telegram_dispatch_claim import (
 +    claim_lease_document,
@@ -163,13 +129,7 @@ index d741a63b..656095b4 100644
 +    dispatch_state_paths,
 +    verify_committed_dispatch_claim,
 +)
- 
- BRANCH = "state/test-telegram"
- CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
-@@ -256,3 +266,255 @@ def test_outcome_without_claim_is_recovery_only(repository):
-     with pytest.raises(ValueError, match="outcome already recorded"):
-         consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
-     assert not (root / CLAIM).exists()
+@@ -258,0 +269,252 @@ def test_outcome_without_claim_is_recovery_only(repository):
 +
 +
 +def _reaped_child_pid() -> int:
@@ -426,17 +386,9 @@ diff --git a/tests/test_telegram_multichannel_cli.py b/tests/test_telegram_multi
 index 9984657c..e97a4ae9 100644
 --- a/tests/test_telegram_multichannel_cli.py
 +++ b/tests/test_telegram_multichannel_cli.py
-@@ -1,5 +1,6 @@
- from __future__ import annotations
- 
+@@ -2,0 +3 @@ from __future__ import annotations
 +import json
- import sys
- from datetime import UTC, datetime, timedelta
- from pathlib import Path
-@@ -1108,3 +1109,52 @@ def test_blocking_head_cannot_be_reported_as_an_ineligible_tick(tmp_path, monkey
-     assert main() == 5
-     assert "strict queue blocked" in capsys.readouterr().out
-     assert not output.exists() and path.read_bytes() == before
+@@ -1110,0 +1112,49 @@ def test_blocking_head_cannot_be_reported_as_an_ineligible_tick(tmp_path, monkey
 +
 +
 +def test_inspect_claim_diagnoses_an_interrupted_send_without_resend(
@@ -487,24 +439,19 @@ index 9984657c..e97a4ae9 100644
 +    with pytest.raises(ValueError, match="already claimed"):
 +        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")
 diff --git a/tests/test_vk_flood_control.py b/tests/test_vk_flood_control.py
-index 78ede4f9..cf36569c 100644
+index 78ede4f9..e20177bd 100644
 --- a/tests/test_vk_flood_control.py
 +++ b/tests/test_vk_flood_control.py
-@@ -1,5 +1,10 @@
- from __future__ import annotations
- 
+@@ -2,0 +3,6 @@ from __future__ import annotations
 +import os
 +import socket
 +import subprocess
 +import sys
 +import time
- from concurrent.futures import ThreadPoolExecutor
- from pathlib import Path
- 
-@@ -240,3 +245,277 @@ def test_flood_gate_concurrent_records_do_not_lose_occurrences(tmp_path: Path) -
-     assert entry is not None
-     assert entry.occurrences == 24
-     assert not list((tmp_path / "vk" / "flood-control").glob("*.tmp"))
++import types
+@@ -4,0 +11 @@ from pathlib import Path
++from threading import Event
+@@ -242,0 +250,449 @@ def test_flood_gate_concurrent_records_do_not_lose_occurrences(tmp_path: Path) -
 +
 +
 +def _dead_pid() -> int:
@@ -528,12 +475,187 @@ index 78ede4f9..cf36569c 100644
 +    assert gate._is_reclaimable_stale_lock(120.0) is False
 +
 +
++def test_release_does_not_unlink_same_host_lock_with_a_foreign_nonce(tmp_path: Path) -> None:
++    gate = VkFloodControlGate(tmp_path, "legendary-poet")
++    with gate._mutation_lock(timeout_seconds=2.0):
++        foreign_lock = f"{socket.gethostname()} {os.getpid()} foreign-nonce\n"
++        gate.lock_path.write_text(foreign_lock, encoding="utf-8")
++
++    try:
++        assert gate.lock_path.read_text(encoding="utf-8") == foreign_lock
++    finally:
++        gate.lock_path.unlink(missing_ok=True)
++
++
 +def test_dead_holder_lock_is_reclaimed(tmp_path: Path) -> None:
 +    gate = VkFloodControlGate(tmp_path, "legendary-poet")
 +    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
 +    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} dead-nonce\n", encoding="utf-8")
 +
 +    assert gate._is_reclaimable_stale_lock(120.0) is True
++
++
++def test_reclaim_guard_serializes_across_processes(tmp_path: Path) -> None:
++    gate = VkFloodControlGate(tmp_path, "legendary-poet")
++    started = tmp_path / "reclaimer-started"
++    acquired = tmp_path / "reclaimer-acquired"
++    project_root = Path(__file__).resolve().parents[1]
++    child = """
++import sys
++import time
++from pathlib import Path
++from video_channel_manager.platforms.vk.flood_control import VkFloodControlGate
++root = Path(sys.argv[1])
++Path(sys.argv[2]).write_text("started", encoding="utf-8")
++with VkFloodControlGate(root, "legendary-poet")._stale_lock_reclaim_guard(time.monotonic() + 5):
++    Path(sys.argv[3]).write_text("acquired", encoding="utf-8")
++"""
++    env = os.environ.copy()
++    src = str(project_root / "src")
++    env["PYTHONPATH"] = os.pathsep.join(filter(None, (src, env.get("PYTHONPATH", ""))))
++    process: subprocess.Popen[str] | None = None
++    try:
++        with gate._stale_lock_reclaim_guard(time.monotonic() + 5):
++            process = subprocess.Popen(
++                [sys.executable, "-c", child, str(tmp_path), str(started), str(acquired)],
++                cwd=project_root,
++                env=env,
++                text=True,
++                stdout=subprocess.DEVNULL,
++                stderr=subprocess.PIPE,
++            )
++            deadline = time.monotonic() + 5
++            while not started.exists() and process.poll() is None and time.monotonic() < deadline:
++                time.sleep(0.01)
++            assert started.exists(), "child process did not reach the reclaim guard"
++            time.sleep(0.05)
++            assert not acquired.exists(), "a second process entered the reclaim guard concurrently"
++        _stdout, stderr = process.communicate(timeout=5)
++        assert process.returncode == 0, stderr
++        assert acquired.read_text(encoding="utf-8") == "acquired"
++    finally:
++        if process is not None and process.poll() is None:
++            process.kill()
++            process.wait(timeout=5)
++
++
++def test_reclaim_guard_uses_msvcrt_and_retries_windows_contention(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    real_os = vk_flood_control.os
++    windows_os = types.ModuleType("os")
++    windows_os.__dict__.update(vars(real_os))
++    windows_os.name = "nt"
++    monkeypatch.setattr(vk_flood_control, "os", windows_os)
++
++    nonblocking = 0x1
++    unlock = 0x0
++    calls: list[tuple[int, int]] = []
++    fail_once = True
++    msvcrt = types.ModuleType("msvcrt")
++    msvcrt.LK_NBLCK = nonblocking
++    msvcrt.LK_UNLCK = unlock
++
++    def locking(_descriptor: int, mode: int, length: int) -> None:
++        nonlocal fail_once
++        calls.append((mode, length))
++        if mode == nonblocking and fail_once:
++            fail_once = False
++            raise PermissionError(13, "simulated Windows lock contention")
++
++    msvcrt.locking = locking
++    monkeypatch.setitem(sys.modules, "msvcrt", msvcrt)
++    monkeypatch.setattr(vk_flood_control.time, "sleep", lambda _seconds: None)
++
++    gate = VkFloodControlGate(tmp_path, "legendary-poet")
++    with gate._stale_lock_reclaim_guard(time.monotonic() + 1):
++        assert calls == [(nonblocking, 1), (nonblocking, 1)]
++
++    assert calls == [(nonblocking, 1), (nonblocking, 1), (unlock, 1)]
++
++
++def test_reclaim_guard_recovers_after_holder_process_exits(tmp_path: Path) -> None:
++    gate = VkFloodControlGate(tmp_path, "legendary-poet")
++    child_marker = tmp_path / "child-held-reclaim-guard"
++    project_root = Path(__file__).resolve().parents[1]
++    child = """
++import os
++import sys
++import time
++from pathlib import Path
++from video_channel_manager.platforms.vk.flood_control import VkFloodControlGate
++root = Path(sys.argv[1])
++with VkFloodControlGate(root, "legendary-poet")._stale_lock_reclaim_guard(time.monotonic() + 5):
++    Path(sys.argv[2]).write_text("held", encoding="utf-8")
++    os._exit(23)
++"""
++    env = os.environ.copy()
++    src = str(project_root / "src")
++    env["PYTHONPATH"] = os.pathsep.join(filter(None, (src, env.get("PYTHONPATH", ""))))
++    completed = subprocess.run(
++        [sys.executable, "-c", child, str(tmp_path), str(child_marker)],
++        cwd=project_root,
++        env=env,
++        text=True,
++        capture_output=True,
++        timeout=5,
++        check=False,
++    )
++
++    assert completed.returncode == 23, completed.stderr
++    assert child_marker.read_text(encoding="utf-8") == "held"
++    guard_path = gate.lock_path.with_name(f"{gate.lock_path.name}.reclaim")
++    assert guard_path.is_file()
++    with gate._stale_lock_reclaim_guard(time.monotonic() + 1):
++        assert guard_path.is_file()
++
++
++def test_reclaim_rechecks_identity_after_another_contender_replaces_a_dead_lock(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    gate = VkFloodControlGate(tmp_path, "legendary-poet")
++    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
++    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} stale-nonce\n", encoding="utf-8")
++    initial_probe_complete = Event()
++    continue_reclaim = Event()
++    original_probe = gate._is_reclaimable_stale_lock
++    pause_once = True
++
++    def interleave_after_initial_probe(age_seconds: float) -> bool:
++        nonlocal pause_once
++        reclaimable = original_probe(age_seconds)
++        if reclaimable and pause_once:
++            pause_once = False
++            initial_probe_complete.set()
++            assert continue_reclaim.wait(timeout=5)
++        return reclaimable
++
++    monkeypatch.setattr(gate, "_is_reclaimable_stale_lock", interleave_after_initial_probe)
++    entered: list[bool] = []
++
++    def contend() -> None:
++        try:
++            with gate._mutation_lock(timeout_seconds=0.15):
++                entered.append(True)
++        except TimeoutError:
++            pass
++
++    with ThreadPoolExecutor(max_workers=1) as pool:
++        future = pool.submit(contend)
++        assert initial_probe_complete.wait(timeout=5)
++        try:
++            # A second contender reclaims the proven-dead owner and creates a
++            # fresh live lock before the first contender reaches quarantine.
++            assert gate._quarantine_stale_lock() is True
++            with gate._mutation_lock(timeout_seconds=1.0):
++                fresh_lock = gate.lock_path.read_text(encoding="utf-8")
++                assert fresh_lock.split()[:2] == [socket.gethostname(), str(os.getpid())]
++                continue_reclaim.set()
++                future.result(timeout=5)
++                assert entered == []
++                assert gate.lock_path.read_text(encoding="utf-8") == fresh_lock
++        finally:
++            continue_reclaim.set()
 +
 +
 +def test_legacy_two_field_lock_still_requires_proven_dead_pid(tmp_path: Path) -> None:
@@ -664,7 +786,7 @@ index 78ede4f9..cf36569c 100644
 +) -> None:
 +    gate = VkFloodControlGate(tmp_path, "legendary-poet")
 +    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
-+    gate.lock_path.write_text("payload\n", encoding="utf-8")
++    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} stale-nonce\n", encoding="utf-8")
 +
 +    def refused_replace(source: object, target: object) -> None:
 +        raise OSError(5, "simulated rename failure")
@@ -680,7 +802,7 @@ index 78ede4f9..cf36569c 100644
 +) -> None:
 +    gate = VkFloodControlGate(tmp_path, "legendary-poet")
 +    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
-+    gate.lock_path.write_text("payload\n", encoding="utf-8")
++    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} stale-nonce\n", encoding="utf-8")
 +
 +    def refused_unlink(self: Path, *args: object, **kwargs: object) -> None:
 +        raise OSError(5, "simulated unlink failure")
@@ -783,10 +905,7 @@ diff --git a/tests/test_vk_lock.py b/tests/test_vk_lock.py
 index 0a8e2326..a1e7cd54 100644
 --- a/tests/test_vk_lock.py
 +++ b/tests/test_vk_lock.py
-@@ -91,6 +91,17 @@ def test_windows_pid_probe_fails_closed_on_access_denied() -> None:
-     assert _windows_pid_is_running(42, kernel32=kernel32) is True
- 
- 
+@@ -93,0 +94,11 @@ def test_windows_pid_probe_fails_closed_on_access_denied() -> None:
 +def test_pid_probe_reports_live_process_and_reaped_child() -> None:
 +    import subprocess
 +    import sys
@@ -798,6 +917,3 @@ index 0a8e2326..a1e7cd54 100644
 +    assert _pid_is_running(child.pid) is False
 +
 +
- def test_pid_dispatch_never_calls_os_kill_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
-     monkeypatch.setattr("video_channel_manager.platforms.vk.lock.os.name", "nt")
-     monkeypatch.setattr("video_channel_manager.platforms.vk.lock._windows_pid_is_running", lambda pid: pid == 42)

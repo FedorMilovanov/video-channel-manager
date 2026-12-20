@@ -5,8 +5,10 @@ import socket
 import subprocess
 import sys
 import time
+import types
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import httpx
 import pytest
@@ -268,12 +270,187 @@ def test_live_holder_lock_is_never_reclaimed(tmp_path: Path) -> None:
     assert gate._is_reclaimable_stale_lock(120.0) is False
 
 
+def test_release_does_not_unlink_same_host_lock_with_a_foreign_nonce(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    with gate._mutation_lock(timeout_seconds=2.0):
+        foreign_lock = f"{socket.gethostname()} {os.getpid()} foreign-nonce\n"
+        gate.lock_path.write_text(foreign_lock, encoding="utf-8")
+
+    try:
+        assert gate.lock_path.read_text(encoding="utf-8") == foreign_lock
+    finally:
+        gate.lock_path.unlink(missing_ok=True)
+
+
 def test_dead_holder_lock_is_reclaimed(tmp_path: Path) -> None:
     gate = VkFloodControlGate(tmp_path, "legendary-poet")
     gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
     gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} dead-nonce\n", encoding="utf-8")
 
     assert gate._is_reclaimable_stale_lock(120.0) is True
+
+
+def test_reclaim_guard_serializes_across_processes(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    started = tmp_path / "reclaimer-started"
+    acquired = tmp_path / "reclaimer-acquired"
+    project_root = Path(__file__).resolve().parents[1]
+    child = """
+import sys
+import time
+from pathlib import Path
+from video_channel_manager.platforms.vk.flood_control import VkFloodControlGate
+root = Path(sys.argv[1])
+Path(sys.argv[2]).write_text("started", encoding="utf-8")
+with VkFloodControlGate(root, "legendary-poet")._stale_lock_reclaim_guard(time.monotonic() + 5):
+    Path(sys.argv[3]).write_text("acquired", encoding="utf-8")
+"""
+    env = os.environ.copy()
+    src = str(project_root / "src")
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (src, env.get("PYTHONPATH", ""))))
+    process: subprocess.Popen[str] | None = None
+    try:
+        with gate._stale_lock_reclaim_guard(time.monotonic() + 5):
+            process = subprocess.Popen(
+                [sys.executable, "-c", child, str(tmp_path), str(started), str(acquired)],
+                cwd=project_root,
+                env=env,
+                text=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            deadline = time.monotonic() + 5
+            while not started.exists() and process.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert started.exists(), "child process did not reach the reclaim guard"
+            time.sleep(0.05)
+            assert not acquired.exists(), "a second process entered the reclaim guard concurrently"
+        _stdout, stderr = process.communicate(timeout=5)
+        assert process.returncode == 0, stderr
+        assert acquired.read_text(encoding="utf-8") == "acquired"
+    finally:
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def test_reclaim_guard_uses_msvcrt_and_retries_windows_contention(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_os = vk_flood_control.os
+    windows_os = types.ModuleType("os")
+    windows_os.__dict__.update(vars(real_os))
+    windows_os.name = "nt"
+    monkeypatch.setattr(vk_flood_control, "os", windows_os)
+
+    nonblocking = 0x1
+    unlock = 0x0
+    calls: list[tuple[int, int]] = []
+    fail_once = True
+    msvcrt = types.ModuleType("msvcrt")
+    msvcrt.LK_NBLCK = nonblocking
+    msvcrt.LK_UNLCK = unlock
+
+    def locking(_descriptor: int, mode: int, length: int) -> None:
+        nonlocal fail_once
+        calls.append((mode, length))
+        if mode == nonblocking and fail_once:
+            fail_once = False
+            raise PermissionError(13, "simulated Windows lock contention")
+
+    msvcrt.locking = locking
+    monkeypatch.setitem(sys.modules, "msvcrt", msvcrt)
+    monkeypatch.setattr(vk_flood_control.time, "sleep", lambda _seconds: None)
+
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    with gate._stale_lock_reclaim_guard(time.monotonic() + 1):
+        assert calls == [(nonblocking, 1), (nonblocking, 1)]
+
+    assert calls == [(nonblocking, 1), (nonblocking, 1), (unlock, 1)]
+
+
+def test_reclaim_guard_recovers_after_holder_process_exits(tmp_path: Path) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    child_marker = tmp_path / "child-held-reclaim-guard"
+    project_root = Path(__file__).resolve().parents[1]
+    child = """
+import os
+import sys
+import time
+from pathlib import Path
+from video_channel_manager.platforms.vk.flood_control import VkFloodControlGate
+root = Path(sys.argv[1])
+with VkFloodControlGate(root, "legendary-poet")._stale_lock_reclaim_guard(time.monotonic() + 5):
+    Path(sys.argv[2]).write_text("held", encoding="utf-8")
+    os._exit(23)
+"""
+    env = os.environ.copy()
+    src = str(project_root / "src")
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (src, env.get("PYTHONPATH", ""))))
+    completed = subprocess.run(
+        [sys.executable, "-c", child, str(tmp_path), str(child_marker)],
+        cwd=project_root,
+        env=env,
+        text=True,
+        capture_output=True,
+        timeout=5,
+        check=False,
+    )
+
+    assert completed.returncode == 23, completed.stderr
+    assert child_marker.read_text(encoding="utf-8") == "held"
+    guard_path = gate.lock_path.with_name(f"{gate.lock_path.name}.reclaim")
+    assert guard_path.is_file()
+    with gate._stale_lock_reclaim_guard(time.monotonic() + 1):
+        assert guard_path.is_file()
+
+
+def test_reclaim_rechecks_identity_after_another_contender_replaces_a_dead_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate = VkFloodControlGate(tmp_path, "legendary-poet")
+    gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} stale-nonce\n", encoding="utf-8")
+    initial_probe_complete = Event()
+    continue_reclaim = Event()
+    original_probe = gate._is_reclaimable_stale_lock
+    pause_once = True
+
+    def interleave_after_initial_probe(age_seconds: float) -> bool:
+        nonlocal pause_once
+        reclaimable = original_probe(age_seconds)
+        if reclaimable and pause_once:
+            pause_once = False
+            initial_probe_complete.set()
+            assert continue_reclaim.wait(timeout=5)
+        return reclaimable
+
+    monkeypatch.setattr(gate, "_is_reclaimable_stale_lock", interleave_after_initial_probe)
+    entered: list[bool] = []
+
+    def contend() -> None:
+        try:
+            with gate._mutation_lock(timeout_seconds=0.15):
+                entered.append(True)
+        except TimeoutError:
+            pass
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(contend)
+        assert initial_probe_complete.wait(timeout=5)
+        try:
+            # A second contender reclaims the proven-dead owner and creates a
+            # fresh live lock before the first contender reaches quarantine.
+            assert gate._quarantine_stale_lock() is True
+            with gate._mutation_lock(timeout_seconds=1.0):
+                fresh_lock = gate.lock_path.read_text(encoding="utf-8")
+                assert fresh_lock.split()[:2] == [socket.gethostname(), str(os.getpid())]
+                continue_reclaim.set()
+                future.result(timeout=5)
+                assert entered == []
+                assert gate.lock_path.read_text(encoding="utf-8") == fresh_lock
+        finally:
+            continue_reclaim.set()
 
 
 def test_legacy_two_field_lock_still_requires_proven_dead_pid(tmp_path: Path) -> None:
@@ -404,7 +581,7 @@ def test_quarantine_stale_lock_tolerates_an_unmovable_quarantine(
 ) -> None:
     gate = VkFloodControlGate(tmp_path, "legendary-poet")
     gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
-    gate.lock_path.write_text("payload\n", encoding="utf-8")
+    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} stale-nonce\n", encoding="utf-8")
 
     def refused_replace(source: object, target: object) -> None:
         raise OSError(5, "simulated rename failure")
@@ -420,7 +597,7 @@ def test_quarantine_stale_lock_tolerates_an_unremovable_quarantine(
 ) -> None:
     gate = VkFloodControlGate(tmp_path, "legendary-poet")
     gate.lock_path.parent.mkdir(parents=True, exist_ok=True)
-    gate.lock_path.write_text("payload\n", encoding="utf-8")
+    gate.lock_path.write_text(f"{socket.gethostname()} {_dead_pid()} stale-nonce\n", encoding="utf-8")
 
     def refused_unlink(self: Path, *args: object, **kwargs: object) -> None:
         raise OSError(5, "simulated unlink failure")

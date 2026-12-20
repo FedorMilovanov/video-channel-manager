@@ -1,0 +1,37 @@
+# FORTIS current-worktree validation — pre-push checkpoint
+
+This is local evidence for the worktree diff based on `995bde7ac8f6edd5456d00e07be05caa433ed1b0`, with `origin/main` at `cd03f60d60ae4d4b173cc13b012aaa8b4ecaa553`. The changes described here were not yet committed/pushed at this checkpoint. This log does not claim GitHub CI or production verification.
+
+## Targeted regressions
+
+Command:
+`/tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py tests/test_workflow_path_closure.py tests/test_legendary_poet_illustrated_quiz.py tests/test_svodka_reconciliation_workflow.py`
+
+Result: **319 passed in 35.61s**.
+
+## Full suite and coverage
+
+Command:
+`PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest --cov=video_channel_manager --cov-report=term-missing --cov-report=json:coverage.json`
+
+Result: **7676 passed, 5 skipped, 27 subtests passed in 252.35s**. `scripts/coverage_ratchet.py --report coverage.json --register docs/operations/coverage-ratchet.json`: **356/356 modules at or above the unchanged floors; total 90.73%**. Measured modules: `flood_control.py` **96.01%**; `telegram_dispatch_claim.py` **90.81%**.
+
+## Static and workflow checks
+
+- `ruff check .`: passed.
+- `ruff format --check .`: **1659 files already formatted**.
+- `PYTHONPATH=src /tmp/vcmvenv/bin/mypy src --show-error-codes`: **Success, no issues in 356 source files**.
+- PyYAML parsed both modified workflows; the extracted Legendary Poet outcome step passed `bash -n`.
+- `git diff --check`: passed at the final pre-push review.
+
+## Safety evidence
+
+- `fortis_h09_lock.py`: **4/4**; `fortis_h12_claim.py`: **3/3**.
+- `test_reclaim_rechecks_identity_after_another_contender_replaces_a_dead_lock` fails under the F_M13 no-revalidation mutant with `entered == [True]`; the source was restored byte-for-byte.
+- H09 five-test focused set: **5 passed in 2.42s**, including inter-process POSIX serialization, simulated `msvcrt` contention/retry/unlock, process-exit recovery, and same-host three-token foreign-nonce release.
+- `fortis_mutation_certification.py`: **13/13 mutants killed**; watched code files byte-identical to the starting worktree after mutation runs.
+- `fortis_patch_reproduction.py`: **8/8** original-base paths and **20/20** main-synced paths byte-identical to the current worktree.
+
+## Explicit limits
+
+The `msvcrt` branch was simulated on Linux; no actual Windows Python runtime was available locally. No live VK/Telegram provider calls, real publications, or provider mutations were made; tests used local/mock fixtures. Exact-head CI for the worktree diff was not available until the branch was pushed.
