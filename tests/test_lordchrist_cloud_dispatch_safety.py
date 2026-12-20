@@ -542,3 +542,23 @@ def test_cli_exit_code_keeps_noop_and_dry_run_successful(
 
     assert cd.main(args) == expected_exit_code
     assert execute_values == [expected_execute]
+
+
+def test_github_client_rejects_duplicate_api_keys_before_any_dispatch(tmp_path: Path) -> None:
+    import io
+
+    class DuplicateApiOpener:
+        def open(self, request: Any, timeout: float) -> io.BytesIO:
+            assert request.method == "GET"
+            return io.BytesIO(b'{"ref":"refs/heads/main","object":{"sha":"a","sha":"b"}}')
+
+    client = cd.StdlibGitHubClient("fixture-token")
+    client._opener = DuplicateApiOpener()  # type: ignore[assignment]
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        client.get_json("git/ref/heads/main")
+    report = cd.evaluate_and_dispatch(
+        client, now_utc=datetime(2026, 12, 20, 17, 5, tzinfo=UTC), state_dir=tmp_path, execute=True
+    )
+    assert report["status"] == "evidence_unknown"
+    assert report["lanes"] == []
+    assert not (tmp_path / "cloud-dispatch-journal.json").exists()

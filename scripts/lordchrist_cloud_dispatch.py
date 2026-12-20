@@ -113,7 +113,7 @@ class StdlibGitHubClient:
         url = f"{API_BASE}/{path.lstrip('/')}"
         request = urllib.request.Request(url, headers=self._headers(), method="GET")
         with self._opener.open(request, timeout=self._timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+            return json.loads(response.read().decode("utf-8"), object_pairs_hook=unique_json_object)
 
     def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
         url = f"{API_BASE}/actions/workflows/{workflow_file}/dispatches"

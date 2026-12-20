@@ -327,7 +327,9 @@ def test_operator_handoff_prepares_service_account_and_tokenized_dry_run() -> No
     assert "Until that proof gate is implemented in both the writer and dispatcher" in readme
     assert "After any `main` advance, disable the timer using step 6" in readme
     assert "lost-response regressions cover both quote-batch and Charnock" in readme
-    assert "only after step 4 and separate owner approval" in readme
+    assert "Activation — only after step 4" in readme
+    assert "do not create paid infrastructure without approval" in readme
+    assert "Previously granted publication authorization does not need to be requested again" in readme
     assert readme.index("Pre-activation gate") < readme.index("systemctl enable --now")
     assert readme.index("read-only GitHub GETs; no workflow-dispatch POST") < readme.index("systemctl enable --now")
     assert "A running timer or accepted workflow-dispatch request is not a publication receipt" in readme
