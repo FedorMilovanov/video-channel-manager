@@ -366,6 +366,7 @@
     "src/video_channel_manager/youtube_stable_state.py": 89.18,
     "src/video_channel_manager/youtube_upload_plan.py": 84.37,
     "src/video_channel_manager/youtube_upload_plan_cli.py": 84.52,
-    "src/video_channel_manager/lordchrist_quiz_future_recovery.py": 95.0
+    "src/video_channel_manager/lordchrist_quiz_future_recovery.py": 95.0,
+    "src/video_channel_manager/lordchrist_quiz_future_apply.py": 80.0
   }
 }

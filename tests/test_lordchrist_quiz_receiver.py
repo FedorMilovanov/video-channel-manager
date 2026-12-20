@@ -26,7 +26,7 @@ def _git(root: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-@pytest.mark.parametrize("effect", ["verified", "unknown", "crash"])
+@pytest.mark.parametrize("effect", ["verified", "unknown", "crash-verified", "crash-unknown"])
 def test_receiver_protected_git_mock_no_replay(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -126,7 +126,7 @@ def test_receiver_protected_git_mock_no_replay(
     def fake_send(profile: Any, release: Any, ledger: Any, envelope: Any) -> GenericProviderOutcome:
         calls.append(effect)
         assert reviews == ["review"]  # no second editorial review after intent
-        if effect == "crash":
+        if effect.startswith("crash-"):
             raise RuntimeError("offline crash after possible send")
         receipt = None
         if effect == "verified":
@@ -154,7 +154,7 @@ def test_receiver_protected_git_mock_no_replay(
         )
 
     monkeypatch.setattr(cli, "_send_exact_payload", fake_send)
-    if effect == "crash":
+    if effect.startswith("crash-"):
         with pytest.raises(RuntimeError, match="offline crash"):
             receiver.dispatch_future_quiz(**args)
     else:
@@ -163,10 +163,18 @@ def test_receiver_protected_git_mock_no_replay(
     fresh = tmp_path / "fresh"
     _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(fresh))
     entry = state.load_ledger(fresh / ledger_rel, release).entries[item.publication_id]
-    assert entry.state == {"verified": "published", "unknown": "unknown", "crash": "dispatching"}[effect]
+    assert (
+        entry.state
+        == {
+            "verified": "published",
+            "unknown": "unknown",
+            "crash-verified": "dispatching",
+            "crash-unknown": "dispatching",
+        }[effect]
+    )
     assert (fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/claim.json").is_file()
     assert (fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/outcome.json").is_file() == (
-        effect != "crash"
+        not effect.startswith("crash-")
     )
     from video_channel_manager.lordchrist_quiz_future_recovery import verify_protected_future_claim
     from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
@@ -179,7 +187,7 @@ def test_receiver_protected_git_mock_no_replay(
             release=release.model_copy(update={"release_id": "lordchrist-quiz-series-05-v2"}),
             dispatch=persisted,
         )
-    if effect == "crash":
+    if effect.startswith("crash-"):
         initial, claim_commit = verify_protected_future_claim(state_checkout=fresh, release=release, dispatch=persisted)
         assert initial == claim_commit
         # An unrelated later state commit must not invalidate the historical
@@ -205,7 +213,151 @@ def test_receiver_protected_git_mock_no_replay(
     with pytest.raises(ValueError):
         receiver.dispatch_future_quiz(**args)
     assert calls == [effect]
-    if effect == "crash":
+    if effect.startswith("crash-"):
+        import hashlib
+
+        from tests.test_lordchrist_quiz_outcome_recovery import _artifacts, _run, _zip_bytes
+        from video_channel_manager import lordchrist_quiz_future_apply as recovery_apply
+        from video_channel_manager import lordchrist_quiz_future_recovery as recovery
+
+        recovered_receipt = None
+        if effect == "crash-verified":
+            recovered_receipt = GenericSendReceipt(
+                schema_name="video-channel-manager.telegram-generic-send-receipt",
+                schema_version=1,
+                project_key=profile.project_key,
+                publication_id=item.publication_id,
+                provider_payload_sha256=item.payload.provider_payload_sha256,
+                chat_id=target.chat_id,
+                chat_username=target.chat_username,
+                message_id=999,
+                message_url="https://t.me/lordchrist/999",
+                verified_at_utc=now,
+            )
+        archived_outcome = GenericProviderOutcome(
+            schema_name="video-channel-manager.telegram-generic-provider-outcome",
+            schema_version=1,
+            publication_id=item.publication_id,
+            provider_payload_sha256=item.payload.provider_payload_sha256,
+            intent_id=persisted.intent_id,
+            provider_effect="verified" if recovered_receipt else "may_exist",
+            receipt=recovered_receipt,
+            error=None if recovered_receipt else "offline ambiguous effect",
+        )
+        archive = _zip_bytes(recovery.OUTCOME_FILENAME, archived_outcome.model_dump_json().encode())
+        run = _run(event="workflow_dispatch", head_sha=sha)
+        run["id"] = 777
+        jobs = {
+            "total_count": 1,
+            "jobs": [
+                {
+                    "steps": [
+                        {"name": recovery.SEND_STEP, "conclusion": "failure"},
+                        {"name": recovery.ARCHIVE_STEP, "conclusion": "success"},
+                    ]
+                }
+            ],
+        }
+        artifacts = _artifacts(digest="sha256:" + hashlib.sha256(archive).hexdigest(), size=len(archive), run_id=777)
+        artifacts["total_count"] = 1
+        artifacts["artifacts"][0]["name"] = f"{recovery.ARTIFACT_PREFIX}777-1"
+        artifacts["artifacts"][0]["workflow_run"]["head_sha"] = sha
+
+        def fake_json(url: str, *, token: str) -> dict[str, Any]:
+            assert token == "fixture-only" and url.startswith("https://api.github.com/repos/FedorMilovanov/")
+            return jobs if "/jobs?" in url else artifacts if "/artifacts?" in url else run
+
+        monkeypatch.setattr(recovery, "_safe_github_json", fake_json)
+        monkeypatch.setattr(recovery, "_safe_github_bytes", lambda *a, **kw: archive)
+        monkeypatch.setattr(recovery_apply, "_require_state_origin", lambda _: None)
+        recover_args: dict[str, Any] = dict(
+            series_id=activation["series_id"],
+            publication_id=item.publication_id,
+            source_run_id="777",
+            source_run_attempt="1",
+            confirm=f"RECOVER-LORDCHRIST-QUIZ:777:1:{item.publication_id}",
+            state_checkout=fresh,
+            token="fixture-only",
+        )
+        bad_args: dict[str, Any] = dict(recover_args)
+        bad_args["confirm"] = "wrong"
+        with pytest.raises(ValueError, match="confirmation"):
+            recovery_apply.recover_future_quiz(**bad_args)
+        original_fetch = recovery.fetch_verified_future_outcome
+        no_effect = archived_outcome.model_copy(
+            update={
+                "provider_effect": "confirmed_absent",
+                "receipt": None,
+                "error": "fixture no effect",
+                "retryable": True,
+            }
+        )
+        monkeypatch.setattr(recovery_apply, "fetch_verified_future_outcome", lambda **kw: (None, no_effect))
+        with pytest.raises(ValueError, match="cannot reopen"):
+            recovery_apply.recover_future_quiz(**recover_args)
+        assert not (fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/outcome.json").exists()
+        monkeypatch.setattr(recovery_apply, "fetch_verified_future_outcome", original_fetch)
+        monkeypatch.setattr(recovery, "_safe_github_bytes", lambda *a, **kw: b"tampered")
+        with pytest.raises(ValueError, match="digest or size"):
+            recovery_apply.recover_future_quiz(**recover_args)
+        monkeypatch.setattr(recovery, "_safe_github_bytes", lambda *a, **kw: archive)
+        concurrent = tmp_path / "concurrent"
+        _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(concurrent))
+        _git(concurrent, "config", "user.name", "Test")
+        _git(concurrent, "config", "user.email", "test@example.invalid")
+
+        def advance_during_fetch(**kw: Any) -> Any:
+            evidence = original_fetch(**kw)
+            (concurrent / "another-lane.txt").write_text("advance\n")
+            _git(concurrent, "add", "another-lane.txt")
+            _git(concurrent, "commit", "-m", "concurrent change")
+            _git(concurrent, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
+            return evidence
+
+        monkeypatch.setattr(recovery_apply, "fetch_verified_future_outcome", advance_during_fetch)
+        with pytest.raises(ValueError, match="not the current protected state"):
+            recovery_apply.recover_future_quiz(**recover_args)
+        assert not (fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/outcome.json").exists()
+        _git(fresh, "pull", "--ff-only", "origin", "state/lordchrist-telegram")
+        monkeypatch.setattr(recovery_apply, "fetch_verified_future_outcome", original_fetch)
+        stale = tmp_path / "stale-recovery"
+        _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(stale))
+        concurrent2 = tmp_path / "concurrent-before-push"
+        _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(concurrent2))
+        _git(concurrent2, "config", "user.name", "Test")
+        _git(concurrent2, "config", "user.email", "test@example.invalid")
+        original_push = receiver._push_exact_state
+
+        def advance_before_push(root: Path, commit: str) -> None:
+            (concurrent2 / "last-race.txt").write_text("advance before CAS\n")
+            _git(concurrent2, "add", "last-race.txt")
+            _git(concurrent2, "commit", "-m", "concurrent state before push")
+            _git(concurrent2, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
+            original_push(root, commit)
+
+        monkeypatch.setattr(recovery_apply, "_push_exact_state", advance_before_push)
+        stale_args: dict[str, Any] = dict(recover_args)
+        stale_args["state_checkout"] = stale
+        with pytest.raises(ValueError, match="Git push failed"):
+            recovery_apply.recover_future_quiz(**stale_args)
+        remote_check = tmp_path / "race-remote-check"
+        _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(remote_check))
+        assert not (remote_check / "content/telegram/lordchrist/quiz-series-dispatches/777-1/outcome.json").exists()
+        assert state.load_ledger(remote_check / ledger_rel, release).entries[item.publication_id].state == "dispatching"
+        _git(fresh, "pull", "--ff-only", "origin", "state/lordchrist-telegram")
+        monkeypatch.setattr(recovery_apply, "_push_exact_state", original_push)
+        result = recovery_apply.recover_future_quiz(**recover_args)
+        assert result == archived_outcome and calls == [effect]
+        verified = tmp_path / "verified-state"
+        _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(verified))
+        restored = state.load_ledger(verified / ledger_rel, release).entries[item.publication_id]
+        assert restored.state == ("published" if recovered_receipt else "unknown")
+        assert restored.provider_effect == ("verified" if recovered_receipt else "may_exist")
+        proof_path = verified / "content/telegram/lordchrist/quiz-series-dispatches/777-1/outcome-recovery-proof.json"
+        assert proof_path.is_file()
+        with pytest.raises(ValueError, match="outcome already recorded"):
+            recovery_apply.recover_future_quiz(**recover_args)
+        assert calls == [effect]
         claim_rel = "content/telegram/lordchrist/quiz-series-dispatches/777-1/claim.json"
         _git(fresh, "rm", claim_rel)
         _git(fresh, "commit", "-m", "remove fixture claim")
@@ -253,3 +405,66 @@ def test_receiver_cli_reports_only_bound_outcome(
     assert receiver.main(args) == status
     assert calls[0]["series_id"] == "lordchrist-quiz-series-05"
     assert json.loads(capsys.readouterr().out)["provider_effect"] == effect
+
+
+@pytest.mark.parametrize("effect,status", [("verified", 0), ("may_exist", 4)])
+def test_future_recovery_cli_has_no_provider_token(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], effect: str, status: int
+) -> None:
+    from types import SimpleNamespace
+
+    from video_channel_manager import lordchrist_quiz_future_apply as future_apply
+
+    recorded: list[dict[str, Any]] = []
+    monkeypatch.setenv("GITHUB_TOKEN", "github-fixture")
+
+    def fake_recover(**kw: Any) -> Any:
+        recorded.append(kw)
+        return SimpleNamespace(publication_id="test", provider_effect=effect)
+
+    monkeypatch.setattr(future_apply, "recover_future_quiz", fake_recover)
+    assert (
+        future_apply.main(
+            [
+                "--series-id",
+                "lordchrist-quiz-series-05",
+                "--publication-id",
+                "test",
+                "--source-run-id",
+                "777",
+                "--source-run-attempt",
+                "1",
+                "--confirm",
+                "test",
+                "--state-checkout",
+                "/tmp/example-state",
+            ]
+        )
+        == status
+    )
+    assert recorded[0]["token"] == "github-fixture"
+    assert "github-fixture" not in capsys.readouterr().out
+
+
+def test_future_recovery_workflow_reuses_shared_lock_and_has_no_telegram_secret() -> None:
+    import yaml  # type: ignore[import-untyped]
+
+    workflow = yaml.safe_load(Path(".github/workflows/lordchrist-quiz-series-04-poster.yml").read_text())
+    jobs = workflow["jobs"]
+    job = next(
+        job
+        for job in jobs.values()
+        if any(
+            step.get("name") == "Reconcile exact future quiz outcome without provider access"
+            for step in job.get("steps", [])
+        )
+    )
+    assert job["concurrency"]["group"] == "lordchrist-telegram-publisher"
+    step = next(
+        step
+        for step in job["steps"]
+        if step.get("name") == "Reconcile exact future quiz outcome without provider access"
+    )
+    assert "reconcile-future" in step["if"]
+    assert "lordchrist_quiz_future_apply" in step["run"]
+    assert "TELEGRAM" not in str(step.get("env", {})).upper()

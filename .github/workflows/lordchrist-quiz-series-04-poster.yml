@@ -23,7 +23,7 @@ on:
         required: false
         type: string
       source_run_id:
-        description: Exact failed/cancelled Series 04 quiz workflow run id (reconcile-outcome only)
+        description: Exact failed/cancelled quiz workflow run id (reconcile-outcome only)
         required: false
         type: string
       source_run_attempt:
@@ -32,7 +32,7 @@ on:
         default: "1"
         type: string
       series_id:
-        description: Exact future Series 05–99 identifier (register-future only)
+        description: Exact future Series 05–99 identifier (registration, dispatch or recovery)
         required: false
         type: string
       release_digest:
@@ -44,7 +44,7 @@ on:
         required: false
         type: string
       publication_id:
-        description: Exact Series 04 publication_id (publish-exact-slot or reconcile-outcome)
+        description: Exact publication_id (publish-exact-slot or reconcile-outcome)
         required: false
         type: string
 
@@ -310,18 +310,26 @@ jobs:
                 echo "source_run_attempt must be a positive integer" >&2
                 exit 2
               }
-              [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
-                echo "publication_id must be an exact Series 04 quiz id" >&2
-                exit 2
-              }
               expected_confirm="RECOVER-LORDCHRIST-QUIZ:$SOURCE_RUN_ID:$SOURCE_RUN_ATTEMPT:$PUBLICATION_ID"
               [[ "$CONFIRM" == "$expected_confirm" ]] || {
                 echo "reconcile-outcome requires exact confirmation: $expected_confirm" >&2
                 exit 2
               }
-              python -m video_channel_manager.lordchrist_quiz validate-series \
-                --series-id "$SERIES_ID" \
-                --require-release-authorized
+              if [[ -n "$FUTURE_SERIES_ID" ]]; then
+                [[ "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s[0-9][0-9]-[a-z0-9-]+$ ]] || {
+                  echo "future recovery requires exact series and publication IDs" >&2
+                  exit 2
+                }
+                OPERATION="reconcile-future"
+              else
+                [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
+                  echo "publication_id must be an exact Series 04 quiz id" >&2
+                  exit 2
+                }
+                python -m video_channel_manager.lordchrist_quiz validate-series \
+                  --series-id "$SERIES_ID" \
+                  --require-release-authorized
+              fi
               ;;
             *)
               echo "unsupported control-plane operation" >&2
@@ -416,6 +424,23 @@ jobs:
             --source-main-sha "$SOURCE_MAIN_SHA" \
             --confirm "$CONFIRM" \
             --state-checkout "$STATE_DIR"
+
+      - name: Reconcile exact future quiz outcome without provider access
+        if: steps.gate.outputs.operation == 'reconcile-future'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FUTURE_SERIES_ID: ${{ inputs.series_id }}
+          PUBLICATION_ID: ${{ inputs.publication_id }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt || '1' }}
+          CONFIRM: ${{ inputs.confirm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.lordchrist_quiz_future_apply \
+            --series-id "$FUTURE_SERIES_ID" --publication-id "$PUBLICATION_ID" \
+            --source-run-id "$SOURCE_RUN_ID" --source-run-attempt "$SOURCE_RUN_ATTEMPT" \
+            --confirm "$CONFIRM" --state-checkout "$STATE_DIR"
 
       - name: Dispatch exact future quiz through the existing writer
         if: steps.gate.outputs.operation == 'publish-future'

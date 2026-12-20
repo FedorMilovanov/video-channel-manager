@@ -41,16 +41,21 @@ a retry signal.
 The receiver persists an exact intent, wins the existing protected claim, and
 records an exact outcome. Local bare-Git mocks exercise success, ambiguous
 outcome and crash/no-replay with synthetic authority only. A failed state push
-or lost response requires reconciliation, never blind resend. Future-series
-archived-artifact reconciliation and a production authorization mechanism
-remain unfinished. The provider-inert
+or lost response requires reconciliation, never blind resend. The production
+authorization mechanism remains unfinished. The provider-inert
 `video_channel_manager.lordchrist_quiz_future_recovery` verifies run/artifact
 provenance and exact intent, target and receipt binding. Its read-only fetcher
 uses fixed canonical GitHub Actions API paths, fails on incomplete inventory and
 validates the downloaded archive. Its read-only claim witness checks the exact
 still-dispatching ledger, canonical claim/lease commit and source dispatch,
-even if an unrelated protected-state commit followed. It does not apply a
-ledger transition or permit replay; caller must hold the shared lock.
+even if an unrelated protected-state commit followed. The existing shared-lock
+workflow also exposes `reconcile-outcome` for an exact future series, source
+run/attempt and publication. It authenticates and verifies the archive, rechecks
+the claim and live intent, and commits the evidence and ledger together using
+a non-forced state push. Verified outcomes become published; ambiguous outcomes
+become blocking unknown. No-effect outcomes are not used to reopen dispatch.
+No Telegram secret or provider call is used by reconciliation. Missing evidence,
+conflicting state or a failed push requires inspection, never blind resend.
 Independent review and hosted CI are required before any activation. Nothing
 here activates a series or proves Telegram delivery.
 
