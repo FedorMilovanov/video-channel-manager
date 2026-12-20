@@ -409,7 +409,7 @@ def test_workflow_dispatch_menu_matches_the_live_allowlist() -> None:
     # PyYAML resolves the unquoted YAML 1.1 key `on` to True.
     triggers = workflow.get("on", workflow.get(True))
     options = triggers["workflow_dispatch"]["inputs"]["action"]["options"]
-    assert options == ["initialize-batch", "migrate-attribution-spacing-v6", "skip-blocked", "publish"]
+    assert options == ["initialize-batch", "publish-batch", "migrate-attribution-spacing-v6", "skip-blocked", "publish"]
 
     text = WORKFLOW.read_text(encoding="utf-8")
     for action in RETIRED_MUTATIONS:

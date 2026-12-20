@@ -13,15 +13,16 @@ on:
         type: choice
         options:
           - initialize-batch
+          - publish-batch
           - migrate-attribution-spacing-v6
           - skip-blocked
           - publish
       publication_id:
-        description: Exact strict-next publication ID (manual publish or skip-blocked)
+        description: Exact strict-next publication ID (manual publish, publish-batch, or skip-blocked)
         required: false
         type: string
       confirm:
-        description: Confirm INIT-BATCH:<queue digest>:<review SHA256>:<state commit>, MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
+        description: Confirm INIT-BATCH:<queue digest>:<review SHA256>:<state commit>, PUBLISH-BATCH:<publication_id>, MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
         required: false
         type: string
       reason:
@@ -264,6 +265,24 @@ jobs:
           set -euo pipefail
           python -m scripts.lordchrist_quote_v6_publisher scheduled-batch
 
+      - name: Recheck and run one owner-dispatched reviewed batch card (in-window fallback)
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'publish-batch'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BATCH_CONFIRM: ${{ inputs.confirm }}
+          BATCH_PUBLICATION_ID: ${{ inputs.publication_id }}
+          BATCH_REASON: ${{ inputs.reason }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTOR" == "FedorMilovanov" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 2
+          [[ -z "$BATCH_REASON" ]] || exit 2
+          [[ "$BATCH_PUBLICATION_ID" =~ ^lordchrist-[a-z0-9][a-z0-9-]{4,100}$ ]] || exit 2
+          [[ "$BATCH_CONFIRM" == "PUBLISH-BATCH:$BATCH_PUBLICATION_ID" ]] || exit 2
+          python -m scripts.lordchrist_quote_v6_publisher publish-batch \
+            --publication-id "$BATCH_PUBLICATION_ID" \
+            --confirm "$BATCH_CONFIRM"
+
       - name: Initialize the exact reviewed successor ledger (no Telegram send)
         if: github.event_name == 'workflow_dispatch' && inputs.action == 'initialize-batch'
         env:
@@ -278,7 +297,7 @@ jobs:
           python -m scripts.lordchrist_quote_v6_publisher initialize-batch --confirm "$BATCH_CONFIRM"
 
       - name: Determine exact v6 invocation
-        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && inputs.action != 'initialize-batch'
+        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch'
         id: invocation
         shell: bash
         env:
