@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import urllib.error
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -76,6 +77,8 @@ class FakeGitHubClient:
     def get_json(self, path: str) -> Any:
         if path == "git/ref/heads/main":
             return {"ref": "refs/heads/main", "object": {"sha": self.main_sha, "type": "commit"}}
+        if path.startswith(f"contents/{cd.QUOTE_V8_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
         if path.startswith(f"contents/{cd.QUOTE_QUEUE_PATH}?"):
             return _b64_content(self.quote_queue)
         if path.startswith(f"contents/{cd.QUOTE_REVIEW_PATH}?"):
