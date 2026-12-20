@@ -33,6 +33,8 @@ def test_historical_source_renders_exact_post_vote_cta_without_scripture() -> No
     profile = load_channel_profile(q.PROFILE_PATH)
     payload = q._render_spec_poll(profile, spec, include_trainer_cta=True)
     assert isinstance(payload, GenericTrainerQuizPayload)
+    assert payload.question == spec.question
+    assert payload.description is None
     assert payload.explanation is not None and "Хронограф 354 г." in payload.explanation
     assert len(payload.explanation) <= 200
     assert len(payload.explanation_entities) == 1
@@ -119,6 +121,24 @@ def test_historical_item_requires_review_of_real_source_not_fake_scripture(
     write()
     with pytest.raises(ValueError, match="independent evidence"):
         q.require_future_series_editorial_signoff(series)
+
+    mixed = q.LordchristQuizSpec.model_validate(
+        {
+            **historical.model_dump(mode="json"),
+            "scripture_references": ["Лк. 2:1"],
+            "explanation": "Сопоставление двух источников.\n\nЛк. 2:1; Хронограф 354 г.",
+        }
+    )
+    series = series.model_copy(update={"items": (mixed, *series.items[1:])})
+    path.write_text(series.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    reviews[0]["source_sha256"] = q.spec_source_sha256(mixed)
+    reviews[0]["source_context_checked"] = True
+    write()
+    with pytest.raises(ValueError, match="independent evidence"):
+        q.require_future_series_editorial_signoff(series)
+    reviews[0]["scripture_context_checked"] = True
+    write()
+    q.require_future_series_editorial_signoff(series)
 
 
 def test_mixed_scripture_and_history_require_both_real_references() -> None:
