@@ -96,6 +96,13 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         "        pass  # mutant: trust the commit\n",
         CLAIM_TESTS,
     ),
+    (
+        "F_M11_committed_claim_lease_digest_is_not_verified",
+        CLAIM,
+        '        or lease_document["envelope_sha256"] != digest\n',
+        "        or False  # mutant: accept an unbound lease\n",
+        CLAIM_TESTS,
+    ),
 ]
 
 

@@ -16,6 +16,7 @@ from video_channel_manager.telegram_dispatch_claim import (
     consume_dispatch_claim,
     describe_claim,
     dispatch_state_paths,
+    verify_committed_dispatch_claim,
 )
 
 BRANCH = "state/test-telegram"
@@ -298,6 +299,79 @@ def test_consume_records_a_lease_that_diagnoses_a_live_claim(repository):
     assert report["claim_pid_alive"] is True
     assert report["verdict"] == "live_claim"
     assert report["resend_permitted"] is False
+
+
+def test_exact_claim_lease_commit_is_accepted_as_a_durable_witness(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    consume(root, BRANCH, claim, ENVELOPE, git)
+    head = git(root, "rev-parse", "HEAD")
+
+    assert verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git) == head
+    assert git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines() == sorted(
+        (CLAIM.as_posix(), claim_lease_path(claim).relative_to(root).as_posix())
+    )
+
+
+def test_claim_witness_rejects_a_path_escape_and_stale_head(repository):
+    root = repository("first")
+    with pytest.raises(ValueError, match="outside its protected checkout"):
+        verify_committed_dispatch_claim(root, root.parent / "outside.json", ENVELOPE, "0" * 40, git)
+
+    claim = root / CLAIM
+    consume(root, BRANCH, claim, ENVELOPE, git)
+    with pytest.raises(ValueError, match="HEAD changed"):
+        verify_committed_dispatch_claim(root, claim, ENVELOPE, "0" * 40, git)
+
+
+def test_claim_witness_rejects_a_commit_with_an_unrelated_change(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    consume(root, BRANCH, claim, ENVELOPE, git)
+    (root / "unexpected.txt").write_text("not part of the claim transaction\n", encoding="utf-8")
+    git(root, "add", "unexpected.txt")
+    git(
+        root,
+        "-c",
+        "user.name=fixture",
+        "-c",
+        "user.email=fixture@example.test",
+        "commit",
+        "--no-gpg-sign",
+        "-m",
+        "unrelated protected-state update",
+    )
+    head = git(root, "rev-parse", "HEAD")
+
+    with pytest.raises(ValueError, match="not the exact claim-and-lease commit"):
+        verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git)
+
+
+def test_claim_lease_witness_rejects_a_mismatched_envelope_digest(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    lease = claim_lease_path(claim)
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    document = claim_lease_document(ENVELOPE)
+    document["envelope_sha256"] = "sha256:" + "0" * 64
+    lease.write_text(json.dumps(document, sort_keys=True) + "\n", encoding="utf-8")
+    git(root, "add", "--", CLAIM.as_posix(), lease.relative_to(root).as_posix())
+    git(
+        root,
+        "-c",
+        "user.name=fixture",
+        "-c",
+        "user.email=fixture@example.test",
+        "commit",
+        "--no-gpg-sign",
+        "-m",
+        "claim with mismatched lease",
+    )
+    head = git(root, "rev-parse", "HEAD")
+
+    with pytest.raises(ValueError, match="lease does not match its exact envelope"):
+        verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git)
 
 
 def test_describe_claim_reports_a_proven_dead_holder_without_resend(repository):
