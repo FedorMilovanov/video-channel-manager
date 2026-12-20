@@ -19,6 +19,8 @@ from video_channel_manager.telegram_multichannel_cli import _require_state_origi
 
 _LEDGER = Path("content/telegram/lordchrist/quote-batch-publication-ledger.json")
 _EVIDENCE = Path("content/telegram/lordchrist/dispatches/quote-batch")
+_V8_LEDGER = Path("content/telegram/lordchrist/quote-batch-v8-publication-ledger.json")
+_V8_EVIDENCE = Path("content/telegram/lordchrist/dispatches/quote-batch-v8")
 _REF = "refs/heads/state/lordchrist-telegram"
 
 
@@ -35,31 +37,32 @@ def require_clear_quote_batch_for_charnock(state_root: Path) -> None:
     head = _state_git(root, "rev-parse", "HEAD")
     if _state_git(root, "ls-remote", "--exit-code", "origin", _REF).split() != [head, _REF]:
         raise ValueError("Charnock quote guard requires exact current remote state")
-    ledger_path = root / _LEDGER
-    evidence_path = root / _EVIDENCE
-    if ledger_path.resolve() != ledger_path or evidence_path.resolve() != evidence_path:
-        raise ValueError("Charnock quote batch state is redirected")
-    try:
-        info = ledger_path.lstat()
-    except FileNotFoundError:
-        # No inference from a missing file if it or any dispatch existed before.
-        if _state_git(root, "log", "--format=%H", head, "--", _LEDGER.as_posix(), _EVIDENCE.as_posix()):
-            raise ValueError("quote batch state existed in history; reconcile its absence") from None
-    except OSError as exc:
-        raise ValueError("cannot inspect quote batch state") from exc
-    else:
-        if not stat.S_ISREG(info.st_mode):
-            raise ValueError("quote batch ledger is not a regular file")
-        if _state_git(root, "ls-files", "-v", "--", _LEDGER.as_posix()) != f"H {_LEDGER.as_posix()}":
-            raise ValueError("quote batch ledger must be tracked at exact protected state")
+    for rel_ledger, rel_evidence in ((_LEDGER, _EVIDENCE), (_V8_LEDGER, _V8_EVIDENCE)):
+        ledger_path = root / rel_ledger
+        evidence_path = root / rel_evidence
+        if ledger_path.resolve() != ledger_path or evidence_path.resolve() != evidence_path:
+            raise ValueError("Charnock quote batch state is redirected")
         try:
-            raw = ledger_path.read_bytes()
-            ledger = QuoteBatchLedger.model_validate(json.loads(raw, object_pairs_hook=unique_json_object))
-        except (OSError, ValueError) as exc:
-            raise ValueError("invalid protected quote batch ledger") from exc
-        blocked = unresolved_provider_effect_ids(ledger.entries.values())
-        if blocked:
-            raise ValueError("unresolved quote batch effect blocks Charnock: " + ",".join(blocked))
+            info = ledger_path.lstat()
+        except FileNotFoundError:
+            # No inference from a missing file if it or any dispatch existed before.
+            if _state_git(root, "log", "--format=%H", head, "--", rel_ledger.as_posix(), rel_evidence.as_posix()):
+                raise ValueError("quote batch state existed in history; reconcile its absence") from None
+        except OSError as exc:
+            raise ValueError("cannot inspect quote batch state") from exc
+        else:
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("quote batch ledger is not a regular file")
+            if _state_git(root, "ls-files", "-v", "--", rel_ledger.as_posix()) != f"H {rel_ledger.as_posix()}":
+                raise ValueError("quote batch ledger must be tracked at exact protected state")
+            try:
+                raw = ledger_path.read_bytes()
+                ledger = QuoteBatchLedger.model_validate(json.loads(raw, object_pairs_hook=unique_json_object))
+            except (OSError, ValueError) as exc:
+                raise ValueError("invalid protected quote batch ledger") from exc
+            blocked = unresolved_provider_effect_ids(ledger.entries.values())
+            if blocked:
+                raise ValueError("unresolved quote batch effect blocks Charnock: " + ",".join(blocked))
     if _state_git(root, "ls-remote", "--exit-code", "origin", _REF).split() != [head, _REF]:
         raise ValueError("protected state advanced while checking quote batch")
 
