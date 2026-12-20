@@ -303,8 +303,8 @@ evening card if only one accepted card or one remaining window is available;
 midday is never a standalone or second slot. This is a future plan, not permission
 to move or backfill an already missed card. Batch-only half-open dispatch windows are 10:00–11:00,
 15:00–16:00 and 20:00–21:00 Moscow time. The actual cron event must also be
-either its anchor or a same-slot offset attempt (07:00/07:23/07:43,
-12:00/12:23/12:43, 17:00/17:23/17:43 UTC respectively). The offset attempts are only additional opportunities,
+either its anchor or the same-slot offset attempt (07:00/07:23, 12:00/12:23,
+17:00/17:23 UTC respectively). The offset attempts are only additional opportunities,
 not a guarantee: GitHub may delay or drop all events. A delayed event cannot
 dispatch a different slot. The writer rechecks the trigger after the shared lock
 and before provider send; a verified or uncertain outcome is never replayed.
