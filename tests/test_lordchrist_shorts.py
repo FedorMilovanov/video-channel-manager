@@ -406,11 +406,82 @@ def test_existing_publication_and_unresolved_effects_block_future_short_release(
         require_existing_lordchrist_state_clear([])
 
 
+def _canonical_issue286_research_pair() -> tuple[dict[str, object], dict[str, object]]:
+    pub_id = "lordchrist-research-three-preachers-numbers"
+    payload_sha = "sha256:4df54902ef389abb9e577c74ff7ab0c60a989cf4795e731b83e0fdb103d59ba9"
+    release_sha = "sha256:b836f9dc6733cdc922e5aaed97c250d1d46484fe75a216c1f12e586214a2626f"
+    intent_id = "9a5e4fc686f8e28c6a3c0d2aedd08402"
+    github_sha = "eb9ccd52b28b957fbf2e1a6b8989880d6e85c43a"
+    attempted = "2026-08-10T12:58:06.217510+00:00"
+    ledger = {
+        "schema_name": "video-channel-manager.telegram-generic-publication-ledger",
+        "schema_version": 1,
+        "release_digest": release_sha,
+        "release_id": "lordchrist-research-live-2026-08",
+        "project_key": PROJECT_KEY,
+        "channel_username": TELEGRAM_CHANNEL_USERNAME,
+        "profile_sha256": "sha256:" + "1" * 64,
+        "entries": {
+            pub_id: {
+                "publication_id": pub_id,
+                "provider_payload_sha256": payload_sha,
+                "state": "unknown",
+                "provider_effect": "may_exist",
+                "intent_id": intent_id,
+                "dispatch_mode": "manual",
+                "workflow_run_id": "31390497205",
+                "workflow_run_attempt": "1",
+                "github_sha": github_sha,
+                "github_workflow_sha": github_sha,
+                "attempted_at_utc": attempted,
+                "actual_chat_id": -1001295216957,
+                "actual_chat_username": "lordchrist",
+                "bot_id": 8716602202,
+                "bot_username": "preaching_mp3_bot",
+                "last_error": "Telegram returned link-preview semantics that differ from the exact provider payload",
+            }
+        },
+    }
+    retirement = {
+        "schema_name": "video-channel-manager.lordchrist-research-retirement",
+        "schema_version": 1,
+        "project_key": PROJECT_KEY,
+        "channel_username": TELEGRAM_CHANNEL_USERNAME,
+        "release_id": "lordchrist-research-live-2026-08",
+        "release_digest": release_sha,
+        "publication_id": pub_id,
+        "provider_payload_sha256": payload_sha,
+        "intent_id": intent_id,
+        "workflow_run_id": "31390497205",
+        "workflow_run_attempt": "1",
+        "github_sha": github_sha,
+        "github_workflow_sha": github_sha,
+        "attempted_at_utc": attempted,
+        "actual_chat_id": -1001295216957,
+        "actual_chat_username": "lordchrist",
+        "bot_id": 8716602202,
+        "bot_username": "preaching_mp3_bot",
+        "provider_effect": "may_exist",
+        "disposition": "retired_no_replay",
+        "provider_retry_forbidden": True,
+        "successor_activation_authorized": False,
+        "evidence_note": (
+            "Historical provider effect remains unresolved after bounded read-only recovery. "
+            "The exact August research release is retired permanently and must never be replayed."
+        ),
+        "retired_by": "FedorMilovanov / Issue #286",
+        "retired_at_utc": "2026-08-10T18:55:00+00:00",
+        "owning_issue": 286,
+    }
+    return ledger, retirement
+
+
 def test_state_root_discovers_all_tracks_and_honors_exact_retirement(tmp_path: Path) -> None:
     root = tmp_path / "lordchrist-state"
     (root / "research-v2").mkdir(parents=True)
     (root / "rich-v1").mkdir(parents=True)
     (root / "one-off-state").mkdir(parents=True)
+    research_ledger, research_retirement = _canonical_issue286_research_pair()
 
     (root / "publication-ledger.json").write_text(
         json.dumps(
@@ -429,33 +500,11 @@ def test_state_root_discovers_all_tracks_and_honors_exact_retirement(tmp_path: P
         encoding="utf-8",
     )
     (root / "research-v2" / "publication-ledger.json").write_text(
-        json.dumps(
-            {
-                "project_key": PROJECT_KEY,
-                "channel_username": TELEGRAM_CHANNEL_USERNAME,
-                "entries": {
-                    "retired-ambiguous": {
-                        "publication_id": "retired-ambiguous",
-                        "state": "unknown",
-                        "provider_effect": "may_exist",
-                    }
-                },
-            }
-        ),
+        json.dumps(research_ledger),
         encoding="utf-8",
     )
     (root / "research-v2" / "retirement.json").write_text(
-        json.dumps(
-            {
-                "schema_name": "video-channel-manager.lordchrist-research-retirement",
-                "schema_version": 1,
-                "project_key": PROJECT_KEY,
-                "channel_username": TELEGRAM_CHANNEL_USERNAME,
-                "publication_id": "retired-ambiguous",
-                "disposition": "retired_no_replay",
-                "provider_retry_forbidden": True,
-            }
-        ),
+        json.dumps(research_retirement),
         encoding="utf-8",
     )
     (root / "rich-v1" / "live-canary-ledger.json").write_text(
@@ -488,7 +537,7 @@ def test_state_root_discovers_all_tracks_and_honors_exact_retirement(tmp_path: P
 
     assert require_lordchrist_state_root_clear(root) == {
         "legacy-safe",
-        "retired-ambiguous",
+        "lordchrist-research-three-preachers-numbers",
         "rich-safe",
         "one-off-safe",
     }
@@ -496,6 +545,101 @@ def test_state_root_discovers_all_tracks_and_honors_exact_retirement(tmp_path: P
     (root / "rich-v1" / "live-canary-ledger.json").unlink()
     with pytest.raises(ValueError, match="durable state root is incomplete"):
         require_lordchrist_state_root_clear(root)
+
+
+def test_retirement_cannot_suppress_unresolved_effect_on_another_track(tmp_path: Path) -> None:
+    from video_channel_manager.lordchrist_shorts import require_existing_lordchrist_state_clear
+
+    root = tmp_path / "lordchrist-cross-track"
+    (root / "research-v2").mkdir(parents=True)
+    (root / "rich-v1").mkdir(parents=True)
+    (root / "other-track").mkdir(parents=True)
+    research_ledger, research_retirement = _canonical_issue286_research_pair()
+    pub_id = str(research_retirement["publication_id"])
+
+    (root / "publication-ledger.json").write_text(
+        json.dumps(
+            {
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "entries": {
+                    "legacy-safe": {
+                        "publication_id": "legacy-safe",
+                        "state": "published",
+                        "provider_effect": "verified",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "research-v2" / "publication-ledger.json").write_text(
+        json.dumps(research_ledger),
+        encoding="utf-8",
+    )
+    (root / "research-v2" / "retirement.json").write_text(
+        json.dumps(research_retirement),
+        encoding="utf-8",
+    )
+    (root / "rich-v1" / "live-canary-ledger.json").write_text(
+        json.dumps(
+            {
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "entries": {
+                    "rich-safe": {"publication_id": "rich-safe", "state": "published", "provider_effect": "verified"}
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "other-track" / "publication-ledger.json").write_text(
+        json.dumps(
+            {
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "entries": {pub_id: {"publication_id": pub_id, "state": "unknown", "provider_effect": "may_exist"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Negative control: the canonically retired research-v2 track alone still passes.
+    assert require_existing_lordchrist_state_clear([root / "research-v2" / "publication-ledger.json"]) == {pub_id}
+
+    # Cross-track bleed must be blocked in both helpers even with valid Issue #286 retirement.
+    with pytest.raises(ValueError, match="unresolved"):
+        require_existing_lordchrist_state_clear(
+            [root / "research-v2" / "publication-ledger.json", root / "other-track" / "publication-ledger.json"]
+        )
+    with pytest.raises(ValueError, match="unresolved"):
+        require_lordchrist_state_root_clear(root)
+
+
+def test_forged_or_stub_retirement_is_rejected_even_in_same_track(tmp_path: Path) -> None:
+    from video_channel_manager.lordchrist_shorts import require_existing_lordchrist_state_clear
+
+    d = tmp_path / "research-v2"
+    d.mkdir()
+    research_ledger, _ = _canonical_issue286_research_pair()
+    pub_id = "lordchrist-research-three-preachers-numbers"
+    (d / "publication-ledger.json").write_text(json.dumps(research_ledger), encoding="utf-8")
+    (d / "retirement.json").write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.lordchrist-research-retirement",
+                "schema_version": 1,
+                "project_key": PROJECT_KEY,
+                "channel_username": TELEGRAM_CHANNEL_USERNAME,
+                "publication_id": pub_id,
+                "disposition": "retired_no_replay",
+                "provider_retry_forbidden": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="invalid Lordchrist research retirement evidence"):
+        require_existing_lordchrist_state_clear([d / "publication-ledger.json"])
 
 
 def test_generic_cross_track_guard_can_include_future_shorts_track() -> None:

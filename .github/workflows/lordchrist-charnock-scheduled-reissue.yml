@@ -1,29 +1,32 @@
 name: Lordchrist Charnock reviewed scheduled reissue
+run-name: >-
+  Charnock ${{ github.event_name }} / ${{ inputs.publication_id || github.event.schedule || 'no-slot' }}
 
 on:
   schedule:
-    # Reviewed V3 12:05 Moscow target; GitHub schedule may arrive late or be dropped.
+    # V4 keeps the Tuesday/Friday 12:05 Moscow target; GitHub schedule may arrive late or be dropped.
     - cron: "5 9 * * 2,5"
-    # Independent off-minute attempts on the SAME reviewed Moscow date.
-    # Durable terminal-readback guard below skips an already verified reissue.
-    # No next-day catch-up; V3 preparation/send lease is 12:05–13:59 Moscow.
+    # Independent same-date attempts absorb scheduler delay, never backfill a missed day.
     - cron: "11 9 * * 2,5"
     - cron: "37 9 * * 2,5"
     - cron: "11 10 * * 2,5"
-    # Daily readback only: never authorizes a new send or a missed slot.
+    # Daily receipt readback only: never authorizes a new send or a missed slot.
     - cron: "19 8 * * *"
   workflow_dispatch:
     inputs:
       publication_id:
-        description: Existing owner-only fallback for V3 articles 10-12 (same day only)
+        description: Owner-only same-day V4 fallback; choose today's ID from the V4 calendar
         required: true
         type: choice
         options:
-          - lordchrist-telegraph-charnock-10
           - lordchrist-telegraph-charnock-11
           - lordchrist-telegraph-charnock-12
+          - lordchrist-telegraph-charnock-06
+          - lordchrist-telegraph-charnock-07
+          - lordchrist-telegraph-charnock-08
+          - lordchrist-telegraph-charnock-10
       confirm:
-        description: Type RUN_APPROVED_CHARNOCK_SLOT_ONCE; no off-date or off-window posting
+        description: Type RUN_APPROVED_CHARNOCK_V4_SLOT_ONCE; exact date/window only
         required: true
         type: string
 
@@ -31,34 +34,37 @@ permissions:
   actions: read
   contents: write
 
-concurrency:
-  group: lordchrist-telegram-publisher
-  cancel-in-progress: false
-  queue: max
-
 jobs:
-  schedule-only:
+  scheduled-reissue:
     if: >-
       github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' &&
        github.actor == 'FedorMilovanov' &&
        github.ref == 'refs/heads/main' &&
-       inputs.confirm == 'RUN_APPROVED_CHARNOCK_SLOT_ONCE' &&
-       (inputs.publication_id == 'lordchrist-telegraph-charnock-10' ||
+       inputs.confirm == 'RUN_APPROVED_CHARNOCK_V4_SLOT_ONCE' &&
+       (inputs.publication_id == 'lordchrist-telegraph-charnock-06' ||
+        inputs.publication_id == 'lordchrist-telegraph-charnock-07' ||
+        inputs.publication_id == 'lordchrist-telegraph-charnock-08' ||
+        inputs.publication_id == 'lordchrist-telegraph-charnock-10' ||
         inputs.publication_id == 'lordchrist-telegraph-charnock-11' ||
         inputs.publication_id == 'lordchrist-telegraph-charnock-12'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    concurrency:
+      group: lordchrist-telegram-publisher
+      cancel-in-progress: false
+      queue: max
     env:
       PYTHONPATH: src
       MANIFEST: content/telegram/lordchrist/telegraph-v1/charnock/charnock-reschedule-2026.json
       LEDGER_PATH: .state/lordchrist/content/telegram/lordchrist/telegraph-v1/publication-ledger.json
-      ENABLED: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_ENABLED }}
+      ENABLED: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_V4_ENABLED }}
       APPROVED_MANIFEST_SHA256: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256 }}
       RECOVERY_READBACK_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '19 8 * * *' }}
       REVIEWED_PUBLICATION_ID: ${{ inputs.publication_id }}
-      RECOVERY_CALENDAR_VERSION: "3"
-      APPROVED_CALENDAR_V3_SHA256: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_V3_SHA256 }}
+      RECOVERY_DISPATCH_CONFIRM: ${{ inputs.confirm }}
+      RECOVERY_CALENDAR_VERSION: "4"
+      APPROVED_CALENDAR_V4_SHA256: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256 }}
     steps:
       - name: Checkout current main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,35 +77,38 @@ jobs:
           python -m pip install --disable-pip-version-check \
             --only-binary=:all: \
             -r requirements/telegram-publisher.txt
-      - name: Select exact calendar slot and prove separately authorized immutable manifest
+      - name: Select exact V4 slot and prove separately authorized immutable manifest
         id: due
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF" == "refs/heads/main" ]] || exit 3
+          [[ "$GITHUB_REF" == "refs/heads/main" ]] || {
+            echo "Charnock V4 writer requires the main branch; no provider effect" >&2
+            exit 3
+          }
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            [[ "$GITHUB_ACTOR" == "FedorMilovanov" ]] || exit 3
-            [[ "${{ inputs.confirm }}" == "RUN_APPROVED_CHARNOCK_SLOT_ONCE" ]] || exit 3
+            [[ "$GITHUB_ACTOR" == "FedorMilovanov" ]] || {
+              echo "Charnock V4 manual dispatch is owner-only; no provider effect" >&2
+              exit 3
+            }
+            [[ "$RECOVERY_DISPATCH_CONFIRM" == "RUN_APPROVED_CHARNOCK_V4_SLOT_ONCE" ]] || {
+              echo "Rejected Charnock V4 dispatch: enter the exact confirmation RUN_APPROVED_CHARNOCK_V4_SLOT_ONCE; no provider effect" >&2
+              exit 3
+            }
           elif [[ "$GITHUB_EVENT_NAME" != "schedule" ]]; then
+            echo "Unsupported Charnock V4 trigger; no provider effect" >&2
             exit 3
           fi
-          [[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 3
-          # Daily readback is receipt-bound, not a new release authorization.
-          # All other triggers retain the original send approval gates.
-          if [[ "$RECOVERY_READBACK_ONLY" != "true" ]]; then
-            [[ "$ENABLED" == "true" ]] || {
-              echo "Charnock scheduled recovery disabled"
-              exit 3
-            }
-            [[ "$APPROVED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]] || exit 3
-            [[ "$(sha256sum "$MANIFEST" | cut -d' ' -f1)" == "$APPROVED_MANIFEST_SHA256" ]] || {
-              echo "Charnock scheduled edition manifest changed after approval" >&2
-              exit 3
-            }
-          fi
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
+          [[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || {
+            echo "Charnock workflow reruns are forbidden; inspect Actions and the protected ledger, do not replay" >&2
+            exit 3
+          }
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || {
+            echo "Charnock run is not pinned to the current main SHA; no provider effect" >&2
+            exit 3
+          }
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
           python - <<'PY'
           import base64, json, os, subprocess
@@ -107,24 +116,25 @@ jobs:
           from pathlib import Path
           from zoneinfo import ZoneInfo
           from video_channel_manager.lordchrist_charnock_reschedule import (
-              load_recovery_calendar_v3,
-              require_v3_release,
+              load_recovery_calendar_v4,
+              require_v4_eligible_item,
               scheduled_reissue_preflight_status,
               select_sent_recovery,
           )
 
           now=datetime.now(ZoneInfo("Europe/Moscow"))
           readback_only=os.environ["RECOVERY_READBACK_ONLY"]=="true"
-          entries=load_recovery_calendar_v3(Path("."),require_approved=not readback_only)
-          # Read protected state after acquiring the shared workflow concurrency
-          # lock. A backup attempt may never replay an already-claimed send.
-          state_path="content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
-          response=json.loads(subprocess.check_output([
-              "gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{state_path}?ref=state/lordchrist-telegram"
-          ], text=True))
-          if response.get("encoding")!="base64":
-              raise SystemExit("Protected state response encoding is not verified")
-          state=json.loads(base64.b64decode(response["content"],validate=False).decode("utf-8"))
+          entries=load_recovery_calendar_v4(Path("."),require_approved=False)
+
+          def load_protected_state():
+              state_path="content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
+              response=json.loads(subprocess.check_output([
+                  "gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{state_path}?ref=state/lordchrist-telegram"
+              ], text=True))
+              if response.get("encoding")!="base64":
+                  raise SystemExit("Protected state response encoding is not verified")
+              return json.loads(base64.b64decode(response["content"],validate=False).decode("utf-8"))
+
           def emit_recovery(recovery):
               publication_id,digest=recovery
               with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
@@ -132,26 +142,40 @@ jobs:
                   print("mode=reconcile",file=out)
                   print("receipt_sha256="+digest,file=out)
 
-          if os.environ["RECOVERY_READBACK_ONLY"]=="true":
+          if readback_only:
+              if not entries:
+                  print("V4 calendar is a non-executable draft; no receipt readback is due")
+                  raise SystemExit(0)
+              state=load_protected_state()
               recovery=select_sent_recovery(state,entries)
               if recovery:
                   emit_recovery(recovery)
               else:
                   print("No acknowledged Charnock send requires readback; no provider effect")
               raise SystemExit(0)
+
+          if not entries:
+              print("V4 calendar is a non-executable draft; no provider effect")
+              raise SystemExit(0)
           matches=[i for i in entries if i["scheduled_on_moscow"]==now.date().isoformat()]
           if not matches:
               print("No Charnock replacement due today; no provider effect")
               raise SystemExit(0)
           if now.hour not in (12,13) or (now.hour == 12 and now.minute < 5):
-              raise SystemExit("Late/early scheduled run: no catch-up")
+              raise SystemExit("Early/late scheduled run: no catch-up")
           if len(matches)!=1:
               raise SystemExit("Ambiguous Charnock scheduled date")
           if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch":
               if matches[0]["publication_id"] != os.environ.get("REVIEWED_PUBLICATION_ID"):
                   raise SystemExit("Manual run is not for today's exact reviewed article")
-          # The same resolved V3 identity is used by every executor stage.
-          approved=matches[0]
+
+          # The exact calendar/enable digest is a separate execution gate; V4 does not repeat queue-intake receipts.
+          approved_entries=load_recovery_calendar_v4(Path("."),require_approved=True)
+          approved_matches=[i for i in approved_entries if i["publication_id"]==matches[0]["publication_id"]]
+          if len(approved_matches)!=1:
+              raise SystemExit("Today's due article is not uniquely present in the approved V4 calendar")
+          approved=approved_matches[0]
+          state=load_protected_state()
           status=scheduled_reissue_preflight_status(state,approved)
           if status=="sent":
               recovery=select_sent_recovery(state,[approved],publication_id=approved["publication_id"])
@@ -162,9 +186,9 @@ jobs:
           if status=="verified":
               print("Charnock edition already reissued and verified; backup trigger is a no-op")
               raise SystemExit(0)
-          require_v3_release(approved)
+          require_v4_eligible_item(approved)
           with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as out:
-              print("publication_id="+matches[0]["publication_id"],file=out)
+              print("publication_id="+approved["publication_id"],file=out)
               print("mode=send",file=out)
           PY
       - name: Reconcile acknowledged receipt or publish exactly one due recovery article
@@ -177,3 +201,31 @@ jobs:
           EXPECTED_RECEIPT_SHA256: ${{ steps.due.outputs.receipt_sha256 }}
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ steps.due.outputs.mode == 'send' && secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN || '' }}
         run: bash scripts/lordchrist_charnock_reschedule.sh
+
+  rejected-manual-dispatch:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'FedorMilovanov' &&
+      github.ref == 'refs/heads/main' &&
+      (inputs.confirm != 'RUN_APPROVED_CHARNOCK_V4_SLOT_ONCE' ||
+       (inputs.publication_id != 'lordchrist-telegraph-charnock-06' &&
+        inputs.publication_id != 'lordchrist-telegraph-charnock-07' &&
+        inputs.publication_id != 'lordchrist-telegraph-charnock-08' &&
+        inputs.publication_id != 'lordchrist-telegraph-charnock-10' &&
+        inputs.publication_id != 'lordchrist-telegraph-charnock-11' &&
+        inputs.publication_id != 'lordchrist-telegraph-charnock-12'))
+    permissions:
+      actions: none
+      contents: none
+    concurrency:
+      group: charnock-v4-dispatch-diagnostic-${{ github.run_id }}
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Explain rejected V4 dispatch without taking the publisher lock
+        run: |
+          echo "::error title=Rejected Charnock V4 dispatch::The confirmation or selected identity is invalid."
+          echo "No Charnock ledger read/write or provider action was run. Use branch main, one current V4 identity, and RUN_APPROVED_CHARNOCK_V4_SLOT_ONCE."
+          exit 1
