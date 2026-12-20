@@ -227,7 +227,7 @@ def test_shared_writer_lock_and_state_first_send_last() -> None:
     assert "lordchrist-ryle-religion-cost" in workflow
     assert "PUBLISH:$V6_PUBLICATION_ID" in workflow
     assert "actions/upload-artifact@" in workflow
-    assert "if: steps.send.outcome == 'success'" in workflow
+    assert "if: ${{ !cancelled() && steps.send.outputs.result != '' }}" in workflow
 
 
 def test_v6_guard_uses_all_historical_provider_effect_tracks() -> None:
@@ -574,7 +574,7 @@ def test_scheduled_admission_is_read_only_and_writer_rechecks_quality_without_wa
     assert len(gates) == 2
     assert all("--wait-seconds 0" in gate for gate in gates)
     persist = next(step for step in writer["steps"] if step.get("name", "").startswith("Persist verified publication"))
-    assert persist["if"] == "${{ !cancelled() && steps.send.outcome == 'success' }}"
+    assert persist["if"] == "${{ !cancelled() && steps.send.outputs.result != '' }}"
 
 
 @pytest.mark.parametrize(

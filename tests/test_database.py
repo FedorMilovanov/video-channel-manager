@@ -41,3 +41,23 @@ def test_memory_sqlite_skips_wal_but_keeps_connection_pragmas() -> None:
         assert foreign_keys == 1
     finally:
         database.close()
+
+
+def test_create_schema_registers_instagram_resumable_uploads_in_fresh_process(tmp_path) -> None:
+    """H10: create_schema() must not miss instagram_resumable_uploads due to import order."""
+    import subprocess
+    import sys
+
+    db_url = f"sqlite:///{tmp_path / 'fresh.db'}"
+    code = (
+        "from sqlalchemy import inspect; "
+        "from video_channel_manager.persistence.database import Database; "
+        f"db = Database({db_url!r}); "
+        "db.create_schema(); "
+        "tables = set(inspect(db.engine).get_table_names()); "
+        "db.close(); "
+        "assert 'instagram_publications' in tables; "
+        "assert 'instagram_resumable_uploads' in tables"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stderr

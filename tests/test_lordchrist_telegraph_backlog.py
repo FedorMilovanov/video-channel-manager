@@ -1445,6 +1445,28 @@ def test_same_id_failed_or_unknown_is_only_a_cross_release_lead(monkeypatch, tmp
     assert "reconcile=rich_v1,rich_v3" in backlog.render(plan)
 
 
+def test_retired_unknown_may_exist_is_not_reported_in_unknown_ids() -> None:
+    entries = {
+        "retired-item": {
+            "publication_id": "retired-item",
+            "state": "unknown",
+            "provider_effect": "may_exist",
+        },
+        "active-unknown": {
+            "publication_id": "active-unknown",
+            "state": "unknown",
+            "provider_effect": "may_exist",
+        },
+    }
+    stats = backlog._summarize_entries_dict(
+        entries,
+        channel="@lordchrist",
+        retired_publication_ids=frozenset({"retired-item"}),
+    )
+    assert stats["retired"] == 1
+    assert stats["unknown_ids"] == ["active-unknown"]
+
+
 @pytest.mark.parametrize("bad", ["{", "{}", '{"schema_version":1,"schema_version":1}'])
 def test_corrupt_secondary_platform_does_not_hide_telegram(tmp_path, bad):
     target = tmp_path / backlog.INSTAGRAM_REELS_QUEUE_PATH
