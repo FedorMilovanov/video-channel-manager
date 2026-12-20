@@ -7,6 +7,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_multichannel_transport import GenericTrainerQuizPayload
@@ -15,6 +17,7 @@ from video_channel_manager.telegram_target_binding import load_target_binding
 ROOT = Path(__file__).resolve().parents[1]
 QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
 SERIES_05_PATH = QUIZ_DIR / "lordchrist-quiz-series-05.json"
+THEOLOGY_RESERVE_PATH = QUIZ_DIR / "SERIES_05_THEOLOGY_RESERVE_20261220.json"
 RECOVERY_HANDOFF_PATH = QUIZ_DIR / "SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json"
 MSK = ZoneInfo("Europe/Moscow")
 
@@ -45,17 +48,23 @@ def _historical_specs() -> list[dict[str, object]]:
     return specs
 
 
-def test_series05_payload_builds_cleanly_and_never_repeats_history() -> None:
+def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> None:
     profile = load_channel_profile(quiz.PROFILE_PATH)
     binding = load_target_binding(quiz.BINDING_PATH, profile)
     series = quiz.load_quiz_series(SERIES_05_PATH)
 
     assert series.series_id == "lordchrist-quiz-series-05"
-    assert len(series.items) == 8
-    assert Counter(item.correct_option_index for item in series.items) == {0: 2, 1: 2, 2: 2, 3: 2}
+    assert len(series.items) == 10
+    assert Counter(item.correct_option_index for item in series.items) == {0: 3, 1: 2, 2: 3, 3: 2}
     assert series.items[0].scheduled_at == datetime(2026, 12, 23, 13, 0, tzinfo=MSK)
     for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
         assert curr.scheduled_at - prev.scheduled_at == timedelta(days=2)
+
+    # Historical/calendar/hymn cards carry source_references without fake scripture_references.
+    historical_only = [
+        item for item in series.items if item.source_references and not item.scripture_references
+    ]
+    assert len(historical_only) == 5
 
     candidate = quiz.build_series_candidate(profile, series, binding)
     assert candidate.release_id == "lordchrist-quiz-series-05-v1"
@@ -67,21 +76,72 @@ def test_series05_payload_builds_cleanly_and_never_repeats_history() -> None:
         assert payload.explanation is not None
         assert payload.explanation.endswith(" Проверь себя ещё!")
         assert len(payload.explanation) <= 200
+        assert len(payload.explanation_entities) == 1
+        assert payload.explanation_entities[0].url == "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
 
     historical = _historical_specs()
     assert len(historical) == 40
     historical_ids = {str(item["publication_id"]) for item in historical}
     historical_questions = {_norm_question(str(item["question"])) for item in historical}
-    historical_refs = {str(ref) for item in historical for ref in item["scripture_references"]}  # type: ignore[attr-defined]
+
+    reserve = json.loads(THEOLOGY_RESERVE_PATH.read_text(encoding="utf-8"))
+    assert len(reserve["items"]) == 8
+    reserve_ids = {str(item["publication_id"]) for item in reserve["items"]}
+    reserve_questions = {_norm_question(str(item["question"])) for item in reserve["items"]}
+    for raw_reserve in reserve["items"]:
+        quiz.LordchristQuizSpec.model_validate(raw_reserve)
 
     for spec_item in series.items:
         assert spec_item.publication_id.startswith("lordchrist-quiz-s05-")
         assert spec_item.publication_id not in historical_ids
+        assert spec_item.publication_id not in reserve_ids
         assert _norm_question(spec_item.question) not in historical_questions
-        assert not set(spec_item.scripture_references) & historical_refs
+        assert _norm_question(spec_item.question) not in reserve_questions
+        assert any(ref in spec_item.explanation for ref in (spec_item.scripture_references + spec_item.source_references))
 
     assert not quiz.series_runtime_path("lordchrist-quiz-series-05").exists()
     assert not (QUIZ_DIR / "lordchrist-quiz-series-05-editorial-signoff.json").exists()
+
+
+def test_source_references_contract_preserves_legacy_sha_and_rejects_missing_refs() -> None:
+    s04 = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
+    # Adding default source_references must not alter frozen Series 04 digests.
+    assert quiz.spec_source_sha256(s04.items[1]) == (
+        "sha256:70878f3236f095686f18feae3a0dc1e0c091f20eb098202659c1cb84e1110dcc"
+    )
+
+    base = s04.items[0].model_dump()
+    with pytest.raises(ValueError, match="at least one scripture or source reference"):
+        quiz.LordchristQuizSpec.model_validate({**base, "scripture_references": [], "source_references": []})
+
+    with pytest.raises(ValueError, match="non-empty"):
+        quiz.LordchristQuizSpec.model_validate(
+            {**base, "scripture_references": ["Евр. 7:4–10"], "source_references": ["   "]}
+        )
+
+    v1_spec = quiz.LordchristQuizSpec.model_validate(
+        {
+            **base,
+            "layout": "v1",
+            "hashtags": "#история",
+            "trainer_cta": False,
+            "scripture_references": [],
+            "source_references": ["Chronogr. 354"],
+            "explanation": "Источник: Chronogr. 354.",
+        }
+    )
+    desc = quiz.build_poll_description(v1_spec)
+    assert desc is not None and "📖 Chronogr. 354" in desc
+
+    with pytest.raises(ValueError, match="cite at least one scripture or source reference"):
+        quiz.LordchristQuizSpec.model_validate(
+            {
+                **base,
+                "scripture_references": [],
+                "source_references": ["Chronogr. 354"],
+                "explanation": "Текст объяснения без ссылки на источник.\n\nЕвр. 7:4–10.",
+            }
+        )
 
 
 def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs() -> None:

@@ -50,7 +50,7 @@
       "original_last_error": "publication freshness deadline expired at 2026-12-01T16:00:00+00:00 before dispatch",
       "recovery_publication_id": "lordchrist-quiz-recovery-s04-melchizedek-greater",
       "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-melchizedek-greater.json",
-      "proposed_scheduled_at": "2027-01-08T13:00:00+03:00",
+      "proposed_scheduled_at": "2027-01-12T13:00:00+03:00",
       "scripture_references": [
         "Евр. 7:4–10"
       ],
@@ -65,7 +65,7 @@
       "original_last_error": "publication freshness deadline expired at 2026-12-11T16:00:00+00:00 before dispatch",
       "recovery_publication_id": "lordchrist-quiz-recovery-s04-one-sacrifice",
       "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-one-sacrifice.json",
-      "proposed_scheduled_at": "2027-01-10T13:00:00+03:00",
+      "proposed_scheduled_at": "2027-01-14T13:00:00+03:00",
       "scripture_references": [
         "Евр. 10:11–14"
       ],
@@ -80,7 +80,7 @@
       "original_last_error": "publication freshness deadline expired at 2026-12-15T16:00:00+00:00 before dispatch",
       "recovery_publication_id": "lordchrist-quiz-recovery-s04-adam-christ",
       "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-adam-christ.json",
-      "proposed_scheduled_at": "2027-01-12T13:00:00+03:00",
+      "proposed_scheduled_at": "2027-01-16T13:00:00+03:00",
       "scripture_references": [
         "Рим. 5:17–19"
       ],

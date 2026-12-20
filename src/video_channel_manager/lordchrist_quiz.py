@@ -78,7 +78,8 @@ class LordchristQuizSpec(BaseModel):
     options: tuple[str, ...] = Field(min_length=2, max_length=10)
     correct_option_index: int = Field(ge=0)
     explanation: str = Field(min_length=10, max_length=200)
-    scripture_references: tuple[str, ...] = Field(min_length=1, max_length=8)
+    scripture_references: tuple[str, ...] = Field(default=(), max_length=8)
+    source_references: tuple[str, ...] = Field(default=(), max_length=8)
     scheduled_at: datetime
     hashtags: str = Field(default="", max_length=120)
     layout: Literal["v1", "v2"] = "v1"
@@ -86,13 +87,16 @@ class LordchristQuizSpec(BaseModel):
 
     @model_validator(mode="after")
     def validate_quiz(self) -> "LordchristQuizSpec":
+        all_references = self.scripture_references + self.source_references
         if self.scheduled_at.tzinfo is None:
             raise ValueError("quiz scheduled_at must be timezone-aware")
         if self.layout == "v1" and not self.hashtags.strip():
             raise ValueError("layout v1 quiz specs require hashtags")
-        if self.layout == "v2" and not any(reference in self.explanation for reference in self.scripture_references):
+        if not all_references:
+            raise ValueError("quiz specs require at least one scripture or source reference")
+        if self.layout == "v2" and not any(reference in self.explanation for reference in all_references):
             raise ValueError(
-                "layout v2 quiz specs must cite at least one scripture reference in the "
+                "layout v2 quiz specs must cite at least one scripture or source reference in the "
                 "post-vote explanation (references are never shown before voting)"
             )
         if any(not option.strip() or len(option) > 100 for option in self.options):
@@ -101,8 +105,8 @@ class LordchristQuizSpec(BaseModel):
             raise ValueError("quiz options must be unique")
         if self.correct_option_index >= len(self.options):
             raise ValueError("quiz correct_option_index is outside the options list")
-        if any(not reference.strip() for reference in self.scripture_references):
-            raise ValueError("quiz scripture references must be non-empty")
+        if any(not reference.strip() for reference in all_references):
+            raise ValueError("quiz scripture or source references must be non-empty")
         if self.trainer_cta:
             if self.layout != "v2":
                 raise ValueError("trainer CTA requires clean quiz layout v2")
@@ -725,10 +729,11 @@ def build_poll_description(spec: LordchristQuizSpec) -> str | None:
         # Clean format: nothing before voting — no intro, no hashtags, and no
         # scripture references that would hint at the answer in advance.
         return None
+    all_references = spec.scripture_references + spec.source_references
     description = (
         "🧠 Викторина по Библии\n\n"
         "Ответ и объяснение — сразу после голосования.\n\n"
-        f"📖 {', '.join(spec.scripture_references)}\n\n"
+        f"📖 {', '.join(all_references)}\n\n"
         f"{spec.hashtags}"
     )
     if len(description) > 1024:

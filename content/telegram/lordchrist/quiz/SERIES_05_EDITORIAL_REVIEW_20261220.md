@@ -1,63 +1,58 @@
-# @lordchrist QUIZ — Series 05 («Рождество и смысл пришествия Христа») и отдельный recovery 3 пропусков Series 04
+# @lordchrist QUIZ — Продвинутая смешанная Series 05, резерв богословских вопросов и отдельный recovery S04
 
-**Дата подготовки:** 2026-12-20 (`arena/a0915097`, по направлению владельца в [#1009](https://github.com/FedorMilovanov/video-channel-manager/issues/1009#issuecomment-7890100157))
-**Передано для интеграции в исполнимый контур:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336))
-**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`); подпись `-editorial-signoff.json` и `-runtime.json` создаются **только** после реальной независимой человеческой `APPROVED` рецензии в PR на `main` по контракту `lordchrist_quiz_review_provenance.py`.
-
----
-
-## 1. Исполнимый payload Series 05
-
-- **Файл серии:** `content/telegram/lordchrist/quiz/lordchrist-quiz-series-05.json`
-- **Идентификатор серии:** `lordchrist-quiz-series-05`
-- **Формат:** `LordchristQuizSeriesSpec`, 8 карточек `layout: "v2"` (чистый native `sendPoll(type="quiz")` без пред-голосовальных спойлеров и хештегов), `trainer_cta: true` (автоматический `Проверь себя ещё!` `text_link` на `https://t.me/milovanovaibot?startapp=v1_tg_quiz__home`, укладывается в <= 200 UTF-16 символов во всех 8 карточках).
-- **Баланс правильных вариантов:** `0, 1, 3, 2, 1, 0, 3, 2` (по два на каждую позицию `1..4`).
-- **Свежий календарь (`Europe/Moscow`, ровно 48 часов между слотами, `13:00 MSK`):**
-
-| # | Дата (`Europe/Moscow`) | `publication_id` | Правильный ответ | Ссылка | Источник |
-|---|---|---|---|---|---|
-| 1 | `2026-12-23T13:00:00+03:00` | `lordchrist-quiz-s05-isaiah-promised-king` | 1 (`index 0`) | Ис. 9:6–7 | [Синодальный перевод](https://bible.by/syn/23/9/) |
-| 2 | `2026-12-25T13:00:00+03:00` | `lordchrist-quiz-s05-mary-abraham-promise` | 2 (`index 1`) | Лк. 1:46–55 | [Синодальный перевод](https://bible.by/syn/42/1/) |
-| 3 | `2026-12-27T13:00:00+03:00` | `lordchrist-quiz-s05-jesus-name-salvation` | 4 (`index 3`) | Мф. 1:20–23 | [Синодальный перевод](https://bible.by/syn/40/1/) |
-| 4 | `2026-12-29T13:00:00+03:00` | `lordchrist-quiz-s05-simeon-nations` | 3 (`index 2`) | Лк. 2:25–32 | [Синодальный перевод](https://bible.by/syn/42/2/) |
-| 5 | `2026-12-31T13:00:00+03:00` | `lordchrist-quiz-s05-galatians-adoption` | 2 (`index 1`) | Гал. 4:4–7 | [Синодальный перевод](https://bible.by/syn/55/4/) |
-| 6 | `2027-01-02T13:00:00+03:00` | `lordchrist-quiz-s05-christ-humility` | 1 (`index 0`) | Флп. 2:3–8 | [Синодальный перевод](https://bible.by/syn/57/2/) |
-| 7 | `2027-01-04T13:00:00+03:00` | `lordchrist-quiz-s05-hebrews-death-fear` | 4 (`index 3`) | Евр. 2:14–15 | [Синодальный перевод](https://bible.by/syn/65/2/) |
-| 8 | `2027-01-06T13:00:00+03:00` | `lordchrist-quiz-s05-grace-waiting-hope` | 3 (`index 2`) | Тит. 2:11–14 | [Синодальный перевод](https://bible.by/syn/63/2/) |
-
-*(Старт `2026-12-23` не пересекается со стартом Charnock V4 `2026-12-22`, даёт ~65 часов до первого слота на merge `#1336` + human `APPROVED` review и ровно охватывает Рождество от 23 декабря по 6 января.)*
+**Дата обновления:** 2026-12-20 (`arena/a0915097`, с учётом редакционных указаний владельца [#1342#issuecomment-7890459142](https://github.com/FedorMilovanov/video-channel-manager/pull/1342#issuecomment-7890459142) и [#1342#issuecomment-7890482890](https://github.com/FedorMilovanov/video-channel-manager/pull/1342#issuecomment-7890482890))
+**Интеграция с execution contract:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336))
+**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`); никаких поддельных `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии в PR на `main`.
 
 ---
 
-## 2. Непубликуемый редакционный разбор 8 карточек Series 05
+## 1. Структура и баланс новой смешанной Series 05 (`lordchrist-quiz-series-05.json`)
 
-1. **`lordchrist-quiz-s05-isaiah-promised-king` (Ис. 9:6–7):** ст. 2–5 говорят об избавлении от притеснения; ст. 6–7 связывают надежду с данным Сыном и праведным царствованием на престоле Давида, утверждённым судом и правдой («ревность Господа Саваофа соделает это»). Сокрушение ярма не делает военное превосходство основанием царства; престол Давида не заменяет суд и правду; богатство и дань не названы.
-2. **`lordchrist-quiz-s05-mary-abraham-promise` (Лк. 1:46–55):** ст. 46–53 прославляют Божье действие; ст. 54–55 связывают помощь Израилю с милостью по слову отцам, Аврааму и семени его до века. Обещания Моисею, Давиду о храме и возвращение из Вавилона библейски реальны, но в заключении Магнификата не названы.
-3. **`lordchrist-quiz-s05-jesus-name-salvation` (Мф. 1:20–23):** ст. 21 прямо толкует имя: «ибо Он спасёт людей Своих от грехов их»; ст. 22–23 связывают рождение с пророчеством об Еммануиле. Освобождение от Рима, восстановление храмовых жертв и возвращение из рассеяния не названы ответом на вопрос об имени.
-4. **`lordchrist-quiz-s05-simeon-nations` (Лк. 2:25–32):** ст. 30–32 называют спасение, уготованное пред лицом всех народов: «свет к просвещению язычников и славу народа Твоего Израиля». Первые два варианта исключают одну из прямо названных групп; четвёртый добавляет условие соблюдения закона Моисея, отсутствующее в тексте; ст. 34 предупреждает против идеи автоматического спасения каждого без веры.
-5. **`lordchrist-quiz-s05-galatians-adoption` (Гал. 4:4–7):** ст. 4–5 дают точную цель рождения Сына под законом: «чтобы искупить подзаконных, дабы нам получить усыновление»; ст. 6–7 подтверждают уже данный статус сына и наследника. Наследство не зарабатывается законом, этническое ограничение не вводится (ср. Гал. 3:26–29), усыновление не отложено до будущего века.
-6. **`lordchrist-quiz-s05-christ-humility` (Флп. 2:3–8):** ст. 6 утверждает равенство с Богом до уничижения; ст. 7–8 — добровольное принятие образа раба и послушание до крестной смерти. Ложные варианты искажают христологию (отказ от Божества, «заслуженное» Божество, призрачность смерти). Пример смирения не превращает уникальный искупительный подвиг в требование буквального повторения.
-7. **`lordchrist-quiz-s05-hebrews-death-fear` (Евр. 2:14–15):** ст. 14–15 прямо указывают две связанные цели восприятия плоти и крови: смертью лишить силы диавола и избавить порабощённых страхом смерти; ст. 17–18 поясняют умилостивление за грехи. Физическое бессмертие здесь не обещано, избавление совершено смертью Христа, не человеческими силами, и не отменяет обращения за прощением.
-8. **`lordchrist-quiz-s05-grace-waiting-hope` (Тит. 2:11–14):** явление спасающей благодати учит отвергать нечестие и мирские похоти, жить целомудренно, праведно и благочестиво в нынешнем веке в ожидании блаженного упования и явления славы Христа. Варианты 1 и 4 противоречат жизни в нынешнем веке, вариант 2 подменяет основание спасения делами.
+- **Размер серии:** 10 карточек `layout: "v2"`, `trainer_cta: true` (кликабельный `Проверь себя ещё!` с `https://t.me/milovanovaibot?startapp=v1_tg_quiz__home`, проверены `explanation_entities` и длина `<= 200` символов).
+- **Свежий календарь (`Europe/Moscow`, шаг ровно 48 часов в `13:00 MSK`):** `2026-12-23` .. `2027-01-10` (не пересекается со стартом Charnock V4 `2026-12-22`).
+- **Сложность (аудитория — библейски грамотные читатели, 0 тривиальных):** `20% medium` (2), `50% hard` (5), `30% expert` (3).
+- **Тематический микс (перемешан по календарю):**
+  - Scripture & theology (~40%): `#02` Магнификат и Песнь Анны, `#05` Матфей (`οἰκία`) vs Лука (`φάτνη`), `#10` Левит 12 и жертва в Лк. 2 (также связан с `#07` Лк. 2:1–5).
+  - Early church history (~30%): `#01` Хронограф 354 / *Depositio martyrum*, `#06` вычислительная vs историко-религиозная гипотезы 25 декабря, `#09` Григорий Богослов, Слова 38 и 40.
+  - Biblical cultural context (20%): `#03` `κατάλυμα` vs `πανδοχεῖον`, `#07` римская перепись при Августе и Квиринии (`Лк. 2:1–5`; `Jos. Ant. 18.1`).
+  - Traditions, hymns & calendar (20%): `#04` Амвросий Медиоланский *Veni, redemptor gentium*, `#08` юлианское 25 декабря 2100 г. → григорианское 8 января 2101 г. и новоюлианский календарь.
+- **Контракт источников:** для исторических/патристических/календарных вопросов добавлено опциональное поле `source_references` в `LordchristQuizSpec` без фиктивных `scripture_references` и без изменения существующего renderer и прежних SHA-дайджестов.
+
+| # | Дата (`13:00 MSK`) | `publication_id` | Категория | Сложность | Правильный ответ | Ссылка в `explanation` |
+|---|---|---|---|---|---|---|
+| 1 | `2026-12-23` | `lordchrist-quiz-s05-chronography-354` | Early Church History | expert | 1 (`index 0`) | `Chronogr. 354, Dep. mart.` |
+| 2 | `2026-12-25` | `lordchrist-quiz-s05-magnificat-ot-matrix` | Scripture / Theology | medium | 3 (`index 2`) | `Лк. 1:46–55; 1 Цар. 2:1–10.` |
+| 3 | `2026-12-27` | `lordchrist-quiz-s05-katalyma-pandocheion` | Biblical Cultural Context | hard | 2 (`index 1`) | `Лк. 2:7; 10:34; 22:11.` |
+| 4 | `2026-12-29` | `lordchrist-quiz-s05-ambrose-veni-redemptor` | Traditions / Hymns | hard | 4 (`index 3`) | `Амвросий, Veni redemptor.` |
+| 5 | `2026-12-31` | `lordchrist-quiz-s05-matthew-luke-chronology` | Scripture / Theology | medium | 1 (`index 0`) | `Мф. 2:1–16; Лк. 2:7–16.` |
+| 6 | `2027-01-02` | `lordchrist-quiz-s05-december-25-theories` | Early Church History | hard | 3 (`index 2`) | `Oxf. Handb. Christmas, ch. 2.` |
+| 7 | `2027-01-04` | `lordchrist-quiz-s05-augustus-census-syntax` | Biblical Cultural Context | hard | 2 (`index 1`) | `Лк. 2:1–5; Jos. Ant. 18.1.` |
+| 8 | `2027-01-06` | `lordchrist-quiz-s05-julian-2100-calendar` | Traditions / Calendar | expert | 4 (`index 3`) | `Greg. Bull Inter gravissimas.` |
+| 9 | `2027-01-08` | `lordchrist-quiz-s05-nazianzen-orations-38-40` | Early Church History | expert | 1 (`index 0`) | `Григорий Богослов, Сл. 38.3; 40.` |
+| 10 | `2027-01-10` | `lordchrist-quiz-s05-leviticus12-luke2-offering` | Scripture / Theology | hard | 3 (`index 2`) | `Лев. 12:2–8; Лк. 2:22–24.` |
 
 ---
 
-## 3. Проверка отсутствия повторов (40 исторических карточек)
+## 2. Первичные и академические источники (не для публикации)
 
-Проверено программно и вручную по всем историческим спецификациям в `content/telegram/lordchrist/quiz/` и `archived-old-queues/` (40 записей: `city-of-palms`, `book-without-gods-name`, `series-01` ×10, `series-02` ×10, `series-03` ×10, `series-04` ×8) и всем 5 леджерам ветки `state/lordchrist-telegram`:
-- **0 совпадающих `publication_id`**
-- **0 совпадающих нормализованных формулировок вопросов**
-- **0 пересечений по проверяемым библейским отрывкам** (`Ис. 9:6–7`, `Лк. 1:46–55`, `Мф. 1:20–23`, `Лк. 2:25–32`, `Гал. 4:4–7`, `Флп. 2:3–8`, `Евр. 2:14–15`, `Тит. 2:11–14` ни разу не использовались в `city-of-palms`, `book-without-gods-name`, `series-01..04`).
+1. **`chronography-354`**: *Chronographus anni CCCLIIII*, Part 6 (Calendar of Philocalus: 25 Dec `N. INVICTI CM XXX`, без упоминания Митры) и Part 12 (*Depositio martyrum*: `VIII kal. Ian. natus Christus in Betleem Iudeae`); издание T. Mommsen (MGH Chronica Minora I), [tertullian.org](https://www.tertullian.org/fathers/chronography_of_354_12_depositions_martyrs.htm); обзор R. W. Burgess & T. C. Schmidt ([DOI: 10.1163/15700720-12341243](https://doi.org/10.1163/15700720-12341243)). Различать дату самой компиляции (**354 г.**) и реконструируемую основу римского списка (**ок. 336 г.**).
+2. **`magnificat-ot-matrix`**: [Лк. 1:46–55](https://bible.by/syn/42/1/) и [1 Цар. 2:1–10](https://bible.by/syn/9/2/) (LXX *1 Βασιλειῶν* 2:1–10). Лексические и структурные параллели песни Марии с молитвой Анны.
+3. **`katalyma-pandocheion`**: [Лк. 2:7](https://bible.by/syn/42/2/), [Лк. 22:11](https://bible.by/syn/42/22/), [Лк. 10:34–35](https://bible.by/syn/42/10/). Различение лексики `κατάλυμα` и коммерческого `πανδοχεῖον` (`πανδοχεύς`); при этом осторожно не объявлять одну современную реконструкцию двухкомнатного крестьянского дома единственно доказанным историческим фактом (лексика допускает также гостиную комнату/кров у родственников или простую остановку путников).
+4. **`ambrose-veni-redemptor`**: Амвросий Медиоланский, *Intende, qui regis Israel* / *Veni, redemptor gentium* (ок. 386 г. в Милане в антиарианской борьбе), строфа *«Procedat e thalamo suo... geminae gigas substantiae»* (ср. Августин и цитата папы Целестина I на Римском соборе 430 г. против несторианства).
+5. **`matthew-luke-chronology`**: [Мф. 2:1–16](https://bible.by/syn/40/2/) (`οἰκία`, «Отрок» `παιδίον`, число `μάγοι` не названо, избиение до 2 лет) и [Лк. 2:7–16](https://bible.by/syn/42/2/) (`φάτνη`, пастухи). Отличие евангельской хронологии от поздней иконографии.
+6. **`december-25-theories`**: Paul F. Bradshaw, «The Dating of Christmas: The Early Church», *The Oxford Handbook of Christmas* (2020), [DOI: 10.1093/oxfordhb/9780198831464.013.2](https://doi.org/10.1093/oxfordhb/9780198831464.013.2); T. C. Schmidt, *Vigiliae Christianae* 69 (2015), [DOI: 10.1163/15700720-12341243](https://doi.org/10.1163/15700720-12341243); [Encyclopaedia Romana: Sol Invictus](https://penelope.uchicago.edu/encyclopaedia_romana/calendar/invictus.html). Обе гипотезы (*Calculation* 25 марта → 25 декабря у Ипполита/Юлия Африкана vs *History of Religions* / *Sol Invictus*) остаются предметом научной дискуссии; Сатурналии проходили 17–23 декабря, а не 25-го.
+7. **`augustus-census-syntax`**: [Лк. 2:1–5](https://bible.by/syn/42/2/) (`ἀπογραφή`, `πρώτη`) и Иосиф Флавий, *Иудейские древности* 18.1 (перепись Квириния 6 г. н.э.). Честная фиксация филологической дискуссии вокруг `πρώτη` без искажения исторических свидетельств.
+8. **`julian-2100-calendar`**: булла *Inter gravissimas* (1582 г., вековые годы, не кратные 400, пропускают високосный день в григорианском стиле, оставаясь високосными в юлианском): 2100 г. увеличивает разрыв с 13 до **14 дней**, поэтому юлианское 25 декабря 2100 г. = григорианское **8 января 2101 г.**; новоюлианские православные церкви (Константинопольская, Элладская, Румынская, Болгарская и др.) празднуют **25 декабря**.
+9. **`nazianzen-orations-38-40`**: свт. Григорий Богослов, *Слово 38* («На Богоявление, или на Рождество Христово», 38.3 — 380 г., Константинополь), *Слово 39* и *Слово 40* (январь 381 г., крещенский цикл; *NPNF* Ser. 2, Vol. 7). Переход от единого восточного праздника 6 января (сохранившегося у Армянской Церкви) к раздельному циклу 25 декабря и 6 января.
+10. **`leviticus12-luke2-offering`**: [Лев. 12:2–8](https://bible.by/syn/3/12/) и [Лк. 2:22–24](https://bible.by/syn/42/2/). Сорок дней очищения (7 + 33); пара птиц — предусмотренная Лев. 12:8 замена годовалого агнца при нехватке средств, что также важно для датировки визита волхвов после храмового очищения.
 
 ---
 
-## 4. Три старых пропуска Series 04 — строго отдельно
+## 3. Сохранение резерва, дедуп истории и отдельные 3 пропуска Series 04
 
-По живому леджеру `origin/state/lordchrist-telegram:content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json`:
-- **5 опубликованных слотов запрещено повторять:** `s04-ark-right-order` (#1639), `s04-bronze-serpent` (#1641), `s04-isaac-return` (#1646), `s04-david-bread` (#1649), `s04-faith-and-works` (#1655).
-- **3 пропущенных слота (`state=skipped`, `provider_effect=impossible`, ни разу не отправлялись)** выделены в отдельный manifest `content/telegram/lordchrist/quiz/SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json` и отдельные standalone specs **после** Series 05:
-  1. `lordchrist-quiz-recovery-s04-melchizedek-greater.json` (из `s04-melchizedek-greater`, Евр. 7:4–10, предложен `2027-01-08T13:00:00+03:00`, длина с CTA `177/200`)
-  2. `lordchrist-quiz-recovery-s04-one-sacrifice.json` (из `s04-one-sacrifice`, Евр. 10:11–14, предложен `2027-01-10T13:00:00+03:00`, длина с CTA `189/200`)
-  3. `lordchrist-quiz-recovery-s04-adam-christ.json` (из `s04-adam-christ`, Рим. 5:17–19, предложен `2027-01-12T13:00:00+03:00`, длина с CTA `196/200`)
-
-Новые `publication_id` начинаются с `lordchrist-quiz-recovery-s04-`, поэтому не затрагивают запечатанный `lordchrist-quiz-series-04-v1` и автоматически получают обязательный `Проверь себя ещё!` trainer CTA.
+- **Резерв 8 богословских вопросов:** сохранён в `content/telegram/lordchrist/quiz/SERIES_05_THEOLOGY_RESERVE_20261220.json` без потери карточек и библейских разборов.
+- **Дедуп:** 0 совпадающих `publication_id` и 0 повторов вопросов среди всех 40 исторических карточек (`city-of-palms`, `book-without-gods-name`, `series-01..04`) и 5 леджеров `state/lordchrist-telegram`.
+- **Три старых пропуска Series 04 (строго отдельно):**
+  - Манифест: `content/telegram/lordchrist/quiz/SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json`
+  - Standalone specs (`2027-01-12`, `2027-01-14`, `2027-01-16` в `13:00 MSK`): `lordchrist-quiz-recovery-s04-melchizedek-greater.json`, `lordchrist-quiz-recovery-s04-one-sacrifice.json`, `lordchrist-quiz-recovery-s04-adam-christ.json`.
+  - 5 опубликованных слотов Series 04 (`#1639`, `#1641`, `#1646`, `#1649`, `#1655`) исключены из повторения.
