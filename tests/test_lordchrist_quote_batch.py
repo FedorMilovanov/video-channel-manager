@@ -4353,7 +4353,7 @@ def test_single_card_evening_start_and_partial_boundary_days_never_backfill() ->
         QuoteBatchCalendar(**common, slots=middle)
 
 
-def test_owner_authorized_christmas_release_binds_exact_w27_and_future_slots() -> None:
+def test_christmas_release_binds_exact_w27_and_rejects_unresolved_rights() -> None:
     """Release files bind the two selected source spans; never access Telegram."""
     from scripts import lordchrist_quote_v6_publisher as publisher
     from video_channel_manager.lordchrist_quote_batch import validate_preaccepted_item_offline
@@ -4375,13 +4375,15 @@ def test_owner_authorized_christmas_release_binds_exact_w27_and_future_slots() -
         item = context.items[post.publication_id]
         for field in ("source_span", "russian_translation", "html_preview"):
             assert item[field] == source[post.research_id][field]
-        validate_preaccepted_item_offline(
-            item,
-            expected_release_id=context.queue.release_id,
-            register_bytes=context.review_bytes,
-            expected_post=post,
-            now=datetime(2026, 12, 20, 12, tzinfo=UTC),
-        )
+        assert item["formal_rights_clearance"] is False and item["admitted"] is False
+        with pytest.raises(QuoteBatchAdmissionError, match="content, rights or publication admission is open"):
+            validate_preaccepted_item_offline(
+                item,
+                expected_release_id=context.queue.release_id,
+                register_bytes=context.review_bytes,
+                expected_post=post,
+                now=datetime(2026, 12, 20, 12, tzinfo=UTC),
+            )
     assert context.queue.predecessor_ledger_sha256 == (
         "sha256:1f56a340c08bd40baf934af6cde04f3a9778205b46435075f9cc521a5c667335"
     )

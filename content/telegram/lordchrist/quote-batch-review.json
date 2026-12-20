@@ -3,7 +3,7 @@
   "schema_version": 1,
   "release_id": "lordchrist-quote-v7-christmas-2026",
   "queue_digest": "sha256:77261e43df0464423c3cdae8ab7de732f4042bc33833cf23bfc4625c55ebcaaf",
-  "candidate_state": "owner_authorized_preaccepted",
+  "candidate_state": "owner_authorized_rights_evidence_unresolved",
   "calendar": {
     "schema_name": "video-channel-manager.lordchrist-quote-batch-calendar",
     "schema_version": 1,
@@ -41,13 +41,13 @@
       "reasoning_link": "Автор связывает восприятие человеческого естества с несением вины грешников.",
       "reader_misreading": "Христос не усвоил греховность как свойство Своего естества.",
       "scripture_and_historical_context": "Соседнее предложение прямо связывает принятие грехов с умилостивлением Божьего гнева.",
-      "edition_and_rights_note": "Historical wording exact, own translation, no modern annotations or layout. Recommend clearance of underlying text; original scan not inspected and formal reviewer remains required. Historical working recommendation above is superseded by the owner statement that usage rights are resolved; no separate approval is requested by the publisher.",
+      "edition_and_rights_note": "Historical wording exact, own translation, no modern annotations or layout. Recommend clearance of underlying text; original scan not inspected and formal reviewer remains required.",
       "original_collation": "verified_before_intake",
       "russian_translation_review": "verified_before_intake",
       "contiguous_source_span_verified": true,
       "editorial_verdict": "PASS_MEANING",
-      "formal_rights_clearance": true,
-      "admitted": true,
+      "formal_rights_clearance": false,
+      "admitted": false,
       "provider_writes_authorized": true,
       "independent_review": null,
       "intake_acceptance": {
@@ -58,7 +58,7 @@
         "source_evidence": "https://baptistcatechism.org/watson1692/30; independent source and context comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322",
         "translation_evidence": "Independent source and Russian comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322; exact hashes retained",
         "meaning_evidence": "W28 contextual assessment and independent source/translation comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322",
-        "rights_evidence": "Historical original public-domain basis and newly created Russian translation, W26-rights-and-reserve-evidence.json; owner stated usage rights resolved."
+        "rights_evidence": "W26 records a historical public-domain basis and a new Russian translation; formal clearance was not established in the visible record."
       }
     },
     {
@@ -79,13 +79,13 @@
       "reasoning_link": "Автор отвергает образ нелюбящего Отца, которого смерть Сына будто бы меняет.",
       "reader_misreading": "Не отрицать гнев, удовлетворение правосудия или заместительное искупление.",
       "scripture_and_historical_context": "Ис. 53:10, произнесена 24.01.1858, Music Hall, Royal Surrey Gardens, заглавие проповеди; последующее стихотворение не склеивать с цитатой.",
-      "edition_and_rights_note": "Original historical sentence confirmed against another transcription explicitly labeled public domain. Own Russian draft, no modern creative edition or editorial prose reproduced. Recommend original rights clearance; formal reviewer decision remains required. Historical working recommendation above is superseded by the owner statement that usage rights are resolved; no separate approval is requested by the publisher.",
+      "edition_and_rights_note": "Original historical sentence confirmed against another transcription explicitly labeled public domain. Own Russian draft, no modern creative edition or editorial prose reproduced. Recommend original rights clearance; formal reviewer decision remains required.",
       "original_collation": "verified_before_intake",
       "russian_translation_review": "verified_before_intake",
       "contiguous_source_span_verified": true,
       "editorial_verdict": "PASS_MEANING",
-      "formal_rights_clearance": true,
-      "admitted": true,
+      "formal_rights_clearance": false,
+      "admitted": false,
       "provider_writes_authorized": true,
       "independent_review": null,
       "intake_acceptance": {
@@ -96,7 +96,7 @@
         "source_evidence": "https://www.spurgeon.org/sermons/the-death-of-christ; independent source and context comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322",
         "translation_evidence": "Independent source and Russian comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322; exact hashes retained",
         "meaning_evidence": "W28 contextual assessment and independent source/translation comparison https://github.com/FedorMilovanov/video-channel-manager/pull/1311#issuecomment-7881560322",
-        "rights_evidence": "Historical original public-domain basis and newly created Russian translation, W26-rights-and-reserve-evidence.json; owner stated usage rights resolved."
+        "rights_evidence": "W26 records a historical public-domain basis and a new Russian translation; formal clearance was not established in the visible record."
       }
     }
   ],
