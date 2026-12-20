@@ -319,6 +319,8 @@ class QuoteBatchQueue(BaseModel):
             raise ValueError("duplicate research_id in quote batch")
         if len({post.source_span_sha256 for post in self.posts}) != len(self.posts):
             raise ValueError("duplicate source_span_sha256 in quote batch")
+        if len({post.translation_sha256 for post in self.posts}) != len(self.posts):
+            raise ValueError("duplicate translation_sha256 in quote batch")
         return self
 
     @property
