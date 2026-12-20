@@ -193,3 +193,59 @@ def test_future_archive_rejects_wrong_intent_or_receipt(fault: str) -> None:
     artifacts["artifacts"][0]["size_in_bytes"] = len(archive)
     with pytest.raises(ValueError):
         recovery.validate_future_outcome_archive(archive, _proof(run, jobs, artifacts, dispatch), dispatch)
+
+
+def test_future_outcome_fetch_uses_fixed_github_and_validates_all_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
+    run, jobs, artifacts, dispatch, archive = _data()
+    jobs["total_count"] = len(jobs["jobs"])
+    artifacts["total_count"] = len(artifacts["artifacts"])
+    calls: list[str] = []
+
+    def fake_json(url: str, *, token: str) -> dict[str, Any]:
+        assert token == "fixture-only"
+        assert url.startswith("https://api.github.com/repos/FedorMilovanov/video-channel-manager/actions/")
+        calls.append(url)
+        if "/jobs?" in url:
+            return jobs
+        if "/artifacts?" in url:
+            return artifacts
+        return run
+
+    from video_channel_manager.telegram_github_outcome_artifact import MAX_OUTCOME_ARCHIVE_BYTES
+
+    def fake_bytes(url: str, *, token: str, max_bytes: int) -> bytes:
+        assert token == "fixture-only"
+        assert url.endswith("/actions/artifacts/771/zip")
+        assert max_bytes == MAX_OUTCOME_ARCHIVE_BYTES
+        calls.append(url)
+        return archive
+
+    monkeypatch.setattr(recovery, "_safe_github_json", fake_json)
+    monkeypatch.setattr(recovery, "_safe_github_bytes", fake_bytes)
+    proof, outcome = recovery.fetch_verified_future_outcome(
+        dispatch=dispatch, source_run_id=RUN_ID, source_run_attempt=ATTEMPT, token="fixture-only"
+    )
+    assert len(calls) == 4 and proof.publication_id == outcome.publication_id == PID
+    with pytest.raises(ValueError, match="read credentials"):
+        recovery.fetch_verified_future_outcome(
+            dispatch=dispatch, source_run_id=RUN_ID, source_run_attempt=ATTEMPT, token=" "
+        )
+    with pytest.raises(ValueError):
+        recovery.fetch_verified_future_outcome(
+            dispatch=dispatch, source_run_id="../runs/1", source_run_attempt=ATTEMPT, token="fixture-only"
+        )
+    with pytest.raises(ValueError, match="differs from source"):
+        recovery.fetch_verified_future_outcome(
+            dispatch=dispatch, source_run_id="999", source_run_attempt=ATTEMPT, token="fixture-only"
+        )
+    jobs["total_count"] += 1
+    with pytest.raises(ValueError, match="inventory is incomplete"):
+        recovery.fetch_verified_future_outcome(
+            dispatch=dispatch, source_run_id=RUN_ID, source_run_attempt=ATTEMPT, token="fixture-only"
+        )
+    jobs["total_count"] -= 1
+    artifacts["total_count"] = 100
+    with pytest.raises(ValueError, match="inventory is incomplete"):
+        recovery.fetch_verified_future_outcome(
+            dispatch=dispatch, source_run_id=RUN_ID, source_run_attempt=ATTEMPT, token="fixture-only"
+        )

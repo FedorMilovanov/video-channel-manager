@@ -20,6 +20,8 @@ from video_channel_manager.telegram_github_outcome_artifact import (
     MAX_OUTCOME_JSON_BYTES,
     ProviderOutcomeArtifactProof,
     _positive_integer,
+    _safe_github_bytes,
+    _safe_github_json,
     _single_named_step,
     validate_recovered_outcome,
 )
@@ -182,3 +184,47 @@ def validate_future_outcome_archive(
     ):
         raise ValueError("future quiz receipt differs from the exact protected target")
     return outcome
+
+
+def fetch_verified_future_outcome(
+    *,
+    dispatch: GenericDispatchEnvelope,
+    source_run_id: str,
+    source_run_attempt: str,
+    token: str,
+) -> tuple[ProviderOutcomeArtifactProof, GenericProviderOutcome]:
+    """Read exact run evidence from canonical GitHub; never mutate or resend.
+
+    The result still requires proof of the protected claim and dispatching
+    ledger before any recovery transaction. Inaccessible evidence fails closed.
+    """
+    if not token.strip():
+        raise ValueError("future quiz outcome proof requires GitHub read credentials")
+    _positive_integer(source_run_id, field_name="source_run_id")
+    _positive_integer(source_run_attempt, field_name="source_run_attempt")
+    if dispatch.workflow_run_id != source_run_id or dispatch.workflow_run_attempt != source_run_attempt:
+        raise ValueError("future quiz dispatch differs from source run")
+    base = "https://api.github.com/repos/FedorMilovanov/video-channel-manager/actions"
+    run_path = f"{base}/runs/{source_run_id}"
+    run = _safe_github_json(f"{run_path}/attempts/{source_run_attempt}", token=token)
+    jobs = _safe_github_json(f"{run_path}/attempts/{source_run_attempt}/jobs?per_page=100", token=token)
+    artifacts = _safe_github_json(
+        f"{run_path}/artifacts?name={ARTIFACT_PREFIX}{source_run_id}-{source_run_attempt}&per_page=100", token=token
+    )
+    for payload, key in ((jobs, "jobs"), (artifacts, "artifacts")):
+        entries, count = payload.get(key), payload.get("total_count")
+        if not isinstance(entries, list) or type(count) is not int or count != len(entries) or count >= 100:
+            raise ValueError(f"future quiz {key} inventory is incomplete or ambiguous")
+    proof = prove_future_outcome_artifact(
+        run_payload=run,
+        jobs_payload=jobs,
+        artifacts_payload=artifacts,
+        dispatch=dispatch,
+        source_run_id=source_run_id,
+        source_run_attempt=source_run_attempt,
+        now=datetime.now(UTC),
+    )
+    archive = _safe_github_bytes(
+        f"{base}/artifacts/{proof.artifact_id}/zip", token=token, max_bytes=MAX_OUTCOME_ARCHIVE_BYTES
+    )
+    return proof, validate_future_outcome_archive(archive, proof, dispatch)

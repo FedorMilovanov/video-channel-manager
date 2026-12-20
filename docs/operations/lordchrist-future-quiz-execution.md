@@ -45,9 +45,10 @@ or lost response requires reconciliation, never blind resend. Future-series
 archived-artifact reconciliation and a production authorization mechanism
 remain unfinished. The provider-inert
 `video_channel_manager.lordchrist_quiz_future_recovery` verifies run/artifact
-provenance and exact intent, target and receipt binding from supplied GitHub
-responses and archive bytes; it neither authenticates those inputs itself nor
-proves the protected claim, applies a ledger transition or permits replay.
+provenance and exact intent, target and receipt binding. Its read-only fetcher
+uses fixed canonical GitHub Actions API paths, fails on incomplete inventory and
+validates the downloaded archive; it does not prove the protected claim, apply a
+ledger transition or permit replay.
 Independent review and hosted CI are required before any activation. Nothing
 here activates a series or proves Telegram delivery.
 
