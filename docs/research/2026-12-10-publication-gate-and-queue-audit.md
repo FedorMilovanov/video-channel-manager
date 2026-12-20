@@ -3497,3 +3497,19 @@ writer публиковал на первом же свежем тике. При
 
 Угол этой волны — **attempt-aware доказательство, количественная цена lock-burn и очередь раннеров** —
 не дублирует ни одну из них.
+---
+
+## 7aq. #1355 (`74694bb1`, `MERGEABLE`) — quote-v8 root-v6-ledger binding; audit-only, no defect, no edit; comment 7894196579
+
+**Дата:** сегмент 2026-12-14 (после сброса на `b95262e`, восстановление `e7220bc`). **Режим:** только аудитор.
+
+- `origin/p1355`: 3 файла (`lordchrist_quote_v6_publisher.py`, `wave-executors.json`, `test_lordchrist_quote_v8_publisher.py`).
+- Diff: добавляет `_V8_BATCH_TRACK`; на intent — `ValueError` если `root_ledger_bytes is None`; на outcome — `read_bytes()` vs `STATE_LEDGER` байт-в-байт.
+- Не использует `urllib` / `API_BASE`; не redirect-sensitive (не относится к §7an).
+- `tests/test_lordchrist_quote_v8_publisher.py` — **не запускался** (`pydantic` / `wave-executors.json` не настроены; не делаю живой `publish`).
+- Falsification (wrong bytes → `ValueError`) — **не выполнял**.
+- Комментарий #1355 `7894196579` — опубликован (только подтверждение, не finding).
+- #1354 (`docs`) / #1353 (`cloud-dispatch`) — уже в списке, не повторяю.
+- #1265 / #1250 / #1245 — по-прежнему не начаты.
+- `promtool` / `alerts.test.yml` / бинарники — не доступны (`curl 35`).
+
