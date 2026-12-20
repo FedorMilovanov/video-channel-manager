@@ -33,3 +33,10 @@ The generic protected-claim path resolver also recognizes a future
 `quiz-series-dispatches/<run>-<attempt>` directory. This deterministic path
 mapping does not initialize the ledger, confer execution authority, or permit a
 second sender. Historical Series 04 paths remain unchanged.
+
+History checks compare normalized question text against all recorded historical
+series items, including pending/HOLD and skipped items, as well as the retired
+`book-without-gods-name` source whose provider history is unknown. This is exact
+text protection, not semantic deduplication or proof of complete manual history.
+Do not use it to rewrite historical ledgers; separate recovery requires its own
+reviewed content and authority.

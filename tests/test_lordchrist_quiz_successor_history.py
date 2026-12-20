@@ -207,3 +207,81 @@ def test_history_rejects_another_release_masquerading_as_historical_slot(
     monkeypatch.setattr(q, "load_quiz_release", lambda path: swapped if path == displaced else original(path))
     with pytest.raises(ValueError, match="differs from the exact channel"):
         q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("series", ["01", "02", "03", "04"])
+def test_history_rejects_held_or_skipped_question_repackaged_as_new(
+    historical_state: tuple[Path, object], series: str
+) -> None:
+    state, successor = historical_state
+    old = q.load_quiz_release(q.series_runtime_path(f"lordchrist-quiz-series-{series}"))
+    # In the fixture S01–S03 are pending/HOLD; S04 index 1 is skipped.
+    # S01 index 0 duplicates the retired one-off and is tested separately.
+    item = old.items[1 if series in {"01", "04"} else 0]
+    assert isinstance(item.payload, q.GenericPollPayload)
+    first = successor.items[0]  # type: ignore[attr-defined]
+    repeated = first.model_copy(
+        update={"payload": first.payload.model_copy(update={"question": item.payload.question.upper()})}
+    )
+    candidate = successor.model_copy(update={"items": (repeated, *successor.items[1:])})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="held or skipped historical question"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", candidate, state)
+
+
+def test_history_rejects_retired_one_off_without_inventing_ledger(
+    historical_state: tuple[Path, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, successor = historical_state
+    retired_id = "lordchrist-quiz-book-without-gods-name"
+    retired = q.load_quiz_spec(q.spec_path(retired_id))
+    first = successor.items[0]  # type: ignore[attr-defined]
+    repeated = first.model_copy(
+        update={"payload": first.payload.model_copy(update={"question": retired.question.upper()})}
+    )
+    candidate = successor.model_copy(update={"items": (repeated, *successor.items[1:])})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="retired one-off"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", candidate, state)
+    assert not (state / f"{q.STATE_LEDGER_PREFIX}/{retired_id}-ledger.json").exists()
+    reused_id = first.model_copy(update={"publication_id": retired_id})
+    candidate = successor.model_copy(update={"items": (reused_id, *successor.items[1:])})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="retired one-off"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", candidate, state)
+    original_path = q.spec_path(retired_id)
+    link = state / "redirected.json"
+    link.symlink_to(original_path)
+    monkeypatch.setattr(q, "spec_path", lambda _: link)
+    with pytest.raises(ValueError, match="retired quiz source unavailable"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
+    monkeypatch.setattr(q, "spec_path", lambda _: state / "missing.json")
+    with pytest.raises(ValueError, match="retired quiz source unavailable"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
+    monkeypatch.setattr(q, "spec_path", lambda _: original_path)
+    monkeypatch.setattr(q, "load_quiz_spec", lambda _: retired.model_copy(update={"publication_id": "other"}))
+    with pytest.raises(ValueError, match="retired quiz source identity differs"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
+
+
+def test_history_rejects_non_native_historical_item(
+    historical_state: tuple[Path, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, successor = historical_state
+    original = q.load_quiz_release
+    replaced_path = q.series_runtime_path("lordchrist-quiz-series-01")
+    old = original(replaced_path)
+    first = old.items[0].model_copy(
+        update={"payload": old.items[0].payload.model_copy(update={"poll_type": "regular"})}
+    )
+    changed = old.model_copy(update={"items": (first, *old.items[1:])})
+    monkeypatch.setattr(q, "load_quiz_release", lambda path: changed if path == replaced_path else original(path))
+    # Avoid recalculating the frozen historical digest in this synthetic fixture.
+    from video_channel_manager.telegram_multichannel_state import load_ledger as old_load
+
+    monkeypatch.setattr(
+        q,
+        "load_ledger",
+        lambda path, release: (
+            old_load(path, old) if path.name.endswith("series-01-ledger.json") else old_load(path, release)
+        ),
+    )
+    with pytest.raises(ValueError, match="historical item is not a native quiz"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]

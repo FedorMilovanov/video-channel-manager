@@ -703,8 +703,9 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
     """Check protected QUIZ history before a future series can be initialized.
 
     The caller must hold the existing channel writer lock and operate on the
-    exact protected checkout. Equality detects the same normalized question,
-    not semantically equivalent paraphrases. This check grants no authority.
+    exact protected checkout. Equality detects the same normalized question in
+    any historical state (including held or skipped), not semantically equivalent
+    paraphrases. This check grants no authority.
     """
     match = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id)
     if match is None or release.release_id != f"{series_id}-v1":
@@ -720,6 +721,20 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
         if question in candidate_questions:
             raise ValueError("quiz successor repeats a question")
         candidate_questions.add(question)
+
+    # This retired one-off has a preserved spec but no known protected ledger.
+    # Its unknown provider history is not evidence of non-publication; forbid
+    # exact reuse without fabricating a receipt or a missing ledger.
+    retired_id = "lordchrist-quiz-book-without-gods-name"
+    retired_path = spec_path(retired_id)
+    if retired_path.is_symlink() or not retired_path.is_file():
+        raise ValueError("retired quiz source unavailable")
+    retired_spec = load_quiz_spec(retired_path)
+    if retired_spec.publication_id != retired_id:
+        raise ValueError("retired quiz source identity differs")
+    retired_question = " ".join(unicodedata.normalize("NFKC", retired_spec.question).casefold().split())
+    if retired_id in candidate_ids or retired_question in candidate_questions:
+        raise ValueError("quiz successor repeats a retired one-off question")
 
     number = int(match.group(1))
     history_ids = ["lordchrist-quiz-city-of-palms"] + [f"lordchrist-quiz-series-{i:02d}" for i in range(1, number)]
@@ -754,12 +769,13 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
                 raise ValueError("quiz history contains an unresolved provider effect")
             if old_id == predecessor and entry.state not in {"published", "skipped"}:
                 raise ValueError("quiz immediate predecessor is not terminal")
-            if entry.state == "published":
-                if not isinstance(item.payload, GenericPollPayload) or item.payload.poll_type != "quiz":
-                    raise ValueError("quiz historical receipt is not a native quiz")
-                question = " ".join(unicodedata.normalize("NFKC", item.payload.question).casefold().split())
-                if question in candidate_questions:
+            if not isinstance(item.payload, GenericPollPayload) or item.payload.poll_type != "quiz":
+                raise ValueError("quiz historical item is not a native quiz")
+            question = " ".join(unicodedata.normalize("NFKC", item.payload.question).casefold().split())
+            if question in candidate_questions:
+                if entry.state == "published":
                     raise ValueError("quiz successor repeats a published question")
+                raise ValueError("quiz successor repeats a held or skipped historical question")
 
 
 def series_state_init(series_id: str, state_checkout: Path) -> Path:
