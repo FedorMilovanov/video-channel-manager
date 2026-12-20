@@ -1,0 +1,25 @@
+{
+  "proposal": "A02_IN_PLACE_OF_A03",
+  "status": "INERT_NOT_FOR_SENDING",
+  "replaces": "A03",
+  "candidate": "A02",
+  "slot_proposed": "2026-12-20 10:00 Europe/Moscow",
+  "source_span_sha256": "sha256:eac1e62518ad450a295a81243ec24833defc3deb879263075d0c9c1080e9d72b",
+  "translation_sha256": "sha256:8c6bbf79d5ef4b70f0857fa1c43b0dcdeab100a7808b1a9f7c4ffef4453ff859",
+  "html_preview_sha256": "sha256:7957c6dc7c7f13f91340c884b5e4209455aa2372396af78b955c3562a90452a4",
+  "archive_filter_paths": [
+    "docs/audits/2026-11-06-lordchrist-quote-v6-provider-payload-candidate-inert.json",
+    "content/telegram/lordchrist/archived-old-queues/verified-30-posts.json",
+    "content/telegram/lordchrist/verified-30-posts.json"
+  ],
+  "archive_rows": 90,
+  "archive_hits": 0,
+  "queue_modified": false,
+  "calendar_modified": false,
+  "pending": [
+    "HOLD_TRANSLATION_REVIEW",
+    "HOLD_SEMANTIC_OVERLAP_A23",
+    "HOLD_INDEPENDENT_READER",
+    "HOLD_PUBLISHER_AND_CURRENT_STATE"
+  ]
+}

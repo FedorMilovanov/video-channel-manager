@@ -1,0 +1,30 @@
+{
+  "schema": "source-collation-working-not-approval",
+  "status": "HOLD_NOT_FOR_PUBLICATION",
+  "id": "A09",
+  "source_url": "https://www.spurgeon.org/sermons/the-first-christmas-carol",
+  "source_locator": "The First Christmas Carol, sermon 168, section I.2",
+  "source_witness": "Spurgeon Library, online transcription; print image not examined",
+  "observed_date": "2026-12-19",
+  "source_sentence_span": "But, now, when the newborn King made his appearance, the swaddling band with which he was wrapped up was the white flag of peace. That manger was the place where the treaty was signed, whereby warfare should be stopped between man’s conscience and himself, man’s conscience and his God.",
+  "source_sentence_span_sha256": "sha256:3ad659d746db5f5b1ee70d249967683652511165a4ae89d6130e723f543304f3",
+  "current_selected_span": "when the newborn King made his appearance, the swaddling band with which he was wrapped up was the white flag of peace. That manger was the place where the treaty was signed, whereby warfare should be stopped between man’s conscience and himself, man’s conscience and his God.",
+  "current_selected_span_sha256": "sha256:d226ed3774c1e8772e341de034be7967123bcf2a5fb7810e614c57dbc2be4155",
+  "current_russian": "Когда явился новорождённый Царь, пелены, в которые Он был повит, стали белым знаменем мира. У этих яслей был заключён договор, которому надлежало положить конец войне между человеком и его совестью, между его совестью и Богом.",
+  "current_russian_sha256": "sha256:346374e5b1bfa761f5f6a7b6cbaf885a58617207da2e74a368bf0fc5be7f1bcf",
+  "candidate_russian": "Но теперь, когда явился новорождённый Царь, пелены, в которые Он был повит, были белым знаменем мира. Эти ясли были местом, где был заключён договор, по которому должна была прекратиться война между совестью человека и им самим, между его совестью и его Богом.",
+  "candidate_russian_sha256": "sha256:2e4039df09e6c399f03acc5272803d1a3bc4fab23aa68f2a2bd6f97d11d7c96c",
+  "candidate_kind": "complete sentence boundary draft; not proof of semantic self-containment",
+  "context_before": "But, now, man had fallen ... There had been no peace on earth since Adam fell.",
+  "context_after": "It was then, that day, the trumpet blew—... for God is now at peace with man, and man at peace with God. ... This sacred peace between the pardoned soul and God the pardoner",
+  "normalization": "Selected displayed transcript text; spaces normalized; no terminal newline in hashed strings. Context ellipses mark omitted intervening words.",
+  "independent_review": false,
+  "admitted": false,
+  "provider_writes_authorized": false,
+  "open_gates": [
+    "HOLD_MEANING: newborn King is not named in the excerpt; treaty and peace can be misconstrued without context.",
+    "HOLD_TRANSLATION: new draft is not independently checked; compare precise grammar and naturalness.",
+    "HOLD_SOURCE: transcript only, no historical page image checked.",
+    "HOLD_HISTORY: local 90-line comparison does not establish completeness of Telegram history."
+  ]
+}
