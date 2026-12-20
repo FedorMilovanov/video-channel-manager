@@ -460,7 +460,10 @@ def _provider_writer_job_text(relative: str, text: str) -> str:
     assert "concurrency" not in workflow
     assert set(workflow["jobs"]) == {"scheduled-admission", writer}
     admission = workflow["jobs"]["scheduled-admission"]
-    assert admission["permissions"] == {"contents": "read", "actions": "read"}
+    expected_permissions = {"contents": "read", "actions": "read"}
+    if relative == ".github/workflows/lordchrist-quote-v6-publisher.yml":
+        expected_permissions["pull-requests"] = "read"
+    assert admission["permissions"] == expected_permissions
     admission_text = yaml.safe_dump(admission)
     assert "secrets." not in admission_text
     assert "persist-credentials: true" not in admission_text

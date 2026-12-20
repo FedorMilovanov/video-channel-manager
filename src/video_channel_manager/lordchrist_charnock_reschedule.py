@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from video_channel_manager.telegram_evidence import unique_json_object
+from video_channel_manager.lordchrist_charnock_quote_guard import require_clear_quote_batch_for_charnock
 
 from video_channel_manager.lordchrist_telegraph_publisher import (
     DEFAULT_BINDING_PATH,
@@ -1330,6 +1331,15 @@ def _announcement_matches(
     return sorted(actual_quotes) == sorted(quote_spans) and message_entities_match(entities, actual)
 
 
+def _require_quote_batch_barrier(args: argparse.Namespace, ledger_path: Path) -> None:
+    """Bind a fresh-send barrier to the exact protected Charnock ledger checkout."""
+    state_root = args.repo_root.resolve() / ".state/lordchrist"
+    expected = state_root / "content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
+    if ledger_path.absolute() != expected or ledger_path.resolve() != expected:
+        raise RuntimeError("Charnock new send requires the canonical protected state ledger")
+    require_clear_quote_batch_for_charnock(state_root)
+
+
 def execute(args: argparse.Namespace) -> dict[str, Any]:
     if args.stage != "preview":
         _require_execution_context(args)
@@ -1352,6 +1362,9 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             "old_message_id": source["deleted_telegram_message_id"],
             "already_claimed": "scheduled_reissue" in original,
         }
+
+    if args.stage in {"prepare", "send"}:
+        _require_quote_batch_barrier(args, ledger_path)
 
     if args.stage == "prepare":
         if "scheduled_reissue" in original:
@@ -1426,6 +1439,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         expected_presentation = _expected_announcement_entities(rendered)
         # Network readbacks/authentication may straddle 14:00 even when the
         # stage began within its lease. Check again immediately before POST.
+        _require_quote_batch_barrier(args, ledger_path)
         if datetime.now(tz=MOSCOW).hour not in LIVE_WINDOW_HOUR:
             raise RuntimeError("Charnock Telegram send window expired before provider POST")
         sent = transport.post_json(

@@ -1464,6 +1464,33 @@
       "owning_tests": [
         "tests/test_lordchrist_quote_v6_live_publisher.py"
       ]
+    },
+    {
+      "boundary_id": "lordchrist.quote.batch.telegram.send",
+      "risk": "P0",
+      "provider": "Telegram",
+      "language": "python",
+      "source_file": "scripts/lordchrist_quote_v6_publisher.py",
+      "module": "scripts.lordchrist_quote_v6_publisher",
+      "callable": "_send_committed_batch",
+      "scanner_marker": "telegram_api:sendMessage",
+      "mutation_class": "ambiguous_mutation",
+      "intent_evidence": "Exact batch queue, calendar and version-bound upstream admission; dispatch and ledger intent committed to protected state and atomically claimed before any provider call. Scheduled wiring exists locally but is not deployed on main.",
+      "dispatch_evidence": "One zero-retry sendMessage HTML request bound to exact scheduled slot, target, content and current-main CI; the caller must hold the shared writer lock.",
+      "response_evidence": "Exact provider channel id, username and type, echoed text and formatting entities and positive nonduplicate message id; inconsistent or missing response is unknown.",
+      "postflight_evidence": "Protected batch ledger and run/attempt outcome committed after the exact claim; failed persistence leaves the claim blocking replay.",
+      "reconciliation_identity": "Queue digest, publication ID, intent ID, run ID, attempt, workflow SHA, bot id, channel id and message id.",
+      "retry_policy": "never_replay",
+      "unknown_status": "unknown_requires_reconciliation",
+      "attempt_limit": 1,
+      "required_fault_stages": [
+        "before_dispatch",
+        "after_dispatch_before_response",
+        "after_response_before_commit"
+      ],
+      "owning_tests": [
+        "tests/test_lordchrist_quote_batch.py"
+      ]
     }
   ]
 }

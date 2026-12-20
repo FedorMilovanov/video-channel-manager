@@ -110,6 +110,9 @@ def setup(monkeypatch: pytest.MonkeyPatch, root: Path, *, existing_reissue: str 
 
     monkeypatch.setattr(m, "datetime", Clock)
     monkeypatch.setattr(m, "_require_execution_context", lambda _: None)
+    # This legacy synthetic-ledger fixture isolates sender behavior; real Git
+    # quote-barrier and direct-stage checks are tested separately.
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", lambda *_: None)
     monkeypatch.setattr(m, "_ledger", lambda _: (args.ledger, ledger))
     monkeypatch.setattr(m, "load_telegraph_queue", lambda *_: [item])
     monkeypatch.setattr(m, "_find_item", lambda *_: item)
@@ -1553,3 +1556,75 @@ def test_exact_calendar_digest_cannot_resolve_ambiguous_json(tmp_path, monkeypat
     for approved in (False, True):
         with pytest.raises((ValueError, RuntimeError), match=r"duplicate JSON key|Malformed V3|identity drifted"):
             m.load_recovery_calendar_v3(tmp_path, require_approved=approved)
+
+
+def test_quote_barrier_rechecked_immediately_before_provider_post(monkeypatch, tmp_path):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token")
+    monkeypatch.setattr(
+        m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN")
+    )
+    monkeypatch.setattr(m, "load_target_binding", lambda *a, **kw: SimpleNamespace(bot_id=8716602202, chat_id=CHAT))
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **kw: _announcement_fixture())
+    calls = []
+
+    class Transport:
+        def read_json(self, url, _body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+
+        def post_json(self, *_a):
+            pytest.fail("quote effect became unresolved before POST")
+
+    def barrier(*_args):
+        calls.append("check")
+        if len(calls) == 2:
+            raise ValueError("quote effect became unresolved")
+
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", barrier)
+    monkeypatch.setattr(m, "save_ledger", lambda *_: pytest.fail("no receipt should be written"))
+    with pytest.raises(ValueError, match="quote effect became unresolved"):
+        m.execute(args)
+    assert calls == ["check", "check"] and original["scheduled_reissue"]["state"] == "claimed"
+
+
+def test_barrier_delay_cannot_push_charnock_send_past_window(monkeypatch, tmp_path):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token")
+    monkeypatch.setattr(
+        m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN")
+    )
+    monkeypatch.setattr(m, "load_target_binding", lambda *a, **kw: SimpleNamespace(bot_id=8716602202, chat_id=CHAT))
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **kw: _announcement_fixture())
+    clock = [_at_noon()]
+    calls = []
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+
+    class Transport:
+        def read_json(self, url, _body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+
+        def post_json(self, *_a):
+            pytest.fail("barrier delayed dispatch beyond the live window")
+
+    def barrier(*_args):
+        calls.append("check")
+        if len(calls) == 2:
+            clock[0] = datetime(2026, 11, 10, 14, 0, tzinfo=m.MOSCOW)
+
+    monkeypatch.setattr(m, "datetime", Clock)
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", barrier)
+    with pytest.raises(RuntimeError, match="send window expired before provider POST"):
+        m.execute(args)
+    assert calls == ["check", "check"] and original["scheduled_reissue"]["state"] == "claimed"

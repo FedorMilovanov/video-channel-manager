@@ -70,6 +70,14 @@ if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then
 fi
 [[ "${RECOVERY_MODE:-send}" == "send" && "${RECOVERY_READBACK_ONLY:-false}" != "true" ]] || exit 3
 
+# Only new sends need the cross-lane effect barrier. Receipt-only recovery above
+# must remain possible even while a quote batch has an unresolved effect.
+if [[ "$(git -C "$state_dir" rev-parse --is-shallow-repository)" == "true" ]]; then
+  git -C "$state_dir" fetch --unshallow origin \
+    +refs/heads/state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram
+fi
+# The Python prepare/send stages check the barrier themselves; direct stage
+# invocation cannot bypass it, and receipt-only reconciliation remains open.
 stage prepare
 persist "prepare"
 current_main_ci
