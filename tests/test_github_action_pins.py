@@ -160,3 +160,34 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
                     f"{candidate.relative_to(repo_root)}:{lineno} must use forced +refs/heads/... refspec "
                     f"when fetching into refs/remotes/origin/: {line.strip()!r}"
                 )
+
+
+def test_lordchrist_publisher_group_never_cancels_an_in_flight_run() -> None:
+    """H14: the shared mutex is intentional; a newer run must not cancel a send.
+
+    `cancel-in-progress: true` on a reconcile/editorial workflow would let a
+    newly dispatched recovery cancel an in-flight publisher inside the same
+    concurrency group, which can interrupt a provider mutation. The safe
+    remediation is the claim-lease diagnosis (`inspect-claim`), not cancellation.
+    """
+
+    group = "lordchrist-telegram-publisher"
+    members: list[str] = []
+    for path in sorted(WORKFLOW_DIR.glob("*.yml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        concurrencies = []
+        if isinstance(data.get("concurrency"), dict):
+            concurrencies.append(data["concurrency"])
+        for job in (data.get("jobs") or {}).values():
+            if isinstance(job.get("concurrency"), dict):
+                concurrencies.append(job["concurrency"])
+        for entry in concurrencies:
+            if entry.get("group") == group:
+                members.append(path.name)
+                assert entry.get("cancel-in-progress") is not True, (
+                    f"{path.name} must not cancel an in-flight run in {group}"
+                )
+
+    assert len(members) >= 8, members
+    assert "lordchrist-reconcile-provider-outcome.yml" in members
+    assert "lordchrist-quote-v6-publisher.yml" in members

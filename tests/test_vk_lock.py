@@ -91,6 +91,17 @@ def test_windows_pid_probe_fails_closed_on_access_denied() -> None:
     assert _windows_pid_is_running(42, kernel32=kernel32) is True
 
 
+def test_pid_probe_reports_live_process_and_reaped_child() -> None:
+    import subprocess
+    import sys
+
+    assert _pid_is_running(os.getpid()) is True
+
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait(timeout=15)
+    assert _pid_is_running(child.pid) is False
+
+
 def test_pid_dispatch_never_calls_os_kill_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("video_channel_manager.platforms.vk.lock.os.name", "nt")
     monkeypatch.setattr("video_channel_manager.platforms.vk.lock._windows_pid_is_running", lambda pid: pid == 42)

@@ -41,7 +41,12 @@ from video_channel_manager.lordchrist_cross_track_effect_guard import (
     QUOTE_BATCH_LEDGER_FILENAME,
     require_no_cross_track_unresolved_effects,
 )
-from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX, consume_dispatch_claim
+from video_channel_manager.telegram_dispatch_claim import (
+    REMOTE_CLAIM_INTENT_PREFIX,
+    claim_lease_path,
+    consume_dispatch_claim,
+    verify_committed_dispatch_claim,
+)
 from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_github_quality_gate import require_successful_quality_run
 from video_channel_manager.telegram_models import (
@@ -1323,7 +1328,8 @@ def _persist_batch_provider_outcome(
         f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
     )
     dispatch_rel, claim_rel, outcome_rel = (evidence / name for name in ("dispatch.json", "claim.json", "outcome.json"))
-    for path in (STATE_LEDGER, BATCH_STATE_LEDGER, dispatch_rel, claim_rel):
+    lease_rel = claim_lease_path(state_root / claim_rel).relative_to(state_root)
+    for path in (STATE_LEDGER, BATCH_STATE_LEDGER, dispatch_rel, claim_rel, lease_rel):
         relative = path.as_posix()
         if (state_root / path).resolve() != state_root / path:
             raise ValueError("batch outcome evidence path is redirected")
@@ -1332,10 +1338,13 @@ def _persist_batch_provider_outcome(
     target_path = state_root / outcome_rel
     if target_path.exists() or target_path.is_symlink() or target_path.resolve() != target_path:
         raise ValueError("batch outcome already exists or is redirected; reconcile without replay")
-    parents = _state_git(state_root, "rev-list", "--parents", "-n", "1", base).split()
-    changed = _state_git(state_root, "diff-tree", "--no-commit-id", "--name-only", "-r", base).splitlines()
-    if len(parents) != 2 or parents[0] != base or changed != [claim_rel.as_posix()]:
-        raise ValueError("batch outcome must follow the exact single-file claim commit")
+    verify_committed_dispatch_claim(
+        state_root,
+        state_root / claim_rel,
+        envelope.model_dump_json(),
+        base,
+        _state_git,
+    )
     committed_ledger = QuoteBatchLedger.model_validate(
         json.loads(
             _state_git(state_root, "show", f"{base}:{BATCH_STATE_LEDGER.as_posix()}"),
