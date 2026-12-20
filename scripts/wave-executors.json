@@ -770,6 +770,18 @@
       "status": "independent_tool"
     },
     {
+      "callers": [
+        "ops/lordchrist-cloud-dispatch/vcm-cloud-dispatch.service"
+      ],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_cloud_dispatch.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "1778bc1db1b5088da7922e7f8b6cab4b90f2a3e4c377ee72119ae93736b3598f",
+      "status": "independent_tool"
+    },
+    {
       "callers": [],
       "direct_entrypoint": true,
       "path": "scripts/lordchrist_quote_v6_native_readonly.py",
