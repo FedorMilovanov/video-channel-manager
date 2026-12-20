@@ -448,6 +448,9 @@ def _load_v8_quote_track(
     v7_queue_payload = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
     v7_review_payload, v7_review_raw = _read_repo_json_with_raw(client, QUOTE_REVIEW_PATH, ref=main_sha)
     v7_ledger_payload, v7_ledger_raw = _read_repo_json_with_raw(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
+    v7_digest = v7_ledger_payload.get("queue_digest")
+    if not isinstance(v7_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", v7_digest) is None:
+        return _v8_evidence_unknown("v8_predecessor_queue_digest_invalid")
     v8_queue_payload = _read_repo_json(client, QUOTE_V8_QUEUE_PATH, ref=main_sha)
     v8_review_payload, v8_review_raw = _read_repo_json_with_raw(client, QUOTE_V8_REVIEW_PATH, ref=main_sha)
     candidate_payload = _read_repo_json(client, QUOTE_V8_CANDIDATE_PATH, ref=main_sha)
@@ -509,7 +512,7 @@ def _load_v8_quote_track(
     ):
         return _v8_evidence_unknown("invalid_v8_activation_or_ledger_binding")
 
-    if v8_queue.predecessor_queue_digest != v7_queue.digest:
+    if v8_queue.predecessor_queue_digest != v7_digest:
         return DispatchDecision(
             lane="quote-batch",
             action="blocked",
