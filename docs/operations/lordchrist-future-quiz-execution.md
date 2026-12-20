@@ -12,8 +12,12 @@ state checkout is the current canonical protected ref. Under the shared writer
 lock it may then call `preflight_future_quiz`, binding the dispatch slot,
 activation, release digest, target, real editorial provenance, history, and
 fresh strict-next ledger entry. The caller supplies the independently verified
-main SHA; repeating a request value is not verification. A preflight result is
-neither a provider claim nor a receipt and does not bypass transport HOLD.
+main SHA; repeating a request value is not verification. For a new series,
+`preview_future_quiz_registration` checks the same review and history before
+state initialization, rejects an existing ledger and requires a wholly future
+calendar. It is read-only and does not itself initialize state. A preflight
+result is neither a provider claim nor a receipt and does not bypass transport
+HOLD.
 
 Once intent has been durably persisted, do not perform a second remote review
 lookup that could strand an intent if GitHub is unavailable. The existing

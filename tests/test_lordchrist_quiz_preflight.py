@@ -366,3 +366,74 @@ def test_preflight_composes_actual_review_and_five_historical_ledgers(
     (state / f"{quiz.STATE_LEDGER_PREFIX}/lordchrist-quiz-series-02-ledger.json").unlink()
     with pytest.raises(ValueError, match="historical ledger unavailable"):
         preflight_future_quiz(**args)
+
+
+def test_registration_preview_is_read_only_and_rejects_overwrite_and_stale(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+) -> None:
+    from video_channel_manager.lordchrist_quiz_preflight import preview_future_quiz_registration
+
+    args, calls, release = ready
+    ledger = args["state_checkout"] / quiz.series_ledger_relative_path(args["series_id"])
+    reg: dict[str, Any] = {
+        key: args[key]
+        for key in (
+            "series_id",
+            "release_digest",
+            "source_main_sha",
+            "verified_main_sha",
+            "activation_path",
+            "state_checkout",
+        )
+    }
+    reg["now"] = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    before = ledger.read_bytes()
+    with pytest.raises(ValueError, match="cannot overwrite"):
+        preview_future_quiz_registration(**reg)
+    assert ledger.read_bytes() == before
+    ledger.unlink()
+    state_before = {p: p.read_bytes() for p in args["state_checkout"].rglob("*.json")}
+    result = preview_future_quiz_registration(**reg)
+    assert result.first_scheduled_at == release.items[0].scheduled_at
+    assert calls == ["review", "history", "review", "history"]
+    assert {p: p.read_bytes() for p in args["state_checkout"].rglob("*.json")} == state_before
+    reg["now"] = release.items[0].scheduled_at
+    with pytest.raises(ValueError, match="fully future schedule"):
+        preview_future_quiz_registration(**reg)
+    reg["now"] = datetime(2026, 12, 20, 12)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        preview_future_quiz_registration(**reg)
+    ledger.symlink_to(args["state_checkout"] / "nonexistent")
+    reg["now"] = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    with pytest.raises(ValueError, match="cannot overwrite"):
+        preview_future_quiz_registration(**reg)
+
+
+def test_registration_preview_fails_closed_without_history(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager.lordchrist_quiz_preflight import preview_future_quiz_registration
+
+    args, _, _ = ready
+    ledger = args["state_checkout"] / quiz.series_ledger_relative_path(args["series_id"])
+    ledger.unlink()
+    reg: dict[str, Any] = {
+        key: args[key]
+        for key in (
+            "series_id",
+            "release_digest",
+            "source_main_sha",
+            "verified_main_sha",
+            "activation_path",
+            "state_checkout",
+        )
+    }
+    reg["now"] = datetime(2026, 12, 20, tzinfo=UTC)
+
+    def reject(*args: Any) -> None:
+        raise ValueError("history unavailable")
+
+    monkeypatch.setattr(quiz, "check_future_quiz_history", reject)
+    with pytest.raises(ValueError, match="history unavailable"):
+        preview_future_quiz_registration(**reg)
+    assert not ledger.exists()

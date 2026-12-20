@@ -15,6 +15,7 @@ from pathlib import Path
 
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_evidence import parse_evidence
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_multichannel_state import load_ledger
 from video_channel_manager.telegram_publication_freshness import next_publication_freshness
 
@@ -49,13 +50,46 @@ def preflight_future_quiz(
     caller must verify it and protect the state checkout as described above.
     Success does not bypass the transport HOLD or authorize a provider write.
     """
-    if (
-        not _SERIES.fullmatch(series_id)
-        or not _SHA.fullmatch(source_main_sha)
-        or source_main_sha != verified_main_sha
-        or confirm != f"PUBLISH-SLOT:@lordchrist:{series_id}:{publication_id}"
+    if confirm != f"PUBLISH-SLOT:@lordchrist:{series_id}:{publication_id}":
+        raise ValueError("quiz dispatch does not match the exact slot")
+    release = _checked_active_release(
+        series_id=series_id,
+        release_digest=release_digest,
+        source_main_sha=source_main_sha,
+        verified_main_sha=verified_main_sha,
+        activation_path=activation_path,
+    )
+    quiz.check_future_quiz_history(series_id, release, state_checkout)
+    ledger_path = state_checkout / quiz.series_ledger_relative_path(series_id)
+    if ledger_path.is_symlink():
+        raise ValueError("quiz ledger may not be a symlink")
+    ledger = load_ledger(ledger_path, release)
+    if any(
+        entry.state in {"unknown", "dispatching"} or entry.provider_effect == "may_exist"
+        for entry in ledger.entries.values()
     ):
-        raise ValueError("quiz dispatch does not match the verified source and exact slot")
+        raise ValueError("quiz state has an unresolved provider effect")
+    due = next_publication_freshness(release, ledger, now=now, max_lag_minutes=360)
+    if not due.eligible or due.publication_id != publication_id:
+        raise ValueError(f"quiz exact slot is not fresh strict-next: {due.reason}")
+    return QuizPreflight(series_id, release_digest, publication_id, source_main_sha)
+
+
+@dataclass(frozen=True)
+class QuizRegistrationPreview:
+    """Read-only transition assessment, never permission to mutate state."""
+
+    series_id: str
+    release_digest: str
+    source_main_sha: str
+    first_scheduled_at: datetime
+
+
+def _checked_active_release(
+    *, series_id: str, release_digest: str, source_main_sha: str, verified_main_sha: str, activation_path: Path
+) -> GenericReleaseQueue:
+    if not _SERIES.fullmatch(series_id) or not _SHA.fullmatch(source_main_sha) or source_main_sha != verified_main_sha:
+        raise ValueError("quiz activation does not match the verified source")
     if activation_path.is_symlink():
         raise ValueError("quiz activation may not be a symlink")
     try:
@@ -88,17 +122,38 @@ def preflight_future_quiz(
         or release.target_binding_sha256 is None
     ):
         raise ValueError("quiz dispatch release or target differs from the activation")
+    return release
+
+
+def preview_future_quiz_registration(
+    *,
+    series_id: str,
+    release_digest: str,
+    source_main_sha: str,
+    verified_main_sha: str,
+    activation_path: Path,
+    state_checkout: Path,
+    now: datetime,
+) -> QuizRegistrationPreview:
+    """Check a first registration without writing a ledger or granting authority.
+
+    As with dispatch preflight the caller must independently prove exact main,
+    current protected checkout and ownership of the existing shared writer lock.
+    An already existing ledger, including a broken symlink, is never overwritten.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("quiz registration requires a timezone-aware clock")
+    release = _checked_active_release(
+        series_id=series_id,
+        release_digest=release_digest,
+        source_main_sha=source_main_sha,
+        verified_main_sha=verified_main_sha,
+        activation_path=activation_path,
+    )
     quiz.check_future_quiz_history(series_id, release, state_checkout)
     ledger_path = state_checkout / quiz.series_ledger_relative_path(series_id)
-    if ledger_path.is_symlink():
-        raise ValueError("quiz ledger may not be a symlink")
-    ledger = load_ledger(ledger_path, release)
-    if any(
-        entry.state in {"unknown", "dispatching"} or entry.provider_effect == "may_exist"
-        for entry in ledger.entries.values()
-    ):
-        raise ValueError("quiz state has an unresolved provider effect")
-    due = next_publication_freshness(release, ledger, now=now, max_lag_minutes=360)
-    if not due.eligible or due.publication_id != publication_id:
-        raise ValueError(f"quiz exact slot is not fresh strict-next: {due.reason}")
-    return QuizPreflight(series_id, release_digest, publication_id, source_main_sha)
+    if ledger_path.is_symlink() or ledger_path.exists():
+        raise ValueError("quiz registration cannot overwrite an existing ledger")
+    if release.items[0].scheduled_at <= now:
+        raise ValueError("quiz registration requires a fully future schedule")
+    return QuizRegistrationPreview(series_id, release_digest, source_main_sha, release.items[0].scheduled_at)
