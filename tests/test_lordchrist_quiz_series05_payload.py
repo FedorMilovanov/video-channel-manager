@@ -60,10 +60,8 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
     for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
         assert curr.scheduled_at - prev.scheduled_at == timedelta(days=2)
 
-    # Historical/calendar/hymn cards carry source_references without fake scripture_references.
-    historical_only = [
-        item for item in series.items if item.source_references and not item.scripture_references
-    ]
+    # Historical/calendar/hymn cards carry historical_references without fake scripture_references.
+    historical_only = [item for item in series.items if item.historical_references and not item.scripture_references]
     assert len(historical_only) == 5
 
     candidate = quiz.build_series_candidate(profile, series, binding)
@@ -97,49 +95,68 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
         assert spec_item.publication_id not in reserve_ids
         assert _norm_question(spec_item.question) not in historical_questions
         assert _norm_question(spec_item.question) not in reserve_questions
-        assert any(ref in spec_item.explanation for ref in (spec_item.scripture_references + spec_item.source_references))
+        assert any(
+            ref in spec_item.explanation for ref in (spec_item.scripture_references + spec_item.historical_references)
+        )
 
     assert not quiz.series_runtime_path("lordchrist-quiz-series-05").exists()
     assert not (QUIZ_DIR / "lordchrist-quiz-series-05-editorial-signoff.json").exists()
 
 
-def test_source_references_contract_preserves_legacy_sha_and_rejects_missing_refs() -> None:
+def test_historical_references_contract_preserves_legacy_sha_and_rejects_missing_refs() -> None:
     s04 = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
-    # Adding default source_references must not alter frozen Series 04 digests.
+    # Adding default historical_references must not alter frozen Series 04 digests.
     assert quiz.spec_source_sha256(s04.items[1]) == (
         "sha256:70878f3236f095686f18feae3a0dc1e0c091f20eb098202659c1cb84e1110dcc"
     )
 
     base = s04.items[0].model_dump()
-    with pytest.raises(ValueError, match="at least one scripture or source reference"):
-        quiz.LordchristQuizSpec.model_validate({**base, "scripture_references": [], "source_references": []})
+    with pytest.raises(ValueError, match="scripture or historical source reference"):
+        quiz.LordchristQuizSpec.model_validate({**base, "scripture_references": [], "historical_references": []})
 
-    with pytest.raises(ValueError, match="non-empty"):
-        quiz.LordchristQuizSpec.model_validate(
-            {**base, "scripture_references": ["Евр. 7:4–10"], "source_references": ["   "]}
-        )
-
-    v1_spec = quiz.LordchristQuizSpec.model_validate(
-        {
-            **base,
-            "layout": "v1",
-            "hashtags": "#история",
-            "trainer_cta": False,
-            "scripture_references": [],
-            "source_references": ["Chronogr. 354"],
-            "explanation": "Источник: Chronogr. 354.",
-        }
-    )
-    desc = quiz.build_poll_description(v1_spec)
-    assert desc is not None and "📖 Chronogr. 354" in desc
-
-    with pytest.raises(ValueError, match="cite at least one scripture or source reference"):
+    with pytest.raises(ValueError, match="historical source questions require clean layout v2"):
         quiz.LordchristQuizSpec.model_validate(
             {
                 **base,
+                "layout": "v1",
+                "hashtags": "#история",
+                "trainer_cta": False,
                 "scripture_references": [],
-                "source_references": ["Chronogr. 354"],
-                "explanation": "Текст объяснения без ссылки на источник.\n\nЕвр. 7:4–10.",
+                "historical_references": ["Chronogr. 354"],
+                "explanation": "Источник.\n\nChronogr. 354",
+            }
+        )
+
+    with pytest.raises(ValueError, match="non-empty"):
+        quiz.LordchristQuizSpec.model_validate(
+            {
+                **base,
+                "trainer_cta": True,
+                "scripture_references": [],
+                "historical_references": ["Chronogr. 354", "   "],
+                "explanation": "Источник.\n\nChronogr. 354",
+            }
+        )
+
+    with pytest.raises(ValueError, match="post-vote source line"):
+        quiz.LordchristQuizSpec.model_validate(
+            {
+                **base,
+                "trainer_cta": True,
+                "scripture_references": [],
+                "historical_references": ["Chronogr. 354"],
+                "explanation": "Текст объяснения без ссылки в последней строке.\n\nЕвр. 7:4–10.",
+            }
+        )
+
+    with pytest.raises(ValueError, match="clean layout v2 and trainer CTA"):
+        quiz.LordchristQuizSpec.model_validate(
+            {
+                **base,
+                "trainer_cta": False,
+                "scripture_references": [],
+                "historical_references": ["Chronogr. 354"],
+                "explanation": "Источник.\n\nChronogr. 354",
             }
         )
 
