@@ -323,6 +323,84 @@ def test_approval_checked_once_at_exact_release_admission_not_per_slot(
         quiz.validate_admitted_series_slot(SERIES_ID, state_checkout)
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        "non_future_series",
+        "wrong_release_id",
+        "unauthorized_release",
+        "profile_digest_mismatch",
+        "target_mismatch",
+        "writes_disabled",
+        "missing_signoff",
+        "non_dict_signoff",
+        "wrong_signoff_series",
+        "non_dict_review_item",
+        "self_reviewed_item",
+        "missing_historical_context",
+        "missing_ledger",
+    ],
+)
+def test_validate_admitted_series_slot_negative_cases(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    case: str,
+) -> None:
+    if case == "non_future_series":
+        with pytest.raises(ValueError, match="future series 05\\+"):
+            quiz.validate_admitted_series_slot("lordchrist-quiz-series-04", tmp_path)
+        return
+
+    monkeypatch.setattr(quiz, "require_future_series_editorial_signoff", lambda _s: None)
+    quiz_dir, release_path, state_checkout, release, ledger_path = _setup_isolated_quiz_env(monkeypatch, tmp_path)
+    signoff_path = quiz_dir / f"{SERIES_ID}-editorial-signoff.json"
+
+    if case == "wrong_release_id":
+        bad = release.model_copy(update={"release_id": "lordchrist-quiz-series-05-v2"})
+        monkeypatch.setattr(quiz, "load_quiz_release", lambda _p: bad)
+    elif case == "unauthorized_release":
+        profile = load_channel_profile(quiz.PROFILE_PATH)
+        binding = load_target_binding(quiz.BINDING_PATH, profile)
+        series = quiz.load_quiz_series(quiz_dir / f"{SERIES_ID}.json")
+        save_release(release_path, quiz.build_series_candidate(profile, series, binding))
+    elif case == "profile_digest_mismatch":
+        bad = release.model_copy(update={"profile_sha256": "sha256:" + "0" * 64})
+        monkeypatch.setattr(quiz, "load_quiz_release", lambda _p: bad)
+    elif case == "target_mismatch":
+        bad = release.model_copy(update={"chat_id": -1009999999999})
+        monkeypatch.setattr(quiz, "load_quiz_release", lambda _p: bad)
+    elif case == "writes_disabled":
+        profile = load_channel_profile(quiz.PROFILE_PATH).model_copy(update={"provider_writes_authorized": False})
+        monkeypatch.setattr(quiz, "load_channel_profile", lambda _p: profile)
+    elif case == "missing_signoff":
+        signoff_path.unlink()
+    elif case == "non_dict_signoff":
+        signoff_path.write_text("[]\n", encoding="utf-8")
+    elif case == "wrong_signoff_series":
+        raw = json.loads(signoff_path.read_text(encoding="utf-8"))
+        raw["series_id"] = "lordchrist-quiz-series-06"
+        signoff_path.write_text(json.dumps(raw), encoding="utf-8")
+    elif case == "non_dict_review_item":
+        raw = json.loads(signoff_path.read_text(encoding="utf-8"))
+        raw["items"][0] = "invalid"
+        signoff_path.write_text(json.dumps(raw), encoding="utf-8")
+    elif case == "self_reviewed_item":
+        raw = json.loads(signoff_path.read_text(encoding="utf-8"))
+        raw["items"][0]["reviewed_by"] = raw["items"][0]["prepared_by"]
+        signoff_path.write_text(json.dumps(raw), encoding="utf-8")
+    elif case == "missing_historical_context":
+        raw = json.loads(signoff_path.read_text(encoding="utf-8"))
+        series = quiz.load_quiz_series(quiz_dir / f"{SERIES_ID}.json")
+        hist_idx = next(i for i, item in enumerate(series.items) if item.historical_references)
+        raw["items"][hist_idx]["source_context_checked"] = False
+        signoff_path.write_text(json.dumps(raw), encoding="utf-8")
+    elif case == "missing_ledger":
+        ledger_path.unlink()
+
+    with pytest.raises(ValueError):
+        quiz.validate_admitted_series_slot(SERIES_ID, state_checkout)
+
+
 def test_e2e_successful_send_persists_durable_receipt_via_cli(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
