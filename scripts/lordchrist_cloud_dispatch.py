@@ -29,6 +29,7 @@ from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from video_channel_manager.lordchrist_quote_batch import quote_calendar_boundary_block_reason, resolve_quote_slot
+from video_channel_manager.telegram_evidence import unique_json_object
 
 REPO = "FedorMilovanov/video-channel-manager"
 API_BASE = f"https://api.github.com/repos/{REPO}"
@@ -156,7 +157,7 @@ def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, A
     ):
         raise ValueError(f"unexpected GitHub contents response for {path}@{ref}")
     raw = base64.b64decode(response["content"], validate=False).decode("utf-8")
-    parsed = json.loads(raw)
+    parsed = json.loads(raw, object_pairs_hook=unique_json_object)
     if not isinstance(parsed, dict):
         raise ValueError(f"expected JSON object for {path}@{ref}")
     return parsed
@@ -175,7 +176,10 @@ def _has_active_run(client: GitHubClient, workflow_file: str) -> bool:
 def _load_journal(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"schema_version": 1, "dispatches": {}}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    except (OSError, ValueError) as exc:
+        raise ValueError("cloud dispatch journal is corrupt or unsupported; refusing dispatch") from exc
     dispatches = data.get("dispatches") if isinstance(data, dict) else None
     if (
         not isinstance(data, dict)
@@ -345,6 +349,12 @@ def _evaluate_quote_batch(
         pub_dt = _parse_utc_timestamp(entry.get("published_at_utc"))
         if pub_dt is None:
             continue
+        if pub_dt > now_utc.astimezone(UTC):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="future_published_timestamp",
+            )
         if pub_dt.astimezone(MOSCOW).date().isoformat() != local_date:
             continue
         published_today_count += 1
@@ -626,6 +636,26 @@ def evaluate_and_dispatch(
         }
 
 
+def _report_exit_code(report: dict[str, Any]) -> int:
+    """Surface safety holds and uncertain dispatch outcomes to systemd."""
+    if report.get("status") in {"error", "evidence_unknown"}:
+        return 1
+
+    lanes = report.get("lanes")
+    if not isinstance(lanes, list):
+        return 1
+    attention_actions = {"blocked", "evidence_unknown", "dispatch_blocked", "dispatch_failed_no_retry"}
+    known_actions = attention_actions | {"noop", "dispatch"}
+    for lane in lanes:
+        if not isinstance(lane, dict) or lane.get("action") not in known_actions:
+            return 1
+        if report.get("mode") == "dispatch" and lane["action"] == "dispatch" and lane.get("dispatched") is not True:
+            return 1
+        if lane["action"] in attention_actions:
+            return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Independent cloud dispatcher for @lordchrist shared writers.")
     parser.add_argument("--dispatch", action="store_true", help="Send workflow_dispatch requests (default is dry-run).")
@@ -644,7 +674,7 @@ def main(argv: list[str] | None = None) -> int:
         execute=bool(args.dispatch),
     )
     print(json.dumps(report, ensure_ascii=False, sort_keys=True))
-    return 0
+    return _report_exit_code(report)
 
 
 if __name__ == "__main__":
