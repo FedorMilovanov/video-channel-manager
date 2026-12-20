@@ -63,7 +63,7 @@ def verify_quiz_review_provenance(
 
     PR and review objects are fetched from fixed API paths. A review is valid
     only for the final merged PR head, by a GitHub User account distinct from
-    the PR author, and only while it is that reviewer's latest submitted review.
+    the PR author, and only while it is that reviewer's latest decisive review.
     A User account is evidence of an account review, not proof of personal reading.
     The full series spec at that head must equal the current local spec bytes.
     """
@@ -118,7 +118,14 @@ def verify_quiz_review_provenance(
             raise ValueError("quiz review inventory has invalid IDs")
         if len({row["id"] for row in matching}) != len(matching):
             raise ValueError("quiz review inventory has duplicate IDs")
-        latest = matching[-1]
+        # A comment does not revoke an approval. Unknown states must not be
+        # silently ignored; a request for changes or dismissal supersedes it.
+        if any(row.get("state") not in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"} for row in matching):
+            raise ValueError("quiz review inventory has an unknown submitted state")
+        decisive = [row for row in matching if row["state"] != "COMMENTED"]
+        if not decisive:
+            raise ValueError("quiz reviewer has no decisive review")
+        latest = decisive[-1]
         person = latest.get("user")
         if (
             latest.get("id") != review_id
@@ -130,7 +137,7 @@ def verify_quiz_review_provenance(
             or person.get("type") != "User"
             or latest.get("author_association") not in {"OWNER", "MEMBER", "COLLABORATOR"}
         ):
-            raise ValueError("quiz review is not the latest independent human approval of exact PR head")
+            raise ValueError("quiz review is not the latest decisive independent approval of exact PR head")
         path = f"content/telegram/lordchrist/quiz/{series_id}.json"
         files = github_get(f"/pulls/{number}/files?per_page=100", token)
         if (

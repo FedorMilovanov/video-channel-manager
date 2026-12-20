@@ -123,6 +123,31 @@ def test_later_review_supersedes_approval_and_large_inventory_is_unknown() -> No
         run(data)
 
 
+def test_later_comment_does_not_revoke_exact_approval() -> None:
+    data = evidence()
+    reviews = data["/pulls/123/reviews?per_page=100"]
+    assert isinstance(reviews, list)
+    comment = deepcopy(reviews[0])
+    comment.update(id=457, state="COMMENTED")
+    reviews.append(comment)
+    assert len(run(data)) == 4
+
+
+@pytest.mark.parametrize("state", ["CHANGES_REQUESTED", "DISMISSED", "UNKNOWN"])
+def test_later_decisive_or_unknown_review_blocks_even_after_comment(state: str) -> None:
+    data = evidence()
+    reviews = data["/pulls/123/reviews?per_page=100"]
+    assert isinstance(reviews, list)
+    later = deepcopy(reviews[0])
+    later.update(id=457, state=state)
+    reviews.append(later)
+    comment = deepcopy(reviews[0])
+    comment.update(id=458, state="COMMENTED")
+    reviews.append(comment)
+    with pytest.raises(ValueError):
+        run(data)
+
+
 def test_changed_source_and_missing_token_fail_closed() -> None:
     with pytest.raises(ValueError, match="differs"):
         run(evidence(), source=SOURCE + b" ")

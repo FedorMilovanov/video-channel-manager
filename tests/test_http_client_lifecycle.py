@@ -166,3 +166,32 @@ def test_http_client_owner_defaults_trust_env_false_and_allows_explicit_opt_in(
     opt_in_owner.close()
 
     assert seen == [False, True]
+
+
+def test_token_bearing_provider_clients_disable_trust_env_and_redirects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from video_channel_manager.lordchrist_telegraph_publisher import HttpxLiveTransport
+    from video_channel_manager.platforms.instagram.identity_client import InstagramFacebookIdentityClient
+
+    seen_owner_kwargs: list[dict[str, Any]] = []
+
+    def owner_factory(**kwargs: Any) -> RecordingHttpClient:
+        seen_owner_kwargs.append(kwargs)
+        return RecordingHttpClient()
+
+    monkeypatch.setattr(http_lifecycle_module.httpx, "Client", owner_factory)
+    identity = InstagramFacebookIdentityClient(
+        user_access_token="user-tok",
+        debug_authorization_token="debug-tok",
+        api_version="v23.0",
+    )
+    identity.close()
+
+    telegraph = HttpxLiveTransport(timeout_seconds=15.0)
+    telegraph.close()
+
+    assert len(seen_owner_kwargs) == 2
+    for kwargs in seen_owner_kwargs:
+        assert kwargs["trust_env"] is False
+        assert kwargs["follow_redirects"] is False
