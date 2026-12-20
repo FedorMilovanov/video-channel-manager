@@ -19,9 +19,13 @@ provenance, history, and fresh strict-next ledger entry. The caller supplies the
 main SHA; repeating a request value is not verification. For a new series,
 `preview_future_quiz_registration` checks the same review and history before
 state initialization, rejects an existing ledger and requires a wholly future
-calendar. It is read-only and does not itself initialize state. A preflight
-result is neither a provider claim nor a receipt and does not bypass transport
-HOLD.
+calendar. It is read-only. `register_future_quiz_protected` composes that
+preview with independently checked runtime main and protected state and writes
+a new ledger through a non-forced Git update. Its caller must hold the shared
+writer lock; a lost push witness requires inspection, never blind retry. It is
+not wired to a scheduler or a provider and the existing execution HOLD still
+blocks registration for future series. A preflight result is neither a provider
+claim nor a receipt and does not bypass transport HOLD.
 
 Once intent has been durably persisted, do not perform a second remote review
 lookup that could strand an intent if GitHub is unavailable. The local

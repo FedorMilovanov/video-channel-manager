@@ -8,6 +8,7 @@ persisting an intent; do not re-run network provenance after an intent exists.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,6 +20,7 @@ from video_channel_manager.telegram_multichannel_release import GenericReleaseQu
 from video_channel_manager.telegram_multichannel_state import (
     GenericDispatchEnvelope,
     GenericPublicationLedger,
+    initialize_ledger,
     load_ledger,
     verify_persisted_intent,
 )
@@ -199,6 +201,87 @@ def preview_future_quiz_registration(
     if release.items[0].scheduled_at <= now:
         raise ValueError("quiz registration requires a fully future schedule")
     return QuizRegistrationPreview(series_id, release_digest, source_main_sha, release.items[0].scheduled_at)
+
+
+def register_future_quiz_protected(
+    *,
+    series_id: str,
+    release_digest: str,
+    source_main_sha: str,
+    activation_path: Path,
+    state_checkout: Path,
+    now: datetime,
+) -> str:
+    """Register a first ledger on the protected ref, never send a poll.
+
+    The caller MUST hold the existing channel writer lock throughout. Runtime
+    and protected state are independently checked against their canonical remote
+    refs, review/history are checked before writing, and the state update is a
+    non-forced push. A failed push or witness must be inspected, not retried
+    blindly. Existing editorial HOLD is not bypassed by this function.
+    """
+    from video_channel_manager.telegram_multichannel_cli import _remote_state_head, _require_state_origin, _state_git
+
+    runtime = Path.cwd().resolve()
+    if Path(_state_git(runtime, "rev-parse", "--show-toplevel")).resolve() != runtime:
+        raise ValueError("quiz registration runtime must be the Git root")
+    _require_state_origin(runtime)
+    if _state_git(runtime, "status", "--porcelain=v1", "--untracked-files=no"):
+        raise ValueError("quiz registration runtime has tracked changes")
+    current = _state_git(runtime, "rev-parse", "HEAD")
+    if not _SHA.fullmatch(current) or current != source_main_sha or _remote_state_head(runtime, "main") != current:
+        raise ValueError("quiz registration runtime is not exact current main")
+    base = verify_quiz_state_checkout(state_checkout, series_id)
+    preview = preview_future_quiz_registration(
+        series_id=series_id,
+        release_digest=release_digest,
+        source_main_sha=source_main_sha,
+        verified_main_sha=current,
+        activation_path=activation_path,
+        state_checkout=state_checkout,
+        now=now,
+    )
+    _, release = quiz._load_series_bundle(series_id)
+    if release.digest != preview.release_digest or release.release_id != f"{preview.series_id}-v1":
+        raise ValueError("quiz registration release changed after preview")
+    ledger = initialize_ledger(release)  # Keeps the existing execution HOLD.
+    if _remote_state_head(runtime, "main") != current:
+        raise ValueError("quiz registration main advanced after review")
+    if verify_quiz_state_checkout(state_checkout, series_id) != base:
+        raise ValueError("quiz registration protected state advanced after review")
+    root = state_checkout.absolute()
+    path = root / quiz.series_ledger_relative_path(series_id)
+    if path.resolve() != path or not path.parent.is_dir():
+        raise ValueError("quiz registration ledger path is redirected or unavailable")
+    try:
+        with path.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(ledger.model_dump_json(indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+    except FileExistsError as exc:
+        raise ValueError("quiz registration cannot overwrite an existing ledger") from exc
+    relative = path.relative_to(root).as_posix()
+    _state_git(root, "add", "--", relative)
+    _state_git(
+        root,
+        "-c",
+        "user.name=lordchrist-quiz[bot]",
+        "-c",
+        "user.email=lordchrist-quiz@users.noreply.github.com",
+        "commit",
+        "--no-gpg-sign",
+        "-m",
+        f"Register {series_id} ledger",
+        "--",
+        relative,
+    )
+    head = _state_git(root, "rev-parse", "HEAD")
+    if _state_git(root, "rev-parse", "HEAD^") != base:
+        raise ValueError("quiz registration commit has an unexpected parent")
+    _state_git(root, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
+    if _remote_state_head(root, "state/lordchrist-telegram") != head:
+        raise ValueError("quiz registration push witness differs; inspect before retrying")
+    return head
 
 
 def verify_preflight_intent_binding(

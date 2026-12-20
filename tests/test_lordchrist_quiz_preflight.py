@@ -714,3 +714,187 @@ def test_quiz_state_witness_uses_clean_current_tracked_git_history(
     git(seed, "push", "origin", "state/lordchrist-telegram")
     with pytest.raises(ValueError, match="not the current protected state"):
         verify_quiz_state_checkout(root, "lordchrist-quiz-series-05")
+
+
+def test_protected_quiz_registration_local_git_and_hold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]
+) -> None:
+    import subprocess
+
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager import telegram_multichannel_state as state
+    from video_channel_manager.lordchrist_quiz_preflight import register_future_quiz_protected
+
+    def git(root: Path, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(root), *args], check=True, capture_output=True, text=True, timeout=15
+        ).stdout.strip()
+
+    activation, runtime, _ = future_data
+    release = GenericReleaseQueue.model_validate(runtime)
+    remote = tmp_path / "remote.git"
+    remote.mkdir()
+    git(remote, "init", "--bare")
+    source = tmp_path / "source"
+    source.mkdir()
+    git(source, "init")
+    git(source, "config", "user.name", "Test")
+    git(source, "config", "user.email", "test@example.invalid")
+    git(source, "checkout", "-b", "main")
+    activation_dir = source / "content/telegram/lordchrist/quiz"
+    activation_dir.mkdir(parents=True)
+    activation_path = activation_dir / "active-series.json"
+    activation_path.write_text(json.dumps(activation))
+    git(source, "add", ".")
+    git(source, "commit", "-m", "main fixture")
+    git(source, "remote", "add", "origin", str(remote))
+    git(source, "push", "origin", "main")
+    main_sha = git(source, "rev-parse", "HEAD")
+
+    seed = tmp_path / "seed"
+    seed.mkdir()
+    git(seed, "init")
+    git(seed, "config", "user.name", "Test")
+    git(seed, "config", "user.email", "test@example.invalid")
+    git(seed, "checkout", "-b", "state/lordchrist-telegram")
+    for old_id in ["lordchrist-quiz-city-of-palms"] + [f"lordchrist-quiz-series-{i:02d}" for i in range(1, 5)]:
+        path = seed / quiz.series_ledger_relative_path(old_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n")
+    git(seed, "add", ".")
+    git(seed, "commit", "-m", "historical fixtures")
+    git(seed, "remote", "add", "origin", str(remote))
+    git(seed, "push", "origin", "state/lordchrist-telegram")
+    checkout = tmp_path / "state"
+    git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(checkout))
+    stale = tmp_path / "stale"
+    git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(stale))
+    monkeypatch.chdir(source)
+    monkeypatch.setattr(quiz, "QUIZ_DIR", activation_dir)
+    # The local test only replaces external GitHub identity/review and history;
+    # both refs, normal tracking, commits and non-forced pushes remain real Git.
+    monkeypatch.setattr(cli, "_require_state_origin", lambda _: None)
+    monkeypatch.setattr(quiz, "validate_series", lambda *args, **kwargs: None)
+    monkeypatch.setattr(quiz, "check_future_quiz_history", lambda *args: None)
+    monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, release))
+    args = dict(
+        series_id=activation["series_id"],
+        release_digest=release.digest,
+        source_main_sha=main_sha,
+        activation_path=activation_path,
+        state_checkout=checkout,
+        now=datetime(2026, 12, 20, tzinfo=UTC),
+    )
+    target = checkout / quiz.series_ledger_relative_path(activation["series_id"])
+    with pytest.raises(EditorialExecutionHold):
+        register_future_quiz_protected(**args)
+    assert not target.exists()  # real HOLD rejects synthetic review before any state write
+    monkeypatch.setattr(state, "require_execution_not_held", lambda _: None)
+    commit = register_future_quiz_protected(**args)
+    fresh = tmp_path / "fresh"
+    git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(fresh))
+    assert git(fresh, "rev-parse", "HEAD") == commit
+    assert (
+        state.load_ledger(fresh / quiz.series_ledger_relative_path(activation["series_id"]), release).release_digest
+        == release.digest
+    )
+    with pytest.raises(ValueError, match="cannot overwrite"):
+        register_future_quiz_protected(**args)
+    args["state_checkout"] = stale
+    with pytest.raises(ValueError, match="not the current protected state"):
+        register_future_quiz_protected(**args)
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        ("root", "runtime must be the Git root"),
+        ("dirty", "runtime has tracked changes"),
+        ("wrong-main", "runtime is not exact current main"),
+        ("changed-release", "release changed after preview"),
+        ("main-advanced", "main advanced after review"),
+        ("state-advanced", "protected state advanced after review"),
+        ("redirected", "ledger path is redirected or unavailable"),
+        ("exists-race", "cannot overwrite an existing ledger"),
+        ("parent", "unexpected parent"),
+        ("witness", "push witness differs"),
+    ],
+)
+def test_registration_rejects_boundary_races(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
+    fault: str,
+    message: str,
+) -> None:
+    from video_channel_manager import lordchrist_quiz_preflight as pre
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger
+
+    activation, raw_release, raw_ledger = future_data
+    release = GenericReleaseQueue.model_validate(raw_release)
+    ledger = GenericPublicationLedger.model_validate(raw_ledger)
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    target = state_dir / quiz.series_ledger_relative_path(activation["series_id"])
+    target.parent.mkdir(parents=True)
+    if fault == "redirected":
+        target.parent.rmdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "_require_state_origin", lambda _: None)
+    calls = {"main": 0, "state": 0, "committed": False}
+    main = "a" * 40
+    base = "b" * 40
+    new_head = "c" * 40
+
+    def fake_git(root: Path, *args: str) -> str:
+        if args[:2] == ("rev-parse", "--show-toplevel"):
+            return str(tmp_path / "wrong") if fault == "root" else str(tmp_path)
+        if args[0] == "status":
+            return "modified" if fault == "dirty" else ""
+        if args[:2] == ("rev-parse", "HEAD"):
+            return new_head if calls["committed"] else main
+        if args[:2] == ("rev-parse", "HEAD^"):
+            return main if fault == "parent" else base
+        if args[0] == "-c":
+            calls["committed"] = True
+        return ""
+
+    def fake_remote(root: Path, branch: str) -> str:
+        if branch == "main":
+            calls["main"] += 1
+            return "f" * 40 if fault == "wrong-main" or (fault == "main-advanced" and calls["main"] > 1) else main
+        return "f" * 40 if fault == "witness" else new_head
+
+    def fake_state(root: Path, series: str) -> str:
+        calls["state"] += 1
+        return "f" * 40 if fault == "state-advanced" and calls["state"] > 1 else base
+
+    def fake_initialize(_: GenericReleaseQueue) -> GenericPublicationLedger:
+        if fault == "exists-race":
+            target.write_text("preexisting")
+        return ledger
+
+    monkeypatch.setattr(cli, "_state_git", fake_git)
+    monkeypatch.setattr(cli, "_remote_state_head", fake_remote)
+    monkeypatch.setattr(pre, "verify_quiz_state_checkout", fake_state)
+    monkeypatch.setattr(pre, "initialize_ledger", fake_initialize)
+    monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, release))
+    preview = pre.QuizRegistrationPreview(
+        activation["series_id"],
+        "sha256:" + "0" * 64 if fault == "changed-release" else release.digest,
+        main,
+        release.items[0].scheduled_at,
+    )
+    monkeypatch.setattr(pre, "preview_future_quiz_registration", lambda **_: preview)
+    with pytest.raises(ValueError, match=message):
+        pre.register_future_quiz_protected(
+            series_id=activation["series_id"],
+            release_digest=release.digest,
+            source_main_sha=main,
+            activation_path=tmp_path / "active-series.json",
+            state_checkout=state_dir,
+            now=datetime(2026, 12, 20, tzinfo=UTC),
+        )
+    if fault == "exists-race":
+        assert target.read_text() == "preexisting"
