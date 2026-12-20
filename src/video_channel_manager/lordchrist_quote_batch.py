@@ -474,11 +474,25 @@ def quote_daily_slot_closed_reason(
         raise ValueError("at least one quote ledger is required for daily budget enforcement")
     if predecessor_queue is None or predecessor_ledger_bytes is None:
         raise ValueError("exact predecessor queue and ledger bytes required")
-    predecessors = [ledger for ledger in ledgers if isinstance(ledger, TelegramLedger)]
-    if len(predecessors) != 1:
-        raise ValueError("exactly one predecessor ledger is required")
-    proof = verify_predecessor_terminal(predecessor_queue, predecessors[0], raw_ledger_bytes=predecessor_ledger_bytes)
-    for ledger in ledgers:
+    predecessor_obj: TelegramLedger | QuoteBatchLedger
+    if isinstance(predecessor_queue, QuoteBatchQueue):
+        predecessors = [
+            ledger
+            for ledger in ledgers
+            if isinstance(ledger, QuoteBatchLedger) and ledger.queue_digest == predecessor_queue.digest
+        ]
+        if len(predecessors) != 1:
+            raise ValueError("exactly one predecessor ledger is required")
+        predecessor_obj = predecessors[0]
+        successors = [ledger for ledger in ledgers if ledger is not predecessor_obj]
+    else:
+        legacy_predecessors = [ledger for ledger in ledgers if isinstance(ledger, TelegramLedger)]
+        if len(legacy_predecessors) != 1:
+            raise ValueError("exactly one predecessor ledger is required")
+        predecessor_obj = legacy_predecessors[0]
+        successors = [ledger for ledger in ledgers if ledger is not predecessor_obj]
+    proof = verify_predecessor_terminal(predecessor_queue, predecessor_obj, raw_ledger_bytes=predecessor_ledger_bytes)
+    for ledger in successors:
         if isinstance(ledger, QuoteBatchLedger) and (
             ledger.predecessor_queue_digest != proof.predecessor_queue_digest
             or ledger.predecessor_ledger_sha256 != proof.predecessor_ledger_sha256
@@ -548,7 +562,7 @@ class QuoteBatchCalendarSlot(BaseModel):
 
 
 class QuoteBatchCalendar(BaseModel):
-    """Exact plan: 2–3/day, with a partial first or final day when needed."""
+    """Structural plan: 2–3/day; unproved partial midday boundaries are draft-only."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -576,7 +590,7 @@ class QuoteBatchCalendar(BaseModel):
             partial_end = day == last_day and slots in ({"morning"}, {"evening"}, {"morning", "midday"})
             if not (full_day or partial_start or partial_end):
                 raise ValueError(
-                    "planned days require morning and evening, optional midday, or a valid boundary continuation"
+                    "planned days require morning and evening, optional midday, or a structurally valid boundary shape"
                 )
         return self
 
@@ -589,6 +603,61 @@ def validate_batch_calendar(calendar: QuoteBatchCalendar, queue: QuoteBatchQueue
         raise ValueError("calendar differs from exact batch release or queue")
     if [slot.publication_id for slot in calendar.slots] != [post.publication_id for post in queue.posts]:
         raise ValueError("calendar must cover the exact batch in queue order")
+
+
+def quote_calendar_boundary_block_reason(calendar_slots: Any) -> str | None:
+    """Keep unproved cross-release midday boundaries non-authorizing.
+
+    A first-day ``midday + evening`` continuation requires the exact adjacent
+    release calendar and its verified morning receipt. A final-day
+    ``morning + midday`` continuation requires the exact adjacent evening plan.
+    The current release contract does not carry either proof, so these shapes
+    may be inspected as drafts but cannot be selected or dispatched.
+    """
+    if not isinstance(calendar_slots, (list, tuple)) or not calendar_slots:
+        return "invalid_quote_calendar_slots"
+
+    by_day: dict[date, set[str]] = {}
+    seen: set[tuple[date, str]] = set()
+    for item in calendar_slots:
+        day: date
+        slot: str
+        if isinstance(item, QuoteBatchCalendarSlot):
+            day, slot = item.scheduled_on, item.slot
+        elif isinstance(item, Mapping):
+            raw_day = item.get("scheduled_on")
+            if isinstance(raw_day, date) and not isinstance(raw_day, datetime):
+                day = raw_day
+            elif isinstance(raw_day, str):
+                try:
+                    day = date.fromisoformat(raw_day)
+                except ValueError:
+                    return "invalid_quote_calendar_slots"
+                if day.isoformat() != raw_day:
+                    return "invalid_quote_calendar_slots"
+            else:
+                return "invalid_quote_calendar_slots"
+            candidate_slot = item.get("slot")
+            if not isinstance(candidate_slot, str):
+                return "invalid_quote_calendar_slots"
+            slot = candidate_slot
+        else:
+            return "invalid_quote_calendar_slots"
+
+        if not isinstance(day, date) or slot not in _SLOT_ORDER:
+            return "invalid_quote_calendar_slots"
+        key = (day, slot)
+        if key in seen:
+            return "invalid_quote_calendar_slots"
+        seen.add(key)
+        by_day.setdefault(day, set()).add(slot)
+
+    first_day, last_day = min(by_day), max(by_day)
+    if by_day[first_day] == {"midday", "evening"}:
+        return "partial_start_requires_adjacent_calendar_and_verified_morning_receipt"
+    if by_day[last_day] == {"morning", "midday"}:
+        return "partial_end_requires_adjacent_calendar_and_evening_plan"
+    return None
 
 
 class QuoteBatchApprovalPointer(BaseModel):
@@ -672,7 +741,7 @@ def preview_batch_next(
     ledger: QuoteBatchLedger,
     *,
     predecessor_queue: Any,
-    predecessor_ledger: TelegramLedger,
+    predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     now: datetime,
     mode: DispatchMode,
@@ -688,7 +757,12 @@ def preview_batch_next(
     """
     queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
     ledger = QuoteBatchLedger.model_validate(ledger.model_dump(mode="json"))
-    predecessor_ledger = TelegramLedger.model_validate(predecessor_ledger.model_dump(mode="json"))
+    validated_predecessor: TelegramLedger | QuoteBatchLedger = (
+        QuoteBatchLedger.model_validate(predecessor_ledger.model_dump(mode="json"))
+        if isinstance(predecessor_ledger, QuoteBatchLedger)
+        else TelegramLedger.model_validate(predecessor_ledger.model_dump(mode="json"))
+    )
+    predecessor_ledger = validated_predecessor
     proof = verify_predecessor_terminal(
         predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_ledger_bytes
     )
@@ -712,9 +786,15 @@ def preview_batch_next(
     old_source_hashes: set[str] = set()
     old_translation_hashes: set[str] = set()
     for old_post in predecessor_queue.posts:
-        source = getattr(old_post, "source", None)
-        source_hash = getattr(source, "original_english_span_sha256", None)
-        translation_hash = getattr(source, "original_ru_quote_sha256", None)
+        source_hash: Any
+        translation_hash: Any
+        if isinstance(old_post, QuoteBatchPost):
+            source_hash = old_post.source_span_sha256
+            translation_hash = old_post.translation_sha256
+        else:
+            source = getattr(old_post, "source", None)
+            source_hash = getattr(source, "original_english_span_sha256", None)
+            translation_hash = getattr(source, "original_ru_quote_sha256", None)
         if not isinstance(source_hash, str) or not isinstance(translation_hash, str):
             raise ValueError("predecessor source fingerprints are unavailable")
         old_source_hashes.add(source_hash)
@@ -775,7 +855,7 @@ def preview_planned_batch_next(
     ledger: QuoteBatchLedger,
     *,
     predecessor_queue: Any,
-    predecessor_ledger: TelegramLedger,
+    predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     now: datetime,
 ) -> QuoteBatchNextPreview:
@@ -787,6 +867,9 @@ def preview_planned_batch_next(
     calendar = QuoteBatchCalendar.model_validate(calendar.model_dump(mode="json"))
     queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
     validate_batch_calendar(calendar, queue)
+    boundary_reason = quote_calendar_boundary_block_reason(calendar.slots)
+    if boundary_reason is not None:
+        return QuoteBatchNextPreview(None, boundary_reason)
     current = _require_aware(now, "now").astimezone(_zone(PUBLICATION_TIMEZONE))
     slot = resolve_quote_slot(current)
     planned = next((item for item in calendar.slots if item.scheduled_on == current.date() and item.slot == slot), None)

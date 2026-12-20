@@ -22,6 +22,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     QuoteBatchLedger,
     QuoteBatchPost,
     QuoteBatchQueue,
+    quote_calendar_boundary_block_reason,
     quote_daily_slot_closed_reason as strict_quote_daily_slot_closed_reason,
     quote_slot_window,
     preview_batch_next,
@@ -1291,6 +1292,7 @@ def test_advisory_calendar_two_and_three_slot_days_and_unknown_block() -> None:
     assert preview(19, 15).publication_id is None  # no midday on the two-post day
     assert preview(19, 20).publication_id == queue.posts[1].publication_id
     fake_receipt(1, 19, 20, "evening")
+    # A complete same-release morning -> midday -> evening day remains eligible.
     assert preview(20, 10).publication_id == queue.posts[2].publication_id
     fake_receipt(2, 20, 10, "morning")
     assert preview(20, 15).publication_id == queue.posts[3].publication_id
@@ -4400,8 +4402,8 @@ def test_single_card_evening_start_and_partial_boundary_days_never_backfill() ->
     with pytest.raises(ValueError, match="morning and evening"):
         QuoteBatchCalendar(**common, slots=middle)
 
-    # Successor continuation after a predecessor's morning slot may start with
-    # (midday, evening) on min(days) and finish with (morning, midday) on max(days).
+    # These shapes remain parseable for review, but are not selectable until
+    # exact adjacent-release calendar and receipt/plan evidence is supported.
     continuation = (
         QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 21), slot="midday", publication_id="p1"),
         QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 21), slot="evening", publication_id="p2"),
@@ -4410,7 +4412,15 @@ def test_single_card_evening_start_and_partial_boundary_days_never_backfill() ->
         QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 23), slot="morning", publication_id="p5"),
         QuoteBatchCalendarSlot(scheduled_on=date(2026, 12, 23), slot="midday", publication_id="p6"),
     )
-    assert len(QuoteBatchCalendar(**common, slots=continuation).slots) == 6
+    continuation_calendar = QuoteBatchCalendar(**common, slots=continuation)
+    assert len(continuation_calendar.slots) == 6
+    assert quote_calendar_boundary_block_reason(continuation_calendar.slots) == (
+        "partial_start_requires_adjacent_calendar_and_verified_morning_receipt"
+    )
+    end_boundary = continuation[-2:]
+    assert (
+        quote_calendar_boundary_block_reason(end_boundary) == "partial_end_requires_adjacent_calendar_and_evening_plan"
+    )
 
     # Interior days may NOT omit morning or evening.
     bad_interior = (
@@ -4423,6 +4433,104 @@ def test_single_card_evening_start_and_partial_boundary_days_never_backfill() ->
     )
     with pytest.raises(ValueError, match="morning and evening"):
         QuoteBatchCalendar(**common, slots=bad_interior)
+
+
+@pytest.mark.parametrize(
+    "skip_terminal_predecessor",
+    [False, True],
+    ids=["missing-adjacent-morning-proof", "terminal-skip-is-not-a-receipt"],
+)
+def test_single_release_midday_evening_boundary_remains_non_authorizing(
+    skip_terminal_predecessor: bool,
+) -> None:
+    """A standalone midday/evening boundary cannot borrow an unbound morning."""
+    from datetime import date
+
+    predecessor_queue, predecessor_ledger = _make_terminal_v6_ledger()
+    if skip_terminal_predecessor:
+        skipped_id = predecessor_queue.posts[-1].publication_id
+        predecessor_ledger.entries[skipped_id] = LedgerEntry(
+            publication_id=skipped_id,
+            payload_sha256=predecessor_queue.posts[-1].payload_sha256,
+            state="skipped",
+            provider_effect="impossible",
+        )
+    predecessor_bytes = predecessor_ledger.model_dump_json(indent=2).encode()
+    # A terminal skip is valid history, but it cannot stand in for a morning receipt.
+    verify_predecessor_terminal(predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_bytes)
+
+    initial_queue = _make_batch_queue(2)
+    queue = QuoteBatchQueue.model_validate(
+        {
+            **initial_queue.model_dump(mode="json"),
+            "predecessor_queue_digest": predecessor_queue.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(predecessor_bytes),
+        }
+    )
+    ledger = _make_batch_ledger(queue)
+    day = date(2026, 12, 21)
+    calendar = QuoteBatchCalendar(
+        schema_name="video-channel-manager.lordchrist-quote-batch-calendar",
+        schema_version=1,
+        release_id=queue.release_id,
+        queue_digest=queue.digest,
+        slots=(
+            QuoteBatchCalendarSlot(scheduled_on=day, slot="midday", publication_id=queue.posts[0].publication_id),
+            QuoteBatchCalendarSlot(scheduled_on=day, slot="evening", publication_id=queue.posts[1].publication_id),
+        ),
+    )
+
+    selection = preview_planned_batch_next(
+        calendar,
+        queue,
+        ledger,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor_ledger,
+        predecessor_ledger_bytes=predecessor_bytes,
+        now=datetime(2026, 12, 21, 15, 5, tzinfo=MSK),
+    )
+    assert selection.publication_id is None
+    assert selection.reason == "partial_start_requires_adjacent_calendar_and_verified_morning_receipt"
+
+
+def test_partial_final_morning_midday_boundary_needs_adjacent_evening_plan() -> None:
+    """A final midday slot cannot claim third-card status without its evening plan."""
+    from datetime import date
+
+    predecessor_queue, predecessor_ledger = _make_terminal_v6_ledger()
+    predecessor_bytes = predecessor_ledger.model_dump_json(indent=2).encode()
+    initial_queue = _make_batch_queue(2)
+    queue = QuoteBatchQueue.model_validate(
+        {
+            **initial_queue.model_dump(mode="json"),
+            "predecessor_queue_digest": predecessor_queue.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(predecessor_bytes),
+        }
+    )
+    ledger = _make_batch_ledger(queue)
+    day = date(2026, 12, 21)
+    calendar = QuoteBatchCalendar(
+        schema_name="video-channel-manager.lordchrist-quote-batch-calendar",
+        schema_version=1,
+        release_id=queue.release_id,
+        queue_digest=queue.digest,
+        slots=(
+            QuoteBatchCalendarSlot(scheduled_on=day, slot="morning", publication_id=queue.posts[0].publication_id),
+            QuoteBatchCalendarSlot(scheduled_on=day, slot="midday", publication_id=queue.posts[1].publication_id),
+        ),
+    )
+
+    selection = preview_planned_batch_next(
+        calendar,
+        queue,
+        ledger,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor_ledger,
+        predecessor_ledger_bytes=predecessor_bytes,
+        now=datetime(2026, 12, 21, 15, 5, tzinfo=MSK),
+    )
+    assert selection.publication_id is None
+    assert selection.reason == "partial_end_requires_adjacent_calendar_and_evening_plan"
 
 
 def test_christmas_release_binds_exact_w27_and_owner_rights_confirmation() -> None:
