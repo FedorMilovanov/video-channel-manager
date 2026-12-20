@@ -451,6 +451,155 @@ def verify_predecessor_terminal(
     )
 
 
+def _extract_quote_source_fingerprints(queue: Any) -> tuple[set[str], set[str]]:
+    """Collect exact source-span and Russian-translation SHA-256 digests from a quote queue."""
+    source_hashes: set[str] = set()
+    translation_hashes: set[str] = set()
+    for post in queue.posts:
+        source_hash: Any
+        translation_hash: Any
+        if isinstance(post, QuoteBatchPost):
+            source_hash = post.source_span_sha256
+            translation_hash = post.translation_sha256
+        else:
+            source = getattr(post, "source", None)
+            source_hash = getattr(source, "original_english_span_sha256", None)
+            translation_hash = getattr(source, "original_ru_quote_sha256", None)
+        if not isinstance(source_hash, str) or not isinstance(translation_hash, str):
+            raise ValueError("predecessor source fingerprints are unavailable")
+        source_hashes.add(source_hash)
+        translation_hashes.add(translation_hash)
+    return source_hashes, translation_hashes
+
+
+@dataclass(frozen=True)
+class QuoteChainNoReplayProof:
+    """Transitive no-replay proof across all upstream quote releases."""
+
+    ancestor_proofs: tuple[PredecessorTerminalProof, ...]
+    checked_publications: int
+    checked_source_hashes: int
+    checked_translation_hashes: int
+    checked_message_ids: int
+    checked_intent_ids: int
+
+
+def verify_quote_chain_no_replay(
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    *,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]],
+    require_verified_publications: Sequence[str] = (),
+) -> QuoteChainNoReplayProof:
+    """Verify transitive chain linkage and no-replay across every upstream release.
+
+    Unlike ``preview_batch_next`` (which inspects only the immediate predecessor),
+    this guard validates the full ordered chain (e.g. ``v6 -> v7 -> v8``), catches
+    older duplicates even when given a fresh ``publication_id``, and can require
+    specific upstream publications to hold verified ``published`` receipts rather
+    than terminal ``skipped`` placeholders.
+    """
+    queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
+    ledger = QuoteBatchLedger.model_validate(ledger.model_dump(mode="json"))
+    if not ancestors:
+        raise ValueError("at least one upstream ancestor is required")
+    if isinstance(ancestors[0][0], QuoteBatchQueue) or isinstance(ancestors[0][1], QuoteBatchLedger):
+        raise ValueError("upstream quote chain must start at the root legacy release")
+    if ledger.release_id != queue.release_id or ledger.queue_digest != queue.digest:
+        raise ValueError("batch ledger does not match the exact release and queue")
+    if set(ledger.entries) != {post.publication_id for post in queue.posts}:
+        raise ValueError("batch ledger does not cover the exact queue")
+
+    ancestor_proofs: list[PredecessorTerminalProof] = []
+    seen_ids: set[str] = set()
+    seen_research_ids: set[str] = set()
+    seen_source_hashes: set[str] = set()
+    seen_translation_hashes: set[str] = set()
+    seen_message_ids: set[int] = set()
+    seen_intent_ids: set[str] = set()
+    verified_publications: set[str] = set()
+
+    for ancestor_queue, ancestor_ledger, ancestor_bytes in ancestors:
+        proof = verify_predecessor_terminal(ancestor_queue, ancestor_ledger, raw_ledger_bytes=ancestor_bytes)
+        if ancestor_proofs and isinstance(ancestor_queue, QuoteBatchQueue):
+            prior = ancestor_proofs[-1]
+            if (
+                ancestor_queue.predecessor_queue_digest != prior.predecessor_queue_digest
+                or ancestor_queue.predecessor_ledger_sha256 != prior.predecessor_ledger_sha256
+            ):
+                raise ValueError("upstream quote chain linkage is broken")
+        if ancestor_proofs and isinstance(ancestor_ledger, QuoteBatchLedger):
+            prior = ancestor_proofs[-1]
+            if (
+                ancestor_ledger.predecessor_queue_digest != prior.predecessor_queue_digest
+                or ancestor_ledger.predecessor_ledger_sha256 != prior.predecessor_ledger_sha256
+            ):
+                raise ValueError("upstream quote ledger linkage is broken")
+        src_hashes, ru_hashes = _extract_quote_source_fingerprints(ancestor_queue)
+        if src_hashes & seen_source_hashes or ru_hashes & seen_translation_hashes:
+            raise ValueError("upstream quote chain contains duplicate content fingerprints")
+        if isinstance(ancestor_queue, QuoteBatchQueue):
+            batch_rids = {post.research_id for post in ancestor_queue.posts}
+            if batch_rids & seen_research_ids:
+                raise ValueError("upstream quote chain repeats a research id")
+            seen_research_ids.update(batch_rids)
+        if set(ancestor_ledger.entries) & seen_ids:
+            raise ValueError("upstream quote chain repeats a publication id")
+        for pub_id, entry in ancestor_ledger.entries.items():
+            if entry.state == "published" and entry.provider_effect == "verified" and entry.message_id is not None:
+                verified_publications.add(pub_id)
+            if entry.message_id is not None:
+                if entry.message_id in seen_message_ids:
+                    raise ValueError("upstream quote chain repeats a message id")
+                seen_message_ids.add(entry.message_id)
+            if entry.intent_id is not None:
+                if entry.intent_id in seen_intent_ids:
+                    raise ValueError("upstream quote chain repeats an intent id")
+                seen_intent_ids.add(entry.intent_id)
+        seen_ids.update(ancestor_ledger.entries)
+        seen_source_hashes.update(src_hashes)
+        seen_translation_hashes.update(ru_hashes)
+        ancestor_proofs.append(proof)
+
+    immediate = ancestor_proofs[-1]
+    if (
+        queue.predecessor_queue_digest != immediate.predecessor_queue_digest
+        or queue.predecessor_ledger_sha256 != immediate.predecessor_ledger_sha256
+        or ledger.predecessor_queue_digest != immediate.predecessor_queue_digest
+        or ledger.predecessor_ledger_sha256 != immediate.predecessor_ledger_sha256
+    ):
+        raise ValueError("batch predecessor binding is stale or inconsistent")
+
+    for required_id in require_verified_publications:
+        if required_id not in verified_publications:
+            raise ValueError(f"required upstream publication lacks a verified receipt: {required_id}")
+
+    for post in queue.posts:
+        entry = ledger.entries[post.publication_id]
+        if entry.payload_sha256 != post.payload_sha256:
+            raise ValueError(f"batch ledger payload differs for {post.publication_id}")
+        if (
+            post.publication_id in seen_ids
+            or post.research_id in seen_research_ids
+            or post.source_span_sha256 in seen_source_hashes
+            or post.translation_sha256 in seen_translation_hashes
+        ):
+            raise ValueError(f"batch candidate duplicates upstream archive: {post.publication_id}")
+        if entry.message_id is not None and entry.message_id in seen_message_ids:
+            raise ValueError("batch receipt repeats an upstream message id")
+        if entry.intent_id is not None and entry.intent_id in seen_intent_ids:
+            raise ValueError("batch receipt repeats an upstream intent id")
+
+    return QuoteChainNoReplayProof(
+        ancestor_proofs=tuple(ancestor_proofs),
+        checked_publications=len(seen_ids),
+        checked_source_hashes=len(seen_source_hashes),
+        checked_translation_hashes=len(seen_translation_hashes),
+        checked_message_ids=len(seen_message_ids),
+        checked_intent_ids=len(seen_intent_ids),
+    )
+
+
 def quote_daily_slot_closed_reason(
     ledgers: Sequence[TelegramLedger | QuoteBatchLedger],
     *,
@@ -783,22 +932,7 @@ def preview_batch_next(
         entry.message_id for entry in predecessor_ledger.entries.values() if entry.message_id is not None
     }
     old_intents = {entry.intent_id for entry in predecessor_ledger.entries.values() if entry.intent_id is not None}
-    old_source_hashes: set[str] = set()
-    old_translation_hashes: set[str] = set()
-    for old_post in predecessor_queue.posts:
-        source_hash: Any
-        translation_hash: Any
-        if isinstance(old_post, QuoteBatchPost):
-            source_hash = old_post.source_span_sha256
-            translation_hash = old_post.translation_sha256
-        else:
-            source = getattr(old_post, "source", None)
-            source_hash = getattr(source, "original_english_span_sha256", None)
-            translation_hash = getattr(source, "original_ru_quote_sha256", None)
-        if not isinstance(source_hash, str) or not isinstance(translation_hash, str):
-            raise ValueError("predecessor source fingerprints are unavailable")
-        old_source_hashes.add(source_hash)
-        old_translation_hashes.add(translation_hash)
+    old_source_hashes, old_translation_hashes = _extract_quote_source_fingerprints(predecessor_queue)
 
     candidate: QuoteBatchPost | None = None
     for post in queue.posts:

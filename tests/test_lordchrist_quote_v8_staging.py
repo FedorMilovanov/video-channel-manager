@@ -22,6 +22,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     validate_batch_calendar,
     validate_format_a_html,
     verify_predecessor_terminal,
+    verify_quote_chain_no_replay,
 )
 
 MSK = ZoneInfo("Europe/Moscow")
@@ -322,4 +323,202 @@ def test_v7_batch_predecessor_chains_cleanly_into_v8_planner() -> None:
             predecessor_ledger=v7_ledger,
             predecessor_ledger_bytes=v7_bytes,
             now=datetime(2026, 12, 21, 20, 15, tzinfo=MSK),
+        )
+
+
+def test_verify_quote_chain_no_replay_enforces_full_v6_v7_v8_archive() -> None:
+    """Transitive check catches older v6 duplicates even under fresh IDs."""
+    from tests.test_lordchrist_quote_batch import _make_terminal_v6_ledger
+
+    candidate = json.loads(CANDIDATE_PATH.read_text(encoding="utf-8"))
+    v6_queue, v6_ledger = _make_terminal_v6_ledger()
+    v6_bytes = (v6_ledger.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v6_proof = verify_predecessor_terminal(v6_queue, v6_ledger, raw_ledger_bytes=v6_bytes)
+
+    v7_base = QuoteBatchQueue.model_validate_json(V7_QUEUE_PATH.read_text(encoding="utf-8"))
+    v7_queue = v7_base.model_copy(
+        update={
+            "predecessor_queue_digest": v6_proof.predecessor_queue_digest,
+            "predecessor_ledger_sha256": v6_proof.predecessor_ledger_sha256,
+        }
+    )
+    v7_ledger, v7_bytes = _make_v7_ledger(v7_queue)
+    v7_proof = verify_predecessor_terminal(v7_queue, v7_ledger, raw_ledger_bytes=v7_bytes)
+
+    v8_posts = tuple(QuoteBatchPost.model_validate(item) for item in candidate["posts"])
+    v8_queue = QuoteBatchQueue(
+        schema_name="video-channel-manager.lordchrist-quote-batch-queue",
+        schema_version=1,
+        release_id=candidate["release_id"],
+        predecessor_queue_digest=v7_proof.predecessor_queue_digest,
+        predecessor_ledger_sha256=v7_proof.predecessor_ledger_sha256,
+        posts=v8_posts,
+    )
+    v8_ledger = QuoteBatchLedger(
+        schema_name="video-channel-manager.telegram-quote-batch-ledger",
+        schema_version=1,
+        release_id=v8_queue.release_id,
+        predecessor_queue_digest=v8_queue.predecessor_queue_digest,
+        predecessor_ledger_sha256=v8_queue.predecessor_ledger_sha256,
+        queue_digest=v8_queue.digest,
+        entries={
+            post.publication_id: LedgerEntry(
+                publication_id=post.publication_id,
+                payload_sha256=post.payload_sha256,
+                state="pending",
+                provider_effect="impossible",
+            )
+            for post in v8_queue.posts
+        },
+    )
+
+    proof = verify_quote_chain_no_replay(
+        v8_queue,
+        v8_ledger,
+        ancestors=((v6_queue, v6_ledger, v6_bytes), (v7_queue, v7_ledger, v7_bytes)),
+        require_verified_publications=("lordchrist-christmas-a47",),
+    )
+    assert len(proof.ancestor_proofs) == 2
+    assert proof.checked_publications == len(v6_ledger.entries) + len(v7_ledger.entries)
+
+    # Fresh publication ID that reuses a v6 source_span_sha256 / translation_sha256 is rejected.
+    older_post = v6_queue.posts[0]
+    colliding_v6_source = older_post.source.model_copy(
+        update={
+            "original_english_span_sha256": v8_posts[0].source_span_sha256,
+            "original_ru_quote_sha256": v8_posts[0].translation_sha256,
+        }
+    )
+    colliding_v6_queue = v6_queue.model_copy(
+        update={"posts": (older_post.model_copy(update={"source": colliding_v6_source}),) + v6_queue.posts[1:]}
+    )
+    colliding_v6_proof = verify_predecessor_terminal(colliding_v6_queue, v6_ledger, raw_ledger_bytes=v6_bytes)
+    colliding_v7_queue = v7_base.model_copy(
+        update={
+            "predecessor_queue_digest": colliding_v6_proof.predecessor_queue_digest,
+            "predecessor_ledger_sha256": colliding_v6_proof.predecessor_ledger_sha256,
+        }
+    )
+    colliding_v7_ledger, colliding_v7_bytes = _make_v7_ledger(colliding_v7_queue)
+    colliding_v7_proof = verify_predecessor_terminal(
+        colliding_v7_queue, colliding_v7_ledger, raw_ledger_bytes=colliding_v7_bytes
+    )
+    colliding_v8_queue = v8_queue.model_copy(
+        update={
+            "predecessor_queue_digest": colliding_v7_proof.predecessor_queue_digest,
+            "predecessor_ledger_sha256": colliding_v7_proof.predecessor_ledger_sha256,
+        }
+    )
+    colliding_v8_ledger = v8_ledger.model_copy(
+        update={
+            "predecessor_queue_digest": colliding_v8_queue.predecessor_queue_digest,
+            "predecessor_ledger_sha256": colliding_v8_queue.predecessor_ledger_sha256,
+            "queue_digest": colliding_v8_queue.digest,
+        }
+    )
+    with pytest.raises(ValueError, match="batch candidate duplicates upstream archive"):
+        verify_quote_chain_no_replay(
+            colliding_v8_queue,
+            colliding_v8_ledger,
+            ancestors=(
+                (colliding_v6_queue, v6_ledger, v6_bytes),
+                (colliding_v7_queue, colliding_v7_ledger, colliding_v7_bytes),
+            ),
+        )
+
+    # Reusing an older v6 message_id in v8 is rejected.
+    v6_msg_id = next(e.message_id for e in v6_ledger.entries.values() if e.message_id is not None)
+    replay_entries = dict(v8_ledger.entries)
+    replay_entries[v8_posts[0].publication_id] = LedgerEntry(
+        publication_id=v8_posts[0].publication_id,
+        payload_sha256=v8_posts[0].payload_sha256,
+        state="published",
+        provider_effect="verified",
+        intent_id="protected-git-v1-replay-test",
+        dispatch_mode="scheduled",
+        scheduled_slot="evening",
+        workflow_run_id="12345678901",
+        workflow_run_attempt="1",
+        github_sha="49f68333e62ba8b92f67c5e2f33daac13a954742",
+        github_workflow_sha="49f68333e62ba8b92f67c5e2f33daac13a954742",
+        attempted_at_utc=datetime(2026, 12, 21, 17, 5, 0, tzinfo=UTC),
+        published_at_utc=datetime(2026, 12, 21, 17, 5, 10, tzinfo=UTC),
+        message_id=v6_msg_id,
+        message_url=f"https://t.me/lordchrist/{v6_msg_id}",
+        actual_chat_id=-1001295216957,
+        actual_chat_username="lordchrist",
+        bot_id=8716602202,
+        bot_username="preaching_mp3_bot",
+    )
+    with pytest.raises(ValueError, match="repeats an upstream message id"):
+        verify_quote_chain_no_replay(
+            v8_queue,
+            v8_ledger.model_copy(update={"entries": replay_entries}),
+            ancestors=((v6_queue, v6_ledger, v6_bytes), (v7_queue, v7_ledger, v7_bytes)),
+        )
+
+    # Terminal skipped A47 cannot satisfy require_verified_publications.
+    skipped_v7, skipped_v7_bytes = _make_v7_ledger(v7_queue, a47_state="skipped", a47_effect="impossible")
+    skipped_v7_proof = verify_predecessor_terminal(v7_queue, skipped_v7, raw_ledger_bytes=skipped_v7_bytes)
+    skipped_v8_q = v8_queue.model_copy(update={"predecessor_ledger_sha256": skipped_v7_proof.predecessor_ledger_sha256})
+    skipped_v8_l = v8_ledger.model_copy(
+        update={
+            "predecessor_ledger_sha256": skipped_v7_proof.predecessor_ledger_sha256,
+            "queue_digest": skipped_v8_q.digest,
+        }
+    )
+    with pytest.raises(ValueError, match="required upstream publication lacks a verified receipt"):
+        verify_quote_chain_no_replay(
+            skipped_v8_q,
+            skipped_v8_l,
+            ancestors=((v6_queue, v6_ledger, v6_bytes), (v7_queue, skipped_v7, skipped_v7_bytes)),
+            require_verified_publications=("lordchrist-christmas-a47",),
+        )
+
+    # Broken v6 -> v7 linkage is rejected.
+    wrong_v7 = v7_queue.model_copy(update={"predecessor_ledger_sha256": sha256_prefixed(b"wrong-v6")})
+    wrong_v7_l, wrong_v7_bytes = _make_v7_ledger(wrong_v7)
+    wrong_v7_proof = verify_predecessor_terminal(wrong_v7, wrong_v7_l, raw_ledger_bytes=wrong_v7_bytes)
+    wrong_v8_q = v8_queue.model_copy(
+        update={
+            "predecessor_queue_digest": wrong_v7_proof.predecessor_queue_digest,
+            "predecessor_ledger_sha256": wrong_v7_proof.predecessor_ledger_sha256,
+        }
+    )
+    wrong_v8_l = v8_ledger.model_copy(
+        update={
+            "predecessor_queue_digest": wrong_v8_q.predecessor_queue_digest,
+            "predecessor_ledger_sha256": wrong_v8_q.predecessor_ledger_sha256,
+            "queue_digest": wrong_v8_q.digest,
+        }
+    )
+    with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+        verify_quote_chain_no_replay(
+            wrong_v8_q,
+            wrong_v8_l,
+            ancestors=((v6_queue, v6_ledger, v6_bytes), (wrong_v7, wrong_v7_l, wrong_v7_bytes)),
+        )
+
+    # Passing only (v7,) without the root legacy v6 archive is rejected.
+    with pytest.raises(ValueError, match="must start at the root legacy release"):
+        verify_quote_chain_no_replay(v8_queue, v8_ledger, ancestors=((v7_queue, v7_ledger, v7_bytes),))
+
+    # Reusing a v7 research_id inside v8 (even with distinct text/publication_id) is rejected.
+    reused_rid_post = v8_posts[0].model_copy(update={"research_id": v7_queue.posts[0].research_id})
+    reused_rid_queue = v8_queue.model_copy(update={"posts": (reused_rid_post,) + v8_posts[1:]})
+    reused_rid_entries = dict(v8_ledger.entries)
+    reused_rid_entries[reused_rid_post.publication_id] = LedgerEntry(
+        publication_id=reused_rid_post.publication_id,
+        payload_sha256=reused_rid_post.payload_sha256,
+        state="pending",
+        provider_effect="impossible",
+    )
+    reused_rid_ledger = v8_ledger.model_copy(
+        update={"queue_digest": reused_rid_queue.digest, "entries": reused_rid_entries}
+    )
+    with pytest.raises(ValueError, match="batch candidate duplicates upstream archive"):
+        verify_quote_chain_no_replay(
+            reused_rid_queue,
+            reused_rid_ledger,
+            ancestors=((v6_queue, v6_ledger, v6_bytes), (v7_queue, v7_ledger, v7_bytes)),
         )
