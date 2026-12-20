@@ -101,6 +101,7 @@
     "src/video_channel_manager/exchange/instagram_identity.py": 88.97,
     "src/video_channel_manager/exchange/instagram_reels.py": 90.82,
     "src/video_channel_manager/exchange/instagram_video.py": 89.07,
+    "src/video_channel_manager/github_main_lineage.py": 100.0,
     "src/video_channel_manager/instagram/__init__.py": 100.0,
     "src/video_channel_manager/instagram/artifact.py": 95.37,
     "src/video_channel_manager/instagram/daily_queue.py": 91.26,
@@ -124,6 +125,7 @@
     "src/video_channel_manager/lordchrist_peasants1525_term_pages.py": 90.0,
     "src/video_channel_manager/lordchrist_quiz.py": 94.89,
     "src/video_channel_manager/lordchrist_quiz_preflight.py": 97.67,
+    "src/video_channel_manager/lordchrist_quiz_receiver.py": 75.0,
     "src/video_channel_manager/lordchrist_quiz_review_provenance.py": 60.0,
     "src/video_channel_manager/lordchrist_quiz_trainer.py": 100.0,
     "src/video_channel_manager/lordchrist_quote_batch.py": 88.8,
@@ -239,11 +241,11 @@
     "src/video_channel_manager/platforms/youtube/lord_god_source_preservation.py": 98.13,
     "src/video_channel_manager/platforms/youtube/models.py": 83.75,
     "src/video_channel_manager/platforms/youtube/oauth.py": 100.0,
-    "src/video_channel_manager/platforms/youtube/privacy.py": 91.66,
-    "src/video_channel_manager/platforms/youtube/retention.py": 95.55,
     "src/video_channel_manager/platforms/youtube/panorama_format_release.py": 88.04,
+    "src/video_channel_manager/platforms/youtube/privacy.py": 91.66,
     "src/video_channel_manager/platforms/youtube/renderers.py": 80.51,
     "src/video_channel_manager/platforms/youtube/resilient_writer.py": 98.15,
+    "src/video_channel_manager/platforms/youtube/retention.py": 95.55,
     "src/video_channel_manager/platforms/youtube/service.py": 94.11,
     "src/video_channel_manager/platforms/youtube/store.py": 92.72,
     "src/video_channel_manager/platforms/youtube/tlp_localization_reconcile.py": 86.02,
@@ -252,6 +254,7 @@
     "src/video_channel_manager/platforms/youtube/write_lock.py": 82.0,
     "src/video_channel_manager/platforms/youtube/writer.py": 89.27,
     "src/video_channel_manager/poetry_quote_shorts.py": 91.0,
+    "src/video_channel_manager/queue_lifecycle.py": 100.0,
     "src/video_channel_manager/resi_handoff.py": 93.91,
     "src/video_channel_manager/resi_watch.py": 88.0,
     "src/video_channel_manager/shortorez_routing.py": 92.12,
@@ -362,8 +365,6 @@
     "src/video_channel_manager/youtube_release_state.py": 87.26,
     "src/video_channel_manager/youtube_stable_state.py": 89.18,
     "src/video_channel_manager/youtube_upload_plan.py": 84.37,
-    "src/video_channel_manager/youtube_upload_plan_cli.py": 84.52,
-    "src/video_channel_manager/queue_lifecycle.py": 100.0,
-    "src/video_channel_manager/github_main_lineage.py": 100.0
+    "src/video_channel_manager/youtube_upload_plan_cli.py": 84.52
   }
 }

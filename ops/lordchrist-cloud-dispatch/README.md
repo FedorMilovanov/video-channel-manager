@@ -7,7 +7,7 @@ This is an **opt-in deployment template**, not an active service. It is intended
 - **Single-host scope** — `flock` and the local journal do not coordinate separate hosts; never install multiple active copies.
 - **Replay-safety activation gate** — do not enable until the exact current `main` validates journal schema and records, fsyncs the journal file and containing directory before POST, handles the real ledger/calendar, and passes lost-response tests for both lanes. The local journal is single-host suppression, not a distributed lock or delivery proof.
 - **No catch-up** — `Persistent=false` prevents replaying missed windows after host downtime.
-- **Quiz** — Series 04 is expired and never dispatched. With no future-series activation the lane is inert. A future route requires an exact authorized release and ledger plus the separately implemented shared writer; this trigger is not editorial approval or provider authority. Do not activate a future series before the writer and both execution boundaries are implemented and independently verified.
+- **Quiz** — Series 04 is expired and never dispatched. With no future-series activation the lane is inert. The future selector targets the existing shared writer, but rejects the current execution HOLD before recording any dispatch. Exact authorization, independent review, future-series reconciliation and both execution boundaries remain required; this trigger is not editorial approval or provider authority.
 
 ## Minimal Operator Handoff
 

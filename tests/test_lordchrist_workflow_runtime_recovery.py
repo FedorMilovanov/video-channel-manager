@@ -106,6 +106,16 @@ def test_future_registration_workflow_gate_accepts_only_exact_dispatch(tmp_path:
 
     assert run().returncode == 0
     assert "operation=register-future" in (tmp_path / "outputs").read_text()
+    pid = "lordchrist-quiz-s05-test-0"
+    future = {
+        "INPUT_OPERATION": "publish-exact-slot",
+        "PUBLICATION_ID": pid,
+        "CONFIRM": f"PUBLISH-SLOT:@lordchrist:{series}:{pid}",
+    }
+    assert run(**future).returncode == 0
+    assert "operation=publish-future" in (tmp_path / "outputs").read_text()
+    assert run(**{**future, "SOURCE_MAIN_SHA": "c" * 40}).returncode != 0
+    assert run(**{**future, "CONFIRM": "wrong"}).returncode != 0
     for update in (
         {"FUTURE_SERIES_ID": "lordchrist-quiz-series-04"},
         {"FUTURE_SERIES_ID": "lordchrist-quiz-series-05;echo bad"},

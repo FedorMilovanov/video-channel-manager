@@ -17,6 +17,8 @@ from video_channel_manager.telegram_target_binding import load_target_binding
 
 @pytest.fixture
 def future_data(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    # Synthetic future authority is used only by selector tests, never production.
+    monkeypatch.setattr(cd, "require_execution_not_held", lambda _: None)
     profile = load_channel_profile(quiz.PROFILE_PATH)
     binding = load_target_binding(quiz.BINDING_PATH, profile)
     original = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
@@ -253,4 +255,18 @@ def test_future_quiz_active_shared_workflow_is_not_dispatched_again(
         client, now_utc=datetime(2026, 12, 23, 10, 5, tzinfo=UTC), state_dir=tmp_path, execute=True
     )
     assert _lane(report, "quiz")["reason"] == "workflow_run_active"
+    assert client.dispatches == []
+
+
+def test_real_future_hold_prevents_cloud_dispatch_and_journal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]
+) -> None:
+    from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+
+    monkeypatch.setattr(cd, "require_execution_not_held", require_execution_not_held)
+    client = QuizClient(future_data)
+    result = cd.evaluate_and_dispatch(
+        client, now_utc=datetime(2026, 12, 23, 10, 5, tzinfo=UTC), state_dir=tmp_path, execute=True
+    )
+    assert _lane(result, "quiz")["reason"] == "quiz_execution_held"
     assert client.dispatches == []

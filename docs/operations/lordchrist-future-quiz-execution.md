@@ -3,9 +3,10 @@
 `video_channel_manager.lordchrist_quiz_preflight` is provider-inert and does
 not authorize a publication. Registration is routed through the existing
 Series 04 control-plane workflow under its existing shared writer lock.
-The live execution HOLD remains in effect. A future receiver must use the
-existing `lordchrist-telegram-publisher` lock and the protected state branch,
-not a parallel writer or a Windows-only clock.
+The live execution HOLD remains in effect. `video_channel_manager.lordchrist_quiz_receiver`
+is wired into that workflow's existing `lordchrist-telegram-publisher` lock and
+protected state branch, not a parallel writer or a Windows-only clock. The
+cloud selector targets that same workflow and refuses held releases.
 
 Before persisting an intent, the receiver must independently establish that
 its checked-out runtime SHA equals the exact current main SHA and that the
@@ -24,10 +25,10 @@ calendar. It is read-only. `register_future_quiz_protected` composes that
 preview with independently checked runtime main and protected state and writes
 a new ledger through a non-forced Git update. Its caller must hold the shared
 writer lock; a lost push witness requires inspection, never blind retry. It is
-not wired to a scheduler or a provider. The existing workflow exposes only an
-exact `register-future` operation with exact main CI; the existing execution
-HOLD still blocks registration for future series. A preflight result is neither a provider
-claim nor a receipt and does not bypass transport HOLD.
+routed through the same workflow's exact `register-future` operation with
+exact main CI; the existing execution HOLD still blocks registration for future
+series. A preflight result is neither a provider claim nor a receipt and does
+not bypass transport HOLD.
 
 Once intent has been durably persisted, do not perform a second remote review
 lookup that could strand an intent if GitHub is unavailable. The local
@@ -37,9 +38,13 @@ a caller-created preflight object is not proof of provenance or permission to
 send. The existing writer's protected claim, one-shot transport, exact outcome
 and reconciliation rules remain necessary. An unknown provider effect is not
 a retry signal.
-Implementation, mock success/unknown/no-replay testing and independent review
-are required before a receiver can be activated. Nothing in this document
-activates a series or proves Telegram delivery.
+The receiver persists an exact intent, wins the existing protected claim, and
+records an exact outcome. Local bare-Git mocks exercise success, ambiguous
+outcome and crash/no-replay with synthetic authority only. A failed state push
+or lost response requires reconciliation, never blind resend. Future-series
+archived-artifact reconciliation and a production authorization mechanism
+remain unfinished; independent review and hosted CI are required before any
+activation. Nothing here activates a series or proves Telegram delivery.
 
 The generic protected-claim path resolver also recognizes a future
 `lordchrist-quiz-series-XX-v1` and maps it to that series' own

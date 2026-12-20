@@ -259,6 +259,21 @@ jobs:
                 --require-execution-authorized
               ;;
             publish-exact-slot)
+              if [[ -n "$FUTURE_SERIES_ID" ]]; then
+                [[ "$EVENT_NAME" == "workflow_dispatch" && "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s[0-9][0-9]-[a-z0-9-]+$ ]] || {
+                  echo "future dispatch requires exact series and publication IDs" >&2
+                  exit 3
+                }
+                [[ "$FUTURE_RELEASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$SOURCE_MAIN_SHA" == "$GITHUB_SHA" ]] || {
+                  echo "future dispatch requires exact release digest and current main SHA" >&2
+                  exit 3
+                }
+                [[ "$CONFIRM" == "PUBLISH-SLOT:@lordchrist:$FUTURE_SERIES_ID:$PUBLICATION_ID" ]] || {
+                  echo "future dispatch confirmation does not match the exact slot" >&2
+                  exit 3
+                }
+                OPERATION="publish-future"
+              else
               [[ "$EVENT_NAME" == "workflow_dispatch" && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
                 echo "exact-slot dispatch requires one Series 04 publication_id" >&2
                 exit 3
@@ -272,6 +287,7 @@ jobs:
                 --require-execution-authorized
               EXACT_SLOT_ID="$PUBLICATION_ID"
               OPERATION="publish"
+              fi
               ;;
             activate-trainer-successor)
               [[ "$EVENT_NAME" == "workflow_dispatch" && "$CONFIRM" =~ ^ACTIVATE-TRAINER:@lordchrist:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || {
@@ -328,7 +344,7 @@ jobs:
         run: echo "Exact lordchrist quiz series bundle is valid. This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main CI proof before state/provider path
-        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'register-future' || steps.gate.outputs.operation == 'activate-trainer-successor'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'register-future' || steps.gate.outputs.operation == 'publish-future' || steps.gate.outputs.operation == 'activate-trainer-successor'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -400,6 +416,39 @@ jobs:
             --source-main-sha "$SOURCE_MAIN_SHA" \
             --confirm "$CONFIRM" \
             --state-checkout "$STATE_DIR"
+
+      - name: Dispatch exact future quiz through the existing writer
+        if: steps.gate.outputs.operation == 'publish-future'
+        id: future_send
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
+          FUTURE_SERIES_ID: ${{ inputs.series_id }}
+          FUTURE_RELEASE_DIGEST: ${{ inputs.release_digest }}
+          SOURCE_MAIN_SHA: ${{ inputs.source_main_sha }}
+          PUBLICATION_ID: ${{ inputs.publication_id }}
+          CONFIRM: ${{ inputs.confirm }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .runtime
+          python -m video_channel_manager.lordchrist_quiz_receiver \
+            --series-id "$FUTURE_SERIES_ID" --publication-id "$PUBLICATION_ID" \
+            --release-digest "$FUTURE_RELEASE_DIGEST" --source-main-sha "$SOURCE_MAIN_SHA" \
+            --confirm "$CONFIRM" --state-checkout "$STATE_DIR" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --workflow-sha "$WORKFLOW_SHA" --outcome .runtime/lordchrist-quiz-future-outcome.json
+
+      - name: Preserve exact future quiz outcome if available
+        if: always() && steps.gate.outputs.operation == 'publish-future' && steps.future_send.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lordchrist-quiz-future-outcome-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .runtime/lordchrist-quiz-future-outcome.json
+          if-no-files-found: warn
+          retention-days: 30
+          include-hidden-files: true
 
       - name: Activate separately authorized trainer successor without provider access
         if: steps.gate.outputs.operation == 'activate-trainer-successor'

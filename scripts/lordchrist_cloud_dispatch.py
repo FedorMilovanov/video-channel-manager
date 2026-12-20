@@ -29,6 +29,7 @@ from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from video_channel_manager.lordchrist_quote_batch import quote_calendar_boundary_block_reason, resolve_quote_slot
+from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold, require_execution_not_held
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger, verify_ledger_against_release
 from video_channel_manager.telegram_publication_freshness import next_publication_freshness
@@ -46,7 +47,7 @@ MAX_DAILY_QUOTES = 3
 _VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
 _UNTOUCHED_PENDING_EFFECTS = frozenset({"impossible", "", "none", "None"})
 
-QUIZ_WORKFLOW = "lordchrist-quiz-future-poster.yml"
+QUIZ_WORKFLOW = "lordchrist-quiz-series-04-poster.yml"
 QUIZ_ACTIVATION_PATH = "content/telegram/lordchrist/quiz/active-series.json"
 QUIZ_DIRECTORY = "content/telegram/lordchrist/quiz"
 _QUIZ_SERIES_RE = re.compile(r"^lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])$")
@@ -450,6 +451,10 @@ def _evaluate_quiz(
         or any(getattr(item.payload, "poll_type", None) != "quiz" for item in release.items)
     ):
         return DispatchDecision(lane="quiz", action="blocked", reason="future_series_release_mismatch")
+    try:
+        require_execution_not_held(release)
+    except EditorialExecutionHold:
+        return DispatchDecision(lane="quiz", action="blocked", reason="quiz_execution_held")
     verify_ledger_against_release(ledger, release)
     if any(
         entry.state in {"unknown", "dispatching"} or entry.provider_effect == "may_exist"
