@@ -43,8 +43,13 @@ records an exact outcome. Local bare-Git mocks exercise success, ambiguous
 outcome and crash/no-replay with synthetic authority only. A failed state push
 or lost response requires reconciliation, never blind resend. Future-series
 archived-artifact reconciliation and a production authorization mechanism
-remain unfinished; independent review and hosted CI are required before any
-activation. Nothing here activates a series or proves Telegram delivery.
+remain unfinished. The provider-inert
+`video_channel_manager.lordchrist_quiz_future_recovery` verifies run/artifact
+provenance and exact intent, target and receipt binding from supplied GitHub
+responses and archive bytes; it neither authenticates those inputs itself nor
+proves the protected claim, applies a ledger transition or permits replay.
+Independent review and hosted CI are required before any activation. Nothing
+here activates a series or proves Telegram delivery.
 
 The generic protected-claim path resolver also recognizes a future
 `lordchrist-quiz-series-XX-v1` and maps it to that series' own
