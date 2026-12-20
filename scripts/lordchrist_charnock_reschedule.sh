@@ -13,12 +13,14 @@ current_main_ci() {
 import json
 import os
 from pathlib import Path
-from video_channel_manager.lordchrist_charnock_reschedule import OWNER_DISPATCH_CONFIRM, OWNER_DISPATCH_IDS
+from video_channel_manager.lordchrist_charnock_reschedule import owner_dispatch_contract
+version=int(os.environ.get("RECOVERY_CALENDAR_VERSION", "3"))
+dispatch_ids, dispatch_confirm=owner_dispatch_contract(version)
 payload=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
 inputs=payload.get("inputs") or {}
-if (inputs.get("confirm") != OWNER_DISPATCH_CONFIRM or
+if (inputs.get("confirm") != dispatch_confirm or
         inputs.get("publication_id") != os.environ.get("PUBLICATION_ID") or
-        os.environ.get("PUBLICATION_ID") not in OWNER_DISPATCH_IDS):
+        os.environ.get("PUBLICATION_ID") not in dispatch_ids):
     raise SystemExit("Owner-dispatched recovery identity mismatch")
 PY
   elif [[ "$GITHUB_EVENT_NAME" != "schedule" ]]; then
@@ -68,6 +70,14 @@ if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then
 fi
 [[ "${RECOVERY_MODE:-send}" == "send" && "${RECOVERY_READBACK_ONLY:-false}" != "true" ]] || exit 3
 
+# Only new sends need the cross-lane effect barrier. Receipt-only recovery above
+# must remain possible even while a quote batch has an unresolved effect.
+if [[ "$(git -C "$state_dir" rev-parse --is-shallow-repository)" == "true" ]]; then
+  git -C "$state_dir" fetch --unshallow origin \
+    +refs/heads/state/lordchrist-telegram:refs/remotes/origin/state/lordchrist-telegram
+fi
+# The Python prepare/send stages check the barrier themselves; direct stage
+# invocation cannot bypass it, and receipt-only reconciliation remains open.
 stage prepare
 persist "prepare"
 current_main_ci

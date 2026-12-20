@@ -110,6 +110,9 @@ def setup(monkeypatch: pytest.MonkeyPatch, root: Path, *, existing_reissue: str 
 
     monkeypatch.setattr(m, "datetime", Clock)
     monkeypatch.setattr(m, "_require_execution_context", lambda _: None)
+    # This legacy synthetic-ledger fixture isolates sender behavior; real Git
+    # quote-barrier and direct-stage checks are tested separately.
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", lambda *_: None)
     monkeypatch.setattr(m, "_ledger", lambda _: (args.ledger, ledger))
     monkeypatch.setattr(m, "load_telegraph_queue", lambda *_: [item])
     monkeypatch.setattr(m, "_find_item", lambda *_: item)
@@ -932,8 +935,36 @@ def test_send_refuses_if_network_preflight_crosses_1400(monkeypatch, tmp_path):
     assert original["scheduled_reissue"]["state"] == "claimed"
 
 
+def test_calendar_version_selector_binds_cli_flags_to_workflow_environment(monkeypatch):
+    args = argparse.Namespace(calendar_v3=False, calendar_v4=False)
+    monkeypatch.delenv("RECOVERY_CALENDAR_VERSION", raising=False)
+    assert m._selected_calendar_version(args) is None
+
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "4")
+    assert m._selected_calendar_version(args) == 4
+    args.calendar_v3 = True
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+
+    args.calendar_v3 = False
+    args.calendar_v4 = True
+    assert m._selected_calendar_version(args) == 4
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "3")
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+    args.calendar_v3 = True
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+
+    args.calendar_v3 = False
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "5")
+    with pytest.raises(RuntimeError, match="Unsupported"):
+        m._selected_calendar_version(args)
+
+
 @pytest.mark.parametrize("number", ["10", "11", "12"])
 def test_owner_dispatch_requires_real_event_payload_and_exact_approved_future_id(monkeypatch, tmp_path, number):
+    monkeypatch.delenv("RECOVERY_CALENDAR_VERSION", raising=False)
     article = "lordchrist-telegraph-charnock-" + number
     args = argparse.Namespace(publication_id=article)
     event_file = tmp_path / "github-event.json"
@@ -970,6 +1001,32 @@ def test_owner_dispatch_requires_real_event_payload_and_exact_approved_future_id
         m._require_approved_recovery_trigger(args)
     monkeypatch.delenv("GITHUB_EVENT_PATH")
     with pytest.raises(RuntimeError, match="Missing authenticated"):
+        m._require_approved_recovery_trigger(args)
+
+
+@pytest.mark.parametrize("number", ["06", "07", "08", "10", "11", "12"])
+def test_v4_owner_dispatch_requires_versioned_confirmation_and_exact_slot(monkeypatch, tmp_path, number):
+    article = "lordchrist-telegraph-charnock-" + number
+    args = argparse.Namespace(publication_id=article, calendar_v3=False, calendar_v4=True)
+    event_file = tmp_path / "github-event-v4.json"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("GITHUB_ACTOR", "FedorMilovanov")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event_file))
+    payload = {"inputs": {"publication_id": article, "confirm": m.V4_OWNER_DISPATCH_CONFIRM}}
+    event_file.write_text(json.dumps(payload), encoding="utf-8")
+    m._require_approved_recovery_trigger(args)
+
+    for invalid_id in ("09", "13"):
+        args.publication_id = "lordchrist-telegraph-charnock-" + invalid_id
+        payload["inputs"]["publication_id"] = args.publication_id
+        event_file.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(RuntimeError, match="V4 dispatch cannot restore"):
+            m._require_approved_recovery_trigger(args)
+    args.publication_id = article
+    payload["inputs"]["publication_id"] = article
+    payload["inputs"]["confirm"] = m.OWNER_DISPATCH_CONFIRM
+    event_file.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="inputs do not bind"):
         m._require_approved_recovery_trigger(args)
 
 
@@ -1499,3 +1556,71 @@ def test_exact_calendar_digest_cannot_resolve_ambiguous_json(tmp_path, monkeypat
     for approved in (False, True):
         with pytest.raises((ValueError, RuntimeError), match=r"duplicate JSON key|Malformed V3|identity drifted"):
             m.load_recovery_calendar_v3(tmp_path, require_approved=approved)
+
+
+def test_quote_barrier_rechecked_immediately_before_provider_post(monkeypatch, tmp_path):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token")
+    monkeypatch.setattr(m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN"))
+    monkeypatch.setattr(m, "load_target_binding", lambda *a, **kw: SimpleNamespace(bot_id=8716602202, chat_id=CHAT))
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **kw: _announcement_fixture())
+    calls = []
+
+    class Transport:
+        def read_json(self, url, _body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+
+        def post_json(self, *_a):
+            pytest.fail("quote effect became unresolved before POST")
+
+    def barrier(*_args):
+        calls.append("check")
+        if len(calls) == 2:
+            raise ValueError("quote effect became unresolved")
+
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", barrier)
+    monkeypatch.setattr(m, "save_ledger", lambda *_: pytest.fail("no receipt should be written"))
+    with pytest.raises(ValueError, match="quote effect became unresolved"):
+        m.execute(args)
+    assert calls == ["check", "check"] and original["scheduled_reissue"]["state"] == "claimed"
+
+
+def test_barrier_delay_cannot_push_charnock_send_past_window(monkeypatch, tmp_path):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token")
+    monkeypatch.setattr(m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN"))
+    monkeypatch.setattr(m, "load_target_binding", lambda *a, **kw: SimpleNamespace(bot_id=8716602202, chat_id=CHAT))
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **kw: _announcement_fixture())
+    clock = [_at_noon()]
+    calls = []
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+
+    class Transport:
+        def read_json(self, url, _body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+
+        def post_json(self, *_a):
+            pytest.fail("barrier delayed dispatch beyond the live window")
+
+    def barrier(*_args):
+        calls.append("check")
+        if len(calls) == 2:
+            clock[0] = datetime(2026, 11, 10, 14, 0, tzinfo=m.MOSCOW)
+
+    monkeypatch.setattr(m, "datetime", Clock)
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", barrier)
+    with pytest.raises(RuntimeError, match="send window expired before provider POST"):
+        m.execute(args)
+    assert calls == ["check", "check"] and original["scheduled_reissue"]["state"] == "claimed"

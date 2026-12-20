@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 from datetime import UTC, date, datetime, timedelta
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -359,6 +360,42 @@ def prepare_next(
     now: datetime | None = None,
     remote_claim_required: bool = False,
 ) -> PreparedDispatch:
+    """Prepare using the unchanged generic two-per-day slot policy."""
+    return _prepare_next_with_daily_guard(
+        queue,
+        ledger,
+        daily_guard=daily_slot_closed_reason,
+        run_id=run_id,
+        run_attempt=run_attempt,
+        github_sha=github_sha,
+        github_workflow_sha=github_workflow_sha,
+        mode=mode,
+        target=target,
+        expected_publication_id=expected_publication_id,
+        scheduled_slot=scheduled_slot,
+        publication_timezone=publication_timezone,
+        now=now,
+        remote_claim_required=remote_claim_required,
+    )
+
+
+def _prepare_next_with_daily_guard(
+    queue: TelegramQueue,
+    ledger: TelegramLedger,
+    *,
+    daily_guard: Callable[..., str | None],
+    run_id: str,
+    run_attempt: str,
+    github_sha: str,
+    github_workflow_sha: str,
+    mode: DispatchMode,
+    target: TargetProof,
+    expected_publication_id: str | None = None,
+    scheduled_slot: ScheduledSlot | None = None,
+    publication_timezone: str = PUBLICATION_TIMEZONE,
+    now: datetime | None = None,
+    remote_claim_required: bool = False,
+) -> PreparedDispatch:
     now = now or utc_now()
     if now.tzinfo is None:
         raise ValueError("prepare timestamp must be timezone-aware")
@@ -381,7 +418,7 @@ def prepare_next(
     if target.chat_type != "channel":
         raise ValueError("target proof is not a Telegram channel")
 
-    closed_reason = daily_slot_closed_reason(
+    closed_reason = daily_guard(
         ledger,
         mode=mode,
         scheduled_slot=scheduled_slot,

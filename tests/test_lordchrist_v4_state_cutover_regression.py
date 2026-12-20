@@ -100,3 +100,68 @@ def test_unresolved_v4_provider_intent_blocks_other_lordchrist_writers(
     state.write_text(ledger.model_dump_json(indent=2) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match=r"v4=.*"):
         _guard(state)
+
+
+def test_quote_batch_uncertain_effect_blocks_shared_channel_without_touching_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager.lordchrist_cross_track_effect_guard import QUOTE_BATCH_LEDGER_FILENAME
+    from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger
+
+    state, _ = _arrange_cutover(tmp_path, monkeypatch)
+    before = state.read_bytes()
+    publication_id = "lordchrist-christmas-fixture-01"
+    entry = LedgerEntry(publication_id=publication_id, payload_sha256="sha256:" + "a" * 64)
+    batch = QuoteBatchLedger(
+        schema_name="video-channel-manager.telegram-quote-batch-ledger",
+        schema_version=1,
+        release_id="lordchrist-quote-v7-christmas-pilot",
+        predecessor_queue_digest="sha256:" + "b" * 64,
+        predecessor_ledger_sha256="sha256:" + "c" * 64,
+        queue_digest="sha256:" + "d" * 64,
+        entries={publication_id: entry},
+    )
+    path = tmp_path / QUOTE_BATCH_LEDGER_FILENAME
+    assert _guard(state)["quote_batch_ledger_present"] is False
+    path.write_text(batch.model_dump_json(indent=2), encoding="utf-8")
+    assert _guard(state)["quote_batch_ledger_present"] is True
+    for status in ("dispatching", "unknown"):
+        batch.entries[publication_id] = LedgerEntry(
+            publication_id=publication_id,
+            payload_sha256=entry.payload_sha256,
+            state=status,
+            provider_effect="may_exist",
+            intent_id="protected-git-v1-" + "e" * 32,
+            dispatch_mode="scheduled",
+            scheduled_slot="evening",
+            workflow_run_id="42",
+            workflow_run_attempt="1",
+            github_sha="e" * 40,
+            github_workflow_sha="f" * 40,
+            attempted_at_utc=datetime(2026, 12, 19, 17, 0, tzinfo=UTC),
+            actual_chat_id=-1001295216957,
+            actual_chat_username="lordchrist",
+            bot_id=8716602202,
+            bot_username="preaching_mp3_bot",
+        )
+        path.write_text(batch.model_dump_json(indent=2), encoding="utf-8")
+        with pytest.raises(ValueError, match="quote_batch=lordchrist-christmas-fixture-01"):
+            _guard(state)
+    assert state.read_bytes() == before
+
+
+def test_quote_batch_effect_guard_rejects_invalid_duplicate_and_redirected_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager.lordchrist_cross_track_effect_guard import QUOTE_BATCH_LEDGER_FILENAME
+
+    state, _ = _arrange_cutover(tmp_path, monkeypatch)
+    path = tmp_path / QUOTE_BATCH_LEDGER_FILENAME
+    for raw in (b"not json", b'{"schema_name":"a","schema_name":"b"}', b"{}"):
+        path.write_bytes(raw)
+        with pytest.raises(ValueError, match="invalid quote batch ledger"):
+            _guard(state)
+    path.unlink()
+    path.symlink_to(tmp_path / "not-present")
+    with pytest.raises(ValueError, match="not a regular file"):
+        _guard(state)

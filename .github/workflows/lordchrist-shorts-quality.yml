@@ -11,6 +11,7 @@ on:
       - src/video_channel_manager/lordchrist_shorts_artifacts.py
       - src/video_channel_manager/lordchrist_shorts_snapshot_readiness.py
       - src/video_channel_manager/lordchrist_cross_track_effect_guard.py
+      - src/video_channel_manager/lordchrist_quote_batch.py
       - src/video_channel_manager/platforms/youtube/client.py
       - tests/test_lordchrist_shorts.py
       - tests/test_lordchrist_shorts_artifacts.py
@@ -40,6 +41,8 @@ on:
       - src/video_channel_manager/telegram_html_entities.py
       - src/video_channel_manager/telegram_models.py
       - src/video_channel_manager/telegram_multichannel_audio.py
+      - src/video_channel_manager/telegram_multichannel_cli.py
+      - src/video_channel_manager/telegram_multichannel_outcome.py
       - src/video_channel_manager/telegram_multichannel_payloads.py
       - src/video_channel_manager/telegram_multichannel_release.py
       - src/video_channel_manager/telegram_multichannel_state.py
