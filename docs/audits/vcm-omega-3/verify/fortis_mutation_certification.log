@@ -8,5 +8,7 @@ KILLED    F_M7_orphan_lease_is_not_refused  (pytest rc=1, 2 test file(s))
 KILLED    F_M8_lease_is_left_out_of_the_verified_transaction  (pytest rc=1, 2 test file(s))
 KILLED    F_M10_committed_claim_is_not_verified  (pytest rc=1, 2 test file(s))
 KILLED    F_M9_committed_lease_is_not_verified  (pytest rc=1, 2 test file(s))
+KILLED    F_M11_committed_claim_lease_digest_is_not_verified  (pytest rc=1, 2 test file(s))
+KILLED    F_M12_witness_wrongly_requires_a_claim_only_commit  (pytest rc=1, 1 test file(s))
 
-10/10 mutants killed
+12/12 mutants killed

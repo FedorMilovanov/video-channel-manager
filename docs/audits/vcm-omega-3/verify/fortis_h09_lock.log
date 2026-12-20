@@ -1,6 +1,6 @@
 PASS  RED live-holder lock stolen by pre-remediation code         ENTERED
 PASS  GREEN remediated code refuses a live holder                 REFUSED
-PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=90603
-PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=90596
+PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=327066
+PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=327059
 
 4/4 checks passed

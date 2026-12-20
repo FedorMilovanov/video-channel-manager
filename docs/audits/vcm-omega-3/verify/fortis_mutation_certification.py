@@ -23,6 +23,7 @@ FLOOD = "src/video_channel_manager/platforms/vk/flood_control.py"
 CLAIM = "src/video_channel_manager/telegram_dispatch_claim.py"
 FLOOD_TESTS = ["tests/test_vk_flood_control.py", "tests/test_vk_lock.py"]
 CLAIM_TESTS = ["tests/test_telegram_dispatch_claim.py", "tests/test_telegram_multichannel_cli.py"]
+QUOTE_BATCH_TESTS = ["tests/test_lordchrist_quote_batch.py"]
 
 # (name, file, exact original text, mutant text, tests that must fail)
 MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
@@ -102,6 +103,13 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         '        or lease_document["envelope_sha256"] != digest\n',
         "        or False  # mutant: accept an unbound lease\n",
         CLAIM_TESTS,
+    ),
+    (
+        "F_M12_witness_wrongly_requires_a_claim_only_commit",
+        CLAIM,
+        "changed != sorted((relative, lease_relative))",
+        "changed != [relative]",
+        QUOTE_BATCH_TESTS,
     ),
 ]
 

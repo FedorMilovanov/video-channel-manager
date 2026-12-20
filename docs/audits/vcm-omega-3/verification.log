@@ -1,26 +1,24 @@
-# FORTIS verification log — 2026-12-20T06:36:26Z
+# FORTIS verification log — 2026-12-20T07:48:59Z
 
-Tree: arena/251c92ad-video-channel-manager merged with origin/main (AXIOM PR #1316 included).
-RED is reproduced from the branch base commit 0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f.
+Code-under-test: 710d5a1d588776f24f9b2e2ab9d7d08af79c2383
+Main base for this sync: cd03f60d60ae4d4b173cc13b012aaa8b4ecaa553
 
 ## H09 VK flood-control lock liveness
 PASS  RED live-holder lock stolen by pre-remediation code         ENTERED
 PASS  GREEN remediated code refuses a live holder                 REFUSED
-PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=98524
-PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=98518
+PASS  NEGATIVE CONTROL dead PID reclaimable                       pid=327066
+PASS  NEGATIVE CONTROL live PID not reclaimable                   pid=327059
 
 4/4 checks passed
-exit=0
 
 ## H12 dispatch-claim lease diagnosis
 PASS  RED pre-remediation claim has no lease evidence             lease_present=False verdict=claim_without_lease
-PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=98605 alive=True
-PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=98696
+PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=327148 alive=True
+PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=327239
 
 3/3 checks passed
-exit=0
 
-## Mutation certification (10 safety mutants)
+## Mutation certification (12 safety mutants)
 KILLED    F_M1_reclaim_a_live_holder  (pytest rc=1, 2 test file(s))
 KILLED    F_M2_release_never_checks_the_recorded_nonce  (pytest rc=1, 2 test file(s))
 KILLED    F_M3_quarantine_does_not_move_the_stale_lock  (pytest rc=124, 2 test file(s) (livelock: pytest timed out))
@@ -31,25 +29,80 @@ KILLED    F_M7_orphan_lease_is_not_refused  (pytest rc=1, 2 test file(s))
 KILLED    F_M8_lease_is_left_out_of_the_verified_transaction  (pytest rc=1, 2 test file(s))
 KILLED    F_M10_committed_claim_is_not_verified  (pytest rc=1, 2 test file(s))
 KILLED    F_M9_committed_lease_is_not_verified  (pytest rc=1, 2 test file(s))
+KILLED    F_M11_committed_claim_lease_digest_is_not_verified  (pytest rc=1, 2 test file(s))
+KILLED    F_M12_witness_wrongly_requires_a_claim_only_commit  (pytest rc=1, 1 test file(s))
 
-10/10 mutants killed
-exit=0
+12/12 mutants killed
+
+## Main-sync quote-batch integration RED/GREEN
+# Quote-batch / H12 claim-lease integration proof
+
+Scope: local repository fixtures and bare Git remotes only; no provider calls or real publications.
+
+## RED — main-synced pre-fix tree
+
+Commit: `dec398ff` (main merge at `origin/main@e82f3258`, before the claim/lease consumer adapter).
+Command: `PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_lordchrist_quote_batch.py`
+Result: **24 failed, 138 passed in 26.44s; exit 1**.
+Representative exceptions from the captured run:
+- `batch outcome must follow the exact single-file claim commit`
+- `batch effect witness must follow the exact single-file claim commit`
+
+The stale assumption was that the durable post-send claim transaction changed only `claim.json`. H12 correctly commits `claim.json` and its lease together, so both quote-batch consumers rejected a valid transaction.
+
+## GREEN — shared exact claim/lease verifier
+
+The quote-batch effect guard and outcome persister now use `verify_committed_dispatch_claim()`, which verifies the exact two-file commit, claim envelope, lease schema, digest, PID, UTC timestamp and nonce. The tracked local regression suite is in `../pytest-affected.log`:
+
+`tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py tests/test_workflow_path_closure.py`
+
+After the subsequent main merge #1318, the same affected-file set passed: **307 passed in 35.14s; exit 0**. Full suite on the latest synced tree: **7671 passed, 5 skipped, 27 subtests passed** (`../verification.log`).
+
+## Negative controls
+
+- A lease with an envelope-digest mismatch is rejected by the shared verifier.
+- A later commit that changes only the lease is rejected by the quote-batch effect guard; it cannot be mistaken for the original exact claim/lease transaction.
+- Mutation F_M12 changes the verifier to require claim-only commits; the quote-batch regression tests kill it (`rc=1`). See `fortis_mutation_certification.log` (12/12 killed).
 
 ## H14 concurrency policy pin
 .                                                                        [100%]
-1 passed in 0.51s
+1 passed in 0.50s
 exit=0
 
-## Lint and format (CI gate)
+## Lint and format
 All checks passed!
-ruff_check_exit=0
-1617 files already formatted
+ruff_exit=0
+1659 files already formatted
+format_exit=0
 
-## Coverage ratchet (CI gate)
-coverage ratchet: 354 modules at or above their recorded floors (total 90.74%)
+## Coverage ratchet (full pytest-cov on Python 3.11)
+$ python -m pytest --cov=video_channel_manager --cov-report=json:/tmp/cov_final4.json -o addopts="" -q
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.11.2-final-0 ________________
+
+Coverage JSON written to file /tmp/cov_final4.json
+7671 passed, 5 skipped, 27 subtests passed in 235.12s (0:03:55)
+pytest_cov_exit=0
+coverage ratchet: 356 modules at or above their recorded floors (total 90.74%)
 ratchet_exit=0
 
-## Full suite
-........................................................................ [ 99%]
-............................................................             [100%]
-7444 passed, 5 skipped, 27 subtests passed in 124.81s (0:02:04)
+## Patch reproduction
+APPLIED 01-vk-flood-lock-pid-liveness.applied.patch to 0fd98ad1fc3e
+APPLIED 02-telegram-dispatch-claim-lease.applied.patch to 0fd98ad1fc3e
+APPLIED 03-fortis-regression-and-workflow-paths.applied.patch to 0fd98ad1fc3e
+PASS original-base FORTIS patch stack: 8/8 files byte-identical to current HEAD
+APPLIED 01-vk-flood-lock-pid-liveness.applied.patch to cd03f60d60ae
+APPLIED 02-telegram-dispatch-claim-lease.applied.patch to cd03f60d60ae
+APPLIED 03-fortis-regression-and-workflow-paths.applied.patch to cd03f60d60ae
+APPLIED 04-fortis-quote-batch-claim-lease-integration.applied.patch to cd03f60d60ae
+PASS main-synced FORTIS patch stack: 16/16 files byte-identical to current HEAD
+
+## Affected regression suite
+$ /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py tests/test_workflow_path_closure.py
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 70%]
+........................................................................ [ 93%]
+...................                                                      [100%]
+307 passed in 35.14s
+exit=0

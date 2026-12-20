@@ -1,0 +1,9 @@
+APPLIED 01-vk-flood-lock-pid-liveness.applied.patch to 0fd98ad1fc3e
+APPLIED 02-telegram-dispatch-claim-lease.applied.patch to 0fd98ad1fc3e
+APPLIED 03-fortis-regression-and-workflow-paths.applied.patch to 0fd98ad1fc3e
+PASS original-base FORTIS patch stack: 8/8 files byte-identical to current HEAD
+APPLIED 01-vk-flood-lock-pid-liveness.applied.patch to cd03f60d60ae
+APPLIED 02-telegram-dispatch-claim-lease.applied.patch to cd03f60d60ae
+APPLIED 03-fortis-regression-and-workflow-paths.applied.patch to cd03f60d60ae
+APPLIED 04-fortis-quote-batch-claim-lease-integration.applied.patch to cd03f60d60ae
+PASS main-synced FORTIS patch stack: 16/16 files byte-identical to current HEAD

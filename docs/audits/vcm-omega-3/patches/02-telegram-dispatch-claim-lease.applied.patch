@@ -1,8 +1,8 @@
 diff --git a/src/video_channel_manager/telegram_dispatch_claim.py b/src/video_channel_manager/telegram_dispatch_claim.py
-index 6f09a354..08b85ba3 100644
+index 6f09a354..3f3f9966 100644
 --- a/src/video_channel_manager/telegram_dispatch_claim.py
 +++ b/src/video_channel_manager/telegram_dispatch_claim.py
-@@ -2,14 +2,114 @@
+@@ -2,14 +2,179 @@
  
  from __future__ import annotations
  
@@ -12,7 +12,7 @@ index 6f09a354..08b85ba3 100644
  import re
  import secrets
  from collections.abc import Callable
-+from datetime import UTC, datetime
++from datetime import UTC, datetime, timedelta
  from pathlib import Path
  
  Git = Callable[..., str]
@@ -114,10 +114,75 @@ index 6f09a354..08b85ba3 100644
 +        "verdict": verdict,
 +        "resend_permitted": False,
 +    }
++
++
++def verify_committed_dispatch_claim(root: Path, claim: Path, envelope_json: str, expected_head: str, git: Git) -> str:
++    """Require HEAD to be the exact, integrity-bound claim/lease commit.
++
++    This is a read-only witness check for consumers that must prove a claim
++    already won protected state before recording an outcome. It does not grant
++    permission to send or to replay an unresolved attempt.
++    """
++    from video_channel_manager.telegram_evidence import unique_json_object
++
++    root = root.resolve()
++    try:
++        relative = claim.relative_to(root).as_posix()
++    except ValueError as exc:
++        raise ValueError("dispatch claim path is outside its protected checkout") from exc
++    if claim.resolve() != claim or not relative.endswith(".json"):
++        raise ValueError("dispatch claim path is redirected or invalid")
++    lease = claim_lease_path(claim)
++    lease_relative = lease.relative_to(root).as_posix()
++    if lease.resolve() != lease or not lease_relative.endswith(".json"):
++        raise ValueError("dispatch claim lease path is redirected or invalid")
++    head = git(root, "rev-parse", "HEAD")
++    if head != expected_head:
++        raise ValueError("dispatch claim HEAD changed during witness validation")
++    parents = git(root, "rev-list", "--parents", "-n", "1", head).split()
++    changed = git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines()
++    if len(parents) != 2 or parents[0] != head or changed != sorted((relative, lease_relative)):
++        raise ValueError("dispatch claim is not the exact claim-and-lease commit")
++    if git(root, "show", f"{head}:{relative}") != envelope_json:
++        raise ValueError("claim witness differs from the exact envelope")
++    try:
++        lease_document = json.loads(git(root, "show", f"{head}:{lease_relative}"), object_pairs_hook=unique_json_object)
++    except (json.JSONDecodeError, ValueError) as exc:
++        raise ValueError("committed dispatch claim lease is invalid JSON") from exc
++    required_fields = {
++        "schema_name",
++        "schema_version",
++        "envelope_sha256",
++        "pid",
++        "started_at_utc",
++        "nonce",
++    }
++    if not isinstance(lease_document, dict) or set(lease_document) != required_fields:
++        raise ValueError("committed dispatch claim lease has an invalid schema")
++    digest = "sha256:" + hashlib.sha256(envelope_json.encode("utf-8")).hexdigest()
++    if (
++        lease_document["schema_name"] != CLAIM_LEASE_SCHEMA
++        or type(lease_document["schema_version"]) is not int
++        or lease_document["schema_version"] != CLAIM_LEASE_VERSION
++        or lease_document["envelope_sha256"] != digest
++        or type(lease_document["pid"]) is not int
++        or lease_document["pid"] <= 0
++        or not isinstance(lease_document["nonce"], str)
++        or not re.fullmatch(r"[0-9a-f]{32}", lease_document["nonce"])
++        or not isinstance(lease_document["started_at_utc"], str)
++    ):
++        raise ValueError("committed dispatch claim lease does not match its exact envelope")
++    try:
++        started_at = datetime.fromisoformat(lease_document["started_at_utc"])
++    except ValueError as exc:
++        raise ValueError("committed dispatch claim lease has an invalid timestamp") from exc
++    if started_at.tzinfo is None or started_at.utcoffset() != timedelta(0):
++        raise ValueError("committed dispatch claim lease timestamp must be UTC")
++    return head
  
  
  def _remote_head(root: Path, branch: str, git: Git) -> str:
-@@ -34,6 +134,10 @@ def consume_dispatch_claim(
+@@ -34,6 +199,10 @@ def consume_dispatch_claim(
      relative = claim.relative_to(root).as_posix()
      if claim.resolve() != claim or not relative.endswith(".json"):
          raise ValueError("dispatch claim path is redirected or invalid")
@@ -128,7 +193,7 @@ index 6f09a354..08b85ba3 100644
      base = git(root, "rev-parse", "HEAD")
      if base != expected_head:
          raise ValueError("dispatch state changed after intent validation")
-@@ -50,6 +154,9 @@ def consume_dispatch_claim(
+@@ -50,6 +219,9 @@ def consume_dispatch_claim(
          raise ValueError("Telegram outcome already recorded; reconcile without replay")
      if claim.exists() or git(root, "ls-tree", "--name-only", base, "--", relative):
          raise ValueError("Telegram intent already claimed; reconcile existing outcome, never resend")
@@ -138,7 +203,7 @@ index 6f09a354..08b85ba3 100644
      claim.parent.mkdir(parents=True, exist_ok=True)
      try:
          with claim.open("x", encoding="utf-8", newline="\n") as handle:
-@@ -58,7 +165,14 @@ def consume_dispatch_claim(
+@@ -58,7 +230,14 @@ def consume_dispatch_claim(
              os.fsync(handle.fileno())
      except FileExistsError as exc:
          raise ValueError("Telegram intent already claimed; reconcile existing outcome, never resend") from exc
@@ -154,7 +219,7 @@ index 6f09a354..08b85ba3 100644
      # Distinct competing commits must not collapse into an identical no-op push.
      nonce = secrets.token_hex(16)
      git(
-@@ -73,14 +187,18 @@ def consume_dispatch_claim(
+@@ -73,14 +252,18 @@ def consume_dispatch_claim(
          f"Consume Telegram dispatch intent {nonce}",
          "--",
          relative,

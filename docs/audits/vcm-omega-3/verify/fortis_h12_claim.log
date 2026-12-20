@@ -1,5 +1,5 @@
 PASS  RED pre-remediation claim has no lease evidence             lease_present=False verdict=claim_without_lease
-PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=90685 alive=True
-PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=90776
+PASS  GREEN remediated claim resolves its live holder             verdict=live_claim pid=327148 alive=True
+PASS  NEGATIVE CONTROL dead holder reported, resend still refused  verdict=stale_claim_proven_dead_holder pid=327239
 
 3/3 checks passed

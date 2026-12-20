@@ -99,7 +99,7 @@ index 57557ed..9e8714b 100644
        - "content/telegram/channels/svodka*.json"
        - "src/video_channel_manager/svodka_queue.py"
 diff --git a/tests/test_github_action_pins.py b/tests/test_github_action_pins.py
-index 4e68708..4e96d24 100644
+index 4e687081..4e96d240 100644
 --- a/tests/test_github_action_pins.py
 +++ b/tests/test_github_action_pins.py
 @@ -160,3 +160,34 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
@@ -138,10 +138,10 @@ index 4e68708..4e96d24 100644
 +    assert "lordchrist-reconcile-provider-outcome.yml" in members
 +    assert "lordchrist-quote-v6-publisher.yml" in members
 diff --git a/tests/test_telegram_dispatch_claim.py b/tests/test_telegram_dispatch_claim.py
-index d741a63..10b56e3 100644
+index d741a63b..656095b4 100644
 --- a/tests/test_telegram_dispatch_claim.py
 +++ b/tests/test_telegram_dispatch_claim.py
-@@ -1,13 +1,22 @@
+@@ -1,13 +1,23 @@
  from __future__ import annotations
  
 +import json
@@ -161,11 +161,12 @@ index d741a63..10b56e3 100644
 +    consume_dispatch_claim,
 +    describe_claim,
 +    dispatch_state_paths,
++    verify_committed_dispatch_claim,
 +)
  
  BRANCH = "state/test-telegram"
  CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
-@@ -256,3 +265,182 @@ def test_outcome_without_claim_is_recovery_only(repository):
+@@ -256,3 +266,255 @@ def test_outcome_without_claim_is_recovery_only(repository):
      with pytest.raises(ValueError, match="outcome already recorded"):
          consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
      assert not (root / CLAIM).exists()
@@ -202,6 +203,79 @@ index d741a63..10b56e3 100644
 +    assert report["claim_pid_alive"] is True
 +    assert report["verdict"] == "live_claim"
 +    assert report["resend_permitted"] is False
++
++
++def test_exact_claim_lease_commit_is_accepted_as_a_durable_witness(repository):
++    root = repository("first")
++    claim = root / CLAIM
++    consume(root, BRANCH, claim, ENVELOPE, git)
++    head = git(root, "rev-parse", "HEAD")
++
++    assert verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git) == head
++    assert git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines() == sorted(
++        (CLAIM.as_posix(), claim_lease_path(claim).relative_to(root).as_posix())
++    )
++
++
++def test_claim_witness_rejects_a_path_escape_and_stale_head(repository):
++    root = repository("first")
++    with pytest.raises(ValueError, match="outside its protected checkout"):
++        verify_committed_dispatch_claim(root, root.parent / "outside.json", ENVELOPE, "0" * 40, git)
++
++    claim = root / CLAIM
++    consume(root, BRANCH, claim, ENVELOPE, git)
++    with pytest.raises(ValueError, match="HEAD changed"):
++        verify_committed_dispatch_claim(root, claim, ENVELOPE, "0" * 40, git)
++
++
++def test_claim_witness_rejects_a_commit_with_an_unrelated_change(repository):
++    root = repository("first")
++    claim = root / CLAIM
++    consume(root, BRANCH, claim, ENVELOPE, git)
++    (root / "unexpected.txt").write_text("not part of the claim transaction\n", encoding="utf-8")
++    git(root, "add", "unexpected.txt")
++    git(
++        root,
++        "-c",
++        "user.name=fixture",
++        "-c",
++        "user.email=fixture@example.test",
++        "commit",
++        "--no-gpg-sign",
++        "-m",
++        "unrelated protected-state update",
++    )
++    head = git(root, "rev-parse", "HEAD")
++
++    with pytest.raises(ValueError, match="not the exact claim-and-lease commit"):
++        verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git)
++
++
++def test_claim_lease_witness_rejects_a_mismatched_envelope_digest(repository):
++    root = repository("first")
++    claim = root / CLAIM
++    lease = claim_lease_path(claim)
++    claim.parent.mkdir(parents=True, exist_ok=True)
++    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
++    document = claim_lease_document(ENVELOPE)
++    document["envelope_sha256"] = "sha256:" + "0" * 64
++    lease.write_text(json.dumps(document, sort_keys=True) + "\n", encoding="utf-8")
++    git(root, "add", "--", CLAIM.as_posix(), lease.relative_to(root).as_posix())
++    git(
++        root,
++        "-c",
++        "user.name=fixture",
++        "-c",
++        "user.email=fixture@example.test",
++        "commit",
++        "--no-gpg-sign",
++        "-m",
++        "claim with mismatched lease",
++    )
++    head = git(root, "rev-parse", "HEAD")
++
++    with pytest.raises(ValueError, match="lease does not match its exact envelope"):
++        verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git)
 +
 +
 +def test_describe_claim_reports_a_proven_dead_holder_without_resend(repository):
@@ -349,7 +423,7 @@ index d741a63..10b56e3 100644
 +    with pytest.raises(ValueError, match="lease differs from the recorded claimant"):
 +        consume(root, BRANCH, claim, ENVELOPE, tampering_runner)
 diff --git a/tests/test_telegram_multichannel_cli.py b/tests/test_telegram_multichannel_cli.py
-index 9984657..e97a4ae 100644
+index 9984657c..e97a4ae9 100644
 --- a/tests/test_telegram_multichannel_cli.py
 +++ b/tests/test_telegram_multichannel_cli.py
 @@ -1,5 +1,6 @@
@@ -413,7 +487,7 @@ index 9984657..e97a4ae 100644
 +    with pytest.raises(ValueError, match="already claimed"):
 +        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")
 diff --git a/tests/test_vk_flood_control.py b/tests/test_vk_flood_control.py
-index 78ede4f..cf36569 100644
+index 78ede4f9..cf36569c 100644
 --- a/tests/test_vk_flood_control.py
 +++ b/tests/test_vk_flood_control.py
 @@ -1,5 +1,10 @@
@@ -706,7 +780,7 @@ index 78ede4f..cf36569 100644
 +        with gate._mutation_lock(timeout_seconds=1.0):
 +            pass
 diff --git a/tests/test_vk_lock.py b/tests/test_vk_lock.py
-index 0a8e232..a1e7cd5 100644
+index 0a8e2326..a1e7cd54 100644
 --- a/tests/test_vk_lock.py
 +++ b/tests/test_vk_lock.py
 @@ -91,6 +91,17 @@ def test_windows_pid_probe_fails_closed_on_access_denied() -> None:
