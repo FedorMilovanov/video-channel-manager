@@ -257,8 +257,7 @@ def local_youtube_write_lock(path: Path, *, account: str, channel_id: str) -> It
         except OSError:
             details = "unreadable lock metadata"
         raise YouTubeWriteError(
-            "Another local YouTube write process is already active for this channel. "
-            f"Lock: {path}. Details: {details}"
+            f"Another local YouTube write process is already active for this channel. Lock: {path}. Details: {details}"
         )
     descriptor: int | None = None
     nonce = uuid.uuid4().hex
