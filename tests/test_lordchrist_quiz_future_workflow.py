@@ -26,12 +26,19 @@ import pytest
 import yaml
 from _workflow_actions import assert_actions_pinned
 from video_channel_manager import lordchrist_quiz as quiz
+from video_channel_manager import telegram_editorial_hold as editorial_hold
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
 from video_channel_manager.telegram_multichannel_cli import _state_git
 from video_channel_manager.telegram_multichannel_cli import main as cli_main
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, save_release
-from video_channel_manager.telegram_multichannel_state import load_ledger, prepare_next
+from video_channel_manager.telegram_multichannel_state import (
+    GenericLedgerEntry,
+    GenericPublicationLedger,
+    load_ledger,
+    prepare_next,
+    save_ledger,
+)
 from video_channel_manager.telegram_multichannel_transport import (
     GenericPollPayload,
     GenericSendReceipt,
@@ -88,8 +95,16 @@ def _setup_isolated_quiz_env(
     """Create an isolated QUIZ_DIR + protected bare-git state checkout for Series 05."""
     quiz_dir = tmp_path / "quiz"
     quiz_dir.mkdir(parents=True, exist_ok=True)
-    src_spec = ROOT / "content/telegram/lordchrist/quiz" / f"{SERIES_ID}.json"
-    shutil.copy2(src_spec, quiz_dir / f"{SERIES_ID}.json")
+    src_quiz_dir = ROOT / "content/telegram/lordchrist/quiz"
+    for filename in (
+        f"{SERIES_ID}.json",
+        "lordchrist-quiz-series-03.json",
+        "lordchrist-quiz-series-03-runtime.json",
+        "lordchrist-quiz-series-04.json",
+        "lordchrist-quiz-series-04-runtime.json",
+        "lordchrist-quiz-series-04-editorial-signoff.json",
+    ):
+        shutil.copy2(src_quiz_dir / filename, quiz_dir / filename)
 
     series = quiz.load_quiz_series(quiz_dir / f"{SERIES_ID}.json")
     signoff_path = quiz_dir / f"{SERIES_ID}-editorial-signoff.json"
@@ -126,10 +141,82 @@ def _setup_isolated_quiz_env(
         assert Path(_state_git(checkout, "remote", "get-url", "origin")).resolve() == origin.resolve()
 
     monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._require_state_origin", verify_offline_origin)
+    orig_is_auth = editorial_hold._is_authorized_quiz_series_release
     monkeypatch.setattr(
-        "video_channel_manager.telegram_editorial_hold._is_authorized_quiz_series_release",
-        lambda rel: rel.release_id == release.release_id and rel.digest == release.digest,
+        editorial_hold,
+        "_is_authorized_quiz_series_release",
+        lambda rel: (rel.release_id == release.release_id and rel.digest == release.digest) or orig_is_auth(rel),
     )
+
+    # Seed genuine historical quiz ledgers (city-of-palms + series 01..04) so
+    # production history and S04 selector checks run without mocking.
+    s04_published_msg_ids = {
+        "lordchrist-quiz-s04-ark-right-order": 1639,
+        "lordchrist-quiz-s04-bronze-serpent": 1641,
+        "lordchrist-quiz-s04-isaac-return": 1646,
+        "lordchrist-quiz-s04-david-bread": 1649,
+        "lordchrist-quiz-s04-faith-and-works": 1655,
+    }
+    history_rels: list[str] = []
+    for old_id in ("lordchrist-quiz-city-of-palms", *(f"lordchrist-quiz-series-{i:02d}" for i in range(1, 5))):
+        old_runtime_path = (
+            quiz.runtime_path(old_id) if old_id == "lordchrist-quiz-city-of-palms" else quiz.series_runtime_path(old_id)
+        )
+        old_release = quiz.load_quiz_release(old_runtime_path)
+        entries: dict[str, GenericLedgerEntry] = {}
+        for item in old_release.items:
+            if old_id == "lordchrist-quiz-series-04":
+                msg_id = s04_published_msg_ids.get(item.publication_id)
+                if msg_id is not None:
+                    ts = item.scheduled_at.astimezone(UTC)
+                    entries[item.publication_id] = GenericLedgerEntry(
+                        publication_id=item.publication_id,
+                        provider_payload_sha256=item.payload.provider_payload_sha256,
+                        state="published",
+                        provider_effect="verified",
+                        intent_id=f"s04-intent-{msg_id:010d}",
+                        dispatch_mode="scheduled",
+                        workflow_run_id="47105795731",
+                        workflow_run_attempt="1",
+                        github_sha=GITHUB_SHA,
+                        github_workflow_sha=WORKFLOW_SHA,
+                        attempted_at_utc=ts,
+                        published_at_utc=ts,
+                        message_id=msg_id,
+                        message_url=f"https://t.me/lordchrist/{msg_id}",
+                        actual_chat_id=old_release.chat_id,
+                        actual_chat_username="lordchrist",
+                        bot_id=old_release.bot_id,
+                        bot_username=old_release.bot_username,
+                    )
+                else:
+                    entries[item.publication_id] = GenericLedgerEntry(
+                        publication_id=item.publication_id,
+                        provider_payload_sha256=item.payload.provider_payload_sha256,
+                        state="skipped",
+                    )
+            else:
+                entries[item.publication_id] = GenericLedgerEntry(
+                    publication_id=item.publication_id,
+                    provider_payload_sha256=item.payload.provider_payload_sha256,
+                    state="pending",
+                )
+        old_ledger = GenericPublicationLedger(
+            schema_name="video-channel-manager.telegram-generic-publication-ledger",
+            schema_version=1,
+            release_digest=old_release.digest,
+            release_id=old_release.release_id,
+            project_key=old_release.project_key,
+            channel_username=old_release.channel_username,
+            profile_sha256=old_release.profile_sha256,
+            entries=entries,
+        )
+        old_rel = quiz.series_ledger_relative_path(old_id)
+        save_ledger(state_checkout / old_rel, old_ledger)
+        history_rels.append(old_rel)
+    _state_git(state_checkout, "add", "--", *history_rels)
+    _state_git(state_checkout, "commit", "--no-gpg-sign", "-m", "Seed genuine historical quiz ledgers")
+
     ledger_path = quiz.series_state_init(SERIES_ID, state_checkout)
     ledger_rel = quiz.series_ledger_relative_path(SERIES_ID)
     _state_git(state_checkout, "add", "--", ledger_rel)
@@ -257,11 +344,14 @@ def test_approval_checked_once_at_exact_release_admission_not_per_slot(
     tmp_path: Path,
 ) -> None:
     signoff_calls = 0
+    orig_signoff = quiz.require_future_series_editorial_signoff
 
     def counting_signoff(series: quiz.LordchristQuizSeriesSpec) -> None:
         nonlocal signoff_calls
-        signoff_calls += 1
-        assert series.series_id == SERIES_ID
+        if series.series_id == SERIES_ID:
+            signoff_calls += 1
+            return
+        orig_signoff(series)
 
     monkeypatch.setattr(quiz, "require_future_series_editorial_signoff", counting_signoff)
     quiz_dir, _release_path, state_checkout, release, ledger_path = _setup_isolated_quiz_env(monkeypatch, tmp_path)

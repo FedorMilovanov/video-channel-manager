@@ -187,28 +187,51 @@ def test_validated_base_cannot_change_before_claim(repository):
             "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/ledger.json",
             "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/dispatches",
         ),
-        (
-            "lord-god-strength",
-            "state/lordchrist-telegram",
-            "lordchrist-quiz-series-05-v1",
-            "lordchrist-quiz-s05-matthew1-missing-kings",
-            "lordchrist/quiz/lordchrist-quiz-series-05-ledger.json",
-            "lordchrist/quiz-series-dispatches",
-        ),
-        (
-            "lord-god-strength",
-            "state/lordchrist-telegram",
-            "lordchrist-quiz-series-99-v1",
-            "lordchrist-quiz-s99-test-01",
-            "lordchrist/quiz/lordchrist-quiz-series-99-ledger.json",
-            "lordchrist/quiz-series-dispatches",
-        ),
     ],
 )
 def test_paths_bind_existing_lane(project, branch, release, publication, ledger, evidence):
     assert dispatch_state_paths(project, branch, release, publication, "777", "1") == (
         Path("content/telegram") / ledger,
         Path("content/telegram") / evidence / "777-1",
+    )
+
+
+@pytest.mark.parametrize(
+    ("release", "publication", "ledger"),
+    [
+        (
+            "lordchrist-quiz-series-05-v1",
+            "lordchrist-quiz-s05-matthew1-missing-kings",
+            "lordchrist/quiz/lordchrist-quiz-series-05-ledger.json",
+        ),
+        (
+            "lordchrist-quiz-series-06-v1",
+            "lordchrist-quiz-s06-solomon-temple-date",
+            "lordchrist/quiz/lordchrist-quiz-series-06-ledger.json",
+        ),
+        (
+            "lordchrist-quiz-series-07-v1",
+            "lordchrist-quiz-s07-paul-areopagus-altar",
+            "lordchrist/quiz/lordchrist-quiz-series-07-ledger.json",
+        ),
+        (
+            "lordchrist-quiz-series-99-v1",
+            "lordchrist-quiz-s99-test-01",
+            "lordchrist/quiz/lordchrist-quiz-series-99-ledger.json",
+        ),
+    ],
+)
+def test_paths_bind_future_quiz_series_05_to_99(release, publication, ledger):
+    assert dispatch_state_paths(
+        "lord-god-strength",
+        "state/lordchrist-telegram",
+        release,
+        publication,
+        "777",
+        "1",
+    ) == (
+        Path("content/telegram") / ledger,
+        Path("content/telegram") / "lordchrist/quiz-series-dispatches" / "777-1",
     )
 
 
