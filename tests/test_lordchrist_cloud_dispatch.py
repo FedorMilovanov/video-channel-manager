@@ -139,6 +139,42 @@ def test_quote_batch_open_evening_slot_dry_run_then_dispatch_once(tmp_path: Path
     assert len(client.dispatches) == 1
 
 
+@pytest.mark.parametrize(
+    ("calendar_slots", "expected_reason"),
+    [
+        (
+            [
+                {"scheduled_on": "2026-12-21", "slot": "midday", "publication_id": "lordchrist-christmas-a01"},
+                {"scheduled_on": "2026-12-21", "slot": "evening", "publication_id": "lordchrist-christmas-a47"},
+            ],
+            "partial_start_requires_adjacent_calendar_and_verified_morning_receipt",
+        ),
+        (
+            [
+                {"scheduled_on": "2026-12-21", "slot": "morning", "publication_id": "lordchrist-christmas-a01"},
+                {"scheduled_on": "2026-12-21", "slot": "midday", "publication_id": "lordchrist-christmas-a47"},
+            ],
+            "partial_end_requires_adjacent_calendar_and_evening_plan",
+        ),
+    ],
+    ids=["standalone-midday-evening", "unproved-morning-midday-end"],
+)
+def test_quote_dispatcher_blocks_unproved_partial_midday_boundaries(
+    tmp_path: Path,
+    calendar_slots: list[dict[str, str]],
+    expected_reason: str,
+) -> None:
+    client = FakeGitHubClient(quote_review={"calendar": {"slots": calendar_slots}})
+    now_utc = datetime(2026, 12, 21, 15, 5, tzinfo=MSK).astimezone(UTC)
+
+    report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == expected_reason
+    assert client.dispatches == []
+
+
 @pytest.mark.parametrize("state,effect", [("claimed", "none"), ("sent", "may_exist"), ("unknown", "uncertain")])
 def test_quote_batch_refuses_blind_retry_on_unresolved_entry(tmp_path: Path, state: str, effect: str) -> None:
     client = FakeGitHubClient(
@@ -264,6 +300,8 @@ def test_operator_handoff_prepares_service_account_and_tokenized_dry_run() -> No
     assert "fsyncs the journal file and containing directory before POST" in readme
     assert "validates journal schema and every dispatch record" in readme
     assert "exact 40-hex `main` commit whose post-merge CI is green" in readme
+    assert "Partial-midday boundary calendars remain non-authorizing" in readme
+    assert "Until that proof gate is implemented in both the writer and dispatcher" in readme
     assert "After any `main` advance, disable the timer using step 6" in readme
     assert "lost-response regressions cover both quote-batch and Charnock" in readme
     assert "only after step 4 and separate owner approval" in readme

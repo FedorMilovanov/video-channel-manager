@@ -35,6 +35,7 @@ This is an **opt-in deployment template**, not an active service. It is intended
    - Do not add `--dispatch` for this check. Expected JSON lists `quote-batch`, `charnock-v4`, and `quiz` with `"dispatched": false`.
 4. **Pre-activation gate — keep the timer disabled until every check passes:**
    - Verify the exact deployed `main` SHA validates journal schema and every dispatch record; fsyncs the journal file and containing directory before POST; recognizes untouched quote-batch `pending/impossible` entries; and selects by the reviewed calendar's exact date/slot and daily cap.
+   - Partial-midday boundary calendars remain non-authorizing: first-day `midday + evening` needs the exact adjacent calendar and verified morning receipt; final-day `morning + midday` needs the exact adjacent calendar and evening plan. Until that proof gate is implemented in both the writer and dispatcher, keep these calendars staged and expect a blocked result.
    - Require green CI for that exact `main` SHA and confirm the lost-response regressions cover both quote-batch and Charnock, including a failed directory fsync with zero POSTs.
    - Run the tokenized read-only dry run from step 3 and confirm it makes no workflow-dispatch POST. A successful dry run is not activation approval.
    - Confirm one owner-account PAT and one persistent Linux host only. The timer can trigger both `quote-batch` and `charnock-v4`; it does not publish quiz posts or establish delivery.
