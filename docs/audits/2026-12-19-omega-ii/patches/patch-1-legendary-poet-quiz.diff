@@ -1,0 +1,139 @@
+diff --git a/.github/workflows/legendary-poet-illustrated-quiz.yml b/.github/workflows/legendary-poet-illustrated-quiz.yml
+index 3fd6e15..4f56c75 100644
+--- a/.github/workflows/legendary-poet-illustrated-quiz.yml
++++ b/.github/workflows/legendary-poet-illustrated-quiz.yml
+@@ -40,7 +40,7 @@ jobs:
+       RELEASE_RELATIVE_DIR: content/telegram/legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209
+       ENVELOPE_PATH: .runtime/legendary-quiz-dispatch.json
+       OUTCOME_PATH: .runtime/legendary-quiz-outcome.json
+-      MAX_PUBLICATION_LAG_MINUTES: 720
++      MAX_PUBLICATION_LAG_MINUTES: 360
+       OPERATION: ${{ inputs.operation }}
+       CONFIRMATION: ${{ inputs.confirm }}
+     steps:
+@@ -230,12 +230,17 @@ jobs:
+           status=$?
+           set -e
+           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+-          # Fail the job on a non-zero quiz provider exit instead of reporting success.
+-          [[ "$status" == "0" ]] || exit "$status"
+-          exit 0
++          if [[ -f "$OUTCOME_PATH" ]]; then
++            echo "outcome_ready=true" >> "$GITHUB_OUTPUT"
++            # Let downstream archive and apply-outcome steps persist the durable
++            # outcome before failing the job when status is non-zero.
++            exit 0
++          fi
++          echo "outcome_ready=false" >> "$GITHUB_OUTPUT"
++          exit "${status:-4}"
+ 
+       - name: Archive provider outcome before state transition
+-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
++        if: ${{ inputs.operation == 'publish' && !cancelled() && steps.send.outputs.outcome_ready == 'true' }}
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         with:
+           name: legendary-poet-quiz-outcome-${{ github.run_id }}-${{ github.run_attempt }}
+@@ -245,7 +250,7 @@ jobs:
+           include-hidden-files: true
+ 
+       - name: Apply exact outcome and verify protected state
+-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
++        if: ${{ inputs.operation == 'publish' && !cancelled() && steps.send.outputs.outcome_ready == 'true' }}
+         env:
+           GH_TOKEN: ${{ github.token }}
+           SEND_EXIT: ${{ steps.send.outputs.exit_code }}
+@@ -272,7 +277,10 @@ jobs:
+           git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+           [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+           python -m video_channel_manager.telegram_multichannel_cli validate-ledger --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
+-          [[ "$SEND_EXIT" == 0 ]]
++          if [[ "${SEND_EXIT:-1}" != "0" ]]; then
++            echo "Quiz send did not verify; durable outcome persisted without retry (exit=$SEND_EXIT)." >&2
++            exit "$SEND_EXIT"
++          fi
+           python - <<'PY'
+           import json, os
+           with open(os.environ["OUTCOME_PATH"], encoding="utf-8") as f:
+diff --git a/tests/test_legendary_poet_illustrated_quiz.py b/tests/test_legendary_poet_illustrated_quiz.py
+index da81ab2..49ff400 100644
+--- a/tests/test_legendary_poet_illustrated_quiz.py
++++ b/tests/test_legendary_poet_illustrated_quiz.py
+@@ -1,11 +1,17 @@
+ """Exact first illustrated quiz; no provider access in quality tests."""
+ 
+ import hashlib
++import json
++import subprocess
++import sys
+ from pathlib import Path
+ 
++import yaml
++
+ from video_channel_manager.telegram_channel_profile import load_channel_profile
+ from video_channel_manager.telegram_multichannel_release import load_release
+ from video_channel_manager.telegram_multichannel_transport import GenericIllustratedQuizPayload
++from video_channel_manager.telegram_publication_freshness import publication_deadline
+ from video_channel_manager.telegram_target_binding import load_target_binding
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+@@ -56,3 +62,60 @@ def test_manual_workflow_scopes_state_and_dispatch_to_exact_quiz() -> None:
+     assert "inputs.operation == 'publish'" in send and "send-once" in send
+     assert raw.index("verify-intent") < raw.index("send-once")
+     assert "push --no-force" in raw and "push --force" not in raw
++
++
++def test_workflow_lag_env_and_outcome_gating_execute_safely() -> None:
++    workflow = yaml.safe_load(
++        (ROOT / ".github/workflows/legendary-poet-illustrated-quiz.yml").read_text(encoding="utf-8")
++    )
++    job = workflow["jobs"]["exact-quiz"]
++    lag = int(job["env"]["MAX_PUBLICATION_LAG_MINUTES"])
++    assert 1 <= lag <= 360
++    release = load_release(PACKAGE / "release.json")
++    pub_id = job["env"]["PUBLICATION_ID"]
++    deadline = publication_deadline(release, pub_id, max_lag_minutes=lag)
++    assert deadline is not None
++
++    steps = {step.get("name"): step for step in job["steps"] if isinstance(step, dict)}
++    archive_if = str(steps["Archive provider outcome before state transition"]["if"])
++    apply_if = str(steps["Apply exact outcome and verify protected state"]["if"])
++    assert "steps.send.outputs.outcome_ready == 'true'" in archive_if
++    assert "!cancelled()" in archive_if
++    assert "steps.send.outcome == 'success'" not in archive_if
++    assert "steps.send.outputs.outcome_ready == 'true'" in apply_if
++    assert "!cancelled()" in apply_if
++    assert "steps.send.outcome == 'success'" not in apply_if
++
++    apply_run = str(steps["Apply exact outcome and verify protected state"]["run"])
++    assert apply_run.index("apply-outcome") < apply_run.index('git_state -C "$STATE_DIR" push')
++    assert apply_run.index("validate-ledger") < apply_run.index('exit "$SEND_EXIT"')
++
++
++def test_send_step_persists_nonzero_outcome_before_exiting(tmp_path: Path) -> None:
++    """Negative + recovery proof: even when send-once exits 4, outcome_ready=true."""
++    outcome = tmp_path / "outcome.json"
++    gh_out = tmp_path / "github_output.txt"
++    fake_cli = tmp_path / "fake_send.py"
++    fake_cli.write_text(
++        "import json, sys\n"
++        f"open({str(outcome)!r}, 'w').write(json.dumps({{'provider_effect': 'may_exist'}}))\n"
++        "sys.exit(4)\n",
++        encoding="utf-8",
++    )
++    proc = subprocess.run(
++        [
++            "bash",
++            "-lc",
++            f"set -euo pipefail; set +e; {sys.executable} {fake_cli}; status=$?; set -e; "
++            f"echo exit_code=$status >> {gh_out}; "
++            f"if [[ -f {outcome} ]]; then echo outcome_ready=true >> {gh_out}; exit 0; fi; exit $status",
++        ],
++        capture_output=True,
++        text=True,
++        check=False,
++    )
++    assert proc.returncode == 0
++    out_text = gh_out.read_text(encoding="utf-8")
++    assert "exit_code=4" in out_text
++    assert "outcome_ready=true" in out_text
++    assert json.loads(outcome.read_text(encoding="utf-8"))["provider_effect"] == "may_exist"

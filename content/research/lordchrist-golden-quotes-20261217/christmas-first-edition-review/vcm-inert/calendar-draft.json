@@ -1,0 +1,68 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quote-batch-calendar",
+  "schema_version": 1,
+  "release_id": "lordchrist-quote-v7-christmas-review",
+  "queue_digest": "sha256:f61c5e0e40892598603a20fcf68aeb747f1f0d9a752d7fef4ab4fc40f8e2b375",
+  "slots": [
+    {
+      "scheduled_on": "2026-12-20",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a03"
+    },
+    {
+      "scheduled_on": "2026-12-20",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a47"
+    },
+    {
+      "scheduled_on": "2026-12-21",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a33"
+    },
+    {
+      "scheduled_on": "2026-12-21",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a21"
+    },
+    {
+      "scheduled_on": "2026-12-22",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a23"
+    },
+    {
+      "scheduled_on": "2026-12-22",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a29"
+    },
+    {
+      "scheduled_on": "2026-12-23",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a52"
+    },
+    {
+      "scheduled_on": "2026-12-23",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a01"
+    },
+    {
+      "scheduled_on": "2026-12-24",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a18"
+    },
+    {
+      "scheduled_on": "2026-12-24",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a56"
+    },
+    {
+      "scheduled_on": "2026-12-25",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a25"
+    },
+    {
+      "scheduled_on": "2026-12-25",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a50"
+    }
+  ]
+}

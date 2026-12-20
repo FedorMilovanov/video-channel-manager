@@ -518,7 +518,7 @@ def test_lordchrist_shorts_cli_lifecycle_and_probe_helpers(
     state_root = tmp_path / "state"
     (state_root / "research-v2").mkdir(parents=True)
     (state_root / "rich-v1").mkdir(parents=True)
-    for rel in ("publication-ledger.json", "research-v2/publication-ledger.json", "rich-v1/live-canary-ledger.json"):
+    for rel in ("publication-ledger.json", "rich-v1/live-canary-ledger.json"):
         (state_root / rel).write_text(
             json.dumps(
                 {
@@ -536,18 +536,15 @@ def test_lordchrist_shorts_cli_lifecycle_and_probe_helpers(
             encoding="utf-8",
         )
 
+    from test_lordchrist_shorts import _canonical_issue286_research_pair
+
+    research_ledger, research_retirement = _canonical_issue286_research_pair()
+    (state_root / "research-v2" / "publication-ledger.json").write_text(
+        json.dumps(research_ledger),
+        encoding="utf-8",
+    )
     (state_root / "research-v2" / "retirement.json").write_text(
-        json.dumps(
-            {
-                "schema_name": "video-channel-manager.lordchrist-research-retirement",
-                "schema_version": 1,
-                "project_key": PROJECT_KEY,
-                "channel_username": TELEGRAM_CHANNEL_USERNAME,
-                "publication_id": "safe-retired",
-                "disposition": "retired_no_replay",
-                "provider_retry_forbidden": True,
-            }
-        ),
+        json.dumps(research_retirement),
         encoding="utf-8",
     )
 

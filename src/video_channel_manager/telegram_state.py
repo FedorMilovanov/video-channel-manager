@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import tempfile
 from datetime import UTC, date, datetime, timedelta
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -115,13 +117,35 @@ def load_or_initialize_ledger(path: Path, queue: TelegramQueue) -> TelegramLedge
 def save_ledger(path: Path, ledger: TelegramLedger) -> None:
     validated = TelegramLedger.model_validate(ledger.model_dump(mode="json"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(validated.model_dump_json(indent=2))
-        handle.write("\n")
-        handle.flush()
-        os.fsync(handle.fileno())
-    temporary.replace(path)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            handle.write(validated.model_dump_json(indent=2))
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+    if hasattr(os, "O_DIRECTORY"):
+        dir_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(dir_fd)
+        except OSError:
+            pass
+        finally:
+            os.close(dir_fd)
 
 
 def save_model(path: Path, model: BaseModel) -> None:
@@ -359,6 +383,42 @@ def prepare_next(
     now: datetime | None = None,
     remote_claim_required: bool = False,
 ) -> PreparedDispatch:
+    """Prepare using the unchanged generic two-per-day slot policy."""
+    return _prepare_next_with_daily_guard(
+        queue,
+        ledger,
+        daily_guard=daily_slot_closed_reason,
+        run_id=run_id,
+        run_attempt=run_attempt,
+        github_sha=github_sha,
+        github_workflow_sha=github_workflow_sha,
+        mode=mode,
+        target=target,
+        expected_publication_id=expected_publication_id,
+        scheduled_slot=scheduled_slot,
+        publication_timezone=publication_timezone,
+        now=now,
+        remote_claim_required=remote_claim_required,
+    )
+
+
+def _prepare_next_with_daily_guard(
+    queue: TelegramQueue,
+    ledger: TelegramLedger,
+    *,
+    daily_guard: Callable[..., str | None],
+    run_id: str,
+    run_attempt: str,
+    github_sha: str,
+    github_workflow_sha: str,
+    mode: DispatchMode,
+    target: TargetProof,
+    expected_publication_id: str | None = None,
+    scheduled_slot: ScheduledSlot | None = None,
+    publication_timezone: str = PUBLICATION_TIMEZONE,
+    now: datetime | None = None,
+    remote_claim_required: bool = False,
+) -> PreparedDispatch:
     now = now or utc_now()
     if now.tzinfo is None:
         raise ValueError("prepare timestamp must be timezone-aware")
@@ -381,7 +441,7 @@ def prepare_next(
     if target.chat_type != "channel":
         raise ValueError("target proof is not a Telegram channel")
 
-    closed_reason = daily_slot_closed_reason(
+    closed_reason = daily_guard(
         ledger,
         mode=mode,
         scheduled_slot=scheduled_slot,

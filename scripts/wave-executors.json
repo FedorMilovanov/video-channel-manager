@@ -1,16 +1,6 @@
 {
   "executors": [
     {
-      "callers": [],
-      "direct_entrypoint": true,
-      "path": "scripts/audit_panorama_chapter_evidence.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": false,
-      "sha256": "0ce9d1d43d3877fc46bd7f917f14de605934d3ce81f9fb0a8bff40f939f302b6",
-      "status": "independent_tool"
-    },
-    {
       "callers": [
         "scripts/sync_youtube_to_vk_textsafe.py"
       ],
@@ -65,21 +55,21 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/apply_youtube_comment_plan_compat.py",
-      "private_imports": [],
-      "project_owner": "runtime-bound-or-none",
-      "provider_write_capable": true,
-      "sha256": "3186cb7c8ce438e9a62e5e62e923a9886bf42aea384bef5b02d5799212f44432",
-      "status": "retired"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
       "path": "scripts/apply_youtube_comment_plan.py",
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",
       "provider_write_capable": true,
       "sha256": "7d31b3c332c56843e7f5b1c8bc91abbe27c533da4e8824aa38166413f0c114b2",
+      "status": "retired"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/apply_youtube_comment_plan_compat.py",
+      "private_imports": [],
+      "project_owner": "runtime-bound-or-none",
+      "provider_write_capable": true,
+      "sha256": "3186cb7c8ce438e9a62e5e62e923a9886bf42aea384bef5b02d5799212f44432",
       "status": "retired"
     },
     {
@@ -130,6 +120,16 @@
       "project_owner": "milovi-cake",
       "provider_write_capable": false,
       "sha256": "b56356cecbee6284b54dec4eca924939a62a91c7759b730447dcf701df15f557",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/audit_panorama_chapter_evidence.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "0ce9d1d43d3877fc46bd7f917f14de605934d3ce81f9fb0a8bff40f939f302b6",
       "status": "independent_tool"
     },
     {
@@ -265,21 +265,21 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/build_vk_deferred_review_bundle_v3.py",
-      "private_imports": [],
-      "project_owner": "runtime-bound-or-none",
-      "provider_write_capable": false,
-      "sha256": "8ad029a988e7c5bb1da5211b8b04668b4e52cc7201efdcdca587ca31abfb21fa",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
       "path": "scripts/build_vk_deferred_review_bundle.py",
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",
       "provider_write_capable": false,
       "sha256": "d9c44480467025e60359774bd6334c35abf01fb4e9bc847b302c3f6246cf1966",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/build_vk_deferred_review_bundle_v3.py",
+      "private_imports": [],
+      "project_owner": "runtime-bound-or-none",
+      "provider_write_capable": false,
+      "sha256": "8ad029a988e7c5bb1da5211b8b04668b4e52cc7201efdcdca587ca31abfb21fa",
       "status": "independent_tool"
     },
     {
@@ -380,6 +380,60 @@
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
       "sha256": "571ae1ca8ee1a30d47d2f763474ea6bd3e44fffd085c55aa10ab38799774e20d",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_article_edit.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "aa6415f2e87804ab59a0f4c8ee407d2e3bcd510ce0cb832667d00efa6529e6dc",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_article_render_md.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "2c7e0ff00249829d4a3e91359c7ed3df14a1aba8b3ff34df58d24e8ef80a601b",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [
+        ".github/workflows/lordchrist-charnock-editorial-correction.yml"
+      ],
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_telegraph_credit_revision.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "48911c8df512bf067f1236757d03aa4a86d85f2d4143671b6b431c4d910b5846",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [
+        ".github/workflows/lordchrist-charnock-qc-reissue.yml"
+      ],
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_telegraph_qc_reissue.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "95875635399f7d56814487a8b2f0fdabddac331f62a659cee088086bc1056856",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/charnock_telegraph_series_inplace.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "a5ed11de1113cd61c101c3ddeb0983cc4e52f9c2d1966bdc9e0c755941699e39",
       "status": "independent_tool"
     },
     {
@@ -575,36 +629,6 @@
     {
       "callers": [],
       "direct_entrypoint": false,
-      "path": "scripts/lord_god_article_wave_v3/link_cards_hardened_entry.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": true,
-      "sha256": "d0c788fdff1a13a2ea79495ce9269cc2aa1dcfd1c7dcde89d3f9f97801e34d66",
-      "status": "compatibility_adapter"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": false,
-      "path": "scripts/lord_god_article_wave_v3/link_cards_hardened.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": true,
-      "sha256": "45d96cfc90d9981df6ed50ac80b8e6b730aff7951c1b306701021ec131a98ca4",
-      "status": "compatibility_adapter"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": false,
-      "path": "scripts/lord_god_article_wave_v3/link_cards_parsed.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": true,
-      "sha256": "62310336213b0824837ece6d72dc9a100ffbe5682dddabd0f7ed2c0c3f11b052",
-      "status": "compatibility_adapter"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": false,
       "path": "scripts/lord_god_article_wave_v3/link_cards.py",
       "private_imports": [
         "sources:_compare_live_and_pinned_metadata",
@@ -622,11 +646,41 @@
     {
       "callers": [],
       "direct_entrypoint": false,
+      "path": "scripts/lord_god_article_wave_v3/link_cards_hardened.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "45d96cfc90d9981df6ed50ac80b8e6b730aff7951c1b306701021ec131a98ca4",
+      "status": "compatibility_adapter"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": false,
+      "path": "scripts/lord_god_article_wave_v3/link_cards_hardened_entry.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "d0c788fdff1a13a2ea79495ce9269cc2aa1dcfd1c7dcde89d3f9f97801e34d66",
+      "status": "compatibility_adapter"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": false,
+      "path": "scripts/lord_god_article_wave_v3/link_cards_parsed.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "62310336213b0824837ece6d72dc9a100ffbe5682dddabd0f7ed2c0c3f11b052",
+      "status": "compatibility_adapter"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": false,
       "path": "scripts/lord_god_article_wave_v3/mutations.py",
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "b9a22be9d7fcc5246a3183090486b12eb75b637ed36ce337ebc93efb6907909c",
+      "sha256": "d7ef04f7d432c90d3fa984530937689e5049d421e1b31af08e03efbf8b0f1bb9",
       "status": "compatibility_adapter"
     },
     {
@@ -682,6 +736,16 @@
     {
       "callers": [],
       "direct_entrypoint": false,
+      "path": "scripts/lord_god_article_wave_v3/photo_wave_v5.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "2f0dad7b8ae98f715411bd6014738478e29b9d9e5b37bc6851b025ee64412e28",
+      "status": "compatibility_adapter"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": false,
       "path": "scripts/lord_god_article_wave_v3/photo_wave_v5_compat.py",
       "private_imports": [],
       "project_owner": "lord-god-strength",
@@ -697,16 +761,6 @@
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
       "sha256": "be285d0299a0fc828af73039fc862ed8df5502deb483304834c2eaccd755d2b2",
-      "status": "compatibility_adapter"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": false,
-      "path": "scripts/lord_god_article_wave_v3/photo_wave_v5.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": true,
-      "sha256": "2f0dad7b8ae98f715411bd6014738478e29b9d9e5b37bc6851b025ee64412e28",
       "status": "compatibility_adapter"
     },
     {
@@ -770,6 +824,28 @@
       "status": "independent_tool"
     },
     {
+      "callers": [
+        "ops/lordchrist-cloud-dispatch/vcm-cloud-dispatch.service"
+      ],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_cloud_dispatch.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "d71e4ea7ecf607263ad6ba9699feb85d268f41d7894db21478b570d02266c675",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_quote_successor.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "b52405962cd98446c7560af056a52ed2454ab9b2742f804038a4e20ca8821f07",
+      "status": "independent_tool"
+    },
+    {
       "callers": [],
       "direct_entrypoint": true,
       "path": "scripts/lordchrist_quote_v6_native_readonly.py",
@@ -798,7 +874,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "561c066bc8fdd20b8ec1d0e1dd12ab902ef5ae1abeee3a6aa42926791262b565",
+      "sha256": "d9d6678cf71afd0b1721001f6144286ceddf528782def6d68dce7e53e1ffa614",
       "status": "independent_tool"
     },
     {
@@ -854,6 +930,43 @@
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
       "sha256": "6522a51342cc84a953fb97e6e70b70163ffc225911f3abb963666b13d1308adc",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [
+        "ops/lordchrist-slot-watch/vcm-slot-watch.service"
+      ],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_slot_metrics.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "2ff2bd9cd002df7e5281e54fa68a43d69256b48e0d30938b37a31d84800a9c4d",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [
+        ".github/workflows/lordchrist-release-backlog.yml",
+        "scripts/lordchrist_slot_metrics.py"
+      ],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_slot_watch.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "c40c448c7330703376f2383810bf918182a11d221266ce71dc38588f279fb80d",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [
+        ".github/workflows/lordchrist-release-backlog.yml"
+      ],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_telegraph_backlog.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "eb52aee29d86ddb58500609c2373f86efadeb7347b18545d717b8269dce651e8",
       "status": "independent_tool"
     },
     {
@@ -986,7 +1099,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
-      "sha256": "409c343e341ddf207131d18da3eaab5244cb9d064e87f0a8d88a37c7efb66293",
+      "sha256": "01195d2fc30d159c75bfe322853b7a47814eeb4aeba9c1283748f9410bb1cc6f",
       "status": "independent_tool"
     },
     {
@@ -996,7 +1109,7 @@
       "private_imports": [],
       "project_owner": "milovi-cake",
       "provider_write_capable": false,
-      "sha256": "622c580c9d301ec9344531c6da0cf7e8dd13a695d7c779a03b51072bf16462f6",
+      "sha256": "f8526df2ffed1ac18d315af80a328b5e8419833654c84d3664cb5a72463f97fa",
       "status": "independent_tool"
     },
     {
@@ -1102,16 +1215,6 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/run_vk_p1_final_megawave_resume.py",
-      "private_imports": [],
-      "project_owner": "legendary-poet",
-      "provider_write_capable": true,
-      "sha256": "bef67c970b40d8ce531c6d3b071155eaed2df82e4805331e8b1d092532fd29ec",
-      "status": "retired"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
       "path": "scripts/run_vk_p1_final_megawave.py",
       "private_imports": [],
       "project_owner": "legendary-poet",
@@ -1122,11 +1225,31 @@
     {
       "callers": [],
       "direct_entrypoint": true,
+      "path": "scripts/run_vk_p1_final_megawave_resume.py",
+      "private_imports": [],
+      "project_owner": "legendary-poet",
+      "provider_write_capable": true,
+      "sha256": "bef67c970b40d8ce531c6d3b071155eaed2df82e4805331e8b1d092532fd29ec",
+      "status": "retired"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
       "path": "scripts/run_vk_wall_wave.py",
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",
       "provider_write_capable": true,
       "sha256": "01e27a5f4c42f16413e588317706639a093e30bf48e1d8829349a45643c010f1",
+      "status": "retired"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/schedule_lord_god_article_wave.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": true,
+      "sha256": "e7ac66c2659866096d4a7568d231cf2fa91f77b765456088af4ff46dc6ce8384",
       "status": "retired"
     },
     {
@@ -1152,11 +1275,11 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/schedule_lord_god_article_wave.py",
+      "path": "scripts/schedule_lord_god_wall_tail.py",
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "e7ac66c2659866096d4a7568d231cf2fa91f77b765456088af4ff46dc6ce8384",
+      "sha256": "c1b26b6d1ed2a9daa308e0c8b41da7e1510cb9acebce0b7b574cb731a2baa3f3",
       "status": "retired"
     },
     {
@@ -1172,16 +1295,6 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/schedule_lord_god_wall_tail.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": true,
-      "sha256": "c1b26b6d1ed2a9daa308e0c8b41da7e1510cb9acebce0b7b574cb731a2baa3f3",
-      "status": "retired"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
       "path": "scripts/sync_youtube_thumbnails_to_vk.py",
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",
@@ -1192,21 +1305,21 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/sync_youtube_to_vk_textsafe.py",
-      "private_imports": [],
-      "project_owner": "runtime-bound-or-none",
-      "provider_write_capable": true,
-      "sha256": "0ea98e34140efc5fb5f6b1a784863b4dec1aca3214222e1d737991bfbda3fe9e",
-      "status": "retired"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
       "path": "scripts/sync_youtube_to_vk.py",
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",
       "provider_write_capable": true,
       "sha256": "c793dc67e48a0cb5c595fc969ecd0f552bdeead9443aa1b79cb7b2bb0e7d9169",
+      "status": "retired"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/sync_youtube_to_vk_textsafe.py",
+      "private_imports": [],
+      "project_owner": "runtime-bound-or-none",
+      "provider_write_capable": true,
+      "sha256": "0ea98e34140efc5fb5f6b1a784863b4dec1aca3214222e1d737991bfbda3fe9e",
       "status": "retired"
     },
     {
@@ -1272,21 +1385,21 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/validate_youtube_copy_plan.py",
-      "private_imports": [],
-      "project_owner": "runtime-bound-or-none",
-      "provider_write_capable": false,
-      "sha256": "52092f9cc393f66b259354f9aaee18b29fcdf60bbff28c6f63d77f858d6807e0",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
       "path": "scripts/validate_youtube_copy.py",
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",
       "provider_write_capable": false,
       "sha256": "b341f64603bba97d72b70dcc8cb3e5ff37ca9610edf2d42521f8d3d3a5860f00",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/validate_youtube_copy_plan.py",
+      "private_imports": [],
+      "project_owner": "runtime-bound-or-none",
+      "provider_write_capable": false,
+      "sha256": "52092f9cc393f66b259354f9aaee18b29fcdf60bbff28c6f63d77f858d6807e0",
       "status": "independent_tool"
     },
     {
@@ -1452,11 +1565,11 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/vk_shorts_reset_20260801_v3.py",
+      "path": "scripts/vk_shorts_reset.py",
       "private_imports": [],
-      "project_owner": "legendary-poet",
+      "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "413d69b39346655c32b9c250546fe81b008700cf6d2f4ba2d7ea0d7a89677250",
+      "sha256": "9116dd930f79ff01f1b2e2c9f98e9bc8407b2bee6bf2d119699650d6d1364e0c",
       "status": "retired"
     },
     {
@@ -1472,21 +1585,21 @@
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/vk_shorts_reset_current.py",
+      "path": "scripts/vk_shorts_reset_20260801_v3.py",
       "private_imports": [],
       "project_owner": "legendary-poet",
       "provider_write_capable": true,
-      "sha256": "25af1aeb488f7b6d9c964100d8b7905f6473f141f3ac5b5e38b4887d700b3cd8",
+      "sha256": "413d69b39346655c32b9c250546fe81b008700cf6d2f4ba2d7ea0d7a89677250",
       "status": "retired"
     },
     {
       "callers": [],
       "direct_entrypoint": true,
-      "path": "scripts/vk_shorts_reset.py",
+      "path": "scripts/vk_shorts_reset_current.py",
       "private_imports": [],
-      "project_owner": "lord-god-strength",
+      "project_owner": "legendary-poet",
       "provider_write_capable": true,
-      "sha256": "9116dd930f79ff01f1b2e2c9f98e9bc8407b2bee6bf2d119699650d6d1364e0c",
+      "sha256": "25af1aeb488f7b6d9c964100d8b7905f6473f141f3ac5b5e38b4887d700b3cd8",
       "status": "retired"
     },
     {
@@ -1506,98 +1619,8 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "345c8aae04e3d38ff885c7c5cfbf1a9c0be85191b67349472dbf6c0c3aace8d2",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
-      "path": "scripts/charnock_telegraph_series_inplace.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": true,
-      "sha256": "a5ed11de1113cd61c101c3ddeb0983cc4e52f9c2d1966bdc9e0c755941699e39",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [
-        ".github/workflows/lordchrist-charnock-qc-reissue.yml"
-      ],
-      "direct_entrypoint": true,
-      "path": "scripts/charnock_telegraph_qc_reissue.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": false,
-      "sha256": "95875635399f7d56814487a8b2f0fdabddac331f62a659cee088086bc1056856",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [
-        ".github/workflows/lordchrist-release-backlog.yml",
-        "scripts/lordchrist_slot_metrics.py"
-      ],
-      "direct_entrypoint": true,
-      "path": "scripts/lordchrist_slot_watch.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": false,
-      "sha256": "f96cc4e2eb5bcb0cbafec9e4477b21007b81ddc7bd06f5814dfe30f7f40badbb",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [
-        "ops/lordchrist-slot-watch/vcm-slot-watch.service"
-      ],
-      "direct_entrypoint": true,
-      "path": "scripts/lordchrist_slot_metrics.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": false,
-      "sha256": "2ff2bd9cd002df7e5281e54fa68a43d69256b48e0d30938b37a31d84800a9c4d",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [
-        ".github/workflows/lordchrist-release-backlog.yml"
-      ],
-      "direct_entrypoint": true,
-      "path": "scripts/lordchrist_telegraph_backlog.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": false,
-      "sha256": "d28ccc93ea420afba467a5ead921a7943a205327e53d22091420aaa8e27e94e9",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
-      "path": "scripts/charnock_article_edit.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": false,
-      "sha256": "aa6415f2e87804ab59a0f4c8ee407d2e3bcd510ce0cb832667d00efa6529e6dc",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [],
-      "direct_entrypoint": true,
-      "path": "scripts/charnock_article_render_md.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": false,
-      "sha256": "2c7e0ff00249829d4a3e91359c7ed3df14a1aba8b3ff34df58d24e8ef80a601b",
-      "status": "independent_tool"
-    },
-    {
-      "callers": [
-        ".github/workflows/lordchrist-charnock-editorial-correction.yml"
-      ],
-      "direct_entrypoint": true,
-      "path": "scripts/charnock_telegraph_credit_revision.py",
-      "private_imports": [],
-      "project_owner": "lord-god-strength",
-      "provider_write_capable": true,
-      "sha256": "48911c8df512bf067f1236757d03aa4a86d85f2d4143671b6b431c4d910b5846",
+      "provider_write_lifecycle": "single_attempt_per_target",
+      "sha256": "27645e4840d03bf7b1f0a2d6061ab7d66b998916180f175e6bf32e3e2a127ebf",
       "status": "independent_tool"
     }
   ],

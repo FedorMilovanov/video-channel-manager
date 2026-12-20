@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+import json
 import os
+import re
+import stat
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Protocol
 
 from pydantic import ValidationError
 
+from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger
 from video_channel_manager.lordchrist_research_retirement import load_lordchrist_research_retirement
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
-from video_channel_manager.telegram_models import TelegramLedger
+from video_channel_manager.telegram_evidence import unique_json_object
+from video_channel_manager.telegram_models import DispatchEnvelope, TelegramLedger
 from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger
 from video_channel_manager.telegram_state import load_ledger as load_legacy_ledger
 from video_channel_manager.telegram_state import load_queue as load_legacy_queue
@@ -21,6 +27,14 @@ DEPTH_QUEUE_DIGEST = "sha256:c2ad28bb96e88a9e0633c4b7a55d6033bbf29c5a557e1aa4478
 DEPTH_LEDGER_FILENAME = "successor-depth-v2-publication-ledger.json"
 DEPTH_V3_QUEUE_DIGEST = "sha256:8d7dfd231908855894412b780a6c7a73840420ae03d931a0bfb49bac4e292913"
 DEPTH_V3_LEDGER_FILENAME = "successor-depth-v3-publication-ledger.json"
+QUOTE_BATCH_LEDGER_FILENAME = "quote-batch-publication-ledger.json"
+QUOTE_BATCH_DISPATCH_SUBDIR = "quote-batch"
+QUOTE_BATCH_V8_LEDGER_FILENAME = "quote-batch-v8-publication-ledger.json"
+QUOTE_BATCH_V8_DISPATCH_SUBDIR = "quote-batch-v8"
+_ALLOWED_QUOTE_BATCH_TRACKS: dict[str, str] = {
+    QUOTE_BATCH_LEDGER_FILENAME: QUOTE_BATCH_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V8_LEDGER_FILENAME: QUOTE_BATCH_V8_DISPATCH_SUBDIR,
+}
 DEPTH_PUBLICATION_PREFIX = "lordchrist-successor-depth-v2-"
 DEPTH_HISTORY_COUNT = 14
 DEPTH_FUTURE_COUNT = 46
@@ -98,6 +112,34 @@ def require_no_unresolved_provider_effects(
         },
     )
     return {"legacy": result["legacy"], "research": result["research"]}
+
+
+def load_optional_quote_batch_ledger(path: Path, *, profile: TelegramChannelProfile) -> QuoteBatchLedger | None:
+    """Include a future quote batch in the channel barrier without enabling it.
+
+    Absence is permitted before activation; a present, redirected, unreadable,
+    malformed or ambiguous file is never treated as absence. This check alone
+    does not validate a release, authorize a send or initialize state.
+    """
+    try:
+        file_stat = path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise ValueError(f"cannot inspect quote batch ledger {path}") from exc
+    if not stat.S_ISREG(file_stat.st_mode):
+        raise ValueError(f"quote batch ledger is not a regular file: {path}")
+    try:
+        data = json.loads(path.read_bytes(), object_pairs_hook=unique_json_object)
+        ledger = QuoteBatchLedger.model_validate(data)
+    except (OSError, ValueError, ValidationError) as exc:
+        raise ValueError(f"invalid quote batch ledger {path}: {exc}") from exc
+    if (
+        ledger.project_key != profile.project_key
+        or ledger.channel_username.casefold() != profile.channel_username.casefold()
+    ):
+        raise ValueError("quote batch ledger differs from canonical Lordchrist profile")
+    return ledger
 
 
 def load_optional_research_ledger(
@@ -270,13 +312,127 @@ def _resolve_predecessor_archive_after_v4_cutover(
     return archive, active_ledger
 
 
+def _verify_quote_batch_effect_witness(
+    path: Path,
+    ledger: QuoteBatchLedger,
+    envelope: DispatchEnvelope,
+    *,
+    require_claim: bool,
+    ledger_filename: str = QUOTE_BATCH_LEDGER_FILENAME,
+) -> str:
+    """Prove the one own dispatch allowed through the channel effect barrier.
+
+    This verifies protected state, not queue/editorial admission or permission to
+    send. The batch writer must separately bind the actual queue and gates.
+    """
+    from video_channel_manager.telegram_dispatch_claim import (
+        REMOTE_CLAIM_INTENT_PREFIX,
+        claim_lease_path,
+        verify_committed_dispatch_claim,
+    )
+    from video_channel_manager.telegram_multichannel_cli import _require_state_origin, _state_git
+    from video_channel_manager.telegram_state import verify_persisted_intent
+
+    dispatch_subdir = _ALLOWED_QUOTE_BATCH_TRACKS.get(ledger_filename)
+    if dispatch_subdir is None:
+        raise ValueError(f"unsupported quote batch effect witness ledger: {ledger_filename}")
+
+    envelope = DispatchEnvelope.model_validate(envelope.model_dump(mode="json"))
+    run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
+    if (
+        not re.fullmatch(re.escape(REMOTE_CLAIM_INTENT_PREFIX) + r"[0-9a-f]{32}", envelope.intent_id)
+        or any(not value.isascii() or not value.isdecimal() or value.startswith("0") for value in (run, attempt))
+        or (envelope.dispatch_mode == "scheduled" and attempt != "1")
+    ):
+        raise ValueError("invalid batch effect witness provenance")
+    path = path.absolute()
+    if path.resolve() != path or len(path.parents) < 4:
+        raise ValueError("batch effect witness path is redirected")
+    state_root = path.parents[3]
+    if path != state_root / "content/telegram/lordchrist" / ledger_filename:
+        raise ValueError("batch effect witness requires canonical state location")
+    if Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root:
+        raise ValueError("batch effect witness requires canonical state checkout")
+    _require_state_origin(state_root)
+    if _state_git(state_root, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise ValueError("batch effect witness requires clean state checkout")
+    head = _state_git(state_root, "rev-parse", "HEAD")
+    ref = "refs/heads/state/lordchrist-telegram"
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [head, ref]:
+        raise ValueError("batch effect witness requires exact current remote state")
+    evidence = Path("content/telegram/lordchrist/dispatches") / dispatch_subdir / f"{run}-{attempt}"
+    ledger_rel = path.relative_to(state_root)
+    dispatch_rel, claim_rel, outcome_rel = (evidence / name for name in ("dispatch.json", "claim.json", "outcome.json"))
+    lease_rel = claim_lease_path(state_root / claim_rel).relative_to(state_root)
+    required = (ledger_rel, dispatch_rel, claim_rel, lease_rel) if require_claim else (ledger_rel, dispatch_rel)
+    for item in required:
+        relative = item.as_posix()
+        if (state_root / item).resolve() != state_root / item:
+            raise ValueError("batch effect witness evidence is redirected")
+        if _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError("batch effect witness requires tracked state and dispatch")
+    if (state_root / outcome_rel).exists() or (state_root / outcome_rel).is_symlink():
+        raise ValueError("batch effect witness already has an outcome; reconcile without replay")
+    if not require_claim and any(
+        (state_root / item).exists() or (state_root / item).is_symlink() for item in (claim_rel, lease_rel)
+    ):
+        raise ValueError("batch effect witness already has a claim or lease; reconcile without replay")
+    if require_claim:
+        verify_committed_dispatch_claim(
+            state_root,
+            state_root / claim_rel,
+            envelope.model_dump_json(),
+            head,
+            _state_git,
+        )
+    committed = QuoteBatchLedger.model_validate(
+        json.loads(
+            _state_git(state_root, "show", f"{head}:{ledger_rel.as_posix()}"), object_pairs_hook=unique_json_object
+        )
+    )
+    if committed != ledger:
+        raise ValueError("batch effect witness ledger differs from committed state")
+    for item in (dispatch_rel, claim_rel) if require_claim else (dispatch_rel,):
+        document = DispatchEnvelope.model_validate(
+            json.loads(
+                _state_git(state_root, "show", f"{head}:{item.as_posix()}"), object_pairs_hook=unique_json_object
+            )
+        )
+        if document != envelope:
+            raise ValueError("batch effect witness differs from exact committed dispatch")
+    shadow = TelegramLedger(
+        schema_name="video-channel-manager.telegram-publication-ledger",
+        schema_version=3,
+        project_key=ledger.project_key,
+        channel_username=ledger.channel_username,
+        queue_digest=ledger.queue_digest,
+        entries=ledger.entries,
+    )
+    post = SimpleNamespace(
+        publication_id=envelope.publication_id,
+        sequence=envelope.sequence,
+        payload_sha256=envelope.payload_sha256,
+        text=envelope.text,
+    )
+    runtime_queue: Any = SimpleNamespace(digest=ledger.queue_digest, posts=(post,))
+    verify_persisted_intent(runtime_queue, shadow, envelope)
+    return envelope.publication_id
+
+
 def require_no_cross_track_unresolved_effects(
     *,
     profile_path: Path,
     legacy_queue_path: Path,
     legacy_ledger_path: Path,
     research_ledger_path: Path,
+    own_quote_batch_intent: DispatchEnvelope | None = None,
+    own_quote_batch_ledger_filename: str = QUOTE_BATCH_LEDGER_FILENAME,
+    require_quote_batch_claim: bool = False,
 ) -> dict[str, object]:
+    if require_quote_batch_claim and own_quote_batch_intent is None:
+        raise ValueError("a batch claim witness requires its exact intent")
+    if own_quote_batch_ledger_filename not in _ALLOWED_QUOTE_BATCH_TRACKS:
+        raise ValueError(f"unsupported quote batch effect witness ledger: {own_quote_batch_ledger_filename}")
     # After the quote handoff the active --queue path is a generated successor
     # runtime artifact. The channel-wide effect barrier must still inspect the
     # immutable predecessor ledger as its legacy track; explicit workflow-bound
@@ -324,6 +480,33 @@ def require_no_cross_track_unresolved_effects(
     depth_ledger = load_optional_depth_ledger(depth_ledger_path, profile=profile)
     depth_v3_ledger_path = legacy_ledger_path.parent / DEPTH_V3_LEDGER_FILENAME
     depth_v3_ledger = load_optional_depth_v3_ledger(depth_v3_ledger_path, profile=profile)
+    quote_batch_path = legacy_ledger_path.parent / QUOTE_BATCH_LEDGER_FILENAME
+    quote_batch_ledger = load_optional_quote_batch_ledger(quote_batch_path, profile=profile)
+    quote_batch_v8_path = legacy_ledger_path.parent / QUOTE_BATCH_V8_LEDGER_FILENAME
+    quote_batch_v8_ledger = load_optional_quote_batch_ledger(quote_batch_v8_path, profile=profile)
+    own_quote_batch_id: str | None = None
+    own_quote_batch_v8_id: str | None = None
+    if own_quote_batch_intent is not None:
+        if own_quote_batch_ledger_filename == QUOTE_BATCH_V8_LEDGER_FILENAME:
+            if quote_batch_v8_ledger is None:
+                raise ValueError("batch effect witness requires its protected v8 ledger")
+            own_quote_batch_v8_id = _verify_quote_batch_effect_witness(
+                quote_batch_v8_path,
+                quote_batch_v8_ledger,
+                own_quote_batch_intent,
+                require_claim=require_quote_batch_claim,
+                ledger_filename=QUOTE_BATCH_V8_LEDGER_FILENAME,
+            )
+        else:
+            if quote_batch_ledger is None:
+                raise ValueError("batch effect witness requires its protected ledger")
+            own_quote_batch_id = _verify_quote_batch_effect_witness(
+                quote_batch_path,
+                quote_batch_ledger,
+                own_quote_batch_intent,
+                require_claim=require_quote_batch_claim,
+                ledger_filename=QUOTE_BATCH_LEDGER_FILENAME,
+            )
 
     retirement = None
     retired_research_publication_ids: frozenset[str] = frozenset()
@@ -340,6 +523,16 @@ def require_no_cross_track_unresolved_effects(
             "successor": successor_ledger.entries.values() if successor_ledger is not None else (),
             "depth_v2": depth_ledger.entries.values() if depth_ledger is not None else (),
             "depth_v3": depth_v3_ledger.entries.values() if depth_v3_ledger is not None else (),
+            "quote_batch": (
+                (entry for key, entry in quote_batch_ledger.entries.items() if key != own_quote_batch_id)
+                if quote_batch_ledger is not None
+                else ()
+            ),
+            "quote_batch_v8": (
+                (entry for key, entry in quote_batch_v8_ledger.entries.items() if key != own_quote_batch_v8_id)
+                if quote_batch_v8_ledger is not None
+                else ()
+            ),
             "v4": v4_ledger.entries.values() if v4_ledger is not None else (),
         },
         retired_publication_ids_by_track={
@@ -352,12 +545,16 @@ def require_no_cross_track_unresolved_effects(
         "successor_ledger_present": successor_ledger is not None,
         "depth_v2_ledger_present": depth_ledger is not None,
         "depth_v3_ledger_present": depth_v3_ledger is not None,
+        "quote_batch_ledger_present": quote_batch_ledger is not None,
+        "quote_batch_v8_ledger_present": quote_batch_v8_ledger is not None,
         "v4_ledger_present": v4_ledger is not None,
         "legacy_unresolved": list(blockers["legacy"]),
         "research_unresolved": list(blockers["research"]),
         "successor_unresolved": list(blockers["successor"]),
         "depth_v2_unresolved": list(blockers["depth_v2"]),
         "depth_v3_unresolved": list(blockers["depth_v3"]),
+        "quote_batch_unresolved": list(blockers["quote_batch"]),
+        "quote_batch_v8_unresolved": list(blockers["quote_batch_v8"]),
         "v4_unresolved": list(blockers["v4"]),
         "retired_research_publications": sorted(retired_research_publication_ids),
         "research_retirement_issue": retirement.owning_issue if retirement is not None else None,

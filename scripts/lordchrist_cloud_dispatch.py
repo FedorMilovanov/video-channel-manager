@@ -1,0 +1,800 @@
+"""Independent Linux/cloud trigger that dispatches existing @lordchrist shared writers.
+
+No Windows runtime dependency and no third publishing engine. The dispatcher
+never writes to Telegram or Telegraph directly: it reads protected state and
+GitHub Actions run status, then can request the existing guarded ``main``
+workflows during a reviewed slot. A local journal suppresses repeats on one
+persistent host; it is not a distributed lock or proof of downstream delivery.
+
+Default mode is strictly read-only (``--dry-run``). Pass ``--dispatch`` to
+send ``POST /repos/.../actions/workflows/.../dispatches``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import fcntl
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Protocol
+from zoneinfo import ZoneInfo
+
+from video_channel_manager.lordchrist_quote_batch import quote_calendar_boundary_block_reason, resolve_quote_slot
+from video_channel_manager.telegram_evidence import unique_json_object
+
+REPO = "FedorMilovanov/video-channel-manager"
+API_BASE = f"https://api.github.com/repos/{REPO}"
+STATE_BRANCH = "state/lordchrist-telegram"
+MOSCOW = ZoneInfo("Europe/Moscow")
+
+QUOTE_WORKFLOW = "lordchrist-quote-v6-publisher.yml"
+QUOTE_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-queue.json"
+QUOTE_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-review.json"
+QUOTE_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-publication-ledger.json"
+QUOTE_V8_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-v8-activation.json"
+QUOTE_V8_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v8-queue.json"
+QUOTE_V8_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v8-review.json"
+QUOTE_V8_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v8-publication-ledger.json"
+QUOTE_V8_REQUIRED_PREDECESSORS = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
+QUOTE_ACTIVATION_SCHEMA = "video-channel-manager.lordchrist-quote-batch-activation"
+MAX_DAILY_QUOTES = 3
+_VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
+_UNTOUCHED_PENDING_EFFECTS = frozenset({"impossible", "", "none", "None"})
+
+CHARNOCK_WORKFLOW = "lordchrist-charnock-scheduled-reissue.yml"
+CHARNOCK_CALENDAR_V4_PATH = (
+    "content/telegram/lordchrist/telegraph-v1/charnock/charnock-recovery-calendar-v4-20261219.json"
+)
+CHARNOCK_LEDGER_PATH = "content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
+CHARNOCK_DISPATCH_CONFIRM = "RUN_APPROVED_CHARNOCK_V4_SLOT_ONCE"
+CHARNOCK_EXCLUDED_IDS = frozenset({"lordchrist-telegraph-charnock-09", "lordchrist-telegraph-charnock-13"})
+
+ACTIVE_RUN_STATUSES = frozenset({"queued", "in_progress", "waiting", "pending", "requested"})
+DEFAULT_JOURNAL_DIR = Path("/var/lib/vcm-cloud-dispatch")
+_HEX40 = re.compile(r"^[0-9a-f]{40}$")
+_QUOTE_ID_RE = re.compile(r"^lordchrist-[a-z0-9][a-z0-9-]{4,100}$")
+_CHARNOCK_ID_RE = re.compile(r"^lordchrist-telegraph-charnock-(?:06|07|08|10|11|12)$")
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Never forward Authorization headers across redirects."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        raise urllib.error.HTTPError(req.full_url, code, f"refused redirect ({msg})", headers, fp)
+
+
+class GitHubClient(Protocol):
+    def get_json(self, path: str) -> Any: ...
+    def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int: ...
+
+
+class StdlibGitHubClient:
+    """Proxy-isolated, redirect-refusing GitHub REST client using only stdlib."""
+
+    def __init__(self, token: str, *, timeout_seconds: float = 15.0) -> None:
+        if not token.strip():
+            raise ValueError("GitHub token must be non-empty")
+        self._token = token.strip()
+        self._timeout = timeout_seconds
+        self._opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            _NoRedirectHandler(),
+        )
+
+    def _headers(self, *, accept: str = "application/vnd.github+json") -> dict[str, str]:
+        return {
+            "Accept": accept,
+            "Authorization": f"Bearer {self._token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "vcm-lordchrist-cloud-dispatch/1.0",
+        }
+
+    def get_json(self, path: str) -> Any:
+        url = f"{API_BASE}/{path.lstrip('/')}"
+        request = urllib.request.Request(url, headers=self._headers(), method="GET")
+        with self._opener.open(request, timeout=self._timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
+        url = f"{API_BASE}/actions/workflows/{workflow_file}/dispatches"
+        payload = json.dumps({"ref": "main", "inputs": inputs}).encode("utf-8")
+        headers = self._headers()
+        headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+        with self._opener.open(request, timeout=self._timeout) as response:
+            return int(response.status)
+
+
+@dataclass(frozen=True)
+class DispatchDecision:
+    lane: str
+    action: str
+    reason: str
+    workflow: str | None = None
+    publication_id: str | None = None
+    slot_key: str | None = None
+    inputs: dict[str, str] | None = None
+    dispatched: bool = False
+    http_status: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "lane": self.lane,
+            "action": self.action,
+            "reason": self.reason,
+            "dispatched": self.dispatched,
+        }
+        if self.workflow is not None:
+            out["workflow"] = self.workflow
+        if self.publication_id is not None:
+            out["publication_id"] = self.publication_id
+        if self.slot_key is not None:
+            out["slot_key"] = self.slot_key
+        if self.inputs is not None:
+            out["inputs"] = self.inputs
+        if self.http_status is not None:
+            out["http_status"] = self.http_status
+        return out
+
+
+def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, Any]:
+    response = client.get_json(f"contents/{path}?ref={ref}")
+    if (
+        not isinstance(response, dict)
+        or response.get("encoding") != "base64"
+        or not isinstance(response.get("content"), str)
+    ):
+        raise ValueError(f"unexpected GitHub contents response for {path}@{ref}")
+    raw = base64.b64decode(response["content"], validate=False).decode("utf-8")
+    parsed = json.loads(raw, object_pairs_hook=unique_json_object)
+    if not isinstance(parsed, dict):
+        raise ValueError(f"expected JSON object for {path}@{ref}")
+    return parsed
+
+
+def _read_optional_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, Any] | None:
+    try:
+        return _read_repo_json(client, path, ref=ref)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+
+
+def _has_active_run(client: GitHubClient, workflow_file: str) -> bool:
+    response = client.get_json(f"actions/workflows/{workflow_file}/runs?per_page=10")
+    if not isinstance(response, dict) or not isinstance(response.get("workflow_runs"), list):
+        raise ValueError(f"unexpected workflow runs payload for {workflow_file}")
+    for run in response["workflow_runs"]:
+        if isinstance(run, dict) and str(run.get("status", "")).lower() in ACTIVE_RUN_STATUSES:
+            return True
+    return False
+
+
+def _load_journal(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"schema_version": 1, "dispatches": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    except (OSError, ValueError) as exc:
+        raise ValueError("cloud dispatch journal is corrupt or unsupported; refusing dispatch") from exc
+    dispatches = data.get("dispatches") if isinstance(data, dict) else None
+    if (
+        not isinstance(data, dict)
+        or type(data.get("schema_version")) is not int
+        or data["schema_version"] != 1
+        or not isinstance(dispatches, dict)
+        or any(not isinstance(record, dict) for record in dispatches.values())
+    ):
+        raise ValueError("cloud dispatch journal is corrupt or unsupported; refusing dispatch")
+    return data
+
+
+def _write_unique_atomic_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.parent / f".{path.name}.{uuid.uuid4().hex}.tmp"
+    encoded = (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    created = False
+    try:
+        with tmp_path.open("xb") as stream:
+            created = True
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        tmp_path.replace(path)
+        directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except Exception:
+        if created:
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _journal_key(lane: str, publication_id: str, slot_key: str) -> str:
+    return f"{lane}:{publication_id}:{slot_key}"
+
+
+def _journal_gate(
+    journal: dict[str, Any],
+    *,
+    lane: str,
+    publication_id: str,
+    slot_key: str,
+) -> DispatchDecision | None:
+    record = journal["dispatches"].get(_journal_key(lane, publication_id, slot_key))
+    if not isinstance(record, dict):
+        return None
+    status = record.get("status")
+    if status == "dispatched" or (status is None and record.get("http_status") in (200, 201, 204)):
+        return DispatchDecision(
+            lane=lane,
+            action="noop",
+            reason="already_dispatched_in_local_journal",
+            publication_id=publication_id,
+            slot_key=slot_key,
+        )
+    return DispatchDecision(
+        lane=lane,
+        action="blocked",
+        reason="uncertain_dispatch_intent_requires_reconcile",
+        publication_id=publication_id,
+        slot_key=slot_key,
+    )
+
+
+def _parse_utc_timestamp(raw: Any) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed
+
+
+def _verify_v8_predecessor(
+    v7_queue: dict[str, Any],
+    v7_ledger: dict[str, Any],
+) -> DispatchDecision | None:
+    posts = v7_queue.get("posts")
+    entries = v7_ledger.get("entries")
+    if not isinstance(posts, list) or not isinstance(entries, dict):
+        return DispatchDecision(
+            lane="quote-batch",
+            action="evidence_unknown",
+            reason="invalid_v7_predecessor_schema",
+        )
+    required_ids: list[str] = list(QUOTE_V8_REQUIRED_PREDECESSORS)
+    for post in sorted(posts, key=lambda item: int(item.get("sequence", 0))):
+        pub_id = post.get("publication_id")
+        if not isinstance(pub_id, str) or not _QUOTE_ID_RE.fullmatch(pub_id):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="invalid_v7_publication_id",
+            )
+        if pub_id not in required_ids:
+            required_ids.append(pub_id)
+    for pub_id in required_ids:
+        entry = entries.get(pub_id)
+        if not isinstance(entry, dict):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"v8_predecessor_missing:{pub_id}",
+                publication_id=pub_id,
+            )
+        state = str(entry.get("state", ""))
+        effect = str(entry.get("provider_effect", ""))
+        message_id = entry.get("message_id")
+        if (
+            state != "published"
+            or effect != "verified"
+            or type(message_id) is not int
+            or message_id <= 0
+            or _parse_utc_timestamp(entry.get("published_at_utc")) is None
+        ):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"v8_predecessor_not_verified:{pub_id}:{state}:{effect}",
+                publication_id=pub_id,
+            )
+    return None
+
+
+def _evaluate_quote_batch(
+    client: GitHubClient,
+    *,
+    main_sha: str,
+    now_utc: datetime,
+    journal: dict[str, Any],
+) -> DispatchDecision:
+    slot = resolve_quote_slot(now_utc)
+    if slot is None:
+        return DispatchDecision(lane="quote-batch", action="noop", reason="outside_open_quote_slot")
+    v8_activation = _read_optional_repo_json(client, QUOTE_V8_ACTIVATION_PATH, ref=main_sha)
+    history_entries: list[dict[str, Any]] = []
+    if v8_activation is not None:
+        if v8_activation.get("schema_name") != QUOTE_ACTIVATION_SCHEMA:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="invalid_v8_activation_schema",
+            )
+        v7_queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
+        v7_ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
+        predecessor_block = _verify_v8_predecessor(v7_queue, v7_ledger)
+        if predecessor_block is not None:
+            return predecessor_block
+        queue = _read_repo_json(client, QUOTE_V8_QUEUE_PATH, ref=main_sha)
+        review = _read_repo_json(client, QUOTE_V8_REVIEW_PATH, ref=main_sha)
+        activation_release_id = v8_activation.get("release_id")
+        queue_release_id = queue.get("release_id")
+        if (
+            not isinstance(activation_release_id, str)
+            or not activation_release_id
+            or queue_release_id != activation_release_id
+        ):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="v8_release_id_mismatch",
+            )
+        v7_digest = v7_ledger.get("queue_digest")
+        if isinstance(v7_digest, str) and v7_digest and queue.get("predecessor_queue_digest") != v7_digest:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason="v8_predecessor_queue_digest_mismatch",
+            )
+        optional_ledger = _read_optional_repo_json(client, QUOTE_V8_LEDGER_PATH, ref=STATE_BRANCH)
+        if optional_ledger is None:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason="v8_ledger_not_initialized",
+            )
+        if optional_ledger.get("release_id") != activation_release_id:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="v8_ledger_release_id_mismatch",
+            )
+        ledger = optional_ledger
+        v7_entries = v7_ledger.get("entries")
+        if isinstance(v7_entries, dict):
+            history_entries = [entry for entry in v7_entries.values() if isinstance(entry, dict)]
+    else:
+        queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
+        review = _read_repo_json(client, QUOTE_REVIEW_PATH, ref=main_sha)
+        ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
+    posts = queue.get("posts")
+    entries = ledger.get("entries")
+    calendar = review.get("calendar")
+    calendar_slots = calendar.get("slots") if isinstance(calendar, dict) else None
+    if not isinstance(posts, list) or not isinstance(entries, dict) or not isinstance(calendar_slots, list):
+        return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_queue_or_ledger_schema")
+    boundary_reason = quote_calendar_boundary_block_reason(calendar_slots)
+    if boundary_reason is not None:
+        return DispatchDecision(lane="quote-batch", action="blocked", reason=boundary_reason)
+
+    # Preserve strict-next ordering; do not skip an unresolved or uncertain item.
+    target_id: str | None = None
+    for post in sorted(posts, key=lambda item: int(item.get("sequence", 0))):
+        pub_id = post.get("publication_id")
+        if not isinstance(pub_id, str) or not _QUOTE_ID_RE.fullmatch(pub_id):
+            return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_publication_id")
+        entry = entries.get(pub_id)
+        if not isinstance(entry, dict):
+            return DispatchDecision(lane="quote-batch", action="blocked", reason=f"missing_ledger_entry:{pub_id}")
+        state = str(entry.get("state", ""))
+        effect = str(entry.get("provider_effect", ""))
+        if state in {"published", "skipped"}:
+            continue
+        if (
+            state != "pending"
+            or effect not in _UNTOUCHED_PENDING_EFFECTS
+            or entry.get("intent_id") is not None
+            or entry.get("attempted_at_utc") is not None
+        ):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"unresolved_no_retry:{pub_id}:{state}:{effect}",
+                publication_id=pub_id,
+            )
+        target_id = pub_id
+        break
+
+    if target_id is None:
+        return DispatchDecision(lane="quote-batch", action="noop", reason="queue_complete")
+
+    local_date = now_utc.astimezone(MOSCOW).date().isoformat()
+    slot_key = f"{local_date}:{slot}"
+
+    planned_matches = [
+        item
+        for item in calendar_slots
+        if isinstance(item, dict) and item.get("scheduled_on") == local_date and item.get("slot") == slot
+    ]
+    if not planned_matches:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="noop",
+            reason="no_quote_planned_for_slot",
+            slot_key=slot_key,
+        )
+    if len(planned_matches) != 1:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="ambiguous_quote_calendar_slot",
+            slot_key=slot_key,
+        )
+    planned_id = planned_matches[0].get("publication_id")
+    if planned_id != target_id:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="planned_quote_not_strict_next",
+            publication_id=planned_id if isinstance(planned_id, str) else None,
+            slot_key=slot_key,
+        )
+
+    published_today_count = 0
+    for entry in (*history_entries, *entries.values()):
+        if not isinstance(entry, dict) or entry.get("state") != "published":
+            continue
+        pub_dt = _parse_utc_timestamp(entry.get("published_at_utc"))
+        if pub_dt is None:
+            continue
+        if pub_dt > now_utc.astimezone(UTC):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="future_published_timestamp",
+            )
+        if pub_dt.astimezone(MOSCOW).date().isoformat() != local_date:
+            continue
+        published_today_count += 1
+        entry_slot = entry.get("scheduled_slot")
+        resolved_slot = entry_slot if entry_slot in _VALID_QUOTE_SLOTS else resolve_quote_slot(pub_dt)
+        if resolved_slot == slot:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="noop",
+                reason="slot_already_published",
+                publication_id=target_id,
+                slot_key=slot_key,
+            )
+    if published_today_count >= MAX_DAILY_QUOTES:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="noop",
+            reason="daily_quote_cap_reached",
+            publication_id=target_id,
+            slot_key=slot_key,
+        )
+
+    journal_decision = _journal_gate(journal, lane="quote-batch", publication_id=target_id, slot_key=slot_key)
+    if journal_decision is not None:
+        return journal_decision
+
+    if _has_active_run(client, QUOTE_WORKFLOW):
+        return DispatchDecision(
+            lane="quote-batch",
+            action="noop",
+            reason="workflow_run_active",
+            workflow=QUOTE_WORKFLOW,
+            publication_id=target_id,
+            slot_key=slot_key,
+        )
+
+    return DispatchDecision(
+        lane="quote-batch",
+        action="dispatch",
+        reason="open_slot_pending_strict_next",
+        workflow=QUOTE_WORKFLOW,
+        publication_id=target_id,
+        slot_key=slot_key,
+        inputs={
+            "action": "publish-batch",
+            "publication_id": target_id,
+            "confirm": f"PUBLISH-BATCH:{target_id}",
+        },
+    )
+
+
+def _evaluate_charnock_v4(
+    client: GitHubClient,
+    *,
+    main_sha: str,
+    now_utc: datetime,
+    journal: dict[str, Any],
+) -> DispatchDecision:
+    now_msk = now_utc.astimezone(MOSCOW)
+    today_msk = now_msk.date().isoformat()
+    calendar = _read_repo_json(client, CHARNOCK_CALENDAR_V4_PATH, ref=main_sha)
+    if calendar.get("schema_version") != 4 or calendar.get("calendar_status") != "scheduled":
+        return DispatchDecision(lane="charnock-v4", action="noop", reason="calendar_not_scheduled")
+    slots = calendar.get("slots")
+    if not isinstance(slots, list):
+        return DispatchDecision(lane="charnock-v4", action="evidence_unknown", reason="invalid_v4_calendar_slots")
+    matches = [slot for slot in slots if isinstance(slot, dict) and slot.get("scheduled_on_moscow") == today_msk]
+    if not matches:
+        return DispatchDecision(lane="charnock-v4", action="noop", reason="no_charnock_slot_today")
+    if len(matches) != 1:
+        return DispatchDecision(lane="charnock-v4", action="blocked", reason="ambiguous_charnock_date")
+
+    pub_id = matches[0].get("publication_id")
+    if not isinstance(pub_id, str) or pub_id in CHARNOCK_EXCLUDED_IDS or not _CHARNOCK_ID_RE.fullmatch(pub_id):
+        return DispatchDecision(lane="charnock-v4", action="blocked", reason="disallowed_charnock_publication_id")
+
+    if now_msk.hour not in (12, 13) or (now_msk.hour == 12 and now_msk.minute < 5):
+        return DispatchDecision(
+            lane="charnock-v4",
+            action="noop",
+            reason="outside_v4_window",
+            publication_id=pub_id,
+            slot_key=today_msk,
+        )
+
+    ledger = _read_repo_json(client, CHARNOCK_LEDGER_PATH, ref=STATE_BRANCH)
+    entries = ledger.get("entries")
+    if not isinstance(entries, dict):
+        return DispatchDecision(lane="charnock-v4", action="evidence_unknown", reason="invalid_charnock_ledger")
+    entry = entries.get(pub_id)
+    if isinstance(entry, dict):
+        reissue = entry.get("scheduled_reissue")
+        if isinstance(reissue, dict) and reissue:
+            rstate = str(reissue.get("state", "unknown"))
+            return DispatchDecision(
+                lane="charnock-v4",
+                action="noop" if rstate in {"verified", "published"} else "blocked",
+                reason=f"existing_reissue_no_retry:{rstate}",
+                publication_id=pub_id,
+                slot_key=today_msk,
+            )
+
+    journal_decision = _journal_gate(journal, lane="charnock-v4", publication_id=pub_id, slot_key=today_msk)
+    if journal_decision is not None:
+        return journal_decision
+
+    if _has_active_run(client, CHARNOCK_WORKFLOW):
+        return DispatchDecision(
+            lane="charnock-v4",
+            action="noop",
+            reason="workflow_run_active",
+            workflow=CHARNOCK_WORKFLOW,
+            publication_id=pub_id,
+            slot_key=today_msk,
+        )
+
+    return DispatchDecision(
+        lane="charnock-v4",
+        action="dispatch",
+        reason="open_v4_slot_due",
+        workflow=CHARNOCK_WORKFLOW,
+        publication_id=pub_id,
+        slot_key=today_msk,
+        inputs={
+            "publication_id": pub_id,
+            "confirm": CHARNOCK_DISPATCH_CONFIRM,
+        },
+    )
+
+
+def evaluate_and_dispatch(
+    client: GitHubClient,
+    *,
+    now_utc: datetime,
+    state_dir: Path,
+    execute: bool = False,
+) -> dict[str, Any]:
+    """Evaluate all three P0 lanes and optionally dispatch eligible shared writers."""
+    if now_utc.tzinfo is None or now_utc.utcoffset() is None:
+        raise ValueError("now_utc must be timezone-aware")
+    state_dir.mkdir(parents=True, exist_ok=True)
+    lock_path = state_dir / "cloud-dispatch.lock"
+    journal_path = state_dir / "cloud-dispatch-journal.json"
+
+    with lock_path.open("a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        journal = _load_journal(journal_path)
+
+        try:
+            ref_obj = client.get_json("git/ref/heads/main")
+            main_sha = str(ref_obj["object"]["sha"])
+            if ref_obj.get("ref") != "refs/heads/main" or not _HEX40.fullmatch(main_sha):
+                raise ValueError("invalid main ref SHA")
+        except Exception as exc:
+            return {
+                "observed_at": now_utc.astimezone(UTC).isoformat(),
+                "mode": "dispatch" if execute else "dry-run",
+                "status": "evidence_unknown",
+                "error": f"main_ref_unavailable:{type(exc).__name__}",
+                "lanes": [],
+            }
+
+        decisions: list[DispatchDecision] = []
+        for lane_name, evaluator in (
+            ("quote-batch", _evaluate_quote_batch),
+            ("charnock-v4", _evaluate_charnock_v4),
+        ):
+            try:
+                decision = evaluator(client, main_sha=main_sha, now_utc=now_utc, journal=journal)
+            except Exception as exc:
+                decision = DispatchDecision(
+                    lane=lane_name,
+                    action="evidence_unknown",
+                    reason=f"evaluation_error:{type(exc).__name__}",
+                )
+
+            if (
+                execute
+                and decision.action == "dispatch"
+                and decision.workflow
+                and decision.inputs
+                and decision.publication_id
+                and decision.slot_key
+            ):
+                key = _journal_key(decision.lane, decision.publication_id, decision.slot_key)
+                try:
+                    # Persist the intent, including the journal-directory fsync, before POST.
+                    # A later tick on this host will then block an ambiguous outcome pending reconcile.
+                    journal["dispatches"][key] = {
+                        "status": "intent",
+                        "workflow": decision.workflow,
+                        "publication_id": decision.publication_id,
+                        "slot_key": decision.slot_key,
+                        "intent_at_utc": now_utc.astimezone(UTC).isoformat(),
+                        "main_sha": main_sha,
+                    }
+                    _write_unique_atomic_json(journal_path, journal)
+                except Exception as exc:
+                    decision = DispatchDecision(
+                        lane=decision.lane,
+                        action="dispatch_failed_no_retry",
+                        reason=f"intent_persist_error:{type(exc).__name__}",
+                        workflow=decision.workflow,
+                        publication_id=decision.publication_id,
+                        slot_key=decision.slot_key,
+                        inputs=decision.inputs,
+                        dispatched=False,
+                    )
+                    decisions.append(decision)
+                    continue
+
+                try:
+                    status = client.dispatch_workflow(decision.workflow, decision.inputs)
+                    if status not in (200, 201, 204):
+                        raise RuntimeError(f"unexpected HTTP {status}")
+                    journal["dispatches"][key] = {
+                        "status": "dispatched",
+                        "workflow": decision.workflow,
+                        "publication_id": decision.publication_id,
+                        "slot_key": decision.slot_key,
+                        "intent_at_utc": journal["dispatches"][key]["intent_at_utc"],
+                        "dispatched_at_utc": now_utc.astimezone(UTC).isoformat(),
+                        "main_sha": main_sha,
+                        "http_status": status,
+                    }
+                    _write_unique_atomic_json(journal_path, journal)
+                    decision = DispatchDecision(
+                        lane=decision.lane,
+                        action=decision.action,
+                        reason=decision.reason,
+                        workflow=decision.workflow,
+                        publication_id=decision.publication_id,
+                        slot_key=decision.slot_key,
+                        inputs=decision.inputs,
+                        dispatched=True,
+                        http_status=status,
+                    )
+                except Exception as exc:
+                    try:
+                        journal["dispatches"][key] = {
+                            "status": "uncertain",
+                            "workflow": decision.workflow,
+                            "publication_id": decision.publication_id,
+                            "slot_key": decision.slot_key,
+                            "intent_at_utc": journal["dispatches"][key]["intent_at_utc"],
+                            "uncertain_at_utc": now_utc.astimezone(UTC).isoformat(),
+                            "main_sha": main_sha,
+                            "error": type(exc).__name__,
+                        }
+                        _write_unique_atomic_json(journal_path, journal)
+                    except Exception:
+                        pass
+                    decision = DispatchDecision(
+                        lane=decision.lane,
+                        action="dispatch_failed_no_retry",
+                        reason=f"dispatch_error:{type(exc).__name__}",
+                        workflow=decision.workflow,
+                        publication_id=decision.publication_id,
+                        slot_key=decision.slot_key,
+                        inputs=decision.inputs,
+                        dispatched=False,
+                    )
+            decisions.append(decision)
+
+        # Series 04 expired on 2026-12-15; never auto-dispatch without a new reviewed release.
+        decisions.append(
+            DispatchDecision(
+                lane="quiz",
+                action="noop",
+                reason="series_04_expired_no_authority",
+            )
+        )
+
+        return {
+            "observed_at": now_utc.astimezone(UTC).isoformat(),
+            "main_sha": main_sha,
+            "mode": "dispatch" if execute else "dry-run",
+            "lanes": [item.to_dict() for item in decisions],
+        }
+
+
+def _report_exit_code(report: dict[str, Any]) -> int:
+    """Surface safety holds and uncertain dispatch outcomes to systemd."""
+    if report.get("status") in {"error", "evidence_unknown"}:
+        return 1
+
+    lanes = report.get("lanes")
+    if not isinstance(lanes, list):
+        return 1
+    attention_actions = {"blocked", "evidence_unknown", "dispatch_blocked", "dispatch_failed_no_retry"}
+    known_actions = attention_actions | {"noop", "dispatch"}
+    for lane in lanes:
+        if not isinstance(lane, dict) or lane.get("action") not in known_actions:
+            return 1
+        if report.get("mode") == "dispatch" and lane["action"] == "dispatch" and lane.get("dispatched") is not True:
+            return 1
+        if lane["action"] in attention_actions:
+            return 1
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Independent cloud dispatcher for @lordchrist shared writers.")
+    parser.add_argument("--dispatch", action="store_true", help="Send workflow_dispatch requests (default is dry-run).")
+    parser.add_argument("--state-dir", type=Path, default=DEFAULT_JOURNAL_DIR, help="Local lock/journal directory.")
+    args = parser.parse_args(argv)
+
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    if not token.strip():
+        print(json.dumps({"status": "error", "reason": "missing_github_token"}), file=sys.stderr)
+        return 2
+    client = StdlibGitHubClient(token)
+    report = evaluate_and_dispatch(
+        client,
+        now_utc=datetime.now(UTC),
+        state_dir=args.state_dir,
+        execute=bool(args.dispatch),
+    )
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+    return _report_exit_code(report)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

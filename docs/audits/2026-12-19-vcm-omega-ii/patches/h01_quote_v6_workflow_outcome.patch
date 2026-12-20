@@ -1,0 +1,52 @@
+--- a/.github/workflows/lordchrist-quote-v6-publisher.yml
++++ b/.github/workflows/lordchrist-quote-v6-publisher.yml
+@@ -398,16 +398,21 @@
+           status=$?
+           set -e
+           echo "result=$status" >> "$GITHUB_OUTPUT"
+-          # A non-zero publisher exit must fail the job. Previously any status was
+-          # swallowed: the outcome file exists even for a failed send, so the script
+-          # reached `exit 0` and the workflow reported success for a publish that
+-          # never happened. Only status 0 continues.
+-          [[ "$status" == "0" ]] || exit "$status"
+-          [[ -f .runtime/lordchrist-v6-outcome.json ]] || exit 3
++          # Never abort before the durable outcome is archived and applied. A
++          # non-zero publisher exit is reported by the persist step below, after
++          # the exact outcome has been persisted; the job still fails.
++          echo "send_exit=$status" >> "$GITHUB_OUTPUT"
+           exit 0
+ 
++      - name: Fail when the provider runtime left no durable outcome
++        if: ${{ !cancelled() && steps.send.outputs.send_exit != '0' && !hasFiles('.runtime/lordchrist-v6-outcome.json') }}
++        shell: bash
++        run: |
++          echo "no durable outcome artifact for a non-zero publisher exit; intent is non-replayable" >&2
++          exit 5
++
+       - name: Archive Telegram outcome for recovery without retries
+-        if: steps.send.outcome == 'success'
++        if: ${{ !cancelled() && steps.send.outputs.result != '' }}
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         with:
+           name: lordchrist-v6-outcome-${{ github.run_id }}-${{ github.run_attempt }}
+@@ -418,7 +423,7 @@
+ 
+       - name: Persist verified publication or uncertain-effect blocker
+         # A failed artifact upload must not suppress the primary protected-state write.
+-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
++        if: ${{ !cancelled() && steps.send.outputs.result != '' }}
+         shell: bash
+         run: |
+           set -euo pipefail
+@@ -431,7 +436,8 @@
+           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+           remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+           [[ "$local_sha" == "$remote_sha" ]] || exit 3
+-          [[ "${{ steps.send.outputs.result }}" == "0" ]] || {
++          status="${{ steps.send.outputs.result }}"
++          if [[ "$status" != "0" ]]; then
+             echo "Uncertain v6 provider effect; do not retry without reconciliation" >&2
+-            exit 4
+-          }
++            exit "$status"
++          fi

@@ -40,7 +40,7 @@ jobs:
       RELEASE_RELATIVE_DIR: content/telegram/legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209
       ENVELOPE_PATH: .runtime/legendary-quiz-dispatch.json
       OUTCOME_PATH: .runtime/legendary-quiz-outcome.json
-      MAX_PUBLICATION_LAG_MINUTES: 720
+      MAX_PUBLICATION_LAG_MINUTES: 360
       OPERATION: ${{ inputs.operation }}
       CONFIRMATION: ${{ inputs.confirm }}
     steps:
@@ -235,7 +235,7 @@ jobs:
           exit 0
 
       - name: Archive provider outcome before state transition
-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.send.outputs.exit_code != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: legendary-poet-quiz-outcome-${{ github.run_id }}-${{ github.run_attempt }}
@@ -245,7 +245,7 @@ jobs:
           include-hidden-files: true
 
       - name: Apply exact outcome and verify protected state
-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.send.outputs.exit_code != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SEND_EXIT: ${{ steps.send.outputs.exit_code }}
@@ -263,7 +263,23 @@ jobs:
           claim_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           [[ "$claim_sha" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
           [[ "$(git -C "$STATE_DIR" rev-parse "$claim_sha^")" == "$INTENT_SHA" ]]
-          [[ "$(git -C "$STATE_DIR" diff-tree --no-commit-id --name-only -r "$claim_sha")" == "$evidence/claim.json" ]]
+          [[ "$(git -C "$STATE_DIR" diff-tree --no-commit-id --name-only -r "$claim_sha")" == "$evidence/claim.json"$'\n'"$evidence/claim.meta.json" ]]
+          python - "$STATE_DIR" "$evidence" "$claim_sha" "$ENVELOPE_PATH" <<'PY'
+          import sys
+          from pathlib import Path
+
+          from video_channel_manager.telegram_dispatch_claim import verify_committed_dispatch_claim
+          from video_channel_manager.telegram_multichannel_cli import _state_git
+          from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+
+          state_root = Path(sys.argv[1]).resolve()
+          evidence = Path(sys.argv[2])
+          claim = state_root / evidence / "claim.json"
+          envelope = GenericDispatchEnvelope.model_validate_json(Path(sys.argv[4]).read_text(encoding="utf-8"))
+          verify_committed_dispatch_claim(
+              state_root, claim, envelope.model_dump_json(), sys.argv[3], _state_git
+          )
+          PY
           python -m video_channel_manager.telegram_multichannel_cli apply-outcome \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" --envelope "$ENVELOPE_PATH" --outcome "$OUTCOME_PATH"
           cp "$OUTCOME_PATH" "$STATE_DIR/$evidence/outcome.json"

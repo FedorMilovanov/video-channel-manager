@@ -3,6 +3,15 @@ name: LordChrist Shorts provider-inert quality
 on:
   pull_request:
     paths:
+      - src/video_channel_manager/platforms/http.py
+      - src/video_channel_manager/platforms/vk/flood_control.py
+      - src/video_channel_manager/platforms/vk/lock.py
+      - src/video_channel_manager/platforms/vk/models.py
+      - src/video_channel_manager/platforms/vk/quarantine.py
+      - src/video_channel_manager/platforms/vk/store.py
+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
+      - src/video_channel_manager/platforms/vk/wall_safety.py
+      - src/video_channel_manager/platforms/vk/writer.py
       - content/telegram/lordchrist/shorts-feed-policy.json
       - content/telegram/lordchrist/shorts-historical-duration-baseline-20260729.json
       - content/telegram/lordchrist/production-schedule.json
@@ -11,6 +20,7 @@ on:
       - src/video_channel_manager/lordchrist_shorts_artifacts.py
       - src/video_channel_manager/lordchrist_shorts_snapshot_readiness.py
       - src/video_channel_manager/lordchrist_cross_track_effect_guard.py
+      - src/video_channel_manager/lordchrist_quote_batch.py
       - src/video_channel_manager/platforms/youtube/client.py
       - tests/test_lordchrist_shorts.py
       - tests/test_lordchrist_shorts_artifacts.py
@@ -40,6 +50,8 @@ on:
       - src/video_channel_manager/telegram_html_entities.py
       - src/video_channel_manager/telegram_models.py
       - src/video_channel_manager/telegram_multichannel_audio.py
+      - src/video_channel_manager/telegram_multichannel_cli.py
+      - src/video_channel_manager/telegram_multichannel_outcome.py
       - src/video_channel_manager/telegram_multichannel_payloads.py
       - src/video_channel_manager/telegram_multichannel_release.py
       - src/video_channel_manager/telegram_multichannel_state.py

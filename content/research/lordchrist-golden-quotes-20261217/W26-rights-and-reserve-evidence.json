@@ -1,0 +1,122 @@
+{
+  "schema": "lordchrist-golden-quotes.rights-and-cross-corpus-evidence",
+  "version": 1,
+  "wave": "W26",
+  "date": "2026-12-17",
+  "scope": "Internal research conclusions, not authorization or independent legal/editorial acceptance",
+  "legal_basis": [
+    "https://www.gov.uk/copyright/how-long-copyright-lasts — ordinary written works life+70, layout separately 25 years",
+    "https://www.consultant.ru/document/cons_doc_LAW_64629/8de289f9f127f87e4195dbfb40e9b18bf22b156b/ — Russian Civil Code art1256(4), country-of-origin term cap",
+    "https://www.consultant.ru/document/cons_doc_LAW_64629/366db9d9c7215d66ada95405f1654967f2ae5e4b/ — art1282, public domain use with authorship/name/integrity preserved"
+  ],
+  "rights": [
+    {
+      "id": "A13",
+      "verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "edition": "London, Religious Tract Society, 1905; §229, text transcribed by David Price",
+      "evidence": [
+        "https://www.gutenberg.org/ebooks/654 — explicitly Public domain in the USA, author 1628–1688 and transcription credit",
+        "https://www.gutenberg.org/cache/epub/654/pg654-images.html — lines 15–19, 41–52, 405, no modern Russian translation or illustration copied"
+      ],
+      "assessment": "Original historic prose matches preserved source span (normalized spaces). Gutenberg preface identifies modest modernization in 1905, not a modern creative rewrite. Own Russian draft. Recommend item-specific original rights clearance for UK/RU/US; authorized reviewer decision remains required.",
+      "source_span_sha256": "sha256:d7028fb8c2a38a5c21ffd08c486262f6af43158cd29e1da52c83014d0fbf9ab0",
+      "translation_sha256": "sha256:253b96755610772bb57a9579273a5f39103da67a96f17f5af5e19fb1d23a5ad5",
+      "preview_html_sha256": "sha256:067d5a2442245d009005c30610291b6894ed17f498f2cfb7f97b02acca9b3095",
+      "formal_rights_clearance": false
+    },
+    {
+      "id": "A47",
+      "verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "edition": "New Park Street Pulpit vol.4 (1858), London Passmore & Alabaster 1859; sermon 173, part I",
+      "evidence": [
+        "https://thesermonarchive.org/sermons/spurgeon/the-death-of-christ/ — lines 61 and 168–173, exact phrase and explicit historical edition public-domain statement",
+        "https://www.spurgeon.org/sermons/the-death-of-christ — lines 6–21 and 32, exact phrase/delivery date"
+      ],
+      "assessment": "Original historical sentence confirmed against another transcription explicitly labeled public domain. Own Russian draft, no modern creative edition or editorial prose reproduced. Recommend original rights clearance; formal reviewer decision remains required.",
+      "source_span_sha256": "sha256:49b962a61dd7b55e3ee7fea53ea9252e92d0a5d14eea7982c29f1467041076ee",
+      "translation_sha256": "sha256:73a9c635cb378b36e529083bc7430fe8c0e74fba5c0d911d0e5534cd8d28da31",
+      "preview_html_sha256": "sha256:b2bfd75065c698ad59b89c502d9a2e753ff79ee46832093768164835aa249386",
+      "formal_rights_clearance": false
+    },
+    {
+      "id": "A01",
+      "verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "edition": "A Body of Practical Divinity, London Thomas Parkurst, 1692; why Christ made flesh, response 2",
+      "evidence": [
+        "https://catalog.folger.edu/record/339905 — author died 1686, 1692 printed edition",
+        "https://baptistcatechism.org/watson1692/30 — line 153, exact sentence in transcription labeled 1692",
+        "https://www.ccel.org/ccel/watson/divinity.viii.vi.html — corroborating modernized transcription"
+      ],
+      "assessment": "Historical wording exact, own translation, no modern annotations or layout. Recommend clearance of underlying text; original scan not inspected and formal reviewer remains required.",
+      "source_span_sha256": "sha256:64616132cb0c7089fee10a2b6ba05ea16d57a170d3a69093e722ba6d49723fee",
+      "translation_sha256": "sha256:8a285afdb54f7d3eff4dd430fad949b1ebcdba71c961c017180319d22efe7146",
+      "preview_html_sha256": "sha256:a5c2f153ce12008aeb9c0b496b80012dfda2107335cc9fb5144b1db4e57ece90",
+      "formal_rights_clearance": false
+    },
+    {
+      "id": "A02",
+      "verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "edition": "Same historical 1692 work, response 1",
+      "evidence": [
+        "https://catalog.folger.edu/record/339905",
+        "https://baptistcatechism.org/watson1692/30 — line 152, historic capitalization and comma differ, wording identical",
+        "https://www.ccel.org/ccel/watson/divinity.viii.vi.html — corroborating modern punctuation"
+      ],
+      "assessment": "No creative difference in source words; preserve existing normalized span and RU. Recommend original rights clearance, formal reviewer decision remains required; separate scheduling from A01.",
+      "source_span_sha256": "sha256:eac1e62518ad450a295a81243ec24833defc3deb879263075d0c9c1080e9d72b",
+      "translation_sha256": "sha256:8c6bbf79d5ef4b70f0857fa1c43b0dcdeab100a7808b1a9f7c4ffef4453ff859",
+      "preview_html_sha256": "sha256:7957c6dc7c7f13f91340c884b5e4209455aa2372396af78b955c3562a90452a4",
+      "formal_rights_clearance": false
+    }
+  ],
+  "reserve_comparison": {
+    "source": "https://github.com/FedorMilovanov/video-channel-manager/issues/667#issuecomment-7562227795",
+    "count": 16,
+    "method": "Extract prose before italic attribution from each numbered candidate; normalized text containment and shared consecutive five words; not a full semantic comparison. Review thematic overlaps separately.",
+    "results": [
+      {
+        "id": "A01",
+        "matches": []
+      },
+      {
+        "id": "A02",
+        "matches": []
+      },
+      {
+        "id": "A29",
+        "matches": []
+      },
+      {
+        "id": "A47",
+        "matches": []
+      },
+      {
+        "id": "A56",
+        "matches": []
+      },
+      {
+        "id": "A58",
+        "matches": []
+      },
+      {
+        "id": "A12",
+        "matches": []
+      },
+      {
+        "id": "A13",
+        "matches": []
+      },
+      {
+        "id": "A23",
+        "matches": []
+      }
+    ]
+  },
+  "source_blobs": [
+    "b029c6716237a415c46903dfb47490398e111847",
+    "ffc93156b1b794430092f9adb1706bd39cbfd9f5"
+  ],
+  "approved_reviews": 0,
+  "release_authorized": false,
+  "provider_writes_authorized": false
+}

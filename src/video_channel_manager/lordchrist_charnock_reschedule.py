@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from video_channel_manager.telegram_evidence import unique_json_object
+from video_channel_manager.lordchrist_charnock_quote_guard import require_clear_quote_batch_for_charnock
 
 from video_channel_manager.lordchrist_telegraph_publisher import (
     DEFAULT_BINDING_PATH,
@@ -52,6 +53,7 @@ from video_channel_manager.telegram_html_entities import (
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 MOSCOW = ZoneInfo("Europe/Moscow")
+KNOWN_GOOD_CHANNEL_MESSAGE_IDS: tuple[int, ...] = (1595, 1630, 1632)
 MANIFEST = Path("content/telegram/lordchrist/telegraph-v1/charnock/charnock-reschedule-2026.json")
 # Historical 2026-11 manifest is immutable. This separate SHA-pinned v2 binding
 # authorizes only the already-published #10 QC article+cover URL on 24 November.
@@ -89,15 +91,56 @@ V3_SLOT_FIELDS = frozenset(
         "release_approval",
     }
 )
+V4_CALENDAR = Path("content/telegram/lordchrist/telegraph-v1/charnock/charnock-recovery-calendar-v4-20261219.json")
+V4_CALENDAR_IDS = frozenset(f"lordchrist-telegraph-charnock-{i:02d}" for i in (6, 7, 8, 10, 11, 12))
+V4_CALENDAR_ORDER = (
+    "lordchrist-telegraph-charnock-11",
+    "lordchrist-telegraph-charnock-12",
+    "lordchrist-telegraph-charnock-06",
+    "lordchrist-telegraph-charnock-07",
+    "lordchrist-telegraph-charnock-08",
+    "lordchrist-telegraph-charnock-10",
+)
+V4_APPROVAL_ENV = "APPROVED_CALENDAR_V4_SHA256"
+V4_TOP_LEVEL_FIELDS = frozenset(
+    {
+        "schema_name",
+        "schema_version",
+        "calendar_status",
+        "channel",
+        "timezone",
+        "nominal_time",
+        "live_window_start",
+        "live_window_end",
+        "legacy_manifest_git_blob_sha",
+        "source_calendar",
+        "verified_exclusion",
+        "held_exclusion",
+        "slots",
+    }
+)
+V4_SLOT_FIELDS = frozenset({"publication_id", "source_binding_git_blob_sha", "scheduled_on_moscow"})
 LIVE_WINDOW_HOUR = (12, 13)
 # Article 13's public page was corrected in place on 2026-11-21 (q-3, q-9,
 # q-11, q-12, q-19).  The hold is now a Telegram send/reissue gate only:
 # the correction itself authorizes no new channel post.
 CHARNOCK_EDITORIAL_HOLDS = frozenset({"lordchrist-telegraph-charnock-13"})
-# Existing owner-only same-day fallback for 10-12; no expansion of manual authority.
-# V3 slots 06-08 are schedule-only; 09 is terminal and 13 has a SEND HOLD.
+# Keep the historical V3 dispatch contract stable; V4 extends the same guarded
+# workflow to all six reviewed V4 identities for exact-day fallback dispatch.
 OWNER_DISPATCH_IDS = frozenset(f"lordchrist-telegraph-charnock-{i:02d}" for i in range(10, 13))
 OWNER_DISPATCH_CONFIRM = "RUN_APPROVED_CHARNOCK_SLOT_ONCE"
+V4_OWNER_DISPATCH_IDS = V4_CALENDAR_IDS
+V4_OWNER_DISPATCH_CONFIRM = "RUN_APPROVED_CHARNOCK_V4_SLOT_ONCE"
+
+
+def owner_dispatch_contract(calendar_version: int) -> tuple[frozenset[str], str]:
+    if calendar_version == 3:
+        return OWNER_DISPATCH_IDS, OWNER_DISPATCH_CONFIRM
+    if calendar_version == 4:
+        return V4_OWNER_DISPATCH_IDS, V4_OWNER_DISPATCH_CONFIRM
+    raise RuntimeError("Owner dispatch is not supported for this Charnock calendar version")
+
+
 # Read-only backoff after the single allowed sendMessage; never retry the provider mutation.
 NEW_POST_PUBLIC_READBACK_DELAYS = (0, 2, 4, 8, 16, 30, 45)
 
@@ -286,6 +329,155 @@ def load_recovery_calendar_v3(repo_root: Path, *, require_approved: bool = False
     return entries
 
 
+def load_recovery_calendar_v4(repo_root: Path, *, require_approved: bool = False) -> list[dict[str, Any]]:
+    """Resolve the V4 recovery schedule from immutable V3 source bindings.
+
+    A ``draft`` V4 is a safe no-op. ``scheduled`` records owner-selected dates,
+    not authority to send: exact digest and independent enable gates are still
+    required. Content acceptance is upstream in the existing ready queue; the
+    writer checks the immutable source, slot, conflicts and delivery state but
+    does not repeat rights/editorial approval.
+    The calendar also pins the complete V3 bytes and each V3 source binding;
+    historical manifest and ledger receipts are read-only inputs.
+    """
+    old_raw = (repo_root / MANIFEST).read_bytes()
+    if _file_git_blob_sha(old_raw) != LEGACY_MANIFEST_GIT_BLOB:
+        raise RuntimeError("Historical Charnock release authority drifted")
+    raw = (repo_root / V4_CALENDAR).read_bytes()
+    data = json.loads(raw, object_pairs_hook=unique_json_object)
+    if (
+        not isinstance(data, dict)
+        or set(data) != V4_TOP_LEVEL_FIELDS
+        or data.get("schema_name") != "video-channel-manager.lordchrist-charnock-recovery-calendar"
+        or type(data.get("schema_version")) is not int
+        or data.get("schema_version") != 4
+        or not isinstance(data.get("calendar_status"), str)
+        or data.get("calendar_status") not in {"draft", "scheduled"}
+        or data.get("channel") != "@lordchrist"
+        or data.get("timezone") != "Europe/Moscow"
+        or data.get("nominal_time") != "12:05"
+        or data.get("live_window_start") != "12:05"
+        or data.get("live_window_end") != "13:59"
+        or data.get("legacy_manifest_git_blob_sha") != LEGACY_MANIFEST_GIT_BLOB
+        or data.get("verified_exclusion")
+        != {"publication_id": "lordchrist-telegraph-charnock-09", "telegram_message_id": 1630}
+        or type((data.get("verified_exclusion") or {}).get("telegram_message_id")) is not int
+        or data.get("held_exclusion")
+        != {
+            "publication_id": "lordchrist-telegraph-charnock-13",
+            "reason": "independent_telegram_send_hold",
+        }
+        or not isinstance(data.get("source_calendar"), dict)
+        or set(data["source_calendar"]) != {"path", "schema_version", "sha256"}
+        or data["source_calendar"].get("path") != V3_CALENDAR.as_posix()
+        or type(data["source_calendar"].get("schema_version")) is not int
+        or data["source_calendar"].get("schema_version") != 3
+        or not isinstance(data.get("slots"), list)
+    ):
+        raise RuntimeError("Malformed V4 Charnock recovery calendar")
+
+    source_calendar_sha256 = data["source_calendar"].get("sha256")
+    if not isinstance(source_calendar_sha256, str) or re.fullmatch(r"[0-9a-f]{64}", source_calendar_sha256) is None:
+        raise RuntimeError("Malformed V4 source-calendar digest")
+    v3_raw = (repo_root / V3_CALENDAR).read_bytes()
+    if hashlib.sha256(v3_raw).hexdigest() != source_calendar_sha256:
+        raise RuntimeError("V4 source calendar changed; review a new V4 binding")
+    source_entries = {
+        entry["publication_id"]: entry for entry in load_recovery_calendar_v3(repo_root, require_approved=False)
+    }
+
+    status = data["calendar_status"]
+    if len(data["slots"]) != len(V4_CALENDAR_ORDER):
+        raise RuntimeError("V4 calendar must bind the six eligible Charnock articles")
+    seen_ids: set[str] = set()
+    seen_dates: set[str] = set()
+    normalized_slots: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for slot in data["slots"]:
+        if not isinstance(slot, dict) or set(slot) != V4_SLOT_FIELDS:
+            raise RuntimeError("Unexpected V4 recovery slot fields")
+        publication_id = slot.get("publication_id")
+        source_binding = slot.get("source_binding_git_blob_sha")
+        scheduled_on = slot.get("scheduled_on_moscow")
+        if (
+            not isinstance(publication_id, str)
+            or publication_id not in V4_CALENDAR_IDS
+            or publication_id in seen_ids
+            or not isinstance(source_binding, str)
+            or re.fullmatch(r"[0-9a-f]{40}", source_binding) is None
+            or publication_id not in source_entries
+            or source_entries[publication_id]["binding_git_blob_sha"] != source_binding
+        ):
+            raise RuntimeError("Duplicate, unauthorized or drifted V4 source binding")
+        if status == "draft":
+            if scheduled_on is not None:
+                raise RuntimeError("V4 draft cannot contain release dates")
+        else:
+            if not isinstance(scheduled_on, str):
+                raise RuntimeError("Scheduled V4 calendar requires a date for every slot")
+            try:
+                parsed_day = date.fromisoformat(scheduled_on)
+            except ValueError as exc:
+                raise RuntimeError("Malformed V4 recovery date") from exc
+            if parsed_day.isoformat() != scheduled_on or parsed_day.weekday() not in (1, 4):
+                raise RuntimeError("V4 recovery must keep the Tuesday/Friday calendar")
+            if scheduled_on in seen_dates:
+                raise RuntimeError("Duplicate V4 recovery date")
+            seen_dates.add(scheduled_on)
+        normalized_slots.append((slot, source_entries[publication_id]))
+        seen_ids.add(publication_id)
+
+    if tuple(slot["publication_id"] for slot in data["slots"]) != V4_CALENDAR_ORDER:
+        raise RuntimeError("V4 slots must preserve the approved recovery sequence")
+    if seen_ids != V4_CALENDAR_IDS:
+        raise RuntimeError("Incomplete V4 recovery calendar")
+    if status == "draft":
+        # An inactive scaffold is a safe no-op, including on scheduled triggers.
+        return []
+
+    if require_approved:
+        # Keep the enable flag, legacy manifest pin and V4 calendar pin as distinct approvals.
+        failed_gates: list[str] = []
+        if os.environ.get("ENABLED") != "true":
+            failed_gates.append("LORDCHRIST_CHARNOCK_RECOVERY_V4_ENABLED must equal the exact string 'true'")
+        if os.environ.get("APPROVED_MANIFEST_SHA256") != hashlib.sha256(old_raw).hexdigest():
+            failed_gates.append("LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256 must match the legacy manifest SHA-256")
+        if os.environ.get(V4_APPROVAL_ENV) != hashlib.sha256(raw).hexdigest():
+            failed_gates.append("LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256 must match the V4 calendar SHA-256")
+        if failed_gates:
+            raise RuntimeError("Exact V4 recovery execution approval missing: " + "; ".join(failed_gates))
+
+    entries: list[dict[str, Any]] = []
+    for slot, source in normalized_slots:
+        binding = {
+            "schema_name": data["schema_name"],
+            "schema_version": 4,
+            "channel": data["channel"],
+            "timezone": data["timezone"],
+            "nominal_time": data["nominal_time"],
+            "live_window_start": data["live_window_start"],
+            "live_window_end": data["live_window_end"],
+            "source_calendar_sha256": source_calendar_sha256,
+            "publication_id": slot["publication_id"],
+            "source_binding_git_blob_sha": slot["source_binding_git_blob_sha"],
+            "scheduled_on_moscow": slot["scheduled_on_moscow"],
+        }
+        binding_git_blob_sha = _file_git_blob_sha(
+            json.dumps(binding, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        )
+        entries.append(
+            {
+                **{key: value for key, value in source.items() if key != "release_approval"},
+                "scheduled_on_moscow": slot["scheduled_on_moscow"],
+                "calendar_version": 4,
+                "calendar_sha256": hashlib.sha256(raw).hexdigest(),
+                "source_calendar_sha256": source_calendar_sha256,
+                "source_binding_git_blob_sha": slot["source_binding_git_blob_sha"],
+                "binding_git_blob_sha": binding_git_blob_sha,
+            }
+        )
+    return entries
+
+
 def has_v3_release_evidence(entry: dict[str, Any]) -> bool:
     approval = entry.get("release_approval")
     return isinstance(approval, dict) and all(
@@ -301,19 +493,42 @@ def require_v3_release(entry: dict[str, Any]) -> None:
         raise RuntimeError("V3 recovery awaits separate rights and editorial release evidence")
 
 
-def _require_v3_day_available(queue: list[Any], ledger: dict[str, Any], publication_id: str, day: date) -> None:
+def require_v4_eligible_item(entry: dict[str, Any]) -> None:
+    """Keep the historical Charnock 13 hold and V4 identity allowlist.
+
+    Rights/editorial acceptance belongs to the existing ready-queue intake;
+    the writer does not ask for a second per-item approval.
+    """
+    publication_id = entry.get("publication_id")
+    if publication_id in CHARNOCK_EDITORIAL_HOLDS:
+        raise RuntimeError("Charnock 13 TELEGRAM SEND HOLD remains independent of the calendar")
+    if publication_id not in V4_CALENDAR_IDS:
+        raise RuntimeError("Publication is not eligible for Charnock V4 recovery")
+
+
+def _require_recovery_day_available(
+    queue: list[Any], ledger: dict[str, Any], publication_id: str, day: date, *, calendar_version: int
+) -> None:
     """Block a new conflicting article; historical incident slots are not new bookings."""
     incident_ids = V3_CALENDAR_IDS | {"lordchrist-telegraph-charnock-09"}
     if any(item.publication_id not in incident_ids and item.scheduled_on == day for item in queue):
-        raise RuntimeError("V3 recovery date conflicts with another article in the current queue")
+        raise RuntimeError(f"V{calendar_version} recovery date conflicts with another article in the current queue")
     for other_id, other in ledger["entries"].items():
         if other_id == publication_id:
             continue
         replacement = other.get("scheduled_reissue")
         if isinstance(replacement, dict) and replacement.get("scheduled_on_moscow") == day.isoformat():
-            raise RuntimeError("V3 recovery date already claimed by another article")
+            raise RuntimeError(f"V{calendar_version} recovery date already claimed by another article")
         if day in article_receipt_days(other):
-            raise RuntimeError("V3 recovery date already occupied by another article")
+            raise RuntimeError(f"V{calendar_version} recovery date already occupied by another article")
+
+
+def _require_v3_day_available(queue: list[Any], ledger: dict[str, Any], publication_id: str, day: date) -> None:
+    _require_recovery_day_available(queue, ledger, publication_id, day, calendar_version=3)
+
+
+def _require_v4_day_available(queue: list[Any], ledger: dict[str, Any], publication_id: str, day: date) -> None:
+    _require_recovery_day_available(queue, ledger, publication_id, day, calendar_version=4)
 
 
 def article_receipt_days(entry: dict[str, Any]) -> set[date]:
@@ -351,26 +566,33 @@ def article_receipt_days(entry: dict[str, Any]) -> set[date]:
     return days
 
 
-def read_v3_source(repo_root: Path, entry: dict[str, Any]) -> bytes:
+def read_recovery_source(repo_root: Path, entry: dict[str, Any]) -> bytes:
     """Bind both reporting and rendering to the same reviewed article bytes."""
+    version = entry.get("calendar_version", 3)
     source_path = Path(entry["source_path"])
     if not (repo_root / source_path).resolve().is_relative_to(repo_root.resolve()):
-        raise RuntimeError("V3 source path escapes the repository")
+        raise RuntimeError(f"V{version} source path escapes the repository")
     raw = (repo_root / source_path).read_bytes()
     if (
         _file_git_blob_sha(raw) != entry["article_git_blob_sha"]
         or "sha256:" + hashlib.sha256(raw).hexdigest() != entry["source_sha256"]
     ):
-        raise RuntimeError("V3 reviewed source bytes drifted")
+        raise RuntimeError(f"V{version} reviewed source bytes drifted")
     return raw
 
 
-def _render_v3_payload(repo_root: Path, item: Any, entry: dict[str, Any], *, media_url: str) -> Any:
-    raw = read_v3_source(repo_root, entry)
+def read_v3_source(repo_root: Path, entry: dict[str, Any]) -> bytes:
+    """Backwards-compatible name for the historical V3 source resolver."""
+    return read_recovery_source(repo_root, entry)
+
+
+def _render_recovery_payload(repo_root: Path, item: Any, entry: dict[str, Any], *, media_url: str) -> Any:
+    version = entry.get("calendar_version", 3)
+    raw = read_recovery_source(repo_root, entry)
     source_path = Path(entry["source_path"])
     if entry.get("projected_revision") is None:
         if item.article_path != source_path or item.article_blob != entry["article_git_blob_sha"]:
-            raise RuntimeError("V3 canonical source differs from the historical queue")
+            raise RuntimeError(f"V{version} canonical source differs from the historical queue")
         payload = build_telegraph_payload(repo_root, item, media_base_url=media_url)
     else:
         # Exact projection used by the already verified in-place editor:
@@ -396,8 +618,13 @@ def _render_v3_payload(repo_root: Path, item: Any, entry: dict[str, Any], *, med
         or "sha256:" + hashlib.sha256(announcement.html_text.encode("utf-8")).hexdigest()
         != entry["announcement_sha256"]
     ):
-        raise RuntimeError("V3 reviewed Telegram announcement drifted")
+        raise RuntimeError(f"V{version} reviewed Telegram announcement drifted")
     return payload
+
+
+def _render_v3_payload(repo_root: Path, item: Any, entry: dict[str, Any], *, media_url: str) -> Any:
+    """Backwards-compatible wrapper for tests and older V3 callers."""
+    return _render_recovery_payload(repo_root, item, entry, media_url=media_url)
 
 
 def _require_approved_recovery_trigger(args: argparse.Namespace) -> None:
@@ -413,8 +640,10 @@ def _require_approved_recovery_trigger(args: argparse.Namespace) -> None:
         return
     if event != "workflow_dispatch" or os.environ.get("GITHUB_ACTOR") != "FedorMilovanov":
         raise RuntimeError("Only scheduled or authenticated owner-only dispatch may recover Charnock")
-    if args.publication_id not in OWNER_DISPATCH_IDS:
-        raise RuntimeError("Dispatch cannot restore schedule-only 06-08, terminal 09 or editorial HOLD 13")
+    calendar_version = _selected_calendar_version(args) or 3
+    dispatch_ids, dispatch_confirm = owner_dispatch_contract(calendar_version)
+    if args.publication_id not in dispatch_ids:
+        raise RuntimeError(f"Owner-only V{calendar_version} dispatch cannot restore this publication identity")
     event_path = os.environ.get("GITHUB_EVENT_PATH")
     if not event_path:
         raise RuntimeError("Missing authenticated GitHub event payload")
@@ -425,7 +654,7 @@ def _require_approved_recovery_trigger(args: argparse.Namespace) -> None:
     inputs = payload.get("inputs") if isinstance(payload, dict) else None
     if (
         not isinstance(inputs, dict)
-        or inputs.get("confirm") != OWNER_DISPATCH_CONFIRM
+        or inputs.get("confirm") != dispatch_confirm
         or inputs.get("publication_id") != args.publication_id
     ):
         raise RuntimeError("Authenticated dispatch inputs do not bind exactly one approved article")
@@ -568,15 +797,49 @@ def select_sent_recovery(
     return None
 
 
+def _selected_calendar_version(args: argparse.Namespace) -> int | None:
+    if getattr(args, "calendar_v3", False) and getattr(args, "calendar_v4", False):
+        raise RuntimeError("Conflicting Charnock recovery calendar selectors")
+    selected = None
+    if getattr(args, "calendar_v4", False):
+        selected = 4
+    elif getattr(args, "calendar_v3", False):
+        selected = 3
+    configured = os.environ.get("RECOVERY_CALENDAR_VERSION")
+    if configured is None or configured == "":
+        return selected
+    if configured not in {"3", "4"}:
+        raise RuntimeError("Unsupported Charnock recovery calendar version")
+    environment_version = int(configured)
+    if selected is not None and selected != environment_version:
+        raise RuntimeError("Conflicting Charnock recovery calendar selectors")
+    return selected or environment_version
+
+
+def _load_selected_recovery_calendar(
+    args: argparse.Namespace, *, require_approved: bool = False
+) -> list[dict[str, Any]] | None:
+    version = _selected_calendar_version(args)
+    if version == 3:
+        return load_recovery_calendar_v3(args.repo_root, require_approved=require_approved)
+    if version == 4:
+        return load_recovery_calendar_v4(args.repo_root, require_approved=require_approved)
+    return None
+
+
 def _reconcile_sent(
     args: argparse.Namespace, ledger_path: Path, ledger: dict[str, Any], *, now: datetime
 ) -> dict[str, Any]:
     # The current workflow and the immutable prior receipt authenticate readback.
     # A revoked or missing new-send approval must not block an acknowledged send.
-    entries = load_recovery_calendar_v3(args.repo_root)
+    entries = _load_selected_recovery_calendar(args, require_approved=False)
+    if entries is None:
+        # Preserve the historical reconcile CLI behavior; the scheduled V4
+        # workflow always supplies RECOVERY_CALENDAR_VERSION=4 explicitly.
+        entries = load_recovery_calendar_v3(args.repo_root, require_approved=False)
     matches = [source for source in entries if source["publication_id"] == args.publication_id]
     if len(matches) != 1:
-        raise RuntimeError("Reconciliation requires the exact immutable V3 binding")
+        raise RuntimeError("Reconciliation requires the exact immutable versioned binding")
     source = matches[0]
     expected = args.receipt_sha256
     if not re.fullmatch(r"[0-9a-f]{64}", expected or "") or sent_receipt_digest(ledger, source) != expected:
@@ -607,7 +870,7 @@ def _select_due(
     # original Moscow date. Preparing and sending remain strictly in-window.
     late_readback = args.stage == "verify" and local.hour > LIVE_WINDOW_HOUR[-1]
     if local.hour not in LIVE_WINDOW_HOUR and not late_readback:
-        raise RuntimeError("Charnock release is allowed only between 12:00 and 13:59 Moscow")
+        raise RuntimeError("Charnock release is allowed only between 12:05 and 13:59 Moscow")
     manifest = json.loads((args.repo_root / MANIFEST).read_text(encoding="utf-8"))
     if (
         manifest.get("schema_version") != 1
@@ -617,37 +880,42 @@ def _select_due(
         or len(manifest.get("items", [])) != 8
     ):
         raise RuntimeError("Unreviewed or malformed incident reschedule manifest")
-    use_v3 = getattr(args, "calendar_v3", False) or os.environ.get("RECOVERY_CALENDAR_VERSION") == "3"
-    if args.stage != "preview" and (args.repo_root / V3_CALENDAR).exists() and not use_v3:
+    calendar_version = _selected_calendar_version(args)
+    versioned = calendar_version in {3, 4}
+    if args.stage != "preview" and (args.repo_root / V3_CALENDAR).exists() and not versioned:
         raise RuntimeError("Versioned calendar required for live recovery")
-    entries = (
-        load_recovery_calendar_v3(args.repo_root, require_approved=args.stage != "preview")
-        if use_v3
-        else manifest["items"]
-    )
-    if use_v3 and args.stage != "verify" and local.hour == 12 and local.minute < 5:
-        raise RuntimeError("V3 recovery starts at 12:05 Moscow")
+    entries = _load_selected_recovery_calendar(args, require_approved=args.stage != "preview")
+    if entries is None:
+        entries = manifest["items"]
+    if versioned and args.stage != "verify" and local.hour == 12 and local.minute < 5:
+        raise RuntimeError(f"V{calendar_version} recovery starts at 12:05 Moscow")
     matches = [x for x in entries if x["scheduled_on_moscow"] == local.date().isoformat()]
     if len(matches) != 1:
         raise RuntimeError("Exactly one reviewed Charnock edition must be due today")
     entry = matches[0]
     if entry["publication_id"] != args.publication_id:
         raise RuntimeError("Requested article is not the sole due Charnock article")
-    if not use_v3:
+    if not versioned:
         entry = approved_reissue_entry(args.repo_root, entry)
     if args.stage in ("prepare", "send") and entry["publication_id"] in CHARNOCK_EDITORIAL_HOLDS:
         raise RuntimeError(
             "Charnock 13 TELEGRAM SEND HOLD: the existing page was corrected in place "
             "2026-11-21; no send or reissue is authorized by that correction"
         )
-    if use_v3 and args.stage in ("prepare", "send"):
-        require_v3_release(entry)
+    if versioned and args.stage in ("prepare", "send"):
+        if calendar_version == 3:
+            require_v3_release(entry)
+        else:
+            require_v4_eligible_item(entry)
     queue = load_telegraph_queue(args.repo_root / DEFAULT_QUEUE_PATH, args.repo_root)
     item = _find_item(queue, args.publication_id)
-    if use_v3 and args.stage != "verify":
-        _require_v3_day_available(queue, ledger, args.publication_id, local.date())
-    queue_date = date.fromisoformat(entry["previous_scheduled_on_moscow"]) if use_v3 else local.date()
-    queue_blob = entry["queue_article_git_blob_sha"] if use_v3 else entry["article_git_blob_sha"]
+    if versioned and args.stage != "verify":
+        assert calendar_version is not None
+        _require_recovery_day_available(
+            queue, ledger, args.publication_id, local.date(), calendar_version=calendar_version
+        )
+    queue_date = date.fromisoformat(entry["previous_scheduled_on_moscow"]) if versioned else local.date()
+    queue_blob = entry["queue_article_git_blob_sha"] if versioned else entry["article_git_blob_sha"]
     if not item.is_ready or item.scheduled_on != queue_date or item.channel_post is None:
         raise RuntimeError("Actual editorial queue date/status differs from incident manifest")
     if item.article_blob != queue_blob or item.article_path is None:
@@ -691,8 +959,8 @@ def _select_due(
     media_revision = entry.get("media_base_revision", source_sha)
     media_url = "https://raw.githubusercontent.com/FedorMilovanov/video-channel-manager/" + media_revision
     payload = (
-        _render_v3_payload(args.repo_root, item, entry, media_url=media_url)
-        if use_v3
+        _render_recovery_payload(args.repo_root, item, entry, media_url=media_url)
+        if versioned
         else build_telegraph_payload(args.repo_root, item, media_base_url=media_url)
     )
     if payload.article_sha256 != entry["source_article_sha256"]:
@@ -832,6 +1100,16 @@ def _public_widget(*, message_id: int, timeout: int) -> _PublicWidgetEvidence:
     return evidence
 
 
+def _any_control_message_visible(control_ids: tuple[int, ...]) -> bool:
+    for message_id in control_ids:
+        try:
+            if _public_widget(message_id=message_id, timeout=15).status == "visible":
+                return True
+        except httpx.HTTPError:
+            continue
+    return False
+
+
 def _prove_owner_deletion(entry: dict[str, Any], repo_root: Path) -> None:
     # A widget corroborates absence, not deletion. Independent evidence is
     # the exact owner-deleted incident manifest already pinned in this module.
@@ -847,7 +1125,12 @@ def _prove_owner_deletion(entry: dict[str, Any], repo_root: Path) -> None:
     ]
     if len(matches) != 1:
         raise RuntimeError("Independent owner-deletion evidence does not bind the exact original")
-    if _public_widget(message_id=1595, timeout=15).status != "visible":
+    control_ids = tuple(
+        message_id
+        for message_id in KNOWN_GOOD_CHANNEL_MESSAGE_IDS
+        if message_id != entry["deleted_telegram_message_id"]
+    )
+    if not _any_control_message_visible(control_ids):
         raise RuntimeError("Known-good channel readback unavailable; cannot corroborate original deletion")
     status = _public_widget(message_id=entry["deleted_telegram_message_id"], timeout=15).status
     if status == "visible":
@@ -1069,6 +1352,15 @@ def _announcement_matches(
     return sorted(actual_quotes) == sorted(quote_spans) and message_entities_match(entities, actual)
 
 
+def _require_quote_batch_barrier(args: argparse.Namespace, ledger_path: Path) -> None:
+    """Bind a fresh-send barrier to the exact protected Charnock ledger checkout."""
+    state_root = args.repo_root.resolve() / ".state/lordchrist"
+    expected = state_root / "content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
+    if ledger_path.absolute() != expected or ledger_path.resolve() != expected:
+        raise RuntimeError("Charnock new send requires the canonical protected state ledger")
+    require_clear_quote_batch_for_charnock(state_root)
+
+
 def execute(args: argparse.Namespace) -> dict[str, Any]:
     if args.stage != "preview":
         _require_execution_context(args)
@@ -1091,6 +1383,9 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             "old_message_id": source["deleted_telegram_message_id"],
             "already_claimed": "scheduled_reissue" in original,
         }
+
+    if args.stage in {"prepare", "send"}:
+        _require_quote_batch_barrier(args, ledger_path)
 
     if args.stage == "prepare":
         if "scheduled_reissue" in original:
@@ -1165,6 +1460,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         expected_presentation = _expected_announcement_entities(rendered)
         # Network readbacks/authentication may straddle 14:00 even when the
         # stage began within its lease. Check again immediately before POST.
+        _require_quote_batch_barrier(args, ledger_path)
         if datetime.now(tz=MOSCOW).hour not in LIVE_WINDOW_HOUR:
             raise RuntimeError("Charnock Telegram send window expired before provider POST")
         sent = transport.post_json(
@@ -1265,7 +1561,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-id", default="")
     parser.add_argument("--run-attempt", type=int, default=0)
     parser.add_argument("--github-sha", default="")
-    parser.add_argument("--calendar-v3", action="store_true", help="Resolve the reviewed versioned recovery calendar")
+    parser.add_argument("--calendar-v3", action="store_true", help="Resolve the historical V3 recovery calendar")
+    parser.add_argument("--calendar-v4", action="store_true", help="Resolve the current V4 recovery calendar")
     parser.add_argument("--receipt-sha256", default="", help="Exact selected durable sent receipt digest")
     parser.add_argument("--now", help="Only in provider-free preview; never accepted for live stages")
     args = parser.parse_args(argv)

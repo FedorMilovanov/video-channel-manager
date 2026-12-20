@@ -1,0 +1,18 @@
+{
+  "id": "A21",
+  "status": "INERT_TRANSLATION_AND_MEANING_REVIEW",
+  "source_url": "https://calvin.reformation.nl/872-Institutes+of+the+Christian+Religion.+Institutio+christianae+religionis.+Institution+de+la+religion+chrestienne/2/12",
+  "source_location": "Institutio, II.12.2, Latin 1559; Barth/Niesel online transcription",
+  "source_normalization": "Editorial apparatus letters, page markers and separators removed; punctuation and wording retained from transcribed Latin. Not claimed byte-exact webpage text.",
+  "latin_normalized": "Id etiam clarius fiet si reputemus quam non vulgare fuerit quod Mediatori praestandum erat, nempe sic in Dei gratiam nos restituere, ut faceret ex filiis hominum illius filios: ex haeredibus gehennae, regni caelestis haeredes. Quis hoc poterat, nisi Filius Dei fieret idem filius hominis, et sic nostrum acciperet ut transferret ad nos suum? et quod suum erat natura, nostrum faceret gratia?",
+  "latin_normalized_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
+  "russian_proposed": "Это станет ещё яснее, если мы задумаемся, насколько необычайным было дело, которое надлежало совершить Посреднику: вернуть нас к Божьему благоволению, сделав из сынов человеческих сынами Божьими, а из наследников геенны — наследниками Небесного Царства. Кто мог бы это совершить, если бы Сын Божий не стал также Сыном Человеческим и не принял нашего, чтобы передать нам Своё? Кто, если бы Он не сделал по благодати нашим то, что принадлежало Ему по природе?",
+  "russian_sha256": "sha256:6ce2fe8b76530e991c4d8f8ec1c7127e4af343bd00981563cd99c092863b21d1",
+  "quote_sender_payload": false,
+  "queue_modified": false,
+  "gates": [
+    "HOLD_TRANSLATION",
+    "HOLD_MEANING",
+    "HOLD_INDEPENDENT_READER"
+  ]
+}
