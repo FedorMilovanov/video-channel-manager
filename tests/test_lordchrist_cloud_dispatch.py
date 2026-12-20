@@ -3,9 +3,10 @@ from __future__ import annotations
 import base64
 import json
 import urllib.error
+from email.message import Message
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -92,7 +93,7 @@ class FakeGitHubClient:
                 status = "in_progress" if workflow in self.active_workflows else "completed"
                 return {"workflow_runs": [{"status": status}]}
         if path.startswith(f"contents/{cd.QUIZ_ACTIVATION_PATH}?"):
-            raise urllib.error.HTTPError(path, 404, "not found", None, None)
+            raise urllib.error.HTTPError(path, 404, "not found", Message(), None)
         raise AssertionError(f"unexpected GET {path}")
 
     def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
@@ -101,7 +102,7 @@ class FakeGitHubClient:
 
 
 def _lane(report: dict[str, Any], name: str) -> dict[str, Any]:
-    return next(row for row in report["lanes"] if row["lane"] == name)
+    return cast(dict[str, Any], next(row for row in report["lanes"] if row["lane"] == name))
 
 
 def test_quote_batch_open_evening_slot_dry_run_then_dispatch_once(tmp_path: Path) -> None:

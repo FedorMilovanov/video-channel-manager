@@ -130,7 +130,7 @@ def test_future_quiz_timeout_is_not_replayed(
         calls.append(workflow)
         raise TimeoutError("simulated lost response")
 
-    client.dispatch_workflow = lost  # type: ignore[method-assign]
+    client.dispatch_workflow = lost  # type: ignore[method-assign, assignment]
     now = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
     assert (
         _lane(cd.evaluate_and_dispatch(client, now_utc=now, state_dir=tmp_path, execute=True), "quiz")["action"]
@@ -210,13 +210,14 @@ def test_future_quiz_missing_writer_or_forbidden_activation_never_dispatches(
     tmp_path: Path, future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]
 ) -> None:
     import urllib.error
+    from email.message import Message
 
     client = QuizClient(future_data)
     previous = client.get_json
 
     def missing_writer(path: str) -> Any:
         if path.startswith(f"actions/workflows/{cd.QUIZ_WORKFLOW}/runs?"):
-            raise urllib.error.HTTPError(path, 404, "not found", None, None)
+            raise urllib.error.HTTPError(path, 404, "not found", Message(), None)
         return previous(path)
 
     client.get_json = missing_writer  # type: ignore[method-assign]
@@ -227,7 +228,7 @@ def test_future_quiz_missing_writer_or_forbidden_activation_never_dispatches(
 
     def forbidden(path: str) -> Any:
         if path.startswith(f"contents/{cd.QUIZ_ACTIVATION_PATH}?"):
-            raise urllib.error.HTTPError(path, 403, "forbidden", None, None)
+            raise urllib.error.HTTPError(path, 403, "forbidden", Message(), None)
         return previous(path)
 
     client.get_json = forbidden  # type: ignore[method-assign]
