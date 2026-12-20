@@ -190,7 +190,12 @@ class HttpxLiveTransport(HttpClientOwner):
     """Managed synchronous HTTP transport using the repository's shared lifecycle owner."""
 
     def __init__(self, timeout_seconds: float = 30.0, http_client: httpx.Client | None = None) -> None:
-        self._initialize_http_client(http_client, timeout=timeout_seconds)
+        self._initialize_http_client(
+            http_client,
+            timeout=timeout_seconds,
+            follow_redirects=False,
+            trust_env=False,
+        )
 
     def post_multipart(self, url: str, fields: Mapping[str, bytes]) -> dict[str, Any]:
         files = {name: (None, value) for name, value in fields.items()}
