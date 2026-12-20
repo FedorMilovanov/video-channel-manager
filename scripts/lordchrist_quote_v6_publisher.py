@@ -1300,6 +1300,7 @@ def _persist_batch_intent(
     *,
     predecessor_ledger_bytes: bytes,
     track: _BatchTrackSpec = _V7_BATCH_TRACK,
+    root_ledger_bytes: bytes | None = None,
 ) -> str:
     """Persist a prepared intent with a non-force CAS; never call Telegram.
 
@@ -1335,7 +1336,12 @@ def _persist_batch_intent(
     ref = "refs/heads/state/lordchrist-telegram"
     if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [base, ref]:
         raise ValueError("batch intent checkout is not the exact current remote state")
-    for path in (track.predecessor_ledger_path, track.state_ledger_path):
+    if track == _V8_BATCH_TRACK and root_ledger_bytes is None:
+        raise ValueError("v8 batch intent requires exact root v6 ledger bytes")
+    checked_paths = (track.predecessor_ledger_path, track.state_ledger_path)
+    if track == _V8_BATCH_TRACK:
+        checked_paths = (STATE_LEDGER, *checked_paths)
+    for path in checked_paths:
         if (state_root / path).resolve() != state_root / path or _state_git(
             state_root, "ls-files", "-v", "--", path.as_posix()
         ) != f"H {path.as_posix()}":
@@ -1346,7 +1352,11 @@ def _persist_batch_intent(
             object_pairs_hook=unique_json_object,
         )
     )
-    if recorded != before or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes:
+    if (
+        recorded != before
+        or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes
+        or (track == _V8_BATCH_TRACK and (state_root / STATE_LEDGER).read_bytes() != root_ledger_bytes)
+    ):
         raise ValueError("batch intent differs from exact committed ledgers")
     evidence = track.dispatch_dir / f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
     dispatch_rel = evidence / "dispatch.json"
@@ -1540,6 +1550,7 @@ def _persist_batch_provider_outcome(
     observed_at: datetime,
     track: _BatchTrackSpec = _V7_BATCH_TRACK,
     root_ledger: TelegramLedger | None = None,
+    root_ledger_bytes: bytes | None = None,
 ) -> dict[str, Any]:
     """Persist one claimed outcome on the protected state ref; no provider call.
 
@@ -1575,7 +1586,12 @@ def _persist_batch_provider_outcome(
     evidence = track.dispatch_dir / f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
     dispatch_rel, claim_rel, outcome_rel = (evidence / name for name in ("dispatch.json", "claim.json", "outcome.json"))
     lease_rel = claim_lease_path(state_root / claim_rel).relative_to(state_root)
-    for path in (track.predecessor_ledger_path, track.state_ledger_path, dispatch_rel, claim_rel, lease_rel):
+    if track == _V8_BATCH_TRACK and root_ledger_bytes is None:
+        raise ValueError("v8 batch outcome requires exact root v6 ledger bytes")
+    checked_outcome_paths = (track.predecessor_ledger_path, track.state_ledger_path, dispatch_rel, claim_rel, lease_rel)
+    if track == _V8_BATCH_TRACK:
+        checked_outcome_paths = (STATE_LEDGER, *checked_outcome_paths)
+    for path in checked_outcome_paths:
         relative = path.as_posix()
         if (state_root / path).resolve() != state_root / path:
             raise ValueError("batch outcome evidence path is redirected")
@@ -1608,6 +1624,7 @@ def _persist_batch_provider_outcome(
     if (
         committed_ledger != ledger
         or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes
+        or (track == _V8_BATCH_TRACK and (state_root / STATE_LEDGER).read_bytes() != root_ledger_bytes)
     ):
         raise ValueError("batch outcome differs from exact committed ledgers")
 
@@ -1882,6 +1899,7 @@ def _send_committed_batch(
         observed_at=utc_now(),
         track=track,
         root_ledger=root_ledger,
+        root_ledger_bytes=root_ledger_bytes,
     )
 
 
@@ -2345,6 +2363,7 @@ def run_scheduled_batch(
         envelope,
         predecessor_ledger_bytes=raw_predecessor,
         track=track,
+        root_ledger_bytes=root_ledger_bytes,
     )
     outcome = _send_committed_batch(
         root,
