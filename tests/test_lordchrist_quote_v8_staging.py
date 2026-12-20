@@ -498,3 +498,27 @@ def test_verify_quote_chain_no_replay_enforces_full_v6_v7_v8_archive() -> None:
             wrong_v8_l,
             ancestors=((v6_queue, v6_ledger, v6_bytes), (wrong_v7, wrong_v7_l, wrong_v7_bytes)),
         )
+
+    # Passing only (v7,) without the root legacy v6 archive is rejected.
+    with pytest.raises(ValueError, match="must start at the root legacy release"):
+        verify_quote_chain_no_replay(v8_queue, v8_ledger, ancestors=((v7_queue, v7_ledger, v7_bytes),))
+
+    # Reusing a v7 research_id inside v8 (even with distinct text/publication_id) is rejected.
+    reused_rid_post = v8_posts[0].model_copy(update={"research_id": v7_queue.posts[0].research_id})
+    reused_rid_queue = v8_queue.model_copy(update={"posts": (reused_rid_post,) + v8_posts[1:]})
+    reused_rid_entries = dict(v8_ledger.entries)
+    reused_rid_entries[reused_rid_post.publication_id] = LedgerEntry(
+        publication_id=reused_rid_post.publication_id,
+        payload_sha256=reused_rid_post.payload_sha256,
+        state="pending",
+        provider_effect="impossible",
+    )
+    reused_rid_ledger = v8_ledger.model_copy(
+        update={"queue_digest": reused_rid_queue.digest, "entries": reused_rid_entries}
+    )
+    with pytest.raises(ValueError, match="batch candidate duplicates upstream archive"):
+        verify_quote_chain_no_replay(
+            reused_rid_queue,
+            reused_rid_ledger,
+            ancestors=((v6_queue, v6_ledger, v6_bytes), (v7_queue, v7_ledger, v7_bytes)),
+        )
