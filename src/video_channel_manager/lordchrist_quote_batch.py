@@ -568,13 +568,16 @@ class QuoteBatchCalendar(BaseModel):
         if keys != sorted(set(keys)):
             raise ValueError("calendar slots must be unique and in chronological order")
         days = {slot.scheduled_on for slot in self.slots}
-        boundary_days = {min(days), max(days)}
+        first_day, last_day = min(days), max(days)
         for day in days:
             slots = {slot.slot for slot in self.slots if slot.scheduled_on == day}
             full_day = slots in ({"morning", "evening"}, {"morning", "midday", "evening"})
-            partial_boundary = day in boundary_days and slots in ({"morning"}, {"evening"})
-            if not (full_day or partial_boundary):
-                raise ValueError("planned days require morning and evening, optional midday, or a single boundary slot")
+            partial_start = day == first_day and slots in ({"morning"}, {"evening"}, {"midday", "evening"})
+            partial_end = day == last_day and slots in ({"morning"}, {"evening"}, {"morning", "midday"})
+            if not (full_day or partial_start or partial_end):
+                raise ValueError(
+                    "planned days require morning and evening, optional midday, or a valid boundary continuation"
+                )
         return self
 
 

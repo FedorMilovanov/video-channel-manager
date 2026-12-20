@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import urllib.error
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -90,6 +91,8 @@ class FakeGitHubClient:
             if path.startswith(f"actions/workflows/{workflow}/runs?"):
                 status = "in_progress" if workflow in self.active_workflows else "completed"
                 return {"workflow_runs": [{"status": status}]}
+        if path.startswith(f"contents/{cd.QUIZ_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 404, "not found", None, None)
         raise AssertionError(f"unexpected GET {path}")
 
     def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
@@ -112,7 +115,7 @@ def test_quote_batch_open_evening_slot_dry_run_then_dispatch_once(tmp_path: Path
     assert _lane(dry, "quiz") == {
         "lane": "quiz",
         "action": "noop",
-        "reason": "series_04_expired_no_authority",
+        "reason": "no_future_series_activation",
         "dispatched": False,
     }
 

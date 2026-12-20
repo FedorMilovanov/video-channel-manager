@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import urllib.error
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -96,6 +97,8 @@ class _RepoBackedClient:
             return _b64(self.charnock_ledger)
         if path.startswith("actions/workflows/"):
             return {"workflow_runs": [{"status": "completed"}]}
+        if path.startswith(f"contents/{cd.QUIZ_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 404, "not found", None, None)
         raise AssertionError(f"unexpected GET {path}")
 
     def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
