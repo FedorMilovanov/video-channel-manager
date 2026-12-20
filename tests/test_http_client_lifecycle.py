@@ -55,6 +55,7 @@ def test_vk_reader_creates_one_client_and_reuses_it_for_multiple_calls(
     def client_factory(**kwargs: Any) -> RecordingHttpClient:
         assert kwargs["timeout"] == 45.0
         assert kwargs["follow_redirects"] is True
+        assert kwargs["trust_env"] is False
         client = RecordingHttpClient()
         created.append(client)
         return client
@@ -143,3 +144,25 @@ def test_provider_request_methods_do_not_construct_per_call_clients() -> None:
             if node.func.value.id == "httpx" and node.func.attr == "Client":
                 offenders.append(f"{relative_path}:{node.lineno}")
     assert offenders == []
+
+
+def test_http_client_owner_defaults_trust_env_false_and_allows_explicit_opt_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[bool] = []
+
+    def client_factory(**kwargs: Any) -> RecordingHttpClient:
+        seen.append(kwargs["trust_env"])
+        return RecordingHttpClient()
+
+    monkeypatch.setattr(http_lifecycle_module.httpx, "Client", client_factory)
+
+    default_owner = HttpClientOwner()
+    default_owner._initialize_http_client(None, timeout=10.0)
+    default_owner.close()
+
+    opt_in_owner = HttpClientOwner()
+    opt_in_owner._initialize_http_client(None, timeout=10.0, trust_env=True)
+    opt_in_owner.close()
+
+    assert seen == [False, True]
