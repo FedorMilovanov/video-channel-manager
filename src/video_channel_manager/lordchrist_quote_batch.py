@@ -64,12 +64,12 @@ QUOTE_SLOT_WINDOWS: dict[ScheduledSlot, tuple[time, time]] = {
     "midday": (time(15, 0), time(16, 0)),
     "evening": (time(20, 0), time(21, 0)),
 }
-# Both attempts are bound to the SAME slot, calendar, writer lock and durable
+# All attempts are bound to the SAME slot, calendar, writer lock and durable
 # no-replay state. A fallback is not permission to send a missed earlier slot.
 QUOTE_SLOT_CRONS: dict[ScheduledSlot, frozenset[str]] = {
-    "morning": frozenset({"0 7 * * *", "23 7 * * *"}),
-    "midday": frozenset({"0 12 * * *", "23 12 * * *"}),
-    "evening": frozenset({"0 17 * * *", "23 17 * * *"}),
+    "morning": frozenset({"0 7 * * *", "23 7 * * *", "43 7 * * *"}),
+    "midday": frozenset({"0 12 * * *", "23 12 * * *", "43 12 * * *"}),
+    "evening": frozenset({"0 17 * * *", "23 17 * * *", "43 17 * * *"}),
 }
 
 _SLOT_ORDER: tuple[ScheduledSlot, ...] = ("morning", "midday", "evening")

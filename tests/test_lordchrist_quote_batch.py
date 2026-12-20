@@ -2424,7 +2424,7 @@ def test_batch_persist_intent_lost_remote_readback_requires_reconciliation(
         )
 
 
-@pytest.mark.parametrize("trigger", ["0 7 * * *", "23 7 * * *"])
+@pytest.mark.parametrize("trigger", ["0 7 * * *", "23 7 * * *", "43 7 * * *"])
 @pytest.mark.parametrize("provider_result", ["success", "unknown", "not_admitted"])
 def test_scheduled_batch_entrypoint_offline_runs_full_transaction_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider_result: str, trigger: str
@@ -2434,8 +2434,8 @@ def test_scheduled_batch_entrypoint_offline_runs_full_transaction_once(
     )
     git = publisher._state_git
     monkeypatch.setenv("BATCH_TRIGGER_SCHEDULE", trigger)
-    if trigger == "23 7 * * *":
-        fallback_now = datetime(2026, 12, 19, 10, 25, tzinfo=MSK)
+    if trigger != "0 7 * * *":
+        fallback_now = datetime(2026, 12, 19, 10, 45 if trigger == "43 7 * * *" else 25, tzinfo=MSK)
         monkeypatch.setattr(publisher, "utc_now", lambda: fallback_now)
         args["target"] = args["target"].model_copy(update={"checked_at_utc": fallback_now})
     before = _make_batch_ledger(queue)
@@ -2507,8 +2507,10 @@ def test_scheduled_batch_entrypoint_offline_runs_full_transaction_once(
     assert result["outcome"]["state"] == ("published" if provider_result == "success" else "unknown")
     assert len(calls) == 1 and len(quality) == 4
     assert (state / publisher.STATE_LEDGER).read_bytes() == before_old
-    # A later scheduled attempt must not repeat either a verified or uncertain effect.
-    monkeypatch.setenv("BATCH_TRIGGER_SCHEDULE", "23 7 * * *" if trigger == "0 7 * * *" else "0 7 * * *")
+    # The late fallback must not repeat either a verified or uncertain effect,
+    # including when an earlier trigger made the original provider call.
+    monkeypatch.setenv("BATCH_TRIGGER_SCHEDULE", "43 7 * * *")
+    monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 12, 19, 10, 45, tzinfo=MSK))
     if provider_result == "unknown":
         with pytest.raises(ValueError, match="unresolved Lordchrist provider effect"):
             publisher.run_scheduled_batch(tmp_path, github_get=github_get, github_token="fixture")
@@ -2524,7 +2526,17 @@ def test_batch_workflow_uses_shared_lock_and_exact_slot_triggers() -> None:
     workflow = yaml.safe_load((ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text())
     # YAML 1.1 parses the key 'on' as True.
     schedules = [item["cron"] for item in workflow[True]["schedule"]]
-    assert {"0 7 * * *", "23 7 * * *", "0 12 * * *", "23 12 * * *", "0 17 * * *", "23 17 * * *"} <= set(schedules)
+    assert {
+        "0 7 * * *",
+        "23 7 * * *",
+        "43 7 * * *",
+        "0 12 * * *",
+        "23 12 * * *",
+        "43 12 * * *",
+        "0 17 * * *",
+        "23 17 * * *",
+        "43 17 * * *",
+    } <= set(schedules)
     assert "github.event.schedule" in workflow["run-name"]
     jobs = workflow["jobs"]
     writer = jobs["quote-v6"]
@@ -2655,6 +2667,12 @@ def test_scheduled_entrypoint_one_two_and_three_slots_end_to_end(
         prior_calls = len(calls)
         again = publisher.run_scheduled_batch(tmp_path, github_get=github_get, github_token="fixture")
         assert not again["sent"] and len(calls) == prior_calls
+        # A late same-slot fallback after success or an unplanned slot cannot send again.
+        fallback_now = now.replace(minute=45)
+        monkeypatch.setattr(publisher, "utc_now", lambda now=fallback_now: now)
+        monkeypatch.setenv("BATCH_TRIGGER_SCHEDULE", {10: "43 7 * * *", 15: "43 12 * * *", 20: "43 17 * * *"}[hour])
+        fallback = publisher.run_scheduled_batch(tmp_path, github_get=github_get, github_token="fixture")
+        assert not fallback["sent"] and len(calls) == prior_calls
     assert len(calls) == count and (state / publisher.STATE_LEDGER).read_bytes() == original
     saved = QuoteBatchLedger.model_validate_json((state / publisher.BATCH_STATE_LEDGER).read_text())
     assert [saved.entries[post.publication_id].message_id for post in queue.posts] == [99801 + i for i in range(count)]
@@ -3470,7 +3488,11 @@ def test_missed_planned_slot_never_catches_up_on_a_later_slot_or_day(slots, miss
 
 @pytest.mark.parametrize(
     ("trigger", "hour"),
-    [("23 7 * * *", 10), ("23 12 * * *", 15), ("23 17 * * *", 20)],
+    [
+        (f"{minute} {utc_hour} * * *", local_hour)
+        for minute in (23, 43)
+        for utc_hour, local_hour in ((7, 10), (12, 15), (17, 20))
+    ],
 )
 def test_backup_trigger_admits_only_its_open_batch_slot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trigger: str, hour: int
@@ -3486,7 +3508,9 @@ def test_backup_trigger_admits_only_its_open_batch_slot(
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.setenv("TRIGGER_SCHEDULE", trigger)
-    monkeypatch.setattr(publisher, "utc_now", lambda: datetime(2026, 12, 19, hour, 25, tzinfo=MSK))
+    monkeypatch.setattr(
+        publisher, "utc_now", lambda: datetime(2026, 12, 19, hour, 45 if trigger.startswith("43 ") else 25, tzinfo=MSK)
+    )
     monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: {"status": "candidate"})
     monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda *_a: pytest.fail("unexpected V6 fallback"))
     with pytest.raises(SystemExit) as exited:
@@ -3499,7 +3523,9 @@ def test_backup_trigger_admits_only_its_open_batch_slot(
     ]
 
 
-@pytest.mark.parametrize("trigger", ["23 12 * * *", "0 17 * * *", "23 17 * * *"])
+@pytest.mark.parametrize(
+    "trigger", ["43 7 * * *", "23 12 * * *", "43 12 * * *", "0 17 * * *", "23 17 * * *", "43 17 * * *"]
+)
 def test_new_batch_only_triggers_do_not_activate_legacy_v6(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trigger: str
 ) -> None:
