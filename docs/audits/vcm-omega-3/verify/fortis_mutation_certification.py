@@ -134,16 +134,16 @@ def main() -> int:
         if rc == 0:
             survivors.append((name, relative))
 
+    # Only these files are ever mutated, so only they have to come back clean.
+    watched = [relative for _name, relative, _original, _mutant, _tests in MUTANTS]
     dirty = subprocess.run(
-        ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+        ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no", "--", *watched],
         capture_output=True,
         text=True,
         check=False,
     ).stdout
-    # This script's own transcript is written into the tree by the caller.
-    dirty = "\n".join(line for line in dirty.splitlines() if "fortis_mutation_certification.log" not in line)
     if dirty:
-        print(f"ERROR  the tree is dirty after certification:\n{dirty}")
+        print(f"ERROR  a mutated file did not come back clean:\n{dirty}")
         return 2
 
     print(f"\n{len(MUTANTS) - len(survivors)}/{len(MUTANTS)} mutants killed")
