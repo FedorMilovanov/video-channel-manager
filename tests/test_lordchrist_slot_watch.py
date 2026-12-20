@@ -12,6 +12,13 @@ from scripts import lordchrist_slot_watch as watch
 
 NOW = datetime(2026, 12, 13, 11, tzinfo=UTC)
 SHA = "a" * 40
+BATCH_ACTIVATION_PRESENT = watch._batch_activation_present
+
+
+@pytest.fixture(autouse=True)
+def legacy_release_by_default(monkeypatch):
+    # Most historical tests exercise V6 specifically, not the active successor.
+    monkeypatch.setattr(watch, "_batch_activation_present", lambda: False)
 
 
 def _run(**patch):
@@ -123,6 +130,28 @@ def test_attempted_and_skipped_heads_are_not_missing_runs(monkeypatch, quiz):
     row.state = "skipped"
     assert watch.observe("quiz", SHA, NOW)["status"] == "skipped"
     assert watch.observe("quiz", SHA, NOW + timedelta(days=1))["status"] == "not_due"
+
+
+def test_active_batch_is_never_reported_as_legacy_complete(monkeypatch, tmp_path):
+    activation = tmp_path / "content/telegram/lordchrist/quote-batch-activation.json"
+    activation.parent.mkdir(parents=True)
+    activation.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(watch, "ROOT", tmp_path)
+    monkeypatch.setattr(watch, "_batch_activation_present", BATCH_ACTIVATION_PRESENT)
+    monkeypatch.setattr(watch, "_get", lambda _path: pytest.fail("legacy ledger must not be read"))
+    result = watch.observe("quote", SHA, NOW)
+    assert result == {"status": "unknown", "reason": "active quote batch is not supported by this observer"}
+    assert watch.incomplete(result)
+
+
+def test_invalid_batch_activation_is_incomplete_not_legacy(monkeypatch, tmp_path):
+    activation = tmp_path / "content/telegram/lordchrist/quote-batch-activation.json"
+    activation.parent.mkdir(parents=True)
+    activation.write_text("invalid", encoding="utf-8")
+    monkeypatch.setattr(watch, "ROOT", tmp_path)
+    monkeypatch.setattr(watch, "_batch_activation_present", BATCH_ACTIVATION_PRESENT)
+    monkeypatch.setattr(watch, "_get", lambda _path: pytest.fail("legacy ledger must not be read"))
+    assert watch.observe("quote", SHA, NOW)["status"] == "unknown"
 
 
 def test_quote_daily_limit_real_queue_and_target_binding(monkeypatch):

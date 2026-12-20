@@ -1,0 +1,75 @@
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h04_freshness_bound.py
+release=lordchrist-quiz-series-04-runtime.json items=8 sample=lordchrist-quiz-s04-melchizedek-greater
+360 -> 2026-12-01T16:00:00+00:00
+720 rejected: max publication lag must be between 1 and 360 minutes
+workflow sets MAX_PUBLICATION_LAG_MINUTES: 720 -> True
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h08_widget_1595_spof.py
+target 1596 is not_found, yet prepare fails: HTTPStatusError: Client error '404 Not Found' for url 'https://t.me/lordchrist/1595?embed=1'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+control message id used for every item: 1595
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h09_vk_flood_lock_steal.py
+holder: holder-acquired
+SECOND PROCESS ENTERED while holder alive: True
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h10_instagram_schema_import_order.py
+none 0 ["audit_findings", "audit_snapshots", "change_operations", "change_plans", "channels", "collection_memberships", "collections", "instagram_publications", "operation_attempts", "platform_accounts", "remote_videos", "workspaces"] 
+production 0 ["audit_findings", "audit_snapshots", "change_operations", "change_plans", "channels", "collection_memberships", "collections", "instagram_publications", "operation_attempts", "platform_accounts", "remote_videos", "workspaces"] 
+local_resumable 0 ["audit_findings", "audit_snapshots", "change_operations", "change_plans", "channels", "collection_memberships", "collections", "instagram_publications", "instagram_resumable_uploads", "operation_attempts", "platform_accounts", "remote_videos", "workspaces"] 
+cli_app 0 ["audit_findings", "audit_snapshots", "change_operations", "change_plans", "channels", "collection_memberships", "collections", "instagram_publications", "instagram_resumable_uploads", "operation_attempts", "platform_accounts", "remote_videos", "workspaces"] 
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h12_dispatch_claim_refusal.py
+To /tmp/tmpjsrf098o/remote.git
+   7cc2af2..86a168a  86a168abf6c8e51d0bb54765e9829808c045c29e -> state/x
+warning: remote HEAD refers to nonexistent ref, unable to checkout
+winner committed claim: 86a168abf6
+second process refused: Telegram intent already claimed; reconcile existing outcome, never resend
+remote ref: 86a168abf6
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h13_runtime_matrix.py
+legacy  _api_call   429        -> effect=confirmed_absent retryable=True retry_after=3
+legacy  _api_call   ConnectErr -> effect=not_dispatched retryable=True
+rich    sendRich    429        -> effect=confirmed_absent
+rich    sendRich    500        -> effect=may_exist
+rich    sendRich    ConnectErr -> TelegramRichProviderTransportError(may_have_been_dispatched=False)
+charnock post_json  429        -> raw HTTPStatusError status=429 (no provider_effect)
+retry budgets: MUTATION_TRANSPORT_RETRIES=0 (multichannel), RICH_MUTATION_TRANSPORT_RETRIES=0 (rich)
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h13_telegram_429_classification.py
+runtime A (_api_call): effect=confirmed_absent retryable=True retry_after=3
+runtime B (Charnock post_json): raw HTTPStatusError status=429; no provider_effect classification
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h16_import_orders.py
+OK   video_channel_manager.lordchrist_quiz 
+OK   video_channel_manager.telegram_editorial_hold 
+OK   video_channel_manager.telegram_multichannel_audio 
+OK   video_channel_manager.telegram_multichannel_payloads 
+OK   video_channel_manager.telegram_multichannel_release 
+OK   video_channel_manager.telegram_multichannel_state 
+OK   video_channel_manager.telegram_multichannel_transport 
+OK   video_channel_manager.telegram_multichannel_video 
+OK   video_channel_manager.telegram_publication_freshness 
+OK   video_channel_manager.telegram_release_review 
+OK   video_channel_manager.telegram_target_binding 
+OK   video_channel_manager.platforms.youtube.chapter_release 
+OK   video_channel_manager.platforms.youtube.writer 
+OK   video_channel_manager.editorial 
+OK   video_channel_manager.editorial.youtube_copy_safe 
+OK   video_channel_manager.telegram_publisher 
+OK   video_channel_manager.telegram_quote_runtime 
+OK   video_channel_manager.lordchrist_shorts 
+OK   video_channel_manager.lordchrist_shorts_snapshot_readiness 
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h19_verified_without_readback.py
+quote-v6 ledger: 30 entries, 30 published/verified
+sample: lordchrist-whitefield-self-denial state= published effect= verified published_at= 2026-12-15 07:26:00.050496+00:00
+readback evidence fields on the entry: ['publication_id']
+GenericSendReceipt has a public-readback field: False
+receipt.verified_at_utc is set from the local ACK clock (see _receipt): True
+exit=0
+##### docs/audits/2026-12-19-vcm-omega-ii/repro/h20_unmonitored_lane.py
+observed=None -> unmonitored | no observation for this queue
+quote_v6 in review_lanes when silent: False
+review_lanes size: 0
+exit=0

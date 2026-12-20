@@ -1,0 +1,36 @@
+# FORTIS current-tree validation — main-synced pre-push checkpoint
+
+Base: merge commit `36b76b3005ba1be49cb94876abf58ab555b3340b`, which syncs the working branch through `origin/main@1923ef804a2dcba4016badc1d4ee589225aa02c1`. The validation below covers the local H09 owner-snapshot revalidation change, its regression tests, and updated verification artifacts. It is local evidence only; it does not claim GitHub CI or production verification.
+
+## Targeted regressions
+
+Command:
+`PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py tests/test_workflow_path_closure.py tests/test_legendary_poet_illustrated_quiz.py tests/test_svodka_reconciliation_workflow.py`
+
+Result: **321 passed in 34.98s**.
+
+## Full suite and coverage
+
+Command:
+`PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest --cov=video_channel_manager --cov-report=term-missing --cov-report=json:coverage.json`
+
+Result: **7680 passed, 5 skipped, 27 subtests passed in 242.27s**. The coverage ratchet reports **356/356 modules at or above unchanged floors; total 90.731583%**. Measured modules: `flood_control.py` **95.21%**; `telegram_dispatch_claim.py` **90.81%**.
+
+## Static and workflow checks
+
+- `ruff check .`: passed.
+- `ruff format --check .`: **1659 files already formatted**.
+- `PYTHONPATH=src /tmp/vcmvenv/bin/mypy src --show-error-codes`: **Success, no issues in 356 source files**.
+- PyYAML parsed `legendary-poet-illustrated-quiz.yml` and `svodka-reconcile-skipped-send.yml`; the extracted Legendary Poet `Apply exact outcome and verify protected state` step passed `bash -n`.
+- `git diff --check`: passed.
+
+## Safety evidence
+
+- `fortis_h09_lock.py`: **4/4**; `fortis_h12_claim.py`: **3/3**.
+- H09 focused TOCTOU/serialization set: **7 passed in 1.21s**, including serialized stale-to-live replacement, same-inode and new-inode replacements after owner revalidation, POSIX process serialization, simulated `msvcrt` retry/unlock, guard recovery after process exit, and same-host three-token foreign-nonce release.
+- `fortis_mutation_certification.py`: **14/14 mutants killed**; watched source files were restored byte-for-byte. F_M14 specifically proves that changing the lock payload while preserving inode, size, and `mtime_ns` is rejected.
+- `fortis_patch_reproduction.py`: **8/8** original-base paths and **20/20** main-synced paths byte-identical; main-synced reproduction is pinned to `origin/main@1923ef80`.
+
+## Explicit limits and CI status
+
+The `msvcrt` branch was simulated on Linux; no actual Windows Python runtime was available locally. No live VK/Telegram provider calls, real publications, or provider mutations were made; tests used local/mock fixtures. At this checkpoint the updated local diff had not yet been pushed, so exact-head hosted CI was **NOT VERIFIED**. The existing remote checks apply to the older published head and do not certify this diff.

@@ -317,7 +317,11 @@ def _verify_quote_batch_effect_witness(
     This verifies protected state, not queue/editorial admission or permission to
     send. The batch writer must separately bind the actual queue and gates.
     """
-    from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX
+    from video_channel_manager.telegram_dispatch_claim import (
+        REMOTE_CLAIM_INTENT_PREFIX,
+        claim_lease_path,
+        verify_committed_dispatch_claim,
+    )
     from video_channel_manager.telegram_multichannel_cli import _require_state_origin, _state_git
     from video_channel_manager.telegram_state import verify_persisted_intent
 
@@ -347,7 +351,8 @@ def _verify_quote_batch_effect_witness(
     evidence = Path("content/telegram/lordchrist/dispatches/quote-batch") / f"{run}-{attempt}"
     ledger_rel = path.relative_to(state_root)
     dispatch_rel, claim_rel, outcome_rel = (evidence / name for name in ("dispatch.json", "claim.json", "outcome.json"))
-    required = (ledger_rel, dispatch_rel, claim_rel) if require_claim else (ledger_rel, dispatch_rel)
+    lease_rel = claim_lease_path(state_root / claim_rel).relative_to(state_root)
+    required = (ledger_rel, dispatch_rel, claim_rel, lease_rel) if require_claim else (ledger_rel, dispatch_rel)
     for item in required:
         relative = item.as_posix()
         if (state_root / item).resolve() != state_root / item:
@@ -356,13 +361,18 @@ def _verify_quote_batch_effect_witness(
             raise ValueError("batch effect witness requires tracked state and dispatch")
     if (state_root / outcome_rel).exists() or (state_root / outcome_rel).is_symlink():
         raise ValueError("batch effect witness already has an outcome; reconcile without replay")
-    if not require_claim and ((state_root / claim_rel).exists() or (state_root / claim_rel).is_symlink()):
-        raise ValueError("batch effect witness already has a claim; reconcile without replay")
+    if not require_claim and any(
+        (state_root / item).exists() or (state_root / item).is_symlink() for item in (claim_rel, lease_rel)
+    ):
+        raise ValueError("batch effect witness already has a claim or lease; reconcile without replay")
     if require_claim:
-        parents = _state_git(state_root, "rev-list", "--parents", "-n", "1", head).split()
-        changed = _state_git(state_root, "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines()
-        if len(parents) != 2 or parents[0] != head or changed != [claim_rel.as_posix()]:
-            raise ValueError("batch effect witness must follow the exact single-file claim commit")
+        verify_committed_dispatch_claim(
+            state_root,
+            state_root / claim_rel,
+            envelope.model_dump_json(),
+            head,
+            _state_git,
+        )
     committed = QuoteBatchLedger.model_validate(
         json.loads(
             _state_git(state_root, "show", f"{head}:{ledger_rel.as_posix()}"), object_pairs_hook=unique_json_object

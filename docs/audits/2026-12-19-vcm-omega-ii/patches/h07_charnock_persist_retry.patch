@@ -1,0 +1,37 @@
+--- a/scripts/lordchrist_charnock_reschedule.sh
++++ b/scripts/lordchrist_charnock_reschedule.sh
+@@ -45,11 +45,29 @@
+     exit 3
+   fi
+   git -C "$state_dir" commit -m "chore(lordchrist): Charnock scheduled reissue $PUBLICATION_ID ($1)"
+-  git -C "$state_dir" push origin HEAD:state/lordchrist-telegram
+-  local local_sha remote_sha
+-  local_sha="$(git -C "$state_dir" rev-parse HEAD)"
+-  remote_sha="$(git ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
+-  [[ "$local_sha" == "$remote_sha" ]] || exit 3
++  local attempt
++  for attempt in 1 2; do
++    if git -C "$state_dir" push origin HEAD:state/lordchrist-telegram; then
++      local local_sha remote_sha
++      local_sha="$(git -C "$state_dir" rev-parse HEAD)"
++      remote_sha="$(git ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
++      if [[ "$local_sha" == "$remote_sha" ]]; then
++        return 0
++      fi
++    fi
++    # Re-base the exact local receipt onto the competing remote head and retry
++    # once. The receipt bytes are never rewritten; a conflict aborts the retry
++    # and leaves the local evidence for the always() artifact upload.
++    git -C "$state_dir" fetch -q origin state/lordchrist-telegram || true
++    if git -C "$state_dir" rebase FETCH_HEAD; then
++      continue
++    fi
++    git -C "$state_dir" rebase --abort || true
++    echo "Charnock receipt push conflict for $1; local ledger preserved for evidence recovery" >&2
++    exit 3
++  done
++  echo "Charnock receipt push failed for $1; local ledger preserved for evidence recovery" >&2
++  exit 3
+ }
+ 
+ current_main_ci

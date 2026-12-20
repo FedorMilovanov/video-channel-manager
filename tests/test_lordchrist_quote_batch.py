@@ -1760,6 +1760,7 @@ def test_cross_track_batch_witness_allows_only_exact_committed_own_intent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from video_channel_manager.lordchrist_cross_track_effect_guard import require_no_cross_track_unresolved_effects
+    from video_channel_manager.telegram_dispatch_claim import claim_lease_path
 
     publisher, queue, ledger, envelope, state_root, _origin, _evidence = _offline_batch_intent_fixture(
         tmp_path, monkeypatch
@@ -1794,6 +1795,30 @@ def test_cross_track_batch_witness_allows_only_exact_committed_own_intent(
         )["clear"]
         is True
     )
+    claim = state_root / _evidence / "claim.json"
+    lease = claim_lease_path(claim)
+    lease_document = json.loads(lease.read_text(encoding="utf-8"))
+    lease_document["envelope_sha256"] = "sha256:" + "0" * 64
+    lease.write_text(json.dumps(lease_document, sort_keys=True) + "\n", encoding="utf-8")
+    git = publisher._state_git
+    lease_relative = lease.relative_to(state_root).as_posix()
+    git(state_root, "add", "--", lease_relative)
+    git(
+        state_root,
+        "-c",
+        "user.name=fixture",
+        "-c",
+        "user.email=fixture@example.test",
+        "commit",
+        "--no-gpg-sign",
+        "-m",
+        "mutated claim lease",
+    )
+    git(state_root, "push", "origin", "HEAD:state/lordchrist-telegram")
+    with pytest.raises(ValueError, match="not the exact claim-and-lease commit"):
+        require_no_cross_track_unresolved_effects(
+            **params, own_quote_batch_intent=envelope, require_quote_batch_claim=True
+        )
     with pytest.raises(ValueError, match="quote_batch="):
         require_no_cross_track_unresolved_effects(**params)
 

@@ -1,0 +1,443 @@
+name: Lordchrist new quote-v6 publisher
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Publisher action (migrate-attribution-spacing-v6 rebinds seven pending cards without sending)
+        required: true
+        type: choice
+        options:
+          - migrate-attribution-spacing-v6
+          - skip-blocked
+          - publish
+      publication_id:
+        description: Exact strict-next publication ID (manual publish or skip-blocked)
+        required: false
+        type: string
+      confirm:
+        description: Confirm with MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
+        required: false
+        type: string
+      reason:
+        description: Evidenced item-specific rights blocker note (skip-blocked only)
+        required: false
+        type: string
+  schedule:
+    # Early UTC attempts tolerate delayed GitHub cron delivery. The 07:00/07:23
+    # UTC triggers open the 10:00 MSK slot directly; 10:00/12:00 UTC are later
+    # in-window fallbacks if earlier events run before the slot opens. The
+    # protected daily ledger gate permits at most one verified publication.
+    - cron: "7 1 * * *"
+    - cron: "37 3 * * *"
+    - cron: "13 5 * * *"
+    # 07:00 UTC = 10:00 Europe/Moscow, never add timezone here.
+    # The exact release starts no earlier than Sunday 2026-11-08.
+    - cron: "0 7 * * *"
+    # Offset fallback for GitHub top-of-hour congestion. All triggers target
+    # the SAME morning slot and durable ledger; never two daily quotes.
+    - cron: "23 7 * * *"
+    - cron: "0 10 * * *"
+    - cron: "0 12 * * *"
+
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+
+jobs:
+  scheduled-admission:
+    # Read-only scheduling hint; never grants permission to mutate.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: lordchrist-quote-v6-admission-${{ github.run_id }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      requires_writer: ${{ steps.admission.outputs.requires_writer }}
+    env:
+      PYTHONPATH: src:.
+    steps:
+      - name: Check out exact scheduled runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal Telegram runtime
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
+
+      - name: Read protected state snapshot without write credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check whether scheduled quote needs the shared writer
+        id: admission
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from scripts import lordchrist_quote_v6_publisher as publisher
+          from video_channel_manager.telegram_quote_status import REPLENISHMENT_THRESHOLD
+
+          root = Path(".")
+          queue = publisher.dispatch_release_and_queue(root)
+          ledger = publisher.load_ledger(root / publisher.STATE_PATH / publisher.STATE_LEDGER, queue)
+          publisher.guard_cross_track(root)
+          now = publisher.utc_now()
+          post, reason = publisher.strict_next_post(queue, ledger)
+
+          def report(status, detail):
+              # Reasons come from the validated queue and local schedule gates.
+              line = f"Quote V6 admission: {status}: {detail}"
+              print(line)
+              if status in {"blocked", "expired", "low", "complete"}:
+                  print(f"::warning::{line}")
+              summary = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary:
+                  with open(summary, "a", encoding="utf-8") as out:
+                      print(line, file=out)
+
+          if post is not None:
+              # Inventory is not an eligibility forecast or an authorization.
+              pending = sum(entry.state == "pending" for entry in ledger.entries.values())
+              if pending <= REPLENISHMENT_THRESHOLD:
+                  report("low", f"{pending} pending; prepare a reviewed successor release")
+              reason = publisher.daily_slot_closed_reason(
+                  ledger, mode="scheduled", scheduled_slot="morning", now=now
+              )
+              if reason is None and now.astimezone(publisher.MOSCOW).hour < 10:
+                  reason = "scheduled_slot_not_open_yet"
+              if reason is None:
+                  try:
+                      publisher.validate_schedule("scheduled", now)
+                  except ValueError as exc:
+                      report("expired" if now.astimezone(publisher.MOSCOW).hour >= 21 else "blocked",
+                             f"{post.publication_id}: {exc}")
+                      raise
+          required = post is not None and reason is None
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              if required:
+                  deadline = now.astimezone(publisher.MOSCOW).replace(hour=21, minute=0, second=0, microsecond=0)
+                  print(f"deadline={deadline.isoformat()}", file=out)
+              print(f"requires_writer={str(required).lower()}", file=out)
+          if required:
+              report("eligible", post.publication_id)
+          elif post is None:
+              if reason != "queue complete":
+                  retry = publisher.review_failed_retry(root, queue, ledger, now)
+                  timing = f"; not before {retry.not_before.isoformat()}" if retry.not_before else ""
+                  report("blocked", f"{reason}; {retry.disposition}: {retry.reason}{timing}; no automatic retry")
+                  raise ValueError("Quote V6 queue blocked; reconcile without replay")
+              report("complete", f"{reason}; 0 pending; a reviewed successor release is required")
+          else:
+              report("closed", f"{post.publication_id}: {reason}")
+          PY
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+
+      - name: Wait for exact current-main CI outside the writer lock
+        if: steps.admission.outputs.requires_writer == 'true'
+        env:
+          ADMISSION_DEADLINE: ${{ steps.admission.outputs.deadline }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 420 --admission-deadline "$ADMISSION_DEADLINE"
+
+  quote-v6:
+    needs: scheduled-admission
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'schedule' && needs.scheduled-admission.result == 'success' &&
+            needs.scheduled-admission.outputs.requires_writer == 'true') ||
+           (github.event_name == 'workflow_dispatch' && needs.scheduled-admission.result == 'skipped')) }}
+    concurrency:
+      group: lordchrist-telegram-publisher
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src:.
+      STATE_DIR: .state/lordchrist
+      STATE_BRANCH: state/lordchrist-telegram
+      STATE_LEDGER: content/telegram/lordchrist/quote-v6-publication-ledger.json
+      GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
+      LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
+    steps:
+      - name: Check out current exact main release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal Telegram runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
+
+      - name: Check out separate shared state writer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Require verified current-main CI before any new state or provider mutation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 0
+
+      - name: Determine exact v6 invocation
+        id: invocation
+        shell: bash
+        env:
+          V6_ACTION: ${{ inputs.action }}
+          V6_PUBLICATION_ID: ${{ inputs.publication_id }}
+          V6_CONFIRM: ${{ inputs.confirm }}
+          V6_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+            echo "mode=scheduled" >> "$GITHUB_OUTPUT"
+            echo "migrate=false" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Only the current owner-approved action set is exposed; retired commands remain CLI-refused.
+          if [[ "$V6_ACTION" != "publish" && "$V6_ACTION" != "migrate-attribution-spacing-v6" && "$V6_ACTION" != "skip-blocked" ]]; then
+            echo "::error::Retired v6 state mutation cannot run on the advanced production ledger" >&2
+            exit 2
+          fi
+          if [[ "$V6_ACTION" == "migrate-attribution-spacing-v6" ]]; then
+            [[ -z "$V6_PUBLICATION_ID" ]] || exit 2
+            [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_ACTOR" == "FedorMilovanov" && "$GITHUB_RUN_ATTEMPT" == "1" ]] || exit 2
+            [[ "$V6_CONFIRM" =~ ^MIGRATE:attribution-spacing-v6:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || exit 2
+            echo "migrate=true" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
+            echo "migration_command=migrate-attribution-spacing-v6" >> "$GITHUB_OUTPUT"
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$V6_ACTION" == "skip-blocked" ]]; then
+            [[ "$V6_PUBLICATION_ID" =~ ^lordchrist-[a-z0-9][a-z0-9-]{4,100}$ ]] || exit 2
+            [[ "$V6_CONFIRM" == "SKIP:$V6_PUBLICATION_ID" ]] || exit 2
+            [[ "${#V6_REASON}" -ge 20 ]] || exit 2
+            echo "migrate=false" >> "$GITHUB_OUTPUT"
+            echo "skip_blocked=true" >> "$GITHUB_OUTPUT"
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$V6_ACTION" == "publish" ]] || exit 2
+          # Historical first canary lordchrist-ryle-religion-cost is already verified; allow any valid strict-next ID.
+          [[ "$V6_PUBLICATION_ID" =~ ^lordchrist-[a-z0-9][a-z0-9-]{4,100}$ ]] || exit 2
+          [[ "$V6_CONFIRM" == "PUBLISH:$V6_PUBLICATION_ID" ]] || exit 2
+          echo "initialize=false" >> "$GITHUB_OUTPUT"
+          echo "migrate=false" >> "$GITHUB_OUTPUT"
+          echo "skip_blocked=false" >> "$GITHUB_OUTPUT"
+          echo "mode=manual" >> "$GITHUB_OUTPUT"
+
+      - name: Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)
+        if: steps.invocation.outputs.migrate == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V6_CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          echo "V6_MIGRATION_PARENT_SHA=$parent_sha" >> "$GITHUB_ENV"
+          python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}" --confirm "$V6_CONFIRM"
+
+      - name: Persist checked queue rebind in shared state before any future send
+        if: steps.invocation.outputs.migrate == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$V6_MIGRATION_PARENT_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$V6_MIGRATION_PARENT_SHA" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "$STATE_LEDGER"
+          git -C "$STATE_DIR" diff --cached --quiet && {
+            echo "No state migration was prepared: refusing a no-op success" >&2
+            exit 3
+          }
+          [[ "$(git -C "$STATE_DIR" diff --cached --name-only)" == "$STATE_LEDGER" ]]
+          git -C "$STATE_DIR" commit -m "Rebind pending @lordchrist editorial revision [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 3
+
+      - name: Isolate item with unresolved rights blocker in shared state (no send)
+        if: steps.invocation.outputs.skip_blocked == 'true'
+        shell: bash
+        env:
+          BLOCKED_PUBLICATION_ID: ${{ inputs.publication_id }}
+          BLOCKED_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          python -m scripts.lordchrist_quote_v6_publisher skip-blocked \
+            --publication-id "$BLOCKED_PUBLICATION_ID" \
+            --reason "$BLOCKED_REASON"
+          git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "$STATE_LEDGER"
+          git -C "$STATE_DIR" diff --cached --quiet && exit 3
+          git -C "$STATE_DIR" commit -m "Isolate rights-blocked quote-v6 item $BLOCKED_PUBLICATION_ID [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 3
+
+      - name: Preflight exact Telegram bot and prepare one quote (no provider write)
+        id: prepare
+        if: steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
+        shell: bash
+        env:
+          EXPECTED_V6_PUBLICATION_ID: ${{ inputs.publication_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .runtime
+          args=(prepare --mode "${{ steps.invocation.outputs.mode }}")
+          if [[ "${{ steps.invocation.outputs.mode }}" == "manual" ]]; then
+            args+=(--publication-id "$EXPECTED_V6_PUBLICATION_ID")
+          fi
+          set +e
+          prepare_json="$(python -m scripts.lordchrist_quote_v6_publisher "${args[@]}")"
+          result=$?
+          set -e
+          [[ -z "$prepare_json" ]] || printf '%s\n' "$prepare_json"
+          if [[ "$result" -eq 3 ]]; then
+            reason="$(PREPARE_JSON="$prepare_json" python -c 'import json, os; data = json.loads(os.environ.get("PREPARE_JSON") or "{}"); reason = str(data.get("reason") or "no_op"); detail = str(data.get("detail") or ""); print((f"{reason}: {detail}" if detail else reason)[:500])' 2>/dev/null || echo "no_op")"
+            echo "::notice title=lordchrist-quote-v6-prepare::${reason}"
+            if [[ "$reason" == editorial_hold* || "$reason" == *"blocked"* ]]; then
+              echo "::warning title=lordchrist-quote-v6-hold::${reason}"
+            fi
+            echo "prepared=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$result" -eq 0 ]] || exit "$result"
+          echo "prepared=true" >> "$GITHUB_OUTPUT"
+
+      - name: Persist immutable pre-send intent in shared state
+        id: intent
+        if: steps.prepare.outputs.prepared == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="content/telegram/lordchrist/dispatches/v6/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$STATE_DIR/$evidence"
+          cp .runtime/lordchrist-v6-dispatch.json "$STATE_DIR/$evidence/dispatch.json"
+          cp .runtime/lordchrist-v6-target-proof.json "$STATE_DIR/$evidence/target-proof.json"
+          git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "$STATE_LEDGER" "$evidence"
+          git -C "$STATE_DIR" diff --cached --quiet && exit 3
+          git -C "$STATE_DIR" commit -m "Record quote-v6 intent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          git -C "$STATE_DIR" fetch --no-tags origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
+          git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$evidence/dispatch.json" > .runtime/v6-persisted-dispatch.json
+          cmp -s .runtime/lordchrist-v6-dispatch.json .runtime/v6-persisted-dispatch.json || exit 3
+          echo "persisted=true" >> "$GITHUB_OUTPUT"
+
+      - name: Re-prove exact current-main CI before Telegram sendMessage
+        id: final_quality
+        if: steps.intent.outputs.persisted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 0
+
+      - name: Send exactly one v6 message with HTML quote formatting
+        id: send
+        if: steps.intent.outputs.persisted == 'true' && steps.final_quality.outcome == 'success'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          set +e
+          python -m scripts.lordchrist_quote_v6_publisher send
+          status=$?
+          set -e
+          echo "result=$status" >> "$GITHUB_OUTPUT"
+          # Never abort before the durable outcome is archived and applied. A
+          # non-zero publisher exit is reported by the persist step below, after
+          # the exact outcome has been persisted; the job still fails.
+          echo "send_exit=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Fail when the provider runtime left no durable outcome
+        if: ${{ !cancelled() && steps.send.outputs.send_exit != '0' && !hasFiles('.runtime/lordchrist-v6-outcome.json') }}
+        shell: bash
+        run: |
+          echo "no durable outcome artifact for a non-zero publisher exit; intent is non-replayable" >&2
+          exit 5
+
+      - name: Archive Telegram outcome for recovery without retries
+        if: ${{ !cancelled() && steps.send.outputs.result != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lordchrist-v6-outcome-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .runtime/lordchrist-v6-outcome.json
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: true
+
+      - name: Persist verified publication or uncertain-effect blocker
+        # A failed artifact upload must not suppress the primary protected-state write.
+        if: ${{ !cancelled() && steps.send.outputs.result != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="content/telegram/lordchrist/dispatches/v6/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cp .runtime/lordchrist-v6-outcome.json "$STATE_DIR/$evidence/outcome.json"
+          git -C "$STATE_DIR" add -- "$STATE_LEDGER" "$evidence"
+          git -C "$STATE_DIR" diff --cached --quiet && exit 3
+          git -C "$STATE_DIR" commit -m "Record quote-v6 provider outcome $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          status="${{ steps.send.outputs.result }}"
+          if [[ "$status" != "0" ]]; then
+            echo "Uncertain v6 provider effect; do not retry without reconciliation" >&2
+            exit "$status"
+          fi
