@@ -130,3 +130,27 @@ def test_daily_readback_is_not_a_second_sender():
     block = script.split('if [[ "${RECOVERY_MODE:-send}" == "reconcile" ]]; then', 1)[1].split("stage prepare", 1)[0]
     assert "stage reconcile" in block and "exit 0" in block
     assert "stage send" not in block
+
+
+def test_operational_docs_reflect_merged_v4_without_claiming_delivery() -> None:
+    current_state = (ROOT / "docs/operations/current-state.md").read_text(encoding="utf-8")
+    state_section = current_state.split("- **Charnock recovery V4 schedule", 1)[1].split(
+        "- **24 November read-only checkpoint", 1
+    )[0]
+    v4_runbook = (ROOT / "docs/operations/charnock-recovery-calendar-v4-draft.md").read_text(encoding="utf-8")
+    publisher_runbook = (ROOT / "docs/operations/lordchrist-telegram-publisher.md").read_text(encoding="utf-8")
+
+    assert "implementation merged in PR #1313" in state_section
+    assert "unmerged V4 branch changes" not in state_section
+    assert "until merge" not in state_section
+    assert "no V4 in-window dispatch has been demonstrated" in state_section
+    assert "Keep #997 open" in state_section
+
+    assert "PR #1313 merged the guarded owner-only manual workflow fallback into `main`" in v4_runbook
+    assert "After this change is merged" not in v4_runbook
+    assert "The owner-only fallback is now present on `main`" in v4_runbook
+
+    assert "merged in PR #1317" in publisher_runbook
+    assert "present in the merged `main` implementation (PR #1317)" in publisher_runbook
+    assert "does not prove live writer execution" in publisher_runbook
+    assert "These local changes are not evidence" not in publisher_runbook

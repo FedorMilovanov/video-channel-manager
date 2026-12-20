@@ -322,20 +322,21 @@ reconciliation; never replay it blindly. Previous V6 receipts are not changed.
 The batch admission and the send path before and after its durable claim also
 read the protected Charnock Telegraph ledger and refuse an unresolved, malformed
 or missing scheduled-reissue state; a verified reissue must bind the expected
-channel and a valid message ID. Locally, the Charnock V4 new-send shell also
-checks the exact protected quote-batch ledger before preparation and before the
-provider send; unresolved, malformed, stale, redirected or historically deleted
+channel and a valid message ID. The Charnock V4 new-send shell, merged in PR #1317,
+also checks the exact protected quote-batch ledger before preparation and before
+the provider send; unresolved, malformed, stale, redirected or historically deleted
 batch state blocks a new send. An absent ledger is accepted only after complete
 protected history shows no prior batch ledger or dispatch. The shell fetches
 full history if necessary; failure to do so blocks a send. Receipt-only Charnock
 reconciliation bypasses this new-send barrier, never a provider mutation. A
 failure after a durable claim requires reconciliation, never automatic replay.
-The local Charnock Python `prepare` and `send` stages enforce the same barrier
-even when invoked directly, and `send` rechecks it immediately before POST;
-the time window is checked after that recheck. The shell only expands shallow
-history, and both `verify` and `reconcile` remain receipt-only paths. These
-local changes are not evidence that either writer is deployed on main or that
-all operational and recovery behavior has been independently audited.
+The Charnock Python `prepare` and `send` stages enforce the same barrier even
+when invoked directly, and `send` rechecks it immediately before POST; the time
+window is checked after that recheck. The shell only expands shallow history,
+and both `verify` and `reconcile` remain receipt-only paths. Both guards are
+present in the merged `main` implementation (PR #1317), but code presence or
+passing CI does not prove live writer execution, an authorized provider effect,
+or an independent end-to-end audit of all recovery behavior.
 
 **Not an activation or a current publication authorization:** the repository
 contains no admitted successor activation/queue/review package. These files
