@@ -2,7 +2,7 @@
 
 **Дата обновления:** 2026-12-20 (`arena/a0915097`)
 **Интеграция с execution contract:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336))
-**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:142ed6e9d6963562983f60fc8ce4dfd8fec069f44144e4a420ac36a1340f87c5`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
+**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:d3228dbea42c4c3d29904da16a9995545dc359e28df78bc10d9b85511c202849`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
 
 ---
 
@@ -15,7 +15,7 @@
 | # | Дата (`13:00 MSK`) | `publication_id` | Категория | Правильный ответ | Ссылка после `\n\n` |
 |---|---|---|---|---|---|
 | 1 | `2027-01-10` | `lordchrist-quiz-s06-chronography-354` | Early Church / Calendar | 2 (`index 1`) | `Chronogr. 354, Dep. mart.` |
-| 2 | `2027-01-12` | `lordchrist-quiz-s06-micah-david-shepherd` | Scripture / LXX | 1 (`index 0`) | `Мих. 5:2; 2 Цар. 5:2; Мф. 2:6` |
+| 2 | `2027-01-12` | `lordchrist-quiz-s06-micah-david-shepherd` | Scripture / LXX | 1 (`index 0`) | `Мих. 5:2, 4; 2 Цар. 5:2; Мф. 2:6` |
 | 3 | `2027-01-14` | `lordchrist-quiz-s06-augustine-march25-dec25` | Patristics | 3 (`index 2`) | `Августин, О Троице IV.5.9` |
 | 4 | `2027-01-16` | `lordchrist-quiz-s06-magi-paidion-brephos` | Scripture / Greek Lexis | 4 (`index 3`) | `Мф. 2:11; Лк. 2:16–17` |
 | 5 | `2027-01-18` | `lordchrist-quiz-s06-katalyma-pandocheion` | Scripture / Greek Lexis | 2 (`index 1`) | `Лк. 2:7; 10:34; 22:11` |

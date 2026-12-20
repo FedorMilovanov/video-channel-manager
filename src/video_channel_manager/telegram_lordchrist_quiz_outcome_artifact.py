@@ -46,6 +46,40 @@ def artifact_name(run_id: str, run_attempt: str) -> str:
     return f"{ARTIFACT_NAME_PREFIX}{run_id}-{run_attempt}"
 
 
+def _require_matching_series_scope(
+    *, workflow_path: str | None, dispatch: GenericDispatchEnvelope, requested_publication_id: str
+) -> None:
+    if dispatch.publication_id != requested_publication_id:
+        raise ValueError("persisted dispatch publication differs from recovery request")
+    if workflow_path == WORKFLOW_PATH:
+        if not requested_publication_id.startswith("lordchrist-quiz-s04-"):
+            raise ValueError("requested publication_id is not a Series 04 quiz item")
+        return
+    if workflow_path == FUTURE_WORKFLOW_PATH:
+        pub_match = _FUTURE_PUBLICATION_RE.fullmatch(requested_publication_id)
+        if pub_match is None:
+            raise ValueError("requested publication_id is not a future Series 05+ quiz item")
+        rel_match = _FUTURE_RELEASE_RE.fullmatch(dispatch.release_id)
+        if rel_match is None:
+            raise ValueError("persisted dispatch release_id is not a future Series 05+ quiz release")
+        if pub_match.group(1) != rel_match.group(1):
+            raise ValueError("requested publication_id series differs from persisted dispatch release_id")
+        return
+    if dispatch.release_id in {"lordchrist-quiz-series-04-v1", "lordchrist-quiz-series-04-v2"}:
+        if not requested_publication_id.startswith("lordchrist-quiz-s04-"):
+            raise ValueError("requested publication_id is not a Series 04 quiz item")
+        return
+    rel_match = _FUTURE_RELEASE_RE.fullmatch(dispatch.release_id)
+    if rel_match is not None:
+        pub_match = _FUTURE_PUBLICATION_RE.fullmatch(requested_publication_id)
+        if pub_match is None:
+            raise ValueError("requested publication_id is not a future Series 05+ quiz item")
+        if pub_match.group(1) != rel_match.group(1):
+            raise ValueError("requested publication_id series differs from persisted dispatch release_id")
+        return
+    raise ValueError("persisted dispatch release_id is not an authorized Series 04+ quiz release")
+
+
 def prove_provider_outcome_artifact(
     *,
     run_payload: dict[str, Any],
@@ -86,20 +120,11 @@ def prove_provider_outcome_artifact(
         raise ValueError("persisted dispatch run id differs from archived-outcome recovery request")
     if dispatch.workflow_run_attempt != source_run_attempt:
         raise ValueError("persisted dispatch run attempt differs from archived-outcome recovery request")
-    if dispatch.publication_id != requested_publication_id:
-        raise ValueError("persisted dispatch publication differs from recovery request")
-    if workflow_path == WORKFLOW_PATH:
-        if not requested_publication_id.startswith("lordchrist-quiz-s04-"):
-            raise ValueError("requested publication_id is not a Series 04 quiz item")
-    else:
-        pub_match = _FUTURE_PUBLICATION_RE.fullmatch(requested_publication_id)
-        if pub_match is None:
-            raise ValueError("requested publication_id is not a future Series 05+ quiz item")
-        rel_match = _FUTURE_RELEASE_RE.fullmatch(dispatch.release_id)
-        if rel_match is None:
-            raise ValueError("persisted dispatch release_id is not a future Series 05+ quiz release")
-        if pub_match.group(1) != rel_match.group(1):
-            raise ValueError("requested publication_id series differs from persisted dispatch release_id")
+    _require_matching_series_scope(
+        workflow_path=workflow_path,
+        dispatch=dispatch,
+        requested_publication_id=requested_publication_id,
+    )
 
     head_sha = str(run_payload.get("head_sha") or "")
     if head_sha != dispatch.github_sha:
@@ -316,6 +341,11 @@ def main(argv: list[str] | None = None) -> int:
         print(proof.model_dump_json())
         return 0
     if args.command == "validate":
+        _require_matching_series_scope(
+            workflow_path=None,
+            dispatch=dispatch,
+            requested_publication_id=args.publication_id,
+        )
         outcome = GenericProviderOutcome.model_validate(parse_evidence(args.outcome.read_text(encoding="utf-8")))
         validate_recovered_outcome(dispatch, outcome, requested_publication_id=args.publication_id)
         print(json.dumps({"valid": True, "publication_id": outcome.publication_id}, ensure_ascii=False))

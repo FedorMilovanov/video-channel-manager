@@ -571,6 +571,12 @@ jobs:
             echo "prepared lordchrist quiz series item produced no durable intent delta" >&2
             exit 3
           }
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote state branch moved before quiz series intent commit" >&2
+            exit 3
+          }
           git -C "$STATE_DIR" commit -m "Record lordchrist quiz series intent for run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
@@ -635,6 +641,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          [[ -f "$OUTCOME_PATH" ]] || {
+            echo "provider outcome artifact missing; intent remains non-replayable" >&2
+            exit 5
+          }
           python -m video_channel_manager.telegram_multichannel_cli apply-outcome \
             --release "${{ steps.gate.outputs.release_path }}" \
             --ledger "${{ steps.gate.outputs.ledger_path }}" \
@@ -646,6 +656,12 @@ jobs:
           git -C "$STATE_DIR" add -- \
             "${{ steps.gate.outputs.ledger_relative_path }}" \
             "$evidence_rel_dir/outcome.json"
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote state branch moved before quiz series outcome commit" >&2
+            exit 3
+          }
           git -C "$STATE_DIR" commit -m "Record lordchrist quiz series outcome for run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"

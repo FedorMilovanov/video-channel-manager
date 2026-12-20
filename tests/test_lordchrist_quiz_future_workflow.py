@@ -313,6 +313,17 @@ def test_future_quiz_workflow_contract_and_shared_lock() -> None:
     assert 'series_num="${BASH_REMATCH[1]}"' in gate_run
     assert "lordchrist-quiz-s${series_num}-" in gate_run
 
+    # CAS checks on intent persistence and outcome application + missing-outcome guard.
+    persist_run = next(step["run"] for step in job["steps"] if step.get("id") == "persist_intent")
+    apply_run = next(
+        step["run"]
+        for step in job["steps"]
+        if step.get("name") == "Apply exact outcome and persist terminal or blocking state"
+    )
+    assert '[[ "$remote_before" == "$parent_sha" ]]' in persist_run
+    assert '[[ "$remote_before" == "$parent_sha" ]]' in apply_run
+    assert '[[ -f "$OUTCOME_PATH" ]]' in apply_run
+
     # Reconcile steps must never receive bot tokens or secrets and must not block on unrelated CI.
     ci_gate_step = next(
         step
@@ -434,10 +445,13 @@ def test_approval_checked_once_at_exact_release_admission_not_per_slot(
         "target_mismatch",
         "writes_disabled",
         "missing_signoff",
+        "signoff_symlink",
         "non_dict_signoff",
         "wrong_signoff_series",
         "non_dict_review_item",
         "self_reviewed_item",
+        "invalid_review_url",
+        "tampered_release_items",
         "missing_historical_context",
         "missing_mixed_source_scripture",
         "missing_ledger",
@@ -476,6 +490,11 @@ def test_validate_admitted_series_slot_negative_cases(
         monkeypatch.setattr(quiz, "load_channel_profile", lambda _p: profile)
     elif case == "missing_signoff":
         signoff_path.unlink()
+    elif case == "signoff_symlink":
+        target = tmp_path / "signoff-target.json"
+        target.write_text(signoff_path.read_text(encoding="utf-8"), encoding="utf-8")
+        signoff_path.unlink()
+        signoff_path.symlink_to(target)
     elif case == "non_dict_signoff":
         signoff_path.write_text("[]\n", encoding="utf-8")
     elif case == "wrong_signoff_series":
@@ -490,6 +509,15 @@ def test_validate_admitted_series_slot_negative_cases(
         raw = json.loads(signoff_path.read_text(encoding="utf-8"))
         raw["items"][0]["reviewed_by"] = raw["items"][0]["prepared_by"]
         signoff_path.write_text(json.dumps(raw), encoding="utf-8")
+    elif case == "invalid_review_url":
+        raw = json.loads(signoff_path.read_text(encoding="utf-8"))
+        raw["items"][0]["review_url"] = (
+            "https://github.com/FedorMilovanov/video-channel-manager/pull/0#pullrequestreview-0"
+        )
+        signoff_path.write_text(json.dumps(raw), encoding="utf-8")
+    elif case == "tampered_release_items":
+        bad = release.model_copy(update={"items": tuple(reversed(release.items))})
+        monkeypatch.setattr(quiz, "load_quiz_release", lambda _p: bad)
     elif case == "missing_historical_context":
         raw = json.loads(signoff_path.read_text(encoding="utf-8"))
         series = quiz.load_quiz_series(quiz_dir / f"{SERIES_ID}.json")
@@ -1146,6 +1174,24 @@ def test_future_quiz_outcome_artifact_recovery_round_trip(
             source_run_attempt=attempt,
             requested_publication_id="lordchrist-quiz-s06-chronography-354",
             now=now,
+        )
+
+    cross_dispatch = tmp_path / "cross-dispatch.json"
+    cross_dispatch.write_text(
+        _mk_dispatch(dispatch_pub_id="lordchrist-quiz-s06-chronography-354").model_dump_json(),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="publication_id series differs from persisted dispatch release_id"):
+        outcome_art.main(
+            [
+                "validate",
+                "--dispatch",
+                str(cross_dispatch),
+                "--outcome",
+                str(recovered_path),
+                "--publication-id",
+                "lordchrist-quiz-s06-chronography-354",
+            ]
         )
 
 

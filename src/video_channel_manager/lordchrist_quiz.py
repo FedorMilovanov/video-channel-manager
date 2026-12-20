@@ -706,6 +706,9 @@ def series_state_check(series_id: str, state_checkout: Path) -> dict[str, int]:
 
 
 _FUTURE_SERIES_ID_RE = re.compile(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])\Z")
+_REVIEW_URL_RE = re.compile(
+    r"https://github\.com/FedorMilovanov/video-channel-manager/pull/[1-9][0-9]*#pullrequestreview-[1-9][0-9]*\Z"
+)
 
 
 def validate_admitted_series_slot(
@@ -724,6 +727,11 @@ def validate_admitted_series_slot(
     if not _FUTURE_SERIES_ID_RE.fullmatch(series_id):
         raise ValueError("admitted slot validation supports future series 05+ only")
 
+    spec_file = series_spec_path(series_id)
+    runtime_file = series_runtime_path(series_id)
+    if spec_file.is_symlink() or runtime_file.is_symlink():
+        raise ValueError("admitted future quiz series spec/runtime must not be symlinks")
+
     profile = load_channel_profile(PROFILE_PATH)
     binding = load_target_binding(BINDING_PATH, profile)
     series, release = _load_series_bundle(series_id)
@@ -734,7 +742,10 @@ def validate_admitted_series_slot(
         raise ValueError("quiz series release_id differs from the exact series version")
     if not release.release_authorized:
         raise ValueError("quiz series release is not authorized")
-    if release.reviewed_candidate_sha256 != candidate.candidate_digest():
+    if (
+        release.reviewed_candidate_sha256 != candidate.candidate_digest()
+        or release.candidate_digest() != candidate.candidate_digest()
+    ):
         raise ValueError("quiz series runtime does not match the checked-in spec")
     if release.profile_sha256 != profile.digest or release.target_binding_sha256 != binding.digest:
         raise ValueError("quiz series target or channel profile changed since authorization")
@@ -751,6 +762,8 @@ def validate_admitted_series_slot(
     require_execution_not_held(release)
 
     signoff_path = QUIZ_DIR / f"{series.series_id}-editorial-signoff.json"
+    if signoff_path.is_symlink() or not signoff_path.is_file():
+        raise ValueError("admitted future quiz series requires local editorial signoff")
     try:
         signoff = parse_evidence(signoff_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -793,8 +806,7 @@ def validate_admitted_series_slot(
             or not preparer.strip()
             or reviewer.strip().casefold() == preparer.strip().casefold()
             or not isinstance(review_url, str)
-            or not review_url.startswith("https://github.com/FedorMilovanov/video-channel-manager/pull/")
-            or "#pullrequestreview-" not in review_url
+            or _REVIEW_URL_RE.fullmatch(review_url) is None
             or any(review.get(field) is not True for field in item_requirements)
         ):
             raise ValueError(f"admitted future quiz editorial signoff invalid for {spec.publication_id}")
