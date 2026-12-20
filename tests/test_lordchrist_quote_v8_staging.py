@@ -522,3 +522,20 @@ def test_verify_quote_chain_no_replay_enforces_full_v6_v7_v8_archive() -> None:
             reused_rid_ledger,
             ancestors=((v6_queue, v6_ledger, v6_bytes), (v7_queue, v7_ledger, v7_bytes)),
         )
+
+
+def test_quote_batch_queue_rejects_duplicate_translation_sha256() -> None:
+    v7_queue = QuoteBatchQueue.model_validate_json(
+        (ROOT / "content/telegram/lordchrist/quote-batch-queue.json").read_text(encoding="utf-8")
+    )
+    first = v7_queue.posts[0].model_dump(mode="json")
+    payload = v7_queue.model_dump(mode="json")
+    payload["posts"][1] = {
+        **first,
+        "publication_id": v7_queue.posts[1].publication_id,
+        "research_id": v7_queue.posts[1].research_id,
+        "sequence": 2,
+        "source_span_sha256": v7_queue.posts[1].source_span_sha256,
+    }
+    with pytest.raises(ValueError, match="duplicate translation_sha256 in quote batch"):
+        QuoteBatchQueue.model_validate(payload)
