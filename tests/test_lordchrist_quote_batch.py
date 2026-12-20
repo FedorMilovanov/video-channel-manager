@@ -1336,8 +1336,14 @@ def test_advisory_calendar_fails_closed_on_missing_or_out_of_order_slots() -> No
         release_id=queue.release_id,
         queue_digest=queue.digest,
     )
+    # A one-card first or final day is valid, but still cannot cover a two-post queue.
+    partial = QuoteBatchCalendar(**common, slots=slots[:1])
+    from video_channel_manager.lordchrist_quote_batch import validate_batch_calendar
+
+    with pytest.raises(ValueError, match="queue order"):
+        validate_batch_calendar(partial, queue)
     with pytest.raises(ValueError, match="morning and evening"):
-        QuoteBatchCalendar(**common, slots=slots[:1])
+        QuoteBatchCalendar(**common, slots=(slots[0].model_copy(update={"slot": "midday"}),))
     with pytest.raises(ValueError, match="chronological"):
         QuoteBatchCalendar(**common, slots=slots[::-1])
     with pytest.raises(ValueError, match="repeats a publication"):
@@ -1345,8 +1351,6 @@ def test_advisory_calendar_fails_closed_on_missing_or_out_of_order_slots() -> No
             **common, slots=(slots[0], slots[1].model_copy(update={"publication_id": slots[0].publication_id}))
         )
     calendar = QuoteBatchCalendar(**common, slots=slots)
-    from video_channel_manager.lordchrist_quote_batch import validate_batch_calendar
-
     with pytest.raises(ValueError, match="release or queue"):
         validate_batch_calendar(calendar.model_copy(update={"queue_digest": sha256_prefixed("different")}), queue)
     with pytest.raises(ValueError, match="queue order"):
@@ -4268,3 +4272,57 @@ def test_cross_track_witness_rejects_existing_outcome_with_dispatching_ledger(
             research_ledger_path=state / "content/telegram/lordchrist/research-v2/publication-ledger.json",
             own_quote_batch_intent=envelope,
         )
+
+
+def test_single_card_evening_start_and_partial_boundary_days_never_backfill() -> None:
+    from datetime import date
+
+    old_queue, old_ledger = _make_terminal_v6_ledger()
+    raw = old_ledger.model_dump_json(indent=2).encode()
+    initial = _make_batch_queue(1)
+    queue = QuoteBatchQueue.model_validate(
+        {
+            **initial.model_dump(mode="json"),
+            "predecessor_queue_digest": old_queue.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(raw),
+        }
+    )
+    slot = QuoteBatchCalendarSlot(
+        scheduled_on=date(2026, 12, 20), slot="evening", publication_id=queue.posts[0].publication_id
+    )
+    common = dict(
+        schema_name="video-channel-manager.lordchrist-quote-batch-calendar",
+        schema_version=1,
+        release_id=queue.release_id,
+        queue_digest=queue.digest,
+    )
+    calendar = QuoteBatchCalendar(**common, slots=(slot,))
+    ledger = _make_batch_ledger(queue)
+
+    def preview(day: int, hour: int):
+        return preview_planned_batch_next(
+            calendar,
+            queue,
+            ledger,
+            predecessor_queue=old_queue,
+            predecessor_ledger=old_ledger,
+            predecessor_ledger_bytes=raw,
+            now=datetime(2026, 12, day, hour, 5, tzinfo=MSK),
+        )
+
+    assert preview(20, 10).publication_id is None
+    assert preview(20, 15).publication_id is None
+    assert preview(20, 20).publication_id == queue.posts[0].publication_id
+    assert preview(21, 10).publication_id is None  # no backfill
+    single_morning = slot.model_copy(update={"slot": "morning"})
+    assert QuoteBatchCalendar(**common, slots=(single_morning,)).slots == (single_morning,)
+    with pytest.raises(ValueError, match="morning and evening"):
+        QuoteBatchCalendar(**common, slots=(slot.model_copy(update={"slot": "midday"}),))
+    # A partial day cannot be used in the interior to quietly reduce daily cadence.
+    middle = (
+        slot.model_copy(update={"scheduled_on": date(2026, 12, 19), "publication_id": "a"}),
+        slot.model_copy(update={"scheduled_on": date(2026, 12, 20), "publication_id": "b"}),
+        slot.model_copy(update={"scheduled_on": date(2026, 12, 21), "publication_id": "c"}),
+    )
+    with pytest.raises(ValueError, match="morning and evening"):
+        QuoteBatchCalendar(**common, slots=middle)

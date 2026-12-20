@@ -298,7 +298,10 @@ The quote-v6 publisher workflow contains a successor-batch lane sharing the
 UTC trigger covers the 10:00 MSK morning window; the existing 12:00 UTC trigger
 covers 15:00 MSK midday for an activated batch; the added 17:00 UTC trigger
 covers 20:00 MSK evening. Midday is a no-op unless the reviewed calendar
-assigns that slot. Batch-only half-open dispatch windows are 10:00–11:00,
+assigns that slot. A first or final calendar day can contain one morning or
+evening card if only one accepted card or one remaining window is available;
+midday is never a standalone or second slot. This is a future plan, not permission
+to move or backfill an already missed card. Batch-only half-open dispatch windows are 10:00–11:00,
 15:00–16:00 and 20:00–21:00 Moscow time. The actual cron event must also be
 either its anchor or the same-slot offset attempt (07:00/07:23, 12:00/12:23,
 17:00/17:23 UTC respectively). The offset attempts are only additional opportunities,

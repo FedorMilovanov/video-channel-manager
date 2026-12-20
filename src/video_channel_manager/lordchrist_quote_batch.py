@@ -540,7 +540,7 @@ class QuoteBatchCalendarSlot(BaseModel):
 
 
 class QuoteBatchCalendar(BaseModel):
-    """Provider-inert 2–3 quote/day plan bound to an immutable batch digest."""
+    """Exact plan: 2–3/day, with a partial first or final day when needed."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -559,10 +559,14 @@ class QuoteBatchCalendar(BaseModel):
         keys = [(slot.scheduled_on, _SLOT_ORDER.index(slot.slot)) for slot in self.slots]
         if keys != sorted(set(keys)):
             raise ValueError("calendar slots must be unique and in chronological order")
-        for day in {slot.scheduled_on for slot in self.slots}:
+        days = {slot.scheduled_on for slot in self.slots}
+        boundary_days = {min(days), max(days)}
+        for day in days:
             slots = {slot.slot for slot in self.slots if slot.scheduled_on == day}
-            if slots not in ({"morning", "evening"}, {"morning", "midday", "evening"}):
-                raise ValueError("each planned day must contain morning and evening, with optional midday")
+            full_day = slots in ({"morning", "evening"}, {"morning", "midday", "evening"})
+            partial_boundary = day in boundary_days and slots in ({"morning"}, {"evening"})
+            if not (full_day or partial_boundary):
+                raise ValueError("planned days require morning and evening, optional midday, or a single boundary slot")
         return self
 
 
