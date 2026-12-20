@@ -259,6 +259,11 @@ def test_operator_handoff_prepares_service_account_and_tokenized_dry_run() -> No
     assert "Single-host scope" in readme
     assert "fsyncs the journal file and containing directory before POST" in readme
     assert "validates journal schema and every dispatch record" in readme
-    assert "accepted POST whose response is lost" in readme
-    assert "This README intentionally provides **no timer-enable command**" in readme
-    assert "systemctl enable --now" not in readme
+    assert "exact 40-hex `main` commit whose post-merge CI is green" in readme
+    assert "After any `main` advance, disable the timer using step 6" in readme
+    assert "lost-response regressions cover both quote-batch and Charnock" in readme
+    assert "only after step 4 and separate owner approval" in readme
+    assert readme.index("Pre-activation gate") < readme.index("systemctl enable --now")
+    assert readme.index("read-only GitHub GETs; no workflow-dispatch POST") < readme.index("systemctl enable --now")
+    assert "A running timer or accepted workflow-dispatch request is not a publication receipt" in readme
+    assert "No blind retry" not in readme
