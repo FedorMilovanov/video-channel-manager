@@ -204,3 +204,52 @@ def test_future_quiz_dispatch_is_bound_to_reviewed_snapshot(
     assert inputs["source_main_sha"] == client.main_sha
     assert inputs["release_digest"] == client.activation["release_digest"]
     assert client.dispatches == []
+
+
+def test_future_quiz_missing_writer_or_forbidden_activation_never_dispatches(
+    tmp_path: Path, future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]
+) -> None:
+    import urllib.error
+
+    client = QuizClient(future_data)
+    previous = client.get_json
+
+    def missing_writer(path: str) -> Any:
+        if path.startswith(f"actions/workflows/{cd.QUIZ_WORKFLOW}/runs?"):
+            raise urllib.error.HTTPError(path, 404, "not found", None, None)
+        return previous(path)
+
+    client.get_json = missing_writer  # type: ignore[method-assign]
+    now = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
+    report = cd.evaluate_and_dispatch(client, now_utc=now, state_dir=tmp_path, execute=True)
+    assert _lane(report, "quiz")["action"] == "evidence_unknown"
+    assert client.dispatches == []
+
+    def forbidden(path: str) -> Any:
+        if path.startswith(f"contents/{cd.QUIZ_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 403, "forbidden", None, None)
+        return previous(path)
+
+    client.get_json = forbidden  # type: ignore[method-assign]
+    report = cd.evaluate_and_dispatch(client, now_utc=now, state_dir=tmp_path, execute=True)
+    assert _lane(report, "quiz")["action"] == "evidence_unknown"
+    assert client.dispatches == []
+
+
+def test_future_quiz_active_shared_workflow_is_not_dispatched_again(
+    tmp_path: Path, future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]
+) -> None:
+    client = QuizClient(future_data)
+    previous = client.get_json
+
+    def active(path: str) -> Any:
+        if path.startswith(f"actions/workflows/{cd.QUIZ_WORKFLOW}/runs?"):
+            return {"workflow_runs": [{"status": "in_progress"}]}
+        return previous(path)
+
+    client.get_json = active  # type: ignore[method-assign]
+    report = cd.evaluate_and_dispatch(
+        client, now_utc=datetime(2026, 12, 23, 10, 5, tzinfo=UTC), state_dir=tmp_path, execute=True
+    )
+    assert _lane(report, "quiz")["reason"] == "workflow_run_active"
+    assert client.dispatches == []
