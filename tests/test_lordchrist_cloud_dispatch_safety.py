@@ -6,13 +6,13 @@ import os
 import urllib.error
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from scripts import lordchrist_cloud_dispatch as cd
-from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger
+from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger, QuoteBatchQueue, sha256_prefixed
 from video_channel_manager.telegram_models import SHA256_PATTERN
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +25,7 @@ def _b64(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _lane(report: dict[str, Any], name: str) -> dict[str, Any]:
-    return next(row for row in report["lanes"] if row["lane"] == name)
+    return cast(dict[str, Any], next(row for row in report["lanes"] if row["lane"] == name))
 
 
 def _track_directory_fsync(monkeypatch: pytest.MonkeyPatch, *, fail: bool = False) -> list[int]:
@@ -479,48 +479,168 @@ def test_future_published_timestamp_is_rejected_before_daily_cap_dispatch(tmp_pa
     assert client.dispatches == []
 
 
+def _report_contract_fixture(mode: str, *, dispatch_lane: str | None = None) -> dict[str, Any]:
+    quote = {
+        "lane": "quote-batch",
+        "action": "noop",
+        "reason": "no_quote_planned_for_slot",
+        "dispatched": False,
+    }
+    charnock = {
+        "lane": "charnock-v4",
+        "action": "noop",
+        "reason": "no_charnock_slot_today",
+        "dispatched": False,
+    }
+    if dispatch_lane == "quote-batch":
+        publication_id = "lordchrist-christmas-a01"
+        quote.update(
+            {
+                "action": "dispatch",
+                "reason": "open_slot_pending_strict_next",
+                "workflow": cd.QUOTE_WORKFLOW,
+                "publication_id": publication_id,
+                "slot_key": "2026-12-20:evening",
+                "inputs": {
+                    "action": "publish-batch",
+                    "publication_id": publication_id,
+                    "confirm": f"PUBLISH-BATCH:{publication_id}",
+                },
+                "dispatched": mode == "dispatch",
+            }
+        )
+        if mode == "dispatch":
+            quote["http_status"] = 204
+    elif dispatch_lane == "charnock-v4":
+        publication_id = "lordchrist-telegraph-charnock-06"
+        charnock.update(
+            {
+                "action": "dispatch",
+                "reason": "open_v4_slot_due",
+                "workflow": cd.CHARNOCK_WORKFLOW,
+                "publication_id": publication_id,
+                "slot_key": "2026-12-20",
+                "inputs": {"publication_id": publication_id, "confirm": cd.CHARNOCK_DISPATCH_CONFIRM},
+                "dispatched": mode == "dispatch",
+            }
+        )
+        if mode == "dispatch":
+            charnock["http_status"] = 204
+    elif dispatch_lane is not None:
+        raise ValueError(f"unsupported test lane: {dispatch_lane}")
+    return {
+        "observed_at": "2026-12-20T20:05:00+00:00",
+        "main_sha": "b" * 40,
+        "mode": mode,
+        "lanes": [
+            quote,
+            charnock,
+            {"lane": "quiz", "action": "noop", "reason": "series_04_expired_no_authority", "dispatched": False},
+        ],
+    }
+
+
+def _blocked_report_fixture() -> dict[str, Any]:
+    report = _report_contract_fixture("dispatch")
+    report["lanes"][0].update({"action": "blocked", "reason": "test_safety_hold"})
+    return report
+
+
+def _malformed_report(case: str) -> Any:
+    if case == "non-object":
+        return None
+    report = _report_contract_fixture("dispatch", dispatch_lane="quote-batch")
+    quote = report["lanes"][0]
+    if case == "unknown-mode":
+        report["mode"] = "unexpected"
+    elif case == "unhashable-mode":
+        report["mode"] = []
+    elif case == "unknown-status":
+        report["status"] = "unexpected"
+    elif case == "null-status":
+        report["status"] = None
+    elif case == "empty-lanes":
+        report["lanes"] = []
+    elif case == "missing-lane":
+        report["lanes"].pop(1)
+    elif case == "duplicate-lane":
+        report["lanes"][1] = dict(quote)
+    elif case == "missing-lane-name":
+        del quote["lane"]
+    elif case == "unknown-lane":
+        quote["lane"] = "unregistered-lane"
+    elif case == "missing-observed-at":
+        del report["observed_at"]
+    elif case == "naive-observed-at":
+        report["observed_at"] = "2026-12-20T20:05:00"
+    elif case == "invalid-main-sha":
+        report["main_sha"] = "not-a-git-sha"
+    elif case == "dispatch-not-sent":
+        quote["dispatched"] = False
+    elif case == "missing-http-status":
+        del quote["http_status"]
+    elif case == "bool-http-status":
+        quote["http_status"] = True
+    elif case == "wrong-workflow":
+        quote["workflow"] = cd.CHARNOCK_WORKFLOW
+    elif case == "invalid-slot-date":
+        quote["slot_key"] = "2026-02-30:evening"
+    elif case == "wrong-dispatch-input":
+        quote["inputs"]["confirm"] = "PUBLISH-BATCH:lordchrist-christmas-a47"
+    elif case == "quiz-dispatch":
+        quiz = report["lanes"][2]
+        quiz.update({"action": "dispatch", "dispatched": True, "workflow": cd.QUOTE_WORKFLOW})
+    elif case == "noop-with-inputs":
+        quote.update({"action": "noop", "dispatched": False})
+        quote.pop("http_status")
+    elif case == "dry-run-sent":
+        report = _report_contract_fixture("dry-run", dispatch_lane="quote-batch")
+        report["lanes"][0]["dispatched"] = True
+    elif case == "noop-marked-sent":
+        quote["action"] = "noop"
+        quote["dispatched"] = True
+        quote.pop("http_status")
+        quote.pop("inputs")
+        quote.pop("workflow")
+        quote.pop("publication_id")
+        quote.pop("slot_key")
+    elif case == "missing-dispatched-flag":
+        del quote["dispatched"]
+    elif case == "unhashable-action":
+        quote["action"] = []
+    elif case == "empty-reason":
+        quote["reason"] = "  "
+    elif case == "unexpected-field":
+        report["dispatches_confirmed"] = True
+    else:
+        raise ValueError(f"unsupported malformed-report case: {case}")
+    return report
+
+
 @pytest.mark.parametrize(
     ("report", "cli_args", "expected_exit_code", "expected_execute"),
     [
-        (
-            {"mode": "dispatch", "lanes": [{"action": "noop", "dispatched": False}]},
-            ("--dispatch",),
-            0,
-            True,
-        ),
-        (
-            {"mode": "dry-run", "lanes": [{"action": "dispatch", "dispatched": False}]},
-            (),
-            0,
-            False,
-        ),
-        (
-            {"mode": "dispatch", "lanes": [{"action": "dispatch", "dispatched": True}]},
-            ("--dispatch",),
-            0,
-            True,
-        ),
-        (
-            {"mode": "dispatch", "lanes": [{"action": "dispatch_failed_no_retry", "dispatched": False}]},
-            ("--dispatch",),
-            1,
-            True,
-        ),
-        (
-            {"status": "evidence_unknown", "mode": "dry-run", "lanes": []},
-            (),
-            1,
-            False,
-        ),
-        (
-            {"mode": "dispatch", "lanes": [{"action": "blocked", "dispatched": False}]},
-            ("--dispatch",),
-            1,
-            True,
-        ),
+        (_report_contract_fixture("dispatch"), ("--dispatch",), 0, True),
+        (_report_contract_fixture("dry-run"), (), 0, False),
+        (_report_contract_fixture("dispatch", dispatch_lane="quote-batch"), ("--dispatch",), 0, True),
+        (_report_contract_fixture("dry-run", dispatch_lane="quote-batch"), (), 0, False),
+        (_report_contract_fixture("dispatch", dispatch_lane="charnock-v4"), ("--dispatch",), 0, True),
+        (_report_contract_fixture("dry-run", dispatch_lane="charnock-v4"), (), 0, False),
+        (_report_contract_fixture("dispatch"), (), 1, False),
+        (_blocked_report_fixture(), ("--dispatch",), 1, True),
+    ],
+    ids=[
+        "dispatch-noops",
+        "dry-run-noops",
+        "quote-dispatch-sent",
+        "quote-dry-run-preview",
+        "charnock-dispatch-sent",
+        "charnock-dry-run-preview",
+        "mode-does-not-match-cli",
+        "blocked-lane-is-nonzero",
     ],
 )
-def test_cli_exit_code_keeps_noop_and_dry_run_successful(
+def test_cli_exit_code_requires_complete_report_consistent_with_request(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     report: dict[str, Any],
@@ -544,64 +664,278 @@ def test_cli_exit_code_keeps_noop_and_dry_run_successful(
 
 
 @pytest.mark.parametrize(
-    "report",
+    "case",
     [
-        None,
-        {"mode": "unexpected", "lanes": [{"action": "noop", "dispatched": False}]},
-        {"status": "unexpected", "mode": "dispatch", "lanes": [{"action": "noop", "dispatched": False}]},
-        {"status": None, "mode": "dispatch", "lanes": [{"action": "noop", "dispatched": False}]},
-        {"mode": "dispatch", "lanes": []},
-        {"mode": "dispatch", "lanes": [{"action": "dispatch", "dispatched": False}]},
-        {"mode": "dry-run", "lanes": [{"action": "dispatch", "dispatched": True}]},
-        {"mode": "dispatch", "lanes": [{"action": "noop", "dispatched": True}]},
-        {"mode": "dispatch", "lanes": [{"action": "noop"}]},
-    ],
-    ids=[
         "non-object",
         "unknown-mode",
+        "unhashable-mode",
         "unknown-status",
         "null-status",
         "empty-lanes",
+        "missing-lane",
+        "duplicate-lane",
+        "missing-lane-name",
+        "unknown-lane",
+        "missing-observed-at",
+        "naive-observed-at",
+        "invalid-main-sha",
         "dispatch-not-sent",
+        "missing-http-status",
+        "bool-http-status",
+        "wrong-workflow",
+        "invalid-slot-date",
+        "wrong-dispatch-input",
+        "quiz-dispatch",
+        "noop-with-inputs",
         "dry-run-sent",
         "noop-marked-sent",
         "missing-dispatched-flag",
+        "unhashable-action",
+        "empty-reason",
+        "unexpected-field",
     ],
 )
-def test_report_exit_code_fails_closed_on_malformed_report(report: Any) -> None:
-    assert cd._report_exit_code(report) == 1
+def test_report_exit_code_fails_closed_on_malformed_report(case: str) -> None:
+    assert cd._report_exit_code(_malformed_report(case)) == 1
+
+
+def test_report_exit_code_accepts_explicit_success_status() -> None:
+    report = _report_contract_fixture("dry-run")
+    report["status"] = "success"
+    assert cd._report_exit_code(report, expected_mode="dry-run") == 0
+
+
+@pytest.mark.parametrize(
+    ("execute", "mode", "expected_exit"),
+    [(False, "dry-run", 0), (True, "dispatch", 0)],
+)
+def test_generated_report_satisfies_strict_exit_contract(
+    tmp_path: Path,
+    execute: bool,
+    mode: str,
+    expected_exit: int,
+) -> None:
+    client = _real_repo_client(state_dir=tmp_path)
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+    report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=execute)
+    assert report["mode"] == mode
+    assert cd._report_exit_code(report, expected_mode=mode) == expected_exit
+    if execute:
+        assert client.dispatches
+    else:
+        assert client.dispatches == []
+
+
+def _raw_json(payload: dict[str, Any]) -> bytes:
+    return json.dumps(payload).encode("utf-8")
+
+
+def _batch_ledger_entry(post: Any, spec: dict[str, Any] | None = None) -> dict[str, Any]:
+    spec = spec or {}
+    publication_id = post.publication_id
+    state = spec.get("state", "pending")
+    entry: dict[str, Any] = {
+        "publication_id": publication_id,
+        "payload_sha256": post.payload_sha256,
+        "state": state,
+        "provider_effect": "impossible",
+        "intent_id": None,
+        "dispatch_mode": None,
+        "scheduled_slot": None,
+        "workflow_run_id": None,
+        "workflow_run_attempt": None,
+        "github_sha": None,
+        "github_workflow_sha": None,
+        "attempted_at_utc": None,
+        "published_at_utc": None,
+        "resolved_at_utc": None,
+        "resolved_by": None,
+        "reconciliation_note": None,
+        "message_id": None,
+        "message_url": None,
+        "actual_chat_id": None,
+        "actual_chat_username": None,
+        "bot_id": None,
+        "bot_username": None,
+        "last_error": None,
+    }
+    if state in {"pending", "skipped"}:
+        entry["provider_effect"] = spec.get("provider_effect", "impossible")
+        return entry
+    if state not in {"published", "unknown"}:
+        raise ValueError(f"unsupported ledger fixture state: {state}")
+
+    default_timestamp = {
+        "lordchrist-christmas-a01": "2026-12-20T17:27:11Z",
+        "lordchrist-christmas-a47": "2026-12-21T07:05:10Z",
+    }.get(publication_id, "2026-12-21T17:05:00Z")
+    published_at = spec.get("published_at_utc", default_timestamp) if state == "published" else None
+    entry.update(
+        {
+            "provider_effect": "verified" if state == "published" else "may_exist",
+            "intent_id": spec.get("intent_id") or f"test-intent-{publication_id}",
+            "dispatch_mode": "scheduled",
+            "scheduled_slot": spec.get(
+                "scheduled_slot",
+                "evening" if publication_id.endswith(("a01", "a12")) else "morning",
+            ),
+            "workflow_run_id": "123456789",
+            "workflow_run_attempt": "1",
+            "github_sha": "a" * 40,
+            "github_workflow_sha": "b" * 40,
+            "attempted_at_utc": spec.get("attempted_at_utc") or published_at or default_timestamp,
+            "published_at_utc": published_at,
+            "actual_chat_id": -1001234567890,
+            "actual_chat_username": "lordchrist",
+            "bot_id": 123456,
+            "bot_username": "testbot",
+        }
+    )
+    if state == "published":
+        message_id = spec.get(
+            "message_id",
+            1662 if publication_id.endswith("a01") else 1663 if publication_id.endswith("a47") else 1700,
+        )
+        entry.update(
+            {
+                "message_id": message_id,
+                "message_url": f"https://t.me/lordchrist/{message_id}",
+            }
+        )
+    return entry
+
+
+def _batch_ledger_payload(
+    queue: QuoteBatchQueue,
+    overrides: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    overrides = overrides or {}
+    return {
+        "schema_name": "video-channel-manager.telegram-quote-batch-ledger",
+        "schema_version": 1,
+        "release_id": queue.release_id,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "predecessor_queue_digest": queue.predecessor_queue_digest,
+        "predecessor_ledger_sha256": queue.predecessor_ledger_sha256,
+        "queue_digest": queue.digest,
+        "entries": {
+            post.publication_id: _batch_ledger_entry(post, overrides.get(post.publication_id)) for post in queue.posts
+        },
+    }
+
+
+def _batch_review_payload(queue: QuoteBatchQueue, calendar_slots: list[dict[str, str]]) -> dict[str, Any]:
+    calendar = {
+        "schema_name": "video-channel-manager.lordchrist-quote-batch-calendar",
+        "schema_version": 1,
+        "release_id": queue.release_id,
+        "queue_digest": queue.digest,
+        "slots": calendar_slots,
+    }
+    w27_path = ROOT / "content/research/lordchrist-golden-quotes-20261217/W27-successor-intake.json"
+    w27_items = {item["research_id"]: item for item in json.loads(w27_path.read_text(encoding="utf-8"))["items"]}
+    items = []
+    for post in queue.posts:
+        source = w27_items[post.research_id]
+        items.append(
+            {
+                "research_id": post.research_id,
+                "runtime_publication_id": post.publication_id,
+                "author": post.author,
+                "work": post.work,
+                "source_url": post.source_url,
+                "source_span": source["source_span"],
+                "source_span_sha256": post.source_span_sha256,
+                "russian_translation": source["russian_translation"],
+                "translation_sha256": post.translation_sha256,
+                "html_preview": post.html_text,
+                "html_preview_sha256": post.preview_html_sha256,
+                "format": post.format_code,
+                "editorial_verdict": "PASS_MEANING",
+                "original_collation": "verified_before_intake",
+                "russian_translation_review": "verified_before_intake",
+                "contiguous_source_span_verified": True,
+                "formal_rights_clearance": True,
+                "admitted": True,
+                "provider_writes_authorized": True,
+                "independent_review": None,
+                "intake_acceptance": {
+                    "schema_name": "lordchrist.quote-preaccepted-v1",
+                    "release_id": queue.release_id,
+                    "accepted_by": "Offline cloud-dispatch test fixture",
+                    "accepted_at_utc": "2026-12-20T18:00:00Z",
+                    "source_evidence": "test-source-evidence",
+                    "translation_evidence": "test-translation-evidence",
+                    "meaning_evidence": "test-meaning-evidence",
+                    "rights_evidence": "test-rights-evidence",
+                },
+            }
+        )
+    return {
+        "schema_name": "video-channel-manager.lordchrist-quote-batch-review-candidate",
+        "schema_version": 1,
+        "release_id": queue.release_id,
+        "queue_digest": queue.digest,
+        "calendar": calendar,
+        "items": items,
+    }
+
+
+def _batch_activation_payload(
+    queue: QuoteBatchQueue,
+    review: dict[str, Any],
+    *,
+    release_id: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "schema_name": cd.QUOTE_ACTIVATION_SCHEMA,
+        "schema_version": 2,
+        "release_id": release_id or queue.release_id,
+        "channel_username": "@lordchrist",
+        "queue_digest": queue.digest,
+        "review_sha256": sha256_prefixed(_raw_json(review)),
+        "automatic_execution": True,
+        "intake_schema": "preaccepted-v1",
+    }
 
 
 class _V8AwareClient(_RepoBackedClient):
     def __init__(
         self,
         *,
+        v7_activation: dict[str, Any],
         v8_activation: dict[str, Any] | None = None,
         v8_activation_error: Exception | None = None,
-        v8_queue: dict[str, Any] | None = None,
-        v8_review: dict[str, Any] | None = None,
-        v8_ledger: dict[str, Any] | None = None,
+        v8_candidate: dict[str, Any],
+        v8_queue: dict[str, Any],
+        v8_review: dict[str, Any],
+        v8_ledger: dict[str, Any] | None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
+        self.v7_activation = v7_activation
         self.v8_activation = v8_activation
         self.v8_activation_error = v8_activation_error
+        self.v8_candidate = v8_candidate
         self.v8_queue = v8_queue
         self.v8_review = v8_review
         self.v8_ledger = v8_ledger
 
     def get_json(self, path: str) -> Any:
+        if path.startswith(f"contents/{cd.QUOTE_ACTIVATION_PATH}?"):
+            return _b64(self.v7_activation)
         if path.startswith(f"contents/{cd.QUOTE_V8_ACTIVATION_PATH}?"):
             if self.v8_activation_error is not None:
                 raise self.v8_activation_error
             if self.v8_activation is None:
                 raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
             return _b64(self.v8_activation)
+        if path.startswith(f"contents/{cd.QUOTE_V8_CANDIDATE_PATH}?"):
+            return _b64(self.v8_candidate)
         if path.startswith(f"contents/{cd.QUOTE_V8_QUEUE_PATH}?"):
-            assert self.v8_queue is not None
             return _b64(self.v8_queue)
         if path.startswith(f"contents/{cd.QUOTE_V8_REVIEW_PATH}?"):
-            assert self.v8_review is not None
             return _b64(self.v8_review)
         if path.startswith(f"contents/{cd.QUOTE_V8_LEDGER_PATH}?"):
             if self.v8_ledger is None:
@@ -614,88 +948,133 @@ def _v8_fixture(
     *,
     a47_entry: dict[str, Any] | None = None,
     v8_ledger: dict[str, Any] | None = None,
-    predecessor_digest: str = "sha256:" + ("7" * 64),
+    predecessor_digest: str | None = None,
     v8_activation_error: Exception | None = None,
-    v8_activation_release_id: str = "lordchrist-quote-v8-christmas-2026",
+    v8_activation_release_id: str | None = None,
 ) -> _V8AwareClient:
-    v7_queue = {
-        "posts": [
-            {"sequence": 1, "publication_id": "lordchrist-christmas-a01"},
-            {"sequence": 2, "publication_id": "lordchrist-christmas-a47"},
-        ]
-    }
-    v7_ledger = {
-        "queue_digest": "sha256:" + ("7" * 64),
-        "entries": {
-            "lordchrist-christmas-a01": {
-                "state": "published",
-                "provider_effect": "verified",
-                "message_id": 1662,
-                "scheduled_slot": "evening",
-                "published_at_utc": "2026-12-20T17:27:11Z",
-            },
-            "lordchrist-christmas-a47": a47_entry
-            if a47_entry is not None
-            else {
-                "state": "published",
-                "provider_effect": "verified",
-                "message_id": 1663,
-                "scheduled_slot": "morning",
-                "published_at_utc": "2026-12-21T07:05:10Z",
-            },
+    v7_queue_payload = json.loads((ROOT / cd.QUOTE_QUEUE_PATH).read_text(encoding="utf-8"))
+    v7_queue = QuoteBatchQueue.model_validate(v7_queue_payload)
+    v7_review = json.loads((ROOT / cd.QUOTE_REVIEW_PATH).read_text(encoding="utf-8"))
+    v7_overrides = {
+        "lordchrist-christmas-a01": {
+            "state": "published",
+            "message_id": 1662,
+            "scheduled_slot": "evening",
+            "published_at_utc": "2026-12-20T17:27:11Z",
+        },
+        "lordchrist-christmas-a47": a47_entry
+        or {
+            "state": "published",
+            "message_id": 1663,
+            "scheduled_slot": "morning",
+            "published_at_utc": "2026-12-21T07:05:10Z",
         },
     }
-    v8_activation = {
-        "schema_name": cd.QUOTE_ACTIVATION_SCHEMA,
-        "schema_version": 2,
-        "release_id": v8_activation_release_id,
+    v7_ledger = _batch_ledger_payload(v7_queue, v7_overrides)
+    v7_activation = _batch_activation_payload(v7_queue, v7_review)
+    v8_candidate = json.loads((ROOT / cd.QUOTE_V8_CANDIDATE_PATH).read_text(encoding="utf-8"))
+    v8_queue_payload = {
+        "schema_name": "video-channel-manager.lordchrist-quote-batch-queue",
+        "schema_version": 1,
+        "release_id": v8_candidate["release_id"],
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "predecessor_queue_digest": predecessor_digest or v7_queue.digest,
+        "predecessor_ledger_sha256": sha256_prefixed(_raw_json(v7_ledger)),
+        "release_state": "provider_inert_candidate",
+        "provider_writes_authorized": False,
+        "posts": v8_candidate["posts"],
     }
-    v8_queue = {
-        "release_id": "lordchrist-quote-v8-christmas-2026",
-        "predecessor_queue_digest": predecessor_digest,
-        "posts": [
-            {"sequence": 1, "publication_id": "lordchrist-christmas-a12"},
-            {"sequence": 2, "publication_id": "lordchrist-christmas-a58"},
-        ],
-    }
-    v8_review = {
-        "calendar": {
-            "slots": [
-                {"scheduled_on": "2026-12-21", "slot": "evening", "publication_id": "lordchrist-christmas-a12"},
-                {"scheduled_on": "2026-12-22", "slot": "morning", "publication_id": "lordchrist-christmas-a58"},
-            ]
-        }
-    }
-    default_v8_ledger = {
-        "release_id": "lordchrist-quote-v8-christmas-2026",
-        "entries": {
-            "lordchrist-christmas-a12": {
-                "state": "pending",
-                "provider_effect": "impossible",
-                "intent_id": None,
-                "attempted_at_utc": None,
-                "published_at_utc": None,
-            },
-            "lordchrist-christmas-a58": {
-                "state": "pending",
-                "provider_effect": "impossible",
-                "intent_id": None,
-                "attempted_at_utc": None,
-                "published_at_utc": None,
-            },
-        },
-    }
+    v8_queue = QuoteBatchQueue.model_validate(v8_queue_payload)
+    v8_review = _batch_review_payload(v8_queue, v8_candidate["calendar_slots"])
+    v8_activation = _batch_activation_payload(
+        v8_queue,
+        v8_review,
+        release_id=v8_activation_release_id,
+    )
+    v8_overrides = v8_ledger.get("entries", {}) if v8_ledger is not None else None
+    v8_ledger_payload = _batch_ledger_payload(v8_queue, v8_overrides)
     return _V8AwareClient(
-        quote_queue=v7_queue,
-        quote_review={"calendar": {"slots": []}},
-        quote_ledger=v7_ledger,
-        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+        v7_activation=v7_activation,
         v8_activation=v8_activation,
         v8_activation_error=v8_activation_error,
-        v8_queue=v8_queue,
+        v8_candidate=v8_candidate,
+        v8_queue=v8_queue_payload,
         v8_review=v8_review,
-        v8_ledger=default_v8_ledger if v8_ledger is None else v8_ledger,
+        v8_ledger=v8_ledger_payload,
+        quote_queue=v7_queue_payload,
+        quote_review=v7_review,
+        quote_ledger=v7_ledger,
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
     )
+
+
+def _rebind_v8_activation(client: _V8AwareClient) -> None:
+    queue = QuoteBatchQueue.model_validate(client.v8_queue)
+    assert isinstance(client.v8_review, dict)
+    client.v8_activation = _batch_activation_payload(queue, client.v8_review)
+
+
+@pytest.mark.parametrize(
+    "corruption",
+    [
+        "activation-release-id",
+        "review-queue-digest",
+        "review-publication-id",
+        "review-intake-release-id",
+        "review-bytes-not-rebound",
+        "v7-ledger-queue-digest",
+        "v8-ledger-queue-digest",
+        "v8-predecessor-ledger-sha256",
+        "candidate-release-authorization",
+        "candidate-review-publication-id",
+    ],
+)
+def test_cloud_dispatch_v8_rejects_mismatched_release_evidence(
+    tmp_path: Path,
+    corruption: str,
+) -> None:
+    client = _v8_fixture()
+    wrong_digest = "sha256:" + ("0" * 64)
+    if corruption == "activation-release-id":
+        assert client.v8_activation is not None
+        client.v8_activation["release_id"] = "lordchrist-quote-v8-wrong-release"
+    elif corruption == "review-queue-digest":
+        client.v8_review["queue_digest"] = wrong_digest
+        _rebind_v8_activation(client)
+    elif corruption == "review-publication-id":
+        client.v8_review["items"][0]["runtime_publication_id"] = "lordchrist-christmas-a58"
+        _rebind_v8_activation(client)
+    elif corruption == "review-intake-release-id":
+        client.v8_review["items"][0]["intake_acceptance"]["release_id"] = "lordchrist-quote-v7-wrong"
+        _rebind_v8_activation(client)
+    elif corruption == "review-bytes-not-rebound":
+        client.v8_review["items"][0]["runtime_publication_id"] = "lordchrist-christmas-a58"
+    elif corruption == "v7-ledger-queue-digest":
+        client.quote_ledger["queue_digest"] = wrong_digest
+    elif corruption == "v8-ledger-queue-digest":
+        assert client.v8_ledger is not None
+        client.v8_ledger["queue_digest"] = wrong_digest
+    elif corruption == "v8-predecessor-ledger-sha256":
+        assert client.v8_ledger is not None
+        client.v8_queue["predecessor_ledger_sha256"] = wrong_digest
+        queue = QuoteBatchQueue.model_validate(client.v8_queue)
+        client.v8_review["queue_digest"] = queue.digest
+        client.v8_review["calendar"]["queue_digest"] = queue.digest
+        client.v8_ledger = _batch_ledger_payload(queue, client.v8_ledger["entries"])
+        _rebind_v8_activation(client)
+    elif corruption == "candidate-release-authorization":
+        client.v8_candidate["release_authorized"] = True
+    elif corruption == "candidate-review-publication-id":
+        client.v8_candidate["review_items"][0]["runtime_publication_id"] = "lordchrist-christmas-a58"
+    else:
+        raise AssertionError(f"unhandled corruption case {corruption}")
+
+    evening = datetime(2026, 12, 21, 20, 10, tzinfo=MSK).astimezone(UTC)
+    report = cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True)
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] in {"blocked", "evidence_unknown"}
+    assert client.dispatches == []
 
 
 def test_cloud_dispatch_v8_non_404_activation_error_fails_closed(tmp_path: Path) -> None:
@@ -710,32 +1089,27 @@ def test_cloud_dispatch_v8_non_404_activation_error_fails_closed(tmp_path: Path)
 
 
 @pytest.mark.parametrize(
-    "bad_a47",
+    ("bad_a47", "expected_action"),
     [
-        {"state": "pending", "provider_effect": "impossible", "message_id": None, "published_at_utc": None},
-        {
-            "state": "skipped",
-            "provider_effect": "impossible",
-            "message_id": None,
-            "published_at_utc": "2026-12-21T07:05:10Z",
-        },
-        {"state": "unknown", "provider_effect": "may_exist", "message_id": None, "published_at_utc": None},
-        {
-            "state": "published",
-            "provider_effect": "verified",
-            "message_id": True,
-            "published_at_utc": "2026-12-21T07:05:10Z",
-        },
+        ({"state": "pending", "provider_effect": "impossible"}, "blocked"),
+        ({"state": "skipped", "provider_effect": "impossible"}, "blocked"),
+        ({"state": "unknown", "provider_effect": "may_exist"}, "blocked"),
+        ({"state": "published", "provider_effect": "verified", "message_id": True}, "evidence_unknown"),
     ],
     ids=["pending", "skipped", "unknown", "bool-message-id"],
 )
-def test_cloud_dispatch_v8_blocks_without_verified_a47_receipt(tmp_path: Path, bad_a47: dict[str, Any]) -> None:
+def test_cloud_dispatch_v8_blocks_without_verified_a47_receipt(
+    tmp_path: Path,
+    bad_a47: dict[str, Any],
+    expected_action: str,
+) -> None:
     client = _v8_fixture(a47_entry=bad_a47)
     evening = datetime(2026, 12, 21, 20, 10, tzinfo=MSK).astimezone(UTC)
     report = cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True)
     quote = _lane(report, "quote-batch")
-    assert quote["action"] == "blocked"
-    assert quote["reason"].startswith("v8_predecessor_not_verified:lordchrist-christmas-a47:")
+    assert quote["action"] == expected_action
+    if expected_action == "blocked":
+        assert quote["reason"].startswith("v8_predecessor_not_verified:lordchrist-christmas-a47:")
     assert client.dispatches == []
 
 

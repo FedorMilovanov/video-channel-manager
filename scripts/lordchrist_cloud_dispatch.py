@@ -23,12 +23,23 @@ import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
-from video_channel_manager.lordchrist_quote_batch import quote_calendar_boundary_block_reason, resolve_quote_slot
+from video_channel_manager.lordchrist_quote_batch import (
+    QuoteBatchActivation,
+    QuoteBatchCalendar,
+    QuoteBatchLedger,
+    QuoteBatchQueue,
+    quote_calendar_boundary_block_reason,
+    require_reviewed_calendar_binding,
+    resolve_quote_slot,
+    sha256_prefixed,
+    validate_batch_calendar,
+    validate_preaccepted_item_offline,
+)
 from video_channel_manager.telegram_evidence import unique_json_object
 
 REPO = "FedorMilovanov/video-channel-manager"
@@ -37,9 +48,11 @@ STATE_BRANCH = "state/lordchrist-telegram"
 MOSCOW = ZoneInfo("Europe/Moscow")
 
 QUOTE_WORKFLOW = "lordchrist-quote-v6-publisher.yml"
+QUOTE_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-activation.json"
 QUOTE_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-queue.json"
 QUOTE_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-review.json"
 QUOTE_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-publication-ledger.json"
+QUOTE_V8_CANDIDATE_PATH = "content/telegram/lordchrist/quote-batch-v8-candidate.json"
 QUOTE_V8_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-v8-activation.json"
 QUOTE_V8_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v8-queue.json"
 QUOTE_V8_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v8-review.json"
@@ -154,7 +167,7 @@ class DispatchDecision:
         return out
 
 
-def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, Any]:
+def _read_repo_json_with_raw(client: GitHubClient, path: str, *, ref: str) -> tuple[dict[str, Any], bytes]:
     response = client.get_json(f"contents/{path}?ref={ref}")
     if (
         not isinstance(response, dict)
@@ -162,11 +175,15 @@ def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, A
         or not isinstance(response.get("content"), str)
     ):
         raise ValueError(f"unexpected GitHub contents response for {path}@{ref}")
-    raw = base64.b64decode(response["content"], validate=False).decode("utf-8")
-    parsed = json.loads(raw, object_pairs_hook=unique_json_object)
+    raw = base64.b64decode(response["content"], validate=True)
+    parsed = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_object)
     if not isinstance(parsed, dict):
         raise ValueError(f"expected JSON object for {path}@{ref}")
-    return parsed
+    return parsed, raw
+
+
+def _read_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, Any]:
+    return _read_repo_json_with_raw(client, path, ref=ref)[0]
 
 
 def _read_optional_repo_json(client: GitHubClient, path: str, *, ref: str) -> dict[str, Any] | None:
@@ -271,47 +288,102 @@ def _parse_utc_timestamp(raw: Any) -> datetime | None:
     return parsed
 
 
+def _quote_batch_ledger_matches(queue: QuoteBatchQueue, ledger: QuoteBatchLedger) -> bool:
+    expected_ids = {post.publication_id for post in queue.posts}
+    return (
+        ledger.release_id == queue.release_id
+        and ledger.predecessor_queue_digest == queue.predecessor_queue_digest
+        and ledger.predecessor_ledger_sha256 == queue.predecessor_ledger_sha256
+        and ledger.queue_digest == queue.digest
+        and set(ledger.entries) == expected_ids
+        and all(ledger.entries[post.publication_id].payload_sha256 == post.payload_sha256 for post in queue.posts)
+    )
+
+
+def _review_items_match(
+    queue: QuoteBatchQueue,
+    review: dict[str, Any],
+    activation: QuoteBatchActivation,
+    *,
+    review_raw: bytes,
+    now_utc: datetime,
+) -> bool:
+    if (
+        review.get("schema_name") != "video-channel-manager.lordchrist-quote-batch-review-candidate"
+        or type(review.get("schema_version")) is not int
+        or review.get("schema_version") != 1
+        or review.get("release_id") != queue.release_id
+        or review.get("queue_digest") != queue.digest
+    ):
+        return False
+    rows = review.get("items")
+    if not isinstance(rows, list) or len(rows) != len(queue.posts):
+        return False
+    for post, row in zip(queue.posts, rows, strict=True):
+        if (
+            not isinstance(row, dict)
+            or row.get("research_id") != post.research_id
+            or row.get("runtime_publication_id") != post.publication_id
+        ):
+            return False
+        if activation.schema_version == 1:
+            if row.get("intake_acceptance") is not None or activation.approvals is None:
+                return False
+            pointer = activation.approvals.get(post.publication_id)
+            if (
+                pointer is None
+                or pointer.release_id != queue.release_id
+                or pointer.source_span_sha256 != post.source_span_sha256
+                or pointer.translation_sha256 != post.translation_sha256
+                or pointer.html_preview_sha256 != post.preview_html_sha256
+            ):
+                return False
+        else:
+            try:
+                validate_preaccepted_item_offline(
+                    row,
+                    expected_release_id=queue.release_id,
+                    register_bytes=review_raw,
+                    expected_post=post,
+                    now=now_utc,
+                )
+            except (TypeError, ValueError):
+                return False
+    return activation.schema_version != 1 or set(activation.approvals or {}) == {
+        post.publication_id for post in queue.posts
+    }
+
+
 def _verify_v8_predecessor(
-    v7_queue: dict[str, Any],
-    v7_ledger: dict[str, Any],
+    v7_queue: QuoteBatchQueue,
+    v7_ledger: QuoteBatchLedger,
 ) -> DispatchDecision | None:
-    posts = v7_queue.get("posts")
-    entries = v7_ledger.get("entries")
-    if not isinstance(posts, list) or not isinstance(entries, dict):
+    posts_by_id = {post.publication_id: post for post in v7_queue.posts}
+    entries = v7_ledger.entries
+    if not set(QUOTE_V8_REQUIRED_PREDECESSORS).issubset(posts_by_id):
         return DispatchDecision(
             lane="quote-batch",
             action="evidence_unknown",
-            reason="invalid_v7_predecessor_schema",
+            reason="invalid_v7_predecessor_publication_coverage",
         )
-    required_ids: list[str] = list(QUOTE_V8_REQUIRED_PREDECESSORS)
-    for post in sorted(posts, key=lambda item: int(item.get("sequence", 0))):
-        pub_id = post.get("publication_id")
-        if not isinstance(pub_id, str) or not _QUOTE_ID_RE.fullmatch(pub_id):
-            return DispatchDecision(
-                lane="quote-batch",
-                action="evidence_unknown",
-                reason="invalid_v7_publication_id",
-            )
-        if pub_id not in required_ids:
-            required_ids.append(pub_id)
-    for pub_id in required_ids:
+    for post in v7_queue.posts:
+        pub_id = post.publication_id
         entry = entries.get(pub_id)
-        if not isinstance(entry, dict):
+        if entry is None:
             return DispatchDecision(
                 lane="quote-batch",
                 action="blocked",
                 reason=f"v8_predecessor_missing:{pub_id}",
                 publication_id=pub_id,
             )
-        state = str(entry.get("state", ""))
-        effect = str(entry.get("provider_effect", ""))
-        message_id = entry.get("message_id")
+        state = entry.state
+        effect = entry.provider_effect
         if (
             state != "published"
             or effect != "verified"
-            or type(message_id) is not int
-            or message_id <= 0
-            or _parse_utc_timestamp(entry.get("published_at_utc")) is None
+            or entry.message_id is None
+            or entry.message_id <= 0
+            or entry.published_at_utc is None
         ):
             return DispatchDecision(
                 lane="quote-batch",
@@ -320,6 +392,159 @@ def _verify_v8_predecessor(
                 publication_id=pub_id,
             )
     return None
+
+
+def _v8_evidence_unknown(reason: str) -> DispatchDecision:
+    return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
+
+
+def _v8_candidate_review_items_match(
+    candidate: dict[str, Any],
+    queue: QuoteBatchQueue,
+    calendar: QuoteBatchCalendar,
+) -> bool:
+    rows = candidate.get("review_items")
+    if not isinstance(rows, list) or len(rows) != len(queue.posts) or len(calendar.slots) != len(queue.posts):
+        return False
+    for post, row, slot in zip(queue.posts, rows, calendar.slots, strict=True):
+        if not isinstance(row, dict):
+            return False
+        expected = {
+            "research_id": post.research_id,
+            "runtime_publication_id": post.publication_id,
+            "sequence": post.sequence,
+            "author": post.author,
+            "work": post.work,
+            "source_url": post.source_url,
+            "source_span_sha256": post.source_span_sha256,
+            "translation_sha256": post.translation_sha256,
+            "preview_html_sha256": post.preview_html_sha256,
+            "scheduled_on": slot.scheduled_on.isoformat(),
+            "slot": slot.slot,
+        }
+        if any(row.get(field) != value for field, value in expected.items()):
+            return False
+        if row.get("editorial_verdict") != "PASS_MEANING":
+            return False
+        if any(
+            not isinstance(row.get(field), str) or not row[field].strip()
+            for field in ("review_evidence_url", "rights_basis")
+        ):
+            return False
+    return True
+
+
+def _load_v8_quote_track(
+    client: GitHubClient,
+    *,
+    main_sha: str,
+    now_utc: datetime,
+    activation_payload: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, Any]]] | DispatchDecision:
+    v7_activation_payload = _read_optional_repo_json(client, QUOTE_ACTIVATION_PATH, ref=main_sha)
+    if v7_activation_payload is None:
+        return _v8_evidence_unknown("v8_requires_active_v7_activation")
+
+    v7_queue_payload = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
+    v7_review_payload, v7_review_raw = _read_repo_json_with_raw(client, QUOTE_REVIEW_PATH, ref=main_sha)
+    v7_ledger_payload, v7_ledger_raw = _read_repo_json_with_raw(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
+    v8_queue_payload = _read_repo_json(client, QUOTE_V8_QUEUE_PATH, ref=main_sha)
+    v8_review_payload, v8_review_raw = _read_repo_json_with_raw(client, QUOTE_V8_REVIEW_PATH, ref=main_sha)
+    candidate_payload = _read_repo_json(client, QUOTE_V8_CANDIDATE_PATH, ref=main_sha)
+    v8_ledger_payload = _read_optional_repo_json(client, QUOTE_V8_LEDGER_PATH, ref=STATE_BRANCH)
+    if v8_ledger_payload is None:
+        return DispatchDecision(lane="quote-batch", action="blocked", reason="v8_ledger_not_initialized")
+
+    try:
+        v7_activation = QuoteBatchActivation.model_validate(v7_activation_payload)
+        v7_queue = QuoteBatchQueue.model_validate(v7_queue_payload)
+        v7_calendar = QuoteBatchCalendar.model_validate(v7_review_payload.get("calendar"))
+        v7_ledger = QuoteBatchLedger.model_validate(v7_ledger_payload)
+        v8_activation = QuoteBatchActivation.model_validate(activation_payload)
+        v8_queue = QuoteBatchQueue.model_validate(v8_queue_payload)
+        v8_calendar = QuoteBatchCalendar.model_validate(v8_review_payload.get("calendar"))
+        v8_ledger = QuoteBatchLedger.model_validate(v8_ledger_payload)
+    except (TypeError, ValueError):
+        return _v8_evidence_unknown("invalid_v8_release_contract_schema")
+
+    try:
+        validate_batch_calendar(v7_calendar, v7_queue)
+        require_reviewed_calendar_binding(v7_calendar, v7_queue, v7_review_raw)
+        validate_batch_calendar(v8_calendar, v8_queue)
+        require_reviewed_calendar_binding(v8_calendar, v8_queue, v8_review_raw)
+    except (TypeError, ValueError):
+        return _v8_evidence_unknown("invalid_v8_review_calendar_binding")
+
+    if (
+        v7_activation.release_id != v7_queue.release_id
+        or v7_activation.queue_digest != v7_queue.digest
+        or v7_activation.review_sha256 != sha256_prefixed(v7_review_raw)
+        or not _review_items_match(
+            v7_queue,
+            v7_review_payload,
+            v7_activation,
+            review_raw=v7_review_raw,
+            now_utc=now_utc,
+        )
+        or not _quote_batch_ledger_matches(v7_queue, v7_ledger)
+    ):
+        return _v8_evidence_unknown("invalid_v7_activation_or_ledger_binding")
+
+    predecessor_block = _verify_v8_predecessor(v7_queue, v7_ledger)
+    if predecessor_block is not None:
+        return predecessor_block
+
+    if (
+        v8_activation.release_id != v8_queue.release_id
+        or v8_activation.queue_digest != v8_queue.digest
+        or v8_activation.review_sha256 != sha256_prefixed(v8_review_raw)
+        or not _review_items_match(
+            v8_queue,
+            v8_review_payload,
+            v8_activation,
+            review_raw=v8_review_raw,
+            now_utc=now_utc,
+        )
+        or not _quote_batch_ledger_matches(v8_queue, v8_ledger)
+    ):
+        return _v8_evidence_unknown("invalid_v8_activation_or_ledger_binding")
+
+    if v8_queue.predecessor_queue_digest != v7_queue.digest:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="v8_predecessor_queue_digest_mismatch",
+        )
+
+    if (
+        candidate_payload.get("schema_name") != "video-channel-manager.lordchrist-quote-batch-v8-candidate"
+        or type(candidate_payload.get("schema_version")) is not int
+        or candidate_payload.get("schema_version") != 1
+        or candidate_payload.get("release_state") != "provider_inert_candidate"
+        or candidate_payload.get("release_authorized") is not False
+        or candidate_payload.get("provider_writes_authorized") is not False
+        or candidate_payload.get("project_key") != v8_queue.project_key
+        or candidate_payload.get("channel_username") != v8_queue.channel_username
+        or not _v8_candidate_review_items_match(candidate_payload, v8_queue, v8_calendar)
+        or v8_queue.release_id != candidate_payload.get("release_id")
+        or candidate_payload.get("predecessor_release_id") != v7_queue.release_id
+        or candidate_payload.get("predecessor_queue_digest") != v7_queue.digest
+        or v8_queue.predecessor_queue_digest != v7_queue.digest
+        or v8_queue.predecessor_ledger_sha256 != sha256_prefixed(v7_ledger_raw)
+        or [post.model_dump(mode="json") for post in v8_queue.posts] != candidate_payload.get("posts")
+        or [slot.model_dump(mode="json") for slot in v8_calendar.slots] != candidate_payload.get("calendar_slots")
+    ):
+        return _v8_evidence_unknown("v8_queue_differs_from_inert_candidate_or_predecessor")
+
+    history_entries = v7_ledger_payload.get("entries")
+    if not isinstance(history_entries, dict):
+        return _v8_evidence_unknown("invalid_v7_ledger_entries")
+    return (
+        v8_queue_payload,
+        v8_review_payload,
+        v8_ledger_payload,
+        [entry for entry in history_entries.values() if isinstance(entry, dict)],
+    )
 
 
 def _evaluate_quote_batch(
@@ -335,55 +560,15 @@ def _evaluate_quote_batch(
     v8_activation = _read_optional_repo_json(client, QUOTE_V8_ACTIVATION_PATH, ref=main_sha)
     history_entries: list[dict[str, Any]] = []
     if v8_activation is not None:
-        if v8_activation.get("schema_name") != QUOTE_ACTIVATION_SCHEMA:
-            return DispatchDecision(
-                lane="quote-batch",
-                action="evidence_unknown",
-                reason="invalid_v8_activation_schema",
-            )
-        v7_queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
-        v7_ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
-        predecessor_block = _verify_v8_predecessor(v7_queue, v7_ledger)
-        if predecessor_block is not None:
-            return predecessor_block
-        queue = _read_repo_json(client, QUOTE_V8_QUEUE_PATH, ref=main_sha)
-        review = _read_repo_json(client, QUOTE_V8_REVIEW_PATH, ref=main_sha)
-        activation_release_id = v8_activation.get("release_id")
-        queue_release_id = queue.get("release_id")
-        if (
-            not isinstance(activation_release_id, str)
-            or not activation_release_id
-            or queue_release_id != activation_release_id
-        ):
-            return DispatchDecision(
-                lane="quote-batch",
-                action="evidence_unknown",
-                reason="v8_release_id_mismatch",
-            )
-        v7_digest = v7_ledger.get("queue_digest")
-        if isinstance(v7_digest, str) and v7_digest and queue.get("predecessor_queue_digest") != v7_digest:
-            return DispatchDecision(
-                lane="quote-batch",
-                action="blocked",
-                reason="v8_predecessor_queue_digest_mismatch",
-            )
-        optional_ledger = _read_optional_repo_json(client, QUOTE_V8_LEDGER_PATH, ref=STATE_BRANCH)
-        if optional_ledger is None:
-            return DispatchDecision(
-                lane="quote-batch",
-                action="blocked",
-                reason="v8_ledger_not_initialized",
-            )
-        if optional_ledger.get("release_id") != activation_release_id:
-            return DispatchDecision(
-                lane="quote-batch",
-                action="evidence_unknown",
-                reason="v8_ledger_release_id_mismatch",
-            )
-        ledger = optional_ledger
-        v7_entries = v7_ledger.get("entries")
-        if isinstance(v7_entries, dict):
-            history_entries = [entry for entry in v7_entries.values() if isinstance(entry, dict)]
+        v8_inputs = _load_v8_quote_track(
+            client,
+            main_sha=main_sha,
+            now_utc=now_utc,
+            activation_payload=v8_activation,
+        )
+        if isinstance(v8_inputs, DispatchDecision):
+            return v8_inputs
+        queue, review, ledger, history_entries = v8_inputs
     else:
         queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
         review = _read_repo_json(client, QUOTE_REVIEW_PATH, ref=main_sha)
@@ -650,23 +835,20 @@ def evaluate_and_dispatch(
                     reason=f"evaluation_error:{type(exc).__name__}",
                 )
 
-            if (
-                execute
-                and decision.action == "dispatch"
-                and decision.workflow
-                and decision.inputs
-                and decision.publication_id
-                and decision.slot_key
-            ):
-                key = _journal_key(decision.lane, decision.publication_id, decision.slot_key)
+            workflow = decision.workflow
+            inputs = decision.inputs
+            publication_id = decision.publication_id
+            slot_key = decision.slot_key
+            if execute and decision.action == "dispatch" and workflow and inputs and publication_id and slot_key:
+                key = _journal_key(decision.lane, publication_id, slot_key)
                 try:
                     # Persist the intent, including the journal-directory fsync, before POST.
                     # A later tick on this host will then block an ambiguous outcome pending reconcile.
                     journal["dispatches"][key] = {
                         "status": "intent",
-                        "workflow": decision.workflow,
-                        "publication_id": decision.publication_id,
-                        "slot_key": decision.slot_key,
+                        "workflow": workflow,
+                        "publication_id": publication_id,
+                        "slot_key": slot_key,
                         "intent_at_utc": now_utc.astimezone(UTC).isoformat(),
                         "main_sha": main_sha,
                     }
@@ -676,24 +858,24 @@ def evaluate_and_dispatch(
                         lane=decision.lane,
                         action="dispatch_failed_no_retry",
                         reason=f"intent_persist_error:{type(exc).__name__}",
-                        workflow=decision.workflow,
-                        publication_id=decision.publication_id,
-                        slot_key=decision.slot_key,
-                        inputs=decision.inputs,
+                        workflow=workflow,
+                        publication_id=publication_id,
+                        slot_key=slot_key,
+                        inputs=inputs,
                         dispatched=False,
                     )
                     decisions.append(decision)
                     continue
 
                 try:
-                    status = client.dispatch_workflow(decision.workflow, decision.inputs)
+                    status = client.dispatch_workflow(workflow, inputs)
                     if status not in (200, 201, 204):
                         raise RuntimeError(f"unexpected HTTP {status}")
                     journal["dispatches"][key] = {
                         "status": "dispatched",
-                        "workflow": decision.workflow,
-                        "publication_id": decision.publication_id,
-                        "slot_key": decision.slot_key,
+                        "workflow": workflow,
+                        "publication_id": publication_id,
+                        "slot_key": slot_key,
                         "intent_at_utc": journal["dispatches"][key]["intent_at_utc"],
                         "dispatched_at_utc": now_utc.astimezone(UTC).isoformat(),
                         "main_sha": main_sha,
@@ -704,10 +886,10 @@ def evaluate_and_dispatch(
                         lane=decision.lane,
                         action=decision.action,
                         reason=decision.reason,
-                        workflow=decision.workflow,
-                        publication_id=decision.publication_id,
-                        slot_key=decision.slot_key,
-                        inputs=decision.inputs,
+                        workflow=workflow,
+                        publication_id=publication_id,
+                        slot_key=slot_key,
+                        inputs=inputs,
                         dispatched=True,
                         http_status=status,
                     )
@@ -715,9 +897,9 @@ def evaluate_and_dispatch(
                     try:
                         journal["dispatches"][key] = {
                             "status": "uncertain",
-                            "workflow": decision.workflow,
-                            "publication_id": decision.publication_id,
-                            "slot_key": decision.slot_key,
+                            "workflow": workflow,
+                            "publication_id": publication_id,
+                            "slot_key": slot_key,
                             "intent_at_utc": journal["dispatches"][key]["intent_at_utc"],
                             "uncertain_at_utc": now_utc.astimezone(UTC).isoformat(),
                             "main_sha": main_sha,
@@ -730,10 +912,10 @@ def evaluate_and_dispatch(
                         lane=decision.lane,
                         action="dispatch_failed_no_retry",
                         reason=f"dispatch_error:{type(exc).__name__}",
-                        workflow=decision.workflow,
-                        publication_id=decision.publication_id,
-                        slot_key=decision.slot_key,
-                        inputs=decision.inputs,
+                        workflow=workflow,
+                        publication_id=publication_id,
+                        slot_key=slot_key,
+                        inputs=inputs,
                         dispatched=False,
                     )
             decisions.append(decision)
@@ -755,37 +937,154 @@ def evaluate_and_dispatch(
         }
 
 
-def _report_exit_code(report: dict[str, Any]) -> int:
-    """Return failure for malformed reports, safety holds, and uncertain outcomes."""
+def _report_exit_code(report: Any, *, expected_mode: str | None = None) -> int:
+    """Accept only a complete, internally consistent successful dispatcher report."""
     if not isinstance(report, dict):
+        return 1
+    if set(report) - {"observed_at", "main_sha", "mode", "lanes", "status"}:
         return 1
     if "status" in report and report["status"] != "success":
         return 1
 
+    valid_modes = {"dispatch", "dry-run"}
     mode = report.get("mode")
-    if mode not in {"dispatch", "dry-run"}:
+    if not isinstance(mode, str) or mode not in valid_modes:
+        return 1
+    if expected_mode is not None and (
+        not isinstance(expected_mode, str) or expected_mode not in valid_modes or mode != expected_mode
+    ):
+        return 1
+
+    observed_at = report.get("observed_at")
+    if not isinstance(observed_at, str) or not observed_at.strip():
+        return 1
+    try:
+        observed = datetime.fromisoformat(observed_at.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return 1
+    if observed.tzinfo is None or observed.utcoffset() is None:
+        return 1
+
+    main_sha = report.get("main_sha")
+    if not isinstance(main_sha, str) or not _HEX40.fullmatch(main_sha):
         return 1
 
     lanes = report.get("lanes")
-    if not isinstance(lanes, list) or not lanes:
+    expected_lanes = {"quote-batch", "charnock-v4", "quiz"}
+    if not isinstance(lanes, list) or len(lanes) != len(expected_lanes):
         return 1
+
     attention_actions = {"blocked", "evidence_unknown", "dispatch_blocked", "dispatch_failed_no_retry"}
     known_actions = attention_actions | {"noop", "dispatch"}
+    allowed_lane_keys = {
+        "lane",
+        "action",
+        "reason",
+        "dispatched",
+        "workflow",
+        "publication_id",
+        "slot_key",
+        "inputs",
+        "http_status",
+    }
+    seen_lanes: set[str] = set()
     for lane in lanes:
-        if not isinstance(lane, dict) or lane.get("action") not in known_actions:
+        if not isinstance(lane, dict) or set(lane) - allowed_lane_keys:
             return 1
-        if type(lane.get("dispatched")) is not bool:
+        lane_name = lane.get("lane")
+        action = lane.get("action")
+        reason = lane.get("reason")
+        if (
+            not isinstance(lane_name, str)
+            or lane_name not in expected_lanes
+            or lane_name in seen_lanes
+            or not isinstance(action, str)
+            or action not in known_actions
+            or not isinstance(reason, str)
+            or not reason.strip()
+            or type(lane.get("dispatched")) is not bool
+        ):
             return 1
-        if lane["action"] == "dispatch":
-            if mode == "dispatch" and lane["dispatched"] is not True:
+        seen_lanes.add(lane_name)
+
+        workflow = lane.get("workflow")
+        publication_id = lane.get("publication_id")
+        slot_key = lane.get("slot_key")
+        inputs = lane.get("inputs")
+        if lane_name == "quiz" and any(
+            key in lane for key in {"workflow", "publication_id", "slot_key", "inputs", "http_status"}
+        ):
+            return 1
+        if workflow is not None and (
+            lane_name == "quiz" or workflow != (QUOTE_WORKFLOW if lane_name == "quote-batch" else CHARNOCK_WORKFLOW)
+        ):
+            return 1
+        if publication_id is not None:
+            if lane_name == "quiz":
                 return 1
-            if mode == "dry-run" and lane["dispatched"] is not False:
+            id_pattern = _QUOTE_ID_RE if lane_name == "quote-batch" else _CHARNOCK_ID_RE
+            if not isinstance(publication_id, str) or not id_pattern.fullmatch(publication_id):
                 return 1
-        elif lane["dispatched"]:
+        if slot_key is not None:
+            if not isinstance(slot_key, str):
+                return 1
+            date_part = slot_key.partition(":")[0]
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_part):
+                return 1
+            try:
+                if date.fromisoformat(date_part).isoformat() != date_part:
+                    return 1
+            except ValueError:
+                return 1
+            if lane_name == "quote-batch":
+                if slot_key.partition(":")[2] not in _VALID_QUOTE_SLOTS:
+                    return 1
+            elif slot_key != date_part:
+                return 1
+        if inputs is not None and (
+            not isinstance(inputs, dict)
+            or not inputs
+            or any(not isinstance(key, str) or not isinstance(value, str) for key, value in inputs.items())
+        ):
             return 1
-        if lane["action"] in attention_actions:
-            return 1
-    return 0
+
+        if action == "dispatch":
+            if lane_name not in {"quote-batch", "charnock-v4"}:
+                return 1
+            expected_workflow = QUOTE_WORKFLOW if lane_name == "quote-batch" else CHARNOCK_WORKFLOW
+            if (
+                workflow != expected_workflow
+                or publication_id is None
+                or slot_key is None
+                or not isinstance(inputs, dict)
+            ):
+                return 1
+            expected_inputs = (
+                {
+                    "action": "publish-batch",
+                    "publication_id": publication_id,
+                    "confirm": f"PUBLISH-BATCH:{publication_id}",
+                }
+                if lane_name == "quote-batch"
+                else {"publication_id": publication_id, "confirm": CHARNOCK_DISPATCH_CONFIRM}
+            )
+            if inputs != expected_inputs:
+                return 1
+            if mode == "dispatch":
+                status = lane.get("http_status")
+                if lane["dispatched"] is not True or type(status) is not int or status not in {200, 201, 204}:
+                    return 1
+            elif lane["dispatched"] is not False or "http_status" in lane:
+                return 1
+        else:
+            if lane["dispatched"] or "http_status" in lane or action in attention_actions:
+                return 1
+            if action == "noop" and inputs is not None:
+                return 1
+            if lane_name == "quiz" and action != "noop":
+                return 1
+
+    return 0 if seen_lanes == expected_lanes else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -806,7 +1105,8 @@ def main(argv: list[str] | None = None) -> int:
         execute=bool(args.dispatch),
     )
     print(json.dumps(report, ensure_ascii=False, sort_keys=True))
-    return _report_exit_code(report)
+    expected_mode = "dispatch" if args.dispatch else "dry-run"
+    return _report_exit_code(report, expected_mode=expected_mode)
 
 
 if __name__ == "__main__":
