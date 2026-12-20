@@ -158,3 +158,40 @@ def test_history_check_cli_is_read_only_and_grants_no_authority(
     q.main(["check-series-history", "--series-id", "lordchrist-quiz-series-05", "--state-checkout", str(state)])
     assert "does not authorize publication" in capsys.readouterr().out
     assert {path: path.read_bytes() for path in state.rglob("*.json")} == before
+
+
+def test_history_rejects_invalid_series_and_unbound_target(historical_state: tuple[Path, object]) -> None:
+    state, successor = historical_state
+    with pytest.raises(ValueError, match="exact future series"):
+        q.check_future_quiz_history("lordchrist-quiz-series-04", successor, state)  # type: ignore[arg-type]
+    unbound = successor.model_copy(update={"chat_id": None})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="exact target binding"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", unbound, state)
+
+
+def test_history_rejects_duplicate_questions_and_old_publication_id(historical_state: tuple[Path, object]) -> None:
+    state, successor = historical_state
+    first, second, *tail = successor.items  # type: ignore[attr-defined]
+    second = second.model_copy(
+        update={"payload": second.payload.model_copy(update={"question": first.payload.question.upper()})}
+    )
+    repeated = successor.model_copy(update={"items": (first, second, *tail)})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="repeats a question"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", repeated, state)
+    old = q.load_quiz_release(q.series_runtime_path("lordchrist-quiz-series-04"))
+    first = first.model_copy(update={"publication_id": old.items[0].publication_id})
+    repeated = successor.model_copy(update={"items": (first, *successor.items[1:])})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="historical publication identity"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", repeated, state)
+
+
+def test_history_rejects_wrong_target_and_non_quiz(historical_state: tuple[Path, object]) -> None:
+    state, successor = historical_state
+    foreign = successor.model_copy(update={"chat_id": -99999999})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="differs from the exact channel"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", foreign, state)
+    first = successor.items[0]  # type: ignore[attr-defined]
+    first = first.model_copy(update={"payload": first.payload.model_copy(update={"poll_type": "regular"})})
+    invalid = successor.model_copy(update={"items": (first, *successor.items[1:])})  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="native quiz payloads"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", invalid, state)

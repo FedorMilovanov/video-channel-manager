@@ -736,7 +736,9 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
 def series_state_init(series_id: str, state_checkout: Path) -> Path:
     _, release = _load_series_bundle(series_id)
     require_execution_not_held(release)
-    if re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id):
+    if re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id) and (
+        release.channel_username.casefold() == "@lordchrist" or release.chat_id == -1001295216957
+    ):
         check_future_quiz_history(series_id, release, state_checkout)
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if ledger_path.exists():
