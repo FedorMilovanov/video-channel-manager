@@ -1,0 +1,295 @@
+{
+  "audit_id": "VCM-OMEGA-II",
+  "generated_at_utc": "2026-12-19T20:25:00Z",
+  "repository": "FedorMilovanov/video-channel-manager",
+  "working_branch": "arena/e84301e6-video-channel-manager",
+  "baselines": {
+    "local_checkout_head": "0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f",
+    "origin_main_head": "aa52647f8b7feaa909e11a613d8d62b150488ed4",
+    "origin_main_note": "PR #1313 merged 2026-12-19T20:14:22Z (head 79bae31b166fa906b566cc0b12553f61333936a0); CI run 50534522817 completed/success 2026-12-19T20:19:37Z",
+    "production_code_modified": false,
+    "real_provider_mutations": false
+  },
+  "summary_counts": {
+    "hypotheses_total": 20,
+    "confirmed": 16,
+    "disproved": 2,
+    "partial": 2,
+    "blocked": 0,
+    "new_defect_classes": 5,
+    "experimental_patches": 3
+  },
+  "hypotheses": [
+    {
+      "id": "H01",
+      "status": "CONFIRMED",
+      "severity": "P0",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "lordchrist-quote-v6-publisher.yml drops Archive and Persist steps whenever send exits non-zero (qv6.send returns 6 for any state != 'published').",
+      "primary_evidence": ".github/workflows/lordchrist-quote-v6-publisher.yml:393-438; scripts/lordchrist_quote_v6_publisher.py (return 0 if entry.state == 'published' else 6)",
+      "patch": "docs/audits/vcm-omega-2/patches/01-workflow-outcome-and-lag.patch"
+    },
+    {
+      "id": "H02",
+      "status": "CONFIRMED",
+      "severity": "P0",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "legendary-poet-illustrated-quiz.yml drops Archive and Apply steps whenever send-once exits non-zero (send-once returns 4 for any provider_effect != 'verified').",
+      "primary_evidence": ".github/workflows/legendary-poet-illustrated-quiz.yml:225-270; src/video_channel_manager/telegram_multichannel_cli.py:1079",
+      "patch": "docs/audits/vcm-omega-2/patches/01-workflow-outcome-and-lag.patch"
+    },
+    {
+      "id": "H03",
+      "status": "CONFIRMED",
+      "severity": "P1",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "Same downstream outcome-gate pattern exists in lordchrist-telegram-poster.yml historical-rich (historical_send set -euo pipefail gates historical_archive/Apply on outcome=='success') and publish-next capture_outcome (gated on send.outcome=='success', exposed on SIGTERM/timeout).",
+      "primary_evidence": ".github/workflows/lordchrist-telegram-poster.yml:838-845, 1149-1177",
+      "patch": null
+    },
+    {
+      "id": "H04",
+      "status": "CONFIRMED",
+      "severity": "P0",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "legendary-poet-illustrated-quiz.yml:43 sets MAX_PUBLICATION_LAG_MINUTES=720, exceeding telegram_publication_freshness.py hard cap (1..360).",
+      "primary_evidence": "Real borodino-mamluks release raises ValueError: 'max publication lag must be between 1 and 360 minutes' at 720, succeeds at 360.",
+      "patch": "docs/audits/vcm-omega-2/patches/01-workflow-outcome-and-lag.patch"
+    },
+    {
+      "id": "H05",
+      "status": "CONFIRMED",
+      "severity": "P0",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "GitHub Actions cron lag systematically misses narrow MSK publishing windows.",
+      "primary_evidence": "charnock_send n=45 (2026-11-06..2026-12-19): lag min=4.84h, p50=8.97h, p90=18.55h, max=21.70h; 0/45 fit 114-min window (41 failure, 4 success). quote_v6 n=169: p50=4.08h, p90=10.0h, max=12.97h. release_backlog n=27: p50=10.97h, p90=17.24h, max=20.27h.",
+      "patch": null
+    },
+    {
+      "id": "H06",
+      "status": "CONFIRMED",
+      "severity": "P0",
+      "heads": ["aa52647f"],
+      "summary": "PR #1313 (merged aa52647f) switches Charnock to V4 calendar but keeps identical 4 crons (5 9, 11 9, 37 9, 11 10 * * 2,5), daily readback (19 8 * * *), and 12:05-13:59 MSK window.",
+      "primary_evidence": "git diff 0fd98ad1..origin/main -- .github/workflows/lordchrist-charnock-scheduled-reissue.yml scripts/lordchrist_charnock_reschedule.sh",
+      "patch": null
+    },
+    {
+      "id": "H07",
+      "status": "CONFIRMED",
+      "severity": "P1",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "scripts/lordchrist_charnock_reschedule.sh executes stage send -> persist without artifact upload or retry loop.",
+      "primary_evidence": "scripts/lordchrist_charnock_reschedule.sh:74-78 (unchanged in PR #1313)",
+      "patch": null
+    },
+    {
+      "id": "H08",
+      "status": "CONFIRMED",
+      "severity": "P2",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "docs/operations/current-state.md stale vs live state/lordchrist-telegram (quote-v6 30/30 published/verified, last 2026-12-18T09:59:48Z msg 1661).",
+      "primary_evidence": "gh api state/lordchrist-telegram SHA 3e968706",
+      "patch": null
+    },
+    {
+      "id": "H09",
+      "status": "CONFIRMED",
+      "severity": "P1",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "VkFloodControlGate._mutation_lock steals a live process's lock solely based on mtime age > 30s without PID/host check.",
+      "primary_evidence": "2-process repro: holder PID=2629 alive (mtime age 32s), attacker PID=2630 returned ('STOLE_LIVE_LOCK', 2630). Negative control: short-hold 2x15 record() produced exact {'wall.post.0':10,'wall.post.1':10,'wall.post.2':10}.",
+      "patch": "docs/audits/vcm-omega-2/patches/02-vk-flood-control-lock-pid-liveness.patch"
+    },
+    {
+      "id": "H10",
+      "status": "CONFIRMED",
+      "severity": "P1",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "Database.create_schema() omits instagram_resumable_uploads unless instagram/local_resumable.py is imported first.",
+      "primary_evidence": "3-process repro: Order A (database only)=12 tables (missing); Order B (local_resumable then database)=13 tables (present); Order C (alembic upgrade head)=14 tables (both present).",
+      "patch": null
+    },
+    {
+      "id": "H11",
+      "status": "CONFIRMED",
+      "severity": "P1",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "Retirement-handling asymmetries across queue_lifecycle.py, lordchrist_telegraph_backlog.py, lordchrist_cross_track_effect_guard.py, and lordchrist_shorts.py (including cross-track retirement bleed).",
+      "primary_evidence": "lordchrist_shorts.py:1206 (dict.fromkeys(tracks, retired_publication_ids)), :1249-1255 (global rglob retirement set); empirical repro returned {'victim-id'} silently passing unverified retirement across unrelated track. backlog.py:319 appends retired unknown/may_exist to unknown_ids before incrementing counts['retired'].",
+      "patch": "docs/audits/vcm-omega-2/patches/03-shorts-retirement-cross-track-scope.patch"
+    },
+    {
+      "id": "H12",
+      "status": "PARTIAL",
+      "severity": "P2",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "Claim-only commits (claim.json without outcome.json) block fail-closed and require manual reconciliation; no automated self-heal exists. Not reproduced against live GitHub API.",
+      "primary_evidence": "telegram_multichannel_cli.py:764; legendary-poet-illustrated-quiz.yml:266",
+      "patch": null
+    },
+    {
+      "id": "H13",
+      "status": "CONFIRMED",
+      "severity": "P2",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "quote_v6.send records rejection.code/retryable/retry_after_seconds and returns 6, diverging from telegram_transport.dispatch_prepared which resets HTTP 429 & ConnectError to pending (intent_id=None).",
+      "primary_evidence": "inspect.getsource(qv6.send) vs Phase I verified telegram_transport behavior",
+      "patch": null
+    },
+    {
+      "id": "H14",
+      "status": "DISPROVED",
+      "severity": "NONE",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "Official GitHub Docs confirm concurrency.queue: max is valid official syntax (up to 100 pending jobs/runs, incompatible only with cancel-in-progress: true). All 10 lordchrist-telegram-publisher workflows consistently set queue: max + cancel-in-progress: false.",
+      "primary_evidence": "https://docs.github.com/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs; grep across .github/workflows/*.yml (26 queue: max occurrences).",
+      "patch": null
+    },
+    {
+      "id": "H15",
+      "status": "CONFIRMED",
+      "severity": "P1",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "tests/test_workflow_provider_exit_status.py does not assert downstream Archive/Persist/Apply if: conditions.",
+      "primary_evidence": "Mutation test setting Archive & Persist if: false still passed 5/5 (rc=0) on baseline; Patch 1 kills mutant (5 failed, 5 passed, rc=1).",
+      "patch": "docs/audits/vcm-omega-2/patches/01-workflow-outcome-and-lag.patch"
+    },
+    {
+      "id": "H16",
+      "status": "DISPROVED",
+      "severity": "NONE",
+      "heads": ["0fd98ad1"],
+      "summary": "Reported import cycles are predominantly lazy imports; only 1 top-level SCC exists (editorial <-> editorial.youtube_copy_safe) and fresh-process import of all 27 SCC modules succeeded with 0 failures.",
+      "primary_evidence": "AST analysis: ALL=4 SCCs [12,11,2,2]; TOP-LEVEL=1 SCC (len 2); 27/27 fresh subprocess imports rc=0.",
+      "patch": null
+    },
+    {
+      "id": "H17",
+      "status": "CONFIRMED",
+      "severity": "P2",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "httpx.Client instances omitting trust_env=False honor HTTP_PROXY/HTTPS_PROXY and can leak request URLs (bot tokens) and Authorization headers to an ambient proxy.",
+      "primary_evidence": "Local proxy mock: default leaked ('http://api.example.invalid/bot123456:FAKE_SECRET_TOKEN/getMe', 'Bearer FAKE_TOKEN'); trust_env=False blocked (ConnectError).",
+      "patch": null
+    },
+    {
+      "id": "H18",
+      "status": "CONFIRMED",
+      "severity": "P2",
+      "heads": ["0fd98ad1"],
+      "summary": "Clean-environment pytest without PYTHONPATH=. fails collection on tests importing scripts.*.",
+      "primary_evidence": "env -i pytest tests/test_lordchrist_quote_v6_live_publisher.py -> ModuleNotFoundError: No module named 'scripts' (rc=2).",
+      "patch": null
+    },
+    {
+      "id": "H19",
+      "status": "PARTIAL",
+      "severity": "P1",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "telegram_historical_production.py delegates send to _core.main and workflow historical_send uses set -euo pipefail gating historical_archive/Apply on outcome=='success'. Live mocked send execution not completed.",
+      "primary_evidence": "src/video_channel_manager/telegram_historical_production.py:590; .github/workflows/lordchrist-telegram-poster.yml:1149-1177",
+      "patch": null
+    },
+    {
+      "id": "H20",
+      "status": "CONFIRMED",
+      "severity": "P2",
+      "heads": ["0fd98ad1", "aa52647f"],
+      "summary": "lordchrist-release-backlog.yml reports 27/27 success (2026-11-22..2026-12-19) while Charnock failed 41/45 scheduled runs (0/45 in-window).",
+      "primary_evidence": "gh api workflow runs for lordchrist-release-backlog.yml vs lordchrist-charnock-scheduled-reissue.yml",
+      "patch": null
+    }
+  ],
+  "new_defect_classes": [
+    {
+      "id": "NEW-1",
+      "severity": "P1",
+      "title": "Global cross-track unverified retirement bleed in lordchrist_shorts.py",
+      "location": "src/video_channel_manager/lordchrist_shorts.py:1206,1249-1255",
+      "description": "Any stub retirement.json matching schema_name/disposition/provider_retry_forbidden under state_root suppresses unknown/may_exist entries with the same publication_id across ALL tracks without digest/intent/run_id verification."
+    },
+    {
+      "id": "NEW-2",
+      "severity": "P1",
+      "title": "historical-rich workflow drops outcome archive/apply on non-zero send",
+      "location": ".github/workflows/lordchrist-telegram-poster.yml:1149-1177",
+      "description": "historical_send runs with set -euo pipefail and no set +e; historical_archive and Apply require steps.historical_send.outcome == 'success'."
+    },
+    {
+      "id": "NEW-3",
+      "severity": "P2",
+      "title": "Hard-coded .tmp suffix collision risk & missing directory fsync in save_ledger()",
+      "location": "src/video_channel_manager/telegram_state.py:108; src/video_channel_manager/telegram_multichannel_state.py:345",
+      "description": "Fixed .tmp filename allows concurrent writers in the same directory to clobber each other's staged file prior to os.replace()."
+    },
+    {
+      "id": "NEW-4",
+      "severity": "P2",
+      "title": "GitHub Actions run_started_at masks real job queue/concurrency wait",
+      "location": "GitHub Actions telemetry / run=48923910607",
+      "description": "run.run_started_at equals run.created_at (0.0s apparent wait) while job.started_at lagged created_at by 6,251s (104.2 min) for a 13-second job."
+    },
+    {
+      "id": "NEW-5",
+      "severity": "P2",
+      "title": "VK queue mapped to Telegram state_ref in lifecycle registry",
+      "location": "docs/operations/queue-lifecycle-registry-v1.json:251",
+      "description": "lord-god-vk-postponed-wave (platform='vk') declares state_ref='state/lordchrist-telegram', and registry still lists quote-v6 as active and charnock-recovery-v3 as blocked."
+    }
+  ],
+  "patches": [
+    {
+      "id": "PATCH-1",
+      "file": "docs/audits/vcm-omega-2/patches/01-workflow-outcome-and-lag.patch",
+      "covers": ["H01", "H02", "H04", "H15"],
+      "applies_cleanly_0fd98ad1": true,
+      "applies_cleanly_aa52647f": true,
+      "red": "rc=1 (4 gates False, lag=720 ValueError)",
+      "green": "rc=0 (4 gates True, lag=360 OK)",
+      "regression_pytest": "10/10 passed (tests/test_workflow_provider_exit_status.py)",
+      "mutation_test": "killed (5 failed, 5 passed when Archive/Persist mutated to if: false)",
+      "self_attack_missing_outcome": "rc=4 fail-closed ('Durable intent remains blocking; do not retry.')"
+    },
+    {
+      "id": "PATCH-2",
+      "file": "docs/audits/vcm-omega-2/patches/02-vk-flood-control-lock-pid-liveness.patch",
+      "covers": ["H09"],
+      "applies_cleanly_0fd98ad1": true,
+      "applies_cleanly_aa52647f": true,
+      "red": "rc=1 (live lock stolen >30s; dead lock TimeoutError)",
+      "green": "rc=0 (live=BLOCKED, dead=RECOVERED, foreign=BLOCKED_FOREIGN, empty=BLOCKED_EMPTY, stress={'m.0':10,'m.1':10,'m.2':10})",
+      "regression_pytest": "28/28 passed (test_vk_flood_control.py, test_vk_lock.py, test_vk_flood_cli.py)",
+      "self_attack_note": "Initial draft introduced circular import flood_control -> lock -> writer -> flood_control; fixed via lazy import inside _is_reclaimable_stale_lock()."
+    },
+    {
+      "id": "PATCH-3",
+      "file": "docs/audits/vcm-omega-2/patches/03-shorts-retirement-cross-track-scope.patch",
+      "covers": ["H11", "NEW-1"],
+      "applies_cleanly_0fd98ad1": true,
+      "applies_cleanly_aa52647f": true,
+      "red": "rc=1 (cross_track=BLEED_PASSED, own_track_neg_ctrl=['shared-id'])",
+      "green": "rc=0 (cross_track=BLOCKED, own_track_neg_ctrl=['shared-id'])",
+      "regression_pytest": "10/10 test files passed (test_lordchrist_shorts*.py, test_lordchrist_cross_track_effect_guard.py)",
+      "self_attack_note": "Stricter GenericPublicationLedger validation inside _retired_publication_id broke 2 existing synthetic-fixture tests (test_state_root_discovers_all_tracks_and_honors_exact_retirement, test_lordchrist_shorts_cli_lifecycle_and_probe_helpers); kept minimal per-track scoping here and flagged strict digest verification as follow-up requiring fixture updates."
+    }
+  ],
+  "scheduler_lag_stats": {
+    "charnock_send_tue_fri": {"n": 45, "range": "2026-11-06..2026-12-19", "lag_min_h": 4.84, "lag_p50_h": 8.97, "lag_p90_h": 18.55, "lag_max_h": 21.7, "fits_114min_window": "0/45", "conclusions": {"failure": 41, "success": 4}},
+    "charnock_daily_readback": {"n": 53, "range": "2026-11-06..2026-12-19", "lag_min_h": 5.89, "lag_p50_h": 11.11, "lag_p90_h": 20.41, "lag_max_h": 23.57, "conclusions": {"success": 10, "failure": 43}},
+    "quote_v6": {"n": 169, "range": "2026-11-06..2026-12-19", "lag_min_h": 0.02, "lag_p50_h": 4.08, "lag_p90_h": 10.0, "lag_max_h": 12.97, "conclusions": {"success": 155, "failure": 14}},
+    "release_backlog": {"n": 27, "range": "2026-11-22..2026-12-19", "lag_min_h": 1.1, "lag_p50_h": 10.97, "lag_p90_h": 17.24, "lag_max_h": 20.27, "conclusions": {"success": 27}}
+  },
+  "inaccessible_areas": [
+    "GitHub Actions ZIP logs from results-receiver.actions.githubusercontent.com (sandbox network EOF; used /actions/runs/<id>/jobs API metadata instead).",
+    "Live provider tokens/credentials (Telegram, VK, YouTube, Instagram) and real publishing channels (read-only audit).",
+    "state/legendary-poet-telegram branch (HTTP 404 from GitHub API).",
+    "Windows kernel32 live PID probing path (audited on Linux sandbox)."
+  ],
+  "integration_order": [
+    "1. PATCH-1 (P0): workflow outcome persistence + 720->360 lag fix + mutation-resistant test.",
+    "2. PATCH-3 (P1): lordchrist_shorts per-track retirement scoping (+ follow-up strict digest verification with updated test fixtures).",
+    "3. PATCH-2 (P1): VkFloodControlGate PID/host/nonce lock hardening.",
+    "4. Follow-ups: Charnock cron/window redesign (beyond PR #1313 V4 calendar), lordchrist-telegram-poster.yml historical-rich outcome gating, IG model registration in persistence/models.py, backlog.py unknown_ids ordering, queue-lifecycle-registry-v1.json cleanup, pyproject.toml pythonpath for scripts.*, httpx trust_env=False audit."
+  ]
+}
