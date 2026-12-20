@@ -538,3 +538,30 @@ def test_cli_exit_code_keeps_noop_and_dry_run_successful(
 
     assert cd.main(args) == expected_exit_code
     assert execute_values == [expected_execute]
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        None,
+        {"mode": "unexpected", "lanes": [{"action": "noop", "dispatched": False}]},
+        {"status": "unexpected", "mode": "dispatch", "lanes": [{"action": "noop", "dispatched": False}]},
+        {"mode": "dispatch", "lanes": []},
+        {"mode": "dispatch", "lanes": [{"action": "dispatch", "dispatched": False}]},
+        {"mode": "dry-run", "lanes": [{"action": "dispatch", "dispatched": True}]},
+        {"mode": "dispatch", "lanes": [{"action": "noop", "dispatched": True}]},
+        {"mode": "dispatch", "lanes": [{"action": "noop"}]},
+    ],
+    ids=[
+        "non-object",
+        "unknown-mode",
+        "unknown-status",
+        "empty-lanes",
+        "dispatch-not-sent",
+        "dry-run-sent",
+        "noop-marked-sent",
+        "missing-dispatched-flag",
+    ],
+)
+def test_report_exit_code_fails_closed_on_malformed_report(report: Any) -> None:
+    assert cd._report_exit_code(report) == 1

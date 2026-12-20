@@ -637,19 +637,33 @@ def evaluate_and_dispatch(
 
 
 def _report_exit_code(report: dict[str, Any]) -> int:
-    """Surface safety holds and uncertain dispatch outcomes to systemd."""
-    if report.get("status") in {"error", "evidence_unknown"}:
+    """Return failure for malformed reports, safety holds, and uncertain outcomes."""
+    if not isinstance(report, dict):
+        return 1
+    status = report.get("status")
+    if status is not None and status != "success":
+        return 1
+
+    mode = report.get("mode")
+    if mode not in {"dispatch", "dry-run"}:
         return 1
 
     lanes = report.get("lanes")
-    if not isinstance(lanes, list):
+    if not isinstance(lanes, list) or not lanes:
         return 1
     attention_actions = {"blocked", "evidence_unknown", "dispatch_blocked", "dispatch_failed_no_retry"}
     known_actions = attention_actions | {"noop", "dispatch"}
     for lane in lanes:
         if not isinstance(lane, dict) or lane.get("action") not in known_actions:
             return 1
-        if report.get("mode") == "dispatch" and lane["action"] == "dispatch" and lane.get("dispatched") is not True:
+        if type(lane.get("dispatched")) is not bool:
+            return 1
+        if lane["action"] == "dispatch":
+            if mode == "dispatch" and lane["dispatched"] is not True:
+                return 1
+            if mode == "dry-run" and lane["dispatched"] is not False:
+                return 1
+        elif lane["dispatched"]:
             return 1
         if lane["action"] in attention_actions:
             return 1
