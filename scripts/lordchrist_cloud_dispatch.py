@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
-from video_channel_manager.lordchrist_quote_batch import resolve_quote_slot
+from video_channel_manager.lordchrist_quote_batch import quote_calendar_boundary_block_reason, resolve_quote_slot
 
 REPO = "FedorMilovanov/video-channel-manager"
 API_BASE = f"https://api.github.com/repos/{REPO}"
@@ -271,6 +271,9 @@ def _evaluate_quote_batch(
     calendar_slots = calendar.get("slots") if isinstance(calendar, dict) else None
     if not isinstance(posts, list) or not isinstance(entries, dict) or not isinstance(calendar_slots, list):
         return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_queue_or_ledger_schema")
+    boundary_reason = quote_calendar_boundary_block_reason(calendar_slots)
+    if boundary_reason is not None:
+        return DispatchDecision(lane="quote-batch", action="blocked", reason=boundary_reason)
 
     # Preserve strict-next ordering; do not skip an unresolved or uncertain item.
     target_id: str | None = None
