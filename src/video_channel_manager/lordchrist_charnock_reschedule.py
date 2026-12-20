@@ -434,12 +434,17 @@ def load_recovery_calendar_v4(repo_root: Path, *, require_approved: bool = False
         # An inactive scaffold is a safe no-op, including on scheduled triggers.
         return []
 
-    if require_approved and (
-        os.environ.get("ENABLED") != "true"
-        or os.environ.get("APPROVED_MANIFEST_SHA256") != hashlib.sha256(old_raw).hexdigest()
-        or os.environ.get(V4_APPROVAL_ENV) != hashlib.sha256(raw).hexdigest()
-    ):
-        raise RuntimeError("Exact V4 recovery execution approval missing")
+    if require_approved:
+        # Keep the enable flag, legacy manifest pin and V4 calendar pin as distinct approvals.
+        failed_gates: list[str] = []
+        if os.environ.get("ENABLED") != "true":
+            failed_gates.append("LORDCHRIST_CHARNOCK_RECOVERY_V4_ENABLED must equal the exact string 'true'")
+        if os.environ.get("APPROVED_MANIFEST_SHA256") != hashlib.sha256(old_raw).hexdigest():
+            failed_gates.append("LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256 must match the legacy manifest SHA-256")
+        if os.environ.get(V4_APPROVAL_ENV) != hashlib.sha256(raw).hexdigest():
+            failed_gates.append("LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256 must match the V4 calendar SHA-256")
+        if failed_gates:
+            raise RuntimeError("Exact V4 recovery execution approval missing: " + "; ".join(failed_gates))
 
     entries: list[dict[str, Any]] = []
     for slot, source in normalized_slots:

@@ -114,8 +114,9 @@ def test_v4_exact_execution_digest_is_independent_of_queue_content_approval(
         m.require_v4_eligible_item(entry)
 
     monkeypatch.setenv(m.V4_APPROVAL_ENV, "0" * 64)
-    with pytest.raises(RuntimeError, match="Exact V4 recovery execution approval"):
+    with pytest.raises(RuntimeError, match="Exact V4 recovery execution approval") as exc_info:
         m.load_recovery_calendar_v4(tmp_path, require_approved=True)
+    assert "LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256" in str(exc_info.value)
 
 
 def test_v4_rejects_stale_source_digest_unknown_ids_and_v3_or_v4_holds(tmp_path: Path) -> None:
@@ -184,13 +185,15 @@ def test_v4_requires_exact_legacy_manifest_and_v4_approval_digests(
     monkeypatch.setenv("ENABLED", "true")
     monkeypatch.setenv("APPROVED_MANIFEST_SHA256", "0" * 64)
     monkeypatch.setenv(m.V4_APPROVAL_ENV, hashlib.sha256(raw).hexdigest())
-    with pytest.raises(RuntimeError, match="Exact V4 recovery execution approval"):
+    with pytest.raises(RuntimeError, match="Exact V4 recovery execution approval") as exc_info:
         m.load_recovery_calendar_v4(tmp_path, require_approved=True)
+    assert "LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256" in str(exc_info.value)
 
     _approved_environment(monkeypatch, tmp_path, raw)
     monkeypatch.setenv("ENABLED", "false")
-    with pytest.raises(RuntimeError, match="Exact V4 recovery execution approval"):
+    with pytest.raises(RuntimeError, match="Exact V4 recovery execution approval") as exc_info:
         m.load_recovery_calendar_v4(tmp_path, require_approved=True)
+    assert "LORDCHRIST_CHARNOCK_RECOVERY_V4_ENABLED" in str(exc_info.value)
 
 
 def test_v4_prepare_preserves_eligibility_gates_before_queue_or_provider_reads(
