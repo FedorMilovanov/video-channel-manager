@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -43,6 +44,7 @@ from video_channel_manager.telegram_multichannel_state import (
     verify_ledger_against_release,
 )
 from video_channel_manager.lordchrist_quiz_trainer import render_quiz_trainer_explanation
+from video_channel_manager.lordchrist_quiz_review_provenance import verify_quiz_review_provenance
 from video_channel_manager.telegram_multichannel_transport import (
     GenericPollPayload,
     render_poll_payload,
@@ -352,10 +354,27 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
             raise ValueError(
                 f"future quiz editorial approval missing exact independent evidence for {spec.publication_id}"
             )
-    # The checks above validate only claims in local JSON. They do not verify
-    # the actual GitHub review, its exact head/blobs or human independence.
-    # Never sign a successor on the basis of fabricated names/URLs alone.
-    raise ValueError("future quiz review provenance is not independently verified; release remains on HOLD")
+    # Local claims are insufficient: verify the actual GitHub review and the
+    # complete series source at the final reviewed PR head before authorizing.
+    try:
+        path = series_spec_path(series.series_id)
+        if path.is_symlink():
+            raise ValueError("quiz reviewed source may not be a symlink")
+        source = path.read_bytes()
+        if load_quiz_series(path) != series:
+            raise ValueError("quiz source changed during review verification")
+        verify_quiz_review_provenance(
+            series_id=series.series_id,
+            series_bytes=source,
+            item_reviews=reviews,
+            token=os.environ.get("GITHUB_TOKEN", ""),
+        )
+        if path.is_symlink() or path.read_bytes() != source:
+            raise ValueError("quiz source changed during review verification")
+    except (OSError, ValueError) as exc:
+        raise ValueError(
+            "future quiz review provenance is not independently verified; release remains on HOLD"
+        ) from exc
 
 
 def build_series_runtime(
