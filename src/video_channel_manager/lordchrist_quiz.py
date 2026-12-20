@@ -709,8 +709,12 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
             old_release = load_quiz_release(select_series04_runtime(state_checkout))
         else:
             old_release = load_quiz_release(series_runtime_path(old_id))
+        valid_release_ids = {f"{old_id}-v1"}
+        if old_id == "lordchrist-quiz-series-04":
+            valid_release_ids.add("lordchrist-quiz-series-04-v2")
         if (
-            not old_release.release_authorized
+            old_release.release_id not in valid_release_ids
+            or not old_release.release_authorized
             or old_release.project_key != release.project_key
             or old_release.channel_username.casefold() != release.channel_username.casefold()
             or old_release.chat_id != release.chat_id

@@ -195,3 +195,15 @@ def test_history_rejects_wrong_target_and_non_quiz(historical_state: tuple[Path,
     invalid = successor.model_copy(update={"items": (first, *successor.items[1:])})  # type: ignore[attr-defined]
     with pytest.raises(ValueError, match="native quiz payloads"):
         q.check_future_quiz_history("lordchrist-quiz-series-05", invalid, state)
+
+
+def test_history_rejects_another_release_masquerading_as_historical_slot(
+    historical_state: tuple[Path, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, successor = historical_state
+    original = q.load_quiz_release
+    displaced = q.series_runtime_path("lordchrist-quiz-series-02")
+    swapped = original(q.series_runtime_path("lordchrist-quiz-series-01"))
+    monkeypatch.setattr(q, "load_quiz_release", lambda path: swapped if path == displaced else original(path))
+    with pytest.raises(ValueError, match="differs from the exact channel"):
+        q.check_future_quiz_history("lordchrist-quiz-series-05", successor, state)  # type: ignore[arg-type]
