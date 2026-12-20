@@ -213,6 +213,7 @@ def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_
             "lordchrist-christmas-a01": {
                 "state": "published",
                 "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
                 "scheduled_slot": "morning",
                 "message_id": 1662,
                 "published_at_utc": "2026-12-20T07:05:00+00:00",
@@ -249,19 +250,25 @@ def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_
             "lordchrist-christmas-q1": {
                 "state": "published",
                 "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
                 "scheduled_slot": "morning",
+                "message_id": 1664,
                 "published_at_utc": "2026-12-19T21:05:00+00:00",
             },
             "lordchrist-christmas-q2": {
                 "state": "published",
                 "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
                 "scheduled_slot": "midday",
+                "message_id": 1665,
                 "published_at_utc": "2026-12-20T12:05:00+00:00",
             },
             "lordchrist-christmas-q3": {
                 "state": "published",
                 "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
                 "scheduled_slot": "morning",
+                "message_id": 1666,
                 "published_at_utc": "2026-12-20T07:10:00+00:00",
             },
             "lordchrist-christmas-a47": {
@@ -281,6 +288,144 @@ def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_
     capped_report = cd.evaluate_and_dispatch(capped_client, now_utc=evening, state_dir=tmp_path / "cap", execute=True)
     assert _lane(capped_report, "quote-batch")["reason"] == "daily_quote_cap_reached"
     assert capped_client.dispatches == []
+
+
+def test_legacy_quote_ledger_rejects_duplicate_message_ids_within_track(tmp_path: Path) -> None:
+    client = _RepoBackedClient(
+        quote_queue={
+            "posts": [
+                {"sequence": 1, "publication_id": "lordchrist-christmas-a01"},
+                {"sequence": 2, "publication_id": "lordchrist-christmas-a47"},
+            ]
+        },
+        quote_review={
+            "calendar": {
+                "slots": [
+                    {"scheduled_on": "2026-12-20", "slot": "morning", "publication_id": "lordchrist-christmas-a01"},
+                    {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a47"},
+                ]
+            }
+        },
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "dispatch_mode": "scheduled",
+                    "message_id": 1662,
+                    "published_at_utc": "2026-12-20T07:05:00Z",
+                },
+                "lordchrist-christmas-a47": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "dispatch_mode": "scheduled",
+                    "message_id": 1662,
+                    "published_at_utc": "2026-12-20T17:04:00Z",
+                },
+            }
+        },
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == "duplicate_message_id_in_ledger"
+    assert client.dispatches == []
+
+
+def test_legacy_dispatch_fails_closed_on_unknown_published_dispatch_mode(tmp_path: Path) -> None:
+    client = _RepoBackedClient(
+        quote_queue={"posts": [{"sequence": 1, "publication_id": "lordchrist-christmas-a47"}]},
+        quote_review={
+            "calendar": {
+                "slots": [
+                    {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a47"}
+                ]
+            }
+        },
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a47": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "dispatch_mode": "unrecognized",
+                    "message_id": 1663,
+                    "published_at_utc": "2026-12-20T17:04:00Z",
+                }
+            }
+        },
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == "invalid_published_dispatch_mode:lordchrist-christmas-a47"
+    assert client.dispatches == []
+
+
+def test_legacy_dispatch_rejects_non_integer_quote_sequence_before_sorting(tmp_path: Path) -> None:
+    client = _RepoBackedClient(
+        quote_queue={"posts": [{"sequence": True, "publication_id": "lordchrist-christmas-a47"}]},
+        quote_review={
+            "calendar": {
+                "slots": [
+                    {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a47"}
+                ]
+            }
+        },
+        quote_ledger={"entries": {"lordchrist-christmas-a47": {"state": "pending", "provider_effect": "impossible"}}},
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == "invalid_queue_sequences"
+    assert client.dispatches == []
+
+
+def test_legacy_dispatch_blocks_terminal_ledger_entry_after_first_pending_item(tmp_path: Path) -> None:
+    client = _RepoBackedClient(
+        quote_queue={
+            "posts": [
+                {"sequence": 1, "publication_id": "lordchrist-christmas-a01"},
+                {"sequence": 2, "publication_id": "lordchrist-christmas-a47"},
+            ]
+        },
+        quote_review={
+            "calendar": {
+                "slots": [
+                    {"scheduled_on": "2026-12-20", "slot": "morning", "publication_id": "lordchrist-christmas-a01"},
+                    {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a47"},
+                ]
+            }
+        },
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": {"state": "pending", "provider_effect": "impossible"},
+                "lordchrist-christmas-a47": {
+                    "state": "published",
+                    "provider_effect": "verified",
+                    "dispatch_mode": "scheduled",
+                    "message_id": 1663,
+                    "published_at_utc": "2026-12-20T17:04:00Z",
+                },
+            }
+        },
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == "terminal_entry_after_pending:lordchrist-christmas-a47:published"
+    assert client.dispatches == []
 
 
 @pytest.mark.parametrize(

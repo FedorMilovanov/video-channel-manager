@@ -303,6 +303,7 @@ def _preflight_quote_ledger_entries(
         return None, DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
 
     checked: list[dict[str, Any]] = []
+    seen_message_ids: set[int] = set()
     for publication_id, entry in entries.items():
         if not isinstance(entry, dict):
             reason = f"invalid_v7_entry:{publication_id}" if predecessor_track else "invalid_ledger_entry"
@@ -339,15 +340,35 @@ def _preflight_quote_ledger_entries(
                     action="evidence_unknown",
                     reason="future_published_timestamp",
                 )
+            if entry.get("dispatch_mode") not in {"manual", "scheduled"}:
+                return None, DispatchDecision(
+                    lane="quote-batch",
+                    action="evidence_unknown",
+                    reason=f"invalid_published_dispatch_mode:{publication_id}",
+                    publication_id=publication_id if isinstance(publication_id, str) else None,
+                )
             message_id = entry.get("message_id")
-            invalid_nonpositive_message_id = type(message_id) is int and message_id <= 0
-            if effect != "verified" or ("message_id" in entry and invalid_nonpositive_message_id):
+            if effect != "verified":
                 return None, DispatchDecision(
                     lane="quote-batch",
                     action="blocked",
                     reason=f"corrupt_terminal_entry:{publication_id}:published:{effect}",
                     publication_id=publication_id if isinstance(publication_id, str) else None,
                 )
+            if type(message_id) is not int or message_id <= 0:
+                return None, DispatchDecision(
+                    lane="quote-batch",
+                    action="evidence_unknown",
+                    reason=f"invalid_published_message_id:{publication_id}",
+                    publication_id=publication_id if isinstance(publication_id, str) else None,
+                )
+            if message_id in seen_message_ids:
+                return None, DispatchDecision(
+                    lane="quote-batch",
+                    action="evidence_unknown",
+                    reason="duplicate_message_id_in_ledger",
+                )
+            seen_message_ids.add(message_id)
         elif state == "skipped" and effect != "impossible":
             return None, DispatchDecision(
                 lane="quote-batch",
@@ -729,6 +750,21 @@ def _evaluate_quote_batch(
     calendar_slots = calendar.get("slots") if isinstance(calendar, dict) else None
     if not isinstance(posts, list) or not isinstance(entries, dict) or not isinstance(calendar_slots, list):
         return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_queue_or_ledger_schema")
+    if not posts or any(not isinstance(post, dict) for post in posts):
+        return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_queue_posts")
+    sequences = [post.get("sequence") for post in posts]
+    if any(type(sequence) is not int or sequence <= 0 for sequence in sequences) or sorted(sequences) != list(
+        range(1, len(posts) + 1)
+    ):
+        return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_queue_sequences")
+    publication_ids = [post.get("publication_id") for post in posts]
+    if any(
+        not isinstance(publication_id, str) or not _QUOTE_ID_RE.fullmatch(publication_id)
+        for publication_id in publication_ids
+    ):
+        return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_publication_id")
+    if len(set(publication_ids)) != len(publication_ids):
+        return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="duplicate_publication_id")
     boundary_reason = quote_calendar_boundary_block_reason(calendar_slots)
     if boundary_reason is not None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason=boundary_reason)
@@ -761,18 +797,28 @@ def _evaluate_quote_batch(
                     action="evidence_unknown",
                     reason="future_published_timestamp",
                 )
+    current_track_mids: set[int] = set()
     for entry in entries.values():
         mid = entry.get("message_id")
-        if type(mid) is int and mid > 0 and mid in seen_history_mids:
+        if type(mid) is not int or mid <= 0:
+            continue
+        if mid in seen_history_mids:
             return DispatchDecision(
                 lane="quote-batch",
                 action="evidence_unknown",
                 reason="duplicate_message_id_across_tracks",
             )
+        if mid in current_track_mids:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="duplicate_message_id_in_ledger",
+            )
+        current_track_mids.add(mid)
 
     # Preserve strict-next ordering; do not skip an unresolved or uncertain item.
     target_id: str | None = None
-    for post in sorted(posts, key=lambda item: int(item.get("sequence", 0))):
+    for post in sorted(posts, key=lambda item: item["sequence"]):
         pub_id = post.get("publication_id")
         if not isinstance(pub_id, str) or not _QUOTE_ID_RE.fullmatch(pub_id):
             return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_publication_id")
@@ -790,6 +836,13 @@ def _evaluate_quote_batch(
                     reason=f"corrupt_terminal_entry:{pub_id}:{state}:{effect}",
                     publication_id=pub_id,
                 )
+            if target_id is not None:
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"terminal_entry_after_pending:{pub_id}:{state}",
+                    publication_id=pub_id,
+                )
             continue
         if state == "skipped":
             if effect != "impossible":
@@ -797,6 +850,13 @@ def _evaluate_quote_batch(
                     lane="quote-batch",
                     action="blocked",
                     reason=f"corrupt_terminal_entry:{pub_id}:{state}:{effect}",
+                    publication_id=pub_id,
+                )
+            if target_id is not None:
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"terminal_entry_after_pending:{pub_id}:{state}",
                     publication_id=pub_id,
                 )
             continue
@@ -812,8 +872,8 @@ def _evaluate_quote_batch(
                 reason=f"unresolved_no_retry:{pub_id}:{state}:{effect}",
                 publication_id=pub_id,
             )
-        target_id = pub_id
-        break
+        if target_id is None:
+            target_id = pub_id
 
     if target_id is None:
         return DispatchDecision(lane="quote-batch", action="noop", reason="queue_complete")
