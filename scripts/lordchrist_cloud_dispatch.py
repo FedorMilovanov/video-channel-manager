@@ -282,10 +282,81 @@ def _journal_gate(
 def _parse_utc_timestamp(raw: Any) -> datetime | None:
     if not isinstance(raw, str) or not raw.strip():
         return None
-    parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    try:
+        parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         return None
     return parsed
+
+
+def _preflight_quote_ledger_entries(
+    entries: Any,
+    *,
+    now_utc: datetime,
+    predecessor_track: bool = False,
+    known_publication_ids: set[str] | None = None,
+) -> tuple[list[dict[str, Any]] | None, DispatchDecision | None]:
+    if not isinstance(entries, dict):
+        reason = "invalid_v7_ledger_entries" if predecessor_track else "invalid_ledger_entries"
+        return None, DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
+
+    checked: list[dict[str, Any]] = []
+    for publication_id, entry in entries.items():
+        if not isinstance(entry, dict):
+            reason = f"invalid_v7_entry:{publication_id}" if predecessor_track else "invalid_ledger_entry"
+            return None, DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
+        state = str(entry.get("state", ""))
+        effect = str(entry.get("provider_effect", ""))
+        is_stray_predecessor = (
+            known_publication_ids is None
+            or not isinstance(publication_id, str)
+            or (publication_id not in known_publication_ids)
+        )
+        if (
+            predecessor_track
+            and is_stray_predecessor
+            and (state in {"dispatching", "unknown"} or effect == "may_exist")
+        ):
+            return None, DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"unresolved_v7_predecessor_entry:{publication_id}:{state}:{effect}",
+                publication_id=publication_id if isinstance(publication_id, str) else None,
+            )
+        if state == "published":
+            published_at = _parse_utc_timestamp(entry.get("published_at_utc"))
+            if published_at is None:
+                return None, DispatchDecision(
+                    lane="quote-batch",
+                    action="evidence_unknown",
+                    reason="invalid_published_timestamp",
+                )
+            if published_at > now_utc.astimezone(UTC):
+                return None, DispatchDecision(
+                    lane="quote-batch",
+                    action="evidence_unknown",
+                    reason="future_published_timestamp",
+                )
+            message_id = entry.get("message_id")
+            invalid_nonpositive_message_id = type(message_id) is int and message_id <= 0
+            if effect != "verified" or ("message_id" in entry and invalid_nonpositive_message_id):
+                return None, DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"corrupt_terminal_entry:{publication_id}:published:{effect}",
+                    publication_id=publication_id if isinstance(publication_id, str) else None,
+                )
+        elif state == "skipped" and effect != "impossible":
+            return None, DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"corrupt_terminal_entry:{publication_id}:skipped:{effect}",
+                publication_id=publication_id if isinstance(publication_id, str) else None,
+            )
+        checked.append(entry)
+    return checked, None
 
 
 def _quote_batch_ledger_matches(queue: QuoteBatchQueue, ledger: QuoteBatchLedger) -> bool:
@@ -448,15 +519,87 @@ def _load_v8_quote_track(
     v7_queue_payload = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
     v7_review_payload, v7_review_raw = _read_repo_json_with_raw(client, QUOTE_REVIEW_PATH, ref=main_sha)
     v7_ledger_payload, v7_ledger_raw = _read_repo_json_with_raw(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
+    raw_v7_posts = v7_queue_payload.get("posts")
+    known_v7_publication_ids = (
+        {
+            post["publication_id"]
+            for post in raw_v7_posts
+            if isinstance(post, dict) and isinstance(post.get("publication_id"), str)
+        }
+        if isinstance(raw_v7_posts, list)
+        else set()
+    )
+    history_entries, history_error = _preflight_quote_ledger_entries(
+        v7_ledger_payload.get("entries"),
+        now_utc=now_utc,
+        predecessor_track=True,
+        known_publication_ids=known_v7_publication_ids,
+    )
+    if history_error is not None:
+        return history_error
+    if history_entries is None:
+        return _v8_evidence_unknown("invalid_v7_ledger_entries")
+    raw_v7_entries = v7_ledger_payload.get("entries")
+    if isinstance(raw_v7_posts, list) and isinstance(raw_v7_entries, dict):
+        for post in raw_v7_posts:
+            if not isinstance(post, dict):
+                continue
+            publication_id = post.get("publication_id")
+            if not isinstance(publication_id, str):
+                continue
+            entry = raw_v7_entries.get(publication_id)
+            if not isinstance(entry, dict):
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"v8_predecessor_missing:{publication_id}",
+                    publication_id=publication_id,
+                )
+            state = str(entry.get("state", ""))
+            effect = str(entry.get("provider_effect", ""))
+            message_id = entry.get("message_id")
+            if (
+                state != "published"
+                or effect != "verified"
+                or message_id is None
+                or (type(message_id) is int and message_id <= 0)
+                or entry.get("published_at_utc") is None
+            ):
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"v8_predecessor_not_verified:{publication_id}:{state}:{effect}",
+                    publication_id=publication_id,
+                )
     v7_digest = v7_ledger_payload.get("queue_digest")
     if not isinstance(v7_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", v7_digest) is None:
         return _v8_evidence_unknown("v8_predecessor_queue_digest_invalid")
     v8_queue_payload = _read_repo_json(client, QUOTE_V8_QUEUE_PATH, ref=main_sha)
+    if v8_queue_payload.get("predecessor_queue_digest") != v7_digest:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="v8_predecessor_queue_digest_mismatch",
+        )
     v8_review_payload, v8_review_raw = _read_repo_json_with_raw(client, QUOTE_V8_REVIEW_PATH, ref=main_sha)
     candidate_payload = _read_repo_json(client, QUOTE_V8_CANDIDATE_PATH, ref=main_sha)
     v8_ledger_payload = _read_optional_repo_json(client, QUOTE_V8_LEDGER_PATH, ref=STATE_BRANCH)
     if v8_ledger_payload is None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason="v8_ledger_not_initialized")
+    v8_entries, v8_entries_error = _preflight_quote_ledger_entries(
+        v8_ledger_payload.get("entries"),
+        now_utc=now_utc,
+    )
+    if v8_entries_error is not None:
+        return v8_entries_error
+    if v8_entries is None:
+        return _v8_evidence_unknown("invalid_v8_ledger_entries")
+    if v8_ledger_payload.get("predecessor_queue_digest") != v7_digest:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="v8_ledger_predecessor_digest_mismatch",
+        )
 
     try:
         v7_activation = QuoteBatchActivation.model_validate(v7_activation_payload)
@@ -539,15 +682,7 @@ def _load_v8_quote_track(
     ):
         return _v8_evidence_unknown("v8_queue_differs_from_inert_candidate_or_predecessor")
 
-    history_entries = v7_ledger_payload.get("entries")
-    if not isinstance(history_entries, dict):
-        return _v8_evidence_unknown("invalid_v7_ledger_entries")
-    return (
-        v8_queue_payload,
-        v8_review_payload,
-        v8_ledger_payload,
-        [entry for entry in history_entries.values() if isinstance(entry, dict)],
-    )
+    return v8_queue_payload, v8_review_payload, v8_ledger_payload, history_entries
 
 
 def _evaluate_quote_batch(
@@ -563,6 +698,18 @@ def _evaluate_quote_batch(
     v8_activation = _read_optional_repo_json(client, QUOTE_V8_ACTIVATION_PATH, ref=main_sha)
     history_entries: list[dict[str, Any]] = []
     if v8_activation is not None:
+        if v8_activation.get("schema_name") != QUOTE_ACTIVATION_SCHEMA:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="invalid_v8_activation_schema",
+            )
+        if "automatic_execution" in v8_activation and v8_activation["automatic_execution"] is not True:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason="v8_automatic_execution_disabled",
+            )
         v8_inputs = _load_v8_quote_track(
             client,
             main_sha=main_sha,
@@ -585,6 +732,43 @@ def _evaluate_quote_batch(
     boundary_reason = quote_calendar_boundary_block_reason(calendar_slots)
     if boundary_reason is not None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason=boundary_reason)
+    if v8_activation is None:
+        _, ledger_error = _preflight_quote_ledger_entries(entries, now_utc=now_utc)
+        if ledger_error is not None:
+            return ledger_error
+
+    # Reject future/invalid timestamps, duplicate message IDs, and unresolved
+    # entries before inspecting slot eligibility or queue completion.
+    seen_history_mids: set[int] = set()
+    for entry in history_entries:
+        mid = entry.get("message_id")
+        if type(mid) is int and mid > 0:
+            seen_history_mids.add(mid)
+    for entry in (*history_entries, *entries.values()):
+        if not isinstance(entry, dict):
+            return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_ledger_entry")
+        if entry.get("state") == "published":
+            pub_dt = _parse_utc_timestamp(entry.get("published_at_utc"))
+            if pub_dt is None:
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="evidence_unknown",
+                    reason="invalid_published_timestamp",
+                )
+            if pub_dt > now_utc.astimezone(UTC):
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="evidence_unknown",
+                    reason="future_published_timestamp",
+                )
+    for entry in entries.values():
+        mid = entry.get("message_id")
+        if type(mid) is int and mid > 0 and mid in seen_history_mids:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="duplicate_message_id_across_tracks",
+            )
 
     # Preserve strict-next ordering; do not skip an unresolved or uncertain item.
     target_id: str | None = None
@@ -592,18 +776,35 @@ def _evaluate_quote_batch(
         pub_id = post.get("publication_id")
         if not isinstance(pub_id, str) or not _QUOTE_ID_RE.fullmatch(pub_id):
             return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_publication_id")
-        entry = entries.get(pub_id)
-        if not isinstance(entry, dict):
+        post_entry = entries.get(pub_id)
+        if not isinstance(post_entry, dict):
             return DispatchDecision(lane="quote-batch", action="blocked", reason=f"missing_ledger_entry:{pub_id}")
-        state = str(entry.get("state", ""))
-        effect = str(entry.get("provider_effect", ""))
-        if state in {"published", "skipped"}:
+        state = str(post_entry.get("state", ""))
+        effect = str(post_entry.get("provider_effect", ""))
+        if state == "published":
+            message_id = post_entry.get("message_id")
+            if effect != "verified" or type(message_id) is not int or message_id <= 0:
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"corrupt_terminal_entry:{pub_id}:{state}:{effect}",
+                    publication_id=pub_id,
+                )
+            continue
+        if state == "skipped":
+            if effect != "impossible":
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"corrupt_terminal_entry:{pub_id}:{state}:{effect}",
+                    publication_id=pub_id,
+                )
             continue
         if (
             state != "pending"
             or effect not in _UNTOUCHED_PENDING_EFFECTS
-            or entry.get("intent_id") is not None
-            or entry.get("attempted_at_utc") is not None
+            or post_entry.get("intent_id") is not None
+            or post_entry.get("attempted_at_utc") is not None
         ):
             return DispatchDecision(
                 lane="quote-batch",
@@ -654,16 +855,17 @@ def _evaluate_quote_batch(
         if not isinstance(entry, dict) or entry.get("state") != "published":
             continue
         pub_dt = _parse_utc_timestamp(entry.get("published_at_utc"))
-        if pub_dt is None:
-            continue
-        if pub_dt > now_utc.astimezone(UTC):
-            return DispatchDecision(
-                lane="quote-batch",
-                action="evidence_unknown",
-                reason="future_published_timestamp",
-            )
+        assert pub_dt is not None
         if pub_dt.astimezone(MOSCOW).date().isoformat() != local_date:
             continue
+        if entry.get("dispatch_mode") == "manual":
+            return DispatchDecision(
+                lane="quote-batch",
+                action="noop",
+                reason="manual_quote_already_published_today",
+                publication_id=target_id,
+                slot_key=slot_key,
+            )
         published_today_count += 1
         entry_slot = entry.get("scheduled_slot")
         resolved_slot = entry_slot if entry_slot in _VALID_QUOTE_SLOTS else resolve_quote_slot(pub_dt)
