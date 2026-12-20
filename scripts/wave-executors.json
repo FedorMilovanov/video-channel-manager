@@ -1099,7 +1099,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
-      "sha256": "409c343e341ddf207131d18da3eaab5244cb9d064e87f0a8d88a37c7efb66293",
+      "sha256": "01195d2fc30d159c75bfe322853b7a47814eeb4aeba9c1283748f9410bb1cc6f",
       "status": "independent_tool"
     },
     {
@@ -1109,7 +1109,7 @@
       "private_imports": [],
       "project_owner": "milovi-cake",
       "provider_write_capable": false,
-      "sha256": "622c580c9d301ec9344531c6da0cf7e8dd13a695d7c779a03b51072bf16462f6",
+      "sha256": "f8526df2ffed1ac18d315af80a328b5e8419833654c84d3664cb5a72463f97fa",
       "status": "independent_tool"
     },
     {
