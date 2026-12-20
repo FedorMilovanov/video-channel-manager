@@ -322,35 +322,44 @@ reconciliation; never replay it blindly. Previous V6 receipts are not changed.
 The batch admission and the send path before and after its durable claim also
 read the protected Charnock Telegraph ledger and refuse an unresolved, malformed
 or missing scheduled-reissue state; a verified reissue must bind the expected
-channel and a valid message ID. Locally, the Charnock V4 new-send shell also
-checks the exact protected quote-batch ledger before preparation and before the
-provider send; unresolved, malformed, stale, redirected or historically deleted
+channel and a valid message ID. The Charnock V4 new-send shell, merged in PR #1317,
+also checks the exact protected quote-batch ledger before preparation and before
+the provider send; unresolved, malformed, stale, redirected or historically deleted
 batch state blocks a new send. An absent ledger is accepted only after complete
 protected history shows no prior batch ledger or dispatch. The shell fetches
 full history if necessary; failure to do so blocks a send. Receipt-only Charnock
 reconciliation bypasses this new-send barrier, never a provider mutation. A
 failure after a durable claim requires reconciliation, never automatic replay.
-The local Charnock Python `prepare` and `send` stages enforce the same barrier
-even when invoked directly, and `send` rechecks it immediately before POST;
-the time window is checked after that recheck. The shell only expands shallow
-history, and both `verify` and `reconcile` remain receipt-only paths. These
-local changes are not evidence that either writer is deployed on main or that
-all operational and recovery behavior has been independently audited.
+The Charnock Python `prepare` and `send` stages enforce the same barrier even
+when invoked directly, and `send` rechecks it immediately before POST; the time
+window is checked after that recheck. The shell only expands shallow history,
+and both `verify` and `reconcile` remain receipt-only paths. Both guards are
+present in the merged `main` implementation (PR #1317), but code presence or
+passing CI does not prove live writer execution, an authorized provider effect,
+or an independent end-to-end audit of all recovery behavior.
 
-**Not an activation or a current publication authorization:** the repository
-contains no admitted successor activation/queue/review package. These files
-must be prepared and bound to the exact terminal predecessor; each selected
-item must have completed source, translation, meaning and rights checks upstream. The exact batch
-ledger must match that package. A missing ledger permits only an advisory
-candidate; it is **not** evidence of empty history or permission to initialize.
-Under the existing shared writer lock, an exact scheduled first-slot invocation
-may initialize it only after inspecting the full non-shallow protected history,
+**Admitted package, not delivery evidence:** current `main` contains the
+admitted V2 activation/queue/review package for
+`lordchrist-quote-v7-christmas-2026` (`intake_schema: preaccepted-v1`). These
+checked-in artifacts establish package admission, not whether the protected
+ledger has been initialized, an in-window dispatch has occurred, what provider
+outcome resulted, or whether Telegram delivery was verified. A delivery claim
+requires the exact verified protected receipt and public Telegram readback.
+This quote batch is separate from Charnock V4 and does not establish Charnock
+execution or delivery. For every successor, activation, queue and review must
+bind to the exact terminal predecessor; each selected item must have completed
+source, translation, meaning and rights checks upstream. The exact batch ledger
+must match that package. A missing ledger permits only an advisory candidate;
+it is **not** evidence of empty history or permission to initialize. Under the
+existing shared writer lock, an exact scheduled first-slot invocation may
+initialize it only after inspecting the full non-shallow protected history,
 proving terminal predecessor and eligible strict-next item, exact release and
 all admission checks, target preflight, manual canary, cross-track guards and
 current-main CI. The open window and planned first item are checked again just
 before state write. A previously existing or deleted ledger or dispatch history
-is an error, never a reason to recreate state. Do not reset it by hand or send
-until the exact package is admitted.
+is an error, never a reason to recreate state. Never reset the ledger by hand;
+admission alone does not bypass the live-window, preflight, protected-state or
+no-replay checks.
 
 For a separately admitted successor the owner may alternatively use the
 workflow's separate manual `initialize-batch` action, under the same channel
@@ -388,6 +397,8 @@ V2 checks exact release, record, text hashes, render and queue, and rechecks the
 clean tracked source checkout and selected activation before initialization,
 intent and both sides of the claim. An exact main checkout and CI are technical
 provenance checks, not independent content review. V1 and V2 may not be mixed;
-selecting V2 in an arbitrary item cannot override a V1 activation. Current local
-changes are experimental: no real V2 package is admitted, and mock tests do not
-prove protected-main integration, scheduler delivery, or Telegram publication.
+selecting V2 in an arbitrary item cannot override a V1 activation. The V2 mode
+is implemented on `main`, and the admitted package is named above. Code presence,
+green CI and mock tests do not prove protected-ledger initialization, an
+in-window dispatch, a provider outcome or public delivery; any delivery claim
+requires the exact verified protected receipt and public Telegram readback.
