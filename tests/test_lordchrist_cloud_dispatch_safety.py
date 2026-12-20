@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,38 @@ def _b64(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _lane(report: dict[str, Any], name: str) -> dict[str, Any]:
     return next(row for row in report["lanes"] if row["lane"] == name)
+
+
+def _track_directory_fsync(monkeypatch: pytest.MonkeyPatch, *, fail: bool = False) -> list[int]:
+    if not hasattr(os, "O_DIRECTORY"):
+        pytest.skip("directory fsync requires Linux O_DIRECTORY")
+    real_open = os.open
+    real_close = os.close
+    real_fsync = os.fsync
+    directory_fds: set[int] = set()
+    synced: list[int] = []
+
+    def tracking_open(path: str | os.PathLike[str], flags: int, mode: int = 0o777) -> int:
+        fd = real_open(path, flags, mode)
+        if flags & os.O_DIRECTORY:
+            directory_fds.add(fd)
+        return fd
+
+    def tracking_fsync(fd: int) -> None:
+        if fd in directory_fds:
+            synced.append(fd)
+            if fail:
+                raise OSError("simulated directory fsync failure")
+        real_fsync(fd)
+
+    def tracking_close(fd: int) -> None:
+        directory_fds.discard(fd)
+        real_close(fd)
+
+    monkeypatch.setattr(os, "open", tracking_open)
+    monkeypatch.setattr(os, "fsync", tracking_fsync)
+    monkeypatch.setattr(os, "close", tracking_close)
+    return synced
 
 
 class _RepoBackedClient:
@@ -301,4 +334,79 @@ def test_lost_post_response_persists_uncertain_intent_and_blocks_next_tick(
     third = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
     assert _lane(third, lane_name)["action"] == "blocked"
     assert _lane(third, lane_name)["reason"] == "uncertain_dispatch_intent_requires_reconcile"
+    assert len(client.dispatches) == 1
+
+
+@pytest.mark.parametrize(
+    ("entry_key", "record"),
+    [
+        ("quote-batch:lordchrist-christmas-a01:2026-12-20:evening", None),
+        ("legacy:quote-batch:old-slot", []),
+        ("legacy:charnock:old-slot", "not-an-object"),
+        ("legacy:unknown:old-slot", 7),
+    ],
+)
+def test_malformed_journal_records_fail_closed_before_dispatch(tmp_path: Path, entry_key: str, record: Any) -> None:
+    state_dir = tmp_path / "corrupt-journal"
+    state_dir.mkdir()
+    journal = {"schema_version": 1, "dispatches": {entry_key: record}}
+    (state_dir / "cloud-dispatch-journal.json").write_text(json.dumps(journal), encoding="utf-8")
+    client = _real_repo_client()
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    with pytest.raises(ValueError, match="journal is corrupt or unsupported"):
+        cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=state_dir, execute=True)
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize("schema_version", [None, 2, "1", True])
+def test_unsupported_journal_schema_fails_closed_before_dispatch(tmp_path: Path, schema_version: Any) -> None:
+    state_dir = tmp_path / "unsupported-journal"
+    state_dir.mkdir()
+    journal = {"schema_version": schema_version, "dispatches": {}}
+    (state_dir / "cloud-dispatch-journal.json").write_text(json.dumps(journal), encoding="utf-8")
+    client = _real_repo_client()
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    with pytest.raises(ValueError, match="journal is corrupt or unsupported"):
+        cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=state_dir, execute=True)
+    assert client.dispatches == []
+
+
+def test_pre_dispatch_directory_fsync_failure_prevents_workflow_post(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory_syncs = _track_directory_fsync(monkeypatch, fail=True)
+    client = _real_repo_client(state_dir=tmp_path)
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    first = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+    quote = _lane(first, "quote-batch")
+    assert quote["action"] == "dispatch_failed_no_retry"
+    assert quote["reason"] == "intent_persist_error:OSError"
+    assert len(directory_syncs) == 1
+    assert client.dispatches == []
+
+    # The visible intent still suppresses a retry on this host after the sync error.
+    second = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+    assert _lane(second, "quote-batch")["action"] == "blocked"
+    assert _lane(second, "quote-batch")["reason"] == "uncertain_dispatch_intent_requires_reconcile"
+    assert client.dispatches == []
+
+
+def test_pre_dispatch_directory_entry_is_fsynced_before_post(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    directory_syncs = _track_directory_fsync(monkeypatch)
+    client = _real_repo_client(state_dir=tmp_path)
+    dispatch_workflow = client.dispatch_workflow
+
+    def require_pre_post_directory_fsync(workflow_file: str, inputs: dict[str, str]) -> int:
+        assert directory_syncs, "workflow POST preceded journal directory fsync"
+        return dispatch_workflow(workflow_file, inputs)
+
+    monkeypatch.setattr(client, "dispatch_workflow", require_pre_post_directory_fsync)
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+    assert _lane(report, "quote-batch")["dispatched"] is True
+    assert directory_syncs
     assert len(client.dispatches) == 1
