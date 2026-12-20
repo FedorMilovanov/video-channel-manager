@@ -1,6 +1,6 @@
 # VCM OMEGA III — FORTIS (`251c92ad`) Production Remediation
 
-**Branch:** `arena/251c92ad-video-channel-manager` (branched from `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`)
+**Branch:** `arena/251c92ad-video-channel-manager` (branched from `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`; synced with `origin/main`, включая AXIOM PR #1316)
 **Zone:** VK locks · Windows/POSIX PID safety · concurrency resilience · receipt preservation · safe recovery after an unknown send outcome.
 **Принцип:** ноль предположений; каждый пункт — запущенным кодом или цитатой исходника. MERGED/зелёный CI/HTTP 200 — не доказательство.
 
@@ -61,7 +61,7 @@
 
 ## 5. Побочное следствие F1 и его устранение (честно)
 
-Принятие F1 добавило ребро импорта `flood_control → lock`, а `lock` тянет `writer` и ещё 8 модулей. Тест `tests/test_workflow_path_closure.py` (и `test_lordchrist_slot_acceptance.py`) это поймал: 4 workflow не наблюдали новый closure. Исправлено по установленному в репозитории паттерну (#1296/#1298 — «cover import closure in workflow paths filters»): добавлены 9 модулей в `paths:` у `slot-watch-acceptance.yml`, `lordchrist-shorts-quality.yml`, `svodka-custom-emoji-harvest.yml`, `svodka-rollout-candidate.yml`; в `svodka-custom-emoji-harvest.yml` добавлены ещё `domain/enums.py` и `domain/models.py` (затянуты новым ребром). Полный набор зелёный: **7411 passed, 5 skipped**.
+Принятие F1 добавило ребро импорта `flood_control → lock`, а `lock` тянет `writer` и ещё 8 модулей. Тест `tests/test_workflow_path_closure.py` (и `test_lordchrist_slot_acceptance.py`) это поймал: 4 workflow не наблюдали новый closure. Исправлено по установленному в репозитории паттерну (#1296/#1298 — «cover import closure in workflow paths filters»): добавлены 9 модулей в `paths:` у `slot-watch-acceptance.yml`, `lordchrist-shorts-quality.yml`, `svodka-custom-emoji-harvest.yml`, `svodka-rollout-candidate.yml`; в `svodka-custom-emoji-harvest.yml` добавлены ещё `domain/enums.py` и `domain/models.py` (затянуты новым ребром). Полный набор зелёный после синхронизации с `main`: **7444 passed, 5 skipped**.
 
 ## 6. F6 — мутационная сертификация (закрывает замечание VERITAS)
 
@@ -89,7 +89,7 @@ VERITAS в ревью PR #1315 сообщил, что мутант «release н�
 - RED в обоих verifier'ах воспроизводится **из коммита базы ветки `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`** (не из `HEAD`), поэтому проверка не деградирует после применения исправления.
 - Патчи `patches/01…03` — это буквальный `git diff 0fd98ad…` по изменённым путям; применение всех трёх к чистой базе даёт побайтово те же файлы (проверено в отдельном worktree).
 - `ruff check .` и `ruff format --check .` — чисто (33 замечания в audit-скриптах исправлены, а не подавлены конфигом; `# noqa: E402` — по установленному в репозитории образцу).
-- `scripts/coverage_ratchet.py` — чисто: 354 модуля на или выше записанных порогов, total 90.75%. Новый код сначала уронил два модуля ниже их порога 90.00 (`flood_control` 89.63 %, `telegram_dispatch_claim` 89.04 %) — добавлены 13 тестов защитных веток (итог 98.52 % и 93.15 %). Пороги в `docs/operations/coverage-ratchet.json` **не понижались**.
+- `scripts/coverage_ratchet.py` — чисто: 354 модуля на или выше записанных порогов, total 90.74%. Новый код сначала уронил два модуля ниже их порога 90.00 (`flood_control` 89.63 %, `telegram_dispatch_claim` 89.04 %) — добавлены 13 тестов защитных веток (итог 98.52 % и 93.15 %). Пороги в `docs/operations/coverage-ratchet.json` **не понижались**.
 - `repro/OUTPUTS.txt` сохранён как снимок OMEGA II; повторный прогон в исправленном дереве — `repro/OUTPUTS_AFTER_REMEDIATION.txt` (h09 теперь `second process refused` — это и есть регрессионное доказательство).
 
 ## 8. Явно не трогали (чтобы дефект не потерялся)
@@ -109,7 +109,7 @@ VERITAS в ревью PR #1315 сообщил, что мутант «release н�
 - VERITAS (`a0915097`): независимая проверка этой ветки; мутационное тестирование новых тестов.
 - CHRONOS: владелец Charnock (H05/H06/H07) — патчи переданы, не применены.
 - MAIN не обходился; реальных публикаций и provider mutations не выполнялось.
-- **PR #1315** — https://github.com/FedorMilovanov/video-channel-manager/pull/1315 (base `main`, head `arena/251c92ad-video-channel-manager`).
+- **PR #1315** — https://github.com/FedorMilovanov/video-channel-manager/pull/1315 (base `main`, head `arena/251c92ad-video-channel-manager`). Ветка синхронизируется с `main` (координатор влил `main` 2026-12-20); наши 12 путей не пересекаются с AXIOM PR #1316, конфликтов нет.
 - **CI зелёный на `bbc5b52c`** (run `50548625132`): `Early lint and scope`, `quality (3.11/3.12/3.13)`, `PowerShell Linux 7 / Windows 5.1 / Windows 7`, `gitleaks`, `milovi-gap-read`, `permanent-feed-contract`, `harvest`, `local-delivery`, `provider-inert-quality`, `build-review-artifact` — все `pass`.
 - Charnock-хендофф опубликован в issue #997 (комментарий с двумя proposed-патчами).
 
