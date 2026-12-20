@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
 SERIES_05_PATH = QUIZ_DIR / "lordchrist-quiz-series-05.json"
 THEOLOGY_RESERVE_PATH = QUIZ_DIR / "SERIES_05_THEOLOGY_RESERVE_20261220.json"
+SERIES_06_RESERVE_PATH = QUIZ_DIR / "SERIES_06_CHRISTMAS_RESERVE_20261220.json"
 RECOVERY_HANDOFF_PATH = QUIZ_DIR / "SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json"
 MSK = ZoneInfo("Europe/Moscow")
 
@@ -55,14 +56,17 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
 
     assert series.series_id == "lordchrist-quiz-series-05"
     assert len(series.items) == 10
-    assert Counter(item.correct_option_index for item in series.items) == {0: 3, 1: 2, 2: 3, 3: 2}
+    assert Counter(item.correct_option_index for item in series.items) == {0: 2, 1: 2, 2: 3, 3: 3}
     assert series.items[0].scheduled_at == datetime(2026, 12, 23, 13, 0, tzinfo=MSK)
     for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
         assert curr.scheduled_at - prev.scheduled_at == timedelta(days=2)
 
-    # Historical/calendar/hymn cards carry historical_references without fake scripture_references.
+    # Pure historical cards carry historical_references without fake scripture_references;
+    # mixed-source cards carry both real scripture and historical references.
     historical_only = [item for item in series.items if item.historical_references and not item.scripture_references]
-    assert len(historical_only) == 5
+    mixed_source = [item for item in series.items if item.historical_references and item.scripture_references]
+    assert len(historical_only) == 3
+    assert len(mixed_source) == 2
 
     candidate = quiz.build_series_candidate(profile, series, binding)
     assert candidate.release_id == "lordchrist-quiz-series-05-v1"
@@ -89,12 +93,21 @@ def test_series05_mixed_payload_builds_cleanly_and_never_repeats_history() -> No
     for raw_reserve in reserve["items"]:
         quiz.LordchristQuizSpec.model_validate(raw_reserve)
 
+    s06_reserve = json.loads(SERIES_06_RESERVE_PATH.read_text(encoding="utf-8"))
+    assert len(s06_reserve["items"]) == 3
+    s06_ids = {str(item["publication_id"]) for item in s06_reserve["items"]}
+    s06_questions = {_norm_question(str(item["question"])) for item in s06_reserve["items"]}
+    for raw_s06 in s06_reserve["items"]:
+        quiz.LordchristQuizSpec.model_validate(raw_s06)
+
     for spec_item in series.items:
         assert spec_item.publication_id.startswith("lordchrist-quiz-s05-")
         assert spec_item.publication_id not in historical_ids
         assert spec_item.publication_id not in reserve_ids
+        assert spec_item.publication_id not in s06_ids
         assert _norm_question(spec_item.question) not in historical_questions
         assert _norm_question(spec_item.question) not in reserve_questions
+        assert _norm_question(spec_item.question) not in s06_questions
         assert any(
             ref in spec_item.explanation for ref in (spec_item.scripture_references + spec_item.historical_references)
         )
