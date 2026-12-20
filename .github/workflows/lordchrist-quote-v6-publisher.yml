@@ -115,7 +115,7 @@ jobs:
           import sys
           from pathlib import Path
           from scripts import lordchrist_quote_v6_publisher as publisher
-          from video_channel_manager.lordchrist_quote_batch import QUOTE_SLOT_CRONS, quote_slot_window
+          from video_channel_manager.lordchrist_quote_batch import CANONICAL_BATCH_SCHEDULE_CRONS, quote_slot_window
           from video_channel_manager.telegram_quote_status import REPLENISHMENT_THRESHOLD
 
           root = Path(".")
@@ -125,7 +125,7 @@ jobs:
           )
           if batch["status"] != "inactive":
               slot = publisher.resolve_quote_slot(now)
-              matching_trigger = slot is not None and os.environ.get("TRIGGER_SCHEDULE") in QUOTE_SLOT_CRONS[slot]
+              matching_trigger = slot is not None and os.environ.get("TRIGGER_SCHEDULE") in CANONICAL_BATCH_SCHEDULE_CRONS
               required = batch["status"] == "candidate" and matching_trigger
               with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
                   print(f"requires_writer={str(required).lower()}", file=out)

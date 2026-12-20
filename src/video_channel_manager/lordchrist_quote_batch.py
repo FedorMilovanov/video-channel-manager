@@ -71,6 +71,14 @@ QUOTE_SLOT_CRONS: dict[ScheduledSlot, frozenset[str]] = {
     "midday": frozenset({"0 12 * * *", "23 12 * * *"}),
     "evening": frozenset({"0 17 * * *", "23 17 * * *"}),
 }
+# Exact canonical schedule expressions declared in lordchrist-quote-v6-publisher.yml.
+# Separates trigger provenance (event came from this workflow's schedule) from live
+# slot eligibility (resolve_quote_slot(now) + require_quote_send_window + calendar),
+# so a +6h delayed cron landing inside an open slot is not falsely discarded.
+CANONICAL_BATCH_SCHEDULE_CRONS: frozenset[str] = frozenset().union(
+    *QUOTE_SLOT_CRONS.values(),
+    {"7 1 * * *", "37 3 * * *", "13 5 * * *", "0 10 * * *"},
+)
 
 _SLOT_ORDER: tuple[ScheduledSlot, ...] = ("morning", "midday", "evening")
 _HEX40 = re.compile(r"^[0-9a-f]{40}$")
