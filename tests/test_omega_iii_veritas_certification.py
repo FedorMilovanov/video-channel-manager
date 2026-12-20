@@ -233,7 +233,8 @@ def _patch_is_remediated_in_head(patch_name: str) -> bool:
         return "_pid_is_running" in src and "nonce" in src
     if patch_name == "patch-3-charnock-receipt-durability.diff":
         wf = (ROOT / ".github/workflows/lordchrist-charnock-scheduled-reissue.yml").read_text(encoding="utf-8")
-        return "upload-artifact" in wf and "reissue_outcome" in wf
+        sh = (ROOT / "scripts/lordchrist_charnock_reschedule.sh").read_text(encoding="utf-8")
+        return "upload-artifact" in wf and ".runtime/charnock-receipts" in wf and ".runtime/charnock-receipts" in sh
     return False
 
 

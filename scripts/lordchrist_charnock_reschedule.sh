@@ -41,17 +41,27 @@ stage() {
 }
 
 persist() {
+  local stage_label="$1"
+  local receipt_dir=".runtime/charnock-receipts"
+  mkdir -p "$receipt_dir"
   git -C "$state_dir" add -- "$ledger_rel"
   if git -C "$state_dir" diff --cached --quiet; then
-    echo "Charnock incident state has no new record: $1" >&2
+    echo "Charnock incident state has no new record: $stage_label" >&2
     exit 3
   fi
-  git -C "$state_dir" commit -m "chore(lordchrist): Charnock scheduled reissue $PUBLICATION_ID ($1)"
-  git -C "$state_dir" push origin HEAD:state/lordchrist-telegram
+  git -C "$state_dir" commit -m "chore(lordchrist): Charnock scheduled reissue $PUBLICATION_ID ($stage_label)"
+  if ! git -C "$state_dir" push origin HEAD:state/lordchrist-telegram; then
+    cp "$LEDGER_PATH" "$receipt_dir/${PUBLICATION_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${stage_label}-ledger.json" || true
+    echo "Charnock state push failed during $stage_label; local ledger preserved in $receipt_dir" >&2
+    exit 3
+  fi
   local local_sha remote_sha
   local_sha="$(git -C "$state_dir" rev-parse HEAD)"
   remote_sha="$(git ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
-  [[ "$local_sha" == "$remote_sha" ]] || exit 3
+  if [[ "$local_sha" != "$remote_sha" ]]; then
+    cp "$LEDGER_PATH" "$receipt_dir/${PUBLICATION_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${stage_label}-ledger.json" || true
+    exit 3
+  fi
 }
 
 current_main_ci
@@ -81,7 +91,13 @@ fi
 stage prepare
 persist "prepare"
 current_main_ci
-stage send
+receipt_dir=".runtime/charnock-receipts"
+mkdir -p "$receipt_dir"
+receipt_file="$receipt_dir/${PUBLICATION_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
+if ! stage send | tee "$receipt_file"; then
+  cp "$LEDGER_PATH" "$receipt_dir/${PUBLICATION_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-post-send-ledger.json" || true
+  exit 3
+fi
 persist "provider-receipt"
 sleep 10
 stage verify
