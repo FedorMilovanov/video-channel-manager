@@ -649,3 +649,68 @@ def test_future_series_mock_sender_with_protected_claim_across_real_local_git_cl
         cli._send_persisted_once(profile, release, fresh_ledger, envelope, tmp_path / "second-outcome.json")
     assert calls == [effect]
     assert not (tmp_path / "second-outcome.json").exists()
+
+
+def test_quiz_state_witness_uses_clean_current_tracked_git_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager.lordchrist_quiz_preflight import verify_quiz_state_checkout
+
+    def git(root: Path, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(root), *args], check=True, capture_output=True, text=True, timeout=15
+        ).stdout.strip()
+
+    remote = tmp_path / "remote.git"
+    remote.mkdir()
+    git(remote, "init", "--bare")
+    seed = tmp_path / "seed"
+    seed.mkdir()
+    git(seed, "init")
+    git(seed, "config", "user.email", "test@example.invalid")
+    git(seed, "config", "user.name", "Test")
+    git(seed, "checkout", "-b", "state/lordchrist-telegram")
+    ids = ["lordchrist-quiz-city-of-palms"] + [f"lordchrist-quiz-series-{n:02d}" for n in range(1, 5)]
+    for old_id in ids:
+        path = seed / quiz.series_ledger_relative_path(old_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n")
+    git(seed, "add", ".")
+    git(seed, "commit", "-m", "historical ledgers")
+    git(seed, "remote", "add", "origin", str(remote))
+    git(seed, "push", "origin", "state/lordchrist-telegram")
+    root = tmp_path / "checkout"
+    git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(root))
+    # Only the origin URL constraint is substituted for the local bare Git
+    # fixture; actual remote tip and Git index checks remain exercised.
+    monkeypatch.setattr(cli, "_require_state_origin", lambda _: None)
+    head = git(root, "rev-parse", "HEAD")
+    assert verify_quiz_state_checkout(root, "lordchrist-quiz-series-05") == head
+    with pytest.raises(ValueError, match="exact future series"):
+        verify_quiz_state_checkout(root, "lordchrist-quiz-series-04")
+    with pytest.raises(ValueError, match="Git root"):
+        verify_quiz_state_checkout(root / "content", "lordchrist-quiz-series-05")
+    with pytest.raises(ValueError, match="canonical directory"):
+        verify_quiz_state_checkout(tmp_path / "missing", "lordchrist-quiz-series-05")
+    path = root / quiz.series_ledger_relative_path(ids[0])
+    path.write_text("changed\n")
+    with pytest.raises(ValueError, match="must be clean"):
+        verify_quiz_state_checkout(root, "lordchrist-quiz-series-05")
+    git(root, "checkout", "--", str(path.relative_to(root)))
+    git(root, "update-index", "--skip-worktree", str(path.relative_to(root)))
+    with pytest.raises(ValueError, match="not tracked normally"):
+        verify_quiz_state_checkout(root, "lordchrist-quiz-series-05")
+    path.unlink()
+    with pytest.raises(ValueError, match="unavailable or redirected"):
+        verify_quiz_state_checkout(root, "lordchrist-quiz-series-05")
+    git(root, "update-index", "--no-skip-worktree", str(path.relative_to(root)))
+    git(root, "checkout", "--", str(path.relative_to(root)))
+    (seed / "other").write_text("remote advanced\n")
+    git(seed, "add", "other")
+    git(seed, "commit", "-m", "advance")
+    git(seed, "push", "origin", "state/lordchrist-telegram")
+    with pytest.raises(ValueError, match="not the current protected state"):
+        verify_quiz_state_checkout(root, "lordchrist-quiz-series-05")

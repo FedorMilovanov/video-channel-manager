@@ -8,8 +8,12 @@ not a parallel writer or a Windows-only clock.
 
 Before persisting an intent, the receiver must independently establish that
 its checked-out runtime SHA equals the exact current main SHA and that the
-state checkout is the current canonical protected ref. Under the shared writer
-lock it may then call `preflight_future_quiz`, binding the dispatch slot,
+state checkout is the current canonical protected ref. The read-only
+`verify_quiz_state_checkout` witnesses a clean canonical checkout, normal tracked
+historical ledger paths and the exact remote protected tip. This is a snapshot,
+not a lock or a substitute for a non-forced update; the caller must still hold
+the shared writer lock and verify exact current main. Under that lock it may
+then call `preflight_future_quiz`, binding the dispatch slot,
 canonical `active-series.json`, release digest, target, real editorial
 provenance, history, and fresh strict-next ledger entry. The caller supplies the independently verified
 main SHA; repeating a request value is not verification. For a new series,

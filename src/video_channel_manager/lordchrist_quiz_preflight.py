@@ -80,6 +80,40 @@ def preflight_future_quiz(
     return QuizPreflight(series_id, release_digest, publication_id, source_main_sha)
 
 
+def verify_quiz_state_checkout(state_checkout: Path, series_id: str) -> str:
+    """Witness the exact clean canonical Git state before QUIZ history checks.
+
+    This is read-only and does not establish the shared writer lock, prevent a
+    later remote advance, or grant execution authority. The receiver must hold
+    the existing lock and use a non-forced protected state update for any write.
+    """
+    from video_channel_manager.telegram_multichannel_cli import _remote_state_head, _require_state_origin, _state_git
+
+    if not _SERIES.fullmatch(series_id):
+        raise ValueError("quiz state check requires an exact future series")
+    root = state_checkout.absolute()
+    if root.resolve() != root or not root.is_dir():
+        raise ValueError("quiz state checkout must be a canonical directory")
+    if Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root:
+        raise ValueError("quiz state checkout must be the Git root")
+    _require_state_origin(root)
+    if _state_git(root, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise ValueError("quiz state checkout must be clean")
+    head = _state_git(root, "rev-parse", "HEAD")
+    if not _SHA.fullmatch(head) or head != _remote_state_head(root, "state/lordchrist-telegram"):
+        raise ValueError("quiz state checkout is not the current protected state")
+    number = int(series_id[-2:])
+    history = ["lordchrist-quiz-city-of-palms"] + [f"lordchrist-quiz-series-{n:02d}" for n in range(1, number)]
+    for old_id in history:
+        relative = quiz.series_ledger_relative_path(old_id)
+        path = root / relative
+        if path.resolve() != path or not path.is_file():
+            raise ValueError(f"quiz historical ledger is unavailable or redirected: {old_id}")
+        if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError(f"quiz historical ledger is not tracked normally: {old_id}")
+    return head
+
+
 @dataclass(frozen=True)
 class QuizRegistrationPreview:
     """Read-only transition assessment, never permission to mutate state."""
