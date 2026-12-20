@@ -119,7 +119,8 @@ def test_render_proof_confirms_exact_next_publication_without_any_title(tmp_path
     assert proof["entity_layout"] == ["blockquote", "italic"]
     assert proof["attribution_line_immediately_follows_quotation"] is True
     assert proof["provider_payload_sha256"].startswith("sha256:")
-    assert proof["provider_writes_authorized"] is True
+    assert proof["provider_writes_authorized"] is False
+    assert proof["historical_provider_writes_authorized"] is True
 
 
 def test_render_proof_requires_the_depth_v3_standalone_review_v2(tmp_path: Path) -> None:

@@ -10,6 +10,11 @@ from typing import Any, Literal, cast
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from video_channel_manager.lordchrist_quiz_trainer import (
+    quiz_trainer_receipt_matches,
+    render_quiz_trainer_explanation,
+    require_quiz_trainer_payload,
+)
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
 from video_channel_manager.telegram_editorial_hold import require_quiz_target_not_held
 from video_channel_manager.telegram_html_entities import (
@@ -25,17 +30,21 @@ MUTATION_TRANSPORT_RETRIES = 0
 _PREVIEWABLE_URL_RE = re.compile(r"(?i)(?:https?://|www\.)\S+")
 
 
+class LocalMediaUnavailable(ValueError):
+    """Exact local bytes could not be loaded before any HTTP request."""
+
+
 class GenericTargetProof(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-target-proof"]
-    schema_version: Literal[1]
+    schema_version: int = Field(strict=True, ge=1, le=1)
     project_key: str
     channel_username: str
     profile_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
-    bot_id: int = Field(gt=0)
+    bot_id: int = Field(gt=0, strict=True)
     bot_username: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9_]+$")
-    chat_id: int = Field(lt=0)
+    chat_id: int = Field(lt=0, strict=True)
     chat_username: str = Field(min_length=5, max_length=32, pattern=r"^[A-Za-z0-9_]+$")
     chat_title: str = Field(min_length=1, max_length=255)
     chat_type: Literal["channel"]
@@ -71,7 +80,7 @@ class GenericPollPayload(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-poll-payload"]
-    schema_version: Literal[4]
+    schema_version: Literal[4, 5, 6]
     project_key: str
     channel_username: str
     publication_id: str
@@ -90,6 +99,8 @@ class GenericPollPayload(BaseModel):
 
     @model_validator(mode="after")
     def validate_quiz_fields(self) -> "GenericPollPayload":
+        if type(self) is GenericPollPayload and self.schema_version != 4:
+            raise ValueError("plain poll cannot masquerade as a specialized quiz schema")
         if any(not option.strip() or len(option) > 100 for option in self.options):
             raise ValueError("poll options must contain 1..100 visible characters")
         if self.poll_type == "quiz":
@@ -103,6 +114,45 @@ class GenericPollPayload(BaseModel):
                 raise ValueError("quiz with multiple correct answers must allow multiple answers")
         elif self.correct_option_ids is not None or self.explanation is not None:
             raise ValueError("regular poll must not include quiz-only fields")
+        return self
+
+
+class GenericIllustratedQuizPayload(GenericPollPayload):
+    """V5 quiz with a reviewed JPEG revealed in the answer, not the question."""
+
+    schema_version: Literal[5] = 5
+    media_path: str = Field(min_length=1, max_length=500)
+    media_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    media_byte_size: int = Field(gt=0, le=10_000_000)
+    media_filename: str = Field(min_length=5, max_length=128, pattern=r"^[A-Za-z0-9._-]+$")
+    media_mime_type: Literal["image/jpeg"] = "image/jpeg"
+
+    @model_validator(mode="after")
+    def validate_explanation_media(self) -> "GenericIllustratedQuizPayload":
+        if self.poll_type != "quiz" or not self.explanation:
+            raise ValueError("illustrated quiz requires quiz mode and explanation")
+        path = Path(self.media_path)
+        if path.is_absolute() or ".." in path.parts:
+            raise ValueError("quiz media_path must be repository-relative without parent traversal")
+        return self
+
+
+class GenericTrainerQuizPayload(GenericPollPayload):
+    """V6 exact LordChrist Bible trainer CTA; v4/v5 remain byte-compatible."""
+
+    schema_version: Literal[6] = 6
+    explanation_entities: tuple[GenericMessageEntity, ...]
+
+    @model_validator(mode="after")
+    def validate_trainer_explanation(self) -> "GenericTrainerQuizPayload":
+        if self.project_key != "lord-god-strength" or self.channel_username.casefold() != "@lordchrist":
+            raise ValueError("trainer quiz is restricted to the LordChrist channel")
+        if self.poll_type != "quiz" or not self.explanation:
+            raise ValueError("trainer quiz requires quiz mode and explanation")
+        require_quiz_trainer_payload(self.explanation, self.explanation_entities)
+        fields = self.model_dump(mode="json", exclude={"provider_payload_sha256"})
+        if _sha256_payload({"kind": "trainer-quiz", **fields}) != self.provider_payload_sha256:
+            raise ValueError("trainer quiz digest differs from reviewed fields")
         return self
 
 
@@ -160,13 +210,13 @@ class GenericSendReceipt(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-send-receipt"]
-    schema_version: Literal[1]
+    schema_version: int = Field(strict=True, ge=1, le=1)
     project_key: str
     publication_id: str
     provider_payload_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
-    chat_id: int = Field(lt=0)
+    chat_id: int = Field(lt=0, strict=True)
     chat_username: str
-    message_id: int = Field(gt=0)
+    message_id: int = Field(gt=0, strict=True)
     message_url: str
     verified_at_utc: datetime
     provider_effect: Literal["verified"] = "verified"
@@ -280,6 +330,73 @@ def render_poll_payload(
     )
 
 
+def render_illustrated_quiz_payload(
+    profile: TelegramChannelProfile,
+    *,
+    publication_id: str,
+    question: str,
+    options: tuple[str, ...],
+    correct_option_ids: tuple[int, ...],
+    explanation: str,
+    media_path: str,
+    media_sha256: str,
+    media_byte_size: int,
+    media_filename: str,
+    description: str | None = None,
+    allows_multiple_answers: bool = False,
+) -> GenericIllustratedQuizPayload:
+    base = render_poll_payload(
+        profile,
+        publication_id=publication_id,
+        question=question,
+        options=options,
+        poll_type="quiz",
+        correct_option_ids=correct_option_ids,
+        explanation=explanation,
+        description=description,
+        allows_multiple_answers=allows_multiple_answers,
+    )
+    fields = base.model_dump(mode="json")
+    fields.update(
+        schema_version=5,
+        media_path=media_path,
+        media_sha256=media_sha256,
+        media_byte_size=media_byte_size,
+        media_filename=media_filename,
+        media_mime_type="image/jpeg",
+    )
+    fields.pop("provider_payload_sha256")
+    fields["provider_payload_sha256"] = _sha256_payload({"kind": "illustrated-quiz", **fields})
+    return GenericIllustratedQuizPayload.model_validate(fields)
+
+
+def render_trainer_quiz_payload(
+    profile: TelegramChannelProfile,
+    *,
+    publication_id: str,
+    question: str,
+    options: tuple[str, ...],
+    correct_option_ids: tuple[int, ...],
+    explanation: str,
+    description: str | None = None,
+) -> GenericTrainerQuizPayload:
+    rendered, entities = render_quiz_trainer_explanation(explanation)
+    base = render_poll_payload(
+        profile,
+        publication_id=publication_id,
+        question=question,
+        options=options,
+        poll_type="quiz",
+        correct_option_ids=correct_option_ids,
+        explanation=rendered,
+        description=description,
+    )
+    fields = base.model_dump(mode="json", exclude={"provider_payload_sha256"})
+    fields.update(schema_version=6, explanation_entities=[entity.model_dump(mode="json") for entity in entities])
+    fields["provider_payload_sha256"] = _sha256_payload({"kind": "trainer-quiz", **fields})
+    return GenericTrainerQuizPayload.model_validate(fields)
+
+
 def render_photo_payload(
     profile: TelegramChannelProfile,
     *,
@@ -375,10 +492,9 @@ def _validate_channel_record(
     profile: TelegramChannelProfile,
     expected_chat_id: int,
 ) -> tuple[int, str, Literal["channel"]]:
-    try:
-        actual_chat_id = int(chat["id"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise TelegramApiError("Telegram channel has no valid numeric id", provider_effect="not_dispatched") from exc
+    actual_chat_id = chat.get("id")
+    if type(actual_chat_id) is not int:
+        raise TelegramApiError("Telegram channel has no valid numeric id", provider_effect="not_dispatched")
     actual_username = str(chat.get("username") or "")
     actual_type = str(chat.get("type") or "")
     if actual_chat_id != expected_chat_id:
@@ -417,10 +533,9 @@ def preflight_channel(
             method="getMe",
             provider_effect="not_dispatched",
         )
-        try:
-            bot_id = int(me["id"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise TelegramApiError("resolved bot has no valid numeric id", provider_effect="not_dispatched") from exc
+        bot_id = me.get("id")
+        if type(bot_id) is not int:
+            raise TelegramApiError("resolved bot has no valid numeric id", provider_effect="not_dispatched")
         bot_username = str(me.get("username") or "")
         if me.get("is_bot") is not True:
             raise TelegramApiError("configured credential did not resolve to a bot", provider_effect="not_dispatched")
@@ -477,12 +592,9 @@ def preflight_channel(
         member_user = membership.get("user")
         if not isinstance(member_user, dict):
             raise TelegramApiError("posting membership proof has no bot identity", provider_effect="not_dispatched")
-        try:
-            member_user_id = int(member_user["id"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise TelegramApiError(
-                "posting membership proof has invalid bot id", provider_effect="not_dispatched"
-            ) from exc
+        member_user_id = member_user.get("id")
+        if type(member_user_id) is not int:
+            raise TelegramApiError("posting membership proof has invalid bot id", provider_effect="not_dispatched")
         member_username = str(member_user.get("username") or "")
         if member_user_id != bot_id or member_user.get("is_bot") is not True:
             raise TelegramApiError(
@@ -556,10 +668,9 @@ def _verify_returned_chat(message: dict[str, Any], target: GenericTargetProof) -
     returned_chat = message.get("chat")
     if not isinstance(returned_chat, dict):
         raise TelegramApiError("Telegram returned a message without chat identity", provider_effect="may_exist")
-    try:
-        returned_chat_id = int(returned_chat.get("id", 0))
-    except (TypeError, ValueError) as exc:
-        raise TelegramApiError("Telegram returned an invalid message chat id", provider_effect="may_exist") from exc
+    returned_chat_id = returned_chat.get("id")
+    if type(returned_chat_id) is not int:
+        raise TelegramApiError("Telegram returned an invalid message chat id", provider_effect="may_exist")
     returned_username = str(returned_chat.get("username") or "")
     returned_type = str(returned_chat.get("type") or "")
     if (
@@ -571,11 +682,8 @@ def _verify_returned_chat(message: dict[str, Any], target: GenericTargetProof) -
 
 
 def _message_id(message: dict[str, Any]) -> int:
-    try:
-        message_id = int(message["message_id"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise TelegramApiError("Telegram returned an invalid message_id", provider_effect="may_exist") from exc
-    if message_id <= 0:
+    message_id = message.get("message_id")
+    if type(message_id) is not int or message_id <= 0:
         raise TelegramApiError("Telegram returned an invalid message_id", provider_effect="may_exist")
     return message_id
 
@@ -626,17 +734,39 @@ class _PhotoMultipartClient:
         )
 
 
-def _read_exact_photo_media(payload: GenericPhotoPayload) -> bytes:
+def _read_exact_photo_media(payload: GenericPhotoPayload | GenericIllustratedQuizPayload) -> bytes:
     try:
         media = Path(payload.media_path).read_bytes()
     except OSError as exc:
-        raise ValueError(f"unable to read exact Telegram photo media: {payload.media_path}") from exc
+        raise LocalMediaUnavailable(f"unable to read exact Telegram photo media: {payload.media_path}") from exc
     if len(media) != payload.media_byte_size:
-        raise ValueError("Telegram photo media byte-size differs from reviewed payload")
+        raise LocalMediaUnavailable("Telegram photo media byte-size differs from reviewed payload")
     actual_sha256 = "sha256:" + hashlib.sha256(media).hexdigest()
     if actual_sha256 != payload.media_sha256:
-        raise ValueError("Telegram photo media SHA-256 differs from reviewed payload")
+        raise LocalMediaUnavailable("Telegram photo media SHA-256 differs from reviewed payload")
     return media
+
+
+def _multipart_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+class _QuizMultipartClient:
+    def __init__(self, client: httpx.Client, payload: GenericIllustratedQuizPayload, media: bytes) -> None:
+        self._client = client
+        self._payload = payload
+        self._media = media
+
+    def post(self, url: str, *, json: dict[str, Any]) -> httpx.Response:
+        if json.get("explanation_media") != {"type": "photo", "media": "attach://explanation_photo"}:
+            raise ValueError("quiz adapter requires exact explanation attachment")
+        # Telegram multipart requires JSON serialization of arrays, booleans and objects.
+        data = {key: value if isinstance(value, str) else _multipart_json(value) for key, value in json.items()}
+        return self._client.post(
+            url,
+            data=data,
+            files={"explanation_photo": (self._payload.media_filename, self._media, self._payload.media_mime_type)},
+        )
 
 
 def send_message_once(
@@ -749,6 +879,23 @@ def send_poll_once(
         if payload.explanation:
             provider_payload["explanation"] = payload.explanation
 
+    if isinstance(payload, GenericTrainerQuizPayload):
+        # Revalidate even model_copy/construct callers before any provider request.
+        payload = GenericTrainerQuizPayload.model_validate(payload.model_dump(mode="json"))
+        if target.chat_id != -1001295216957 or target.chat_username.casefold() != "lordchrist":
+            raise ValueError("trainer quiz requires the exact LordChrist chat")
+        provider_payload["explanation_entities"] = [
+            entity.model_dump(mode="json") for entity in payload.explanation_entities
+        ]
+
+    media = None
+    if isinstance(payload, GenericIllustratedQuizPayload):
+        fields = payload.model_dump(mode="json", exclude={"provider_payload_sha256"})
+        if _sha256_payload({"kind": "illustrated-quiz", **fields}) != payload.provider_payload_sha256:
+            raise ValueError("illustrated quiz digest differs from reviewed fields")
+        media = _read_exact_photo_media(payload)
+        provider_payload["explanation_media"] = {"type": "photo", "media": "attach://explanation_photo"}
+
     own_client = client is None
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15),
@@ -756,9 +903,12 @@ def send_poll_once(
         trust_env=False,
     )
     try:
+        request_client = http_client
+        if isinstance(payload, GenericIllustratedQuizPayload) and media is not None:
+            request_client = cast(httpx.Client, _QuizMultipartClient(http_client, payload, media))
         message = _result_dict(
             _api_call(
-                http_client,
+                request_client,
                 api_base=api_base,
                 token=token,
                 method="sendPoll",
@@ -822,6 +972,23 @@ def send_poll_once(
                 raise TelegramApiError(
                     "Telegram returned quiz explanation that differs from payload", provider_effect="may_exist"
                 )
+            if isinstance(payload, GenericTrainerQuizPayload) and not quiz_trainer_receipt_matches(
+                payload.explanation or "", payload.explanation_entities, poll
+            ):
+                raise TelegramApiError(
+                    "Telegram returned quiz without exact trainer explanation entities",
+                    provider_effect="may_exist",
+                )
+            if isinstance(payload, GenericIllustratedQuizPayload):
+                attachment = poll.get("explanation_media")
+                # Bot API PollMedia is an untagged object, unlike InputMediaPhoto.
+                photos = attachment.get("photo") if isinstance(attachment, dict) else None
+                if not isinstance(photos, list) or not any(
+                    isinstance(photo, dict) and photo.get("file_id") and photo.get("file_unique_id") for photo in photos
+                ):
+                    raise TelegramApiError(
+                        "Telegram returned quiz without verified explanation photo", provider_effect="may_exist"
+                    )
         message_id = _message_id(message)
         return _receipt(
             profile,
@@ -930,6 +1097,8 @@ __all__ = [
     "GenericPhotoPayload",
     "GenericRichPhotoPayload",
     "GenericPollPayload",
+    "GenericIllustratedQuizPayload",
+    "GenericTrainerQuizPayload",
     "GenericSendReceipt",
     "GenericTargetProof",
     "ProviderEffect",
@@ -938,6 +1107,8 @@ __all__ = [
     "render_message_payload",
     "render_photo_payload",
     "render_poll_payload",
+    "render_illustrated_quiz_payload",
+    "render_trainer_quiz_payload",
     "send_message_once",
     "send_photo_once",
     "send_poll_once",

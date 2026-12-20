@@ -224,6 +224,8 @@ def test_outcome_from_previous_attempt_cannot_resolve_new_intent() -> None:
     profile, _, release, ledger, first = _runtime()
     prior = _failure(first, effect="confirmed_absent", retryable=True).model_copy(update={"intent_id": first.intent_id})
     apply_provider_outcome(ledger, first, prior)
+    # Simulate a different authorized dispatch independently of retry admission.
+    ledger = initialize_ledger(release)
     prepared = prepare_next(
         profile,
         release,
@@ -249,6 +251,8 @@ def test_legacy_outcome_cannot_mutate_new_attempt(effect: str) -> None:
     profile, _, release, ledger, first = _runtime()
     prior = _failure(first, effect="confirmed_absent", retryable=True)
     apply_provider_outcome(ledger, first, prior)
+    # Simulate a different authorized dispatch independently of retry admission.
+    ledger = initialize_ledger(release)
     prepared = prepare_next(
         profile,
         release,
@@ -270,4 +274,18 @@ def test_legacy_outcome_cannot_mutate_new_attempt(effect: str) -> None:
     before = ledger.model_dump_json()
     with pytest.raises(ValueError, match="no intent binding"):
         apply_provider_outcome(ledger, prepared.envelope, legacy)
+    assert ledger.model_dump_json() == before
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("retryable", v) for v in [1, 0, "yes", "true", "false"]] + [("schema_version", True), ("schema_version", 1.0)],
+)
+def test_untyped_retry_evidence_never_resolves_live_intent(key, value):
+    _, _, _, ledger, envelope = _runtime()
+    before = ledger.model_dump_json()
+    raw = _failure(envelope, effect="confirmed_absent", retryable=False).model_dump(mode="json")
+    raw[key] = value
+    with pytest.raises(ValidationError):
+        GenericProviderOutcome.model_validate(raw)
     assert ledger.model_dump_json() == before

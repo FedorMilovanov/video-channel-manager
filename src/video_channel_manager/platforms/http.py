@@ -312,7 +312,7 @@ class HttpClientOwner:
         *,
         timeout: float | httpx.Timeout,
         follow_redirects: bool = True,
-        trust_env: bool = True,
+        trust_env: bool = False,
     ) -> None:
         if hasattr(self, "_http_client"):
             raise RuntimeError("HTTP client lifecycle was initialized more than once")

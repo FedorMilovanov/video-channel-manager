@@ -111,3 +111,14 @@ f081442d046b48db22937a6e13487806d406319f:docs/operations/instagram-production-pu
 2d81968e7be52259f70a0eddeaba8a2abfffb650:content/instagram/lord-god-strength-reels-cloud-readback-20261112.json:generic-api-key:90
 2d81968e7be52259f70a0eddeaba8a2abfffb650:content/instagram/lord-god-strength-reels-cloud-readback-20261112.json:generic-api-key:98
 2d81968e7be52259f70a0eddeaba8a2abfffb650:content/instagram/lord-god-strength-reels-cloud-readback-20261112.json:generic-api-key:106
+
+# Queue reporting label successor_depth_v3 (queue_lifecycle.by_report_key), not a credential.
+14ff0f04f5007ae281162910e39f459b3bc86aeb:docs/operations/queue-lifecycle-registry-v1.json:generic-api-key:114
+# Historical audit quoted that same non-secret label verbatim (not a credential).
+8d0f2b52be0bf056e246fa3e8035c8875265908f:docs/audits/2026-12-13-secret-scan-findings-are-destroyed.md:generic-api-key:110
+
+# Same public queue label as 14ff0f04 above, now at line 112 in the read-only integration.
+d4a0ee8c7e288210102f28e201cf324356ff8862:docs/operations/queue-lifecycle-registry-v1.json:generic-api-key:112
+
+# Public lifecycle report label for the muted video subset, not a credential.
+f46747a0b46b6aa465515fea4a083599658b9346:docs/operations/queue-lifecycle-registry-v1.json:generic-api-key:166

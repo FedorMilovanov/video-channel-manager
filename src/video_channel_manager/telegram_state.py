@@ -3,13 +3,17 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import tempfile
 from datetime import UTC, date, datetime, timedelta
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ValidationError
 
+from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_models import (
     CHANNEL_USERNAME,
     PROJECT_KEY,
@@ -42,7 +46,7 @@ def publication_local_date(value: datetime, timezone_name: str = PUBLICATION_TIM
 
 def load_queue(path: Path) -> TelegramQueue:
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
         return TelegramQueue.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Telegram queue {path}: {exc}") from exc
@@ -79,7 +83,7 @@ def load_ledger(path: Path, queue: TelegramQueue) -> TelegramLedger:
     if not path.is_file():
         raise ValueError(f"Telegram ledger is missing: {path}; production state must never be auto-initialized")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
         ledger = TelegramLedger.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Telegram ledger {path}: {exc}") from exc
@@ -113,13 +117,35 @@ def load_or_initialize_ledger(path: Path, queue: TelegramQueue) -> TelegramLedge
 def save_ledger(path: Path, ledger: TelegramLedger) -> None:
     validated = TelegramLedger.model_validate(ledger.model_dump(mode="json"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(validated.model_dump_json(indent=2))
-        handle.write("\n")
-        handle.flush()
-        os.fsync(handle.fileno())
-    temporary.replace(path)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            handle.write(validated.model_dump_json(indent=2))
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+    if hasattr(os, "O_DIRECTORY"):
+        dir_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(dir_fd)
+        except OSError:
+            pass
+        finally:
+            os.close(dir_fd)
 
 
 def save_model(path: Path, model: BaseModel) -> None:
@@ -129,14 +155,18 @@ def save_model(path: Path, model: BaseModel) -> None:
 
 def load_dispatch(path: Path) -> DispatchEnvelope:
     try:
-        return DispatchEnvelope.model_validate_json(path.read_text(encoding="utf-8"))
+        return DispatchEnvelope.model_validate(
+            json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
     except (OSError, ValidationError) as exc:
         raise ValueError(f"invalid dispatch envelope {path}: {exc}") from exc
 
 
 def load_target_proof(path: Path) -> TargetProof:
     try:
-        return TargetProof.model_validate_json(path.read_text(encoding="utf-8"))
+        return TargetProof.model_validate(
+            json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
     except (OSError, ValidationError) as exc:
         raise ValueError(f"invalid target proof {path}: {exc}") from exc
 
@@ -181,28 +211,34 @@ def _author_round_robin(queue: TelegramQueue) -> list[TelegramPost]:
     return ordered
 
 
-def strict_next_post(queue: TelegramQueue, ledger: TelegramLedger) -> tuple[TelegramPost | None, str]:
-    rotate_authors = _requires_editorial_author_rotation(queue, ledger)
-    if rotate_authors:
+def _strict_head(queue: TelegramQueue, ledger: TelegramLedger) -> tuple[TelegramPost | None, bool]:
+    """Select once for dispatch and operator recovery, including rotation barriers."""
+    rotate = _requires_editorial_author_rotation(queue, ledger)
+    if rotate:
         for post in queue.posts:
-            entry = ledger.entries[post.publication_id]
-            if entry.state not in {"published", "skipped", "pending"}:
-                return None, f"strict queue blocked by {post.publication_id} in state {entry.state}"
-        candidates = _author_round_robin(queue)
-    else:
-        candidates = list(queue.posts)
+            if ledger.entries[post.publication_id].state not in {"published", "skipped", "pending"}:
+                return post, rotate
+    for post in _author_round_robin(queue) if rotate else queue.posts:
+        if ledger.entries[post.publication_id].state not in {"published", "skipped"}:
+            return post, rotate
+    return None, rotate
 
-    for post in candidates:
-        entry = ledger.entries[post.publication_id]
-        if entry.state in {"published", "skipped"}:
-            continue
-        if entry.state != "pending":
-            return None, f"strict queue blocked by {post.publication_id} in state {entry.state}"
-        reason = "next pending publication"
-        if rotate_authors:
-            reason += " (editorial author rotation)"
-        return post, reason
-    return None, "queue complete"
+
+def blocking_publication_id(queue: TelegramQueue, ledger: TelegramLedger) -> str | None:
+    post, _ = _strict_head(queue, ledger)
+    if post is None or ledger.entries[post.publication_id].state == "pending":
+        return None
+    return post.publication_id
+
+
+def strict_next_post(queue: TelegramQueue, ledger: TelegramLedger) -> tuple[TelegramPost | None, str]:
+    post, rotate = _strict_head(queue, ledger)
+    if post is None:
+        return None, "queue complete"
+    state = ledger.entries[post.publication_id].state
+    if state != "pending":
+        return None, f"strict queue blocked by {post.publication_id} in state {state}"
+    return post, "next pending publication" + (" (editorial author rotation)" if rotate else "")
 
 
 def preview_next(queue: TelegramQueue, ledger: TelegramLedger) -> PreparedDispatch:
@@ -345,6 +381,43 @@ def prepare_next(
     scheduled_slot: ScheduledSlot | None = None,
     publication_timezone: str = PUBLICATION_TIMEZONE,
     now: datetime | None = None,
+    remote_claim_required: bool = False,
+) -> PreparedDispatch:
+    """Prepare using the unchanged generic two-per-day slot policy."""
+    return _prepare_next_with_daily_guard(
+        queue,
+        ledger,
+        daily_guard=daily_slot_closed_reason,
+        run_id=run_id,
+        run_attempt=run_attempt,
+        github_sha=github_sha,
+        github_workflow_sha=github_workflow_sha,
+        mode=mode,
+        target=target,
+        expected_publication_id=expected_publication_id,
+        scheduled_slot=scheduled_slot,
+        publication_timezone=publication_timezone,
+        now=now,
+        remote_claim_required=remote_claim_required,
+    )
+
+
+def _prepare_next_with_daily_guard(
+    queue: TelegramQueue,
+    ledger: TelegramLedger,
+    *,
+    daily_guard: Callable[..., str | None],
+    run_id: str,
+    run_attempt: str,
+    github_sha: str,
+    github_workflow_sha: str,
+    mode: DispatchMode,
+    target: TargetProof,
+    expected_publication_id: str | None = None,
+    scheduled_slot: ScheduledSlot | None = None,
+    publication_timezone: str = PUBLICATION_TIMEZONE,
+    now: datetime | None = None,
+    remote_claim_required: bool = False,
 ) -> PreparedDispatch:
     now = now or utc_now()
     if now.tzinfo is None:
@@ -368,7 +441,7 @@ def prepare_next(
     if target.chat_type != "channel":
         raise ValueError("target proof is not a Telegram channel")
 
-    closed_reason = daily_slot_closed_reason(
+    closed_reason = daily_guard(
         ledger,
         mode=mode,
         scheduled_slot=scheduled_slot,
@@ -410,6 +483,8 @@ def prepare_next(
 
     entry = ledger.entries[post.publication_id]
     intent_id = secrets.token_hex(16)
+    if remote_claim_required:
+        intent_id = REMOTE_CLAIM_INTENT_PREFIX + intent_id
     entry.state = "dispatching"
     entry.provider_effect = "may_exist"
     entry.intent_id = intent_id

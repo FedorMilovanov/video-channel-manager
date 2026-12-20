@@ -1,0 +1,76 @@
+# One dedicated scrape target. Evaluate on a different host from the observer.
+groups:
+  - name: vcm-slot-watch
+    interval: 1m
+    rules:
+      - alert: VcmSlotObserverMissing
+        expr: |
+          absent(vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch",lane="quote"})
+          or absent(vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch",lane="quiz"})
+          or (time() - vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch"} > 2100)
+          or (vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch"} > time() + 60)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: нет свежего замера. Проверить таймер, часы и сбор метрик.'
+      - alert: VcmSlotEvidenceUnknown
+        expr: |
+          (vcm_slot_evidence_unknown{job="vcm-slot-watch"} == 1)
+          or (vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch",lane="quiz"}
+              unless vcm_slot_recovery_open{job="vcm-slot-watch",lane="quiz"})
+          or (vcm_slot_observed_timestamp_seconds{job="vcm-slot-watch"}
+              unless (vcm_slot_last_hour_no_creation{job="vcm-slot-watch"}
+                      and vcm_slot_last_hour_run_unconfirmed{job="vcm-slot-watch"}
+                      and vcm_slot_last_hour_coverage_unknown{job="vcm-slot-watch"}))
+        labels:
+          severity: warning
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: неполные данные. Проверить GitHub, main и реестр.'
+      - alert: VcmSlotNeedsReview
+        # Preserve the original warning if the exporter has not been upgraded yet.
+        expr: |
+          (vcm_slot_attention_required{job="vcm-slot-watch"} == 1)
+          unless (vcm_slot_expired_pending{job="vcm-slot-watch"} == 1)
+        labels:
+          severity: warning
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: проверить окно и квитанции. Не повторять отправку.'
+      - alert: VcmSlotExpiredPending
+        expr: vcm_slot_expired_pending{job="vcm-slot-watch"} == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: окно закрыто, квитанции нет. Сверить реестр и исход попытки. Не повторять отправку.'
+      - alert: VcmQuoteStockLow
+        expr: vcm_slot_stock_remaining{job="vcm-slot-watch",lane="quote"} <= 7
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Quote V6: осталось карточек — {{ $value }}. Подготовить следующую серию к проверке, не запускать автоматически.'
+      - alert: VcmQuizRecoveryOpen
+        expr: vcm_slot_recovery_open{job="vcm-slot-watch",lane="quiz"} > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Quiz S04: незакрытых карточек — {{ $value }}. Сверить recovery.items и решения владельца. Не повторять отправку.'
+      # These are observations, not predictions of expiry. Keep the existing warning
+      # independent so a missing new series or an older exporter cannot hide a slot.
+      - alert: VcmSlotNoCreation
+        expr: vcm_slot_last_hour_no_creation{job="vcm-slot-watch"} == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: до дедлайна не более часа, не видно запуска, созданного в окне. Проверить Actions и реестр. Не повторять отправку.'
+      - alert: VcmSlotRunUnconfirmed
+        expr: vcm_slot_last_hour_run_unconfirmed{job="vcm-slot-watch"} == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: в последний час перед дедлайном есть запуск, но нет квитанции. Сверить jobs и исход. Не повторять отправку.'
+      - alert: VcmSlotCoverageUnknown
+        expr: vcm_slot_last_hour_coverage_unknown{job="vcm-slot-watch"} == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: 'VCM {{ $labels.lane }}: в последний час перед дедлайном нет квитанции, история запусков неполна. Проверить API. Не повторять отправку.'

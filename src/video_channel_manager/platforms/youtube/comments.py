@@ -944,7 +944,7 @@ class YouTubeCommentWriter(HttpClientOwner):
                     if (
                         verified.comment_id != reply_id
                         or verified.author_channel_id != expected_channel_id
-                        or verified.text_sha256 != new_digest
+                        or verified.text_sha256 not in {before_digest, new_digest}
                     ):
                         raise YouTubeCommentConflictError("Exact reply readback differs; reconcile without replay.")
                     after = {
@@ -952,9 +952,13 @@ class YouTubeCommentWriter(HttpClientOwner):
                         for item in context()
                         if item.author_channel_id == expected_channel_id
                     }
-                    if after == expected_after:
+                    # A successful PUT can propagate to the direct read and the
+                    # reply inventory at different times. Only the exact reviewed
+                    # before/after states may be observed while waiting. Never
+                    # confirm from one surface alone or retry the mutation.
+                    if after == expected_after and verified.text_sha256 == new_digest:
                         return verified
-                    if after != expected_owned_replies:
+                    if after not in (expected_owned_replies, expected_after):
                         raise YouTubeCommentConflictError("Owner reply set changed; reconcile without replay.")
                 except YouTubeCommentConflictError:
                     raise

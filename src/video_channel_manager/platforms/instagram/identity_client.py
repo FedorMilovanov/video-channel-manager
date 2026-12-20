@@ -82,7 +82,12 @@ class InstagramFacebookIdentityClient(HttpClientOwner):
         self.limiter = limiter or RequestRateLimiter()
         self.max_pages = max_pages
         self._now = now
-        self._initialize_http_client(http_client, timeout=timeout_seconds)
+        self._initialize_http_client(
+            http_client,
+            timeout=timeout_seconds,
+            follow_redirects=False,
+            trust_env=False,
+        )
 
     @property
     def _base_url(self) -> str:

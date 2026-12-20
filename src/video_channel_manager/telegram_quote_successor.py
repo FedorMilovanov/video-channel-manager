@@ -12,6 +12,8 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from video_channel_manager.telegram_evidence import parse_evidence
+
 LEGACY_QUEUE_DIGEST = "sha256:43518f50844b92230dd3854c363e86f0075347e31ed266f0ecad9c92b48d1b20"
 REVIEWED_CORPUS_CARD_COUNT = 60
 BASE_CANDIDATE_FILENAME = "successor-quotes-v1.json"
@@ -446,22 +448,22 @@ class SuccessorRelease(BaseModel):
 
 def load_raw_successor_corpus(path: Path) -> RawSuccessorCorpus:
     try:
-        return RawSuccessorCorpus.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return RawSuccessorCorpus.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid LordChrist successor candidate corpus {path}: {exc}") from exc
 
 
 def load_translation_ledger(path: Path) -> TranslationLedger:
     try:
-        return TranslationLedger.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return TranslationLedger.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid LordChrist successor translation ledger {path}: {exc}") from exc
 
 
 def load_integrity_amendments(path: Path) -> SuccessorIntegrityAmendments:
     try:
-        return SuccessorIntegrityAmendments.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return SuccessorIntegrityAmendments.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid LordChrist successor integrity amendments {path}: {exc}") from exc
 
 
@@ -644,8 +646,8 @@ def load_successor_release(
     integrity_amendment_path: Path | None = None,
 ) -> LegacySuccessorRelease | SuccessorRelease:
     try:
-        release_payload = json.loads(release_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        release_payload = parse_evidence(release_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid LordChrist successor release {release_path}: {exc}") from exc
     if not isinstance(release_payload, dict):
         raise ValueError(f"invalid LordChrist successor release {release_path}: root must be an object")

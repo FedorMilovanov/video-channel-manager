@@ -13,8 +13,15 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_dispatch_claim import (
+    REMOTE_CLAIM_INTENT_PREFIX,
+    consume_dispatch_claim,
+    describe_claim,
+    dispatch_state_paths,
+)
 from video_channel_manager.telegram_multichannel_outcome import (
     GenericProviderOutcome,
     GenericSendProviderEffect,
@@ -42,6 +49,7 @@ from video_channel_manager.telegram_multichannel_transport import (
     GenericPhotoPayload,
     GenericPollPayload,
     GenericTargetProof,
+    LocalMediaUnavailable,
     TelegramApiError,
     preflight_channel,
     send_message_once,
@@ -55,6 +63,7 @@ from video_channel_manager.telegram_publication_freshness import (
     skip_expired_pending_by_freshness,
 )
 
+from video_channel_manager.telegram_retry_policy import valid_retry_after
 from video_channel_manager.telegram_target_binding import load_target_binding
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -131,6 +140,16 @@ def parser() -> argparse.ArgumentParser:
     verify.add_argument("--ledger", type=Path, required=True)
     verify.add_argument("--envelope", type=Path, required=True)
 
+    inspect = sub.add_parser(
+        "inspect-claim",
+        help="Read-only diagnosis of a consumed dispatch claim; never resends.",
+    )
+    inspect.add_argument("--profile", type=Path, required=True)
+    inspect.add_argument("--release", type=Path, required=True)
+    inspect.add_argument("--ledger", type=Path, required=True)
+    inspect.add_argument("--envelope", type=Path, required=True)
+    inspect.add_argument("--resolve-pid", action="store_true")
+
     send = sub.add_parser("send-once")
     send.add_argument("--profile", type=Path, required=True)
     send.add_argument("--release", type=Path, required=True)
@@ -163,14 +182,16 @@ def parser() -> argparse.ArgumentParser:
 
 def _load_model(path: Path, model: type[ModelT]) -> ModelT:
     try:
-        return model.model_validate_json(path.read_text(encoding="utf-8"))
+        return model.model_validate(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object))
     except (OSError, ValidationError) as exc:
         raise ValueError(f"invalid runtime artifact {path}: {exc}") from exc
 
 
 def _read_scheduled_canary_authorization(path: Path) -> OwnerScheduledCanaryApproval:
     try:
-        authority = OwnerScheduledCanaryApproval.model_validate_json(path.read_text(encoding="utf-8"))
+        authority = OwnerScheduledCanaryApproval.model_validate(
+            json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
         manifest_path = Path(authority.source_manifest_path)
         if manifest_path.is_absolute() or ".." in manifest_path.parts:
             raise ValueError("owner-scheduled canary manifest path must be repository-relative")
@@ -311,6 +332,7 @@ def _failure_outcome(
     effect: GenericSendProviderEffect,
     retryable: bool,
     error: str,
+    retry_after_seconds: int | None = None,
 ) -> GenericProviderOutcome:
     return GenericProviderOutcome(
         schema_name="video-channel-manager.telegram-generic-provider-outcome",
@@ -321,6 +343,8 @@ def _failure_outcome(
         provider_effect=effect,
         retryable=retryable,
         error=error,
+        retry_observed_at_utc=datetime.now(tz=UTC) if retryable else None,
+        retry_after_seconds=valid_retry_after(retry_after_seconds) if retryable else None,
         receipt=None,
     )
 
@@ -336,6 +360,7 @@ def _send_exact_payload(
     # A prior intent may already have had an effect; HOLD must not fabricate
     # a no-effect outcome that would clear the conservative may_exist state.
     require_execution_not_held(release)
+    provider_invoked = False
     try:
         _require_runtime_profile(profile, release)
         _require_release_target(release, envelope.target)
@@ -357,6 +382,9 @@ def _send_exact_payload(
                     retryable=True,
                     error=f"publication freshness gate closed before provider mutation: {decision.reason}",
                 )
+        # Crossing the adapter boundary may already have caused a remote
+        # effect, even when the adapter ultimately raises ValueError.
+        provider_invoked = True
         if isinstance(item.payload, GenericMessagePayload):
             receipt = send_message_once(profile, envelope.target, item.payload, token=token, now=now)
         elif isinstance(item.payload, GenericPollPayload):
@@ -368,6 +396,7 @@ def _send_exact_payload(
         elif isinstance(item.payload, GenericAudioPayload):
             receipt = send_audio_once(profile, envelope.target, item.payload, token=token, now=now)
         else:
+            provider_invoked = False
             raise ValueError("unsupported generic Telegram provider payload")
     except TelegramApiError as exc:
         effect = _provider_effect(exc)
@@ -376,13 +405,23 @@ def _send_exact_payload(
             envelope,
             effect=effect,
             retryable=retryable,
+            retry_after_seconds=exc.retry_after_seconds,
+            error=_safe_error(exc),
+        )
+    except LocalMediaUnavailable as exc:
+        # Only the actual pre-request media reader can prove this local error.
+        # Do not broaden this exception to arbitrary adapter ValueError.
+        return _failure_outcome(
+            envelope,
+            effect="not_dispatched",
+            retryable=True,
             error=_safe_error(exc),
         )
     except ValueError as exc:
         return _failure_outcome(
             envelope,
-            effect="not_dispatched",
-            retryable=True,
+            effect="may_exist" if provider_invoked else "not_dispatched",
+            retryable=not provider_invoked,
             error=_safe_error(exc),
         )
     except Exception as exc:
@@ -453,9 +492,9 @@ def _state_git(directory: Path, *args: str) -> str:
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ValueError("audio state Git operation unavailable; reconcile before retrying") from exc
+        raise ValueError("Telegram state Git operation unavailable; reconcile before retrying") from exc
     if result.returncode != 0:
-        raise ValueError(f"audio state Git {args[0]} failed; reconcile before retrying")
+        raise ValueError(f"Telegram state Git {args[0]} failed; reconcile before retrying")
     return result.stdout.strip()
 
 
@@ -646,7 +685,9 @@ def _recover_remote_audio_outcome(
 
     def committed_model(path: Path, model: type[ModelT], revision: str = base) -> ModelT:
         relative = path.relative_to(root).as_posix()
-        return model.model_validate_json(_state_git(root, "show", f"{revision}:{relative}"))
+        return model.model_validate(
+            json.loads(_state_git(root, "show", f"{revision}:{relative}"), object_pairs_hook=unique_json_object)
+        )
 
     if committed_model(release_path, GenericReleaseQueue) != release:
         raise ValueError("audio recovery release differs from committed release")
@@ -687,6 +728,57 @@ def _recover_remote_audio_outcome(
     return outcome
 
 
+def _consume_protected_generic_intent(
+    profile: TelegramChannelProfile,
+    release: GenericReleaseQueue,
+    ledger_path: Path,
+    ledger: GenericPublicationLedger,
+    envelope: GenericDispatchEnvelope,
+) -> None:
+    # Old unresolved intents predate durable consumption evidence. They are
+    # recovery-only: absence of a claim file cannot prove absence of a POST.
+    if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
+        raise ValueError("legacy Telegram intent is recovery-only; never resend")
+    ledger_rel, evidence_rel = dispatch_state_paths(
+        profile.project_key,
+        profile.state_branch,
+        release.release_id,
+        envelope.publication_id,
+        envelope.workflow_run_id,
+        envelope.workflow_run_attempt,
+    )
+    root = Path(_state_git(ledger_path.parent, "rev-parse", "--show-toplevel")).resolve()
+    _require_state_origin(root)
+    if ledger_path != root / ledger_rel:
+        raise ValueError("Telegram dispatch requires its canonical protected ledger path")
+    dispatch_rel = evidence_rel / "dispatch.json"
+    dispatch_path = root / dispatch_rel
+    if dispatch_path.resolve() != dispatch_path:
+        raise ValueError("Telegram committed dispatch path must not be redirected")
+    base = _state_git(root, "rev-parse", "HEAD")
+    for path in (ledger_rel, dispatch_rel):
+        relative = path.as_posix()
+        if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
+            raise ValueError("Telegram dispatch requires exact tracked ledger and envelope")
+    committed_ledger = GenericPublicationLedger.model_validate(
+        json.loads(_state_git(root, "show", f"{base}:{ledger_rel.as_posix()}"), object_pairs_hook=unique_json_object)
+    )
+    committed_dispatch = GenericDispatchEnvelope.model_validate(
+        json.loads(_state_git(root, "show", f"{base}:{dispatch_rel.as_posix()}"), object_pairs_hook=unique_json_object)
+    )
+    if committed_ledger != ledger or committed_dispatch != envelope:
+        raise ValueError("Telegram dispatch differs from committed ledger or envelope")
+    verify_persisted_intent(release, committed_ledger, committed_dispatch)
+    consume_dispatch_claim(
+        root,
+        profile.state_branch,
+        root / evidence_rel / "claim.json",
+        envelope.model_dump_json(),
+        base,
+        _state_git,
+    )
+
+
 def _send_persisted_once(
     profile: TelegramChannelProfile,
     release: GenericReleaseQueue,
@@ -694,7 +786,7 @@ def _send_persisted_once(
     envelope: GenericDispatchEnvelope,
     outcome_path: Path,
 ) -> GenericProviderOutcome:
-    """Consume a persisted intent once on the same canonical local ledger."""
+    """Consume a persisted intent once on its canonical protected state ref."""
     require_execution_not_held(release)
     _require_runtime_profile(profile, release)
     _require_release_target(release, envelope.target)
@@ -723,6 +815,8 @@ def _send_persisted_once(
             raise ValueError("audio dispatch requires the exact committed intent envelope")
         if intent_path.is_symlink() or _load_model(intent_path, GenericDispatchEnvelope) != envelope:
             raise ValueError("audio dispatch differs from the committed intent envelope")
+    if state_root is None:
+        _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
     claim.parent.mkdir(parents=True, exist_ok=True)
     try:
         with claim.open("x", encoding="utf-8", newline="\n") as handle:
@@ -867,6 +961,9 @@ def main() -> int:
             recover_stale_predecessors=args.recover_stale_predecessors,
         )
         next_item, reason = strict_next_item(release, ledger)
+        if next_item is None and reason != "release complete":
+            print(json.dumps({"prepared": False, "reason": reason}, ensure_ascii=False))
+            return 5  # Reconciliation required; do not preflight or report a benign no-op.
         if args.command == "publish-audio":
             _require_runtime_profile(profile, release)
             if next_item is None:
@@ -970,6 +1067,32 @@ def main() -> int:
                 ensure_ascii=False,
             )
         )
+        return 0
+
+    if args.command == "inspect-claim":
+        profile = load_channel_profile(args.profile)
+        release = load_release(args.release)
+        envelope = _load_model(args.envelope, GenericDispatchEnvelope)
+        verify_dispatch_against_release(release, envelope)
+        envelope_json = envelope.model_dump_json()
+        local_claim, _ = _local_dispatch_paths(args.ledger, envelope)
+        _ledger_rel, evidence_rel = dispatch_state_paths(
+            profile.project_key,
+            profile.state_branch,
+            release.release_id,
+            envelope.publication_id,
+            envelope.workflow_run_id,
+            envelope.workflow_run_attempt,
+        )
+        state_root = Path(_state_git(args.ledger.parent, "rev-parse", "--show-toplevel")).resolve()
+        remote_claim = state_root / evidence_rel / "claim.json"
+        report = {
+            "remote_claim": str(remote_claim),
+            "remote": describe_claim(remote_claim, envelope_json, resolve_pid=args.resolve_pid),
+            "local": describe_claim(local_claim, envelope_json, resolve_pid=args.resolve_pid),
+            "resend_permitted": False,
+        }
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "send-once":

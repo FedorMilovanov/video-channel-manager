@@ -187,7 +187,7 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--public-hosting-authorized", action="store_true")
     args = parser.parse_args()
-    with httpx.Client(timeout=httpx.Timeout(60.0), follow_redirects=False) as client:
+    with httpx.Client(timeout=httpx.Timeout(60.0), follow_redirects=False, trust_env=False) as client:
         manifest = prepare_verified_handoff(
             evidence_path=args.evidence,
             db_path=args.database,

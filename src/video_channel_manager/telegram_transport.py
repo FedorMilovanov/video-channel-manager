@@ -5,6 +5,7 @@ from typing import Any
 
 import httpx
 
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_models import (
     CHANNEL_USERNAME,
     DEFAULT_API_BASE,
@@ -22,6 +23,7 @@ from video_channel_manager.telegram_presentation import (
     formatting_entities_match,
     verify_rendered_post,
 )
+from video_channel_manager.telegram_retry_policy import valid_retry_after
 from video_channel_manager.telegram_state import utc_now, verify_dispatch_against_queue, verify_persisted_intent
 
 READ_ONLY_TRANSPORT_RETRIES = 2
@@ -36,9 +38,11 @@ class TelegramApiError(RuntimeError):
         provider_effect: ProviderEffect,
         retryable: bool = False,
         retry_after_seconds: int | None = None,
+        rejection_code: int | None = None,
     ) -> None:
         super().__init__(message)
         self.provider_effect = provider_effect
+        self.rejection_code = rejection_code
         self.retryable = retryable
         self.retry_after_seconds = retry_after_seconds
 
@@ -81,7 +85,7 @@ def _api_call(
         ) from exc
 
     try:
-        body = response.json()
+        body = response.json(object_pairs_hook=unique_json_object)
     except ValueError as exc:
         raise TelegramApiError(
             f"Telegram returned non-JSON HTTP {response.status_code}",
@@ -95,6 +99,25 @@ def _api_call(
             provider_effect="may_exist" if mutation else "not_dispatched",
         )
 
+    if mutation:
+        # Only an explicit, internally consistent provider rejection proves
+        # absence. HTTP 200 without ok, mismatched codes, and responses that
+        # also carry a result cannot authorize replay of a possible send.
+        error_code = body.get("error_code")
+        consistent_success = response.is_success and body.get("ok") is True and "error_code" not in body
+        consistent_rejection = (
+            400 <= response.status_code <= 599
+            and body.get("ok") is False
+            and type(error_code) is int
+            and error_code == response.status_code
+            and "result" not in body
+        )
+        if not (consistent_success or consistent_rejection):
+            raise TelegramApiError(
+                "Telegram mutation response has missing or contradictory status fields",
+                provider_effect="may_exist",
+            )
+
     if not response.is_success or body.get("ok") is not True:
         description = str(body.get("description") or f"HTTP {response.status_code}")[:500]
         error_code_raw = body.get("error_code", response.status_code)
@@ -104,12 +127,7 @@ def _api_call(
             error_code = response.status_code
 
         parameters = body.get("parameters")
-        retry_after: int | None = None
-        if isinstance(parameters, dict) and parameters.get("retry_after") is not None:
-            try:
-                retry_after = int(parameters["retry_after"])
-            except (TypeError, ValueError):
-                retry_after = None
+        retry_after = valid_retry_after(parameters.get("retry_after")) if isinstance(parameters, dict) else None
 
         if mutation:
             if error_code == 429:
@@ -125,11 +143,16 @@ def _api_call(
             effect = "not_dispatched"
             retryable = error_code == 429 or error_code >= 500
 
+        # A qualified 429 can inform timing, never isolation. Other parameters
+        # or a second delay source are not evidence for either operation.
+        throttle = error_code == 429 and parameters == {"retry_after": retry_after} and retry_after is not None
+        unambiguous = mutation and "retry-after" not in response.headers and ("parameters" not in body or throttle)
         raise TelegramApiError(
             f"Telegram rejected request: {description}",
             provider_effect=effect,
             retryable=retryable,
             retry_after_seconds=retry_after,
+            rejection_code=error_code if unambiguous else None,
         )
 
     if "result" not in body:
@@ -153,10 +176,9 @@ def _result_list(result: Any, *, method: str) -> list[Any]:
 
 
 def _validate_channel_record(chat: dict[str, Any], *, expected_chat_id: int) -> tuple[int, str, str]:
-    try:
-        actual_chat_id = int(chat["id"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise TelegramApiError("Telegram channel has no valid numeric id", provider_effect="not_dispatched") from exc
+    actual_chat_id = chat.get("id")
+    if type(actual_chat_id) is not int:
+        raise TelegramApiError("Telegram channel has no valid numeric id", provider_effect="not_dispatched")
     actual_username = str(chat.get("username") or "")
     actual_type = str(chat.get("type") or "")
     if actual_chat_id != expected_chat_id:
@@ -195,10 +217,9 @@ def preflight_target(
             method="getMe",
             provider_effect="not_dispatched",
         )
-        try:
-            bot_id = int(me["id"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise TelegramApiError("resolved bot has no valid numeric id", provider_effect="not_dispatched") from exc
+        bot_id = me.get("id")
+        if type(bot_id) is not int:
+            raise TelegramApiError("resolved bot has no valid numeric id", provider_effect="not_dispatched")
         bot_username = str(me.get("username") or "")
         if me.get("is_bot") is not True:
             raise TelegramApiError("configured credential did not resolve to a bot", provider_effect="not_dispatched")
@@ -259,11 +280,8 @@ def preflight_target(
             user = candidate.get("user")
             if not isinstance(user, dict):
                 continue
-            try:
-                candidate_id = int(user.get("id", 0))
-            except (TypeError, ValueError):
-                continue
-            if candidate_id == bot_id:
+            candidate_id = user.get("id")
+            if type(candidate_id) is int and candidate_id == bot_id:
                 matching_member = candidate
                 break
 
@@ -366,10 +384,9 @@ def dispatch_prepared(
         returned_chat = message.get("chat")
         if not isinstance(returned_chat, dict):
             raise TelegramApiError("Telegram returned a message without chat identity", provider_effect="may_exist")
-        try:
-            returned_chat_id = int(returned_chat.get("id", 0))
-        except (TypeError, ValueError) as exc:
-            raise TelegramApiError("Telegram returned an invalid message chat id", provider_effect="may_exist") from exc
+        returned_chat_id = returned_chat.get("id")
+        if type(returned_chat_id) is not int:
+            raise TelegramApiError("Telegram returned an invalid message chat id", provider_effect="may_exist")
         returned_username = str(returned_chat.get("username") or "")
         returned_type = str(returned_chat.get("type") or "")
         if (
@@ -388,11 +405,8 @@ def dispatch_prepared(
                 "Telegram returned formatting entities that differ from the rendered provider payload",
                 provider_effect="may_exist",
             )
-        try:
-            message_id = int(message["message_id"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise TelegramApiError("Telegram returned an invalid message_id", provider_effect="may_exist") from exc
-        if message_id <= 0:
+        message_id = message.get("message_id")
+        if type(message_id) is not int or message_id <= 0:
             raise TelegramApiError("Telegram returned an invalid message_id", provider_effect="may_exist")
 
         entry.state = "published"

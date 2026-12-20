@@ -113,15 +113,15 @@ def test_migration_refuses_any_new_publishing_or_unknown_provider_effect(monkeyp
 
 def test_workflow_separates_state_migration_from_sending() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
-    assert "migrate-restyle" in workflow
+    assert "migrate-attribution-spacing-v6" in workflow
     assert "steps.invocation.outputs.migrate == 'true'" in workflow
     assert (
         'python -m scripts.lordchrist_quote_v6_publisher "${{ steps.invocation.outputs.migration_command }}"'
         in workflow
     )
     assert "steps.invocation.outputs.migrate != 'true'" in workflow
-    assert workflow.index("Guarded migration of exactly six pending quote-only v5 payloads (no send)") < workflow.index(
-        "Preflight exact Telegram bot"
+    assert workflow.index("Guarded migration of exactly seven pending attribution-spacing v6 payloads (no send)") < (
+        workflow.index("Preflight exact Telegram bot")
     )
 
 
@@ -148,8 +148,12 @@ def test_scheduled_invocation_cannot_accidentally_select_migration() -> None:
     workflow = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
     assert 'if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then' in workflow
     scheduled_gate = workflow.split('if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then', 1)[1]
-    assert 'echo "mode=scheduled"' in scheduled_gate.split("exit 0", 1)[0]
-    migration_gate = 'if [[ "$V6_ACTION" == "migrate-restyle" ]]; then'
+    scheduled_body = scheduled_gate.split("exit 0", 1)[0]
+    assert 'echo "mode=scheduled"' in scheduled_body
+    assert 'echo "migrate=false"' in scheduled_body
+    assert "migration_command" not in scheduled_body
+    assert 'if [[ "$V6_ACTION" == "migrate-restyle" ]]; then' not in workflow
+    migration_gate = 'if [[ "$V6_ACTION" == "migrate-attribution-spacing-v6" ]]; then'
     assert workflow.index(migration_gate) > workflow.index('if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then')
     assert (
         workflow.count(

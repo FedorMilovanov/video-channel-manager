@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_models import SHA256_PATTERN
 
 SOURCE_PATH = Path("docs/audits/2026-11-06-lordchrist-quote-v6-provider-payload-candidate-inert.json")
@@ -61,13 +62,14 @@ class QuoteV6NativePost(BaseModel):
         "inline_emphasis",
         "editorial_short_v3",
         "editorial_l1_v3",
+        "editorial_short_v6",
     ] = "legacy_blockquote"
 
     @model_validator(mode="after")
     def exact_render_binding(self) -> "QuoteV6NativePost":
         if self.quote_text != self.quote_text.strip():
             raise ValueError("quote contains unreviewed leading/trailing whitespace")
-        if self.presentation_style in {"editorial_short_v3", "editorial_l1_v3"}:
+        if self.presentation_style in {"editorial_short_v3", "editorial_l1_v3", "editorial_short_v6"}:
             return _validate_editorial_v3(self)
         if not self.quote_text.startswith("«") or not self.quote_text.endswith("»"):
             raise ValueError("quote boundaries missing")
@@ -154,7 +156,7 @@ class QuoteV6NativeQueue(BaseModel):
 def build_quote_v6_native_queue(source_path: Path) -> QuoteV6NativeQueue:
     """In-memory adapter only: no file/state/API writes and no approval promotion."""
 
-    raw = json.loads(source_path.read_text(encoding="utf-8"))
+    raw = parse_evidence(source_path.read_text(encoding="utf-8"))
     if (
         raw.get("schema_name") != "video-channel-manager.lordchrist-quote-v6-payload-candidate-inert"
         or raw.get("project_key") != "lord-god-strength"
@@ -380,14 +382,19 @@ def _validate_editorial_v3(post: QuoteV6NativePost) -> QuoteV6NativePost:
     if markup.count("<blockquote>") != markup.count("</blockquote>"):
         raise ValueError("unbalanced blockquote HTML tags in editorial v3 post")
 
+    separator = "\n\n" if post.presentation_style == "editorial_short_v6" else "\n"
     expected_tail = (
-        "\n<i>" + html.escape(post.attribution_line, quote=True) + "</i>\n\n" + html.escape(post.hashtags, quote=True)
+        separator
+        + "<i>"
+        + html.escape(post.attribution_line, quote=True)
+        + "</i>\n\n"
+        + html.escape(post.hashtags, quote=True)
     )
     if not markup.endswith(expected_tail):
         raise ValueError("editorial v3 HTML must end with italic attribution and hashtag footer")
     body_markup = markup[: -len(expected_tail)]
 
-    if post.presentation_style == "editorial_short_v3":
+    if post.presentation_style in {"editorial_short_v3", "editorial_short_v6"}:
         if "<blockquote" in body_markup.lower() or "\u2060" in body_markup:
             raise ValueError("editorial_short_v3 forbids blockquote and U+2060 spacer")
         bold_count, italic_count = body_markup.count("<b>"), body_markup.count("<i>")
@@ -408,6 +415,10 @@ def _validate_editorial_v3(post: QuoteV6NativePost) -> QuoteV6NativePost:
             raise ValueError("editorial_l1_v3 blockquote text differs from quote_text")
 
     plain = _strip_supported_html(markup)
+    if post.presentation_style == "editorial_short_v6" and plain != (
+        post.quote_text + "\n\n" + post.attribution_line + "\n\n" + post.hashtags
+    ):
+        raise ValueError("editorial_short_v6 requires exactly one empty line before attribution and tags")
     if post.text != plain:
         raise ValueError("editorial v3 plain text differs from HTML rendering")
     if post.render_html_sha256 != _sha(post.html_text):
@@ -438,7 +449,7 @@ def build_editorial_v3_quote_v6_native_queue(
     from scripts.lordchrist_quote_v6_restyle import MANIFEST_PATH as V2_MANIFEST_PATH
 
     v2_queue = build_restyled_quote_v6_native_queue(root, manifest_path=V2_MANIFEST_PATH)
-    preview = json.loads((root / bilingual_preview_path).read_text(encoding="utf-8"))
+    preview = parse_evidence((root / bilingual_preview_path).read_text(encoding="utf-8"))
     entries = preview.get("entries")
     if (
         preview.get("schema_name") != "lordchrist-v6-18-pending-selected-lexical-checkpoints-and-format-previews"
@@ -538,7 +549,7 @@ def build_editorial_v4_quote_v6_native_queue(
 ) -> QuoteV6NativeQueue:
     """Build the 30-card queue preserving 28 v3 cards verbatim and rebinding #28/#29 to 1908 Dutch originals."""
     v3_queue = build_editorial_v3_quote_v6_native_queue(root)
-    manifest = json.loads((root / dutch_manifest_path).read_text(encoding="utf-8"))
+    manifest = parse_evidence((root / dutch_manifest_path).read_text(encoding="utf-8"))
     entries = manifest.get("entries")
     if (
         manifest.get("schema_name") != "lordchrist-quote-v6-dutch-primary-retranslation-manifest"
@@ -641,7 +652,7 @@ def build_editorial_v5_quote_v6_native_queue(
     from video_channel_manager.telegram_presentation import _RenderBuilder
 
     previous = build_editorial_v4_quote_v6_native_queue(root)
-    manifest = json.loads((root / manifest_path).read_text(encoding="utf-8"))
+    manifest = parse_evidence((root / manifest_path).read_text(encoding="utf-8"))
     entries = manifest.get("entries")
     if (
         manifest.get("schema_name") != "lordchrist-quote-v6-quote-only-editorial-v5-candidate"
@@ -768,3 +779,97 @@ def build_editorial_v5_quote_v6_native_queue(
         candidate_digest=digest,
         posts=tuple(posts),
     )
+
+
+SPACING_V6_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-v6-attribution-spacing-v6-candidate.json")
+SPACING_V6_DIGEST = "sha256:789607e1ba2c01fd43638ecaaf44e12aa690f90c845290b20de22badf515256f"
+SPACING_V6_PREDECESSOR_DIGEST = "sha256:125d6164a455046c82b58fc19c4f154dd402d12e64a1d3e8ec696b53a95c6b61"
+SPACING_V6_IDS = frozenset(
+    {
+        "lordchrist-spurgeon-resurrection-of-the-dead",
+        "lordchrist-ryle-nature-of-sin",
+        "lordchrist-ryle-christian-is-a-soldier",
+        "lordchrist-ryle-assurance",
+        "lordchrist-ryle-practical-holiness",
+        "lordchrist-bunyan-pilgrim-celestial-city",
+        "lordchrist-whitefield-self-denial",
+    }
+)
+
+
+def build_attribution_spacing_v6_queue(root: Path) -> QuoteV6NativeQueue:
+    """Rebuild the exact whitespace-only revision; no provider or ledger operations."""
+    previous = build_editorial_v5_quote_v6_native_queue(root)
+    manifest = parse_evidence((root / SPACING_V6_CANDIDATE_PATH).read_text(encoding="utf-8"))
+    entries = manifest.get("entries")
+    if (
+        previous.digest != SPACING_V6_PREDECESSOR_DIGEST
+        or manifest.get("schema_name") != "lordchrist-quote-v6-attribution-spacing-v6-candidate"
+        or manifest.get("schema_version") != 1
+        or manifest.get("project_key") != previous.project_key
+        or manifest.get("channel_username") != previous.channel_username
+        or manifest.get("previous_queue_digest") != previous.digest
+        or manifest.get("candidate_digest") != SPACING_V6_DIGEST
+        or manifest.get("published_count") != 23
+        or manifest.get("pending_count") != 7
+        or manifest.get("provider_writes_authorized") is not False
+        or manifest.get("release_authorized") is not False
+        or not isinstance(entries, list)
+        or len(entries) != 7
+    ):
+        raise ValueError("invalid attribution-spacing v6 candidate")
+    by_id = {entry["publication_id"]: entry for entry in entries}
+    if set(by_id) != SPACING_V6_IDS:
+        raise ValueError("spacing candidate must bind exactly seven pending IDs")
+    posts = []
+    for old in previous.posts:
+        entry = by_id.get(old.publication_id)
+        if entry is None:
+            posts.append(old)
+            continue
+        body, separator, tail = old.html_text.rpartition("\n<i>")
+        if (
+            old.presentation_style != "editorial_short_v3"
+            or old.text != old.quote_text + "\n" + old.attribution_line + "\n\n" + old.hashtags
+            or not separator
+            or body.endswith("\n")
+        ):
+            raise ValueError("spacing candidate predecessor is not the reviewed short quotation")
+        rich = body + "\n\n<i>" + tail
+        plain = old.quote_text + "\n\n" + old.attribution_line + "\n\n" + old.hashtags
+        payload_sha = _sha(
+            _canonical(
+                {
+                    "publication_id": old.publication_id,
+                    "project_key": previous.project_key,
+                    "channel_username": previous.channel_username,
+                    "html_text": rich,
+                    "parse_mode": "HTML",
+                    "link_preview_disabled": True,
+                }
+            )
+        )
+        expected = {
+            "sequence": old.sequence,
+            "old_payload_sha256": old.payload_sha256,
+            "quoted_russian_sha256": old.source.original_ru_quote_sha256,
+            "candidate_payload_sha256": payload_sha,
+            "render_html_sha256": _sha(rich),
+            "html_text": rich,
+            "text": plain,
+            "utf16_units": len(plain.encode("utf-16-le")) // 2,
+        }
+        if any(entry.get(key) != value for key, value in expected.items()):
+            raise ValueError("spacing revision changed more than one LF: " + old.publication_id)
+        raw = old.model_dump(mode="json")
+        raw.update(
+            presentation_style="editorial_short_v6",
+            html_text=rich,
+            text=plain,
+            source_payload_sha256=payload_sha,
+            render_html_sha256=_sha(rich),
+        )
+        posts.append(QuoteV6NativePost.model_validate(raw))
+    raw_queue = previous.model_dump(mode="json")
+    raw_queue.update(posts=posts, candidate_digest=SPACING_V6_DIGEST)
+    return QuoteV6NativeQueue.model_validate(raw_queue)

@@ -26,6 +26,7 @@ class FreshnessDecision:
     publication_id: str | None
     scheduled_at_utc: datetime | None
     deadline_utc: datetime | None
+    reconciliation_required: bool = False
 
 
 def publication_deadline(
@@ -101,7 +102,7 @@ def skip_expired_pending_by_freshness(
         entry = ledger.entries[item.publication_id]
         if entry.state in {"published", "skipped"}:
             continue
-        if entry.state != "pending":
+        if entry.pending_blocker():
             break
 
         deadline = publication_deadline(
@@ -134,13 +135,14 @@ def _freshness_after_recoverable_stale_predecessors(
         entry = ledger.entries[item.publication_id]
         if entry.state in {"published", "skipped"}:
             continue
-        if entry.state != "pending":
+        if blocker := entry.pending_blocker():
             return FreshnessDecision(
                 False,
-                f"strict queue blocked by {item.publication_id} in state {entry.state}",
+                blocker,
                 item.publication_id,
                 item.scheduled_at.astimezone(UTC),
                 None,
+                reconciliation_required=True,
             )
 
         decision = publication_freshness(
@@ -186,7 +188,7 @@ def next_publication_freshness(
 
     item, reason = strict_next_item(release, ledger)
     if item is None:
-        return FreshnessDecision(False, reason, None, None, None)
+        return FreshnessDecision(False, reason, None, None, None, reconciliation_required=reason != "release complete")
     if expected_publication_id is not None and item.publication_id != expected_publication_id:
         return FreshnessDecision(
             False,
@@ -201,6 +203,39 @@ def next_publication_freshness(
         now=now,
         max_lag_minutes=max_lag_minutes,
     )
+
+
+def scheduled_writer_admission(
+    release: GenericReleaseQueue,
+    ledger: GenericPublicationLedger,
+    *,
+    now: datetime,
+    max_lag_minutes: int = DEFAULT_MAX_LAG_MINUTES,
+) -> tuple[bool, FreshnessDecision]:
+    """Read-only optimization, never a dispatch authorization.
+
+    Suppress only definitely future or terminal work. Near-slot, expired,
+    ambiguous and eligible entries still reach the existing serialized writer.
+    """
+    if now.tzinfo is None:
+        raise ValueError("admission timestamp must be timezone-aware")
+    if not 1 <= max_lag_minutes <= 360:
+        raise ValueError("max publication lag must be between 1 and 360 minutes")
+    if not release.release_authorized:
+        raise ValueError("scheduled admission requires an authorized immutable release")
+    require_execution_not_held(release)
+    verify_ledger_against_release(ledger, release)
+    decision = next_publication_freshness(release, ledger, now=now, max_lag_minutes=max_lag_minutes)
+    if not decision.eligible and decision.reason == "release complete":
+        return False, decision
+    if (
+        not decision.eligible
+        and decision.reason == "publication_not_due"
+        and decision.scheduled_at_utc is not None
+        and decision.scheduled_at_utc > now.astimezone(UTC) + timedelta(minutes=5)
+    ):
+        return False, decision
+    return True, decision
 
 
 def _decision_json(decision: FreshnessDecision) -> str:
@@ -235,6 +270,10 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Preview through only bounded-stale pending predecessors before an exact requested publication.",
     )
+    admission = sub.add_parser("admission")
+    admission.add_argument("--release", type=Path, required=True)
+    admission.add_argument("--ledger", type=Path, required=True)
+    admission.add_argument("--max-lag-minutes", type=int, default=DEFAULT_MAX_LAG_MINUTES)
     return root
 
 
@@ -242,6 +281,16 @@ def main() -> int:
     args = parser().parse_args()
     release = load_release(args.release)
     now = datetime.now(tz=UTC)
+
+    if args.command == "admission":
+        ledger = load_ledger(args.ledger, release)
+        requires_writer, decision = scheduled_writer_admission(
+            release, ledger, now=now, max_lag_minutes=args.max_lag_minutes
+        )
+        result = json.loads(_decision_json(decision))
+        result["requires_writer"] = requires_writer
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
 
     if args.command == "item":
         decision = publication_freshness(
@@ -264,6 +313,10 @@ def main() -> int:
         raise AssertionError(f"unhandled freshness command: {args.command}")
 
     print(_decision_json(decision))
+    # Workflows intentionally turn status 3 into success for a benign no-op.
+    # A blocked strict head must never look like a future or completed slot.
+    if decision.reconciliation_required:
+        return 5
     return 0 if decision.eligible else 3
 
 

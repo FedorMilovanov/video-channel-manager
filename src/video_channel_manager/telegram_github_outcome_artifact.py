@@ -12,10 +12,11 @@ import urllib.request
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from video_channel_manager.telegram_evidence import parse_evidence, unique_json_object
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
 from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
 
@@ -57,8 +58,10 @@ PROVIDER_WORKFLOWS: dict[str, ProviderWorkflowContract] = {
 class ProviderOutcomeArtifactProof(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_name: str = "video-channel-manager.telegram-provider-outcome-artifact-proof"
-    schema_version: int = 1
+    schema_name: Literal["video-channel-manager.telegram-provider-outcome-artifact-proof"] = (
+        "video-channel-manager.telegram-provider-outcome-artifact-proof"
+    )
+    schema_version: int = Field(default=1, strict=True, ge=1, le=1)
     source_run_id: str
     source_run_attempt: str
     workflow_path: str
@@ -67,10 +70,10 @@ class ProviderOutcomeArtifactProof(BaseModel):
     run_conclusion: str | None
     head_sha: str = Field(pattern=r"^[0-9a-f]{40}$")
     publication_id: str
-    artifact_id: int = Field(gt=0)
+    artifact_id: int = Field(gt=0, strict=True)
     artifact_name: str
     artifact_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
-    artifact_size_in_bytes: int = Field(gt=0)
+    artifact_size_in_bytes: int = Field(gt=0, strict=True)
     persist_step_conclusion: str
     send_step_conclusion: str
     archive_step_conclusion: str
@@ -112,7 +115,7 @@ def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
     request = urllib.request.Request(url, headers=_github_headers(token))
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.load(response)
+            payload = json.load(response, object_pairs_hook=unique_json_object)
     except Exception as exc:
         raise RuntimeError(f"GitHub provider-outcome proof unavailable: {type(exc).__name__}") from exc
     if not isinstance(payload, dict):
@@ -203,11 +206,8 @@ def prove_provider_outcome_artifact(
     _positive_integer(source_run_id, field_name="source_run_id")
     expected_artifact_name = artifact_name(source_run_id, source_run_attempt)
 
-    try:
-        run_attempt = int(run_payload.get("run_attempt", 0))
-    except (TypeError, ValueError):
-        run_attempt = 0
-    if run_attempt != attempt:
+    run_attempt = run_payload.get("run_attempt")
+    if type(run_attempt) is not int or run_attempt != attempt:
         raise ValueError("GitHub run attempt differs from archived-outcome recovery request")
     if run_payload.get("head_branch") != "main":
         raise ValueError("source provider run was not executed from main")
@@ -258,13 +258,12 @@ def prove_provider_outcome_artifact(
     if len(matches) != 1:
         raise ValueError("expected exactly one archived provider outcome artifact for source run")
     artifact = matches[0]
-    if artifact.get("expired") is True:
+    if artifact.get("expired") is not False:
         raise ValueError("archived provider outcome artifact has expired")
-    try:
-        artifact_id = int(artifact.get("id", 0))
-        artifact_size = int(artifact.get("size_in_bytes", 0))
-    except (TypeError, ValueError) as exc:
-        raise ValueError("archived provider outcome artifact metadata is invalid") from exc
+    artifact_id = artifact.get("id")
+    artifact_size = artifact.get("size_in_bytes")
+    if type(artifact_id) is not int or type(artifact_size) is not int:
+        raise ValueError("archived provider outcome artifact metadata is invalid")
     if artifact_id <= 0 or artifact_size <= 0:
         raise ValueError("archived provider outcome artifact metadata is invalid")
     if artifact_size > MAX_OUTCOME_ARCHIVE_BYTES:
@@ -275,7 +274,7 @@ def prove_provider_outcome_artifact(
     artifact_run = artifact.get("workflow_run")
     if not isinstance(artifact_run, dict):
         raise ValueError("archived provider outcome artifact has no workflow-run provenance")
-    if str(artifact_run.get("id") or "") != source_run_id:
+    if type(artifact_run.get("id")) is not int or str(artifact_run["id"]) != source_run_id:
         raise ValueError("artifact workflow run id differs from source provider run")
     if str(artifact_run.get("head_sha") or "") != dispatch.github_sha:
         raise ValueError("artifact head SHA differs from persisted dispatch provenance")
@@ -386,7 +385,7 @@ def verify_provider_outcome_archive(
     if len(outcome_bytes) != member.file_size:
         raise ValueError("provider-outcome JSON size differs from ZIP metadata")
     try:
-        GenericProviderOutcome.model_validate_json(outcome_bytes.decode("utf-8"))
+        GenericProviderOutcome.model_validate(parse_evidence(outcome_bytes.decode("utf-8")))
     except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("provider-outcome artifact does not contain a valid outcome JSON") from exc
     return outcome_bytes
@@ -455,7 +454,7 @@ def parser() -> argparse.ArgumentParser:
 def main() -> int:
     args = parser().parse_args()
     if args.command == "fetch":
-        proof = ProviderOutcomeArtifactProof.model_validate_json(args.proof.read_text(encoding="utf-8"))
+        proof = ProviderOutcomeArtifactProof.model_validate(parse_evidence(args.proof.read_text(encoding="utf-8")))
         download_verified_provider_outcome(
             api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
             repository=os.environ.get("GITHUB_REPOSITORY", ""),
@@ -476,7 +475,7 @@ def main() -> int:
         )
         return 0
 
-    dispatch = GenericDispatchEnvelope.model_validate_json(args.dispatch.read_text(encoding="utf-8"))
+    dispatch = GenericDispatchEnvelope.model_validate(parse_evidence(args.dispatch.read_text(encoding="utf-8")))
     if args.command == "prove":
         proof = fetch_provider_outcome_artifact_proof(
             api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
@@ -492,7 +491,7 @@ def main() -> int:
         print(proof.model_dump_json())
         return 0
     if args.command == "validate":
-        outcome = GenericProviderOutcome.model_validate_json(args.outcome.read_text(encoding="utf-8"))
+        outcome = GenericProviderOutcome.model_validate(parse_evidence(args.outcome.read_text(encoding="utf-8")))
         validate_recovered_outcome(dispatch, outcome, requested_publication_id=args.publication_id)
         print(
             json.dumps(

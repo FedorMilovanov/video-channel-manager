@@ -228,3 +228,57 @@ def test_quiz_workflow_is_main_only_exact_and_schedule_free() -> None:
         json.loads((QUIZ_DIR / f"{PUBLICATION_ID}-runtime.json").read_text(encoding="utf-8"))["release_authorized"]
         is True
     )
+
+
+def test_stale_one_off_never_replaces_ambiguous_foreign_or_attempted_state(tmp_path, monkeypatch):
+    import pytest
+    from quiz_fixture_helpers import FIXTURE_ONE, fake_one, fake_profile_binding
+    from video_channel_manager import lordchrist_quiz as quiz
+
+    bundle = fake_one(*fake_profile_binding())
+    monkeypatch.setattr(quiz, "_load_bundle", lambda _id: bundle)
+    target = _write_stale_ledger(tmp_path, FIXTURE_ONE, published=False)
+    stale = target.read_bytes()
+    for key, value in [
+        ("workflow_run_id", "17"),
+        ("last_error", "attempted"),
+        ("project_key", "foreign"),
+        ("provider_payload_sha256", "sha256:" + "0" * 64),
+        ("duplicate", None),
+    ]:
+        obj = json.loads(stale)
+        row = obj["entries"][FIXTURE_ONE]
+        if key == "duplicate":
+            raw = stale.replace(b'"state": "pending"', b'"state": "unknown", "state": "pending"')
+        else:
+            (obj if key in obj else row)[key] = value
+            raw = json.dumps(obj).encode()
+        target.write_bytes(raw)
+        with pytest.raises(ValueError, match=r"provably untouched|duplicate JSON key"):
+            quiz.state_init(FIXTURE_ONE, tmp_path)
+        assert target.read_bytes() == raw
+    target.write_bytes(stale)
+    scratch = target.with_suffix(".json.tmp")
+    scratch.symlink_to(target)
+    with pytest.raises(ValueError, match="linked temporary"):
+        quiz.state_init(FIXTURE_ONE, tmp_path)
+    scratch.unlink()
+    assert target.read_bytes() == stale
+    saved = target.with_suffix(".saved")
+    target.rename(saved)
+    target.symlink_to(saved)
+    with pytest.raises(ValueError, match="regular ledger"):
+        quiz.state_init(FIXTURE_ONE, tmp_path)
+    assert saved.read_bytes() == stale
+    target.unlink()
+    saved.rename(target)
+    real_parse = quiz._parse_quiz_ledger
+
+    def concurrent_update(raw):
+        target.write_bytes(raw + b"\n")
+        return real_parse(raw)
+
+    monkeypatch.setattr(quiz, "_parse_quiz_ledger", concurrent_update)
+    with pytest.raises(ValueError, match="changed during initialization"):
+        quiz.state_init(FIXTURE_ONE, tmp_path)
+    assert target.read_bytes() == stale + b"\n"

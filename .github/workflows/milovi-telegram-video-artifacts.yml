@@ -8,6 +8,7 @@ on:
       - content/telegram/milovi-cake/video-conversion-contract-2026-08.json
       - src/video_channel_manager/milovi_telegram_video_artifacts.py
       - .github/workflows/milovi-telegram-video-artifacts.yml
+      - src/video_channel_manager/milovi_telegram_video_proof.py
   push:
     branches: [main]
     paths:
@@ -15,6 +16,7 @@ on:
       - content/telegram/milovi-cake/video-conversion-contract-2026-08.json
       - src/video_channel_manager/milovi_telegram_video_artifacts.py
       - .github/workflows/milovi-telegram-video-artifacts.yml
+      - src/video_channel_manager/milovi_telegram_video_proof.py
 
 permissions:
   contents: read

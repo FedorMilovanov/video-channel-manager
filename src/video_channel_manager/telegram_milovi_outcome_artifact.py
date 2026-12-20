@@ -22,6 +22,7 @@ from video_channel_manager.telegram_github_outcome_artifact import (
     _single_named_step,
     validate_recovered_outcome,
 )
+from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
 from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
 
@@ -55,11 +56,8 @@ def prove_provider_outcome_artifact(
     attempt = _positive_integer(source_run_attempt, field_name="source_run_attempt")
     _positive_integer(source_run_id, field_name="source_run_id")
 
-    try:
-        run_attempt = int(run_payload.get("run_attempt", 0))
-    except (TypeError, ValueError):
-        run_attempt = 0
-    if run_attempt != attempt:
+    run_attempt = run_payload.get("run_attempt")
+    if type(run_attempt) is not int or run_attempt != attempt:
         raise ValueError("GitHub run attempt differs from archived-outcome recovery request")
     if run_payload.get("head_branch") != "main":
         raise ValueError("source provider run was not executed from main")
@@ -113,13 +111,12 @@ def prove_provider_outcome_artifact(
     if len(matches) != 1:
         raise ValueError("expected exactly one archived Milovi provider outcome artifact")
     artifact = matches[0]
-    if artifact.get("expired") is True:
+    if artifact.get("expired") is not False:
         raise ValueError("archived provider outcome artifact has expired")
-    try:
-        artifact_id = int(artifact.get("id", 0))
-        artifact_size = int(artifact.get("size_in_bytes", 0))
-    except (TypeError, ValueError) as exc:
-        raise ValueError("archived provider outcome artifact metadata is invalid") from exc
+    artifact_id = artifact.get("id")
+    artifact_size = artifact.get("size_in_bytes")
+    if type(artifact_id) is not int or type(artifact_size) is not int:
+        raise ValueError("archived provider outcome artifact metadata is invalid")
     if artifact_id <= 0 or artifact_size <= 0 or artifact_size > MAX_OUTCOME_ARCHIVE_BYTES:
         raise ValueError("archived provider outcome artifact metadata is invalid")
     artifact_digest = str(artifact.get("digest") or "")
@@ -128,7 +125,7 @@ def prove_provider_outcome_artifact(
     artifact_run = artifact.get("workflow_run")
     if not isinstance(artifact_run, dict):
         raise ValueError("archived provider outcome artifact has no workflow-run provenance")
-    if str(artifact_run.get("id") or "") != source_run_id:
+    if type(artifact_run.get("id")) is not int or str(artifact_run["id"]) != source_run_id:
         raise ValueError("artifact workflow run id differs from source provider run")
     if str(artifact_run.get("head_sha") or "") != dispatch.github_sha:
         raise ValueError("artifact head SHA differs from persisted dispatch provenance")
@@ -230,7 +227,7 @@ def verify_provider_outcome_archive(archive_bytes: bytes, proof: ProviderOutcome
     if len(outcome_bytes) != member.file_size:
         raise ValueError("provider-outcome JSON size differs from ZIP metadata")
     try:
-        GenericProviderOutcome.model_validate_json(outcome_bytes.decode("utf-8"))
+        GenericProviderOutcome.model_validate(parse_evidence(outcome_bytes.decode("utf-8")))
     except (UnicodeDecodeError, ValueError) as exc:
         raise ValueError("provider-outcome artifact does not contain a valid outcome JSON") from exc
     return outcome_bytes
@@ -272,7 +269,7 @@ def parser() -> argparse.ArgumentParser:
 def main() -> int:
     args = parser().parse_args()
     if args.command == "fetch":
-        proof = ProviderOutcomeArtifactProof.model_validate_json(args.proof.read_text(encoding="utf-8"))
+        proof = ProviderOutcomeArtifactProof.model_validate(parse_evidence(args.proof.read_text(encoding="utf-8")))
         if proof.workflow_path != WORKFLOW_PATH or not proof.artifact_name.startswith(ARTIFACT_NAME_PREFIX):
             raise ValueError("proof is not an exact Milovi provider-outcome proof")
         download_verified_provider_outcome(
@@ -284,7 +281,7 @@ def main() -> int:
         )
         return 0
 
-    dispatch = GenericDispatchEnvelope.model_validate_json(args.dispatch.read_text(encoding="utf-8"))
+    dispatch = GenericDispatchEnvelope.model_validate(parse_evidence(args.dispatch.read_text(encoding="utf-8")))
     if args.command == "prove":
         proof = fetch_provider_outcome_artifact_proof(
             api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
@@ -300,7 +297,7 @@ def main() -> int:
         print(proof.model_dump_json())
         return 0
     if args.command == "validate":
-        outcome = GenericProviderOutcome.model_validate_json(args.outcome.read_text(encoding="utf-8"))
+        outcome = GenericProviderOutcome.model_validate(parse_evidence(args.outcome.read_text(encoding="utf-8")))
         validate_recovered_outcome(dispatch, outcome, requested_publication_id=args.publication_id)
         print(json.dumps({"valid": True, "publication_id": outcome.publication_id}, ensure_ascii=False))
         return 0

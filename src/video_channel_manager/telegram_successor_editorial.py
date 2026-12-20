@@ -3,8 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_models import SHA256_PATTERN
 from video_channel_manager.telegram_quote_successor import SuccessorQuoteCorpus
 
@@ -55,8 +56,8 @@ class SuccessorEditorialLayer(BaseModel):
 
 def load_successor_editorial_layer(path: Path) -> SuccessorEditorialLayer:
     try:
-        return SuccessorEditorialLayer.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return SuccessorEditorialLayer.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid LordChrist successor editorial layer {path}: {exc}") from exc
 
 

@@ -1,0 +1,108 @@
+name: Slot alert acceptance
+
+on:
+  pull_request:
+    paths: &inputs
+      - src/video_channel_manager/platforms/http.py
+      - src/video_channel_manager/platforms/vk/flood_control.py
+      - src/video_channel_manager/platforms/vk/lock.py
+      - src/video_channel_manager/platforms/vk/models.py
+      - src/video_channel_manager/platforms/vk/quarantine.py
+      - src/video_channel_manager/platforms/vk/store.py
+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
+      - src/video_channel_manager/platforms/vk/wall_safety.py
+      - src/video_channel_manager/platforms/vk/writer.py
+      - .github/workflows/slot-watch-acceptance.yml
+      - ops/lordchrist-slot-watch/**
+      - scripts/lordchrist_slot_*.py
+      - tests/slot_watch_acceptance.py
+      - tests/workflow_path_closure.py
+      - tests/test_workflow_path_closure.py
+      - tests/test_lordchrist_slot_*.py
+      - requirements/telegram-publisher.txt
+      - scripts/__init__.py
+      - scripts/lordchrist_quote_v6_native_readonly.py
+      - scripts/lordchrist_quote_v6_restyle.py
+      - src/video_channel_manager/__init__.py
+      - src/video_channel_manager/application/identity/__init__.py
+      - src/video_channel_manager/application/identity/digest.py
+      - src/video_channel_manager/application/identity/models.py
+      - src/video_channel_manager/application/identity/readback.py
+      - src/video_channel_manager/application/identity/text.py
+      - src/video_channel_manager/application/identity/urls.py
+      - src/video_channel_manager/domain/enums.py
+      - src/video_channel_manager/domain/models.py
+      - src/video_channel_manager/editorial/_bible_trainer_links.py
+      - src/video_channel_manager/lordchrist_quiz.py
+      - src/video_channel_manager/lordchrist_quiz_trainer.py
+      - src/video_channel_manager/telegram_channel_profile.py
+      - src/video_channel_manager/telegram_dispatch_claim.py
+      - src/video_channel_manager/telegram_editorial_hold.py
+      - src/video_channel_manager/telegram_evidence.py
+      - src/video_channel_manager/telegram_html_entities.py
+      - src/video_channel_manager/telegram_models.py
+      - src/video_channel_manager/telegram_multichannel_audio.py
+      - src/video_channel_manager/telegram_multichannel_payloads.py
+      - src/video_channel_manager/telegram_multichannel_release.py
+      - src/video_channel_manager/telegram_multichannel_state.py
+      - src/video_channel_manager/telegram_multichannel_transport.py
+      - src/video_channel_manager/telegram_multichannel_video.py
+      - src/video_channel_manager/telegram_presentation.py
+      - src/video_channel_manager/telegram_publication_freshness.py
+      - src/video_channel_manager/telegram_release_review.py
+      - src/video_channel_manager/telegram_retry_policy.py
+      - src/video_channel_manager/telegram_state.py
+      - src/video_channel_manager/telegram_target_binding.py
+      - src/video_channel_manager/telegram_transport.py
+  push:
+    branches: [main]
+    paths: *inputs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slot-watch-acceptance-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  local-delivery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Prepare pinned Linux tools for the isolated test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/telegram-publisher.txt
+          mkdir "$RUNNER_TEMP/monitor"
+          cd "$RUNNER_TEMP/monitor"
+          fetch() {
+            local project=$1 version=$2 sha=$3
+            shift 3
+            local stem="$project-$version.linux-amd64"
+            curl --fail --silent --show-error --location --proto '=https' --retry 2 --max-time 90 \
+              "https://github.com/prometheus/$project/releases/download/v$version/$stem.tar.gz" -o tool.tar.gz
+            echo "$sha  tool.tar.gz" | sha256sum --check --strict
+            for tool in "$@"; do
+              tar -xzf tool.tar.gz --strip-components=1 "$stem/$tool"
+            done
+          }
+          fetch prometheus 3.17.0 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427 prometheus promtool
+          fetch alertmanager 0.35.1 626bb9ae4486e14044705a6d6a0394f2ad8e3bf40df918f18f15b3d3775aa069 alertmanager amtool
+          fetch node_exporter 1.13.1 5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477 node_exporter
+      - name: Check unmodified rules and time series with promtool
+        working-directory: ops/lordchrist-slot-watch
+        run: |
+          set -eu
+          "$RUNNER_TEMP/monitor/promtool" check rules alerts.yml
+          "$RUNNER_TEMP/monitor/promtool" test rules alerts.test.yml
+          echo "::notice title=Native rules::promtool check and test passed on the original files"
+      - name: Exercise outage and recovery through a loopback receiver
+        run: PYTHONPATH=.:src python -B tests/slot_watch_acceptance.py "$RUNNER_TEMP/monitor"

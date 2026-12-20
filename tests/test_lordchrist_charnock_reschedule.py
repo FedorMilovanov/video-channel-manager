@@ -87,6 +87,10 @@ def setup(monkeypatch: pytest.MonkeyPatch, root: Path, *, existing_reissue: str 
             "original_deleted_message_id": MESSAGE,
             "new_message_id": 1701,
         }
+    if existing_reissue == "claimed":
+        del original["scheduled_reissue"]["new_message_id"]
+    if existing_reissue == "sent":
+        original["scheduled_reissue"]["presentation_status"] = "matched"
     ledger = {"entries": {ARTICLE: original}}
     args = argparse.Namespace(
         stage="prepare",
@@ -106,6 +110,9 @@ def setup(monkeypatch: pytest.MonkeyPatch, root: Path, *, existing_reissue: str 
 
     monkeypatch.setattr(m, "datetime", Clock)
     monkeypatch.setattr(m, "_require_execution_context", lambda _: None)
+    # This legacy synthetic-ledger fixture isolates sender behavior; real Git
+    # quote-barrier and direct-stage checks are tested separately.
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", lambda *_: None)
     monkeypatch.setattr(m, "_ledger", lambda _: (args.ledger, ledger))
     monkeypatch.setattr(m, "load_telegraph_queue", lambda *_: [item])
     monkeypatch.setattr(m, "_find_item", lambda *_: item)
@@ -275,8 +282,55 @@ def test_claim_original_deleted_message_id_must_match_source_before_provider_cal
     assert ledger == snapshot
 
 
+def _announcement_fixture():
+    # Literal emoji in headline exercises the UTF-16 offset, not Python codepoint count.
+    return m.RenderedChannelPost(
+        html_text=f"<b>📖 Review</b>\n\n<blockquote>Quote</blockquote>\n— <i>Author</i>\n\n"
+        f'<blockquote expandable><b>Details</b></blockquote>\n\n<a href="{URL}">Read →</a>',
+        plain_text="📖 Review\n\nQuote\n— Author\n\nDetails\n\nRead →",
+        visible_char_count=42,
+        telegraph_url=URL,
+    )
+
+
+def _announcement_result(rendered, defect=None):
+    text = rendered.plain_text
+
+    def span(kind, value, **extra):
+        index = text.index(value)
+        return {
+            "type": kind,
+            "offset": len(text[:index].encode("utf-16-le")) // 2,
+            "length": len(value.encode("utf-16-le")) // 2,
+            **extra,
+        }
+
+    entities = [
+        span("bold", "📖 Review"),
+        span("blockquote", "Quote"),
+        span("italic", "Author"),
+        span("expandable_blockquote", "Details"),
+        span("bold", "Details"),
+        span("text_link", "Read →", url=URL),
+    ]
+    if defect == "body":
+        text = "X"
+    elif defect == "bold":
+        entities.pop(0)
+    elif defect == "link":
+        entities[-1]["url"] = URL + "-wrong"
+    elif defect == "link_offset":
+        entities[-1]["offset"] -= 1
+    elif defect == "expandable":
+        entities[3]["type"] = "blockquote"
+    elif defect == "missing_entities":
+        entities = []
+    return {"message_id": 1701, "chat": {"id": CHAT}, "text": text, "entities": entities}
+
+
+@pytest.mark.parametrize("defect", [None, "body", "bold", "link", "link_offset", "expandable", "missing_entities"])
 @pytest.mark.parametrize("duplicate_receipt", [False, True])
-def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplicate_receipt):
+def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplicate_receipt, defect):
     args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
     args.stage = "send"
     if duplicate_receipt:
@@ -292,12 +346,12 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
         "load_target_binding",
         lambda *a, **k: SimpleNamespace(bot_id=8716602202, chat_id=CHAT),
     )
-    monkeypatch.setattr(
-        m,
-        "render_channel_post",
-        lambda *a, **k: SimpleNamespace(html_text="Reviewed", visible_char_count=92),
-    )
+    rendered = _announcement_fixture()
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **k: rendered)
     calls = []
+    writes = []
+    monkeypatch.setattr(m, "save_ledger", lambda *a: writes.append(copy.deepcopy(a[1])))
+    result = _announcement_result(rendered, defect)
 
     class Transport:
         def read_json(self, url, body):
@@ -311,11 +365,7 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
             calls.append((url, body))
             return {
                 "ok": True,
-                "result": {
-                    "message_id": 1701,
-                    "chat": {"id": CHAT},
-                    "entities": [{"type": "text_link", "url": URL}],
-                },
+                "result": result,
             }
 
     monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
@@ -326,14 +376,90 @@ def test_one_verified_telegram_send_and_no_replay(monkeypatch, tmp_path, duplica
         assert original["scheduled_reissue"]["state"] == "claimed"
         assert len(calls) == 1
         return
-    assert m.execute(args)["message_id"] == 1701
+    outcome = m.execute(args)
+    assert outcome["message_id"] == 1701
+    status = "matched" if defect is None else "mismatch"
+    assert outcome["presentation_status"] == status
     assert original["telegram_message_id"] == MESSAGE
     assert original["scheduled_reissue"]["state"] == "sent"
+    assert writes[0]["entries"][ARTICLE]["scheduled_reissue"]["new_message_id"] == 1701
+    assert writes[0]["entries"][ARTICLE]["scheduled_reissue"]["presentation_status"] == status
+    if defect:
+        args.stage = "verify"
+        monkeypatch.setattr(m, "_prove_new_public_post", lambda **_: pytest.fail("Link alone cannot prove content"))
+        with pytest.raises(RuntimeError, match="inspect or repair its existing message ID"):
+            m.execute(args)
+        assert original["scheduled_reissue"]["state"] == "sent"
+        assert len(writes) == 1
+        args.stage = "send"
     assert calls[0][0].endswith("/sendMessage")
     assert calls[0][1]["link_preview_options"]["url"] == URL
     with pytest.raises(RuntimeError, match="already attempted"):
         m.execute(args)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("envelope", [{"ok": "false"}, {"ok": True, "error_code": 429}, {"ok": False}, {}])
+@pytest.mark.parametrize("chat_id", [CHAT, str(CHAT), float(CHAT), CHAT + 1])
+def test_contradictory_acknowledgement_preserves_id_without_verifying(monkeypatch, tmp_path, envelope, chat_id):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "test-only-token")
+    monkeypatch.setattr(
+        m,
+        "load_channel_profile",
+        lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN"),
+    )
+    monkeypatch.setattr(
+        m,
+        "load_target_binding",
+        lambda *a, **k: SimpleNamespace(bot_id=8716602202, chat_id=CHAT),
+    )
+    rendered = _announcement_fixture()
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **k: rendered)
+    calls = []
+    writes = []
+    monkeypatch.setattr(m, "save_ledger", lambda *a: writes.append(copy.deepcopy(a[1])))
+    result = _announcement_result(rendered)
+    result["chat"]["id"] = chat_id
+
+    class Transport:
+        def read_json(self, url, body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            if url.endswith("/getChat"):
+                return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+            raise AssertionError(url)
+
+        def post_json(self, url, body):
+            calls.append((url, body))
+            return {**envelope, "result": result}
+
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    if type(chat_id) is not int or chat_id != CHAT:
+        with pytest.raises(RuntimeError, match="mismatched message identity"):
+            m.execute(args)
+        assert not writes
+        assert original["scheduled_reissue"]["state"] == "claimed"
+        assert len(calls) == 1
+        return
+
+    outcome = m.execute(args)
+    receipt = original["scheduled_reissue"]
+    assert outcome["stage"] == "unknown"
+    assert receipt["state"] == "unknown"
+    assert receipt["provider_effect"] == "may_exist_until_reconciled"
+    assert receipt["new_message_id"] == 1701
+    assert receipt["presentation_status"] == "unconfirmed"
+    assert writes[0]["entries"][ARTICLE]["scheduled_reissue"] == receipt
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **_: pytest.fail("No false public verification"))
+    args.stage = "verify"
+    with pytest.raises(RuntimeError, match="provider-acknowledged"):
+        m.execute(args)
+    args.stage = "send"
+    with pytest.raises(RuntimeError, match="already attempted"):
+        m.execute(args)
+    assert len(calls) == 1 and len(writes) == 1
 
 
 @pytest.mark.parametrize(
@@ -781,9 +907,7 @@ def test_send_refuses_if_network_preflight_crosses_1400(monkeypatch, tmp_path):
         "load_target_binding",
         lambda *a, **k: SimpleNamespace(bot_id=8716602202, chat_id=CHAT),
     )
-    monkeypatch.setattr(
-        m, "render_channel_post", lambda *a, **k: SimpleNamespace(html_text="Reviewed", visible_char_count=92)
-    )
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **k: _announcement_fixture())
     clock = [_at_noon()]
 
     class AdvanceClock(datetime):
@@ -811,8 +935,36 @@ def test_send_refuses_if_network_preflight_crosses_1400(monkeypatch, tmp_path):
     assert original["scheduled_reissue"]["state"] == "claimed"
 
 
+def test_calendar_version_selector_binds_cli_flags_to_workflow_environment(monkeypatch):
+    args = argparse.Namespace(calendar_v3=False, calendar_v4=False)
+    monkeypatch.delenv("RECOVERY_CALENDAR_VERSION", raising=False)
+    assert m._selected_calendar_version(args) is None
+
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "4")
+    assert m._selected_calendar_version(args) == 4
+    args.calendar_v3 = True
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+
+    args.calendar_v3 = False
+    args.calendar_v4 = True
+    assert m._selected_calendar_version(args) == 4
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "3")
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+    args.calendar_v3 = True
+    with pytest.raises(RuntimeError, match="Conflicting"):
+        m._selected_calendar_version(args)
+
+    args.calendar_v3 = False
+    monkeypatch.setenv("RECOVERY_CALENDAR_VERSION", "5")
+    with pytest.raises(RuntimeError, match="Unsupported"):
+        m._selected_calendar_version(args)
+
+
 @pytest.mark.parametrize("number", ["10", "11", "12"])
 def test_owner_dispatch_requires_real_event_payload_and_exact_approved_future_id(monkeypatch, tmp_path, number):
+    monkeypatch.delenv("RECOVERY_CALENDAR_VERSION", raising=False)
     article = "lordchrist-telegraph-charnock-" + number
     args = argparse.Namespace(publication_id=article)
     event_file = tmp_path / "github-event.json"
@@ -849,6 +1001,32 @@ def test_owner_dispatch_requires_real_event_payload_and_exact_approved_future_id
         m._require_approved_recovery_trigger(args)
     monkeypatch.delenv("GITHUB_EVENT_PATH")
     with pytest.raises(RuntimeError, match="Missing authenticated"):
+        m._require_approved_recovery_trigger(args)
+
+
+@pytest.mark.parametrize("number", ["06", "07", "08", "10", "11", "12"])
+def test_v4_owner_dispatch_requires_versioned_confirmation_and_exact_slot(monkeypatch, tmp_path, number):
+    article = "lordchrist-telegraph-charnock-" + number
+    args = argparse.Namespace(publication_id=article, calendar_v3=False, calendar_v4=True)
+    event_file = tmp_path / "github-event-v4.json"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("GITHUB_ACTOR", "FedorMilovanov")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event_file))
+    payload = {"inputs": {"publication_id": article, "confirm": m.V4_OWNER_DISPATCH_CONFIRM}}
+    event_file.write_text(json.dumps(payload), encoding="utf-8")
+    m._require_approved_recovery_trigger(args)
+
+    for invalid_id in ("09", "13"):
+        args.publication_id = "lordchrist-telegraph-charnock-" + invalid_id
+        payload["inputs"]["publication_id"] = args.publication_id
+        event_file.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(RuntimeError, match="V4 dispatch cannot restore"):
+            m._require_approved_recovery_trigger(args)
+    args.publication_id = article
+    payload["inputs"]["publication_id"] = article
+    payload["inputs"]["confirm"] = m.OWNER_DISPATCH_CONFIRM
+    event_file.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="inputs do not bind"):
         m._require_approved_recovery_trigger(args)
 
 
@@ -929,6 +1107,20 @@ def _copy_v3_contract(root):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((V3_ROOT / path).read_bytes())
     return json.loads((root / m.V3_CALENDAR).read_bytes())
+
+
+@pytest.mark.parametrize("enabled", [None, "false"])
+def test_v3_readback_calendar_does_not_authorize_new_send(tmp_path, monkeypatch, enabled):
+    _copy_v3_contract(tmp_path)
+    if enabled is None:
+        monkeypatch.delenv("ENABLED", raising=False)
+    else:
+        monkeypatch.setenv("ENABLED", enabled)
+    monkeypatch.setenv("APPROVED_MANIFEST_SHA256", hashlib.sha256((tmp_path / m.MANIFEST).read_bytes()).hexdigest())
+    monkeypatch.setenv(m.V3_APPROVAL_ENV, hashlib.sha256((tmp_path / m.V3_CALENDAR).read_bytes()).hexdigest())
+    assert m.load_recovery_calendar_v3(tmp_path)
+    with pytest.raises(RuntimeError, match="execution approval"):
+        m.load_recovery_calendar_v3(tmp_path, require_approved=True)
 
 
 def test_v3_separate_execution_digest_and_review_gate(tmp_path, monkeypatch):
@@ -1061,6 +1253,58 @@ def test_deletion_requires_exact_owner_evidence_and_unambiguous_widget(monkeypat
         m._prove_owner_deletion({**entry, "publication_id": "different"}, root)
 
 
+def test_deletion_control_message_falls_back_when_1595_unavailable(monkeypatch) -> None:
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+    calls: list[str] = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        if "/1595?" in url:
+            return m.httpx.Response(
+                404,
+                text="Not Found",
+                headers={"content-type": "text/plain"},
+                request=m.httpx.Request("GET", url),
+            )
+        if "/1630?" in url:
+            return m.httpx.Response(
+                200,
+                text='<div class="tgme_widget_message" data-post="lordchrist/1630">verified</div>',
+                headers={"content-type": "text/html"},
+                request=m.httpx.Request("GET", url),
+            )
+        return m.httpx.Response(
+            200,
+            text='<div class="tgme_widget_message_error">Post not found</div>',
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    m._prove_owner_deletion(entry, root)
+    assert any("/1595?" in url for url in calls)
+    assert any("/1630?" in url for url in calls)
+    assert any(f"/{entry['deleted_telegram_message_id']}?" in url for url in calls)
+
+
+def test_deletion_fails_closed_when_all_control_messages_unavailable(monkeypatch) -> None:
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+
+    def get(url, **kwargs):
+        return m.httpx.Response(
+            404,
+            text="Not Found",
+            headers={"content-type": "text/plain"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    with pytest.raises(RuntimeError, match="Known-good channel readback unavailable"):
+        m._prove_owner_deletion(entry, root)
+
+
 @pytest.mark.parametrize(
     "html",
     [
@@ -1093,7 +1337,12 @@ def _acknowledged_recovery(monkeypatch, tmp_path):
     )
     source["binding_git_blob_sha"] = "b" * 40
     original["scheduled_reissue"]["binding_git_blob_sha"] = "b" * 40
-    monkeypatch.setattr(m, "load_recovery_calendar_v3", lambda *a, **k: [source])
+
+    def readback_calendar(_root, *, require_approved=False):
+        assert not require_approved, "Readback must not require new-send approval"
+        return [source]
+
+    monkeypatch.setattr(m, "load_recovery_calendar_v3", readback_calendar)
     args.stage = "reconcile"
     args.run_id = "999"
     args.github_sha = "c" * 40
@@ -1109,7 +1358,14 @@ def _acknowledged_recovery(monkeypatch, tmp_path):
     return args, ledger, original, source
 
 
-def test_new_runner_next_day_reconciles_exact_saved_receipt_without_send(monkeypatch, tmp_path):
+@pytest.mark.parametrize("enabled", [None, "false", "true"])
+def test_new_runner_next_day_reconciles_exact_saved_receipt_without_send(monkeypatch, tmp_path, enabled):
+    if enabled is None:
+        monkeypatch.delenv("ENABLED", raising=False)
+    else:
+        monkeypatch.setenv("ENABLED", enabled)
+    monkeypatch.delenv("APPROVED_MANIFEST_SHA256", raising=False)
+    monkeypatch.delenv(m.V3_APPROVAL_ENV, raising=False)
     args, ledger, original, source = _acknowledged_recovery(monkeypatch, tmp_path)
     assert m.select_sent_recovery(ledger, [source]) == (ARTICLE, args.receipt_sha256)
     reads = []
@@ -1266,3 +1522,161 @@ def test_normal_verify_rejects_replacement_owned_by_other_receipt(monkeypatch, t
     with pytest.raises(RuntimeError, match="belongs to another receipt"):
         m.execute(args)
     assert original["scheduled_reissue"]["state"] == "sent"
+
+
+@pytest.mark.parametrize("status", [None, "mismatch", "unrecognized"])
+def test_unmatched_acknowledged_receipt_cannot_be_promoted_on_later_reconcile(monkeypatch, tmp_path, status):
+    args, ledger, original, source = _acknowledged_recovery(monkeypatch, tmp_path)
+    receipt = original["scheduled_reissue"]
+    if status is None:
+        receipt.pop("presentation_status")
+    else:
+        receipt["presentation_status"] = status
+    args.receipt_sha256 = m.sent_receipt_digest(ledger, source)
+    snapshot = copy.deepcopy(ledger)
+    assert m.select_sent_recovery(ledger, [source]) is None
+    monkeypatch.setattr(m, "_prove_new_public_post", lambda **_: pytest.fail("A URL is not presentation evidence"))
+    monkeypatch.setattr(m, "save_ledger", lambda *_: pytest.fail("Unmatched receipt must not be promoted"))
+    with pytest.raises(RuntimeError, match="inspect or repair its existing message ID"):
+        m.execute(args)
+    assert ledger == snapshot
+    assert receipt["new_message_id"] == 1701
+
+
+def test_real_reviewed_charnock_announcements_parse_without_drift():
+    root = Path(__file__).resolve().parents[1]
+    queue = m.load_telegraph_queue(root / m.DEFAULT_QUEUE_PATH, root)
+    for source in m.load_recovery_calendar_v3(root):
+        item = m._find_item(queue, source["publication_id"])
+        rendered = m.render_channel_post(item.channel_post, source["verified_telegraph_url"])
+        entities, quotes = m._expected_announcement_entities(rendered)
+        assert len(quotes) == 2
+        assert any(entity.type == "text_link" and entity.url == rendered.telegraph_url for entity in entities)
+
+
+@pytest.mark.parametrize("field", ["claimed_at_moscow", "sent_at_moscow"])
+def test_recovery_reserves_actual_dispatch_days_across_midnight(field):
+    day = datetime.fromisoformat("2026-11-27").date()
+    receipt = {"scheduled_on_moscow": "2026-11-26", field: "2026-11-26T21:01:00Z"}
+    with pytest.raises(RuntimeError, match="already occupied"):
+        m._require_v3_day_available([], {"entries": {"other": {"scheduled_reissue": receipt}}}, ARTICLE, day)
+
+
+@pytest.mark.parametrize(
+    "receipt",
+    [
+        None,
+        {},
+        {"scheduled_on_moscow": "2026-11-26", "state": "verified"},
+        {"scheduled_on_moscow": "2026-11-26", "sent_at_moscow": "2026-11-26"},
+    ],
+)
+def test_recovery_rejects_unresolved_replacement_dates(receipt):
+    with pytest.raises(RuntimeError, match="Unverifiable"):
+        m.article_receipt_days({"scheduled_reissue": receipt})
+
+
+@pytest.mark.parametrize("field", ["new_message_id", "sent_at_moscow", "verified_at_moscow", "presentation_status"])
+def test_claim_with_outcome_cannot_dispatch_again(monkeypatch, tmp_path, field):
+    args, ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    original["scheduled_reissue"][field] = 1701
+    before = copy.deepcopy(ledger)
+    monkeypatch.setattr(m, "_prove_owner_deletion", lambda *_: pytest.fail("no provider read"))
+    with pytest.raises(RuntimeError, match="dispatch outcome evidence"):
+        m.execute(args)
+    assert ledger == before
+
+
+@pytest.mark.parametrize("case", ["version", "exclusion", "original", "duplicate"])
+def test_exact_calendar_digest_cannot_resolve_ambiguous_json(tmp_path, monkeypatch, case):
+    data = _copy_v3_contract(tmp_path)
+    if case == "version":
+        data["schema_version"] = 3.0
+    if case == "exclusion":
+        data["verified_exclusion"]["telegram_message_id"] = 1630.0
+    if case == "original":
+        slot = data["slots"][0]
+        slot["original_deleted_telegram_message_id"] = float(slot["original_deleted_telegram_message_id"])
+    raw = json.dumps(data).encode()
+    if case == "duplicate":
+        raw = raw.replace(b'"release_approval": null', b'"release_approval": {}, "release_approval": null', 1)
+    (tmp_path / m.V3_CALENDAR).write_bytes(raw)
+    monkeypatch.setenv("ENABLED", "true")
+    monkeypatch.setenv("APPROVED_MANIFEST_SHA256", hashlib.sha256((tmp_path / m.MANIFEST).read_bytes()).hexdigest())
+    monkeypatch.setenv(m.V3_APPROVAL_ENV, hashlib.sha256(raw).hexdigest())
+    for approved in (False, True):
+        with pytest.raises((ValueError, RuntimeError), match=r"duplicate JSON key|Malformed V3|identity drifted"):
+            m.load_recovery_calendar_v3(tmp_path, require_approved=approved)
+
+
+def test_quote_barrier_rechecked_immediately_before_provider_post(monkeypatch, tmp_path):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token")
+    monkeypatch.setattr(
+        m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN")
+    )
+    monkeypatch.setattr(m, "load_target_binding", lambda *a, **kw: SimpleNamespace(bot_id=8716602202, chat_id=CHAT))
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **kw: _announcement_fixture())
+    calls = []
+
+    class Transport:
+        def read_json(self, url, _body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+
+        def post_json(self, *_a):
+            pytest.fail("quote effect became unresolved before POST")
+
+    def barrier(*_args):
+        calls.append("check")
+        if len(calls) == 2:
+            raise ValueError("quote effect became unresolved")
+
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", barrier)
+    monkeypatch.setattr(m, "save_ledger", lambda *_: pytest.fail("no receipt should be written"))
+    with pytest.raises(ValueError, match="quote effect became unresolved"):
+        m.execute(args)
+    assert calls == ["check", "check"] and original["scheduled_reissue"]["state"] == "claimed"
+
+
+def test_barrier_delay_cannot_push_charnock_send_past_window(monkeypatch, tmp_path):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    args.stage = "send"
+    monkeypatch.setenv("LORDCHRIST_TELEGRAM_BOT_TOKEN", "fixture-token")
+    monkeypatch.setattr(
+        m, "load_channel_profile", lambda *_: SimpleNamespace(bot_token_env="LORDCHRIST_TELEGRAM_BOT_TOKEN")
+    )
+    monkeypatch.setattr(m, "load_target_binding", lambda *a, **kw: SimpleNamespace(bot_id=8716602202, chat_id=CHAT))
+    monkeypatch.setattr(m, "render_channel_post", lambda *a, **kw: _announcement_fixture())
+    clock = [_at_noon()]
+    calls = []
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+
+    class Transport:
+        def read_json(self, url, _body):
+            if url.endswith("/getMe"):
+                return {"ok": True, "result": {"id": 8716602202, "username": "preaching_mp3_bot"}}
+            return {"ok": True, "result": {"id": CHAT, "username": "lordchrist", "type": "channel"}}
+
+        def post_json(self, *_a):
+            pytest.fail("barrier delayed dispatch beyond the live window")
+
+    def barrier(*_args):
+        calls.append("check")
+        if len(calls) == 2:
+            clock[0] = datetime(2026, 11, 10, 14, 0, tzinfo=m.MOSCOW)
+
+    monkeypatch.setattr(m, "datetime", Clock)
+    monkeypatch.setattr(m, "HttpxLiveTransport", Transport)
+    monkeypatch.setattr(m, "_require_quote_batch_barrier", barrier)
+    with pytest.raises(RuntimeError, match="send window expired before provider POST"):
+        m.execute(args)
+    assert calls == ["check", "check"] and original["scheduled_reissue"]["state"] == "claimed"

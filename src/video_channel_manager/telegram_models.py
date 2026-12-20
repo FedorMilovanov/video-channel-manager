@@ -204,9 +204,9 @@ class TargetProof(BaseModel):
 
     schema_name: Literal["video-channel-manager.telegram-target-proof"]
     schema_version: Literal[2]
-    bot_id: int = Field(gt=0)
+    bot_id: int = Field(gt=0, strict=True)
     bot_username: str = Field(min_length=2, max_length=64, pattern=TELEGRAM_USERNAME_PATTERN)
-    chat_id: int = Field(lt=0)
+    chat_id: int = Field(lt=0, strict=True)
     chat_username: Literal["lordchrist"]
     chat_title: str = Field(min_length=1, max_length=255)
     chat_type: Literal["channel"]
@@ -244,11 +244,11 @@ class LedgerEntry(BaseModel):
     resolved_at_utc: datetime | None = None
     resolved_by: str | None = None
     reconciliation_note: str | None = None
-    message_id: int | None = None
+    message_id: int | None = Field(default=None, strict=True)
     message_url: str | None = None
-    actual_chat_id: int | None = None
+    actual_chat_id: int | None = Field(default=None, strict=True)
     actual_chat_username: str | None = None
-    bot_id: int | None = None
+    bot_id: int | None = Field(default=None, strict=True)
     bot_username: str | None = None
     last_error: str | None = None
 
@@ -328,9 +328,14 @@ class TelegramLedger(BaseModel):
     @model_validator(mode="after")
     def validate_entry_identity(self) -> "TelegramLedger":
         intent_ids: list[str] = []
+        message_ids: set[int] = set()
         for key, entry in self.entries.items():
             if key != entry.publication_id:
                 raise ValueError(f"ledger key does not match publication_id: {key}")
+            if entry.message_id is not None:
+                if entry.message_id in message_ids:
+                    raise ValueError("receipt identity differs: duplicate Telegram message within the channel")
+                message_ids.add(entry.message_id)
             if entry.intent_id is not None:
                 intent_ids.append(entry.intent_id)
         if len(intent_ids) != len(set(intent_ids)):

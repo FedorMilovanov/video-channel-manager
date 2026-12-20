@@ -96,7 +96,7 @@ def build_render_proof(
         "presentation_policy_sha256": policy.digest,
         "published_prefix": boundary,
         "pending_suffix": len(queue.posts) - boundary,
-        "provider_writes_authorized": activation.provider_writes_authorized,
+        **activation.authority_evidence(),
         "queue_complete": boundary == len(queue.posts),
     }
     if boundary == len(queue.posts):
@@ -163,7 +163,7 @@ def build_render_proof(
         "rendered_text_length": len(rendered.text),
         "entity_layout": [entity.type for entity in entities],
         "attribution_line_immediately_follows_quotation": True,
-        "provider_writes_authorized": activation.provider_writes_authorized,
+        **activation.authority_evidence(),
     }
 
 

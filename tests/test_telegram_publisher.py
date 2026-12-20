@@ -974,3 +974,61 @@ def test_minimal_telegram_runtime_is_exactly_pinned_under_hash_mode() -> None:
     assert "httpx==0.28.1" in package_lines
     assert any(line.startswith("pydantic==") for line in package_lines)
     assert all(not line.startswith(("sqlalchemy", "alembic", "typer", "rich")) for line in package_lines)
+
+
+def test_duplicate_receipts_and_overwritten_claims_are_rejected(tmp_path):
+    queue = load_queue(QUEUE_PATH)
+    ledger = initialize_ledger(queue)
+    path = tmp_path / "history.json"
+    path.write_text(ledger.model_dump_json().replace('"state":"pending"', '"state":"unknown","state":"pending"', 1))
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        load_ledger(path, queue)
+    now = datetime(2026, 8, 6, 18, 17, tzinfo=UTC)
+    prepare_manual(queue, ledger, now=now)
+    first, second = list(ledger.entries.values())[:2]
+    mark_published(first, published_at=now)
+    ledger.entries[second.publication_id] = first.model_copy(
+        update={"publication_id": second.publication_id, "intent_id": "b" * 32}
+    )
+    with pytest.raises(ValueError, match="duplicate Telegram message"):
+        save_ledger(path, ledger)
+
+
+@pytest.mark.parametrize(
+    "message,chat",
+    [
+        ("true", "-1001234567890"),
+        ('"777"', "-1001234567890"),
+        ("777.1", "-1001234567890"),
+        ("777", '"-1001234567890"'),
+        ('12,"message_id":777', "-1001234567890"),
+    ],
+)
+def test_ambiguous_provider_identity_never_verifies_or_authorizes_replay(message, chat):
+    queue = load_queue(QUEUE_PATH)
+    ledger = initialize_ledger(queue)
+    prepared = prepare_manual(queue, ledger)
+    assert prepared.envelope is not None
+    text = json.dumps(prepared.envelope.text)
+    body = (
+        '{"ok":true,"result":{"message_id":'
+        + message
+        + ',"chat":{"id":'
+        + chat
+        + ',"username":"lordchrist","type":"channel"},"text":'
+        + text
+        + "}}"
+    )
+    calls = []
+
+    def reply(request):
+        calls.append(request)
+        return httpx.Response(200, content=body)
+
+    with httpx.Client(transport=httpx.MockTransport(reply)) as client:
+        entry = dispatch_prepared(
+            queue, prepared.envelope, ledger, token="test", api_base="https://api.telegram.test", client=client
+        )
+    assert len(calls) == 1
+    assert (entry.state, entry.provider_effect, entry.message_id) == ("unknown", "may_exist", None)
+    assert prepare_manual(queue, ledger).envelope is None

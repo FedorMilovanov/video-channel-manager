@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -54,7 +55,9 @@ def _v3_live_13_17_state():
     return v3, ledger
 
 
-def _owner_github_stub(*, merged: bool = True, author: str = "FedorMilovanov", body_override: str | None = None):
+def _owner_github_stub(
+    *, merged: bool = True, author: str = "FedorMilovanov", body_override: str | None = None, **changes
+):
     def get_json(url: str, token: str):
         assert token == "fixture-token"
         if url.endswith(f"/pulls/{OWNER_PUBLISH_FIRST_PR_NUMBER}"):
@@ -70,6 +73,7 @@ def _owner_github_stub(*, merged: bool = True, author: str = "FedorMilovanov", b
                 "user": {"login": author},
                 "body": body_override
                 or "Owner policy decision: switch to publish-first editorial acceptance (post-publication human review).",
+                **changes,
             }
         raise AssertionError(f"unexpected GitHub URL: {url}")
 
@@ -112,10 +116,16 @@ def test_migrate_editorial_v3_preserves_12_published_and_rebinds_18_pending(monk
             assert rebound.entries[pid] == before
 
 
-@pytest.mark.parametrize("tamper", ["unmerged_pr", "wrong_comment_author", "wrong_comment_body"])
+@pytest.mark.parametrize(
+    "tamper", ["unmerged_pr", "wrong_comment_author", "wrong_comment_body", "other_repo", "wrong_anchor", "float_id"]
+)
 def test_owner_publish_first_gate_verifies_pr_merge_and_owner_comment(
     monkeypatch: pytest.MonkeyPatch, tamper: str
 ) -> None:
+    fixture = "Owner policy decision: switch to publish-first editorial acceptance (post-publication human review)."
+    monkeypatch.setattr(
+        "scripts.lordchrist_quote_v6_semantic_gate.OWNER_DECISION_SHA256", hashlib.sha256(fixture.encode()).hexdigest()
+    )
     monkeypatch.setenv("GITHUB_TOKEN", "fixture-token")
     queue = publisher.release_and_queue(ROOT)
     kuyper = next(p for p in queue.posts if p.publication_id == "lordchrist-kuyper-near-unto-god")
@@ -124,9 +134,14 @@ def test_owner_publish_first_gate_verifies_pr_merge_and_owner_comment(
     require_semantic_approval(ROOT, queue, bavinck, github_get=_owner_github_stub())
 
     stub = {
+        "other_repo": _owner_github_stub(html_url="https://github.com/other/repo/pull/1148#issuecomment-7287596085"),
+        "wrong_anchor": _owner_github_stub(
+            html_url="https://github.com/FedorMilovanov/video-channel-manager/pull/1148#issuecomment-1"
+        ),
+        "float_id": _owner_github_stub(id=float(OWNER_PUBLISH_FIRST_COMMENT_ID)),
         "unmerged_pr": _owner_github_stub(merged=False),
         "wrong_comment_author": _owner_github_stub(author="someone-else"),
-        "wrong_comment_body": _owner_github_stub(body_override="unrelated comment"),
+        "wrong_comment_body": _owner_github_stub(body_override="Withdrawn: " + fixture),
     }[tamper]
     with pytest.raises(SemanticApprovalHold):
         require_semantic_approval(ROOT, queue, kuyper, github_get=stub)
@@ -135,10 +150,11 @@ def test_owner_publish_first_gate_verifies_pr_merge_and_owner_comment(
 def test_skip_rights_blocked_item_refuses_cleared_items_and_isolates_hypothetical_blocker(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    queue = publisher.release_and_queue(ROOT)
+    queue = publisher.active_release_and_queue(ROOT)
     ledger = initialize_ledger(queue)
     for p in (
         publisher.RELEASE_PATH,
+        publisher.SPACING_V6_CANDIDATE_PATH,
         Path("content/telegram/lordchrist/quote-v6-dutch-primary-retranslation-v4.json"),
         REVIEW_PATH,
         Path(".github/workflows/lordchrist-telegram-poster.yml"),
@@ -151,29 +167,42 @@ def test_skip_rights_blocked_item_refuses_cleared_items_and_isolates_hypothetica
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes((ROOT / p).read_bytes())
 
-    monkeypatch.setattr(publisher, "load_ledger", lambda path, queue: ledger)
+    def load_active_ledger(path, actual_queue):
+        assert actual_queue == queue
+        assert ledger.queue_digest == actual_queue.digest
+        return ledger
+
+    monkeypatch.setattr(publisher, "dispatch_release_and_queue", lambda _root: queue)
+    monkeypatch.setattr(publisher, "load_ledger", load_active_ledger)
     monkeypatch.setattr(publisher, "save_ledger", lambda path, value: None)
     monkeypatch.setattr(publisher, "guard_cross_track", lambda root: None)
 
-    # The 18 post-v2 items remain covered by the owner policy; Kuyper has no rights hold.
+    # The exact active pending Ryle item is rights-cleared under the owner policy.
     with pytest.raises(ValueError, match="cannot skip cleared"):
         publisher.skip_rights_blocked_item(
             tmp_path,
-            publication_id="lordchrist-kuyper-near-unto-god",
-            reason="Attempting to skip cleared Dutch 1908 item",
+            publication_id="lordchrist-ryle-nature-of-sin",
+            reason="Attempting to skip cleared active Ryle item",
             resolved_by="test",
         )
 
-    # If a hypothetical item in tmp_path had rights_clearance != documented_cleared, skip_rights_blocked_item isolates it.
     rev = json.loads((tmp_path / REVIEW_PATH).read_text(encoding="utf-8"))
-    next(x for x in rev["entries"] if x["publication_id"] == "lordchrist-kuyper-near-unto-god")["rights_clearance"] = (
-        "not_cleared"
-    )
+    pid = "lordchrist-ryle-nature-of-sin"
+    row = next(x for x in rev["entries"] if x["publication_id"] == pid)
+    row["rights_clearance"] = "not_cleared"
+    others = [x for x in rev["entries"] if x is not row]
+    for invalid in ([row, row], [{**row, "rights_clearance": None}], [{**row, "payload_sha256": "stale"}]):
+        (tmp_path / REVIEW_PATH).write_text(json.dumps({**rev, "entries": others + invalid}), encoding="utf-8")
+        with pytest.raises(ValueError, match=r"duplicate|cannot skip cleared|SHA binding"):
+            publisher.skip_rights_blocked_item(
+                tmp_path, publication_id=pid, reason="Invalid rights evidence", resolved_by="test"
+            )
+        assert ledger.entries[pid].state == "pending"
     (tmp_path / REVIEW_PATH).write_text(json.dumps(rev, ensure_ascii=False), encoding="utf-8")
     publisher.skip_rights_blocked_item(
         tmp_path,
-        publication_id="lordchrist-kuyper-near-unto-god",
+        publication_id="lordchrist-ryle-nature-of-sin",
         reason="Hypothetical rights hold in isolated test fixture",
         resolved_by="test",
     )
-    assert ledger.entries["lordchrist-kuyper-near-unto-god"].state == "skipped"
+    assert ledger.entries["lordchrist-ryle-nature-of-sin"].state == "skipped"

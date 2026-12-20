@@ -4,15 +4,27 @@ import json
 import os
 import re
 import secrets
+import tempfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+    model_serializer,
+    SerializerFunctionWrapHandler,
+)
 
+from video_channel_manager.telegram_retry_policy import RetryAttempt
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
 from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX
 from video_channel_manager.telegram_multichannel_release import GenericReleaseItem, GenericReleaseQueue, load_release
 from video_channel_manager.telegram_multichannel_audio import GenericAudioPayload
 from video_channel_manager.telegram_multichannel_video import GenericVideoPayload
@@ -38,13 +50,34 @@ class GenericLedgerEntry(BaseModel):
     github_workflow_sha: str | None = None
     attempted_at_utc: datetime | None = None
     published_at_utc: datetime | None = None
-    message_id: int | None = None
+    message_id: int | None = Field(default=None, strict=True)
     message_url: str | None = None
-    actual_chat_id: int | None = None
+    actual_chat_id: int | None = Field(default=None, strict=True)
     actual_chat_username: str | None = None
-    bot_id: int | None = None
+    bot_id: int | None = Field(default=None, strict=True)
     bot_username: str | None = None
     last_error: str | None = None
+
+    # One consumed attempt, not an active intent. No retry writer exists.
+    retry_evidence: RetryAttempt | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize_entry(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.retry_evidence is None:
+            data.pop("retry_evidence", None)
+        return data
+
+    def pending_blocker(self) -> str | None:
+        if self.state != "pending":
+            return f"strict queue blocked by {self.publication_id} in state {self.state}"
+        # Only an untouched row can enter the first-dispatch or expiry path.
+        pristine = GenericLedgerEntry(
+            publication_id=self.publication_id, provider_payload_sha256=self.provider_payload_sha256
+        )
+        if self != pristine:
+            return f"strict queue blocked by {self.publication_id}: prior attempt requires reconciliation"
+        return None
 
     def _require_dispatch_provenance(self) -> None:
         if not self.intent_id or len(self.intent_id) < 16:
@@ -115,9 +148,26 @@ class GenericPublicationLedger(BaseModel):
     @model_validator(mode="after")
     def validate_entry_identity(self) -> "GenericPublicationLedger":
         intents: list[str] = []
+        message_ids: set[int] = set()
         for key, entry in self.entries.items():
             if key != entry.publication_id:
                 raise ValueError(f"ledger key does not match publication_id: {key}")
+            if entry.message_id is not None:
+                if entry.message_id in message_ids:
+                    raise ValueError("receipt identity differs: duplicate Telegram message within the channel")
+                message_ids.add(entry.message_id)
+            evidence = entry.retry_evidence
+            if evidence is not None:
+                if (
+                    entry.state != "pending"
+                    or not evidence.retryable
+                    or evidence.provider_effect != entry.provider_effect
+                    or evidence.payload_digest != entry.provider_payload_sha256
+                    or evidence.release_digest != self.release_digest
+                    or evidence.observed_at_utc is None
+                ):
+                    raise ValueError("retry evidence differs from pending no-effect entry")
+                intents.append(evidence.intent_id)
             if entry.intent_id is not None:
                 intents.append(entry.intent_id)
         if len(intents) != len(set(intents)):
@@ -196,7 +246,7 @@ class GenericDispatchEnvelope(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-dispatch"]
-    schema_version: Literal[1]
+    schema_version: int = Field(strict=True, ge=1, le=1)
     release_digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     release_id: str
     project_key: str
@@ -279,7 +329,7 @@ def skip_expired_pending(
         entry = ledger.entries[item.publication_id]
         if entry.state in {"published", "skipped"}:
             continue
-        if entry.state != "pending":
+        if entry.pending_blocker():
             break
         _, end = publication_window(release, item.publication_id)
         if effective_now < end:
@@ -295,6 +345,8 @@ def initialize_ledger(release: GenericReleaseQueue) -> GenericPublicationLedger:
     require_execution_not_held(release)
     if not release.release_authorized:
         raise ValueError("publication ledger initialization requires an authorized immutable release")
+    if release.release_id == "lordchrist-quiz-series-04-v2":
+        raise ValueError("Series 04 successor requires serialized cutover; fresh ledger initialization forbidden")
     return GenericPublicationLedger(
         schema_name="video-channel-manager.telegram-generic-publication-ledger",
         schema_version=1,
@@ -317,7 +369,7 @@ def load_ledger(path: Path, release: GenericReleaseQueue) -> GenericPublicationL
     if not path.is_file():
         raise ValueError(f"Telegram generic ledger is missing: {path}; state must never be auto-initialized")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
         ledger = GenericPublicationLedger.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Telegram generic ledger {path}: {exc}") from exc
@@ -328,13 +380,35 @@ def load_ledger(path: Path, release: GenericReleaseQueue) -> GenericPublicationL
 def save_ledger(path: Path, ledger: GenericPublicationLedger) -> None:
     validated = GenericPublicationLedger.model_validate(ledger.model_dump(mode="json"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(validated.model_dump_json(indent=2))
-        handle.write("\n")
-        handle.flush()
-        os.fsync(handle.fileno())
-    temporary.replace(path)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            handle.write(validated.model_dump_json(indent=2))
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+    if hasattr(os, "O_DIRECTORY"):
+        dir_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(dir_fd)
+        except OSError:
+            pass
+        finally:
+            os.close(dir_fd)
 
 
 def verify_ledger_against_release(ledger: GenericPublicationLedger, release: GenericReleaseQueue) -> None:
@@ -349,8 +423,25 @@ def verify_ledger_against_release(ledger: GenericPublicationLedger, release: Gen
     release_by_id = {item.publication_id: item for item in release.items}
     if set(ledger.entries) != set(release_by_id):
         raise ValueError("ledger publication coverage differs from immutable release")
+    channel = release.channel_username.removeprefix("@")
     for publication_id, item in release_by_id.items():
-        if ledger.entries[publication_id].provider_payload_sha256 != item.payload.provider_payload_sha256:
+        entry = ledger.entries[publication_id]
+        if entry.provider_effect in {"verified", "may_exist"} and (
+            entry.actual_chat_id != release.chat_id or entry.bot_id != release.bot_id
+        ):
+            raise ValueError(
+                f"ledger effect differs from the exact channel or bot in the canonical channel binding: {publication_id}"
+            )
+        if entry.provider_effect in {"verified", "may_exist"} and (
+            (entry.actual_chat_username or "").casefold() != channel.casefold()
+            or (entry.bot_username or "").casefold() != (release.bot_username or "").casefold()
+            or (
+                entry.provider_effect == "verified"
+                and (entry.message_url or "").casefold() != f"https://t.me/{channel}/{entry.message_id}".casefold()
+            )
+        ):
+            raise ValueError(f"receipt identity differs from release username or message URL: {publication_id}")
+        if entry.provider_payload_sha256 != item.payload.provider_payload_sha256:
             raise ValueError(f"provider payload changed after ledger initialization: {publication_id}")
 
 
@@ -488,7 +579,9 @@ def load_audio_history_baseline(
     if path.is_symlink():
         raise ValueError("audio history baseline must not be a symlink")
     try:
-        baseline = AudioHistoryBaseline.model_validate_json(path.read_text(encoding="utf-8"))
+        baseline = AudioHistoryBaseline.model_validate(
+            json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        )
     except (OSError, ValidationError) as exc:
         raise ValueError("reviewed audio history baseline missing or invalid") from exc
     if (
@@ -610,8 +703,8 @@ def strict_next_item(
         entry = ledger.entries[item.publication_id]
         if entry.state in {"published", "skipped"}:
             continue
-        if entry.state != "pending":
-            return None, f"strict queue blocked by {item.publication_id} in state {entry.state}"
+        if blocker := entry.pending_blocker():
+            return None, blocker
         return item, "next pending publication"
     return None, "release complete"
 
@@ -819,6 +912,8 @@ def prepare_next(
 
     entry = ledger.entries[item.publication_id]
     intent_id = secrets.token_hex(16)
+    if not isinstance(item.payload, GenericAudioPayload):
+        intent_id = REMOTE_CLAIM_INTENT_PREFIX + intent_id
     entry.state = "dispatching"
     entry.provider_effect = "may_exist"
     entry.intent_id = intent_id

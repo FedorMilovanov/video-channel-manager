@@ -18,7 +18,16 @@ from collections.abc import Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from scripts.lordchrist_quote_v6_native_readonly import QuoteV6NativePost, QuoteV6NativeQueue
+from video_channel_manager.telegram_evidence import unique_json_object
+
+from scripts.lordchrist_quote_v6_native_readonly import (
+    SPACING_V6_DIGEST,
+    SPACING_V6_IDS,
+    QuoteV6NativePost,
+    QuoteV6NativeQueue,
+    build_attribution_spacing_v6_queue,
+    build_editorial_v5_quote_v6_native_queue,
+)
 
 REVIEW_PATH = Path("content/telegram/lordchrist/quote-v6-semantic-review-v1.json")
 ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-v6-semantic-activation-v1.json")
@@ -28,6 +37,8 @@ OWNER_LOGIN = "FedorMilovanov"
 OWNER_PUBLISH_FIRST_POLICY = "owner_publish_first_post_publication_human_review"
 OWNER_PUBLISH_FIRST_PR_NUMBER = 1148
 OWNER_PUBLISH_FIRST_COMMENT_ID = 7287596085
+# Exact UTF-8 GitHub body, not a substring that could survive a revocation.
+OWNER_DECISION_SHA256 = "1047cdab73f34bb030cfe7f71e653853d2a3c7ce1898869c23488ea13fdd9676"
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 _GITHUB = f"https://api.github.com/repos/{REPO}"
 GitHubGet = Callable[[str, str], Any]
@@ -52,14 +63,14 @@ def _get_json(url: str, token: str) -> Any:
     )
     try:
         with urlopen(request, timeout=12) as response:
-            return json.load(response)
+            return json.load(response, object_pairs_hook=unique_json_object)
     except (HTTPError, URLError, TimeoutError, ValueError) as exc:
         raise SemanticApprovalHold("independent GitHub review readback unavailable") from exc
 
 
 def _load(root: Path, path: Path) -> dict[str, Any]:
     try:
-        obj = json.loads((root / path).read_text(encoding="utf-8"))
+        obj = json.loads((root / path).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
     except (OSError, ValueError) as exc:
         raise SemanticApprovalHold(f"missing/invalid semantic evidence: {path}") from exc
     if not isinstance(obj, dict):
@@ -70,6 +81,48 @@ def _load(root: Path, path: Path) -> dict[str, Any]:
 def _blob_sha(path: Path) -> str:
     raw = path.read_bytes()
     return hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw, usedforsecurity=False).hexdigest()
+
+
+def _semantic_entries(root: Path, path: Path, schema: str, digest: str) -> dict[str, dict[str, Any]]:
+    document = _load(root, path)
+    if (
+        document.get("schema_name") != schema
+        or type(document.get("schema_version")) is not int
+        or document.get("schema_version") != 1
+        or document.get("release_id") != RELEASE_ID
+        or document.get("queue_digest") != digest
+        or document.get("channel_username") != "@lordchrist"
+    ):
+        raise SemanticApprovalHold("stale/mismatched semantic release identity")
+    rows = document.get("entries")
+    if not isinstance(rows, list):
+        raise SemanticApprovalHold("malformed semantic review/activation lists")
+    entries = {}
+    for row in rows:
+        key = row.get("publication_id") if isinstance(row, dict) else None
+        if not isinstance(key, str) or not key.strip() or key in entries:
+            raise SemanticApprovalHold("duplicate or non-object semantic review entries")
+        entries[key] = row
+    return entries
+
+
+def bound_review(root: Path, queue: QuoteV6NativeQueue, post: QuoteV6NativePost) -> dict[str, Any]:
+    """Bind the same rights record for both publication and rights-only isolation."""
+    records = _semantic_entries(root, REVIEW_PATH, "lordchrist-quote-v6-semantic-review", queue.digest)
+    row = records.get(post.publication_id)
+    if row is None:
+        raise SemanticApprovalHold(f"no independent acceptance for {post.publication_id}")
+    expected = {
+        "publication_id": post.publication_id,
+        "payload_sha256": post.payload_sha256,
+        "source_russian_sha256": post.source.original_ru_quote_sha256,
+        "original_english_span_sha256": post.source.original_english_span_sha256,
+        "source_url": post.source.url,
+    }
+    if any(row.get(k) != value for k, value in expected.items()):
+        raise SemanticApprovalHold("post/source SHA binding changed since acceptance")
+
+    return row
 
 
 def require_semantic_approval(
@@ -88,43 +141,26 @@ def require_semantic_approval(
     approved that exact commit and source blob. No local claimed 'approved_by'
     flag, passing tests, or user-requested prior release is sufficient.
     """
-    register = _load(root, REVIEW_PATH)
-    activation = _load(root, ACTIVATION_PATH)
-    if (
-        register.get("schema_name") != "lordchrist-quote-v6-semantic-review"
-        or register.get("schema_version") != 1
-        or register.get("release_id") != RELEASE_ID
-        or register.get("queue_digest") != queue.digest
-        or register.get("channel_username") != "@lordchrist"
-        or activation.get("schema_name") != "lordchrist-quote-v6-semantic-activation"
-        or activation.get("schema_version") != 1
-        or activation.get("release_id") != RELEASE_ID
-        or activation.get("queue_digest") != queue.digest
-        or activation.get("channel_username") != "@lordchrist"
-    ):
-        raise SemanticApprovalHold("stale/mismatched semantic release identity")
+    if queue.digest == SPACING_V6_DIGEST:
+        # The existing source/rights evidence remains exact for the predecessor.
+        # Accept its binding only after proving the reviewed one-LF transformation,
+        # not for arbitrary payload changes or any historical publication.
+        candidate = build_attribution_spacing_v6_queue(root)
+        if queue != candidate or post.publication_id not in SPACING_V6_IDS:
+            raise SemanticApprovalHold("spacing revision is not the exact pending-only candidate")
+        current = next(item for item in candidate.posts if item.publication_id == post.publication_id)
+        if post != current:
+            raise SemanticApprovalHold("spacing revision payload differs from the exact candidate")
+        previous = build_editorial_v5_quote_v6_native_queue(root)
+        original = next(item for item in previous.posts if item.publication_id == post.publication_id)
+        require_semantic_approval(root, previous, original, github_get=github_get)
+        return
 
-    records = register.get("entries")
-    grants = activation.get("entries")
-    if not isinstance(records, list) or not isinstance(grants, list):
-        raise SemanticApprovalHold("malformed semantic review/activation lists")
-    if len({row.get("publication_id") for row in records if isinstance(row, dict)}) != len(records) or len(
-        {row.get("publication_id") for row in grants if isinstance(row, dict)}
-    ) != len(grants):
-        raise SemanticApprovalHold("duplicate or non-object semantic review entries")
-    row = next((x for x in records if x.get("publication_id") == post.publication_id), None)
-    grant = next((x for x in grants if x.get("publication_id") == post.publication_id), None)
-    if not isinstance(row, dict) or not isinstance(grant, dict):
+    row = bound_review(root, queue, post)
+    grants = _semantic_entries(root, ACTIVATION_PATH, "lordchrist-quote-v6-semantic-activation", queue.digest)
+    grant = grants.get(post.publication_id)
+    if grant is None:
         raise SemanticApprovalHold(f"no independent acceptance for {post.publication_id}")
-    expected = {
-        "publication_id": post.publication_id,
-        "payload_sha256": post.payload_sha256,
-        "source_russian_sha256": post.source.original_ru_quote_sha256,
-        "original_english_span_sha256": post.source.original_english_span_sha256,
-        "source_url": post.source.url,
-    }
-    if any(row.get(k) != value for k, value in expected.items()):
-        raise SemanticApprovalHold("post/source SHA binding changed since acceptance")
 
     policy_mode = grant.get("acceptance_mode")
     if policy_mode == OWNER_PUBLISH_FIRST_POLICY:
@@ -149,13 +185,13 @@ def require_semantic_approval(
     reviewer = grant.get("reviewer_login")
     review_id = grant.get("github_approval_review_id")
     if (
-        not isinstance(number, int)
+        type(number) is not int
         or number <= 0
         or not isinstance(reviewed_head, str)
         or not HEX40.fullmatch(reviewed_head)
         or not isinstance(reviewer, str)
         or not reviewer.strip()
-        or not isinstance(review_id, int)
+        or type(review_id) is not int
         or review_id <= 0
     ):
         raise SemanticApprovalHold("no exact independent GitHub PR approval receipt")
@@ -167,7 +203,8 @@ def require_semantic_approval(
     if (
         not isinstance(pr, dict)
         or not pr.get("merged_at")
-        or pr.get("base", {}).get("ref") != "main"
+        or not isinstance(pr.get("base"), dict)
+        or pr["base"].get("ref") != "main"
         or pr.get("head", {}).get("sha") != reviewed_head
         or not isinstance(pr.get("user", {}).get("login"), str)
         or pr["user"]["login"].casefold() == reviewer.casefold()
@@ -207,6 +244,7 @@ def require_semantic_approval(
     ]
     if (
         not own
+        or type(own[-1].get("id")) is not int
         or own[-1].get("id") != review_id
         or own[-1].get("state") != "APPROVED"
         or own[-1].get("commit_id") != reviewed_head
@@ -240,7 +278,9 @@ def _verify_owner_publish_first_grant(
     pr_number = grant.get("source_preview_pr_number")
     merged_sha = grant.get("source_preview_merged_commit_sha")
     if (
-        comment_id != OWNER_PUBLISH_FIRST_COMMENT_ID
+        type(comment_id) is not int
+        or type(pr_number) is not int
+        or comment_id != OWNER_PUBLISH_FIRST_COMMENT_ID
         or pr_number != OWNER_PUBLISH_FIRST_PR_NUMBER
         or not isinstance(merged_sha, str)
         or not HEX40.fullmatch(merged_sha)
@@ -255,23 +295,24 @@ def _verify_owner_publish_first_grant(
     if (
         not isinstance(pr, dict)
         or not pr.get("merged_at")
-        or pr.get("base", {}).get("ref") != "main"
+        or not isinstance(pr.get("base"), dict)
+        or pr["base"].get("ref") != "main"
         or pr.get("merge_commit_sha") != merged_sha
     ):
         raise SemanticApprovalHold("source preview PR #1148 is not merged to main at expected SHA")
 
     comment = github_get(f"{_GITHUB}/issues/comments/{comment_id}", token)
-    body = comment.get("body", "") if isinstance(comment, dict) else ""
-    author = (
-        comment.get("user", {}).get("login", "")
-        if isinstance(comment, dict) and isinstance(comment.get("user"), dict)
-        else ""
-    )
-    html_url = comment.get("html_url", "") if isinstance(comment, dict) else ""
+    if not isinstance(comment, dict) or not isinstance(comment.get("user"), dict):
+        raise SemanticApprovalHold("owner publish-first decision comment missing or altered")
+    body = comment.get("body")
+    author = comment["user"].get("login")
     if (
-        comment.get("id") != comment_id
-        or str(author).casefold() != OWNER_LOGIN.casefold()
-        or f"/pull/{pr_number}#" not in str(html_url)
-        or "publish-first editorial acceptance" not in str(body).casefold()
+        type(comment.get("id")) is not int
+        or comment.get("id") != comment_id
+        or not isinstance(author, str)
+        or author.casefold() != OWNER_LOGIN.casefold()
+        or comment.get("html_url") != f"https://github.com/{REPO}/pull/{pr_number}#issuecomment-{comment_id}"
+        or not isinstance(body, str)
+        or hashlib.sha256(body.encode("utf-8")).hexdigest() != OWNER_DECISION_SHA256
     ):
         raise SemanticApprovalHold("owner publish-first decision comment missing or altered")

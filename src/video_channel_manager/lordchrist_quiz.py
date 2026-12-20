@@ -15,27 +15,39 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, timedelta
+import re
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
+from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_editorial_hold import (
     EDITORIAL_HOLD_SERIES_IDS,
     RETIRED_ONE_OFF_IDS,
     RETIRED_SERIES_IDS,
+    SERIES04_SUCCESSOR_CANDIDATE_DIGEST,
     require_execution_not_held,
     require_not_historical_quiz,
 )
 from video_channel_manager.telegram_multichannel_release import GenericReleaseItem, GenericReleaseQueue
 from video_channel_manager.telegram_multichannel_state import (
+    GenericLedgerEntry,
     GenericPublicationLedger,
     initialize_ledger,
     load_ledger,
+    save_ledger,
+    verify_ledger_against_release,
 )
-from video_channel_manager.telegram_multichannel_transport import render_poll_payload
+from video_channel_manager.lordchrist_quiz_trainer import render_quiz_trainer_explanation
+from video_channel_manager.telegram_multichannel_transport import (
+    GenericPollPayload,
+    render_poll_payload,
+    render_trainer_quiz_payload,
+)
 from video_channel_manager.telegram_release_review import authorize_release_candidate
 from video_channel_manager.telegram_target_binding import TelegramTargetBinding, load_target_binding
 
@@ -44,6 +56,12 @@ QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
 PROFILE_PATH = ROOT / "content/telegram/channels/lordchrist-rich.json"
 BINDING_PATH = ROOT / "content/telegram/channels/lordchrist-target-binding.json"
 STATE_LEDGER_PREFIX = "content/telegram/lordchrist/quiz"
+_LEGACY_QUIZ_ITEM_PREFIXES = (
+    "lordchrist-quiz-s01-",
+    "lordchrist-quiz-s02-",
+    "lordchrist-quiz-s03-",
+    "lordchrist-quiz-s04-",
+)
 # Frozen evidence is still loadable for historical tests and the verified
 # 2026-10-29 manual canary. It is NOT an executable/current release source.
 ARCHIVED_QUIZ_DIR = QUIZ_DIR / "archived-old-queues"
@@ -64,6 +82,7 @@ class LordchristQuizSpec(BaseModel):
     scheduled_at: datetime
     hashtags: str = Field(default="", max_length=120)
     layout: Literal["v1", "v2"] = "v1"
+    trainer_cta: bool = False
 
     @model_validator(mode="after")
     def validate_quiz(self) -> "LordchristQuizSpec":
@@ -84,6 +103,10 @@ class LordchristQuizSpec(BaseModel):
             raise ValueError("quiz correct_option_index is outside the options list")
         if any(not reference.strip() for reference in self.scripture_references):
             raise ValueError("quiz scripture references must be non-empty")
+        if self.trainer_cta:
+            if self.layout != "v2":
+                raise ValueError("trainer CTA requires clean quiz layout v2")
+            render_quiz_trainer_explanation(self.explanation)
         return self
 
 
@@ -127,8 +150,8 @@ class LordchristQuizSeriesSpec(BaseModel):
 
 def load_quiz_series(path: Path) -> LordchristQuizSeriesSpec:
     try:
-        return LordchristQuizSeriesSpec.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return LordchristQuizSeriesSpec.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid lordchrist quiz series spec {path}: {exc}") from exc
 
 
@@ -143,15 +166,10 @@ def build_series_candidate(
         raise ValueError("quiz target binding channel differs from the selected channel profile")
     items = []
     for sequence, spec in enumerate(series.items, start=1):
-        payload = render_poll_payload(
+        payload = _render_spec_poll(
             profile,
-            publication_id=spec.publication_id,
-            question=spec.question,
-            options=spec.options,
-            poll_type="quiz",
-            correct_option_ids=(spec.correct_option_index,),
-            explanation=spec.explanation,
-            description=build_poll_description(spec),
+            spec,
+            include_trainer_cta=_requires_default_trainer_cta(profile, spec.publication_id),
         )
         items.append(
             GenericReleaseItem(
@@ -234,8 +252,8 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
         return
     path = QUIZ_DIR / f"{series.series_id}-editorial-signoff.json"
     try:
-        signoff = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        signoff = parse_evidence(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
         raise ValueError("future quiz release requires per-item independent editorial signoff") from exc
     if not isinstance(signoff, dict):
         raise ValueError("future quiz editorial signoff must be a JSON object")
@@ -416,11 +434,233 @@ def validate_series(
     }
 
 
+def _parse_quiz_ledger(snapshot: bytes) -> GenericPublicationLedger:
+    # An exact digest binds bytes; it cannot disambiguate two states for a slot.
+    data = parse_evidence(snapshot.decode("utf-8"))
+    if not isinstance(data, dict) or type(data.get("schema_version")) is not int:
+        raise ValueError("quiz ledger requires an integer schema version")
+    return GenericPublicationLedger.model_validate(data)
+
+
+QUIZ_DIGEST = "sha256:e60afbf28e470f22090ac3f065cd0e98b99a5d6d56339b52ccdc66081e1bc0df"
+QUIZ_V2_DIGEST = SERIES04_SUCCESSOR_CANDIDATE_DIGEST
+QUIZ_LAG_MINUTES = 360
+
+
+def series04_recovery(release: GenericReleaseQueue, ledger: GenericPublicationLedger, now: datetime) -> dict[str, Any]:
+    """Project the whole bound series, independently of today's slot. Never authorize a retry."""
+    from video_channel_manager.telegram_publication_freshness import publication_deadline
+
+    if now.utcoffset() is None or release.digest not in {QUIZ_DIGEST, QUIZ_V2_DIGEST}:
+        raise ValueError("unreviewed calendar or missing observer timezone")
+    verify_ledger_against_release(ledger, release)
+    if any(e.published_at_utc and e.published_at_utc > now for e in ledger.entries.values()):
+        raise ValueError("future receipt")
+    zone = ZoneInfo(release.timezone)
+    items = []
+    for item in release.items:
+        pid = item.publication_id
+        entry = ledger.entries[pid]
+        if entry.state == "published":
+            continue
+        deadline = publication_deadline(release, pid, max_lag_minutes=QUIZ_LAG_MINUTES)
+        clean = GenericLedgerEntry(publication_id=pid, provider_payload_sha256=entry.provider_payload_sha256)
+        # Do not infer absence from optional defaults or a free-form last_error alone.
+        complete = clean.model_dump().keys() <= entry.model_fields_set
+        reason: str = entry.state
+        action = "reconcile_first"
+        if complete and entry == clean:
+            if now < deadline:
+                continue
+            reason = "expired_pending"
+            action = "review_missed_slot"
+        elif entry.state == "skipped" and complete and now >= deadline:
+            expected = clean.model_copy(
+                update={
+                    "state": "skipped",
+                    "last_error": f"publication freshness deadline expired at {deadline.isoformat()} before dispatch",
+                }
+            )
+            if entry == expected:
+                reason = "expired_before_dispatch"
+                action = "review_missed_slot"
+        items.append(
+            {
+                "publication_id": pid,
+                "source_sha256": item.source_sha256,
+                "scheduled_at": item.scheduled_at.astimezone(zone).isoformat(),
+                "provider_payload_sha256": entry.provider_payload_sha256,
+                "deadline": deadline.astimezone(zone).isoformat(),
+                "overdue_seconds": max(0, int((now - deadline).total_seconds())),
+                "reason": reason,
+                "provider_effect": entry.provider_effect,
+                "next_action": action,
+            }
+        )
+    return {"release_id": ledger.release_id, "release_digest": ledger.release_digest, "items": items}
+
+
+def preview_series04_trainer_successor(
+    ledger_snapshot: bytes, *, expected_ledger_sha256: str, as_of: datetime
+) -> tuple[GenericReleaseQueue, GenericPublicationLedger]:
+    """Project a non-executable v2 and ledger from the exact v1 snapshot.
+
+    Read-only: never authorize, persist state, select a runtime, or dispatch.
+    A future cutover must recheck the protected branch under its writer lock.
+    """
+    series_id = "lordchrist-quiz-series-04"
+    snapshot_digest = "sha256:" + hashlib.sha256(ledger_snapshot).hexdigest()
+    if snapshot_digest != expected_ledger_sha256:
+        raise ValueError("quiz successor ledger snapshot changed; rebuild the preview")
+    if as_of.tzinfo is None or as_of.utcoffset() is None:
+        raise ValueError("quiz successor preview timestamp must be timezone-aware")
+
+    validate_series(series_id, require_execution_authorized=True)
+    series, old = _load_series_bundle(series_id)
+    if old.digest != QUIZ_DIGEST:
+        raise ValueError("quiz successor requires the exact original Series 04 v1")
+    ledger = _parse_quiz_ledger(ledger_snapshot)
+    verify_ledger_against_release(ledger, old)
+    profile = load_channel_profile(PROFILE_PATH)
+    binding = load_target_binding(BINDING_PATH, profile)
+
+    pending: set[str] = set()
+    message_ids: set[int] = set()
+    specs = []
+    for spec, item in zip(series.items, old.items, strict=True):
+        entry = ledger.entries[item.publication_id]
+        untouched = GenericLedgerEntry(
+            publication_id=item.publication_id,
+            provider_payload_sha256=item.payload.provider_payload_sha256,
+        )
+        if entry.state == "pending":
+            if entry != untouched:
+                raise ValueError(f"quiz successor pending slot is not pristine: {item.publication_id}")
+            if item.scheduled_at <= as_of:
+                raise ValueError(f"quiz successor pending slot is already due: {item.publication_id}")
+            pending.add(item.publication_id)
+            specs.append(LordchristQuizSpec.model_validate({**spec.model_dump(), "trainer_cta": True}))
+            continue
+        if entry.state not in {"published", "skipped"} or pending:
+            raise ValueError(
+                f"quiz successor requires a terminal prefix and pristine pending suffix: {item.publication_id}"
+            )
+        if entry.state == "published":
+            if (
+                entry.message_id is None
+                or entry.message_id in message_ids
+                or entry.actual_chat_id != binding.chat_id
+                or entry.actual_chat_username != binding.chat_username
+                or entry.bot_id != binding.bot_id
+                or entry.bot_username != binding.bot_username
+                or entry.message_url != f"https://t.me/{binding.chat_username}/{entry.message_id}"
+            ):
+                raise ValueError(f"quiz successor receipt identity differs: {item.publication_id}")
+            message_ids.add(entry.message_id)
+        elif entry != untouched.model_copy(update={"state": "skipped", "last_error": entry.last_error}):
+            raise ValueError(
+                f"quiz successor skipped slot contains unexpected dispatch evidence: {item.publication_id}"
+            )
+        specs.append(spec)
+
+    if not pending:
+        raise ValueError("quiz successor has no untouched future slots")
+    edited = LordchristQuizSeriesSpec.model_validate({**series.model_dump(), "items": specs})
+    rendered = build_series_candidate(profile, edited, binding)
+    candidate = GenericReleaseQueue.model_validate(
+        {**rendered.model_dump(mode="json"), "release_id": f"{series_id}-v2"}
+    )
+    entries = {}
+    for previous, current in zip(old.items, candidate.items, strict=True):
+        entry = ledger.entries[previous.publication_id]
+        if (previous.sequence, previous.publication_id, previous.scheduled_at) != (
+            current.sequence,
+            current.publication_id,
+            current.scheduled_at,
+        ):
+            raise ValueError("quiz successor changed a publication identity or date")
+        if previous.publication_id in pending:
+            entries[previous.publication_id] = GenericLedgerEntry(
+                publication_id=current.publication_id,
+                provider_payload_sha256=current.payload.provider_payload_sha256,
+            )
+        else:
+            if current != previous:
+                raise ValueError("quiz successor changed a terminal payload")
+            entries[previous.publication_id] = entry.model_copy(deep=True)
+    projected = GenericPublicationLedger.model_validate(
+        {
+            **ledger.model_dump(mode="json"),
+            "release_id": candidate.release_id,
+            "release_digest": candidate.digest,
+            "entries": entries,
+        }
+    )
+    verify_ledger_against_release(projected, candidate)
+    return candidate, projected
+
+
+def series04_trainer_successor_path() -> Path:
+    return QUIZ_DIR / "lordchrist-quiz-series-04-v2-runtime.json"
+
+
+def select_series04_runtime(state_checkout: Path) -> Path:
+    """Select the immutable release by the durable ledger, never by file presence."""
+    ledger_path = state_checkout / series_ledger_relative_path("lordchrist-quiz-series-04")
+    ledger = _parse_quiz_ledger(ledger_path.read_bytes())
+    if ledger.release_id == "lordchrist-quiz-series-04-v1":
+        path = series_runtime_path("lordchrist-quiz-series-04")
+    elif ledger.release_id == "lordchrist-quiz-series-04-v2":
+        path = series04_trainer_successor_path()
+    else:
+        raise ValueError("unexpected Series 04 ledger release identity")
+    release = load_quiz_release(path)
+    require_execution_not_held(release)
+    verify_ledger_against_release(ledger, release)
+    return path
+
+
+def activate_series04_trainer_successor(state_checkout: Path, *, confirm: str) -> GenericPublicationLedger:
+    """Apply one separately authorized successor to the isolated writer checkout.
+
+    The caller owns the canonical writer lock and must compare-and-swap the
+    exact remote state commit. This command never contacts Telegram or grants
+    execution authority.
+    """
+    match = re.fullmatch(r"ACTIVATE-TRAINER:@lordchrist:(sha256:[0-9a-f]{64}):(sha256:[0-9a-f]{64})", confirm)
+    if match is None:
+        raise ValueError("exact successor candidate and ledger snapshot confirmation required")
+    expected_candidate, expected_snapshot = match.groups()
+    path = state_checkout / series_ledger_relative_path("lordchrist-quiz-series-04")
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("exact existing protected quiz ledger required")
+    raw = path.read_bytes()
+    candidate, projected = preview_series04_trainer_successor(
+        raw, expected_ledger_sha256=expected_snapshot, as_of=datetime.now(UTC)
+    )
+    if candidate.candidate_digest() != expected_candidate:
+        raise ValueError("successor candidate differs from the exact confirmation")
+    approved = load_quiz_release(series04_trainer_successor_path())
+    if not approved.release_authorized or approved.candidate_digest() != expected_candidate:
+        raise ValueError("successor release is not separately authorized for the exact candidate")
+    require_execution_not_held(approved)
+    migrated = GenericPublicationLedger.model_validate(
+        {**projected.model_dump(mode="json"), "release_digest": approved.digest}
+    )
+    verify_ledger_against_release(migrated, approved)
+    if path.read_bytes() != raw:
+        raise ValueError("protected quiz ledger changed during cutover preparation")
+    save_ledger(path, migrated)
+    return migrated
+
+
 def series_state_init(series_id: str, state_checkout: Path) -> Path:
     _, release = _load_series_bundle(series_id)
     require_execution_not_held(release)
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if ledger_path.exists():
+        if series_id == "lordchrist-quiz-series-04":
+            release = load_quiz_release(select_series04_runtime(state_checkout))
         load_ledger(ledger_path, release)
         return ledger_path
     ledger: GenericPublicationLedger = initialize_ledger(release)
@@ -434,6 +674,8 @@ def series_state_check(series_id: str, state_checkout: Path) -> dict[str, int]:
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if not ledger_path.exists():
         raise ValueError("quiz series publication ledger is not initialized")
+    if series_id == "lordchrist-quiz-series-04":
+        release = load_quiz_release(select_series04_runtime(state_checkout))
     ledger = load_ledger(ledger_path, release)
     counts: dict[str, int] = {}
     for entry in ledger.entries.values():
@@ -457,15 +699,15 @@ def ledger_relative_path(publication_id: str) -> str:
 
 def load_quiz_spec(path: Path) -> LordchristQuizSpec:
     try:
-        return LordchristQuizSpec.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return LordchristQuizSpec.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid lordchrist quiz spec {path}: {exc}") from exc
 
 
 def load_quiz_release(path: Path) -> GenericReleaseQueue:
     try:
-        return GenericReleaseQueue.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError) as exc:
+        return GenericReleaseQueue.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
         raise ValueError(f"invalid lordchrist quiz release {path}: {exc}") from exc
 
 
@@ -494,6 +736,44 @@ def build_poll_description(spec: LordchristQuizSpec) -> str | None:
     return description
 
 
+def _requires_default_trainer_cta(profile: TelegramChannelProfile, publication_id: str) -> bool:
+    """Require the Bible Bot link on every new @lordchrist quiz, never rewrite frozen history."""
+    return (
+        profile.project_key == "lord-god-strength"
+        and profile.channel_username.casefold() == "@lordchrist"
+        and publication_id not in RETIRED_ONE_OFF_IDS
+        and not publication_id.startswith(_LEGACY_QUIZ_ITEM_PREFIXES)
+    )
+
+
+def _render_spec_poll(
+    profile: TelegramChannelProfile,
+    spec: LordchristQuizSpec,
+    *,
+    include_trainer_cta: bool = False,
+) -> GenericPollPayload:
+    if spec.trainer_cta or include_trainer_cta:
+        return render_trainer_quiz_payload(
+            profile,
+            publication_id=spec.publication_id,
+            question=spec.question,
+            options=spec.options,
+            correct_option_ids=(spec.correct_option_index,),
+            explanation=spec.explanation,
+            description=build_poll_description(spec),
+        )
+    return render_poll_payload(
+        profile,
+        publication_id=spec.publication_id,
+        question=spec.question,
+        options=spec.options,
+        poll_type="quiz",
+        correct_option_ids=(spec.correct_option_index,),
+        explanation=spec.explanation,
+        description=build_poll_description(spec),
+    )
+
+
 def build_quiz_candidate(
     profile: TelegramChannelProfile,
     spec: LordchristQuizSpec,
@@ -503,15 +783,10 @@ def build_quiz_candidate(
         raise ValueError("quiz target binding differs from the selected channel profile")
     if binding.channel_username.casefold() != profile.channel_username.casefold():
         raise ValueError("quiz target binding channel differs from the selected channel profile")
-    payload = render_poll_payload(
+    payload = _render_spec_poll(
         profile,
-        publication_id=spec.publication_id,
-        question=spec.question,
-        options=spec.options,
-        poll_type="quiz",
-        correct_option_ids=(spec.correct_option_index,),
-        explanation=spec.explanation,
-        description=build_poll_description(spec),
+        spec,
+        include_trainer_cta=_requires_default_trainer_cta(profile, spec.publication_id),
     )
     return GenericReleaseQueue(
         schema_name="video-channel-manager.telegram-release-queue",
@@ -624,39 +899,28 @@ def validate_quiz(
     }
 
 
-def _ledger_is_untouched(ledger: GenericPublicationLedger) -> bool:
-    """True only when the ledger proves no provider effect ever happened."""
-    return bool(ledger.entries) and all(
-        entry.state == "pending"
-        and entry.provider_effect == "impossible"
-        and entry.intent_id is None
-        and entry.message_id is None
-        for entry in ledger.entries.values()
-    )
-
-
 def state_init(publication_id: str, state_checkout: Path) -> Path:
     _, release = _load_bundle(publication_id)
     require_execution_not_held(release)
     ledger_path = state_checkout / ledger_relative_path(publication_id)
+    if ledger_path.is_symlink():
+        raise ValueError("quiz initialization requires a regular ledger path")
+    pristine = initialize_ledger(release)
     if ledger_path.exists():
-        try:
-            load_ledger(ledger_path, release)
+        snapshot = ledger_path.read_bytes()
+        existing = _parse_quiz_ledger(snapshot)
+        if existing.release_digest == release.digest:
+            verify_ledger_against_release(existing, release)
             return ledger_path
-        except ValueError:
-            # A reviewed release correction (e.g. moving the scheduled time
-            # before any dispatch) invalidates the initialized ledger digest.
-            # Re-initialization is safe only when the stale ledger proves
-            # that nothing was ever dispatched or published.
-            existing = GenericPublicationLedger.model_validate_json(ledger_path.read_text(encoding="utf-8"))
-            if not _ledger_is_untouched(existing):
-                raise ValueError(
-                    "quiz publication ledger belongs to a different release and is not "
-                    "provably untouched; refusing to re-initialize state"
-                ) from None
-    ledger: GenericPublicationLedger = initialize_ledger(release)
-    ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    ledger_path.write_text(ledger.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        # A schedule-only correction may change the release digest, never the
+        # card, payload, target identity, or any attempt or receipt evidence.
+        if existing.model_copy(update={"release_digest": release.digest}) != pristine:
+            raise ValueError("stale quiz ledger is not provably untouched for this publication")
+        if ledger_path.read_bytes() != snapshot:
+            raise ValueError("quiz ledger changed during initialization")
+    if ledger_path.with_suffix(ledger_path.suffix + ".tmp").is_symlink():
+        raise ValueError("quiz initialization refuses a linked temporary path")
+    save_ledger(ledger_path, pristine)
     return ledger_path
 
 
@@ -716,6 +980,18 @@ def main(argv: list[str] | None = None) -> int:
     series_check.add_argument("--series-id", required=True)
     series_check.add_argument("--state-checkout", type=Path, required=True)
 
+    preview = sub.add_parser("preview-series04-trainer-successor")
+    preview.add_argument("--ledger", type=Path, required=True)
+    preview.add_argument("--expected-ledger-sha256", required=True)
+    preview.add_argument("--as-of", required=True)
+
+    select_series04 = sub.add_parser("select-series04-runtime")
+    select_series04.add_argument("--state-checkout", type=Path, required=True)
+
+    activate_series04 = sub.add_parser("activate-series04-trainer-successor")
+    activate_series04.add_argument("--state-checkout", type=Path, required=True)
+    activate_series04.add_argument("--confirm", required=True)
+
     args = parser.parse_args(argv)
     if args.command == "build-runtime":
         profile = load_channel_profile(PROFILE_PATH)
@@ -759,6 +1035,30 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "series-state-check":
         counts = series_state_check(args.series_id, args.state_checkout)
         print(json.dumps({"series_id": args.series_id, "ledger_states": counts}, ensure_ascii=False))
+    elif args.command == "preview-series04-trainer-successor":
+        candidate, projected = preview_series04_trainer_successor(
+            args.ledger.read_bytes(),
+            expected_ledger_sha256=args.expected_ledger_sha256,
+            as_of=datetime.fromisoformat(args.as_of),
+        )
+        print(
+            json.dumps(
+                {
+                    "preview_only": True,
+                    "execution_authorized": False,
+                    "source_ledger_sha256": args.expected_ledger_sha256,
+                    "candidate_sha256": candidate.candidate_digest(),
+                    "candidate": candidate.model_dump(mode="json"),
+                    "projected_ledger": projected.model_dump(mode="json"),
+                },
+                ensure_ascii=False,
+            )
+        )
+    elif args.command == "select-series04-runtime":
+        print(select_series04_runtime(args.state_checkout))
+    elif args.command == "activate-series04-trainer-successor":
+        migrated = activate_series04_trainer_successor(args.state_checkout, confirm=args.confirm)
+        print(json.dumps({"release_id": migrated.release_id, "release_digest": migrated.release_digest}))
     return 0
 
 

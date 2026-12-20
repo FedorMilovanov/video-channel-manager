@@ -89,6 +89,7 @@ def test_retirement_registry_is_machine_readable_and_fail_closed() -> None:
 
     retired = {item["id"]: item for item in payload["retired_families"]}
     required = {
+        "lordchrist-successor-depth-v2-v3",
         "legendary-poet-shorts-sync-v1-v4",
         "legendary-poet-48-clips",
         "lord-god-longform-old-launchers",

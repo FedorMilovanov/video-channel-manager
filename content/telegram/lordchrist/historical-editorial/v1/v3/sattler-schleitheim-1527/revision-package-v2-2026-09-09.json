@@ -34,11 +34,11 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "daf1ca2fe768e5a3f970c0c18b204ac029d249cf"
+    "git_blob_sha": "49c889762b916e74ef1d865491a1eaf5f4bc3cdd"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
-    "git_blob_sha": "d7598e41b08f4b9b87694a02fe0e82d1f13a6138"
+    "git_blob_sha": "ef56deadf38964fcf67b2772aeb6cd640f098081"
   },
   "archival_media": [
     {
@@ -49,13 +49,13 @@
       "exhibit_kind": "primary_document_facsimile",
       "accepted_file": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/media/sattler-v3-schleitheim-bsb-00001.jpg",
-        "git_blob_sha": "e00ef2ab21cc188d2fcfed9ead61349b97ced2f5"
+        "git_blob_sha": "02c6562f3e8516e6fac32cce18a0c11e0ca8f31e"
       },
       "accepted_mime": "image/jpeg",
-      "accepted_byte_length": 217423,
+      "accepted_byte_length": 217233,
       "accepted_width": 1273,
       "accepted_height": 1707,
-      "accepted_sha256": "sha256:b39bba67b6c700a310e0406c0d384aee56c284ca315c3bb05c2721b8a41c8203",
+      "accepted_sha256": "sha256:b0cc136b7cbd876d82ef5e69bb148ad625bdaa50c2548680c1fb10b59e88c07c",
       "placement_after": "title",
       "depicts": "Archival exhibit for src-sattler-bsb-schleitheim-1527-v3 derived from the exact pinned acquisition source.",
       "purpose": "Show the exact bound historical document or a deterministic page rendering of that source.",

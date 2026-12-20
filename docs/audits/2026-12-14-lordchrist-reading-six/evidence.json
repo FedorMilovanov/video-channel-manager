@@ -1,0 +1,72 @@
+{
+  "status": "HOLD",
+  "schema": "lordchrist.first-reading.set.b0e7e899f8030ac6d544f2b54226fa09f96394757494d74a1ac108a642b01ac0",
+  "cards": [
+    {
+      "id": "A",
+      "revision": 3,
+      "source_span_sha256": "140b69f32bb5e06ca39e83ebb8fcc93d8e7997797395150a8af932549ca7c777",
+      "v2_preview_sha256": "275d67adde31e7dd358f818395bc06694a0758a6a14b1f4575b25fb20acfca3f",
+      "preview_sha256": "08d9ee41ab68d1c13493347c5f268c76e541648eea9cf572210058c90d2ea7dc",
+      "translation_sha256": "079aa42824994f65a0f8a2b3a8f33be19f898bba6554445acb2bcce90e8a53ee",
+      "independent_review": null,
+      "rights": "HOLD",
+      "note": "Что читатель понимает под испытанием? Не свёл ли он его к бедствию вместо обычных поступков?"
+    },
+    {
+      "id": "B",
+      "revision": 2,
+      "source_span_sha256": "3a7f1f07243e64c6f9fb029329dc79c11f4d918c325b5556c1291d7a66c59031",
+      "v2_preview_sha256": "3f467389eb0b0534705725de9cfa2f2b23ab4044cf10c8d1255fe39d219fe38d",
+      "preview_sha256": "3f467389eb0b0534705725de9cfa2f2b23ab4044cf10c8d1255fe39d219fe38d",
+      "translation_sha256": "88694883edb6c0f59db07c2b98bb16877ed96de18283450b4f31fe33df7d2ad0",
+      "independent_review": null,
+      "rights": "HOLD",
+      "note": "Важны ли и направление взгляда, и личный отклик? Не прозвучало ли перечисление как отрицание Церкви или крещения?"
+    },
+    {
+      "id": "C",
+      "revision": 3,
+      "source_span_sha256": "087bd456560f6fd4565310b476b3103c7dfac97c8943f0d3d49076a5cc4a9498",
+      "v2_preview_sha256": "3812c3225effec216ceac41b7838a3bd9e4cbee0cb04856f0dc83e76a6d02179",
+      "preview_sha256": "5f3adc30709bd172eb7565fcce754b48c064d7ed738cb1c7c0b52b4dba62d9c8",
+      "translation_sha256": "b1f00c479e6b9a45d477e49d7833a8303e6c1a688c0739a5bcbce207206a2c84",
+      "independent_review": null,
+      "rights": "HOLD",
+      "note": "Что проверяется опытом, а что — по Писанию? «О Святом Духе» раскрывает this latter point по контексту, это решение переводчика. Не приписывать автору запрет на толкования."
+    },
+    {
+      "id": "D",
+      "revision": 2,
+      "source_span_sha256": "6856e71089ce0f2c0fedb8dd57f6d123e0667207d758f4fbb63659346aa02db4",
+      "v2_preview_sha256": "d0ddc345e8386bea86bbc7d05e2544e9bb63d1dd3aa5fcda786e85a05b09fe5e",
+      "preview_sha256": "d0ddc345e8386bea86bbc7d05e2544e9bb63d1dd3aa5fcda786e85a05b09fe5e",
+      "translation_sha256": "b2e6193be74f63717574ca4fcb11858252abda5c42947317a5ce30a7e7c27022",
+      "independent_review": null,
+      "rights": "HOLD",
+      "note": "Что свидетельствует о любви Отца и что из неё следует? Не перепутаны ли причина и следствие?"
+    },
+    {
+      "id": "E",
+      "revision": 3,
+      "source_span_sha256": "afc8211e5ae78b750c4b52f76eb8b1ee4d3d1de12f5e5adb46af5c31967dd8d7",
+      "v2_preview_sha256": "09edcbd88dc870e882d0154fa572b8c729984f062323b12cd2bbb4ea96dd597c",
+      "preview_sha256": "917aeb0b2be6aca630d608d002782767b649d97ecd5bfbd4d6b403eb7dd4d580",
+      "translation_sha256": "6e9ecae0abee6ad3a0e3df594f325b170d947c04d2cff97b1a07093a28169e24",
+      "independent_review": null,
+      "rights": "HOLD",
+      "note": "Что автор считает самонадеянным? Не должен получиться совет отказаться от доступной помощи или обещание выздоровления."
+    },
+    {
+      "id": "F",
+      "revision": 2,
+      "source_span_sha256": "76b4edbdda45abe9a33e5a7bbb95d6684b7184f0e0183959c69750eaf471a9e7",
+      "v2_preview_sha256": "5b7023cd38b96d4ac44596827580a73d0e9c661a354fe74f50bb8521f72ae3db",
+      "preview_sha256": "5b7023cd38b96d4ac44596827580a73d0e9c661a354fe74f50bb8521f72ae3db",
+      "translation_sha256": "4e4359b89290cdc371c50a8c58c5b196cddb597de9c04defeaebcd985a2050ab",
+      "independent_review": null,
+      "rights": "HOLD",
+      "note": "Кого должен очистить огонь? Одинаковое основание просить не означает гарантии одинакового чуда."
+    }
+  ]
+}

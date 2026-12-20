@@ -3,6 +3,15 @@ name: LordChrist Shorts provider-inert quality
 on:
   pull_request:
     paths:
+      - src/video_channel_manager/platforms/http.py
+      - src/video_channel_manager/platforms/vk/flood_control.py
+      - src/video_channel_manager/platforms/vk/lock.py
+      - src/video_channel_manager/platforms/vk/models.py
+      - src/video_channel_manager/platforms/vk/quarantine.py
+      - src/video_channel_manager/platforms/vk/store.py
+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
+      - src/video_channel_manager/platforms/vk/wall_safety.py
+      - src/video_channel_manager/platforms/vk/writer.py
       - content/telegram/lordchrist/shorts-feed-policy.json
       - content/telegram/lordchrist/shorts-historical-duration-baseline-20260729.json
       - content/telegram/lordchrist/production-schedule.json
@@ -11,6 +20,7 @@ on:
       - src/video_channel_manager/lordchrist_shorts_artifacts.py
       - src/video_channel_manager/lordchrist_shorts_snapshot_readiness.py
       - src/video_channel_manager/lordchrist_cross_track_effect_guard.py
+      - src/video_channel_manager/lordchrist_quote_batch.py
       - src/video_channel_manager/platforms/youtube/client.py
       - tests/test_lordchrist_shorts.py
       - tests/test_lordchrist_shorts_artifacts.py
@@ -18,6 +28,46 @@ on:
       - tests/test_lordchrist_shorts_snapshot_readiness.py
       - tests/test_lordchrist_shorts_youtube_inventory_guard.py
       - .github/workflows/lordchrist-shorts-quality.yml
+      - src/video_channel_manager/__init__.py
+      - src/video_channel_manager/application/identity/__init__.py
+      - src/video_channel_manager/application/identity/digest.py
+      - src/video_channel_manager/application/identity/models.py
+      - src/video_channel_manager/application/identity/readback.py
+      - src/video_channel_manager/application/identity/text.py
+      - src/video_channel_manager/application/identity/urls.py
+      - src/video_channel_manager/domain/enums.py
+      - src/video_channel_manager/domain/models.py
+      - src/video_channel_manager/editorial/_bible_trainer_links.py
+      - src/video_channel_manager/editorial/youtube_surface_classification.py
+      - src/video_channel_manager/exchange/audit_package.py
+      - src/video_channel_manager/lordchrist_quiz.py
+      - src/video_channel_manager/lordchrist_quiz_trainer.py
+      - src/video_channel_manager/lordchrist_research_retirement.py
+      - src/video_channel_manager/telegram_channel_profile.py
+      - src/video_channel_manager/telegram_dispatch_claim.py
+      - src/video_channel_manager/telegram_editorial_hold.py
+      - src/video_channel_manager/telegram_evidence.py
+      - src/video_channel_manager/telegram_html_entities.py
+      - src/video_channel_manager/telegram_models.py
+      - src/video_channel_manager/telegram_multichannel_audio.py
+      - src/video_channel_manager/telegram_multichannel_cli.py
+      - src/video_channel_manager/telegram_multichannel_outcome.py
+      - src/video_channel_manager/telegram_multichannel_payloads.py
+      - src/video_channel_manager/telegram_multichannel_release.py
+      - src/video_channel_manager/telegram_multichannel_state.py
+      - src/video_channel_manager/telegram_multichannel_transport.py
+      - src/video_channel_manager/telegram_multichannel_video.py
+      - src/video_channel_manager/telegram_presentation.py
+      - src/video_channel_manager/telegram_publication_freshness.py
+      - src/video_channel_manager/telegram_publisher.py
+      - src/video_channel_manager/telegram_quote_runtime.py
+      - src/video_channel_manager/telegram_quote_successor.py
+      - src/video_channel_manager/telegram_release_review.py
+      - src/video_channel_manager/telegram_retry_policy.py
+      - src/video_channel_manager/telegram_state.py
+      - src/video_channel_manager/telegram_successor_editorial.py
+      - src/video_channel_manager/telegram_target_binding.py
+      - src/video_channel_manager/telegram_transport.py
   workflow_dispatch:
 
 permissions:

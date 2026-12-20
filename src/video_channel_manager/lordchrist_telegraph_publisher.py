@@ -29,6 +29,7 @@ import html
 import json
 import os
 import time
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -43,6 +44,7 @@ from video_channel_manager.platforms.http import (
     HttpOperationClass,
     execute_http_request,
 )
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_rich_models import (
     RichArticleDocument,
@@ -188,7 +190,12 @@ class HttpxLiveTransport(HttpClientOwner):
     """Managed synchronous HTTP transport using the repository's shared lifecycle owner."""
 
     def __init__(self, timeout_seconds: float = 30.0, http_client: httpx.Client | None = None) -> None:
-        self._initialize_http_client(http_client, timeout=timeout_seconds)
+        self._initialize_http_client(
+            http_client,
+            timeout=timeout_seconds,
+            follow_redirects=False,
+            trust_env=False,
+        )
 
     def post_multipart(self, url: str, fields: Mapping[str, bytes]) -> dict[str, Any]:
         files = {name: (None, value) for name, value in fields.items()}
@@ -303,8 +310,13 @@ def _parse_channel_post(raw: Mapping[str, Any], label: str) -> ChannelPostSpec:
 
 
 def load_telegraph_queue(queue_path: Path, repo_root: Path) -> list[TelegraphQueueItem]:
-    raw = json.loads(queue_path.read_text(encoding="utf-8"))
-    if raw.get("schema_name") != TELEGRAPH_QUEUE_SCHEMA or raw.get("schema_version") != 1:
+    raw = json.loads(queue_path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    if (
+        not isinstance(raw, dict)
+        or type(raw.get("schema_version")) is not int
+        or raw.get("schema_name") != TELEGRAPH_QUEUE_SCHEMA
+        or raw.get("schema_version") != 1
+    ):
         raise ValueError(f"{queue_path}: unsupported Telegraph queue schema")
     if raw.get("project_key") != PROJECT_KEY or raw.get("channel_username") != CHANNEL_USERNAME:
         raise ValueError(f"{queue_path}: project/channel mismatch")
@@ -763,24 +775,44 @@ function showTab(which) {{
 
 
 def load_ledger(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        return {
-            "schema_name": "video-channel-manager.lordchrist-telegraph-ledger",
-            "schema_version": 1,
-            "project_key": PROJECT_KEY,
-            "entries": {},
-        }
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError(f"Ожидался JSON-объект в ledger: {path}")
-    if not isinstance(data.get("entries"), dict):
-        data["entries"] = {}
+    """A missing, ambiguous or misbound history is never an empty queue."""
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    if (
+        not isinstance(data, dict)
+        or data.get("schema_name") != "video-channel-manager.lordchrist-telegraph-ledger"
+        or type(data.get("schema_version")) is not int
+        or data["schema_version"] != 1
+        or data.get("project_key") != PROJECT_KEY
+        or data.get("channel_username", CHANNEL_USERNAME) != CHANNEL_USERNAME
+        or not isinstance(data.get("entries"), dict)
+    ):
+        raise ValueError("invalid Telegraph ledger binding")
+    messages: set[int] = set()
+    for pid, entry in data["entries"].items():
+        if not pid or pid.strip() != pid or not isinstance(entry, dict) or entry.get("publication_id") != pid:
+            raise ValueError("invalid Telegraph publication identity")
+        replacement = entry.get("scheduled_reissue", {})
+        if not isinstance(replacement, dict):
+            raise ValueError("malformed replacement evidence")
+        for message in (entry.get("telegram_message_id"), replacement.get("new_message_id")):
+            if message is None:
+                continue
+            if type(message) is not int or message <= 0 or message in messages:
+                raise ValueError("ambiguous Telegram message identity")
+            messages.add(message)
     return data
 
 
 def save_ledger(path: Path, ledger: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(ledger, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Keep the previous intent readable even if serialization or replacement fails.
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        temporary.write_text(json.dumps(ledger, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def ensure_telegraph_token(
@@ -877,7 +909,7 @@ def publish_telegraph_page(
         return transport.post_multipart(f"{telegraph_api_base.rstrip('/')}/{method}", fields)
 
     resp = _call_page(payload.title, payload.nodes, existing_path if access_token else None)
-    if not resp.get("ok") and str(resp.get("error") or "") == "CONTENT_TOO_BIG":
+    if resp.get("ok") is False and "result" not in resp and resp.get("error") == "CONTENT_TOO_BIG":
         if not allow_split:
             raise RuntimeError(
                 f"{payload.publication_id}: CONTENT_TOO_BIG; staged one-shot release refuses "
@@ -916,19 +948,47 @@ def publish_telegraph_page(
         ]
         resp = _call_page(payload.title, part1_with_link, existing_path if access_token else None)
 
-    if not resp.get("ok") or not isinstance(resp.get("result"), dict):
-        raise RuntimeError(f"Telegraph page publish failed: {resp}")
+    if resp.get("ok") is not True or "error" in resp or not isinstance(resp.get("result"), dict):
+        raise RuntimeError("Ambiguous Telegraph publication response; reconcile without retry")
 
     result = resp["result"]
     url = str(result.get("url") or "").strip()
     page_path = str(result.get("path") or "").strip()
-    if not url.startswith("https://telegra.ph/") or not page_path:
+    if not page_path or url != f"https://telegra.ph/{page_path}":
         raise RuntimeError(f"Telegraph returned invalid page result: {result}")
 
     page_status, _ = transport.get_status(url)
     if page_status != 200:
         raise RuntimeError(f"Published Telegraph page {url} returned HTTP {page_status}")
     return url, page_path
+
+
+def _telegram_identity(envelope: dict[str, Any], expected: int) -> bool:
+    result = envelope.get("result")
+    return (
+        envelope.get("ok") is True
+        and "error_code" not in envelope
+        and isinstance(result, dict)
+        and type(result.get("id")) is int
+        and result["id"] == expected
+    )
+
+
+def _telegram_message(envelope: dict[str, Any], chat_id: int, message_id: int | None = None) -> dict[str, Any]:
+    result = envelope.get("result")
+    if (
+        envelope.get("ok") is not True
+        or "error_code" in envelope
+        or not isinstance(result, dict)
+        or not isinstance(result.get("chat"), dict)
+        or type(result["chat"].get("id")) is not int
+        or result["chat"]["id"] != chat_id
+        or type(result.get("message_id")) is not int
+        or result["message_id"] <= 0
+        or (message_id is not None and result["message_id"] != message_id)
+    ):
+        raise RuntimeError("Ambiguous Telegram mutation receipt; reconcile without retry")
+    return result
 
 
 def publish_channel_message(
@@ -944,11 +1004,11 @@ def publish_channel_message(
 ) -> dict[str, Any]:
     base = f"{telegram_api_base.rstrip('/')}/bot{bot_token}"
     me = transport.read_json(f"{base}/getMe", {})
-    if not me.get("ok") or int((me.get("result") or {}).get("id", 0)) != expected_bot_id:
+    if not _telegram_identity(me, expected_bot_id):
         raise RuntimeError("Telegram bot credential identity mismatch")
 
     chat = transport.read_json(f"{base}/getChat", {"chat_id": expected_chat_id})
-    if not chat.get("ok") or int((chat.get("result") or {}).get("id", 0)) != expected_chat_id:
+    if not _telegram_identity(chat, expected_chat_id):
         raise ValueError("Telegram target chat verification failed")
 
     link_preview_options = {
@@ -966,24 +1026,15 @@ def publish_channel_message(
             "link_preview_options": link_preview_options,
         },
     )
-    if not sent.get("ok") or not isinstance(sent.get("result"), dict):
-        raise RuntimeError(f"Telegram sendMessage failed: {sent}")
-
-    msg = sent["result"]
-    msg_id = int(msg["message_id"])
+    msg = _telegram_message(sent, expected_chat_id)
+    msg_id = msg["message_id"]
 
     # Telegram decides the rendered preview size when its crawler attaches the
     # preview; a just-created page can first come back with a small preview
     # (readers then have to expand it by hand). The returned message echoes the
     # link preview options Telegram actually applied, so refresh the post with
-    # an edit until large media is confirmed or the attempts run out.
-    attempts = 0
-    while (
-        not (msg.get("link_preview_options") or {}).get("prefer_large_media")
-        and attempts < 2
-        and preview_refresh_delay_seconds > 0
-    ):
-        attempts += 1
+    # at most one edit, only after verifying the original message identity.
+    if not (msg.get("link_preview_options") or {}).get("prefer_large_media") and preview_refresh_delay_seconds > 0:
         time.sleep(preview_refresh_delay_seconds)
         refreshed = transport.post_json(
             f"{base}/editMessageText",
@@ -995,8 +1046,7 @@ def publish_channel_message(
                 "link_preview_options": link_preview_options,
             },
         )
-        if refreshed.get("ok") and isinstance(refreshed.get("result"), dict):
-            msg = refreshed["result"]
+        msg = _telegram_message(refreshed, expected_chat_id, msg_id)
 
     return {
         "chat_id": expected_chat_id,
@@ -1032,10 +1082,16 @@ def due_item(
     if item.is_canary:
         return None, "canary_is_manual_only"
     entry = ledger_entries.get(item.publication_id)
-    if entry is not None:
+    if item.publication_id in ledger_entries:
         if not isinstance(entry, Mapping):
             raise LookupError(f"Telegraph article {item.publication_id} has invalid durable ledger entry")
-        if entry.get("telegram_message_id"):
+        if (
+            type(entry.get("telegram_message_id")) is int
+            and entry["telegram_message_id"] > 0
+            and entry.get("provider_effect", "verified") == "verified"
+            and entry.get("telegram_provider_effect", "verified") == "verified"
+            and entry.get("state", "published") == "published"
+        ):
             return None, "already_published"
         raise LookupError(
             f"Telegraph article {item.publication_id} has an existing incomplete publication intent "
@@ -1094,7 +1150,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "due":
         due_items = load_telegraph_queue(args.repo_root / args.queue, args.repo_root)
         due_ledger_path = args.ledger if args.ledger.is_absolute() else (args.repo_root / args.ledger)
-        due_ledger = load_ledger(due_ledger_path)
+        try:
+            due_ledger = load_ledger(due_ledger_path)
+        except (ValueError, OSError):
+            print(json.dumps({"due": None, "blocked": True, "reason": "ledger_unavailable_or_invalid"}))
+            return 2
         due_now = datetime.fromisoformat(args.now) if args.now else None
         try:
             due, reason = due_item(due_items, due_ledger.get("entries") or {}, due_now)
@@ -1164,6 +1224,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     ledger_path = args.ledger if args.ledger.is_absolute() else (args.repo_root / args.ledger)
+    if args.command == "publish":
+        # The confirmation gate must close before any external mutation:
+        # creating/editing the Telegraph page is itself a public side effect,
+        # so a mistyped confirmation must never reach the network.
+        expected_confirm = f"PUBLISH:{item.publication_id}"
+        if args.confirm != expected_confirm:
+            raise ValueError(f"Confirmation mismatch: expected {expected_confirm!r}")
+    if not ledger_path.is_file():
+        raise RuntimeError("Durable ledger missing; direct publish-telegraph-only is retired")
     ledger = load_ledger(ledger_path)
     existing = ledger["entries"].get(item.publication_id) or {}
 
@@ -1205,12 +1274,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
 
     if args.command == "publish":
-        # The confirmation gate must close before any external mutation:
-        # creating/editing the Telegraph page is itself a public side effect,
-        # so a mistyped confirmation must never reach the network.
-        expected_confirm = f"PUBLISH:{item.publication_id}"
-        if args.confirm != expected_confirm:
-            raise ValueError(f"Confirmation mismatch: expected {expected_confirm!r}")
         raise RuntimeError(
             "Monolithic publish is retired: use durable staged page and Telegram dispatch "
             "with independently verified state-branch receipts"

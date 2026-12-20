@@ -1,5 +1,7 @@
 # @lordchrist / Stephen Charnock — incident closure and controlled recovery
 
+> **Historical snapshot (5 November 2026):** This document records the original incident plan. Its 12:00 schedule, original release gates, and statement that there is no manual live dispatch are not current V3/V4 operating instructions. Use [current-state.md](current-state.md) and the [V4 schedule/release-gates runbook](charnock-recovery-calendar-v4-draft.md) for the current transition; those documents do not themselves authorize a send. The V4 same-workflow fallback is usable only after the relevant code is on `main` and every independent release gate passes. Issue #997 and the scheduler-reliability question remain open.
+
 Owner decision, 2026-11-05: **The eight Charnock posts №06–13 were intended to be scheduled, not published in a burst.** An agent dispatched them between 07:12–07:26 MSK and the owner deleted Telegram messages 1596–1603. Historical ledger receipts must NOT be erased or relabeled as never-published.
 
 ## Required outcome

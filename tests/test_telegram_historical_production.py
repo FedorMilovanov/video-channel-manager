@@ -289,13 +289,14 @@ def test_historical_lane_is_routed_through_existing_single_writer_workflow() -> 
     assert "group: lordchrist-telegram-publisher" in workflow
     assert workflow.count("group: lordchrist-telegram-publisher") == 1
     assert '- cron: "0 7 * * *"' not in workflow  # retired old quote-v4
-    assert '- cron: "17 16 * * 1,3,6"' in workflow
+    assert '- cron: "17 16 * * 1,3,6"' not in workflow  # expired historical cycle
     assert '- cron: "0 18 * * 2,5,0"' not in workflow  # retired old quote-v4
     assert "historical-rich:" in workflow
     assert "telegram_historical_production prepare" in workflow
     assert "telegram_historical_production send" in workflow
     assert "telegram_historical_production apply" in workflow
-    assert "startsWith(inputs.publication_id, 'lordchrist-history-')" in workflow
+    assert "inputs.publication_id == 'lordchrist-history-spurgeon-down-grade-1887-v3'" in workflow
+    assert '[[ "$EVENT_NAME" == "workflow_dispatch" ]]' in workflow
     assert "Persist historical intent before sendRichMessage" in workflow
     assert "Archive exact historical provider outcome before durable result mutation" in workflow
     assert "blind retry is forbidden" in workflow.lower()

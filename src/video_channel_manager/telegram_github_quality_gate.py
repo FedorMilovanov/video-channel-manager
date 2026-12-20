@@ -7,7 +7,10 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from datetime import UTC, datetime
 from typing import Any, cast
+
+from video_channel_manager.telegram_evidence import unique_json_object
 
 ALLOWED_QUALITY_EVENTS = frozenset({"push", "workflow_dispatch"})
 SCHEDULED_QUALITY_WAIT_SECONDS = 420.0
@@ -33,7 +36,7 @@ def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.load(response)
+            payload = json.load(response, object_pairs_hook=unique_json_object)
     except Exception as exc:
         raise RuntimeError(f"GitHub quality proof unavailable: {type(exc).__name__}") from exc
     if not isinstance(payload, dict):
@@ -59,32 +62,38 @@ def select_successful_quality_run(
     if not isinstance(runs, list):
         raise ValueError("GitHub quality proof has no workflow_runs list")
 
+    # Never fall back to an older green proof while a newer run is red or
+    # unfinished. A rerun keeps its id; its attempt is part of the proof.
+    total = payload.get("total_count", len(runs))
+    if type(total) is not int or total != len(runs):
+        raise ValueError("incomplete GitHub quality run inventory")
     expected_path = f".github/workflows/{workflow_file}"
-    matching: list[dict[str, Any]] = []
+    matching: dict[tuple[int, int], dict[str, Any]] = {}
     for candidate in runs:
         if not isinstance(candidate, dict):
-            continue
-        workflow_path = str(candidate.get("path") or "").split("@", 1)[0]
+            raise ValueError("invalid GitHub quality run")
         if (
-            candidate.get("head_sha") == head_sha
-            and candidate.get("head_branch") == "main"
-            and candidate.get("status") == "completed"
-            and candidate.get("conclusion") == "success"
-            and candidate.get("event") in ALLOWED_QUALITY_EVENTS
-            and workflow_path == expected_path
+            candidate.get("head_sha") != head_sha
+            or candidate.get("head_branch") != "main"
+            or candidate.get("event") not in ALLOWED_QUALITY_EVENTS
         ):
-            matching.append(cast(dict[str, Any], candidate))
-    if not matching:
+            continue
+        path, separator, ref = str(candidate.get("path") or "").partition("@")
+        if path != expected_path:
+            continue
+        if separator and ref not in ("main", "refs/heads/main", head_sha):
+            raise ValueError("unexpected quality workflow ref")
+        run_id, attempt = candidate.get("id"), candidate.get("run_attempt")
+        if type(run_id) is not int or run_id <= 0 or type(attempt) is not int or attempt <= 0:
+            raise ValueError("invalid quality run identity or attempt")
+        key = (run_id, attempt)
+        if key in matching:
+            raise ValueError("duplicate quality run identity and attempt")
+        matching[key] = candidate
+    latest = matching[max(matching)] if matching else None
+    if not latest or latest.get("status") != "completed" or latest.get("conclusion") != "success":
         raise ValueError("no successful quality run proves the exact current main SHA")
-
-    def run_number(value: dict[str, Any]) -> int:
-        raw = value.get("id", 0)
-        try:
-            return int(raw)
-        except (TypeError, ValueError):
-            return 0
-
-    return max(matching, key=run_number)
+    return latest
 
 
 def require_successful_quality_run(
@@ -117,7 +126,7 @@ def require_successful_quality_run(
     query = urllib.parse.urlencode(
         {
             "head_sha": head_sha,
-            "status": "success",
+            "branch": "main",
             "per_page": "100",
         }
     )
@@ -130,7 +139,7 @@ def require_successful_quality_run(
 
         payload = _safe_github_json(runs_url, token=token)
         try:
-            return select_successful_quality_run(payload, workflow_file=workflow_file, head_sha=head_sha)
+            selected = select_successful_quality_run(payload, workflow_file=workflow_file, head_sha=head_sha)
         except ValueError as exc:
             if str(exc) != "no successful quality run proves the exact current main SHA":
                 raise
@@ -138,6 +147,22 @@ def require_successful_quality_run(
             if remaining <= 0:
                 raise
             time.sleep(min(poll_seconds, remaining))
+            continue
+        require_current_main_ref(_safe_github_json(main_ref_url, token=token), head_sha=head_sha)
+        return selected
+
+
+def admission_wait_seconds(deadline: str, *, now: datetime, requested: float) -> float:
+    """Limit polling only. A current green proof and the writer's own window remain mandatory."""
+    if not deadline:
+        return 0.0  # No proven slack, e.g. reconciliation of an unresolved intent.
+    end = datetime.fromisoformat(deadline)
+    if end.tzinfo is None or now.tzinfo is None:
+        raise ValueError("admission deadline and clock must be timezone-aware")
+    # Reserve 20 minutes for runner queue and setup (observed p90 ~18 minutes).
+    # This is a scheduling allowance, not an assertion that the writer will start.
+    slack = (end.astimezone(UTC) - now.astimezone(UTC)).total_seconds() - 1200
+    return min(requested, SCHEDULED_QUALITY_WAIT_SECONDS, max(0.0, slack))
 
 
 def parser() -> argparse.ArgumentParser:
@@ -147,6 +172,7 @@ def parser() -> argparse.ArgumentParser:
     root.add_argument("--workflow", required=True)
     root.add_argument("--sha", required=True)
     root.add_argument("--wait-seconds", type=float)
+    root.add_argument("--admission-deadline")
     root.add_argument("--poll-seconds", type=float, default=10)
     return root
 
@@ -156,6 +182,8 @@ def main() -> int:
     wait_seconds = args.wait_seconds
     if wait_seconds is None:
         wait_seconds = SCHEDULED_QUALITY_WAIT_SECONDS if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else 0
+    if args.admission_deadline is not None:
+        wait_seconds = admission_wait_seconds(args.admission_deadline, now=datetime.now(UTC), requested=wait_seconds)
     run = require_successful_quality_run(
         api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
         repository=os.environ.get("GITHUB_REPOSITORY", ""),

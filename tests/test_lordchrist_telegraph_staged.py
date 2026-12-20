@@ -64,7 +64,11 @@ class FakeTransport:
                 raise RuntimeError("ambiguous timeout after Telegram send mutation")
             return {
                 "ok": True,
-                "result": {"message_id": 1777, "link_preview_options": {"prefer_large_media": True}},
+                "result": {
+                    "message_id": 1777,
+                    "chat": {"id": -1001295216957},
+                    "link_preview_options": {"prefer_large_media": True},
+                },
             }
         raise AssertionError(f"Unexpected Telegram mutation: {url}")
 
@@ -289,6 +293,8 @@ def test_ambiguous_page_response_preserves_blocking_claim(
     execution.stage = "send-page"
     with pytest.raises(RuntimeError, match="ambiguous timeout"):
         staged.execute(execution)
+    with pytest.raises(RuntimeError, match="no replay"):
+        staged.execute(execution)
     assert transport.pages == 1
     assert _state(execution)["state"] == "page_dispatch_claimed"
     execution.stage = "prepare-page"
@@ -325,6 +331,8 @@ def test_ambiguous_telegram_response_preserves_blocking_claim(
     staged.execute(execution)
     execution.stage = "send-telegram"
     with pytest.raises(RuntimeError, match="ambiguous timeout"):
+        staged.execute(execution)
+    with pytest.raises(RuntimeError, match="no replay"):
         staged.execute(execution)
     assert transport.messages == 1
     assert _state(execution)["state"] == "telegram_dispatch_claimed"
@@ -365,3 +373,32 @@ def test_telegraph_workflow_persists_each_claim_before_provider_mutation() -> No
     assert "GITHUB_RUN_ATTEMPT" in text
     assert "LORDCHRIST_TELEGRAPH_POSTING_ENABLED" in text
     assert "inputs.confirm" in text
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        '{"other":{"publication_id":"other"},"other":{}}',
+        '{"other":{"publication_id":"other","state":"claimed","state":"pending"}}',
+        '{"other":{"publication_id":"renamed"}}',
+        '{"other":{"publication_id":"other","scheduled_reissue":null}}',
+        '{"other":{"publication_id":"other","telegram_message_id":true}}',
+        '{"first":{"publication_id":"first","telegram_message_id":7},"second":{"publication_id":"second","scheduled_reissue":{"new_message_id":7}}}',
+    ],
+)
+def test_ambiguous_history_cannot_create_a_fresh_intent(execution, entries, monkeypatch):
+    raw = json.loads(execution.ledger.read_text())
+    raw.pop("entries")
+    execution.ledger.write_text(json.dumps(raw)[:-1] + ',"entries":' + entries + "}")
+    before = execution.ledger.read_bytes()
+    monkeypatch.setattr(staged, "_release", lambda *_: pytest.fail("invalid history reached release"))
+    with pytest.raises(RuntimeError, match="integrity mismatch"):
+        staged.execute(execution)
+    assert execution.ledger.read_bytes() == before
+
+
+def test_failed_serialization_preserves_previous_ledger(execution):
+    before = execution.ledger.read_bytes()
+    with pytest.raises(ValueError):
+        save_ledger(execution.ledger, {"broken": float("nan")})
+    assert execution.ledger.read_bytes() == before

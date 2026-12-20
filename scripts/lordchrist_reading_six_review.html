@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Первое чтение · разбор A–F</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f2ed;color:#193831;font:17px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:920px;margin:auto;padding:clamp(15px,4vw,44px)}header,nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+header,h3{color:#126356;text-transform:uppercase;font:bold 14px system-ui;letter-spacing:.06em}h1,h2{font:normal 32px Georgia,serif}
+section,article{padding:clamp(15px,3vw,32px);margin:20px 0;background:#fffefa;border-radius:14px;border:1px solid #d4dcd6}
+article p,blockquote{font:20px/1.55 Georgia,serif}blockquote{margin:8px 0;padding:14px;background:#e4f2ec;border-left:3px solid #15604f;white-space:pre-wrap;unicode-bidi:plaintext}
+main{overflow-wrap:anywhere}button,input::file-selector-button{font:inherit;padding:10px 15px;border:none;border-radius:10px;background:#155f50;color:white;cursor:pointer}input{max-width:100%}
+aside{background:#ffedc9;border-radius:10px;padding:16px;color:#69390d}summary{cursor:pointer;color:#176454}details{margin-top:16px}small{white-space:pre-line}
+@media print{section,button{display:none}article{break-before:page}article p,blockquote{font-size:12pt}}
+</style>
+<main>
+<header>Редактору · первое чтение <b>HOLD</b></header>
+<h1>Разбор шести отрывков</h1>
+<p>A, C, E — редакция 3. B, D, F — редакция 2.</p>
+<aside>Не показывайте эту страницу читателю. Проверяются структура и соответствие текстам. Знакомство с материалом указано со слов участника. Файл не подтверждает независимость чтения и не разрешает публикацию.</aside>
+<noscript>Откройте скачанный файл в браузере с JavaScript.</noscript>
+<section>
+<p><label for="file">Выберите оригинал <b>reading-six.json</b>. Ответы остаются в этой вкладке. Не публикуйте их в Git или задачах.</label></p>
+<nav><input id="file" type="file" accept=".json,application/json"><button id="clear">Очистить</button></nav>
+<p role="status" id="status"></p>
+</section>
+<div id="report"></div>
+</main>
+<script type="application/json" id="material">@@DATA@@</script>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const {cards,schema} = JSON.parse(el('material').textContent);
+function exact(obj,keys) {
+  return obj && typeof obj === 'object' && !Array.isArray(obj) &&
+    Object.keys(obj).length === keys.length && keys.every(key => Object.hasOwn(obj,key));
+}
+function filled(s,max=2000) {
+  return typeof s === 'string' && s.trim() && s.length <= max &&
+    !/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(s);
+}
+function valid(raw,d) {
+  // Only the unedited, pretty-printed browser export. Reject duplicate keys too.
+  return raw.replaceAll('\r\n','\n') === JSON.stringify(d,null,2) &&
+    exact(d,['schema','reader','saved_at','prior_exposure','answers']) &&
+    d.schema === schema && d.prior_exposure === 'declared_none' && filled(d.reader,60) &&
+    typeof d.saved_at === 'string' && Number.isFinite(Date.parse(d.saved_at)) &&
+    new Date(d.saved_at).toISOString() === d.saved_at &&
+    Array.isArray(d.answers) && d.answers.length === cards.length &&
+    d.answers.every((a,i) => exact(a,['id','sha256','reason','difficulty']) &&
+      a.id === cards[i].id && a.sha256 === cards[i].sha256 && filled(a.reason) && filled(a.difficulty));
+}
+function add(parent,tag,value) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  parent.append(node);
+  return node;
+}
+function render(d,digest) {
+  const report = document.createDocumentFragment();
+  add(report,'h2','Код читателя: '+d.reader);
+  add(report,'small','SHA-256 файла: '+digest);
+  add(report,'p','Сначала прочитайте пересказ. Затем сверьте его с русским текстом и оригиналом. Участник видел только русский абзац.');
+  add(report,'button','Печать приватного отчёта').onclick = () => window.print();
+  cards.forEach((card,i) => {
+    const a = d.answers[i], article = add(report,'article','');
+    add(article,'h2',card.id+' · '+card.credit);
+    add(article,'h3','Пересказ');
+    add(article,'blockquote',a.reason);
+    add(article,'h3','Что пришлось перечитать');
+    add(article,'blockquote',a.difficulty);
+    add(article,'h3','Текст для чтения · редакция '+card.revision);
+    add(article,'p',card.text);
+    add(article,'small','SHA-256 текста: '+card.sha256);
+    const details = add(article,'details','');
+    add(details,'summary','Английский оригинал и вопрос редактору');
+    add(details,'p',card.source).lang = 'en';
+    add(details,'aside',card.note);
+  });
+  el('report').replaceChildren(report);
+}
+let generation = 0;
+function clearReport() {
+  generation++;
+  el('report').replaceChildren();
+  el('status').textContent = '';
+  el('file').value = '';
+}
+async function review(file) {
+  clearReport();
+  const current = generation;
+  if (!file) return;
+  try {
+    if (!file.size || file.size > 180000) throw Error();
+    const bytes = await file.arrayBuffer();
+    const raw = new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+    const data = JSON.parse(raw);
+    if (!valid(raw,data)) throw Error();
+    if (!crypto.subtle) {
+      if (current === generation) el('status').textContent = 'Нужен браузер с поддержкой SHA-256 для локальных файлов.';
+      return;
+    }
+    const hash = await crypto.subtle.digest('SHA-256',bytes);
+    if (current !== generation) return;
+    render(data,Array.from(new Uint8Array(hash),x => x.toString(16).padStart(2,'0')).join(''));
+    el('status').textContent = '6 из 6 · Структура и хеши отрывков совпадают.';
+  } catch {
+    if (current === generation) el('status').textContent = 'Не удалось проверить файл. Выберите исходный экспорт reading-six.json без изменений.';
+  }
+}
+el('file').onchange = event => review(event.target.files[0]);
+el('clear').onclick = clearReport;
+window.addEventListener('pagehide',clearReport);
+clearReport();
+</script></html>

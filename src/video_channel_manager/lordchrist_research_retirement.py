@@ -60,6 +60,12 @@ def load_lordchrist_research_retirement(
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Lordchrist research retirement evidence {path}: {exc}") from exc
 
+    return verify_research_retirement(retirement, ledger)
+
+
+def verify_research_retirement(
+    retirement: LordchristResearchRetirement, ledger: GenericPublicationLedger
+) -> LordchristResearchRetirement:
     if (
         retirement.project_key != ledger.project_key
         or retirement.channel_username.casefold() != ledger.channel_username.casefold()
@@ -106,4 +112,4 @@ def load_lordchrist_research_retirement(
     return retirement
 
 
-__all__ = ["LordchristResearchRetirement", "load_lordchrist_research_retirement"]
+__all__ = ["LordchristResearchRetirement", "load_lordchrist_research_retirement", "verify_research_retirement"]

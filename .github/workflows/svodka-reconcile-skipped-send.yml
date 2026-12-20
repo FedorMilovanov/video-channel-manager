@@ -163,6 +163,11 @@ jobs:
             echo "provider outcome already exists; skipped-send reconciliation is forbidden" >&2
             exit 2
           }
+          [[ ! -e "$evidence_abs_dir/claim.json" && ! -L "$evidence_abs_dir/claim.json" \
+            && ! -e "$evidence_abs_dir/claim.meta.json" && ! -L "$evidence_abs_dir/claim.meta.json" ]] || {
+            echo "dispatch claim or lease already exists; skipped-send reconciliation is forbidden" >&2
+            exit 2
+          }
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" \
             --ledger "$LEDGER_PATH"
@@ -314,11 +319,17 @@ jobs:
           evidence_rel_dir="content/telegram/svodka/dispatches/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT"
           evidence_abs_dir="$STATE_DIR/$evidence_rel_dir"
           dispatch_path="$evidence_abs_dir/dispatch.json"
+          [[ ! -e "$evidence_abs_dir/claim.json" && ! -L "$evidence_abs_dir/claim.json" \
+            && ! -e "$evidence_abs_dir/claim.meta.json" && ! -L "$evidence_abs_dir/claim.meta.json" ]] || {
+            echo "dispatch claim or lease already exists; skipped-send reconciliation is forbidden" >&2
+            exit 2
+          }
           python - <<'PY'
           import os
           from pathlib import Path
 
           from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
+          from video_channel_manager.telegram_evidence import parse_evidence
           from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
 
           evidence_dir = (
@@ -326,14 +337,15 @@ jobs:
               / "content/telegram/svodka/dispatches"
               / f"{os.environ['SOURCE_RUN_ID']}-{os.environ['SOURCE_RUN_ATTEMPT']}"
           )
-          envelope = GenericDispatchEnvelope.model_validate_json(
-              (evidence_dir / "dispatch.json").read_text(encoding="utf-8")
+          envelope = GenericDispatchEnvelope.model_validate(
+              parse_evidence((evidence_dir / "dispatch.json").read_text(encoding="utf-8"))
           )
           outcome = GenericProviderOutcome(
               schema_name="video-channel-manager.telegram-generic-provider-outcome",
               schema_version=1,
               publication_id=envelope.publication_id,
               provider_payload_sha256=envelope.provider_payload_sha256,
+              intent_id=envelope.intent_id,
               provider_effect="confirmed_absent",
               retryable=True,
               error=(

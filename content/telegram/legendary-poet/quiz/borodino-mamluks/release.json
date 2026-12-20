@@ -1,0 +1,58 @@
+{
+  "schema_name": "video-channel-manager.telegram-release-queue",
+  "schema_version": 1,
+  "release_id": "legendary-poet-borodino-mamluks-quiz-20261209",
+  "project_key": "legendary-poet",
+  "channel_username": "@thelegendarypoet",
+  "profile_sha256": "sha256:9c98dcd3a008d66a7fd5731acf4b5151b01d39f1fce2e20d21c4b2f31c0e0ef4",
+  "timezone": "Europe/Moscow",
+  "daily_verified_limit": 1,
+  "target_binding_sha256": "sha256:f15d25ea9abec32327d88e819575441f0194ff6fd8adae63f6627d803ef688a3",
+  "chat_id": -1003345085810,
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "release_authorized": true,
+  "reviewed_candidate_sha256": "sha256:b6aa6d4a7905bae649e849daed930e870be6c8abcc0687a617594862e92f42ae",
+  "reviewed_publication_id": null,
+  "reviewed_by": "Owner instruction 2026-12-09 (one exact quiz, illustration selection delegated); editorial selection and verification by ChatGPT",
+  "reviewed_at": "2026-12-09T16:17:22.137322Z",
+  "items": [
+    {
+      "sequence": 1,
+      "publication_id": "legendary-poet-quiz-borodino-mamluks-20261209",
+      "scheduled_at": "2026-12-09T15:00:00Z",
+      "source_sha256": "sha256:6e74d9cb7439ff265f18b0f53ab9f5cf5bfed86a361c23880b1fe17c23291dc6",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 5,
+        "project_key": "legendary-poet",
+        "channel_username": "@thelegendarypoet",
+        "publication_id": "legendary-poet-quiz-borodino-mamluks-20261209",
+        "profile_sha256": "sha256:9c98dcd3a008d66a7fd5731acf4b5151b01d39f1fce2e20d21c4b2f31c0e0ef4",
+        "provider_payload_sha256": "sha256:f6d775ddf4097ef2461f16611f0de10cf63d74c84b12fe27646fb565b2305722",
+        "question": "⚔️ Бородино, 1812 год. Служили ли чернокожие воины в наполеоновской армии той эпохи?",
+        "options": [
+          "Нет, в армию набирали только европейцев",
+          "Да, но только в отдельном африканском полку",
+          "Да, в том числе среди мамелюков императорской гвардии",
+          "Нет, они могли быть лишь гражданскими слугами"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "В списках мамелюков есть уроженцы Абиссинии и Дарфура. Рота была при Бородине; присутствие конкретных чернокожих воинов не доказано. Рис.: Р. Кнётель, форма 1808 г., поздняя реконструкция.",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "media_path": "content/telegram/legendary-poet/quiz/borodino-mamluks/knotel-mamelouks-1808.jpg",
+        "media_sha256": "sha256:87dcdf1267407fbf71cbf3e04cdf71c1ca38a93df067c8ac6021ca97c617fa49",
+        "media_byte_size": 1012346,
+        "media_filename": "knotel-mamelouks-1808.jpg",
+        "media_mime_type": "image/jpeg"
+      }
+    }
+  ]
+}

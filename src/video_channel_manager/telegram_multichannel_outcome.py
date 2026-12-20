@@ -1,8 +1,17 @@
 from __future__ import annotations
 
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_validator,
+    field_validator,
+    model_serializer,
+    SerializerFunctionWrapHandler,
+)
 
 from video_channel_manager.telegram_multichannel_state import (
     GenericDispatchEnvelope,
@@ -13,6 +22,8 @@ from video_channel_manager.telegram_multichannel_state import (
 )
 from video_channel_manager.telegram_multichannel_transport import GenericSendReceipt
 
+from video_channel_manager.telegram_retry_policy import RetryAttempt
+
 GenericSendProviderEffect = Literal["not_dispatched", "confirmed_absent", "may_exist", "verified"]
 
 
@@ -20,15 +31,33 @@ class GenericProviderOutcome(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_name: Literal["video-channel-manager.telegram-generic-provider-outcome"]
-    schema_version: Literal[1]
+    schema_version: int = Field(strict=True, ge=1, le=1)
     publication_id: str = Field(min_length=5, max_length=96)
     provider_payload_sha256: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     # Older archived outcomes lack this field; newly emitted outcomes bind the attempt.
     intent_id: str | None = Field(default=None, min_length=16, max_length=128)
     provider_effect: GenericSendProviderEffect
-    retryable: bool = False
+    retryable: bool = Field(default=False, strict=True)
     error: str | None = Field(default=None, max_length=1000)
     receipt: GenericSendReceipt | None = None
+
+    retry_after_seconds: int | None = Field(default=None, ge=0, strict=True)
+    retry_observed_at_utc: datetime | None = None
+
+    @field_validator("retry_observed_at_utc", mode="before")
+    @classmethod
+    def require_timestamp(cls, value: Any) -> Any:
+        if value is not None and not isinstance(value, datetime) and not (isinstance(value, str) and "T" in value):
+            raise ValueError("retry observation requires a timestamp")
+        return value
+
+    @model_serializer(mode="wrap")
+    def serialize_outcome(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.retry_observed_at_utc is None:
+            data.pop("retry_after_seconds", None)
+            data.pop("retry_observed_at_utc", None)
+        return data
 
     @model_validator(mode="after")
     def validate_outcome(self) -> "GenericProviderOutcome":
@@ -40,6 +69,11 @@ class GenericProviderOutcome(BaseModel):
                 raise ValueError("non-verified provider outcome requires an error and no receipt")
         if self.provider_effect == "may_exist" and self.retryable:
             raise ValueError("ambiguous provider outcome must never be marked retryable")
+        if self.retry_observed_at_utc is not None:
+            if self.retry_observed_at_utc.utcoffset() is None or not self.retryable or not self.intent_id:
+                raise ValueError("retry observation requires timezone and bound retryable no-effect outcome")
+        elif self.retry_after_seconds is not None:
+            raise ValueError("Retry-After requires an observation timestamp")
         return self
 
 
@@ -73,6 +107,32 @@ def _mark_proven_no_effect(
     if outcome.provider_effect not in {"not_dispatched", "confirmed_absent"}:
         raise ValueError("no-effect transition requires provider absence evidence")
 
+    # Legacy outcomes have no observation. Preserve the historical projection
+    # for exact audio recovery, but block both forms at strict-next and expiry.
+    if outcome.retry_observed_at_utc is not None:
+        if (
+            entry.retry_evidence is not None
+            or ledger.release_digest != envelope.release_digest
+            or entry.provider_payload_sha256 != envelope.provider_payload_sha256
+            or entry.attempted_at_utc != envelope.prepared_at_utc
+            or entry.workflow_run_id != envelope.workflow_run_id
+            or entry.workflow_run_attempt != envelope.workflow_run_attempt
+            or entry.dispatch_mode != envelope.dispatch_mode
+        ):
+            raise ValueError("retry observation differs from persisted intent")
+        entry.retry_evidence = RetryAttempt(
+            intent_id=envelope.intent_id,
+            workflow_run_id=envelope.workflow_run_id,
+            workflow_run_attempt=envelope.workflow_run_attempt,
+            release_digest=envelope.release_digest,
+            payload_digest=envelope.provider_payload_sha256,
+            dispatch_mode=envelope.dispatch_mode,
+            provider_effect=outcome.provider_effect,
+            retryable=outcome.retryable,
+            attempted_at_utc=envelope.prepared_at_utc,
+            observed_at_utc=outcome.retry_observed_at_utc,
+            retry_after_seconds=outcome.retry_after_seconds,
+        )
     _clear_dispatch_evidence(entry)
     entry.state = "pending" if outcome.retryable else "failed"
     entry.provider_effect = outcome.provider_effect
