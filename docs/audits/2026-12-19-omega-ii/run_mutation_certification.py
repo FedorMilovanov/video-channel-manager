@@ -92,6 +92,10 @@ MUTATIONS: tuple[SafetyMutation, ...] = (
                 "            if len(current) == 3 and current[0] == host and current[2] == nonce:",
                 "            if True:",
             ),
+            (
+                "        if current == [host, str(owner_pid), nonce]:",
+                "        if True:",
+            ),
         ),
     ),
     SafetyMutation(
