@@ -315,6 +315,9 @@ def _summarize_entries_dict(
             counts["ambiguous"] += 1
             diagnostics[pid] = "invalid_receipt_state_or_effect"
             continue
+        if pid in retired_publication_ids and state == "unknown" and effect == "may_exist":
+            counts["retired"] += 1
+            continue
         if state in {"unknown", "dispatching"} or effect not in {
             "impossible",
             "verified",
@@ -322,9 +325,7 @@ def _summarize_entries_dict(
             "not_dispatched",
         }:
             unknown_ids.append(pid)
-        if pid in retired_publication_ids and state == "unknown" and effect == "may_exist":
-            counts["retired"] += 1
-        elif state == "published" and effect == "verified":
+        if state == "published" and effect == "verified":
             message_id = entry.get("message_id")
             url = entry.get("message_url")
             ts = entry.get("published_at_utc")

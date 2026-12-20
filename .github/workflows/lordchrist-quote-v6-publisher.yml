@@ -472,7 +472,7 @@ jobs:
           exit 0
 
       - name: Archive Telegram outcome for recovery without retries
-        if: steps.send.outcome == 'success'
+        if: ${{ !cancelled() && steps.send.outputs.result != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lordchrist-v6-outcome-${{ github.run_id }}-${{ github.run_attempt }}
@@ -482,12 +482,16 @@ jobs:
           include-hidden-files: true
 
       - name: Persist verified publication or uncertain-effect blocker
-        # A failed artifact upload must not suppress the primary protected-state write.
-        if: ${{ !cancelled() && steps.send.outcome == 'success' }}
+        # A failed artifact upload OR non-zero provider exit must not suppress persisting the outcome.
+        if: ${{ !cancelled() && steps.send.outputs.result != '' }}
         shell: bash
         run: |
           set -euo pipefail
           evidence="content/telegram/lordchrist/dispatches/v6/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          [[ -f .runtime/lordchrist-v6-outcome.json ]] || {
+            echo "No v6 outcome file was produced. Durable intent remains blocking; do not retry." >&2
+            exit 4
+          }
           cp .runtime/lordchrist-v6-outcome.json "$STATE_DIR/$evidence/outcome.json"
           git -C "$STATE_DIR" add -- "$STATE_LEDGER" "$evidence"
           git -C "$STATE_DIR" diff --cached --quiet && exit 3

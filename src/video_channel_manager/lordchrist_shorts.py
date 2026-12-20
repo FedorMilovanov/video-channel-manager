@@ -1186,16 +1186,24 @@ def _retired_publication_id(path: Path, payload: dict[str, Any]) -> str | None:
     _validate_state_identity(path, payload)
     if payload.get("disposition") != "retired_no_replay" or payload.get("provider_retry_forbidden") is not True:
         raise ValueError(f"invalid LordChrist retirement disposition in {path}")
-    publication_id = str(payload.get("publication_id") or "").strip()
-    if not publication_id:
-        raise ValueError(f"LordChrist retirement has no publication_id in {path}")
-    return publication_id
+    sibling_ledger = path.parent / "publication-ledger.json"
+    if not sibling_ledger.is_file():
+        raise ValueError(f"LordChrist retirement has no sibling publication-ledger.json: {path}")
+    from video_channel_manager.lordchrist_research_retirement import load_lordchrist_research_retirement
+    from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger
+
+    ledger_payload = _read_json_object(sibling_ledger)
+    try:
+        ledger = GenericPublicationLedger.model_validate(ledger_payload)
+    except ValidationError as exc:
+        raise ValueError(f"invalid sibling ledger for LordChrist retirement {path}: {exc}") from exc
+    return load_lordchrist_research_retirement(path, ledger=ledger).publication_id
 
 
 def _require_effect_tracks_clear(
     tracks: dict[str, tuple[EffectSnapshot, ...]],
     *,
-    retired_publication_ids: frozenset[str] = frozenset(),
+    retired_publication_ids_by_track: dict[str, frozenset[str]] | None = None,
 ) -> set[str]:
     from video_channel_manager.lordchrist_cross_track_effect_guard import (
         require_no_unresolved_provider_effects_across_tracks,
@@ -1203,10 +1211,9 @@ def _require_effect_tracks_clear(
 
     if not tracks:
         raise ValueError("LordChrist durable state proof contains no provider-effect records")
-    retired_by_track = dict.fromkeys(tracks, retired_publication_ids)
     require_no_unresolved_provider_effects_across_tracks(
         tracks=tracks,
-        retired_publication_ids_by_track=retired_by_track,
+        retired_publication_ids_by_track=retired_publication_ids_by_track or {},
     )
     return {entry.publication_id for entries in tracks.values() for entry in entries}
 
@@ -1215,20 +1222,21 @@ def require_existing_lordchrist_state_clear(paths: Sequence[Path]) -> set[str]:
     if not paths:
         raise ValueError("at least one LordChrist durable state ledger is required")
     tracks: dict[str, tuple[EffectSnapshot, ...]] = {}
-    retired: set[str] = set()
+    retired_by_track: dict[str, frozenset[str]] = {}
     for index, path in enumerate(paths):
+        track_name = f"ledger{index + 1}"
         payload = _read_json_object(path)
         entries = _effect_entries_from_payload(path, payload)
         if not entries:
             raise ValueError(f"LordChrist state file contains no provider-effect entries: {path}")
-        tracks[f"ledger{index + 1}"] = entries
+        tracks[track_name] = entries
         retirement_path = path.parent / "retirement.json"
         if retirement_path.is_file():
             retirement_payload = _read_json_object(retirement_path)
             retired_id = _retired_publication_id(retirement_path, retirement_payload)
             if retired_id is not None:
-                retired.add(retired_id)
-    return _require_effect_tracks_clear(tracks, retired_publication_ids=frozenset(retired))
+                retired_by_track[track_name] = frozenset({retired_id})
+    return _require_effect_tracks_clear(tracks, retired_publication_ids_by_track=retired_by_track)
 
 
 def require_lordchrist_state_root_clear(state_root: Path) -> set[str]:
@@ -1246,16 +1254,18 @@ def require_lordchrist_state_root_clear(state_root: Path) -> set[str]:
         raise ValueError("LordChrist durable state root is incomplete; missing: " + ", ".join(missing))
 
     tracks: dict[str, tuple[EffectSnapshot, ...]] = {}
-    retired: set[str] = set()
+    retired_by_track: dict[str, frozenset[str]] = {}
     for path in sorted(root.rglob("*.json")):
         payload = _read_json_object(path)
         retired_id = _retired_publication_id(path, payload)
         if retired_id is not None:
-            retired.add(retired_id)
+            sibling_key = (path.parent / "publication-ledger.json").relative_to(root).as_posix()
+            existing = retired_by_track.get(sibling_key, frozenset())
+            retired_by_track[sibling_key] = existing | frozenset({retired_id})
         entries = _effect_entries_from_payload(path, payload)
         if entries:
             tracks[path.relative_to(root).as_posix()] = entries
-    return _require_effect_tracks_clear(tracks, retired_publication_ids=frozenset(retired))
+    return _require_effect_tracks_clear(tracks, retired_publication_ids_by_track=retired_by_track)
 
 
 def _minutes_of_day(value: str) -> int:
