@@ -1,0 +1,56 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-charnock-recovery-calendar",
+  "schema_version": 4,
+  "calendar_status": "scheduled",
+  "channel": "@lordchrist",
+  "timezone": "Europe/Moscow",
+  "nominal_time": "12:05",
+  "live_window_start": "12:05",
+  "live_window_end": "13:59",
+  "legacy_manifest_git_blob_sha": "9bbacf42933da605ca8f47a4708d23dd18971a8b",
+  "source_calendar": {
+    "path": "content/telegram/lordchrist/telegraph-v1/charnock/charnock-recovery-calendar-v3-20261124.json",
+    "schema_version": 3,
+    "sha256": "16c179f18ed88162068cd1b198e90502b8da14ac53873a7ae6e607825310cf11"
+  },
+  "verified_exclusion": {
+    "publication_id": "lordchrist-telegraph-charnock-09",
+    "telegram_message_id": 1630
+  },
+  "held_exclusion": {
+    "publication_id": "lordchrist-telegraph-charnock-13",
+    "reason": "independent_telegram_send_hold"
+  },
+  "slots": [
+    {
+      "publication_id": "lordchrist-telegraph-charnock-11",
+      "source_binding_git_blob_sha": "a22485c099b3cb2a69152586ad10c904e0fd131a",
+      "scheduled_on_moscow": "2026-12-22"
+    },
+    {
+      "publication_id": "lordchrist-telegraph-charnock-12",
+      "source_binding_git_blob_sha": "fa73f6d367d82e4f184a496254972f6b5e7515af",
+      "scheduled_on_moscow": "2026-12-25"
+    },
+    {
+      "publication_id": "lordchrist-telegraph-charnock-06",
+      "source_binding_git_blob_sha": "7b7587001e111107e41af7b76eb5be17a9c56d85",
+      "scheduled_on_moscow": "2026-12-29"
+    },
+    {
+      "publication_id": "lordchrist-telegraph-charnock-07",
+      "source_binding_git_blob_sha": "cc50195f04ccfe8087be65b1190b788e13f3119d",
+      "scheduled_on_moscow": "2027-01-01"
+    },
+    {
+      "publication_id": "lordchrist-telegraph-charnock-08",
+      "source_binding_git_blob_sha": "f1c20bb67e3353b87be26c0a1d9740c13a6b1c6f",
+      "scheduled_on_moscow": "2027-01-05"
+    },
+    {
+      "publication_id": "lordchrist-telegraph-charnock-10",
+      "source_binding_git_blob_sha": "7f7d5ff41832cf464dfbf96aa95d8edfc3e9eb05",
+      "scheduled_on_moscow": "2027-01-08"
+    }
+  ]
+}
