@@ -4180,3 +4180,58 @@ def test_preaccepted_initialization_rejects_unaccepted_or_changed_source_without
             automatic=True,
         )
     assert git(state, "rev-parse", "HEAD") == base and not (state / publisher.BATCH_STATE_LEDGER).exists()
+
+
+@pytest.mark.parametrize("interruption", ["after_claim", "during_provider"])
+def test_interrupted_batch_claim_blocks_repeat_without_provider_reconciliation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interruption: str
+) -> None:
+    """Simulate process termination around send against a real local Git remote.
+
+    SystemExit models abrupt control-flow loss, not a real OS kill or GitHub
+    concurrency test. The remote claim, not this process's memory, must block
+    replay even when the provider may have accepted the request.
+    """
+    (publisher, queue, ledger, envelope, state, _origin, evidence), args, calendar, _quality, _items = (
+        _offline_scheduled_batch_fixture(tmp_path, monkeypatch)
+    )
+    git = publisher._state_git
+    predecessor_before = (state / publisher.STATE_LEDGER).read_bytes()
+    calls = []
+    consume = publisher._consume_batch_intent
+
+    def claim_then_interrupt(*a, **kw):
+        consume(*a, **kw)
+        if interruption == "after_claim":
+            raise SystemExit("simulated interruption after durable claim")
+
+    def provider_then_interrupt(_client, **kwargs):
+        calls.append(kwargs)
+        raise SystemExit("simulated interruption during provider request")
+
+    monkeypatch.setattr(publisher, "_consume_batch_intent", claim_then_interrupt)
+    monkeypatch.setattr(publisher, "_api_call", provider_then_interrupt)
+    kwargs = dict(
+        calendar=calendar,
+        predecessor_queue=args["predecessor_queue"],
+        predecessor_ledger=args["predecessor_ledger"],
+        predecessor_ledger_bytes=args["predecessor_ledger_bytes"],
+        item=args["item"],
+        review_path=args["review_path"],
+        review_bytes=args["review_bytes"],
+        github_get=args["github_get"],
+        github_token=args["github_token"],
+    )
+    with pytest.raises(SystemExit, match="simulated interruption"):
+        publisher._send_committed_batch(tmp_path, queue, ledger, envelope, **kwargs)
+    remote = git(state, "ls-remote", "origin", "refs/heads/state/lordchrist-telegram").split()[0]
+    assert json.loads(git(state, "show", f"{remote}:{(evidence / 'claim.json').as_posix()}")) == envelope.model_dump(
+        mode="json"
+    )
+    assert not (state / evidence / "outcome.json").exists()
+    assert len(calls) == (0 if interruption == "after_claim" else 1)
+    monkeypatch.setattr(publisher, "_consume_batch_intent", consume)
+    with pytest.raises(ValueError, match="already has a claim"):
+        publisher._send_committed_batch(tmp_path, queue, ledger, envelope, **kwargs)
+    assert len(calls) == (0 if interruption == "after_claim" else 1)
+    assert (state / publisher.STATE_LEDGER).read_bytes() == predecessor_before
