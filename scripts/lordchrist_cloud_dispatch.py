@@ -1,9 +1,10 @@
 """Independent Linux/cloud trigger that dispatches existing @lordchrist shared writers.
 
-Zero Windows dependency, zero third publishing engine, zero blind retry.
-Never writes to Telegram or Telegraph directly: it only reads protected state
-and GitHub Actions run status, then optionally calls ``workflow_dispatch`` on
-the exact existing guarded ``main`` workflows when a reviewed slot is open.
+No Windows runtime dependency and no third publishing engine. The dispatcher
+never writes to Telegram or Telegraph directly: it reads protected state and
+GitHub Actions run status, then can request the existing guarded ``main``
+workflows during a reviewed slot. A local journal suppresses repeats on one
+persistent host; it is not a distributed lock or proof of downstream delivery.
 
 Default mode is strictly read-only (``--dry-run``). Pass ``--dispatch`` to
 send ``POST /repos/.../actions/workflows/.../dispatches``.
@@ -175,8 +176,15 @@ def _load_journal(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"schema_version": 1, "dispatches": {}}
     data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("dispatches"), dict):
-        raise ValueError("cloud dispatch journal is corrupt; refusing blind dispatch")
+    dispatches = data.get("dispatches") if isinstance(data, dict) else None
+    if (
+        not isinstance(data, dict)
+        or type(data.get("schema_version")) is not int
+        or data["schema_version"] != 1
+        or not isinstance(dispatches, dict)
+        or any(not isinstance(record, dict) for record in dispatches.values())
+    ):
+        raise ValueError("cloud dispatch journal is corrupt or unsupported; refusing dispatch")
     return data
 
 
@@ -192,6 +200,11 @@ def _write_unique_atomic_json(path: Path, payload: dict[str, Any]) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         tmp_path.replace(path)
+        directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     except Exception:
         if created:
             tmp_path.unlink(missing_ok=True)
@@ -259,7 +272,7 @@ def _evaluate_quote_batch(
     if not isinstance(posts, list) or not isinstance(entries, dict) or not isinstance(calendar_slots, list):
         return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_queue_or_ledger_schema")
 
-    # Never skip past an unresolved/failed/uncertain item (strict-next, no blind retry).
+    # Preserve strict-next ordering; do not skip an unresolved or uncertain item.
     target_id: str | None = None
     for post in sorted(posts, key=lambda item: int(item.get("sequence", 0))):
         pub_id = post.get("publication_id")
@@ -515,8 +528,8 @@ def evaluate_and_dispatch(
             ):
                 key = _journal_key(decision.lane, decision.publication_id, decision.slot_key)
                 try:
-                    # Durable pre-dispatch intent MUST land on disk before any remote POST,
-                    # so a timeout/crash after an accepted POST never triggers a second dispatch.
+                    # Persist the intent, including the journal-directory fsync, before POST.
+                    # A later tick on this host will then block an ambiguous outcome pending reconcile.
                     journal["dispatches"][key] = {
                         "status": "intent",
                         "workflow": decision.workflow,
