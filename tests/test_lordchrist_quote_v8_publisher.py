@@ -763,6 +763,28 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
             return_value=None,
         ),
     ):
+        # Missing or tampered root v6 ledger bytes must fail closed before writing intent.
+        with pytest.raises(ValueError, match="root v6 ledger bytes"):
+            publisher._persist_batch_intent(
+                ws,
+                v8_ctx.queue,
+                v8_pending,
+                prepared,
+                envelope,
+                predecessor_ledger_bytes=v7_bytes,
+                track=publisher._V8_BATCH_TRACK,
+            )
+        with pytest.raises(ValueError, match="exact committed ledgers"):
+            publisher._persist_batch_intent(
+                ws,
+                v8_ctx.queue,
+                v8_pending,
+                prepared,
+                envelope,
+                predecessor_ledger_bytes=v7_bytes,
+                track=publisher._V8_BATCH_TRACK,
+                root_ledger_bytes=v6_bytes + b" ",
+            )
         publisher._persist_batch_intent(
             ws,
             v8_ctx.queue,
@@ -771,6 +793,7 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
             envelope,
             predecessor_ledger_bytes=v7_bytes,
             track=publisher._V8_BATCH_TRACK,
+            root_ledger_bytes=v6_bytes,
         )
         publisher._consume_batch_intent(
             ws,
@@ -799,6 +822,36 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
                 )
             )
 
+        # Missing or tampered root v6 ledger bytes must fail closed before writing outcome.
+        with pytest.raises(ValueError, match="root v6 ledger bytes"):
+            publisher._persist_batch_provider_outcome(
+                ws,
+                v8_ctx.queue,
+                prepared,
+                envelope,
+                predecessor_queue=v7_queue,
+                predecessor_ledger=v7_ledger,
+                predecessor_ledger_bytes=v7_bytes,
+                message=None,
+                observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+                track=publisher._V8_BATCH_TRACK,
+                root_ledger=v6_ledger,
+            )
+        with pytest.raises(ValueError, match="exact committed ledgers"):
+            publisher._persist_batch_provider_outcome(
+                ws,
+                v8_ctx.queue,
+                prepared,
+                envelope,
+                predecessor_queue=v7_queue,
+                predecessor_ledger=v7_ledger,
+                predecessor_ledger_bytes=v7_bytes,
+                message=None,
+                observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+                track=publisher._V8_BATCH_TRACK,
+                root_ledger=v6_ledger,
+                root_ledger_bytes=v6_bytes + b" ",
+            )
         # Record uncertain outcome (timeout) -> v8 ledger stays unknown/may_exist; v6 & v7 untouched.
         outcome = publisher._persist_batch_provider_outcome(
             ws,
@@ -812,6 +865,7 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
             observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
             track=publisher._V8_BATCH_TRACK,
             root_ledger=v6_ledger,
+            root_ledger_bytes=v6_bytes,
         )
         assert outcome["state"] == "unknown"
         assert outcome["provider_effect"] == "may_exist"
@@ -836,6 +890,7 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
                 observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
                 track=publisher._V8_BATCH_TRACK,
                 root_ledger=v6_ledger,
+                root_ledger_bytes=v6_bytes,
             )
     # Verify rendered HTML matches Format-A for A12.
     rich, plain, _entities = publisher.make_rendered_batch(v8_ctx.queue.posts[0])
