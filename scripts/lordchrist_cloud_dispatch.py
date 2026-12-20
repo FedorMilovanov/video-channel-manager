@@ -283,13 +283,6 @@ def _verify_v8_predecessor(
             action="evidence_unknown",
             reason="invalid_v7_predecessor_schema",
         )
-    queue_digest = v7_ledger.get("queue_digest")
-    if not isinstance(queue_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", queue_digest) is None:
-        return DispatchDecision(
-            lane="quote-batch",
-            action="evidence_unknown",
-            reason="invalid_v7_predecessor_queue_digest",
-        )
     required_ids: list[str] = list(QUOTE_V8_REQUIRED_PREDECESSORS)
     for post in sorted(posts, key=lambda item: int(item.get("sequence", 0))):
         pub_id = post.get("publication_id")
@@ -368,6 +361,12 @@ def _evaluate_quote_batch(
                 reason="v8_release_id_mismatch",
             )
         v7_digest = v7_ledger.get("queue_digest")
+        if not isinstance(v7_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", v7_digest) is None:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="v8_predecessor_queue_digest_invalid",
+            )
         if queue.get("predecessor_queue_digest") != v7_digest:
             return DispatchDecision(
                 lane="quote-batch",
