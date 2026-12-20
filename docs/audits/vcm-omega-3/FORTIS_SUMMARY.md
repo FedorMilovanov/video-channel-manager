@@ -1,6 +1,6 @@
 # VCM OMEGA III — FORTIS (`251c92ad`) Production Remediation
 
-**Branch:** `arena/251c92ad-video-channel-manager` (branched from `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`; synced through `origin/main@1923ef804a2dcba4016badc1d4ee589225aa02c1`, including VERITAS PR #1314, AXIOM PR #1316, quote-batch PR #1317, owner-authorized content PR #1318, and main updates through PR #1320)
+**Branch:** `arena/251c92ad-video-channel-manager` (branched from `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`; original sync included VERITAS PR #1314, AXIOM PR #1316, quote-batch PR #1317 and owner-authorized content PR #1318; PR #1315 was later merged as `0e57a851`; follow-up base is `origin/main@68f77151` after PR #1321; VK source/test/cert commit in PR #1323 is `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`)
 **Zone:** VK locks · Windows/POSIX PID safety · concurrency resilience · receipt preservation · safe recovery after an unknown send outcome.
 **Принцип:** ноль предположений; каждый пункт — запущенным кодом или цитатой исходника. MERGED/зелёный CI/HTTP 200 — не доказательство.
 
@@ -22,7 +22,7 @@
 **Исправление (patch AXIOM, принят без дублирования):**
 - lock-файл становится `"<host> <pid> <nonce>\n"`;
 - захват только если host совпал и `_pid_is_running(pid)` доказуемо `False` (legacy-формат `"<pid> <nonce>"` тоже обрабатывается);
-- reclaimers синхронизируются process-local mutex + постоянный sidecar с OS advisory lock (`fcntl.flock` POSIX / `msvcrt.locking` Windows); пока sidecar удерживается, lock-файл повторно читается и PID перепроверяется. Перед quarantine читается payload и file identity (`device/inode/mtime_ns/size`); после `os.replace` полный snapshot повторно сверяется до unlink, а изменённый owner-файл возвращается на исходный путь. Это закрывает окна между первым probe, сериализацией, заменой pathname и удалением; sidecar намеренно не удаляется, иначе unlink locked inode мог бы разделить ожидающих по разным inode; kernel освобождает блокировку при завершении процесса;
+- lock acquisition, stale recovery и release сериализуются process-local mutex + постоянным OS-advisory sidecar на **весь срок жизни `_mutation_lock`**; guard использует общие `_try_acquire_os_lock` / `_release_os_lock` из `platforms/vk/lock` и сохраняет исторический суффикс `.reclaim`. Перед quarantine и после `os.replace` сверяется полный snapshot (`device/inode/mtime_ns/size/payload`) и PID перепроверяется; изменённый owner восстанавливается через hard link только если исходный pathname свободен, новый путь владельца не перезаписывается. Release проверяет inode, host, PID и nonce. Sidecar намеренно не удаляется, иначе unlink locked inode мог бы разделить ожидающих по разным inode; kernel снимает блокировку при завершении процесса;
 - возраст остаётся лишь грасом для пустого/битого lock-файла, а не основанием для кражи;
 - PID-проба — через lazy import `platforms/vk/lock._pid_is_running` (на Windows `os.kill` = `TerminateProcess`, поэтому прямой `os.kill(pid,0)` недопустим).
 
@@ -93,14 +93,16 @@ VERITAS в ревью PR #1315 сообщил, что мутант «release н�
 
 ## 7. Воспроизводимость и границы
 
-- RED в обоих verifier'ах воспроизводится **из коммита базы ветки `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`** (не из `HEAD`), поэтому проверка не деградирует после применения исправления.
-- Патчи `01…03` воспроизводят FORTIS-дельту на базе `0fd98ad1…`; `04` — main-sync quote-batch adapter, `05` — дополнительные workflow-читатели claim/lease на `origin/main@1923ef804a2dcba4016badc1d4ee589225aa02c1`. `verify/fortis_patch_reproduction.py` повторяет обе цепочки: 8/8 исходно-базовых путей и 20/20 main-synced путей побайтово совпали с текущим деревом; лог — `verify/fortis_patch_reproduction.log`.
-- Текущая локальная регрессия: девять затронутых test files — **321 passed**; полный CI-style run `PYTHONPATH=src /tmp/vcmvenv/bin/python -m pytest --cov=video_channel_manager --cov-report=term-missing --cov-report=json:coverage.json` — **7680 passed, 5 skipped, 27 subtests** (242.27 s).
-- Текущий coverage ratchet — **356/356 модулей** на/выше неизменённых порогов, total **90.731583%**; `telegram_dispatch_claim.py` — 90.81%, `flood_control.py` — 95.21%. Порог в `docs/operations/coverage-ratchet.json` не снижался.
-- `ruff check .`, `ruff format --check .` (1659 файлов) и `mypy src --show-error-codes` (356 файлов) — чисто; YAML обоих workflow разобран, extracted Legendary Poet step проходит `bash -n`.
-- F_M13/F_M14 and full mutation certification — **14/14 KILLED**; patch reproduction — 8/8 original-base и 20/20 main-synced файлов byte-identical. Локально симулирована Windows `msvcrt` ветка, но реальный Windows Python runtime остаётся NOT VERIFIED.
+- RED в обоих verifier'ах воспроизводится **из коммита исходной базы ветки `0fd98ad1fc3ee7ab91d968da440d6dbdaece1c6f`** (не из HEAD), поэтому исходное доказательство не деградирует после применения исправления.
+- Исторический patch-reproduction checkpoint (`verify/fortis_patch_reproduction.py`) охватывал 8/8 исходно-базовых и 20/20 main-synced путей; он относится к раннему FORTIS snapshot, не к follow-up диффу ниже.
+- **Текущий follow-up snapshot:** PR #1323, code commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`, parent/base `origin/main@68f77151dc63b135ffce64fa9d9f27e2cd798d0b` (merge PR #1321). Diff code commit относительно базы ограничен тремя файлами: `flood_control.py`, `test_vk_flood_control.py`, `fortis_mutation_certification.py`.
+- На дереве code commit: целевой VK lock suite — **70 passed**; полный suite — **7700 passed, 5 skipped, 27 subtests**; coverage **90.739490% (53745/59230)**. Coverage ratchet подтвердил **356/356 модулей** на/выше неизменённых порогов; `flood_control.py` — **94.791667%**. `docs/operations/coverage-ratchet.json` не менялся.
+- H09 — **4/4**, H12 — **3/3**, mutation certification — **14/14 mutants killed**; сертификационный скрипт подтвердил byte-identical восстановление наблюдаемых файлов.
+- Mypy для `flood_control.py`, Ruff check, Ruff format check для трёх изменённых файлов и `git diff --check` — прошли. Локальный полный suite запускался на Python 3.11 с Playwright/Pillow не установленными (5 ожидаемых skips), без изменения coverage floors.
+- **Hosted checks на исходном exact code head `7500a6dc…`: 14/14 SUCCESS** на PR #1323; в том числе quality 3.11/3.12/3.13, PowerShell Linux 7 и Windows 5.1/7, secret scan и связанные quality/delivery workflows. Это точный исходный коммит с тремя проверенными code/test/cert файлами. CI не заменяет проверку реального Python runtime под Windows: локально `msvcrt`-ветка симулирована, настоящий Windows Python runtime не запускался.
+- Реальные публикации и VK/Telegram provider mutations не выполнялись; проверки — локальные fixtures/mocks и hosted quality checks.
 - Исторические 33 Ruff замечания в audit-скриптах были исправлены, а не подавлены конфигом; `# noqa: E402` — по установленному в репозитории образцу.
-- `repro/OUTPUTS.txt` сохранён как снимок OMEGA II; повторный прогон в исправленном дереве — `repro/OUTPUTS_AFTER_REMEDIATION.txt` (h09 теперь `second process refused` — это и есть регрессионное доказательство).
+- `repro/OUTPUTS.txt` сохранён как снимок OMEGA II; повторный прогон в исправленном дереве — `repro/OUTPUTS_AFTER_REMEDIATION.txt` (H09 теперь `second process refused` — регрессионное доказательство).
 
 ## 8. Явно не трогали (чтобы дефект не потерялся)
 
@@ -119,8 +121,9 @@ VERITAS в ревью PR #1315 сообщил, что мутант «release н�
 - VERITAS (`a0915097`): независимая проверка этой ветки; мутационное тестирование новых тестов.
 - CHRONOS: владелец Charnock (H05/H06/H07) — патчи переданы, не применены.
 - MAIN не обходился; реальных публикаций и provider mutations не выполнялось.
-- Ветка локально синхронизирована merge-коммитом `36b76b3005ba1be49cb94876abf58ab555b3340b` с `origin/main@1923ef804a2dcba4016badc1d4ee589225aa02c1` (включая обновления main после #1318); четыре пересекающих диапазон main-файла были не связаны с FORTIS и смёржились автоматически. Обновлённый patch stack независимо воспроизводит 8/8 исходно-базовых и 20/20 main-synced файлов; локальные проверки описаны в §7 и `verify/fortis_current_tree_validation.log`.
-- **PR #1315** — https://github.com/FedorMilovanov/video-channel-manager/pull/1315 (base `main`, head `arena/251c92ad-video-channel-manager`). На последнем pre-push наблюдении GitHub PR ещё указывал старый published head `107fdb1a`; его проверки не сертифицируют локальный merge и последующую полную owner-snapshot revalidation. Exact-head hosted CI остаётся NOT VERIFIED до push нового HEAD; merge не выполнять. Реальные публикации и provider mutations не запускались.
+- Первоначальная FORTIS main-sync и patch-reproduction запись выше относится к историческому snapshot до merge PR #1321 и не считается проверкой follow-up.
+- **PR #1315** — https://github.com/FedorMilovanov/video-channel-manager/pull/1315 — был MERGED (`0e57a851131b6812dc66d23ff8d5cfee0eb10a9e`); его CI относится к опубликованному тогда head и не сертифицирует последующую правку.
+- **Follow-up PR #1323** — https://github.com/FedorMilovanov/video-channel-manager/pull/1323, base `main@68f77151dc63b135ffce64fa9d9f27e2cd798d0b`, VK source/test/cert commit `7500a6dc4fdb6dcbc6d25e7f39e042e5f42ae681`. На этом точном кодовом коммите hosted checks были **14/14 SUCCESS**; PR остаётся OPEN, `mergeStateStatus=CLEAN`. Не мержить без отдельного указания автора. Реальные публикации и provider mutations не запускались.
 - Charnock-патчи `04`/`05` отозваны. В issue #997 опубликована передача владельцу CHRONOS; эталон — VERITAS patch-3 и указатель `patches/06-charnock-receipt-durability.POINTER.md`, а не конкурирующие FORTIS-патчи.
 
 ## 10. Команды
