@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:77261e43df0464423c3cdae8ab7de732f4042bc33833cf23bfc4625c55ebcaaf",
+  "publication_id": "lordchrist-christmas-a01",
+  "sequence": 1,
+  "intent_id": "protected-git-v1-d69fd9c44f54c95325f5a419c0509e42",
+  "workflow_run_id": "50656593487",
+  "workflow_run_attempt": "1",
+  "github_sha": "21bdfe5f8f1a1b946b3b141467fba27848ff413e",
+  "github_workflow_sha": "21bdfe5f8f1a1b946b3b141467fba27848ff413e",
+  "payload_sha256": "sha256:a5fd7f562f70d6d3647e4ef5b50c7c341babd7785cbc2f7db28305b767e73496",
+  "text": "Христос принял на Себя нашу плоть, чтобы принять на Себя наши грехи.\n\n— Томас Уотсон, «Основы богословия».\n\n#ТомасУотсон #Воплощение #Искупление",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "evening",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-20T17:27:03.138427Z"
+  },
+  "prepared_at_utc": "2026-12-20T17:27:03.138617Z"
+}
