@@ -6,7 +6,7 @@
 
 - **v7 опубликованы (`#1662`, `#1663`) — 2:** `A01`, `A47`.
 - **v8 активированы (`#1363`, `main@08da8011` → `c8d82608`, 21.12 20:00 → 24.12 10:00 MSK) — 6:** `A12`, `A58`, `A29`, `A02`, `A56`, `A23`.
-- **v9 provider-inert candidate (`content/telegram/lordchrist/quote-batch-v9-candidate.json`, НЕ активировано / НЕ утверждено; ориентир 24.12 15:00 → 26.12 20:00 MSK) — 7:** `A09, A13, A17, A21, A25, A50, A52` (все 7: `REVIEW_REQUIRED`, `formal_rights_clearance: false`; для запуска также требуется поддержка `v9` трека в `scripts/lordchrist_quote_v6_publisher.py`, сейчас там только `Literal["v7", "v8"]`).
+- **v9 provider-inert candidate (`content/telegram/lordchrist/quote-batch-v9-candidate.json`, НЕ активировано / НЕ утверждено; ориентир 24.12 20:00 → 27.12 10:00 MSK, без пересечения с QUIZ Series 05 15:00 MSK и Charnock V4 Вт/Пт 12:05–13:59 MSK) — 7:** `A09, A13, A17, A21, A25, A50, A52` (все 7: `REVIEW_REQUIRED`, `formal_rights_clearance: false`; для запуска также требуется поддержка `v9` трека в `scripts/lordchrist_quote_v6_publisher.py`, сейчас там только `Literal["v7", "v8"]`).
 - **Готовые альтернативы с continuous collation в репо (резерв v9/v10) — 2:** `A18, A33`.
 - **Рождественский резерв с конкретной правкой/проверкой — 5:** `A03, A05, A22, A26, A36`.
 - **Внерождественский выпуск (`другой выпуск`) — 13:** `A07, A14, A15, A16, A35, A39, A40, A43, A49, A57, A61, A62, A63`.
