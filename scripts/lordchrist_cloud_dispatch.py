@@ -40,7 +40,11 @@ from video_channel_manager.lordchrist_quote_batch import (
     validate_batch_calendar,
     validate_preaccepted_item_offline,
 )
+from video_channel_manager.telegram_editorial_hold import EditorialExecutionHold, require_execution_not_held
 from video_channel_manager.telegram_evidence import unique_json_object
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+from video_channel_manager.telegram_multichannel_state import GenericPublicationLedger, verify_ledger_against_release
+from video_channel_manager.telegram_publication_freshness import next_publication_freshness
 
 REPO = "FedorMilovanov/video-channel-manager"
 API_BASE = f"https://api.github.com/repos/{REPO}"
@@ -62,6 +66,13 @@ QUOTE_ACTIVATION_SCHEMA = "video-channel-manager.lordchrist-quote-batch-activati
 MAX_DAILY_QUOTES = 3
 _VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
 _UNTOUCHED_PENDING_EFFECTS = frozenset({"impossible", "", "none", "None"})
+
+QUIZ_WORKFLOW = "lordchrist-quiz-series-04-poster.yml"
+QUIZ_ACTIVATION_PATH = "content/telegram/lordchrist/quiz/active-series.json"
+QUIZ_DIRECTORY = "content/telegram/lordchrist/quiz"
+_QUIZ_SERIES_RE = re.compile(r"^lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])$")
+_QUIZ_PUBLICATION_ID_RE = re.compile(r"^lordchrist-quiz-s(?:0[5-9]|[1-9][0-9])-[a-z0-9][a-z0-9-]*$")
+
 _PENDING_RETRY_BARRIER_FIELDS = (
     "intent_id",
     "dispatch_mode",
@@ -144,7 +155,7 @@ class StdlibGitHubClient:
         url = f"{API_BASE}/{path.lstrip('/')}"
         request = urllib.request.Request(url, headers=self._headers(), method="GET")
         with self._opener.open(request, timeout=self._timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+            return json.loads(response.read().decode("utf-8"), object_pairs_hook=unique_json_object)
 
     def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
         url = f"{API_BASE}/actions/workflows/{workflow_file}/dispatches"
@@ -1200,6 +1211,96 @@ def _evaluate_quote_batch(
     )
 
 
+def _evaluate_quiz(
+    client: GitHubClient,
+    *,
+    main_sha: str,
+    now_utc: datetime,
+    journal: dict[str, Any],
+) -> DispatchDecision:
+    """Select one due active future quiz; this does not authorize provider access.
+
+    The target workflow must recheck approval, target, history and durable state
+    under the existing writer lock. A missing activation means no future series.
+    """
+    try:
+        activation = _read_repo_json(client, QUIZ_ACTIVATION_PATH, ref=main_sha)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return DispatchDecision(lane="quiz", action="noop", reason="no_future_series_activation")
+        raise
+    if (
+        set(activation) != {"schema_name", "schema_version", "series_id", "release_digest", "automatic_execution"}
+        or activation.get("schema_name") != "video-channel-manager.lordchrist-quiz-activation"
+        or type(activation.get("schema_version")) is not int
+        or activation["schema_version"] != 1
+        or activation.get("automatic_execution") is not True
+    ):
+        return DispatchDecision(lane="quiz", action="blocked", reason="invalid_future_series_activation")
+    series_id = activation.get("series_id")
+    if not isinstance(series_id, str) or _QUIZ_SERIES_RE.fullmatch(series_id) is None:
+        return DispatchDecision(lane="quiz", action="blocked", reason="invalid_future_series_id")
+    release = GenericReleaseQueue.model_validate(
+        _read_repo_json(client, f"{QUIZ_DIRECTORY}/{series_id}-runtime.json", ref=main_sha)
+    )
+    ledger = GenericPublicationLedger.model_validate(
+        _read_repo_json(client, f"{QUIZ_DIRECTORY}/{series_id}-ledger.json", ref=STATE_BRANCH)
+    )
+    if (
+        not release.release_authorized
+        or release.release_id != f"{series_id}-v1"
+        or release.digest != activation.get("release_digest")
+        or release.project_key != "lord-god-strength"
+        or release.channel_username.casefold() != "@lordchrist"
+        or release.chat_id != -1001295216957
+        or release.target_binding_sha256 is None
+        or any(getattr(item.payload, "poll_type", None) != "quiz" for item in release.items)
+    ):
+        return DispatchDecision(lane="quiz", action="blocked", reason="future_series_release_mismatch")
+    try:
+        require_execution_not_held(release)
+    except EditorialExecutionHold:
+        return DispatchDecision(lane="quiz", action="blocked", reason="quiz_execution_held")
+    verify_ledger_against_release(ledger, release)
+    if any(
+        entry.state in {"unknown", "dispatching"} or entry.provider_effect == "may_exist"
+        for entry in ledger.entries.values()
+    ):
+        return DispatchDecision(lane="quiz", action="blocked", reason="unresolved_quiz_effect_requires_reconcile")
+    due = next_publication_freshness(release, ledger, now=now_utc, max_lag_minutes=360)
+    if not due.eligible or due.publication_id is None or due.scheduled_at_utc is None:
+        return DispatchDecision(lane="quiz", action="noop", reason=due.reason, publication_id=due.publication_id)
+    publication_id = due.publication_id
+    slot_key = due.scheduled_at_utc.isoformat()
+    prior = _journal_gate(journal, lane="quiz", publication_id=publication_id, slot_key=slot_key)
+    if prior is not None:
+        return prior
+    if _has_active_run(client, QUIZ_WORKFLOW):
+        return DispatchDecision(
+            lane="quiz",
+            action="noop",
+            reason="workflow_run_active",
+            publication_id=publication_id,
+            slot_key=slot_key,
+        )
+    return DispatchDecision(
+        lane="quiz",
+        action="dispatch",
+        reason="fresh_future_quiz_strict_next",
+        workflow=QUIZ_WORKFLOW,
+        publication_id=publication_id,
+        slot_key=slot_key,
+        inputs={
+            "operation": "publish-exact-slot",
+            "series_id": series_id,
+            "publication_id": publication_id,
+            "release_digest": release.digest,
+            "source_main_sha": main_sha,
+            "confirm": f"PUBLISH-SLOT:@lordchrist:{series_id}:{publication_id}",
+        },
+    )
+
+
 def _evaluate_charnock_v4(
     client: GitHubClient,
     *,
@@ -1315,6 +1416,7 @@ def evaluate_and_dispatch(
         for lane_name, evaluator in (
             ("quote-batch", _evaluate_quote_batch),
             ("charnock-v4", _evaluate_charnock_v4),
+            ("quiz", _evaluate_quiz),
         ):
             try:
                 decision = evaluator(client, main_sha=main_sha, now_utc=now_utc, journal=journal)
@@ -1410,15 +1512,6 @@ def evaluate_and_dispatch(
                     )
             decisions.append(decision)
 
-        # Series 04 expired on 2026-12-15; never auto-dispatch without a new reviewed release.
-        decisions.append(
-            DispatchDecision(
-                lane="quiz",
-                action="noop",
-                reason="series_04_expired_no_authority",
-            )
-        )
-
         return {
             "observed_at": now_utc.astimezone(UTC).isoformat(),
             "main_sha": main_sha,
@@ -1501,36 +1594,45 @@ def _report_exit_code(report: Any, *, expected_mode: str | None = None) -> int:
         publication_id = lane.get("publication_id")
         slot_key = lane.get("slot_key")
         inputs = lane.get("inputs")
-        if lane_name == "quiz" and any(
-            key in lane for key in {"workflow", "publication_id", "slot_key", "inputs", "http_status"}
-        ):
-            return 1
-        if workflow is not None and (
-            lane_name == "quiz" or workflow != (QUOTE_WORKFLOW if lane_name == "quote-batch" else CHARNOCK_WORKFLOW)
-        ):
+        expected_workflow = {
+            "quote-batch": QUOTE_WORKFLOW,
+            "charnock-v4": CHARNOCK_WORKFLOW,
+            "quiz": QUIZ_WORKFLOW,
+        }[lane_name]
+        if workflow is not None and workflow != expected_workflow:
             return 1
         if publication_id is not None:
-            if lane_name == "quiz":
-                return 1
-            id_pattern = _QUOTE_ID_RE if lane_name == "quote-batch" else _CHARNOCK_ID_RE
+            id_pattern = {
+                "quote-batch": _QUOTE_ID_RE,
+                "charnock-v4": _CHARNOCK_ID_RE,
+                "quiz": _QUIZ_PUBLICATION_ID_RE,
+            }[lane_name]
             if not isinstance(publication_id, str) or not id_pattern.fullmatch(publication_id):
                 return 1
         if slot_key is not None:
             if not isinstance(slot_key, str):
                 return 1
-            date_part = slot_key.partition(":")[0]
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_part):
-                return 1
-            try:
-                if date.fromisoformat(date_part).isoformat() != date_part:
+            if lane_name == "quiz":
+                try:
+                    quiz_slot = datetime.fromisoformat(slot_key.replace("Z", "+00:00"))
+                except ValueError:
                     return 1
-            except ValueError:
-                return 1
-            if lane_name == "quote-batch":
-                if slot_key.partition(":")[2] not in _VALID_QUOTE_SLOTS:
+                if quiz_slot.tzinfo is None or quiz_slot.utcoffset() is None:
                     return 1
-            elif slot_key != date_part:
-                return 1
+            else:
+                date_part = slot_key.partition(":")[0]
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_part):
+                    return 1
+                try:
+                    if date.fromisoformat(date_part).isoformat() != date_part:
+                        return 1
+                except ValueError:
+                    return 1
+                if lane_name == "quote-batch":
+                    if slot_key.partition(":")[2] not in _VALID_QUOTE_SLOTS:
+                        return 1
+                elif slot_key != date_part:
+                    return 1
         if inputs is not None and (
             not isinstance(inputs, dict)
             or not inputs
@@ -1539,9 +1641,6 @@ def _report_exit_code(report: Any, *, expected_mode: str | None = None) -> int:
             return 1
 
         if action == "dispatch":
-            if lane_name not in {"quote-batch", "charnock-v4"}:
-                return 1
-            expected_workflow = QUOTE_WORKFLOW if lane_name == "quote-batch" else CHARNOCK_WORKFLOW
             if (
                 workflow != expected_workflow
                 or publication_id is None
@@ -1549,15 +1648,36 @@ def _report_exit_code(report: Any, *, expected_mode: str | None = None) -> int:
                 or not isinstance(inputs, dict)
             ):
                 return 1
-            expected_inputs = (
-                {
+            if lane_name == "quote-batch":
+                expected_inputs = {
                     "action": "publish-batch",
                     "publication_id": publication_id,
                     "confirm": f"PUBLISH-BATCH:{publication_id}",
                 }
-                if lane_name == "quote-batch"
-                else {"publication_id": publication_id, "confirm": CHARNOCK_DISPATCH_CONFIRM}
-            )
+            elif lane_name == "charnock-v4":
+                expected_inputs = {"publication_id": publication_id, "confirm": CHARNOCK_DISPATCH_CONFIRM}
+            else:
+                series_id = inputs.get("series_id")
+                release_digest = inputs.get("release_digest")
+                if (
+                    not isinstance(series_id, str)
+                    or _QUIZ_SERIES_RE.fullmatch(series_id) is None
+                    or not isinstance(publication_id, str)
+                    or _QUIZ_PUBLICATION_ID_RE.fullmatch(publication_id) is None
+                    or not publication_id.startswith(f"lordchrist-quiz-s{series_id.rsplit('-', 1)[1]}-")
+                    or not isinstance(release_digest, str)
+                    or re.fullmatch(r"sha256:[0-9a-f]{64}", release_digest) is None
+                    or inputs.get("source_main_sha") != main_sha
+                ):
+                    return 1
+                expected_inputs = {
+                    "operation": "publish-exact-slot",
+                    "series_id": series_id,
+                    "publication_id": publication_id,
+                    "release_digest": release_digest,
+                    "source_main_sha": main_sha,
+                    "confirm": f"PUBLISH-SLOT:@lordchrist:{series_id}:{publication_id}",
+                }
             if inputs != expected_inputs:
                 return 1
             if mode == "dispatch":

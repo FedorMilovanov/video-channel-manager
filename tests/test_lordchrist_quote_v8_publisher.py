@@ -398,10 +398,8 @@ def _setup_workspace(
     return ws, state_root, v6_queue, v6_ledger, v6_bytes, v7_queue, v7_ledger, v7_bytes, v8_queue
 
 
-def test_repo_keeps_v8_inactive_and_v7_intact() -> None:
-    """Guardrail: this PR does NOT activate v8 early or modify v7."""
-    assert not (ROOT / publisher.V8_ACTIVATION_PATH).exists()
-    assert publisher.load_v8_release_context(ROOT) is None
+def test_repo_v8_activation_binds_exact_v7_and_keeps_candidate_frozen() -> None:
+    """Owner-authorized v8 activation binds exact terminal v7 while leaving v7 and frozen candidate intact."""
     v7 = publisher.load_batch_release_context(ROOT)
     assert v7 is not None
     assert v7.queue.release_id == "lordchrist-quote-v7-christmas-2026"
@@ -410,6 +408,15 @@ def test_repo_keeps_v8_inactive_and_v7_intact() -> None:
     assert candidate["release_state"] == "provider_inert_candidate"
     assert candidate["release_authorized"] is False
     assert candidate["provider_writes_authorized"] is False
+    v8 = publisher.load_v8_release_context(ROOT)
+    assert v8 is not None
+    assert v8.queue.release_id == "lordchrist-quote-v8-christmas-2026"
+    assert v8.queue.predecessor_queue_digest == v7.queue.digest
+    assert (
+        v8.queue.predecessor_ledger_sha256 == "sha256:6e95c954060a0c4373f9b289c34c10cff83d6f7f2a545d8ded8fb26e4ada8c5a"
+    )
+    assert [post.research_id for post in v8.queue.posts] == ["A12", "A58", "A29", "A02", "A56", "A23"]
+    assert v8.activation_version == 2
 
 
 def test_v8_inactive_preserves_v7_selection(tmp_path: Path) -> None:

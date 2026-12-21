@@ -5,6 +5,7 @@ import json
 import os
 import urllib.error
 from datetime import UTC, datetime
+from email.message import Message
 from pathlib import Path
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -102,6 +103,8 @@ class _RepoBackedClient:
             return _b64(self.charnock_calendar)
         if path.startswith(f"contents/{cd.CHARNOCK_LEDGER_PATH}?"):
             return _b64(self.charnock_ledger)
+        if path.startswith(f"contents/{cd.QUIZ_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 404, "not found", Message(), None)
         if path.startswith("actions/workflows/"):
             return {"workflow_runs": [{"status": "completed"}]}
         raise AssertionError(f"unexpected GET {path}")
@@ -937,6 +940,12 @@ def _report_contract_fixture(mode: str, *, dispatch_lane: str | None = None) -> 
         "reason": "no_charnock_slot_today",
         "dispatched": False,
     }
+    quiz = {
+        "lane": "quiz",
+        "action": "noop",
+        "reason": "no_future_series_activation",
+        "dispatched": False,
+    }
     if dispatch_lane == "quote-batch":
         publication_id = "lordchrist-christmas-a01"
         quote.update(
@@ -971,17 +980,36 @@ def _report_contract_fixture(mode: str, *, dispatch_lane: str | None = None) -> 
         )
         if mode == "dispatch":
             charnock["http_status"] = 204
+    elif dispatch_lane == "quiz":
+        series_id = "lordchrist-quiz-series-05"
+        publication_id = "lordchrist-quiz-s05-test-0"
+        quiz.update(
+            {
+                "action": "dispatch",
+                "reason": "fresh_future_quiz_strict_next",
+                "workflow": cd.QUIZ_WORKFLOW,
+                "publication_id": publication_id,
+                "slot_key": "2026-12-23T10:00:00+00:00",
+                "inputs": {
+                    "operation": "publish-exact-slot",
+                    "series_id": series_id,
+                    "publication_id": publication_id,
+                    "release_digest": "sha256:" + ("0" * 64),
+                    "source_main_sha": "b" * 40,
+                    "confirm": f"PUBLISH-SLOT:@lordchrist:{series_id}:{publication_id}",
+                },
+                "dispatched": mode == "dispatch",
+            }
+        )
+        if mode == "dispatch":
+            quiz["http_status"] = 204
     elif dispatch_lane is not None:
         raise ValueError(f"unsupported test lane: {dispatch_lane}")
     return {
         "observed_at": "2026-12-20T20:05:00+00:00",
         "main_sha": "b" * 40,
         "mode": mode,
-        "lanes": [
-            quote,
-            charnock,
-            {"lane": "quiz", "action": "noop", "reason": "series_04_expired_no_authority", "dispatched": False},
-        ],
+        "lanes": [quote, charnock, quiz],
     }
 
 
@@ -1071,6 +1099,8 @@ def _malformed_report(case: str) -> Any:
         (_report_contract_fixture("dry-run", dispatch_lane="quote-batch"), (), 0, False),
         (_report_contract_fixture("dispatch", dispatch_lane="charnock-v4"), ("--dispatch",), 0, True),
         (_report_contract_fixture("dry-run", dispatch_lane="charnock-v4"), (), 0, False),
+        (_report_contract_fixture("dispatch", dispatch_lane="quiz"), ("--dispatch",), 0, True),
+        (_report_contract_fixture("dry-run", dispatch_lane="quiz"), (), 0, False),
         (_report_contract_fixture("dispatch"), (), 1, False),
         (_blocked_report_fixture(), ("--dispatch",), 1, True),
     ],
@@ -1081,6 +1111,8 @@ def _malformed_report(case: str) -> Any:
         "quote-dry-run-preview",
         "charnock-dispatch-sent",
         "charnock-dry-run-preview",
+        "quiz-dispatch-sent",
+        "quiz-dry-run-preview",
         "mode-does-not-match-cli",
         "blocked-lane-is-nonzero",
     ],
@@ -1347,6 +1379,26 @@ def _batch_activation_payload(
         "automatic_execution": True,
         "intake_schema": "preaccepted-v1",
     }
+
+
+def test_github_client_rejects_duplicate_api_keys_before_any_dispatch(tmp_path: Path) -> None:
+    import io
+
+    class DuplicateApiOpener:
+        def open(self, request: Any, timeout: float) -> io.BytesIO:
+            assert request.method == "GET"
+            return io.BytesIO(b'{"ref":"refs/heads/main","object":{"sha":"a","sha":"b"}}')
+
+    client = cd.StdlibGitHubClient("fixture-token")
+    client._opener = DuplicateApiOpener()  # type: ignore[assignment]
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        client.get_json("git/ref/heads/main")
+    report = cd.evaluate_and_dispatch(
+        client, now_utc=datetime(2026, 12, 20, 17, 5, tzinfo=UTC), state_dir=tmp_path, execute=True
+    )
+    assert report["status"] == "evidence_unknown"
+    assert report["lanes"] == []
+    assert not (tmp_path / "cloud-dispatch-journal.json").exists()
 
 
 class _V8AwareClient(_RepoBackedClient):
