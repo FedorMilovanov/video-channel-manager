@@ -167,9 +167,18 @@ class LordchristQuizSeriesSpec(BaseModel):
             raise ValueError("quiz series publication_id values must be unique")
         if any(item.layout != "v2" for item in self.items):
             raise ValueError("quiz series items must use the clean layout v2")
-        for previous, current in zip(self.items, self.items[1:], strict=False):
-            if current.scheduled_at - previous.scheduled_at != timedelta(days=2):
+        series_number = int(self.series_id.rsplit("-", 1)[-1])
+        allowed_steps = (timedelta(days=2),) if series_number <= 4 else (timedelta(days=1), timedelta(days=2))
+        expected_step = self.items[1].scheduled_at - self.items[0].scheduled_at
+        if expected_step not in allowed_steps:
+            if series_number <= 4:
                 raise ValueError("quiz series items must be scheduled exactly two days apart")
+            raise ValueError("future quiz series items must be scheduled uniformly one or two days apart")
+        for previous, current in zip(self.items, self.items[1:], strict=False):
+            if current.scheduled_at - previous.scheduled_at != expected_step:
+                if series_number <= 4:
+                    raise ValueError("quiz series items must be scheduled exactly two days apart")
+                raise ValueError("future quiz series items must be scheduled uniformly one or two days apart")
         return self
 
 
