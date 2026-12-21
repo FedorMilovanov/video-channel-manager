@@ -266,6 +266,61 @@ OWNER_SERIES04_APPROVED_ITEMS = (
     ("lordchrist-quiz-s04-adam-christ", "sha256:9c07f4f7084f6ffcf86598153885d1df1f2fba7b773535b807fc0450aeb902ec"),
 )
 
+OWNER_SERIES05_POLICY_URL = (
+    "https://github.com/FedorMilovanov/video-channel-manager/issues/1009#issuecomment-7907733184"
+)
+OWNER_SERIES05_POLICY_COMMENT_ID = 7907733184
+OWNER_SERIES05_DECISION_URL = "https://github.com/FedorMilovanov/video-channel-manager/pull/1342"
+OWNER_SERIES05_DECISION_PR_NUMBER = 1342
+OWNER_SERIES05_DECISION_MERGED_COMMIT_SHA = "72337150b2e2f0b35242420104bfc0acd4e54df8"
+OWNER_SERIES05_AUTHORIZATION = (
+    "Owner-authorized publish-first rollout of lordchrist-quiz-series-05 on 2026-12-21 "
+    "without independent PR APPROVED requirement; 10 Christmas items (48h schedule starting "
+    "2026-12-22 15:00 MSK, layout v2, trainer CTA), human review follows verified Telegram publication."
+)
+OWNER_SERIES05_APPROVED_ITEMS = (
+    (
+        "lordchrist-quiz-s05-matthew1-missing-kings",
+        "sha256:6940feecb6f8c887befd030da883c9b2e69c2c3e2e8ee61c01591f9bae528477",
+    ),
+    (
+        "lordchrist-quiz-s05-origen-chrysostom-star",
+        "sha256:712cc1b9b1253efcc133fee5e4479523c947c2a10dbd39597c75ec5baf587dca",
+    ),
+    (
+        "lordchrist-quiz-s05-hosea11-exodus-typology",
+        "sha256:57d08d69ae92184f15220fac79aff2bb819ff29140a9268681cd3fe165b741db",
+    ),
+    (
+        "lordchrist-quiz-s05-magnificat-hannah-vow",
+        "sha256:d558096767f16d726da216664ca5f6aaec502a68f79b601b2929b9b54cde5c5d",
+    ),
+    (
+        "lordchrist-quiz-s05-julian-2100-to-2101",
+        "sha256:d6e7fb6f7af15e6bb77d12c7442c260c72b8216172ded52353e6e509c70be40f",
+    ),
+    (
+        "lordchrist-quiz-s05-luke2-eudokia-letter",
+        "sha256:ac3956384c8f92f86291754429c1650e0fa32e1c4345c7663accb919616beb86",
+    ),
+    (
+        "lordchrist-quiz-s05-reformation-holidays",
+        "sha256:16a7344ee2ff399265cdc1c888c13013251349d92e899aaa2beed6d82d8392f1",
+    ),
+    (
+        "lordchrist-quiz-s05-leviticus12-two-birds-insight",
+        "sha256:c96b6f903fb1a45141f8967017dba37a746304f9f9a05fdf7a18edc42f87f063",
+    ),
+    (
+        "lordchrist-quiz-s05-ambrose-gigas-psalm18",
+        "sha256:5b293d0c6c1b54294ecdf4c58dbbfe1dff2ab2486d1970f053a7e3e876b4dfd3",
+    ),
+    (
+        "lordchrist-quiz-s05-galatians4-romans8-abba",
+        "sha256:6da985624a99e787f95ecf11876e1cbeb93be3f55c3f9e4478816ccfe5f2ec3e",
+    ),
+)
+
 
 def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) -> None:
     """Fail closed for new quiz releases until each exact item has verified signoff.
@@ -312,31 +367,52 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
         "post_vote_explanation_checked",
     )
     if approval_state == "owner_publish_first_post_publication_human_review":
-        if series.series_id != "lordchrist-quiz-series-04":
+        if series.series_id not in {"lordchrist-quiz-series-04", "lordchrist-quiz-series-05"}:
             raise ValueError(
-                "owner publish-first authorization is restricted to Series 04; "
+                "owner publish-first authorization is restricted to owner-authorized Series 04 and Series 05; "
                 "future series require independent human review"
             )
-        if (
-            signoff.get("owner_policy_decision_url") != OWNER_PUBLISH_FIRST_POLICY_URL
-            or signoff.get("owner_policy_comment_id") != OWNER_PUBLISH_FIRST_COMMENT_ID
-            or signoff.get("owner_policy_pr_number") != OWNER_PUBLISH_FIRST_PR_NUMBER
-            or signoff.get("owner_policy_merged_commit_sha") != OWNER_PUBLISH_FIRST_MERGED_COMMIT_SHA
-            or signoff.get("owner_series_decision_url") != OWNER_SERIES04_DECISION_URL
-            or signoff.get("owner_series_decision_pr_number") != OWNER_SERIES04_DECISION_PR_NUMBER
-            or signoff.get("owner_series_decision_merged_commit_sha") != OWNER_SERIES04_DECISION_MERGED_COMMIT_SHA
-            or signoff.get("owner_series_authorization") != OWNER_SERIES04_AUTHORIZATION
-            or signoff.get("independent_human_pre_publication_review_claimed") is not False
-        ):
-            raise ValueError(
-                "owner publish-first quiz signoff is missing exact policy and series authorization provenance"
-            )
+        if series.series_id == "lordchrist-quiz-series-04":
+            if (
+                signoff.get("owner_policy_decision_url") != OWNER_PUBLISH_FIRST_POLICY_URL
+                or signoff.get("owner_policy_comment_id") != OWNER_PUBLISH_FIRST_COMMENT_ID
+                or signoff.get("owner_policy_pr_number") != OWNER_PUBLISH_FIRST_PR_NUMBER
+                or signoff.get("owner_policy_merged_commit_sha") != OWNER_PUBLISH_FIRST_MERGED_COMMIT_SHA
+                or signoff.get("owner_series_decision_url") != OWNER_SERIES04_DECISION_URL
+                or signoff.get("owner_series_decision_pr_number") != OWNER_SERIES04_DECISION_PR_NUMBER
+                or signoff.get("owner_series_decision_merged_commit_sha") != OWNER_SERIES04_DECISION_MERGED_COMMIT_SHA
+                or signoff.get("owner_series_authorization") != OWNER_SERIES04_AUTHORIZATION
+                or signoff.get("independent_human_pre_publication_review_claimed") is not False
+            ):
+                raise ValueError(
+                    "owner publish-first quiz signoff is missing exact policy and series authorization provenance"
+                )
+            expected_items: tuple[tuple[str, str], ...] = OWNER_SERIES04_APPROVED_ITEMS
+            decision_ref = "PR #1164"
+        else:
+            if (
+                signoff.get("owner_policy_decision_url") != OWNER_SERIES05_POLICY_URL
+                or signoff.get("owner_policy_comment_id") != OWNER_SERIES05_POLICY_COMMENT_ID
+                or signoff.get("owner_series_decision_url") != OWNER_SERIES05_DECISION_URL
+                or signoff.get("owner_series_decision_pr_number") != OWNER_SERIES05_DECISION_PR_NUMBER
+                or signoff.get("owner_series_decision_merged_commit_sha") != OWNER_SERIES05_DECISION_MERGED_COMMIT_SHA
+                or signoff.get("owner_series_authorization") != OWNER_SERIES05_AUTHORIZATION
+                or signoff.get("independent_human_pre_publication_review_claimed") is not False
+            ):
+                raise ValueError(
+                    "owner publish-first quiz signoff is missing exact policy and series authorization provenance"
+                )
+            expected_items = OWNER_SERIES05_APPROVED_ITEMS
+            decision_ref = "PR #1342"
         for spec, review in zip(series.items, reviews, strict=True):
             if not isinstance(review, dict):
                 raise ValueError("future quiz editorial item review must be an object")
             preparer = review.get("prepared_by")
             authorizer = review.get("authorized_by")
             distractor_notes = review.get("distractor_rejections")
+            owner_item_requirements: tuple[str, ...] = requirements if spec.scripture_references else requirements[1:]
+            if spec.historical_references:
+                owner_item_requirements += ("source_context_checked",)
             if (
                 review.get("publication_id") != spec.publication_id
                 or review.get("source_sha256") != spec_source_sha256(spec)
@@ -349,16 +425,17 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
                 or not isinstance(distractor_notes, list)
                 or len(distractor_notes) != 3
                 or any(not isinstance(note, str) or len(note.strip()) < 20 for note in distractor_notes)
-                or any(review.get(field) is not True for field in requirements)
+                or any(review.get(field) is not True for field in owner_item_requirements)
             ):
                 raise ValueError(
                     "future quiz editorial approval missing exact owner publish-first evidence "
                     f"for {spec.publication_id}"
                 )
         authorized_items = tuple((review["publication_id"], review["source_sha256"]) for review in reviews)
-        if authorized_items != OWNER_SERIES04_APPROVED_ITEMS:
+        if authorized_items != expected_items:
+            series_label = "Series 04" if series.series_id == "lordchrist-quiz-series-04" else "Series 05"
             raise ValueError(
-                "owner publish-first signoff differs from the exact Series 04 item set authorized by PR #1164"
+                f"owner publish-first signoff differs from the exact {series_label} item set authorized by {decision_ref}"
             )
         return
 
