@@ -628,7 +628,11 @@ def _exact_json_value_match(left: Any, right: Any) -> bool:
             _exact_json_value_match(left_value, right_value)
             for left_value, right_value in zip(left, right, strict=True)
         )
-    return left == right
+    if left is None:
+        return right is None
+    if isinstance(left, (bool, int, float, str)):
+        return bool(left == right)
+    return False
 
 
 def _v8_candidate_review_items_match(
