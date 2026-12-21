@@ -19,6 +19,44 @@ _INLINE_CODE = re.compile(r"`[^`\n]*`")
 _MARKDOWN_LINK = re.compile(r"(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+[\"'][^\"']*[\"'])?\)")
 _EXTERNAL_SCHEMES = ("http://", "https://", "mailto:", "tel:", "data:")
 _PLACEHOLDERS = {"URL", "EXACT_URL", "EXAMPLE_URL", "PATH", "EXACT_PATH"}
+_IGNORED_SCAN_DIRECTORIES = frozenset(
+    {
+        ".arena",
+        ".cache",
+        ".git",
+        ".local",
+        ".mypy_cache",
+        ".next",
+        ".npm",
+        ".nox",
+        ".nuxt",
+        ".output",
+        ".parcel-cache",
+        ".playwright-cli",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".svelte-kit",
+        ".tox",
+        ".turbo",
+        ".venv",
+        "__pycache__",
+        "build",
+        "coverage",
+        "dist",
+        "node_modules",
+        "out",
+        "target",
+        "venv",
+    }
+)
+
+
+def _repository_files(pattern: str) -> list[Path]:
+    return sorted(
+        path
+        for path in ROOT.rglob(pattern)
+        if not _IGNORED_SCAN_DIRECTORIES.intersection(path.relative_to(ROOT).parts[:-1])
+    )
 
 
 def _markdown_without_code(text: str) -> str:
@@ -26,7 +64,7 @@ def _markdown_without_code(text: str) -> str:
 
 
 def test_all_repository_json_is_valid() -> None:
-    json_files = sorted(ROOT.rglob("*.json"))
+    json_files = _repository_files("*.json")
     assert json_files
 
     failures: list[str] = []
@@ -40,7 +78,7 @@ def test_all_repository_json_is_valid() -> None:
 
 
 def test_local_markdown_links_resolve() -> None:
-    markdown_files = sorted(ROOT.rglob("*.md"))
+    markdown_files = _repository_files("*.md")
     assert markdown_files
 
     broken: list[str] = []

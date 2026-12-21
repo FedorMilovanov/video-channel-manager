@@ -91,8 +91,10 @@ def test_future_quiz_due_exact_dispatch_and_local_no_replay(
     now = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
     dry = cd.evaluate_and_dispatch(client, now_utc=now, state_dir=tmp_path, execute=False)
     assert _lane(dry, "quiz")["publication_id"] == "lordchrist-quiz-s05-test-0"
+    assert cd._report_exit_code(dry, expected_mode="dry-run") == 0
     assert client.dispatches == []
     sent = cd.evaluate_and_dispatch(client, now_utc=now, state_dir=tmp_path, execute=True)
+    assert cd._report_exit_code(sent, expected_mode="dispatch") == 0
     assert _lane(sent, "quiz")["dispatched"] is True
     assert client.dispatches[0][0] == cd.QUIZ_WORKFLOW
     assert (
@@ -255,6 +257,7 @@ def test_future_quiz_active_shared_workflow_is_not_dispatched_again(
         client, now_utc=datetime(2026, 12, 23, 10, 5, tzinfo=UTC), state_dir=tmp_path, execute=True
     )
     assert _lane(report, "quiz")["reason"] == "workflow_run_active"
+    assert cd._report_exit_code(report, expected_mode="dispatch") == 0
     assert client.dispatches == []
 
 
