@@ -62,6 +62,27 @@ QUOTE_ACTIVATION_SCHEMA = "video-channel-manager.lordchrist-quote-batch-activati
 MAX_DAILY_QUOTES = 3
 _VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
 _UNTOUCHED_PENDING_EFFECTS = frozenset({"impossible", "", "none", "None"})
+_PENDING_RETRY_BARRIER_FIELDS = (
+    "intent_id",
+    "dispatch_mode",
+    "scheduled_slot",
+    "workflow_run_id",
+    "workflow_run_attempt",
+    "github_sha",
+    "github_workflow_sha",
+    "attempted_at_utc",
+    "published_at_utc",
+    "resolved_at_utc",
+    "resolved_by",
+    "reconciliation_note",
+    "message_id",
+    "message_url",
+    "actual_chat_id",
+    "actual_chat_username",
+    "bot_id",
+    "bot_username",
+    "last_error",
+)
 
 CHARNOCK_WORKFLOW = "lordchrist-charnock-scheduled-reissue.yml"
 CHARNOCK_CALENDAR_V4_PATH = (
@@ -311,18 +332,40 @@ def _preflight_quote_ledger_entries(
         if not isinstance(entry, dict):
             reason = f"invalid_v7_entry:{publication_id}" if predecessor_track else "invalid_ledger_entry"
             return None, DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
+        if "publication_id" in entry and entry.get("publication_id") != publication_id:
+            return None, DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason=f"ledger_entry_key_mismatch:{publication_id}",
+                publication_id=publication_id if isinstance(publication_id, str) else None,
+            )
         state = str(entry.get("state", ""))
         effect = str(entry.get("provider_effect", ""))
         is_stray = (predecessor_track and known_publication_ids is None) or (
             known_publication_ids is not None
             and (not isinstance(publication_id, str) or publication_id not in known_publication_ids)
         )
-        if is_stray and (state in {"dispatching", "unknown"} or effect == "may_exist"):
+        no_provider_identity = all(
+            entry.get(field) is None for field in ("intent_id", "message_id", "message_url", "published_at_utc")
+        )
+        safe_stray_terminal = (
+            (state == "published" and effect == "verified")
+            or (state == "skipped" and effect == "impossible" and no_provider_identity)
+            or (state == "failed" and effect in {"not_dispatched", "confirmed_absent"} and no_provider_identity)
+        )
+        if is_stray and not safe_stray_terminal:
             reason_prefix = "unresolved_v7_predecessor_entry" if predecessor_track else "unresolved_out_of_queue_entry"
             return None, DispatchDecision(
                 lane="quote-batch",
                 action="blocked",
                 reason=f"{reason_prefix}:{publication_id}:{state}:{effect}",
+                publication_id=publication_id if isinstance(publication_id, str) else None,
+            )
+        if state in {"pending", "skipped", "failed"} and not no_provider_identity:
+            return None, DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"corrupt_nonpublished_entry:{publication_id}:{state}:{effect}",
                 publication_id=publication_id if isinstance(publication_id, str) else None,
             )
         if state == "published":
@@ -377,6 +420,10 @@ def _preflight_quote_ledger_entries(
             )
         checked.append(entry)
     return checked, None
+
+
+def _has_exact_v1_schema_version(payload: Any) -> bool:
+    return isinstance(payload, dict) and type(payload.get("schema_version")) is int and payload["schema_version"] == 1
 
 
 def _quote_batch_ledger_matches(queue: QuoteBatchQueue, ledger: QuoteBatchLedger) -> bool:
@@ -465,14 +512,39 @@ def _validate_active_v7_release(
             "provider_writes_authorized",
         )
     )
+    versioned_review = any(
+        key in review_payload for key in ("schema_name", "schema_version", "release_id", "provider_writes_authorized")
+    )
+    review_calendar = review_payload.get("calendar")
+    versioned_review = versioned_review or (
+        isinstance(review_calendar, dict)
+        and any(key in review_calendar for key in ("schema_name", "schema_version", "release_id", "queue_digest"))
+    )
+    versioned_ledger = any(
+        key in ledger_payload
+        for key in (
+            "schema_name",
+            "schema_version",
+            "release_id",
+            "predecessor_queue_digest",
+            "predecessor_ledger_sha256",
+        )
+    )
     if activation_payload is None:
-        if versioned_queue:
+        if versioned_queue or versioned_review or versioned_ledger:
             return DispatchDecision(lane="quote-batch", action="blocked", reason="v7_activation_missing")
         return None
     if not versioned_queue:
         return _v8_evidence_unknown("v7_activation_without_versioned_queue")
     if activation_payload.get("automatic_execution") is not True:
         return DispatchDecision(lane="quote-batch", action="blocked", reason="v7_automatic_execution_disabled")
+    if (
+        not _has_exact_v1_schema_version(queue_payload)
+        or not _has_exact_v1_schema_version(review_payload.get("calendar"))
+        or not _has_exact_v1_schema_version(ledger_payload)
+        or queue_payload.get("provider_writes_authorized", False) is not False
+    ):
+        return _v8_evidence_unknown("invalid_v7_release_contract_schema")
 
     try:
         activation = QuoteBatchActivation.model_validate(activation_payload)
@@ -545,6 +617,20 @@ def _v8_evidence_unknown(reason: str) -> DispatchDecision:
     return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
 
 
+def _exact_json_value_match(left: Any, right: Any) -> bool:
+    """Compare parsed JSON values without Python's bool/int equality coercion."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_exact_json_value_match(left[key], right[key]) for key in left)
+    if isinstance(left, list):
+        return len(left) == len(right) and all(
+            _exact_json_value_match(left_value, right_value)
+            for left_value, right_value in zip(left, right, strict=True)
+        )
+    return left == right
+
+
 def _v8_candidate_review_items_match(
     candidate: dict[str, Any],
     queue: QuoteBatchQueue,
@@ -569,7 +655,7 @@ def _v8_candidate_review_items_match(
             "scheduled_on": slot.scheduled_on.isoformat(),
             "slot": slot.slot,
         }
-        if any(row.get(field) != value for field, value in expected.items()):
+        if any(not _exact_json_value_match(row.get(field), value) for field, value in expected.items()):
             return False
         if row.get("editorial_verdict") != "PASS_MEANING":
             return False
@@ -662,6 +748,17 @@ def _load_v8_quote_track(
     v8_ledger_payload = _read_optional_repo_json(client, QUOTE_V8_LEDGER_PATH, ref=STATE_BRANCH)
     if v8_ledger_payload is None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason="v8_ledger_not_initialized")
+    if (
+        not _has_exact_v1_schema_version(v7_queue_payload)
+        or not _has_exact_v1_schema_version(v7_review_payload.get("calendar"))
+        or not _has_exact_v1_schema_version(v7_ledger_payload)
+        or not _has_exact_v1_schema_version(v8_queue_payload)
+        or not _has_exact_v1_schema_version(v8_review_payload.get("calendar"))
+        or not _has_exact_v1_schema_version(v8_ledger_payload)
+        or v7_queue_payload.get("provider_writes_authorized", False) is not False
+        or v8_queue_payload.get("provider_writes_authorized", False) is not False
+    ):
+        return _v8_evidence_unknown("invalid_v8_release_contract_schema")
     v8_entries, v8_entries_error = _preflight_quote_ledger_entries(
         v8_ledger_payload.get("entries"),
         now_utc=now_utc,
@@ -696,6 +793,27 @@ def _load_v8_quote_track(
         require_reviewed_calendar_binding(v8_calendar, v8_queue, v8_review_raw)
     except (TypeError, ValueError):
         return _v8_evidence_unknown("invalid_v8_review_calendar_binding")
+
+    v7_posts = v7_queue.posts
+    if (
+        {post.publication_id for post in v8_queue.posts} & {post.publication_id for post in v7_posts}
+        or {post.research_id for post in v8_queue.posts} & {post.research_id for post in v7_posts}
+        or {post.source_span_sha256 for post in v8_queue.posts} & {post.source_span_sha256 for post in v7_posts}
+        or {post.translation_sha256 for post in v8_queue.posts} & {post.translation_sha256 for post in v7_posts}
+    ):
+        return _v8_evidence_unknown("v8_queue_repeats_v7_predecessor_content")
+    excluded_ids = candidate_payload.get("excluded_ids")
+    if (
+        not isinstance(excluded_ids, dict)
+        or any(not isinstance(reason, str) or not reason.strip() for reason in excluded_ids.values())
+        or not {post.research_id for post in v7_posts}.issubset(excluded_ids)
+        or any(post.research_id in excluded_ids for post in v8_queue.posts)
+    ):
+        return _v8_evidence_unknown("v8_candidate_exclusion_mismatch")
+    v7_intent_ids = {entry.intent_id for entry in v7_ledger.entries.values() if entry.intent_id is not None}
+    v8_intent_ids = {entry.intent_id for entry in v8_ledger.entries.values() if entry.intent_id is not None}
+    if v7_intent_ids & v8_intent_ids:
+        return _v8_evidence_unknown("v8_ledger_repeats_v7_predecessor_intent")
 
     if (
         v7_activation.release_id != v7_queue.release_id
@@ -753,8 +871,12 @@ def _load_v8_quote_track(
         or candidate_payload.get("predecessor_queue_digest") != v7_queue.digest
         or v8_queue.predecessor_queue_digest != v7_queue.digest
         or v8_queue.predecessor_ledger_sha256 != sha256_prefixed(v7_ledger_raw)
-        or [post.model_dump(mode="json") for post in v8_queue.posts] != candidate_payload.get("posts")
-        or [slot.model_dump(mode="json") for slot in v8_calendar.slots] != candidate_payload.get("calendar_slots")
+        or not _exact_json_value_match(
+            [post.model_dump(mode="json") for post in v8_queue.posts], candidate_payload.get("posts")
+        )
+        or not _exact_json_value_match(
+            [slot.model_dump(mode="json") for slot in v8_calendar.slots], candidate_payload.get("calendar_slots")
+        )
     ):
         return _v8_evidence_unknown("v8_queue_differs_from_inert_candidate_or_predecessor")
 
@@ -933,8 +1055,7 @@ def _evaluate_quote_batch(
         if (
             state != "pending"
             or effect not in _UNTOUCHED_PENDING_EFFECTS
-            or post_entry.get("intent_id") is not None
-            or post_entry.get("attempted_at_utc") is not None
+            or any(post_entry.get(field) is not None for field in _PENDING_RETRY_BARRIER_FIELDS)
         ):
             return DispatchDecision(
                 lane="quote-batch",

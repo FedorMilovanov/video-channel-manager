@@ -129,6 +129,7 @@ def _real_repo_client(**kwargs: Any) -> _RepoBackedClient:
         queue = {
             "posts": [{"sequence": post.sequence, "publication_id": post.publication_id} for post in queue_model.posts]
         }
+        review = {"calendar": {"slots": review["calendar"]["slots"]}}
         quote_activation = None
     else:
         quote_activation = kwargs.pop("quote_activation", _batch_activation_payload(queue_model, review))
@@ -221,6 +222,54 @@ def test_active_v7_dispatch_requires_exact_activation_binding(
 
     assert quote["action"] == expected_action
     assert quote["reason"] == expected_reason
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["queue-schema-version-bool", "ledger-schema-version-bool", "calendar-schema-version-bool", "provider-flag-int"],
+)
+def test_active_v7_dispatch_rejects_type_coerced_contract_fields(tmp_path: Path, mutation: str) -> None:
+    client = _real_repo_client()
+    if mutation == "queue-schema-version-bool":
+        client.quote_queue["schema_version"] = True
+    elif mutation == "ledger-schema-version-bool":
+        client.quote_ledger["schema_version"] = True
+    elif mutation == "calendar-schema-version-bool":
+        client.quote_review["calendar"]["schema_version"] = True
+        queue = QuoteBatchQueue.model_validate(client.quote_queue)
+        client.quote_activation = _batch_activation_payload(queue, client.quote_review)
+    elif mutation == "provider-flag-int":
+        client.quote_queue["provider_writes_authorized"] = 0
+    else:
+        raise AssertionError(f"unsupported v7 mutation: {mutation}")
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == "invalid_v7_release_contract_schema"
+    assert client.dispatches == []
+
+
+def test_v7_activation_cannot_be_bypassed_by_stripping_queue_version_markers(tmp_path: Path) -> None:
+    client = _real_repo_client()
+    for key in (
+        "schema_name",
+        "schema_version",
+        "release_id",
+        "predecessor_queue_digest",
+        "predecessor_ledger_sha256",
+        "provider_writes_authorized",
+    ):
+        client.quote_queue.pop(key, None)
+    client.quote_activation = None
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == "v7_activation_missing"
     assert client.dispatches == []
 
 
@@ -477,7 +526,50 @@ def test_legacy_dispatch_blocks_terminal_ledger_entry_after_first_pending_item(t
     assert client.dispatches == []
 
 
-def test_legacy_dispatch_rejects_stray_may_exist_ledger_entry(tmp_path: Path) -> None:
+def test_legacy_dispatch_rejects_mismatched_ledger_entry_identity(tmp_path: Path) -> None:
+    publication_id = "lordchrist-christmas-a47"
+    client = _RepoBackedClient(
+        quote_queue={"posts": [{"sequence": 1, "publication_id": publication_id}]},
+        quote_review={
+            "calendar": {"slots": [{"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": publication_id}]}
+        },
+        quote_ledger={
+            "entries": {
+                publication_id: {
+                    "publication_id": "lordchrist-christmas-other",
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                }
+            }
+        },
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == f"ledger_entry_key_mismatch:{publication_id}"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    ("stray_state", "stray_effect", "stray_fields"),
+    [
+        ("unknown", "may_exist", {}),
+        ("pending", "impossible", {}),
+        ("failed", "not_dispatched", {"message_id": 1664}),
+        ("failed", "confirmed_absent", {"intent_id": "stale-intent"}),
+        ("skipped", "impossible", {"published_at_utc": "2026-12-20T16:59:00Z"}),
+    ],
+    ids=["uncertain-effect", "nonterminal-pending", "failed-with-message", "failed-with-intent", "skipped-with-time"],
+)
+def test_legacy_dispatch_rejects_unsafe_stray_ledger_entries(
+    tmp_path: Path,
+    stray_state: str,
+    stray_effect: str,
+    stray_fields: dict[str, Any],
+) -> None:
     client = _RepoBackedClient(
         quote_queue={"posts": [{"sequence": 1, "publication_id": "lordchrist-christmas-a47"}]},
         quote_review={
@@ -495,7 +587,11 @@ def test_legacy_dispatch_rejects_stray_may_exist_ledger_entry(tmp_path: Path) ->
                     "intent_id": None,
                     "attempted_at_utc": None,
                 },
-                "lordchrist-christmas-stray": {"state": "unknown", "provider_effect": "may_exist"},
+                "lordchrist-christmas-stray": {
+                    "state": stray_state,
+                    "provider_effect": stray_effect,
+                    **stray_fields,
+                },
             }
         },
         charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
@@ -505,8 +601,41 @@ def test_legacy_dispatch_rejects_stray_may_exist_ledger_entry(tmp_path: Path) ->
     quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
 
     assert quote["action"] == "blocked"
-    assert quote["reason"] == "unresolved_out_of_queue_entry:lordchrist-christmas-stray:unknown:may_exist"
+    assert quote["reason"] == (f"unresolved_out_of_queue_entry:lordchrist-christmas-stray:{stray_state}:{stray_effect}")
     assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    ("stray_state", "stray_effect"),
+    [("skipped", "impossible"), ("failed", "not_dispatched"), ("failed", "confirmed_absent")],
+    ids=["skipped", "not-dispatched", "confirmed-absent"],
+)
+def test_legacy_dispatch_allows_proven_safe_stray_terminal_entries(
+    tmp_path: Path,
+    stray_state: str,
+    stray_effect: str,
+) -> None:
+    publication_id = "lordchrist-christmas-a47"
+    client = _RepoBackedClient(
+        quote_queue={"posts": [{"sequence": 1, "publication_id": publication_id}]},
+        quote_review={
+            "calendar": {"slots": [{"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": publication_id}]}
+        },
+        quote_ledger={
+            "entries": {
+                publication_id: {"state": "pending", "provider_effect": "impossible"},
+                "lordchrist-christmas-stray": {"state": stray_state, "provider_effect": stray_effect},
+            }
+        },
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "dispatch"
+    assert quote["publication_id"] == publication_id
+    assert len(client.dispatches) == 1
 
 
 @pytest.mark.parametrize(
@@ -516,6 +645,11 @@ def test_legacy_dispatch_rejects_stray_may_exist_ledger_entry(tmp_path: Path) ->
         {"state": "pending", "provider_effect": "confirmed_absent"},
         {"state": "pending", "provider_effect": "impossible", "intent_id": "prev-intent"},
         {"state": "pending", "provider_effect": "impossible", "attempted_at_utc": "2026-12-20T16:59:00Z"},
+        {"state": "pending", "provider_effect": "impossible", "dispatch_mode": "scheduled"},
+        {"state": "pending", "provider_effect": "impossible", "workflow_run_id": "123456789"},
+        {"state": "pending", "provider_effect": "impossible", "github_sha": "a" * 40},
+        {"state": "pending", "provider_effect": "impossible", "message_id": 1664},
+        {"state": "pending", "provider_effect": "impossible", "published_at_utc": "2026-12-20T16:59:00Z"},
     ],
 )
 def test_quote_batch_refuses_blind_retry_after_prior_attempt(tmp_path: Path, entry_patch: dict[str, Any]) -> None:
@@ -531,6 +665,18 @@ def test_quote_batch_refuses_blind_retry_after_prior_attempt(tmp_path: Path, ent
     now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
     report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
     assert _lane(report, "quote-batch")["action"] == "blocked"
+    assert client.dispatches == []
+
+
+def test_active_v7_dispatch_blocks_pending_entry_with_prior_run_metadata(tmp_path: Path) -> None:
+    client = _real_repo_client()
+    client.quote_ledger["entries"]["lordchrist-christmas-a01"]["workflow_run_id"] = "123456789"
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == "unresolved_no_retry:lordchrist-christmas-a01:pending:impossible"
     assert client.dispatches == []
 
 
@@ -1215,7 +1361,7 @@ def _v8_fixture(
         "predecessor_ledger_sha256": sha256_prefixed(_raw_json(v7_ledger)),
         "release_state": "provider_inert_candidate",
         "provider_writes_authorized": False,
-        "posts": v8_candidate["posts"],
+        "posts": [dict(post) for post in v8_candidate["posts"]],
     }
     v8_queue = QuoteBatchQueue.model_validate(v8_queue_payload)
     v8_review = _batch_review_payload(v8_queue, v8_candidate["calendar_slots"])
@@ -1260,6 +1406,14 @@ def _rebind_v8_activation(client: _V8AwareClient) -> None:
         "v8-predecessor-ledger-sha256",
         "candidate-release-authorization",
         "candidate-review-publication-id",
+        "candidate-review-sequence-bool",
+        "candidate-post-sequence-bool",
+        "queue-repeats-v7-publication-id",
+        "candidate-includes-excluded-research-id",
+        "v8-queue-schema-version-bool",
+        "v8-ledger-schema-version-bool",
+        "v8-calendar-schema-version-bool",
+        "v8-provider-flag-int",
     ],
 )
 def test_cloud_dispatch_v8_rejects_mismatched_release_evidence(
@@ -1299,6 +1453,37 @@ def test_cloud_dispatch_v8_rejects_mismatched_release_evidence(
         client.v8_candidate["release_authorized"] = True
     elif corruption == "candidate-review-publication-id":
         client.v8_candidate["review_items"][0]["runtime_publication_id"] = "lordchrist-christmas-a58"
+    elif corruption == "candidate-review-sequence-bool":
+        client.v8_candidate["review_items"][0]["sequence"] = True
+    elif corruption == "candidate-post-sequence-bool":
+        client.v8_candidate["posts"][0]["sequence"] = True
+    elif corruption == "queue-repeats-v7-publication-id":
+        client.v8_candidate["posts"][0]["publication_id"] = "lordchrist-christmas-a01"
+        client.v8_candidate["review_items"][0]["runtime_publication_id"] = "lordchrist-christmas-a01"
+        client.v8_candidate["calendar_slots"][0]["publication_id"] = "lordchrist-christmas-a01"
+        client.v8_queue["posts"] = [dict(post) for post in client.v8_candidate["posts"]]
+        queue = QuoteBatchQueue.model_validate(client.v8_queue)
+        client.v8_review = _batch_review_payload(queue, client.v8_candidate["calendar_slots"])
+        client.v8_activation = _batch_activation_payload(queue, client.v8_review)
+        client.v8_ledger = _batch_ledger_payload(queue)
+    elif corruption == "candidate-includes-excluded-research-id":
+        client.v8_candidate["posts"][0]["research_id"] = "A13"
+        client.v8_candidate["review_items"][0]["research_id"] = "A13"
+        client.v8_queue["posts"][0]["research_id"] = "A13"
+        queue = QuoteBatchQueue.model_validate(client.v8_queue)
+        client.v8_review = _batch_review_payload(queue, client.v8_candidate["calendar_slots"])
+        client.v8_activation = _batch_activation_payload(queue, client.v8_review)
+        client.v8_ledger = _batch_ledger_payload(queue)
+    elif corruption == "v8-queue-schema-version-bool":
+        client.v8_queue["schema_version"] = True
+    elif corruption == "v8-ledger-schema-version-bool":
+        assert client.v8_ledger is not None
+        client.v8_ledger["schema_version"] = True
+    elif corruption == "v8-calendar-schema-version-bool":
+        client.v8_review["calendar"]["schema_version"] = True
+        _rebind_v8_activation(client)
+    elif corruption == "v8-provider-flag-int":
+        client.v8_queue["provider_writes_authorized"] = 0
     else:
         raise AssertionError(f"unhandled corruption case {corruption}")
 
@@ -1306,6 +1491,34 @@ def test_cloud_dispatch_v8_rejects_mismatched_release_evidence(
     report = cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True)
     quote = _lane(report, "quote-batch")
     assert quote["action"] in {"blocked", "evidence_unknown"}
+    if corruption == "queue-repeats-v7-publication-id":
+        assert quote["reason"] == "v8_queue_repeats_v7_predecessor_content"
+    if corruption == "candidate-includes-excluded-research-id":
+        assert quote["reason"] == "v8_candidate_exclusion_mismatch"
+    if corruption in {"candidate-review-sequence-bool", "candidate-post-sequence-bool"}:
+        assert quote["reason"] == "v8_queue_differs_from_inert_candidate_or_predecessor"
+    assert client.dispatches == []
+
+
+def test_cloud_v8_rejects_intent_reused_from_v7_predecessor(tmp_path: Path) -> None:
+    client = _v8_fixture(
+        v8_ledger={
+            "entries": {
+                "lordchrist-christmas-a12": {
+                    "state": "published",
+                    "intent_id": "test-intent-lordchrist-christmas-a01",
+                    "message_id": 1700,
+                    "published_at_utc": "2026-12-21T17:05:00Z",
+                }
+            }
+        }
+    )
+    now_utc = datetime(2026, 12, 22, 10, 10, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == "v8_ledger_repeats_v7_predecessor_intent"
     assert client.dispatches == []
 
 
