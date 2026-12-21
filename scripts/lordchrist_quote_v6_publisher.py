@@ -563,6 +563,7 @@ def preview_batch_schedule(root: Path, *, now: datetime, github_get: Any, github
         predecessor_ledger=predecessor,
         predecessor_ledger_bytes=raw_predecessor,
         now=now,
+        additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
     )
     if selection.publication_id is None:
         return {
@@ -892,6 +893,7 @@ def prepare_batch_intent_preview(
             predecessor_ledger=predecessor_ledger,
             predecessor_ledger_bytes=predecessor_ledger_bytes,
             now=now,
+            additional_ledgers=(root_ledger,) if root_ledger is not None else (),
         )
         if resolve_quote_slot(now) != scheduled_slot:
             raise ValueError("scheduled batch preview slot does not match the current window")
@@ -907,6 +909,7 @@ def prepare_batch_intent_preview(
             now=now,
             mode=mode,
             scheduled_slot=scheduled_slot,
+            additional_ledgers=(root_ledger,) if root_ledger is not None else (),
         )
     if selection.publication_id is None:
         raise ValueError(f"batch preview blocked: {selection.reason}")
@@ -1793,6 +1796,7 @@ def _send_committed_batch(
             predecessor_ledger=predecessor_ledger,
             predecessor_ledger_bytes=predecessor_ledger_bytes,
             now=now,
+            additional_ledgers=(root_ledger,) if root_ledger is not None else (),
         )
         if selection.publication_id != envelope.publication_id:
             raise ValueError(f"batch dispatch is not the planned strict-next item: {selection.reason}")
@@ -2088,6 +2092,7 @@ def initialize_batch_ledger(
             predecessor_ledger=predecessor,
             predecessor_ledger_bytes=raw_predecessor,
             now=now,
+            additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
         )
         if selection.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization requires the planned strict-next item")
@@ -2133,6 +2138,7 @@ def initialize_batch_ledger(
             predecessor_ledger=predecessor,
             predecessor_ledger_bytes=raw_predecessor,
             now=now,
+            additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
         )
         if selected.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization selection changed before state write")
