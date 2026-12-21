@@ -2,7 +2,7 @@
 
 **Дата обновления:** 2026-12-20 (`arena/a0915097`, с учётом self-critique и редакционного аудита от 2026-12-20 поверх [#1342#issuecomment-7891016908](https://github.com/FedorMilovanov/video-channel-manager/pull/1342#issuecomment-7891016908))
 **Интеграция с execution contract:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336))
-**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:5da2d8164a20515d63702fa5b389af4458afc64688687184d8a7c533184f5f74`); никаких поддельных `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии в PR на `main`.
+**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:d6c5f358f9866cb92d1dd96325a6ca4d479621bbe7920f3daea1dfaf0cec3bd3`); никаких поддельных `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии в PR на `main`.
 
 ---
 
