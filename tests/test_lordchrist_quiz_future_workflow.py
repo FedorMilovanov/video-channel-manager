@@ -313,16 +313,31 @@ def test_future_quiz_workflow_contract_and_shared_lock() -> None:
     assert 'series_num="${BASH_REMATCH[1]}"' in gate_run
     assert "lordchrist-quiz-s${series_num}-" in gate_run
 
-    # CAS checks on intent persistence and outcome application + missing-outcome guard.
+    # CAS checks on all 5 state commit points + symlink/missing-outcome/release_digest guards.
+    gate_run = next(step["run"] for step in job["steps"] if step.get("id") == "gate")
+    init_run = next(step["run"] for step in job["steps"] if step.get("name") == "Initialize exact quiz series state")
+    skip_run = next(
+        step["run"]
+        for step in job["steps"]
+        if step.get("name") == "Require initialized series state and skip expired quizzes"
+    )
     persist_run = next(step["run"] for step in job["steps"] if step.get("id") == "persist_intent")
     apply_run = next(
         step["run"]
         for step in job["steps"]
         if step.get("name") == "Apply exact outcome and persist terminal or blocking state"
     )
-    assert '[[ "$remote_before" == "$parent_sha" ]]' in persist_run
-    assert '[[ "$remote_before" == "$parent_sha" ]]' in apply_run
+    reconcile_run = next(
+        step["run"]
+        for step in job["steps"]
+        if step.get("name") == "Reconcile archived quiz outcome without provider access"
+    )
+    assert 'if [[ -L "$release_path" ]]' in gate_run
+    assert "reconcile-outcome requires existing non-symlink series runtime" in gate_run
+    for step_run in (init_run, skip_run, persist_run, apply_run, reconcile_run):
+        assert '[[ "$remote_before" == "$parent_sha" ]]' in step_run
     assert '[[ -f "$OUTCOME_PATH" ]]' in apply_run
+    assert "diff --cached --quiet" in apply_run
 
     # Reconcile steps must never receive bot tokens or secrets and must not block on unrelated CI.
     ci_gate_step = next(
@@ -455,6 +470,7 @@ def test_approval_checked_once_at_exact_release_admission_not_per_slot(
         "missing_historical_context",
         "missing_mixed_source_scripture",
         "missing_ledger",
+        "ledger_is_directory",
     ],
 )
 def test_validate_admitted_series_slot_negative_cases(
@@ -534,6 +550,9 @@ def test_validate_admitted_series_slot_negative_cases(
         signoff_path.write_text(json.dumps(raw), encoding="utf-8")
     elif case == "missing_ledger":
         ledger_path.unlink()
+    elif case == "ledger_is_directory":
+        ledger_path.unlink()
+        ledger_path.mkdir()
 
     with pytest.raises(ValueError):
         quiz.validate_admitted_series_slot(SERIES_ID, state_checkout)
@@ -1127,6 +1146,14 @@ def test_future_quiz_outcome_artifact_recovery_round_trip(
     )
     with pytest.raises(ValueError, match="exact quiz provider-outcome proof"):
         outcome_art.main(["fetch", "--proof", str(bad_proof), "--outcome-output", str(tmp_path / "bad.json")])
+
+    cross_scope_proof = tmp_path / "cross-scope-proof.json"
+    cross_scope_proof.write_text(
+        proof.model_copy(update={"publication_id": "lordchrist-quiz-s04-melchizedek-greater"}).model_dump_json(),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="future Series 05\\+ quiz workflow contract"):
+        outcome_art.main(["fetch", "--proof", str(cross_scope_proof), "--outcome-output", str(tmp_path / "bad2.json")])
 
     with pytest.raises(ValueError, match="future quiz workflow contract"):
         outcome_art.prove_provider_outcome_artifact(

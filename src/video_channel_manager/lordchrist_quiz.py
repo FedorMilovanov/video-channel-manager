@@ -706,6 +706,7 @@ def series_state_check(series_id: str, state_checkout: Path) -> dict[str, int]:
 
 
 _FUTURE_SERIES_ID_RE = re.compile(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])\Z")
+_SHA256_RE = re.compile(r"sha256:[0-9a-f]{64}\Z")
 _REVIEW_URL_RE = re.compile(
     r"https://github\.com/FedorMilovanov/video-channel-manager/pull/[1-9][0-9]*#pullrequestreview-[1-9][0-9]*\Z"
 )
@@ -726,15 +727,19 @@ def validate_admitted_series_slot(
     """
     if not _FUTURE_SERIES_ID_RE.fullmatch(series_id):
         raise ValueError("admitted slot validation supports future series 05+ only")
+    if series_id in EDITORIAL_HOLD_SERIES_IDS or series_id in RETIRED_SERIES_IDS:
+        raise ValueError("quiz series is held or retired; execution forbidden")
 
     spec_file = series_spec_path(series_id)
     runtime_file = series_runtime_path(series_id)
-    if spec_file.is_symlink() or runtime_file.is_symlink():
-        raise ValueError("admitted future quiz series spec/runtime must not be symlinks")
+    if spec_file.is_symlink() or runtime_file.is_symlink() or PROFILE_PATH.is_symlink() or BINDING_PATH.is_symlink():
+        raise ValueError("admitted future quiz series spec/runtime/binding must not be symlinks")
 
     profile = load_channel_profile(PROFILE_PATH)
     binding = load_target_binding(BINDING_PATH, profile)
     series, release = _load_series_bundle(series_id)
+    if series.series_id != series_id:
+        raise ValueError("quiz series_id differs from the requested series")
     candidate = build_series_candidate(profile, series, binding)
     require_not_historical_quiz(candidate)
 
@@ -755,8 +760,9 @@ def validate_admitted_series_slot(
         or (release.bot_username or "").casefold() != binding.bot_username.casefold()
     ):
         raise ValueError("quiz series release target differs from exact bound Telegram target")
-    if expected_release_digest is not None and release.digest != expected_release_digest:
-        raise ValueError("quiz dispatch release_digest differs from the exact admitted series")
+    if expected_release_digest is not None:
+        if _SHA256_RE.fullmatch(expected_release_digest) is None or release.digest != expected_release_digest:
+            raise ValueError("quiz dispatch release_digest differs from the exact admitted series")
     if not profile.provider_writes_authorized:
         raise ValueError("lordchrist channel profile does not authorize provider writes")
     require_execution_not_held(release)
@@ -812,7 +818,7 @@ def validate_admitted_series_slot(
             raise ValueError(f"admitted future quiz editorial signoff invalid for {spec.publication_id}")
 
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
-    if ledger_path.is_symlink() or not ledger_path.exists():
+    if ledger_path.is_symlink() or not ledger_path.is_file():
         raise ValueError("admitted quiz series publication ledger is not initialized")
     ledger = load_ledger(ledger_path, release)
     if ledger.release_digest != release.digest or ledger.release_id != release.release_id:

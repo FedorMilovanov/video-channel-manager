@@ -151,9 +151,24 @@ jobs:
 
           case "$OPERATION" in
             validate)
+              if [[ -L "$release_path" ]]; then
+                echo "quiz release path must not be a symlink" >&2
+                exit 3
+              fi
               if [[ -f "$release_path" ]]; then
                 python -m video_channel_manager.lordchrist_quiz validate-series --series-id "$SERIES_ID"
+                if [[ -n "$RELEASE_DIGEST" ]]; then
+                  actual_digest="$(python -c 'import sys; from video_channel_manager.lordchrist_quiz import load_quiz_release; print(load_quiz_release(sys.argv[1]).digest)' "$release_path")"
+                  [[ "$actual_digest" == "$RELEASE_DIGEST" ]] || {
+                    echo "release_digest differs from requested release_digest" >&2
+                    exit 3
+                  }
+                fi
               else
+                if [[ -n "$RELEASE_DIGEST" ]]; then
+                  echo "release_digest cannot match before series runtime exists" >&2
+                  exit 3
+                fi
                 python - "$SERIES_ID" <<'PY'
           import json, sys
           from video_channel_manager import lordchrist_quiz as quiz
@@ -247,7 +262,18 @@ jobs:
                 echo "reconcile-outcome requires exact confirmation: $expected_confirm" >&2
                 exit 2
               }
+              [[ ! -L "$release_path" && -f "$release_path" ]] || {
+                echo "reconcile-outcome requires existing non-symlink series runtime" >&2
+                exit 3
+              }
               python -m video_channel_manager.lordchrist_quiz validate-series --series-id "$SERIES_ID"
+              if [[ -n "$RELEASE_DIGEST" ]]; then
+                actual_digest="$(python -c 'import sys; from video_channel_manager.lordchrist_quiz import load_quiz_release; print(load_quiz_release(sys.argv[1]).digest)' "$release_path")"
+                [[ "$actual_digest" == "$RELEASE_DIGEST" ]] || {
+                  echo "release_digest differs from requested release_digest" >&2
+                  exit 3
+                }
+              fi
               ;;
             *)
               echo "unsupported control-plane operation" >&2
@@ -346,6 +372,14 @@ jobs:
             --outcome "$RECOVERED_OUTCOME_PATH"
 
           recovery_rel_dir="content/telegram/lordchrist/quiz-series-recoveries/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT"
+          if [[ -e "$STATE_DIR/$dispatch_rel/outcome.json" || -L "$STATE_DIR/$dispatch_rel/outcome.json" ]]; then
+            echo "quiz dispatch outcome evidence already exists or is a symlink" >&2
+            exit 4
+          fi
+          if [[ -e "$STATE_DIR/$recovery_rel_dir" || -L "$STATE_DIR/$recovery_rel_dir" ]]; then
+            echo "quiz recovery directory already exists or is a symlink" >&2
+            exit 4
+          fi
           mkdir -p "$STATE_DIR/$recovery_rel_dir"
           cp -- "$RECOVERY_PROOF_PATH" "$STATE_DIR/$recovery_rel_dir/outcome-recovery-proof.json"
           cp -- "$RECOVERED_OUTCOME_PATH" "$STATE_DIR/$recovery_rel_dir/provider-outcome.json"
@@ -402,6 +436,12 @@ jobs:
             echo "Exact lordchrist quiz series state was already initialized with the same immutable identity."
             exit 0
           fi
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote state branch moved before quiz series initialization commit" >&2
+            exit 3
+          }
           git -C "$STATE_DIR" commit -m "Initialize exact quiz series state for $SERIES_ID"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
@@ -461,6 +501,12 @@ jobs:
             echo "No expired lordchrist quiz series items to skip."
             exit 0
           fi
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$remote_before" == "$parent_sha" ]] || {
+            echo "remote state branch moved before quiz series expired-skip commit" >&2
+            exit 3
+          }
           git -C "$STATE_DIR" commit -m "Skip expired lordchrist quiz series items for run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
@@ -653,9 +699,15 @@ jobs:
 
           evidence_rel_dir="${{ steps.persist_intent.outputs.evidence_rel_dir }}"
           cp -- "$OUTCOME_PATH" "$STATE_DIR/$evidence_rel_dir/outcome.json"
+          git -C "$STATE_DIR" config user.name "lordchrist-quiz[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"
           git -C "$STATE_DIR" add -- \
             "${{ steps.gate.outputs.ledger_relative_path }}" \
             "$evidence_rel_dir/outcome.json"
+          git -C "$STATE_DIR" diff --cached --quiet && {
+            echo "quiz outcome application produced no durable state delta" >&2
+            exit 3
+          }
           parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           remote_before="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
           [[ "$remote_before" == "$parent_sha" ]] || {

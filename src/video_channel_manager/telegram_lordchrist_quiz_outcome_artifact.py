@@ -316,6 +316,14 @@ def main(argv: list[str] | None = None) -> int:
             ARTIFACT_NAME_PREFIX
         ):
             raise ValueError("proof is not an exact quiz provider-outcome proof")
+        if proof.workflow_path == WORKFLOW_PATH and (
+            not proof.publication_id.startswith("lordchrist-quiz-s04-") or proof.event not in ALLOWED_EVENTS
+        ):
+            raise ValueError("proof scope does not match Series 04 quiz workflow contract")
+        if proof.workflow_path == FUTURE_WORKFLOW_PATH and (
+            _FUTURE_PUBLICATION_RE.fullmatch(proof.publication_id) is None or proof.event != "workflow_dispatch"
+        ):
+            raise ValueError("proof scope does not match future Series 05+ quiz workflow contract")
         download_verified_provider_outcome(
             api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
             repository=os.environ.get("GITHUB_REPOSITORY", ""),
