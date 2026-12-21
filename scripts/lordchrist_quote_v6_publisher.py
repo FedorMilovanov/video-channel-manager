@@ -1313,6 +1313,8 @@ def _persist_batch_intent(
     A push/readback failure is ambiguous and must be reconciled, not retried.
     """
     _require_canonical_batch_track(track)
+    if track != _V8_BATCH_TRACK and root_ledger_bytes is not None:
+        raise ValueError("root v6 ledger bytes are only valid for chained quote batches")
     queue, prepared, envelope = _validate_batch_intent(queue, prepared, envelope)
     before = QuoteBatchLedger.model_validate(before.model_dump(mode="json"))
     publication_id = envelope.publication_id
@@ -1475,8 +1477,11 @@ def _prepare_batch_provider_outcome(
     A caller must prove the exact protected claim and durably commit this result.
     """
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
-    if isinstance(predecessor_queue, QuoteBatchQueue) and (root_ledger is None or root_ledger_bytes is None):
-        raise ValueError("chained quote batch outcome requires exact root v6 ledger and bytes")
+    if isinstance(predecessor_queue, QuoteBatchQueue):
+        if root_ledger is None or root_ledger_bytes is None:
+            raise ValueError("chained quote batch outcome requires exact root v6 ledger and bytes")
+    elif root_ledger is not None or root_ledger_bytes is not None:
+        raise ValueError("root v6 ledger arguments are only valid for chained quote batches")
     if root_ledger_bytes is not None:
         if root_ledger is None:
             raise ValueError("root v6 ledger bytes require root v6 ledger")
@@ -1573,8 +1578,11 @@ def _persist_batch_provider_outcome(
     primitive alone is not an admission check or a complete live writer.
     """
     _require_canonical_batch_track(track)
-    if track == _V8_BATCH_TRACK and (root_ledger is None or root_ledger_bytes is None):
-        raise ValueError("v8 batch outcome requires exact root v6 ledger and bytes")
+    if track == _V8_BATCH_TRACK:
+        if root_ledger is None or root_ledger_bytes is None or not isinstance(predecessor_queue, QuoteBatchQueue):
+            raise ValueError("v8 batch outcome requires exact root v6 ledger and bytes")
+    elif isinstance(predecessor_queue, QuoteBatchQueue) or root_ledger is not None or root_ledger_bytes is not None:
+        raise ValueError("root v6 ledger arguments are only valid for chained quote batches")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     updated, outcome = _prepare_batch_provider_outcome(
         queue,
