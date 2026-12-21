@@ -216,6 +216,50 @@ def test_active_v7_blocks_stray_unresolved_ledger_entry_before_workflow_dispatch
     assert client.dispatches == []
 
 
+def test_active_v7_blocks_later_unresolved_queue_entry_before_workflow_dispatch(tmp_path: Path) -> None:
+    client = _RepoBackedClient(
+        quote_queue={
+            "posts": [
+                {"sequence": 1, "publication_id": "lordchrist-christmas-a01"},
+                {"sequence": 2, "publication_id": "lordchrist-christmas-a47"},
+            ]
+        },
+        quote_review={
+            "calendar": {
+                "slots": [
+                    {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a01"},
+                    {"scheduled_on": "2026-12-21", "slot": "morning", "publication_id": "lordchrist-christmas-a47"},
+                ]
+            }
+        },
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                },
+                "lordchrist-christmas-a47": {
+                    "state": "unknown",
+                    "provider_effect": "may_exist",
+                    "intent_id": "later-intent",
+                    "attempted_at_utc": "2026-12-20T17:00:00Z",
+                },
+            }
+        },
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    evening = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    report = cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True)
+
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == "unresolved_no_retry:lordchrist-christmas-a47:unknown:may_exist"
+    assert client.dispatches == []
+
+
 def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_or_cap_does(tmp_path: Path) -> None:
     queue = {
         "posts": [
@@ -273,18 +317,21 @@ def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_
             "lordchrist-christmas-q1": {
                 "state": "published",
                 "provider_effect": "verified",
+                "message_id": 1659,
                 "scheduled_slot": "morning",
                 "published_at_utc": "2026-12-19T21:05:00+00:00",
             },
             "lordchrist-christmas-q2": {
                 "state": "published",
                 "provider_effect": "verified",
+                "message_id": 1660,
                 "scheduled_slot": "midday",
                 "published_at_utc": "2026-12-20T12:05:00+00:00",
             },
             "lordchrist-christmas-q3": {
                 "state": "published",
                 "provider_effect": "verified",
+                "message_id": 1661,
                 "scheduled_slot": "morning",
                 "published_at_utc": "2026-12-20T07:10:00+00:00",
             },
@@ -480,6 +527,7 @@ def test_future_published_timestamp_is_rejected_before_daily_cap_dispatch(tmp_pa
                 "lordchrist-christmas-a01": {
                     "state": "published",
                     "provider_effect": "verified",
+                    "message_id": 1662,
                     "scheduled_slot": "morning",
                     "published_at_utc": "2026-12-21T07:05:00+00:00",
                 },
@@ -921,6 +969,39 @@ def test_cloud_v8_blocks_stray_current_ledger_entry_before_workflow_dispatch(tmp
 
     assert decision["action"] == "blocked"
     assert decision["reason"] == "unresolved_ledger_entry_not_in_queue:lordchrist-christmas-stray:unknown:may_exist"
+    assert client.dispatches == []
+
+
+def test_cloud_v8_blocks_later_unresolved_queue_entry_before_workflow_dispatch(tmp_path: Path) -> None:
+    client = _v8_fixture()
+    assert client.v8_ledger is not None
+    client.v8_ledger["entries"]["lordchrist-christmas-a58"] = {
+        "state": "unknown",
+        "provider_effect": "may_exist",
+        "intent_id": "later-intent",
+        "attempted_at_utc": "2026-12-21T17:00:00Z",
+    }
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+
+    decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert decision["action"] == "blocked"
+    assert decision["reason"] == "unresolved_no_retry:lordchrist-christmas-a58:unknown:may_exist"
+    assert client.dispatches == []
+
+
+def test_cloud_v8_blocks_later_pending_entry_with_residual_message_identity(tmp_path: Path) -> None:
+    client = _v8_fixture()
+    assert client.v8_ledger is not None
+    client.v8_ledger["entries"]["lordchrist-christmas-a58"].update(
+        {"message_id": 1666, "message_url": "https://t.me/lordchrist/1666"}
+    )
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+
+    decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert decision["action"] == "blocked"
+    assert decision["reason"] == "unresolved_no_retry:lordchrist-christmas-a58:pending:impossible"
     assert client.dispatches == []
 
 
