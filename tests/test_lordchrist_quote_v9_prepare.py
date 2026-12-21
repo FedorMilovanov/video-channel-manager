@@ -173,3 +173,44 @@ def test_cli_is_read_only_and_reports_only_after_terminal_chain(
         assert capsys.readouterr().out == ""
     assert {p: p.read_bytes() for p in before} == before
     assert {p for p in tmp_path.rglob("*") if p.is_file()} == set(before)
+
+
+def test_v9_writer_guard_checks_three_ancestors_without_dispatch(simulated_inputs: dict) -> None:
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.lordchrist_quote_batch import QuoteBatchQueue
+
+    staged = prepare_v9_offline(**simulated_inputs)
+    queue = QuoteBatchQueue.model_validate(staged["queue"])
+    ledger = publisher._pending_batch_ledger(queue)
+    proof = publisher.verify_v9_chain_no_replay(
+        queue,
+        ledger,
+        v6_queue=simulated_inputs["v6_queue"],
+        v6_ledger=simulated_inputs["v6_ledger"],
+        raw_v6=simulated_inputs["v6_bytes"],
+        v7_queue=simulated_inputs["v7_queue"],
+        v7_ledger=simulated_inputs["v7_ledger"],
+        raw_v7=simulated_inputs["v7_bytes"],
+        v8_queue=simulated_inputs["v8_queue"],
+        v8_ledger=simulated_inputs["v8_ledger"],
+        raw_v8=simulated_inputs["v8_bytes"],
+    )
+    assert len(proof.ancestor_proofs) == 3
+    assert proof.ancestor_proofs[-1].published_count == 6
+    assert all(entry.state == "pending" for entry in ledger.entries.values())
+
+    bad_v8 = simulated_inputs["v8_queue"].model_copy(update={"release_id": "lordchrist-quote-v8-other"})
+    with pytest.raises(ValueError, match="exact v8 and v9 releases"):
+        publisher.verify_v9_chain_no_replay(
+            queue,
+            ledger,
+            v6_queue=simulated_inputs["v6_queue"],
+            v6_ledger=simulated_inputs["v6_ledger"],
+            raw_v6=simulated_inputs["v6_bytes"],
+            v7_queue=simulated_inputs["v7_queue"],
+            v7_ledger=simulated_inputs["v7_ledger"],
+            raw_v7=simulated_inputs["v7_bytes"],
+            v8_queue=bad_v8,
+            v8_ledger=simulated_inputs["v8_ledger"],
+            raw_v8=simulated_inputs["v8_bytes"],
+        )
