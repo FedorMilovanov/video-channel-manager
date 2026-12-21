@@ -31,11 +31,12 @@ QUOTE_BATCH_LEDGER_FILENAME = "quote-batch-publication-ledger.json"
 QUOTE_BATCH_DISPATCH_SUBDIR = "quote-batch"
 QUOTE_BATCH_V8_LEDGER_FILENAME = "quote-batch-v8-publication-ledger.json"
 QUOTE_BATCH_V8_DISPATCH_SUBDIR = "quote-batch-v8"
-# Monitor V9 effects before its writer is supported; own-intent bypass remains disabled.
 QUOTE_BATCH_V9_LEDGER_FILENAME = "quote-batch-v9-publication-ledger.json"
+QUOTE_BATCH_V9_DISPATCH_SUBDIR = "quote-batch-v9"
 _ALLOWED_QUOTE_BATCH_TRACKS: dict[str, str] = {
     QUOTE_BATCH_LEDGER_FILENAME: QUOTE_BATCH_DISPATCH_SUBDIR,
     QUOTE_BATCH_V8_LEDGER_FILENAME: QUOTE_BATCH_V8_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V9_LEDGER_FILENAME: QUOTE_BATCH_V9_DISPATCH_SUBDIR,
 }
 DEPTH_PUBLICATION_PREFIX = "lordchrist-successor-depth-v2-"
 DEPTH_HISTORY_COUNT = 14
@@ -433,6 +434,8 @@ def require_no_cross_track_unresolved_effects(
 ) -> dict[str, object]:
     if require_quote_batch_claim and own_quote_batch_intent is None:
         raise ValueError("a batch claim witness requires its exact intent")
+    if own_quote_batch_ledger_filename == QUOTE_BATCH_V9_LEDGER_FILENAME and own_quote_batch_intent is None:
+        raise ValueError("v9 batch effect witness requires its exact intent")
     if own_quote_batch_ledger_filename not in _ALLOWED_QUOTE_BATCH_TRACKS:
         raise ValueError(f"unsupported quote batch effect witness ledger: {own_quote_batch_ledger_filename}")
     # After the quote handoff the active --queue path is a generated successor
@@ -492,8 +495,19 @@ def require_no_cross_track_unresolved_effects(
         raise ValueError("quote batch v9 ledger has unexpected release identity")
     own_quote_batch_id: str | None = None
     own_quote_batch_v8_id: str | None = None
+    own_quote_batch_v9_id: str | None = None
     if own_quote_batch_intent is not None:
-        if own_quote_batch_ledger_filename == QUOTE_BATCH_V8_LEDGER_FILENAME:
+        if own_quote_batch_ledger_filename == QUOTE_BATCH_V9_LEDGER_FILENAME:
+            if quote_batch_v9_ledger is None:
+                raise ValueError("batch effect witness requires its protected v9 ledger")
+            own_quote_batch_v9_id = _verify_quote_batch_effect_witness(
+                quote_batch_v9_path,
+                quote_batch_v9_ledger,
+                own_quote_batch_intent,
+                require_claim=require_quote_batch_claim,
+                ledger_filename=QUOTE_BATCH_V9_LEDGER_FILENAME,
+            )
+        elif own_quote_batch_ledger_filename == QUOTE_BATCH_V8_LEDGER_FILENAME:
             if quote_batch_v8_ledger is None:
                 raise ValueError("batch effect witness requires its protected v8 ledger")
             own_quote_batch_v8_id = _verify_quote_batch_effect_witness(
@@ -539,7 +553,11 @@ def require_no_cross_track_unresolved_effects(
                 if quote_batch_v8_ledger is not None
                 else ()
             ),
-            "quote_batch_v9": quote_batch_v9_ledger.entries.values() if quote_batch_v9_ledger is not None else (),
+            "quote_batch_v9": (
+                (entry for key, entry in quote_batch_v9_ledger.entries.items() if key != own_quote_batch_v9_id)
+                if quote_batch_v9_ledger is not None
+                else ()
+            ),
             "v4": v4_ledger.entries.values() if v4_ledger is not None else (),
         },
         retired_publication_ids_by_track={

@@ -4595,3 +4595,106 @@ def test_christmas_release_binds_exact_w27_and_owner_rights_confirmation() -> No
     assert context.queue.predecessor_ledger_sha256 == (
         "sha256:1f56a340c08bd40baf934af6cde04f3a9778205b46435075f9cc521a5c667335"
     )
+
+
+def _offline_v9_effect_witness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Construct synthetic V9 state and exact dispatch on a local-only bare repo."""
+    publisher, _queue, ledger, envelope, state_root, _origin, evidence = _offline_batch_intent_fixture(
+        tmp_path, monkeypatch
+    )
+    git = publisher._state_git
+    v9_ledger = state_root / "content/telegram/lordchrist/quote-batch-v9-publication-ledger.json"
+    (state_root / publisher.BATCH_STATE_LEDGER).unlink()
+    v9 = ledger.model_copy(update={"release_id": "lordchrist-quote-v9-christmas-2026"})
+    v9_ledger.write_text(v9.model_dump_json(indent=2), encoding="utf-8")
+    new_evidence = Path("content/telegram/lordchrist/dispatches/quote-batch-v9") / evidence.name
+    (state_root / new_evidence).parent.mkdir(parents=True, exist_ok=True)
+    (state_root / evidence).rename(state_root / new_evidence)
+    git(state_root, "add", "-A")
+    git(state_root, "commit", "--no-gpg-sign", "-m", "synthetic v9 dispatch")
+    git(state_root, "push", "origin", "HEAD:state/lordchrist-telegram")
+    old_queue = ROOT / "content/telegram/lordchrist/archived-old-queues/verified-30-posts.json"
+    old_ledger = state_root / publisher.LEGACY_LEDGER
+    monkeypatch.setenv("LORDCHRIST_PREDECESSOR_QUEUE_PATH", str(old_queue))
+    monkeypatch.setenv("LORDCHRIST_PREDECESSOR_LEDGER_PATH", str(old_ledger))
+    params = {
+        "profile_path": ROOT / publisher.PROFILE_PATH,
+        "legacy_queue_path": ROOT / publisher.LEGACY_QUEUE,
+        "legacy_ledger_path": old_ledger,
+        "research_ledger_path": state_root / "content/telegram/lordchrist/research-v2/publication-ledger.json",
+    }
+    return publisher, envelope, state_root, new_evidence, params
+
+
+def test_v9_cross_track_witness_requires_exact_committed_dispatch_and_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager.lordchrist_cross_track_effect_guard import require_no_cross_track_unresolved_effects
+    from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim
+
+    publisher, envelope, state_root, evidence, params = _offline_v9_effect_witness(tmp_path, monkeypatch)
+    v9_filename = "quote-batch-v9-publication-ledger.json"
+    with pytest.raises(ValueError, match="quote_batch_v9="):
+        require_no_cross_track_unresolved_effects(**params)
+    assert (
+        require_no_cross_track_unresolved_effects(
+            **params, own_quote_batch_intent=envelope, own_quote_batch_ledger_filename=v9_filename
+        )["clear"]
+        is True
+    )
+    with pytest.raises(ValueError, match="exact committed dispatch"):
+        require_no_cross_track_unresolved_effects(
+            **params,
+            own_quote_batch_intent=envelope.model_copy(update={"text": envelope.text + " changed"}),
+            own_quote_batch_ledger_filename=v9_filename,
+        )
+    with pytest.raises(ValueError, match="tracked state and dispatch"):
+        require_no_cross_track_unresolved_effects(
+            **params,
+            own_quote_batch_intent=envelope,
+            own_quote_batch_ledger_filename=v9_filename,
+            require_quote_batch_claim=True,
+        )
+    git = publisher._state_git
+    head = git(state_root, "rev-parse", "HEAD")
+    consume_dispatch_claim(
+        state_root,
+        "state/lordchrist-telegram",
+        state_root / evidence / "claim.json",
+        envelope.model_dump_json(),
+        head,
+        git,
+    )
+    with pytest.raises(ValueError, match="already has a claim"):
+        require_no_cross_track_unresolved_effects(
+            **params, own_quote_batch_intent=envelope, own_quote_batch_ledger_filename=v9_filename
+        )
+    assert (
+        require_no_cross_track_unresolved_effects(
+            **params,
+            own_quote_batch_intent=envelope,
+            own_quote_batch_ledger_filename=v9_filename,
+            require_quote_batch_claim=True,
+        )["clear"]
+        is True
+    )
+
+
+def test_v9_own_dispatch_cannot_hide_other_track_uncertainty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_lordchrist_charnock_quote_guard import _ledger
+
+    from video_channel_manager.lordchrist_cross_track_effect_guard import require_no_cross_track_unresolved_effects
+
+    publisher, envelope, state_root, _evidence, params = _offline_v9_effect_witness(tmp_path, monkeypatch)
+    other = state_root / "content/telegram/lordchrist/quote-batch-v8-publication-ledger.json"
+    other.write_text(_ledger("unknown").model_dump_json(), encoding="utf-8")
+    git = publisher._state_git
+    git(state_root, "add", "-A")
+    git(state_root, "commit", "--no-gpg-sign", "-m", "synthetic uncertain v8")
+    git(state_root, "push", "origin", "HEAD:state/lordchrist-telegram")
+    with pytest.raises(ValueError, match="quote_batch_v8=lordchrist-guard-fixture"):
+        require_no_cross_track_unresolved_effects(
+            **params,
+            own_quote_batch_intent=envelope,
+            own_quote_batch_ledger_filename="quote-batch-v9-publication-ledger.json",
+        )
