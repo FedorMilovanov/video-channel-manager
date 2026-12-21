@@ -29,6 +29,7 @@ from video_channel_manager.telegram_models import TelegramLedger
 V9_RELEASE = "lordchrist-quote-v9-christmas-2026"
 V8_RELEASE = "lordchrist-quote-v8-christmas-2026"
 V8_IDS = ("A12", "A58", "A29", "A02", "A56", "A23")
+V9_IDS = ("A17", "A09", "A25", "A52", "A13", "A50")
 V7_REQUIRED = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
 
 
@@ -62,6 +63,8 @@ def prepare_v9_offline(
     ):
         raise ValueError("V9 candidate or exact V8 predecessor binding differs")
     posts = tuple(QuoteBatchPost.model_validate(item) for item in candidate["posts"])
+    if tuple(post.research_id for post in posts) != V9_IDS:
+        raise ValueError("V9 candidate must retain the exact six research IDs in order")
     queue = QuoteBatchQueue(
         schema_name="video-channel-manager.lordchrist-quote-batch-queue",
         schema_version=1,

@@ -103,3 +103,73 @@ def test_candidate_replay_and_calendar_drift_are_rejected(simulated_inputs: dict
     candidate["calendar_slots"][0]["publication_id"] = candidate["calendar_slots"][1]["publication_id"]
     with pytest.raises(ValueError, match="calendar"):
         prepare_v9_offline(**simulated_inputs)
+
+
+def test_v9_candidate_research_order_cannot_drift(simulated_inputs: dict) -> None:
+    posts = simulated_inputs["candidate"]["posts"]
+    posts[0]["research_id"] = "A03"
+    with pytest.raises(ValueError, match="exact six research IDs"):
+        prepare_v9_offline(**simulated_inputs)
+
+
+@pytest.mark.parametrize("terminal", [False, True])
+def test_cli_is_read_only_and_reports_only_after_terminal_chain(
+    simulated_inputs: dict,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    terminal: bool,
+) -> None:
+    from types import SimpleNamespace
+
+    from scripts import lordchrist_quote_v9_prepare as cli
+
+    candidate_path = tmp_path / "content/telegram/lordchrist/quote-batch-v9-candidate.json"
+    candidate_path.parent.mkdir(parents=True)
+    candidate_path.write_text(json.dumps(simulated_inputs["candidate"], ensure_ascii=False), encoding="utf-8")
+    if not terminal:
+        ledger = simulated_inputs["v8_ledger"]
+        post = simulated_inputs["v8_queue"].posts[-1]
+        ledger.entries[post.publication_id] = LedgerEntry(
+            publication_id=post.publication_id, payload_sha256=post.payload_sha256
+        )
+        simulated_inputs["v8_bytes"] = ledger.model_dump_json().encode()
+    ledger_files = []
+    for name in ("v6", "v7", "v8"):
+        path = tmp_path / f"{name}.json"
+        path.write_bytes(simulated_inputs[f"{name}_bytes"])
+        ledger_files.append(path)
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    monkeypatch.setattr(
+        cli.publisher, "load_batch_release_context", lambda _root: SimpleNamespace(queue=simulated_inputs["v7_queue"])
+    )
+    monkeypatch.setattr(
+        cli.publisher, "load_v8_release_context", lambda _root: SimpleNamespace(queue=simulated_inputs["v8_queue"])
+    )
+    monkeypatch.setattr(cli.publisher, "active_release_and_queue", lambda _root: simulated_inputs["v6_queue"])
+    monkeypatch.setattr(cli.publisher, "release_and_queue", lambda _root: simulated_inputs["v6_queue"])
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "prepare",
+            "--root",
+            str(tmp_path),
+            "--v6-ledger",
+            str(ledger_files[0]),
+            "--v7-ledger",
+            str(ledger_files[1]),
+            "--v8-ledger",
+            str(ledger_files[2]),
+        ],
+    )
+    if terminal:
+        cli.main()
+        result = json.loads(capsys.readouterr().out)
+        assert result["status"] == "offline_candidate_only_not_authorization"
+        assert result["snapshot_provenance_verified"] is False
+    else:
+        with pytest.raises(ValueError, match="not terminal"):
+            cli.main()
+        assert capsys.readouterr().out == ""
+    assert {p: p.read_bytes() for p in before} == before
+    assert {p for p in tmp_path.rglob("*") if p.is_file()} == set(before)
