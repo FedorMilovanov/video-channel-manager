@@ -1190,3 +1190,160 @@ def test_v8_daily_budget_and_manual_lock_include_root_v6_ledger(tmp_path: Path) 
             root_ledger=v6_cap,
             root_ledger_bytes=v6_cap_bytes,
         )
+
+
+def test_daily_budget_rejects_duplicate_and_extra_root_ledgers(tmp_path: Path) -> None:
+    """Direct quote_daily_slot_closed_reason must reject duplicate digests and extra legacy ledgers."""
+    from video_channel_manager.lordchrist_quote_batch import quote_daily_slot_closed_reason
+
+    ws, _state_root, _v6_queue, v6_ledger, _v6_bytes, v7_queue, v7_ledger, v7_bytes, _v8q = _setup_workspace(
+        tmp_path,
+        activate_v8=True,
+    )
+    v8_ctx = publisher.load_v8_release_context(ws)
+    assert v8_ctx is not None
+    v8_pending = publisher._pending_batch_ledger(v8_ctx.queue)
+    now = datetime(2026, 12, 21, 20, 15, tzinfo=MSK).astimezone(UTC)
+
+    v6_today = v6_ledger.model_copy(deep=True)
+    first_key = next(iter(v6_today.entries))
+    v6_today.entries[first_key].published_at_utc = datetime(2026, 12, 21, 10, 15, tzinfo=MSK).astimezone(UTC)
+    v6_today.entries[first_key].dispatch_mode = "scheduled"
+    v6_today.entries[first_key].scheduled_slot = "morning"
+    v6_today = TelegramLedger.model_validate(v6_today.model_dump(mode="json"))
+
+    with pytest.raises(ValueError, match="duplicate ledger in daily budget calculation"):
+        quote_daily_slot_closed_reason(
+            [v7_ledger, v6_today, v6_today, v8_pending],
+            mode="scheduled",
+            scheduled_slot="evening",
+            now=now,
+            max_daily_quotes=2,
+            predecessor_queue=v7_queue,
+            predecessor_ledger_bytes=v7_bytes,
+        )
+
+    with pytest.raises(ValueError, match="duplicate ledger in daily budget calculation"):
+        quote_daily_slot_closed_reason(
+            [v7_ledger, v8_pending, v8_pending],
+            mode="scheduled",
+            scheduled_slot="evening",
+            now=now,
+            max_daily_quotes=2,
+            predecessor_queue=v7_queue,
+            predecessor_ledger_bytes=v7_bytes,
+        )
+
+    extra_legacy = v6_today.model_copy(deep=True)
+    extra_legacy.queue_digest = "sha256:" + "f" * 64
+    extra_legacy = TelegramLedger.model_validate(extra_legacy.model_dump(mode="json"))
+    with pytest.raises(ValueError, match="at most one root legacy ledger is permitted"):
+        quote_daily_slot_closed_reason(
+            [v7_ledger, v6_today, extra_legacy, v8_pending],
+            mode="scheduled",
+            scheduled_slot="evening",
+            now=now,
+            max_daily_quotes=3,
+            predecessor_queue=v7_queue,
+            predecessor_ledger_bytes=v7_bytes,
+        )
+
+
+def test_batch_track_and_root_ledger_args_must_match(tmp_path: Path) -> None:
+    """Reject mismatched track/predecessor combinations and stray root ledger arguments."""
+    ws, _state_root, v6_queue, v6_ledger, v6_bytes, v7_queue, v7_ledger, v7_bytes, _v8q = _setup_workspace(
+        tmp_path,
+        activate_v8=True,
+    )
+    v8_ctx = publisher.load_v8_release_context(ws)
+    assert v8_ctx is not None
+    v8_pending = publisher._pending_batch_ledger(v8_ctx.queue)
+    now = datetime(2026, 12, 21, 20, 15, tzinfo=MSK).astimezone(UTC)
+    envelope, prepared = publisher.prepare_batch_intent_preview(
+        v8_ctx.queue,
+        v8_pending,
+        predecessor_queue=v7_queue,
+        predecessor_ledger=v7_ledger,
+        predecessor_ledger_bytes=v7_bytes,
+        item=v8_ctx.items["lordchrist-christmas-a12"],
+        review_path=publisher.V8_REVIEW_PATH.as_posix(),
+        review_bytes=v8_ctx.review_bytes,
+        github_get=lambda *a, **k: {},
+        github_token="",
+        target=_make_target_proof(now),
+        mode="scheduled",
+        scheduled_slot="evening",
+        expected_id=None,
+        now=now,
+        run_id="50700000401",
+        run_attempt="1",
+        github_sha=SHA,
+        github_workflow_sha=SHA,
+        calendar=v8_ctx.calendar,
+        activation_version=2,
+        root_queue=v6_queue,
+        root_ledger=v6_ledger,
+        root_ledger_bytes=v6_bytes,
+    )
+
+    # _persist_batch_intent forbids stray root_ledger_bytes on non-v8 track.
+    with pytest.raises(ValueError, match="root v6 ledger bytes are only valid for chained quote batches"):
+        publisher._persist_batch_intent(
+            ws,
+            v8_ctx.queue,
+            v8_pending,
+            prepared,
+            envelope,
+            predecessor_ledger_bytes=v7_bytes,
+            track=publisher._V7_BATCH_TRACK,
+            root_ledger_bytes=v6_bytes,
+        )
+
+    # _persist_batch_provider_outcome forbids QuoteBatchQueue predecessor or root args on non-v8 track.
+    with pytest.raises(ValueError, match="root v6 ledger arguments are only valid for chained quote batches"):
+        publisher._persist_batch_provider_outcome(
+            ws,
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v7_queue,
+            predecessor_ledger=v7_ledger,
+            predecessor_ledger_bytes=v7_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
+            track=publisher._V7_BATCH_TRACK,
+            root_ledger=v6_ledger,
+            root_ledger_bytes=v6_bytes,
+        )
+
+    # _persist_batch_provider_outcome forbids non-chained predecessor on v8 track.
+    with pytest.raises(ValueError, match="v8 batch outcome requires exact root v6 ledger and bytes"):
+        publisher._persist_batch_provider_outcome(
+            ws,
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v6_queue,
+            predecessor_ledger=v6_ledger,
+            predecessor_ledger_bytes=v6_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
+            track=publisher._V8_BATCH_TRACK,
+            root_ledger=v6_ledger,
+            root_ledger_bytes=v6_bytes,
+        )
+
+    # _prepare_batch_provider_outcome forbids stray root_ledger on non-chained predecessor.
+    with pytest.raises(ValueError, match="root v6 ledger arguments are only valid for chained quote batches"):
+        publisher._prepare_batch_provider_outcome(
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v6_queue,
+            predecessor_ledger=v6_ledger,
+            predecessor_ledger_bytes=v6_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
+            root_ledger=v6_ledger,
+            root_ledger_bytes=None,
+        )
