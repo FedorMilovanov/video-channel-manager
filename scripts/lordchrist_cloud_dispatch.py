@@ -460,6 +460,48 @@ def _evaluate_quote_batch(
     calendar_slots = calendar.get("slots") if isinstance(calendar, dict) else None
     if not isinstance(posts, list) or not isinstance(entries, dict) or not isinstance(calendar_slots, list):
         return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_queue_or_ledger_schema")
+
+    # Every queued item needs a ledger entry. Unqueued records are accepted only
+    # as terminal history (published/verified or skipped/impossible); a stray
+    # unknown/may_exist entry must not disappear from strict-next selection just
+    # because its publication_id is absent from queue.posts.
+    expected_publication_ids: set[str] = set()
+    for post in posts:
+        if not isinstance(post, dict):
+            return DispatchDecision(
+                lane="quote-batch", action="evidence_unknown", reason="invalid_queue_or_ledger_schema"
+            )
+        pub_id = post.get("publication_id")
+        if not isinstance(pub_id, str) or not _QUOTE_ID_RE.fullmatch(pub_id):
+            return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_publication_id")
+        if pub_id in expected_publication_ids:
+            return DispatchDecision(
+                lane="quote-batch", action="evidence_unknown", reason="duplicate_queue_publication_id"
+            )
+        expected_publication_ids.add(pub_id)
+    missing_ids = expected_publication_ids - set(entries)
+    if missing_ids:
+        missing_id = sorted(missing_ids)[0]
+        return DispatchDecision(
+            lane="quote-batch", action="blocked", reason=f"missing_ledger_entry:{missing_id}", publication_id=missing_id
+        )
+    for publication_id, entry in entries.items():
+        if publication_id in expected_publication_ids:
+            continue
+        if not isinstance(entry, dict):
+            return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_ledger_entry")
+        state = str(entry.get("state", ""))
+        effect = str(entry.get("provider_effect", ""))
+        if (state, effect) in {("published", "verified"), ("skipped", "impossible")}:
+            # Keep valid terminal history; published records still count toward the daily cap.
+            continue
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason=f"unresolved_ledger_entry_not_in_queue:{publication_id}:{state}:{effect}",
+            publication_id=publication_id if isinstance(publication_id, str) else None,
+        )
+
     boundary_reason = quote_calendar_boundary_block_reason(calendar_slots)
     if boundary_reason is not None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason=boundary_reason)
@@ -767,11 +809,13 @@ def evaluate_and_dispatch(
                     reason=f"evaluation_error:{type(exc).__name__}",
                 )
 
+            workflow = decision.workflow
+            dispatch_inputs = decision.inputs
             if (
                 execute
                 and decision.action == "dispatch"
-                and decision.workflow
-                and decision.inputs
+                and workflow
+                and dispatch_inputs
                 and decision.publication_id
                 and decision.slot_key
             ):
@@ -803,7 +847,7 @@ def evaluate_and_dispatch(
                     continue
 
                 try:
-                    status = client.dispatch_workflow(decision.workflow, decision.inputs)
+                    status = client.dispatch_workflow(workflow, dispatch_inputs)
                     if status not in (200, 201, 204):
                         raise RuntimeError(f"unexpected HTTP {status}")
                     journal["dispatches"][key] = {

@@ -6,7 +6,7 @@ import os
 import urllib.error
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -31,7 +31,7 @@ def _b64(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _lane(report: dict[str, Any], name: str) -> dict[str, Any]:
-    return next(row for row in report["lanes"] if row["lane"] == name)
+    return cast(dict[str, Any], next(row for row in report["lanes"] if row["lane"] == name))
 
 
 def _track_directory_fsync(monkeypatch: pytest.MonkeyPatch, *, fail: bool = False) -> list[int]:
@@ -196,6 +196,24 @@ def test_real_repo_quote_batch_pending_impossible_dispatches_in_20_msk_slot(tmp_
     assert (
         post_journal["dispatches"]["quote-batch:lordchrist-christmas-a01:2026-12-20:evening"]["status"] == "dispatched"
     )
+
+
+def test_active_v7_blocks_stray_unresolved_ledger_entry_before_workflow_dispatch(tmp_path: Path) -> None:
+    client = _real_repo_client(state_dir=tmp_path)
+    client.quote_ledger["entries"]["lordchrist-christmas-stray"] = {
+        "state": "unknown",
+        "provider_effect": "may_exist",
+        "intent_id": "orphan-intent",
+        "attempted_at_utc": "2026-12-20T17:00:00Z",
+    }
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
+
+    quote = _lane(report, "quote-batch")
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == "unresolved_ledger_entry_not_in_queue:lordchrist-christmas-stray:unknown:may_exist"
+    assert client.dispatches == []
 
 
 def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_or_cap_does(tmp_path: Path) -> None:
@@ -867,6 +885,7 @@ def test_cloud_v8_blocks_stray_unresolved_v7_entry_and_disabled_activation(tmp_p
     assert stray_v7.dispatches == []
 
     disabled = _v8_fixture()
+    assert disabled.v8_activation is not None
     disabled.v8_activation["automatic_execution"] = False
     res_dis = _lane(
         cd.evaluate_and_dispatch(disabled, now_utc=evening, state_dir=tmp_path / "dis", execute=True), "quote-batch"
@@ -876,6 +895,7 @@ def test_cloud_v8_blocks_stray_unresolved_v7_entry_and_disabled_activation(tmp_p
     assert disabled.dispatches == []
 
     stale_ledger = _v8_fixture()
+    assert stale_ledger.v8_ledger is not None
     stale_ledger.v8_ledger["predecessor_queue_digest"] = "sha256:" + ("0" * 64)
     res_stale = _lane(
         cd.evaluate_and_dispatch(stale_ledger, now_utc=evening, state_dir=tmp_path / "stale", execute=True),
@@ -886,9 +906,28 @@ def test_cloud_v8_blocks_stray_unresolved_v7_entry_and_disabled_activation(tmp_p
     assert stale_ledger.dispatches == []
 
 
+def test_cloud_v8_blocks_stray_current_ledger_entry_before_workflow_dispatch(tmp_path: Path) -> None:
+    client = _v8_fixture()
+    assert client.v8_ledger is not None
+    client.v8_ledger["entries"]["lordchrist-christmas-stray"] = {
+        "state": "unknown",
+        "provider_effect": "may_exist",
+        "intent_id": "orphan-intent",
+        "attempted_at_utc": "2026-12-21T17:00:00Z",
+    }
+    evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
+
+    decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert decision["action"] == "blocked"
+    assert decision["reason"] == "unresolved_ledger_entry_not_in_queue:lordchrist-christmas-stray:unknown:may_exist"
+    assert client.dispatches == []
+
+
 @pytest.mark.parametrize("automatic_execution", ["missing", None], ids=["missing", "null"])
 def test_cloud_v8_requires_explicit_automatic_execution(tmp_path: Path, automatic_execution: Any) -> None:
     client = _v8_fixture()
+    assert client.v8_activation is not None
     if automatic_execution == "missing":
         client.v8_activation.pop("automatic_execution")
     else:
@@ -902,6 +941,7 @@ def test_cloud_v8_requires_explicit_automatic_execution(tmp_path: Path, automati
 
 def test_cloud_v8_rejects_activation_missing_model_required_field(tmp_path: Path) -> None:
     client = _v8_fixture()
+    assert client.v8_activation is not None
     client.v8_activation.pop("review_sha256")
     evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
     decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
@@ -913,6 +953,7 @@ def test_cloud_v8_rejects_activation_missing_model_required_field(tmp_path: Path
 @pytest.mark.parametrize("field", ["queue_digest", "review_sha256"])
 def test_cloud_v8_activation_binds_exact_queue_and_review_digests(tmp_path: Path, field: str) -> None:
     client = _v8_fixture()
+    assert client.v8_activation is not None
     client.v8_activation[field] = "sha256:" + ("9" * 64)
     evening = datetime(2026, 12, 21, 17, 15, tzinfo=UTC)
     decision = _lane(cd.evaluate_and_dispatch(client, now_utc=evening, state_dir=tmp_path, execute=True), "quote-batch")
