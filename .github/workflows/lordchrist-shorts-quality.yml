@@ -41,6 +41,7 @@ on:
       - src/video_channel_manager/editorial/youtube_surface_classification.py
       - src/video_channel_manager/exchange/audit_package.py
       - src/video_channel_manager/lordchrist_quiz.py
+      - src/video_channel_manager/lordchrist_quiz_review_provenance.py
       - src/video_channel_manager/lordchrist_quiz_trainer.py
       - src/video_channel_manager/lordchrist_research_retirement.py
       - src/video_channel_manager/telegram_channel_profile.py

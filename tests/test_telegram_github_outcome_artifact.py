@@ -422,25 +422,21 @@ def test_svodka_outcome_artifact_http_json_and_validation_guards(monkeypatch: py
         def __exit__(self, *args: object) -> None:
             return None
 
-    monkeypatch.setattr(
-        outcome_artifact.urllib.request,
-        "urlopen",
-        lambda req, timeout=30: _JsonResp(b'{"ok": true}'),
-    )
-    assert outcome_artifact._safe_github_json("https://api.github.test/x", token="t") == {"ok": True}
+    class _JsonOpener:
+        def __init__(self, payload: bytes | None) -> None:
+            self.payload = payload
 
-    monkeypatch.setattr(
-        outcome_artifact.urllib.request,
-        "urlopen",
-        lambda req, timeout=30: _JsonResp(b"[1, 2]"),
-    )
+        def open(self, req: object, timeout: int = 30) -> _JsonResp:
+            if self.payload is None:
+                raise OSError("network down")
+            return _JsonResp(self.payload)
+
+    monkeypatch.setattr(outcome_artifact.urllib.request, "build_opener", lambda *_: _JsonOpener(b'{"ok": true}'))
+    assert outcome_artifact._safe_github_json("https://api.github.test/x", token="t") == {"ok": True}
+    monkeypatch.setattr(outcome_artifact.urllib.request, "build_opener", lambda *_: _JsonOpener(b"[1, 2]"))
     with pytest.raises(RuntimeError, match="non-object response"):
         outcome_artifact._safe_github_json("https://api.github.test/x", token="t")
-
-    def _boom(req: object, timeout: int = 30) -> object:
-        raise OSError("network down")
-
-    monkeypatch.setattr(outcome_artifact.urllib.request, "urlopen", _boom)
+    monkeypatch.setattr(outcome_artifact.urllib.request, "build_opener", lambda *_: _JsonOpener(None))
     with pytest.raises(RuntimeError, match="proof unavailable"):
         outcome_artifact._safe_github_json("https://api.github.test/x", token="t")
 
@@ -882,10 +878,34 @@ def test_proof_requires_typed_counters_and_metadata(invalid):
 def test_proof_response_rejects_duplicate_nested_json_keys(monkeypatch):
     import io
 
-    monkeypatch.setattr(
-        outcome_artifact.urllib.request,
-        "urlopen",
-        lambda *_args, **_kwargs: io.BytesIO(b'{"artifacts":[{"expired":true,"expired":false}]}'),
-    )
+    class Opener:
+        def open(self, *_args: Any, **_kwargs: Any) -> io.BytesIO:
+            return io.BytesIO(b'{"artifacts":[{"expired":true,"expired":false}]}')
+
+    monkeypatch.setattr(outcome_artifact.urllib.request, "build_opener", lambda *_: Opener())
     with pytest.raises(RuntimeError, match="proof unavailable"):
         outcome_artifact._safe_github_json("https://api.github.test/x", token="fixture")
+
+
+def test_json_proof_rejects_redirect_instead_of_forwarding_github_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.error
+
+    requested: list[str] = []
+
+    class RedirectOpener:
+        def open(self, request: Any, timeout: int = 30) -> Any:
+            requested.append(request.full_url)
+            assert request.get_header("Authorization") == "Bearer fixture-only"
+            raise urllib.error.HTTPError(
+                request.full_url, 302, "redirect", {"Location": "https://other.invalid/"}, None
+            )
+
+    def build(*handlers: Any) -> RedirectOpener:
+        assert len(handlers) == 1 and isinstance(handlers[0], outcome_artifact._NoRedirect)
+        assert handlers[0].redirect_request(None, None, 302, "redirect", {}, "https://other.invalid/") is None
+        return RedirectOpener()
+
+    monkeypatch.setattr(outcome_artifact.urllib.request, "build_opener", build)
+    with pytest.raises(RuntimeError, match="proof unavailable"):
+        outcome_artifact._safe_github_json("https://api.github.test/x", token="fixture-only")
+    assert requested == ["https://api.github.test/x"]

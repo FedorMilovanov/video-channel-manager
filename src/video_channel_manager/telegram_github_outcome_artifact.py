@@ -113,8 +113,12 @@ def _require_https_url(url: str, *, purpose: str = "API") -> str:
 def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
     _require_https_url(url)
     request = urllib.request.Request(url, headers=_github_headers(token))
+    # urllib's default redirect handler copies Authorization even across hosts.
+    # API proof is canonical and needs no redirects; reject them rather than
+    # forwarding the GitHub token to an untrusted Location.
+    opener = urllib.request.build_opener(_NoRedirect())
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with opener.open(request, timeout=30) as response:
             payload = json.load(response, object_pairs_hook=unique_json_object)
     except Exception as exc:
         raise RuntimeError(f"GitHub provider-outcome proof unavailable: {type(exc).__name__}") from exc

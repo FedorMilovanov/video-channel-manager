@@ -15,7 +15,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -43,6 +45,7 @@ from video_channel_manager.telegram_multichannel_state import (
     verify_ledger_against_release,
 )
 from video_channel_manager.lordchrist_quiz_trainer import render_quiz_trainer_explanation
+from video_channel_manager.lordchrist_quiz_review_provenance import verify_quiz_review_provenance
 from video_channel_manager.telegram_multichannel_transport import (
     GenericPollPayload,
     render_poll_payload,
@@ -78,7 +81,8 @@ class LordchristQuizSpec(BaseModel):
     options: tuple[str, ...] = Field(min_length=2, max_length=10)
     correct_option_index: int = Field(ge=0)
     explanation: str = Field(min_length=10, max_length=200)
-    scripture_references: tuple[str, ...] = Field(min_length=1, max_length=8)
+    scripture_references: tuple[str, ...] = Field(default=(), max_length=8)
+    historical_references: tuple[str, ...] = Field(default=(), max_length=8)
     scheduled_at: datetime
     hashtags: str = Field(default="", max_length=120)
     layout: Literal["v1", "v2"] = "v1"
@@ -90,11 +94,30 @@ class LordchristQuizSpec(BaseModel):
             raise ValueError("quiz scheduled_at must be timezone-aware")
         if self.layout == "v1" and not self.hashtags.strip():
             raise ValueError("layout v1 quiz specs require hashtags")
-        if self.layout == "v2" and not any(reference in self.explanation for reference in self.scripture_references):
+        if not self.scripture_references and not self.historical_references:
+            raise ValueError("quiz requires a scripture or historical source reference")
+        if self.layout == "v1" and (not self.scripture_references or self.historical_references):
+            raise ValueError("historical source questions require clean layout v2")
+        if (
+            self.layout == "v2"
+            and self.scripture_references
+            and not any(reference in self.explanation for reference in self.scripture_references)
+        ):
             raise ValueError(
                 "layout v2 quiz specs must cite at least one scripture reference in the "
                 "post-vote explanation (references are never shown before voting)"
             )
+        if self.historical_references:
+            if self.layout != "v2" or not self.trainer_cta:
+                raise ValueError("historical source questions require clean layout v2 and trainer CTA")
+            if "\n\n" not in self.explanation or not any(
+                reference in self.explanation.split("\n\n")[-1] for reference in self.historical_references
+            ):
+                raise ValueError("historical source must be cited in the post-vote source line")
+            if self.scripture_references and not any(
+                reference in self.explanation.split("\n\n")[-1] for reference in self.scripture_references
+            ):
+                raise ValueError("mixed-source quiz must cite scripture in the post-vote source line")
         if any(not option.strip() or len(option) > 100 for option in self.options):
             raise ValueError("quiz options must contain 1..100 visible characters")
         if len({option.casefold() for option in self.options}) != len(self.options):
@@ -103,6 +126,8 @@ class LordchristQuizSpec(BaseModel):
             raise ValueError("quiz correct_option_index is outside the options list")
         if any(not reference.strip() for reference in self.scripture_references):
             raise ValueError("quiz scripture references must be non-empty")
+        if any(not reference.strip() for reference in self.historical_references):
+            raise ValueError("quiz historical references must be non-empty")
         if self.trainer_cta:
             if self.layout != "v2":
                 raise ValueError("trainer CTA requires clean quiz layout v2")
@@ -334,6 +359,9 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
         reviewer = review.get("reviewed_by")
         preparer = review.get("prepared_by")
         review_url = review.get("review_url")
+        item_requirements: tuple[str, ...] = requirements if spec.scripture_references else requirements[1:]
+        if spec.historical_references:
+            item_requirements += ("source_context_checked",)
         if (
             review.get("publication_id") != spec.publication_id
             or review.get("source_sha256") != spec_source_sha256(spec)
@@ -347,15 +375,32 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
             or not isinstance(review_url, str)
             or not review_url.startswith("https://github.com/FedorMilovanov/video-channel-manager/pull/")
             or "#pullrequestreview-" not in review_url
-            or any(review.get(field) is not True for field in requirements)
+            or any(review.get(field) is not True for field in item_requirements)
         ):
             raise ValueError(
                 f"future quiz editorial approval missing exact independent evidence for {spec.publication_id}"
             )
-    # The checks above validate only claims in local JSON. They do not verify
-    # the actual GitHub review, its exact head/blobs or human independence.
-    # Never sign a successor on the basis of fabricated names/URLs alone.
-    raise ValueError("future quiz review provenance is not independently verified; release remains on HOLD")
+    # Local claims are insufficient: verify the actual GitHub review and the
+    # complete series source at the final reviewed PR head before authorizing.
+    try:
+        path = series_spec_path(series.series_id)
+        if path.is_symlink():
+            raise ValueError("quiz reviewed source may not be a symlink")
+        source = path.read_bytes()
+        if load_quiz_series(path) != series:
+            raise ValueError("quiz source changed during review verification")
+        verify_quiz_review_provenance(
+            series_id=series.series_id,
+            series_bytes=source,
+            item_reviews=reviews,
+            token=os.environ.get("GITHUB_TOKEN", ""),
+        )
+        if path.is_symlink() or path.read_bytes() != source:
+            raise ValueError("quiz source changed during review verification")
+    except (OSError, ValueError) as exc:
+        raise ValueError(
+            "future quiz review provenance is not independently verified; release remains on HOLD"
+        ) from exc
 
 
 def build_series_runtime(
@@ -654,9 +699,92 @@ def activate_series04_trainer_successor(state_checkout: Path, *, confirm: str) -
     return migrated
 
 
+def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, state_checkout: Path) -> None:
+    """Check protected QUIZ history before a future series can be initialized.
+
+    The caller must hold the existing channel writer lock and operate on the
+    exact protected checkout. Equality detects the same normalized question in
+    any historical state (including held or skipped), not semantically equivalent
+    paraphrases. This check grants no authority.
+    """
+    match = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id)
+    if match is None or release.release_id != f"{series_id}-v1":
+        raise ValueError("quiz history check requires an exact future series release")
+    if release.chat_id is None or release.target_binding_sha256 is None:
+        raise ValueError("quiz history check requires an exact target binding")
+    candidate_questions: set[str] = set()
+    candidate_ids = {item.publication_id for item in release.items}
+    for item in release.items:
+        if not isinstance(item.payload, GenericPollPayload) or item.payload.poll_type != "quiz":
+            raise ValueError("quiz successor requires native quiz payloads")
+        question = " ".join(unicodedata.normalize("NFKC", item.payload.question).casefold().split())
+        if question in candidate_questions:
+            raise ValueError("quiz successor repeats a question")
+        candidate_questions.add(question)
+
+    # This retired one-off has a preserved spec but no known protected ledger.
+    # Its unknown provider history is not evidence of non-publication; forbid
+    # exact reuse without fabricating a receipt or a missing ledger.
+    retired_id = "lordchrist-quiz-book-without-gods-name"
+    retired_path = spec_path(retired_id)
+    if retired_path.is_symlink() or not retired_path.is_file():
+        raise ValueError("retired quiz source unavailable")
+    retired_spec = load_quiz_spec(retired_path)
+    if retired_spec.publication_id != retired_id:
+        raise ValueError("retired quiz source identity differs")
+    retired_question = " ".join(unicodedata.normalize("NFKC", retired_spec.question).casefold().split())
+    if retired_id in candidate_ids or retired_question in candidate_questions:
+        raise ValueError("quiz successor repeats a retired one-off question")
+
+    number = int(match.group(1))
+    history_ids = ["lordchrist-quiz-city-of-palms"] + [f"lordchrist-quiz-series-{i:02d}" for i in range(1, number)]
+    predecessor = f"lordchrist-quiz-series-{number - 1:02d}"
+    for old_id in history_ids:
+        ledger_path = state_checkout / f"{STATE_LEDGER_PREFIX}/{old_id}-ledger.json"
+        if ledger_path.is_symlink() or not ledger_path.is_file():
+            raise ValueError(f"quiz historical ledger unavailable: {old_id}")
+        if old_id == "lordchrist-quiz-city-of-palms":
+            old_release = load_quiz_release(runtime_path(old_id))
+        elif old_id == "lordchrist-quiz-series-04":
+            old_release = load_quiz_release(select_series04_runtime(state_checkout))
+        else:
+            old_release = load_quiz_release(series_runtime_path(old_id))
+        valid_release_ids = {f"{old_id}-v1"}
+        if old_id == "lordchrist-quiz-series-04":
+            valid_release_ids.add("lordchrist-quiz-series-04-v2")
+        if (
+            old_release.release_id not in valid_release_ids
+            or not old_release.release_authorized
+            or old_release.project_key != release.project_key
+            or old_release.channel_username.casefold() != release.channel_username.casefold()
+            or old_release.chat_id != release.chat_id
+        ):
+            raise ValueError(f"quiz historical release differs from the exact channel: {old_id}")
+        ledger = load_ledger(ledger_path, old_release)
+        for item in old_release.items:
+            entry = ledger.entries[item.publication_id]
+            if item.publication_id in candidate_ids:
+                raise ValueError("quiz successor repeats a historical publication identity")
+            if entry.provider_effect == "may_exist" or entry.state in {"dispatching", "unknown"}:
+                raise ValueError("quiz history contains an unresolved provider effect")
+            if old_id == predecessor and entry.state not in {"published", "skipped"}:
+                raise ValueError("quiz immediate predecessor is not terminal")
+            if not isinstance(item.payload, GenericPollPayload) or item.payload.poll_type != "quiz":
+                raise ValueError("quiz historical item is not a native quiz")
+            question = " ".join(unicodedata.normalize("NFKC", item.payload.question).casefold().split())
+            if question in candidate_questions:
+                if entry.state == "published":
+                    raise ValueError("quiz successor repeats a published question")
+                raise ValueError("quiz successor repeats a held or skipped historical question")
+
+
 def series_state_init(series_id: str, state_checkout: Path) -> Path:
     _, release = _load_series_bundle(series_id)
     require_execution_not_held(release)
+    if re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id) and (
+        release.channel_username.casefold() == "@lordchrist" or release.chat_id == -1001295216957
+    ):
+        check_future_quiz_history(series_id, release, state_checkout)
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if ledger_path.exists():
         if series_id == "lordchrist-quiz-series-04":
@@ -976,6 +1104,10 @@ def main(argv: list[str] | None = None) -> int:
     series_init.add_argument("--series-id", required=True)
     series_init.add_argument("--state-checkout", type=Path, required=True)
 
+    history_check = sub.add_parser("check-series-history")
+    history_check.add_argument("--series-id", required=True)
+    history_check.add_argument("--state-checkout", type=Path, required=True)
+
     series_check = sub.add_parser("series-state-check")
     series_check.add_argument("--series-id", required=True)
     series_check.add_argument("--state-checkout", type=Path, required=True)
@@ -1032,6 +1164,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False))
     elif args.command == "series-state-init":
         print(series_state_init(args.series_id, args.state_checkout))
+    elif args.command == "check-series-history":
+        _, release = _load_series_bundle(args.series_id)
+        check_future_quiz_history(args.series_id, release, args.state_checkout)
+        print("quiz history check passed; this does not authorize publication")
     elif args.command == "series-state-check":
         counts = series_state_check(args.series_id, args.state_checkout)
         print(json.dumps({"series_id": args.series_id, "ledger_states": counts}, ensure_ascii=False))
