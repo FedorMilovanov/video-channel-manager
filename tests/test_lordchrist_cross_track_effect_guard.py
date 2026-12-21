@@ -208,8 +208,8 @@ def test_v9_effects_participate_in_cross_track_barrier(
     else:
         with pytest.raises(ValueError, match="quote_batch_v9=lordchrist-guard-fixture"):
             require_no_cross_track_unresolved_effects(**args)
-    # Monitoring V9 does not enable a V9 own-intent bypass or live writer.
-    with pytest.raises(ValueError, match="unsupported quote batch effect witness ledger"):
+    # Selecting a witness path without an exact intent never bypasses the barrier.
+    with pytest.raises(ValueError, match="v9 batch effect witness requires its exact intent"):
         require_no_cross_track_unresolved_effects(**args, own_quote_batch_ledger_filename=v9_path.name)
 
 
