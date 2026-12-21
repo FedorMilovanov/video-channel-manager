@@ -16,7 +16,9 @@ Verifies before activation that:
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -334,6 +336,29 @@ def test_future_quiz_workflow_contract_and_shared_lock() -> None:
     )
     assert 'if [[ -L "$release_path" ]]' in gate_run
     assert "reconcile-outcome requires existing non-symlink series runtime" in gate_run
+    assert "load_quiz_release(sys.argv[1])" not in gate_run
+    assert "load_quiz_release(Path(sys.argv[1]))" in gate_run
+    # Execute the exact inline release-digest extractor used by gate_run against a real release file.
+    sample_release = (
+        ROOT / "content/telegram/lordchrist/quiz/archived-old-queues/lordchrist-quiz-city-of-palms-runtime.json"
+    )
+    digest_proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys; from pathlib import Path; "
+                "from video_channel_manager.lordchrist_quiz import load_quiz_release; "
+                "print(load_quiz_release(Path(sys.argv[1])).digest)"
+            ),
+            str(sample_release),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+    )
+    assert digest_proc.stdout.strip() == quiz.load_quiz_release(sample_release).digest
     for step_run in (init_run, skip_run, persist_run, apply_run, reconcile_run):
         assert '[[ "$remote_before" == "$parent_sha" ]]' in step_run
     assert '[[ -f "$OUTCOME_PATH" ]]' in apply_run

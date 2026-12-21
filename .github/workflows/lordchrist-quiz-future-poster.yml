@@ -158,7 +158,7 @@ jobs:
               if [[ -f "$release_path" ]]; then
                 python -m video_channel_manager.lordchrist_quiz validate-series --series-id "$SERIES_ID"
                 if [[ -n "$RELEASE_DIGEST" ]]; then
-                  actual_digest="$(python -c 'import sys; from video_channel_manager.lordchrist_quiz import load_quiz_release; print(load_quiz_release(sys.argv[1]).digest)' "$release_path")"
+                  actual_digest="$(python -c 'import sys; from pathlib import Path; from video_channel_manager.lordchrist_quiz import load_quiz_release; print(load_quiz_release(Path(sys.argv[1])).digest)' "$release_path")"
                   [[ "$actual_digest" == "$RELEASE_DIGEST" ]] || {
                     echo "release_digest differs from requested release_digest" >&2
                     exit 3
@@ -202,7 +202,7 @@ jobs:
                 --series-id "$SERIES_ID" \
                 --require-release-authorized
               if [[ -n "$RELEASE_DIGEST" ]]; then
-                actual_digest="$(python -c 'import sys; from video_channel_manager.lordchrist_quiz import load_quiz_release; print(load_quiz_release(sys.argv[1]).digest)' "$release_path")"
+                actual_digest="$(python -c 'import sys; from pathlib import Path; from video_channel_manager.lordchrist_quiz import load_quiz_release; print(load_quiz_release(Path(sys.argv[1])).digest)' "$release_path")"
                 [[ "$actual_digest" == "$RELEASE_DIGEST" ]] || {
                   echo "admitted release_digest differs from requested release_digest" >&2
                   exit 3
@@ -268,7 +268,7 @@ jobs:
               }
               python -m video_channel_manager.lordchrist_quiz validate-series --series-id "$SERIES_ID"
               if [[ -n "$RELEASE_DIGEST" ]]; then
-                actual_digest="$(python -c 'import sys; from video_channel_manager.lordchrist_quiz import load_quiz_release; print(load_quiz_release(sys.argv[1]).digest)' "$release_path")"
+                actual_digest="$(python -c 'import sys; from pathlib import Path; from video_channel_manager.lordchrist_quiz import load_quiz_release; print(load_quiz_release(Path(sys.argv[1])).digest)' "$release_path")"
                 [[ "$actual_digest" == "$RELEASE_DIGEST" ]] || {
                   echo "release_digest differs from requested release_digest" >&2
                   exit 3
