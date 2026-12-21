@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import urllib.error
+from email.message import Message
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -105,6 +106,8 @@ class _RepoBackedClient:
             return _b64(self.charnock_ledger)
         if path.startswith("actions/workflows/"):
             return {"workflow_runs": [{"status": "completed"}]}
+        if path.startswith(f"contents/{cd.QUIZ_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 404, "not found", Message(), None)
         raise AssertionError(f"unexpected GET {path}")
 
     def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
@@ -614,6 +617,26 @@ def test_cli_exit_code_keeps_noop_and_dry_run_successful(
 
     assert cd.main(args) == expected_exit_code
     assert execute_values == [expected_execute]
+
+
+def test_github_client_rejects_duplicate_api_keys_before_any_dispatch(tmp_path: Path) -> None:
+    import io
+
+    class DuplicateApiOpener:
+        def open(self, request: Any, timeout: float) -> io.BytesIO:
+            assert request.method == "GET"
+            return io.BytesIO(b'{"ref":"refs/heads/main","object":{"sha":"a","sha":"b"}}')
+
+    client = cd.StdlibGitHubClient("fixture-token")
+    client._opener = DuplicateApiOpener()  # type: ignore[assignment]
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        client.get_json("git/ref/heads/main")
+    report = cd.evaluate_and_dispatch(
+        client, now_utc=datetime(2026, 12, 20, 17, 5, tzinfo=UTC), state_dir=tmp_path, execute=True
+    )
+    assert report["status"] == "evidence_unknown"
+    assert report["lanes"] == []
+    assert not (tmp_path / "cloud-dispatch-journal.json").exists()
 
 
 class _V8AwareClient(_RepoBackedClient):

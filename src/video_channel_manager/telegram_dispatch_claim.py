@@ -283,6 +283,18 @@ def dispatch_state_paths(
         root = Path("content/telegram/lordchrist")
         if release_id in {"lordchrist-quiz-series-04-v1", "lordchrist-quiz-series-04-v2"}:
             return root / "quiz/lordchrist-quiz-series-04-ledger.json", root / "quiz-series-dispatches" / run
+        # Resolve future series to their own protected ledger, but never grant
+        # authority: editorial HOLD and the verified release/intent remain in force.
+        series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v1", release_id)
+        if (
+            series
+            and re.fullmatch(r"lordchrist-quiz-[a-z0-9][a-z0-9-]{3,80}", publication_id)
+            and re.fullmatch(rf"lordchrist-quiz-s{series.group(1)}-[a-z0-9][a-z0-9-]*", publication_id)
+        ):
+            return (
+                root / f"quiz/lordchrist-quiz-series-{series.group(1)}-ledger.json",
+                root / "quiz-series-dispatches" / run,
+            )
         waves = {"lordchrist-shorts-v1-20261106": "v1", "lordchrist-shorts-v2-20261106": "v2"}
         if release_id in waves:
             wave = waves[release_id]
