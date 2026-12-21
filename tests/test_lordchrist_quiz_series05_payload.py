@@ -104,8 +104,25 @@ def _assert_series_quality_and_balance(
             ref in spec_item.explanation for ref in (spec_item.scripture_references + spec_item.historical_references)
         )
 
-    assert not quiz.series_runtime_path(expected_series_id).exists()
-    assert not (QUIZ_DIR / f"{expected_series_id}-editorial-signoff.json").exists()
+    if expected_series_id == "lordchrist-quiz-series-05":
+        assert quiz.series_runtime_path(expected_series_id).is_file()
+        assert (QUIZ_DIR / f"{expected_series_id}-editorial-signoff.json").is_file()
+        validated = quiz.validate_series(
+            expected_series_id, require_release_authorized=True, require_execution_authorized=True
+        )
+        assert validated["release_authorized"] is True
+        activation = json.loads((QUIZ_DIR / "active-series.json").read_text(encoding="utf-8"))
+        runtime = quiz.load_quiz_release(quiz.series_runtime_path(expected_series_id))
+        assert activation == {
+            "schema_name": "video-channel-manager.lordchrist-quiz-activation",
+            "schema_version": 1,
+            "series_id": expected_series_id,
+            "release_digest": runtime.digest,
+            "automatic_execution": True,
+        }
+    else:
+        assert not quiz.series_runtime_path(expected_series_id).exists()
+        assert not (QUIZ_DIR / f"{expected_series_id}-editorial-signoff.json").exists()
     return candidate
 
 

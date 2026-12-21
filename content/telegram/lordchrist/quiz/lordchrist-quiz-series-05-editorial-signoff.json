@@ -1,0 +1,199 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-series-editorial-signoff",
+  "schema_version": 1,
+  "series_id": "lordchrist-quiz-series-05",
+  "approval_state": "owner_publish_first_post_publication_human_review",
+  "independent_human_pre_publication_review_claimed": false,
+  "owner_policy_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/issues/1009#issuecomment-7907733184",
+  "owner_policy_comment_id": 7907733184,
+  "owner_series_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1342",
+  "owner_series_decision_pr_number": 1342,
+  "owner_series_decision_merged_commit_sha": "72337150b2e2f0b35242420104bfc0acd4e54df8",
+  "owner_series_authorization": "Owner-authorized publish-first rollout of lordchrist-quiz-series-05 on 2026-12-21 without independent PR APPROVED requirement; 10 Christmas items (48h schedule starting 2026-12-22 15:00 MSK, layout v2, trainer CTA), human review follows verified Telegram publication.",
+  "items": [
+    {
+      "publication_id": "lordchrist-quiz-s05-matthew1-missing-kings",
+      "source_sha256": "sha256:6940feecb6f8c887befd030da883c9b2e69c2c3e2e8ee61c01591f9bae528477",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: Иоахаз, Иоаким и Седекия — сыновья Иосии, жившие в конце VII — начале VI в. до Р. Х., а не между Иорамом и Озией (4 Цар. 23–24; 1 Пар. 3:15).",
+        "Неверно 2: Ииуй, Иоахаз и Иеровоам II — цари Северного (Израильского) царства, не входящие в иудейскую линию Давида (4 Цар. 10–14).",
+        "Неверно 4: Ахав был царём Израиля, а не Иудеи, и сам Иорам Иудейский уже назван в условии Мф. 1:8."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-origen-chrysostom-star",
+      "source_sha256": "sha256:712cc1b9b1253efcc133fee5e4479523c947c2a10dbd39597c75ec5baf587dca",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: роли отцов переставлены местами — именно Ориген сближал звезду с кометами, а Златоуст видел невидимую силу.",
+        "Неверно 3: Ориген прямо называет её не обычной звездой (Против Цельса I.58), а необычным новым светилом сродни кометам.",
+        "Неверно 4: Златоуст (Бес. 6 на Мф.) прямо отрицает природное астрономическое тело, ссылаясь на движение с севера на юг и свет среди дня."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-hosea11-exodus-typology",
+      "source_sha256": "sha256:57d08d69ae92184f15220fac79aff2bb819ff29140a9268681cd3fe165b741db",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: Ос. 11:1 присутствует в Септуагинте полностью без пропуска.",
+        "Неверно 2: в Ос. 11:1 LXX стоит Египет (ἐξ Αἰγύπτου), а не Вавилон.",
+        "Неверно 3: в Ос. 11:1 LXX употреблено τὰ τέκνα αὐτοῦ («детей его»), а не титул «раб Мой»."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-magnificat-hannah-vow",
+      "source_sha256": "sha256:d558096767f16d726da216664ca5f6aaec502a68f79b601b2929b9b54cde5c5d",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 2: благодарственная песнь 1 Цар. 2:1–10 (включая ст. 7–8) не содержит обета и формулы «призрел на смирение рабы Твоей».",
+        "Неверно 3: в Быт. 29:32 Лия говорит о «бедствии моём» (τὴν ταπείνωσίν μου), но без слов «рабы Твоей».",
+        "Неверно 4: Авигея (1 Цар. 25:41) называет себя рабой Давиду, но там отсутствует формула «Бог призрел на смирение»."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-julian-2100-to-2101",
+      "source_sha256": "sha256:d6e7fb6f7af15e6bb77d12c7442c260c72b8216172ded52353e6e509c70be40f",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: в январе 2100 г. лишний високосный день 29 февраля по юлианскому календарю ещё не наступил, поэтому сохраняется 13-дневный сдвиг (7 января).",
+        "Неверно 2: к 2200 г. сдвиг уже равен 14 дням (8 января наступает ещё в 2101 г.), а после февраля 2200 г. станет 15 дней.",
+        "Неверно 4: в январе 2201 г. 25 декабря по юлианскому счёту перейдёт уже на 9 января по григорианскому (15 дней)."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-luke2-eudokia-letter",
+      "source_sha256": "sha256:ac3956384c8f92f86291754429c1650e0fa32e1c4345c7663accb919616beb86",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: предлог ἐν во всех основных рукописях Лк. 2:14 один и тот же (ἀνθρώποις в дат. п.).",
+        "Неверно 2: в конце Лк. 2:14 вообще нет глагола — стоит именное сочетание с существительным εὐδοκία / εὐδοκίας.",
+        "Неверно 3: притяжательное местоимение «Его» (αὐτοῦ) в греческом тексте Лк. 2:14 отсутствует; «Божьего» в переводах передаёт родительный падеж εὐδοκίας."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-reformation-holidays",
+      "source_sha256": "sha256:16a7344ee2ff399265cdc1c888c13013251349d92e899aaa2beed6d82d8392f1",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: Вестминстерское руководство (DPW 1645, Appendix «Touching Days and Places») прямо отвергает все праздничные дни кроме дня Господня.",
+        "Неверно 3: Второе Гельветическое исповедание (гл. XXIV) не запрещало праздники Рождества и др., а прямо допускало их в христианской свободе.",
+        "Неверно 4: позиции двух документов в этом варианте полностью перепутаны на противоположные."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-leviticus12-two-birds-insight",
+      "source_sha256": "sha256:c96b6f903fb1a45141f8967017dba37a746304f9f9a05fdf7a18edc42f87f063",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 2: тельца за грех матери в законе Лев. 12:6 нет — при достатке приносили агнца всесожжения и одну птицу за грех.",
+        "Неверно 3: выкуп первенца в пять сиклей (Чис. 18:16) — отдельное постановление, не заменявшееся парой птиц за очищение.",
+        "Неверно 4: благодарственная мирная жертва в Лев. 12:6–8 для очищения родившей не предписана."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-ambrose-gigas-psalm18",
+      "source_sha256": "sha256:5b293d0c6c1b54294ecdf4c58dbbfe1dff2ab2486d1970f053a7e3e876b4dfd3",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: в Псалме 44 царь-Жених выходит с мечом, но без слова и образа «исполина-бегуна» (gigas).",
+        "Неверно 3: в Псалме 23:8 Господь назван «сильным в брани» у врат, но там нет образа чертога и бегающего исполина.",
+        "Неверно 4: в Псалме 71:6 схождение царя уподобляется дождю на траву, что не содержит образа gigas из строфы Амвросия."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s05-galatians4-romans8-abba",
+      "source_sha256": "sha256:6da985624a99e787f95ecf11876e1cbeb93be3f55c3f9e4478816ccfe5f2ec3e",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-21)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: в Рим. 8:15 грамматическим субъектом глагола κράζομεν («взываем») в первом лице множ. числа выступают сами верующие.",
+        "Неверно 2: послания перепутаны местами — именно в Гал. 4:6 взывает Дух Сына (κρᾶζον), а в Рим. 8:15 — мы в Духе.",
+        "Неверно 4: в Гал. 4:6 причастие κρᾶζον («вопиющего») согласовано с Духом Сына Божьего, а не со множественным числом верующих."
+      ]
+    }
+  ]
+}
