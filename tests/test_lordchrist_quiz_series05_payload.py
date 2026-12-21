@@ -118,7 +118,7 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series05,
         expected_series_id="lordchrist-quiz-series-05",
         expected_prefix="lordchrist-quiz-s05-",
-        expected_start=datetime(2026, 12, 21, 13, 0, tzinfo=MSK),
+        expected_start=datetime(2026, 12, 22, 15, 0, tzinfo=MSK),
         expected_step=timedelta(days=2),
         expected_historical_only=3,
         expected_mixed_source=1,
@@ -127,7 +127,7 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series06,
         expected_series_id="lordchrist-quiz-series-06",
         expected_prefix="lordchrist-quiz-s06-",
-        expected_start=datetime(2027, 1, 9, 13, 0, tzinfo=MSK),
+        expected_start=datetime(2027, 1, 10, 15, 0, tzinfo=MSK),
         expected_step=timedelta(days=1),
         expected_historical_only=4,
         expected_mixed_source=1,
@@ -136,7 +136,7 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series07,
         expected_series_id="lordchrist-quiz-series-07",
         expected_prefix="lordchrist-quiz-s07-",
-        expected_start=datetime(2027, 1, 19, 13, 0, tzinfo=MSK),
+        expected_start=datetime(2027, 1, 20, 15, 0, tzinfo=MSK),
         expected_step=timedelta(days=1),
         expected_historical_only=2,
         expected_mixed_source=0,
@@ -145,6 +145,26 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
     assert series06.items[0].scheduled_at - series05.items[-1].scheduled_at == timedelta(days=1)
     assert series07.items[0].scheduled_at - series06.items[-1].scheduled_at == timedelta(days=1)
     assert series07.items[-1].scheduled_at.month == 1
+
+    # Charnock V4 recovery slots run 12:05-13:59 Europe/Moscow; keep all quiz dispatch windows disjoint.
+    charnock_path = (
+        ROOT / "content/telegram/lordchrist/telegraph-v1/charnock/charnock-recovery-calendar-v4-20261219.json"
+    )
+    charnock_calendar = json.loads(charnock_path.read_text(encoding="utf-8"))
+    charnock_windows = [
+        (
+            datetime.fromisoformat(f"{slot['scheduled_on_moscow']}T12:05:00+03:00"),
+            datetime.fromisoformat(f"{slot['scheduled_on_moscow']}T14:00:00+03:00"),
+        )
+        for slot in charnock_calendar["slots"]
+    ]
+    for item in [*series05.items, *series06.items, *series07.items]:
+        quiz_start = item.scheduled_at
+        quiz_end = quiz_start + timedelta(minutes=360)
+        for c_start, c_end in charnock_windows:
+            assert quiz_end <= c_start or quiz_start >= c_end, (
+                f"{item.publication_id} window overlaps Charnock V4 {c_start.isoformat()}..{c_end.isoformat()}"
+            )
 
     historical = _historical_specs()
     assert len(historical) == 40
