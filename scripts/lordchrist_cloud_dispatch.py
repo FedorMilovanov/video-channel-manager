@@ -346,7 +346,8 @@ def _preflight_quote_ledger_entries(
             and (not isinstance(publication_id, str) or publication_id not in known_publication_ids)
         )
         no_provider_identity = all(
-            entry.get(field) is None for field in ("intent_id", "message_id", "message_url", "published_at_utc")
+            entry.get(field) is None
+            for field in ("intent_id", "attempted_at_utc", "message_id", "message_url", "published_at_utc")
         )
         safe_stray_terminal = (
             (state == "published" and effect == "verified")

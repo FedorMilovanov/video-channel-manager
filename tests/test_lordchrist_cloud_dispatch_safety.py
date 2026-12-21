@@ -528,7 +528,35 @@ def test_legacy_dispatch_rejects_non_integer_quote_sequence_before_sorting(tmp_p
     assert client.dispatches == []
 
 
-def test_legacy_dispatch_blocks_terminal_ledger_entry_after_first_pending_item(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("terminal_entry", "state"),
+    [
+        (
+            {
+                "state": "published",
+                "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
+                "message_id": 1663,
+                "published_at_utc": "2026-12-20T17:04:00Z",
+            },
+            "published",
+        ),
+        (
+            {
+                "state": "skipped",
+                "provider_effect": "impossible",
+                "intent_id": None,
+                "attempted_at_utc": None,
+                "published_at_utc": None,
+            },
+            "skipped",
+        ),
+    ],
+    ids=["published-after-pending", "skipped-after-pending"],
+)
+def test_legacy_dispatch_blocks_terminal_ledger_entry_after_first_pending_item(
+    tmp_path: Path, terminal_entry: dict[str, Any], state: str
+) -> None:
     client = _RepoBackedClient(
         quote_queue={
             "posts": [
@@ -547,13 +575,7 @@ def test_legacy_dispatch_blocks_terminal_ledger_entry_after_first_pending_item(t
         quote_ledger={
             "entries": {
                 "lordchrist-christmas-a01": {"state": "pending", "provider_effect": "impossible"},
-                "lordchrist-christmas-a47": {
-                    "state": "published",
-                    "provider_effect": "verified",
-                    "dispatch_mode": "scheduled",
-                    "message_id": 1663,
-                    "published_at_utc": "2026-12-20T17:04:00Z",
-                },
+                "lordchrist-christmas-a47": terminal_entry,
             }
         },
         charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
@@ -563,7 +585,7 @@ def test_legacy_dispatch_blocks_terminal_ledger_entry_after_first_pending_item(t
     quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
 
     assert quote["action"] == "blocked"
-    assert quote["reason"] == "terminal_entry_after_pending:lordchrist-christmas-a47:published"
+    assert quote["reason"] == f"terminal_entry_after_pending:lordchrist-christmas-a47:{state}"
     assert client.dispatches == []
 
 
@@ -602,8 +624,16 @@ def test_legacy_dispatch_rejects_mismatched_ledger_entry_identity(tmp_path: Path
         ("failed", "not_dispatched", {"message_id": 1664}),
         ("failed", "confirmed_absent", {"intent_id": "stale-intent"}),
         ("skipped", "impossible", {"published_at_utc": "2026-12-20T16:59:00Z"}),
+        ("skipped", "impossible", {"attempted_at_utc": "2026-12-20T16:59:00Z"}),
     ],
-    ids=["uncertain-effect", "nonterminal-pending", "failed-with-message", "failed-with-intent", "skipped-with-time"],
+    ids=[
+        "uncertain-effect",
+        "nonterminal-pending",
+        "failed-with-message",
+        "failed-with-intent",
+        "skipped-with-published-time",
+        "skipped-with-attempt-time",
+    ],
 )
 def test_legacy_dispatch_rejects_unsafe_stray_ledger_entries(
     tmp_path: Path,
