@@ -132,6 +132,15 @@ V8_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v8-activation
 V8_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v8-queue.json")
 V8_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v8-review.json")
 V8_REQUIRED_PREDECESSOR_PUBLICATIONS = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
+# V9 inputs are read-only until a separate reviewed writer route exists.
+V9_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-batch-v9-candidate.json")
+V9_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v9-activation.json")
+V9_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v9-queue.json")
+V9_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v9-review.json")
+V9_RELEASE_ID = "lordchrist-quote-v9-christmas-2026"
+V9_EXPECTED_RESEARCH_IDS = ("A17", "A09", "A25", "A52", "A13", "A50")
+V8_RELEASE_ID = "lordchrist-quote-v8-christmas-2026"
+V8_EXPECTED_RESEARCH_IDS = ("A12", "A58", "A29", "A02", "A56", "A23")
 LEGACY_QUEUE = Path("content/telegram/lordchrist/verified-30-posts.json")
 LEGACY_LEDGER = Path("content/telegram/lordchrist/publication-ledger.json")
 PREVIOUS_V2_DIGEST = "sha256:13cac1b9630072b7929d8d96244153284779dc41961469d3f106e289df94eb0d"
@@ -268,6 +277,11 @@ def _load_release_context_for_track(root: Path, track: _BatchTrackSpec) -> Batch
     raw_queue = _read_batch_release_file(root, track.queue_path)
     raw_review = _read_batch_release_file(root, track.review_path)
     assert raw_queue is not None and raw_review is not None
+    return _parse_batch_release_context(raw_activation, raw_queue, raw_review)
+
+
+def _parse_batch_release_context(raw_activation: bytes, raw_queue: bytes, raw_review: bytes) -> BatchReleaseContext:
+    """Validate release bytes only; never selects a target or authorizes a write."""
     try:
         activation = QuoteBatchActivation.model_validate(
             json.loads(raw_activation, object_pairs_hook=unique_json_object)
@@ -369,6 +383,53 @@ def load_v8_release_context(root: Path) -> BatchReleaseContext | None:
     return v8
 
 
+def inspect_v9_release_context(root: Path) -> BatchReleaseContext | None:
+    """Inspect proposed V9 release bytes; this is not state proof or writer selection.
+
+    The live publisher deliberately does not call this read-only helper. In
+    particular, no activation may bypass the verified V8 terminal state, live
+    calendar checks, cross-track barriers, or the existing single-writer lock.
+    """
+    raw_activation = _read_batch_release_file(root, V9_ACTIVATION_PATH, optional=True)
+    if raw_activation is None:
+        return None
+    raw_queue = _read_batch_release_file(root, V9_QUEUE_PATH)
+    raw_review = _read_batch_release_file(root, V9_REVIEW_PATH)
+    raw_candidate = _read_batch_release_file(root, V9_CANDIDATE_PATH)
+    assert raw_queue is not None and raw_review is not None and raw_candidate is not None
+    v9 = _parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    v8 = load_v8_release_context(root)
+    if v8 is None:
+        raise ValueError("v9 batch inspection requires intact v8 predecessor inputs")
+    try:
+        candidate = json.loads(raw_candidate, object_pairs_hook=unique_json_object)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid staged v9 candidate") from exc
+    if (
+        not isinstance(candidate, dict)
+        or candidate.get("schema_name") != "video-channel-manager.lordchrist-quote-batch-staged-candidate"
+        or type(candidate.get("schema_version")) is not int
+        or candidate.get("schema_version") != 1
+        or candidate.get("release_state") != "provider_inert_candidate"
+        or candidate.get("release_authorized") is not False
+        or candidate.get("provider_writes_authorized") is not False
+        or candidate.get("predecessor_ledger_sha256") is not None
+    ):
+        raise ValueError("staged v9 candidate must remain provider-inert")
+    if (
+        v9.queue.release_id != V9_RELEASE_ID
+        or v9.queue.release_id != candidate.get("release_id")
+        or candidate.get("predecessor_release_id") != v8.queue.release_id
+        or candidate.get("predecessor_queue_digest") != v8.queue.digest
+        or v9.queue.predecessor_queue_digest != v8.queue.digest
+        or tuple(post.research_id for post in v9.queue.posts) != V9_EXPECTED_RESEARCH_IDS
+        or [post.model_dump(mode="json") for post in v9.queue.posts] != candidate.get("posts")
+        or [slot.model_dump(mode="json") for slot in v9.calendar.slots] != candidate.get("calendar_slots")
+    ):
+        raise ValueError("v9 batch inspection differs from staged candidate or v8")
+    return v9
+
+
 def _verify_v8_chain_or_raise(
     v8_queue: QuoteBatchQueue,
     v8_ledger: QuoteBatchLedger,
@@ -389,6 +450,44 @@ def _verify_v8_chain_or_raise(
             (v7_queue, v7_ledger, raw_v7),
         ),
         require_verified_publications=V8_REQUIRED_PREDECESSOR_PUBLICATIONS,
+    )
+
+
+def verify_v9_chain_no_replay(
+    v9_queue: QuoteBatchQueue,
+    v9_ledger: QuoteBatchLedger,
+    *,
+    v6_queue: QuoteV6NativeQueue,
+    v6_ledger: TelegramLedger,
+    raw_v6: bytes,
+    v7_queue: QuoteBatchQueue,
+    v7_ledger: QuoteBatchLedger,
+    raw_v7: bytes,
+    v8_queue: QuoteBatchQueue,
+    v8_ledger: QuoteBatchLedger,
+    raw_v8: bytes,
+) -> QuoteChainNoReplayProof:
+    """Check V6-V8 no-replay and all V8 receipts; never authorize or send.
+
+    The live writer does not yet call this helper. Future use must bind its
+    inputs to fresh protected state under the shared lock, separately validate
+    active release/admission, and repeat calendar and cross-track guards.
+    """
+    if (
+        v9_queue.release_id != V9_RELEASE_ID
+        or tuple(post.research_id for post in v9_queue.posts) != V9_EXPECTED_RESEARCH_IDS
+        or v8_queue.release_id != V8_RELEASE_ID
+        or tuple(post.research_id for post in v8_queue.posts) != V8_EXPECTED_RESEARCH_IDS
+    ):
+        raise ValueError("v9 chain requires the exact v8 and v9 releases")
+    return verify_quote_chain_no_replay(
+        v9_queue,
+        v9_ledger,
+        ancestors=((v6_queue, v6_ledger, raw_v6), (v7_queue, v7_ledger, raw_v7), (v8_queue, v8_ledger, raw_v8)),
+        require_verified_publications=(
+            *V8_REQUIRED_PREDECESSOR_PUBLICATIONS,
+            *(post.publication_id for post in v8_queue.posts),
+        ),
     )
 
 

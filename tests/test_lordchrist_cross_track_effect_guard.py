@@ -177,3 +177,62 @@ def test_bound_predecessor_track_inspects_a_generated_successor_active_queue(
             legacy_ledger_path=successor_ledger_path,
             research_ledger_path=tmp_path / "research-v2/publication-ledger.json",
         )
+
+
+@pytest.mark.parametrize("state", ["pending", "dispatching", "unknown"])
+def test_v9_effects_participate_in_cross_track_barrier(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    from test_lordchrist_charnock_quote_guard import _ledger
+
+    from video_channel_manager.telegram_state import initialize_ledger, load_queue
+
+    monkeypatch.delenv("LORDCHRIST_PREDECESSOR_QUEUE_PATH", raising=False)
+    monkeypatch.delenv("LORDCHRIST_PREDECESSOR_LEDGER_PATH", raising=False)
+    queue_path = ROOT / "content/telegram/lordchrist/verified-30-posts.json"
+    legacy_path = tmp_path / "publication-ledger.json"
+    legacy_path.write_text(initialize_ledger(load_queue(queue_path)).model_dump_json(), encoding="utf-8")
+    v9_path = tmp_path / "quote-batch-v9-publication-ledger.json"
+    v9 = _ledger(state).model_copy(update={"release_id": "lordchrist-quote-v9-christmas-2026"})
+    v9_path.write_text(v9.model_dump_json(), encoding="utf-8")
+    args = {
+        "profile_path": ROOT / "content/telegram/channels/lordchrist.json",
+        "legacy_queue_path": queue_path,
+        "legacy_ledger_path": legacy_path,
+        "research_ledger_path": tmp_path / "research-v2/publication-ledger.json",
+    }
+    if state == "pending":
+        result = require_no_cross_track_unresolved_effects(**args)
+        assert result["quote_batch_v9_ledger_present"] is True
+        assert result["quote_batch_v9_unresolved"] == []
+    else:
+        with pytest.raises(ValueError, match="quote_batch_v9=lordchrist-guard-fixture"):
+            require_no_cross_track_unresolved_effects(**args)
+    # Monitoring V9 does not enable a V9 own-intent bypass or live writer.
+    with pytest.raises(ValueError, match="unsupported quote batch effect witness ledger"):
+        require_no_cross_track_unresolved_effects(**args, own_quote_batch_ledger_filename=v9_path.name)
+
+
+def test_v9_malformed_or_wrong_identity_never_counts_as_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_lordchrist_charnock_quote_guard import _ledger
+
+    from video_channel_manager.telegram_state import initialize_ledger, load_queue
+
+    monkeypatch.delenv("LORDCHRIST_PREDECESSOR_QUEUE_PATH", raising=False)
+    monkeypatch.delenv("LORDCHRIST_PREDECESSOR_LEDGER_PATH", raising=False)
+    queue_path = ROOT / "content/telegram/lordchrist/verified-30-posts.json"
+    legacy_path = tmp_path / "publication-ledger.json"
+    legacy_path.write_text(initialize_ledger(load_queue(queue_path)).model_dump_json(), encoding="utf-8")
+    v9_path = tmp_path / "quote-batch-v9-publication-ledger.json"
+    args = {
+        "profile_path": ROOT / "content/telegram/channels/lordchrist.json",
+        "legacy_queue_path": queue_path,
+        "legacy_ledger_path": legacy_path,
+        "research_ledger_path": tmp_path / "research-v2/publication-ledger.json",
+    }
+    v9_path.write_text(_ledger("pending").model_dump_json(), encoding="utf-8")
+    with pytest.raises(ValueError, match="unexpected release identity"):
+        require_no_cross_track_unresolved_effects(**args)
+    v9_path.write_text("{", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid quote batch ledger"):
+        require_no_cross_track_unresolved_effects(**args)

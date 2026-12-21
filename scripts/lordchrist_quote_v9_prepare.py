@@ -21,16 +21,14 @@ from video_channel_manager.lordchrist_quote_batch import (
     quote_calendar_boundary_block_reason,
     sha256_prefixed,
     validate_batch_calendar,
-    verify_quote_chain_no_replay,
 )
 from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_models import TelegramLedger
 
-V9_RELEASE = "lordchrist-quote-v9-christmas-2026"
-V8_RELEASE = "lordchrist-quote-v8-christmas-2026"
-V8_IDS = ("A12", "A58", "A29", "A02", "A56", "A23")
-V9_IDS = ("A17", "A09", "A25", "A52", "A13", "A50")
-V7_REQUIRED = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
+V9_RELEASE = publisher.V9_RELEASE_ID
+V8_RELEASE = publisher.V8_RELEASE_ID
+V8_IDS = publisher.V8_EXPECTED_RESEARCH_IDS
+V9_IDS = publisher.V9_EXPECTED_RESEARCH_IDS
 
 
 def prepare_v9_offline(
@@ -85,11 +83,18 @@ def prepare_v9_offline(
             for post in posts
         },
     )
-    proof = verify_quote_chain_no_replay(
+    proof = publisher.verify_v9_chain_no_replay(
         queue,
         ledger,
-        ancestors=((v6_queue, v6_ledger, v6_bytes), (v7_queue, v7_ledger, v7_bytes), (v8_queue, v8_ledger, v8_bytes)),
-        require_verified_publications=(*V7_REQUIRED, *(post.publication_id for post in v8_queue.posts)),
+        v6_queue=v6_queue,
+        v6_ledger=v6_ledger,
+        raw_v6=v6_bytes,
+        v7_queue=v7_queue,
+        v7_ledger=v7_ledger,
+        raw_v7=v7_bytes,
+        v8_queue=v8_queue,
+        v8_ledger=v8_ledger,
+        raw_v8=v8_bytes,
     )
     calendar = QuoteBatchCalendar.model_validate(
         {

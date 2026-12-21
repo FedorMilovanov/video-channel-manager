@@ -672,6 +672,26 @@ def quote_daily_slot_closed_reason(
             or ledger.predecessor_ledger_sha256 != proof.predecessor_ledger_sha256
         ):
             raise ValueError("successor ledger is not bound to exact predecessor snapshot")
+    return _quote_budget_after_validation(
+        ledgers,
+        mode=mode,
+        scheduled_slot=scheduled_slot,
+        publication_timezone=publication_timezone,
+        now=now,
+        max_daily_quotes=max_daily_quotes,
+    )
+
+
+def _quote_budget_after_validation(
+    ledgers: Sequence[TelegramLedger | QuoteBatchLedger],
+    *,
+    mode: DispatchMode,
+    scheduled_slot: ScheduledSlot | None,
+    publication_timezone: str,
+    now: datetime | None,
+    max_daily_quotes: int,
+) -> str | None:
+    """Calculate budget only after caller has proved the exact ledger chain."""
     if type(max_daily_quotes) is not int or not 1 <= max_daily_quotes <= MAX_DAILY_QUOTES:
         raise ValueError(f"max_daily_quotes must be an integer between 1 and {MAX_DAILY_QUOTES}")
     current = _require_aware(now or utc_now(), "now")
@@ -1062,6 +1082,70 @@ def preview_planned_batch_next(
     )
     if result.publication_id is not None and result.publication_id != planned.publication_id:
         return QuoteBatchNextPreview(None, "planned quote is not strict-next; reconcile missed slot without catch-up")
+    return result
+
+
+def preview_chained_batch_next(
+    calendar: QuoteBatchCalendar,
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    *,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]],
+    required_verified_publications: Sequence[str],
+    now: datetime,
+) -> QuoteBatchNextPreview:
+    """Read-only strict-next preview with a verified, complete multi-release budget.
+
+    Ancestors must start at legacy V6 and include every release through the
+    immediate predecessor in order. This is not send authority: a writer must
+    prove fresh protected provenance under lock and repeat all other gates.
+    """
+    if len(ancestors) < 2:
+        raise ValueError("chained preview requires root and intermediate predecessors")
+    queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
+    ledger = QuoteBatchLedger.model_validate(ledger.model_dump(mode="json"))
+    verify_quote_chain_no_replay(
+        queue, ledger, ancestors=ancestors, require_verified_publications=required_verified_publications
+    )
+    calendar = QuoteBatchCalendar.model_validate(calendar.model_dump(mode="json"))
+    validate_batch_calendar(calendar, queue)
+    boundary_reason = quote_calendar_boundary_block_reason(calendar.slots)
+    if boundary_reason is not None:
+        return QuoteBatchNextPreview(None, boundary_reason)
+    current = _require_aware(now, "now").astimezone(_zone(PUBLICATION_TIMEZONE))
+    slot = resolve_quote_slot(current)
+    planned = next((item for item in calendar.slots if item.scheduled_on == current.date() and item.slot == slot), None)
+    if planned is None:
+        return QuoteBatchNextPreview(None, "no quote planned for this date and slot")
+    predecessor_queue, predecessor_ledger, predecessor_bytes = ancestors[-1]
+    result = preview_batch_next(
+        queue,
+        ledger,
+        predecessor_queue=predecessor_queue,
+        predecessor_ledger=predecessor_ledger,
+        predecessor_ledger_bytes=predecessor_bytes,
+        now=current,
+        mode="scheduled",
+        scheduled_slot=slot,
+        max_daily_quotes=MAX_DAILY_QUOTES,
+    )
+    if result.publication_id is None:
+        return result
+    if result.publication_id != planned.publication_id:
+        return QuoteBatchNextPreview(None, "planned quote is not strict-next; reconcile missed slot without catch-up")
+    daily_ledgers = [*(item[1] for item in ancestors), ledger]
+    if len({item.queue_digest for item in daily_ledgers}) != len(daily_ledgers):
+        raise ValueError("duplicate ledger in daily budget calculation")
+    reason = _quote_budget_after_validation(
+        daily_ledgers,
+        mode="scheduled",
+        scheduled_slot=slot,
+        publication_timezone=PUBLICATION_TIMEZONE,
+        now=current,
+        max_daily_quotes=MAX_DAILY_QUOTES,
+    )
+    if reason is not None:
+        return QuoteBatchNextPreview(None, reason)
     return result
 
 

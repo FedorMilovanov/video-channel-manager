@@ -31,6 +31,8 @@ QUOTE_BATCH_LEDGER_FILENAME = "quote-batch-publication-ledger.json"
 QUOTE_BATCH_DISPATCH_SUBDIR = "quote-batch"
 QUOTE_BATCH_V8_LEDGER_FILENAME = "quote-batch-v8-publication-ledger.json"
 QUOTE_BATCH_V8_DISPATCH_SUBDIR = "quote-batch-v8"
+# Monitor V9 effects before its writer is supported; own-intent bypass remains disabled.
+QUOTE_BATCH_V9_LEDGER_FILENAME = "quote-batch-v9-publication-ledger.json"
 _ALLOWED_QUOTE_BATCH_TRACKS: dict[str, str] = {
     QUOTE_BATCH_LEDGER_FILENAME: QUOTE_BATCH_DISPATCH_SUBDIR,
     QUOTE_BATCH_V8_LEDGER_FILENAME: QUOTE_BATCH_V8_DISPATCH_SUBDIR,
@@ -484,6 +486,10 @@ def require_no_cross_track_unresolved_effects(
     quote_batch_ledger = load_optional_quote_batch_ledger(quote_batch_path, profile=profile)
     quote_batch_v8_path = legacy_ledger_path.parent / QUOTE_BATCH_V8_LEDGER_FILENAME
     quote_batch_v8_ledger = load_optional_quote_batch_ledger(quote_batch_v8_path, profile=profile)
+    quote_batch_v9_path = legacy_ledger_path.parent / QUOTE_BATCH_V9_LEDGER_FILENAME
+    quote_batch_v9_ledger = load_optional_quote_batch_ledger(quote_batch_v9_path, profile=profile)
+    if quote_batch_v9_ledger is not None and quote_batch_v9_ledger.release_id != "lordchrist-quote-v9-christmas-2026":
+        raise ValueError("quote batch v9 ledger has unexpected release identity")
     own_quote_batch_id: str | None = None
     own_quote_batch_v8_id: str | None = None
     if own_quote_batch_intent is not None:
@@ -533,6 +539,7 @@ def require_no_cross_track_unresolved_effects(
                 if quote_batch_v8_ledger is not None
                 else ()
             ),
+            "quote_batch_v9": quote_batch_v9_ledger.entries.values() if quote_batch_v9_ledger is not None else (),
             "v4": v4_ledger.entries.values() if v4_ledger is not None else (),
         },
         retired_publication_ids_by_track={
@@ -547,6 +554,7 @@ def require_no_cross_track_unresolved_effects(
         "depth_v3_ledger_present": depth_v3_ledger is not None,
         "quote_batch_ledger_present": quote_batch_ledger is not None,
         "quote_batch_v8_ledger_present": quote_batch_v8_ledger is not None,
+        "quote_batch_v9_ledger_present": quote_batch_v9_ledger is not None,
         "v4_ledger_present": v4_ledger is not None,
         "legacy_unresolved": list(blockers["legacy"]),
         "research_unresolved": list(blockers["research"]),
@@ -555,6 +563,7 @@ def require_no_cross_track_unresolved_effects(
         "depth_v3_unresolved": list(blockers["depth_v3"]),
         "quote_batch_unresolved": list(blockers["quote_batch"]),
         "quote_batch_v8_unresolved": list(blockers["quote_batch_v8"]),
+        "quote_batch_v9_unresolved": list(blockers["quote_batch_v9"]),
         "v4_unresolved": list(blockers["v4"]),
         "retired_research_publications": sorted(retired_research_publication_ids),
         "research_retirement_issue": retirement.owning_issue if retirement is not None else None,

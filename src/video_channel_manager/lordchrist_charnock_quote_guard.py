@@ -21,6 +21,8 @@ _LEDGER = Path("content/telegram/lordchrist/quote-batch-publication-ledger.json"
 _EVIDENCE = Path("content/telegram/lordchrist/dispatches/quote-batch")
 _V8_LEDGER = Path("content/telegram/lordchrist/quote-batch-v8-publication-ledger.json")
 _V8_EVIDENCE = Path("content/telegram/lordchrist/dispatches/quote-batch-v8")
+_V9_LEDGER = Path("content/telegram/lordchrist/quote-batch-v9-publication-ledger.json")
+_V9_EVIDENCE = Path("content/telegram/lordchrist/dispatches/quote-batch-v9")
 _REF = "refs/heads/state/lordchrist-telegram"
 
 
@@ -37,7 +39,7 @@ def require_clear_quote_batch_for_charnock(state_root: Path) -> None:
     head = _state_git(root, "rev-parse", "HEAD")
     if _state_git(root, "ls-remote", "--exit-code", "origin", _REF).split() != [head, _REF]:
         raise ValueError("Charnock quote guard requires exact current remote state")
-    for rel_ledger, rel_evidence in ((_LEDGER, _EVIDENCE), (_V8_LEDGER, _V8_EVIDENCE)):
+    for rel_ledger, rel_evidence in ((_LEDGER, _EVIDENCE), (_V8_LEDGER, _V8_EVIDENCE), (_V9_LEDGER, _V9_EVIDENCE)):
         ledger_path = root / rel_ledger
         evidence_path = root / rel_evidence
         if ledger_path.resolve() != ledger_path or evidence_path.resolve() != evidence_path:
@@ -60,6 +62,8 @@ def require_clear_quote_batch_for_charnock(state_root: Path) -> None:
                 ledger = QuoteBatchLedger.model_validate(json.loads(raw, object_pairs_hook=unique_json_object))
             except (OSError, ValueError) as exc:
                 raise ValueError("invalid protected quote batch ledger") from exc
+            if rel_ledger == _V9_LEDGER and ledger.release_id != "lordchrist-quote-v9-christmas-2026":
+                raise ValueError("invalid protected quote batch v9 release identity")
             blocked = unresolved_provider_effect_ids(ledger.entries.values())
             if blocked:
                 raise ValueError("unresolved quote batch effect blocks Charnock: " + ",".join(blocked))

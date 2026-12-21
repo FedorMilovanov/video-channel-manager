@@ -173,3 +173,132 @@ def test_cli_is_read_only_and_reports_only_after_terminal_chain(
         assert capsys.readouterr().out == ""
     assert {p: p.read_bytes() for p in before} == before
     assert {p for p in tmp_path.rglob("*") if p.is_file()} == set(before)
+
+
+def test_v9_writer_guard_checks_three_ancestors_without_dispatch(simulated_inputs: dict) -> None:
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.lordchrist_quote_batch import QuoteBatchQueue
+
+    staged = prepare_v9_offline(**simulated_inputs)
+    queue = QuoteBatchQueue.model_validate(staged["queue"])
+    ledger = publisher._pending_batch_ledger(queue)
+    proof = publisher.verify_v9_chain_no_replay(
+        queue,
+        ledger,
+        v6_queue=simulated_inputs["v6_queue"],
+        v6_ledger=simulated_inputs["v6_ledger"],
+        raw_v6=simulated_inputs["v6_bytes"],
+        v7_queue=simulated_inputs["v7_queue"],
+        v7_ledger=simulated_inputs["v7_ledger"],
+        raw_v7=simulated_inputs["v7_bytes"],
+        v8_queue=simulated_inputs["v8_queue"],
+        v8_ledger=simulated_inputs["v8_ledger"],
+        raw_v8=simulated_inputs["v8_bytes"],
+    )
+    assert len(proof.ancestor_proofs) == 3
+    assert proof.ancestor_proofs[-1].published_count == 6
+    assert all(entry.state == "pending" for entry in ledger.entries.values())
+
+    bad_v8 = simulated_inputs["v8_queue"].model_copy(update={"release_id": "lordchrist-quote-v8-other"})
+    with pytest.raises(ValueError, match="exact v8 and v9 releases"):
+        publisher.verify_v9_chain_no_replay(
+            queue,
+            ledger,
+            v6_queue=simulated_inputs["v6_queue"],
+            v6_ledger=simulated_inputs["v6_ledger"],
+            raw_v6=simulated_inputs["v6_bytes"],
+            v7_queue=simulated_inputs["v7_queue"],
+            v7_ledger=simulated_inputs["v7_ledger"],
+            raw_v7=simulated_inputs["v7_bytes"],
+            v8_queue=bad_v8,
+            v8_ledger=simulated_inputs["v8_ledger"],
+            raw_v8=simulated_inputs["v8_bytes"],
+        )
+
+
+def _v9_budget_fixture(simulated_inputs: dict, *, v7_today: str) -> tuple:
+    """Create a continuous synthetic chain; no fixture receipt is a real publication."""
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.lordchrist_quote_batch import QuoteBatchCalendar, QuoteBatchQueue, sha256_prefixed
+
+    if v7_today != "none":
+        v7 = simulated_inputs["v7_ledger"]
+        post = simulated_inputs["v7_queue"].posts[-1]
+        entry = _published_entry(
+            post.publication_id,
+            when_utc=datetime(2026, 12, 24, 6, tzinfo=UTC),
+            mode="manual" if v7_today == "manual" else "scheduled",
+            slot=None if v7_today == "manual" else "evening",
+            message_id=1663,
+        )
+        entry.payload_sha256 = post.payload_sha256
+        v7.entries[post.publication_id] = entry
+        simulated_inputs["v7_bytes"] = (v7.model_dump_json(indent=2) + "\n").encode()
+        v8_queue = simulated_inputs["v8_queue"].model_copy(
+            update={"predecessor_ledger_sha256": sha256_prefixed(simulated_inputs["v7_bytes"])}
+        )
+        v8 = simulated_inputs["v8_ledger"]
+        v8.predecessor_ledger_sha256 = v8_queue.predecessor_ledger_sha256
+        v8.queue_digest = v8_queue.digest
+        simulated_inputs["v8_queue"] = v8_queue
+        simulated_inputs["candidate"]["predecessor_queue_digest"] = v8_queue.digest
+    v8 = simulated_inputs["v8_ledger"]
+    for i, post in enumerate(simulated_inputs["v8_queue"].posts):
+        day = (22, 22, 23, 23, 23, 24)[i]
+        receipt = _published_entry(
+            post.publication_id, when_utc=datetime(2026, 12, day, 7, tzinfo=UTC), message_id=3001 + i
+        )
+        receipt.payload_sha256 = post.payload_sha256
+        v8.entries[post.publication_id] = receipt
+    simulated_inputs["v8_bytes"] = (v8.model_dump_json(indent=2) + "\n").encode()
+    staged = prepare_v9_offline(**simulated_inputs)
+    queue = QuoteBatchQueue.model_validate(staged["queue"])
+    calendar = QuoteBatchCalendar.model_validate(staged["calendar"])
+    ledger = publisher._pending_batch_ledger(queue)
+    ancestors = tuple(
+        (simulated_inputs[f"v{n}_queue"], simulated_inputs[f"v{n}_ledger"], simulated_inputs[f"v{n}_bytes"])
+        for n in (6, 7, 8)
+    )
+    required = (
+        *publisher.V8_REQUIRED_PREDECESSOR_PUBLICATIONS,
+        *(p.publication_id for p in simulated_inputs["v8_queue"].posts),
+    )
+    return calendar, queue, ledger, ancestors, required
+
+
+@pytest.mark.parametrize("v7_today", ["none", "manual", "scheduled"])
+def test_v9_chained_budget_includes_older_v7_receipts(simulated_inputs: dict, v7_today: str) -> None:
+    from video_channel_manager.lordchrist_quote_batch import preview_chained_batch_next
+
+    calendar, queue, ledger, ancestors, required = _v9_budget_fixture(simulated_inputs, v7_today=v7_today)
+    selection = preview_chained_batch_next(
+        calendar,
+        queue,
+        ledger,
+        ancestors=ancestors,
+        required_verified_publications=required,
+        now=datetime(2026, 12, 24, 17, 15, tzinfo=UTC),
+    )
+    if v7_today != "none":
+        assert selection.publication_id is None
+        if v7_today == "manual":
+            assert "manual quote publication already verified" in selection.reason
+        else:
+            assert "scheduled quote slot evening is already verified" in selection.reason
+    else:
+        assert selection.publication_id == "lordchrist-christmas-a17"
+        assert selection.advisory_only is True
+
+
+def test_v9_chained_budget_rejects_missing_or_stale_ancestors(simulated_inputs: dict) -> None:
+    from video_channel_manager.lordchrist_quote_batch import preview_chained_batch_next
+
+    calendar, queue, ledger, ancestors, required = _v9_budget_fixture(simulated_inputs, v7_today="none")
+    common = {"required_verified_publications": required, "now": datetime(2026, 12, 24, 17, 15, tzinfo=UTC)}
+    with pytest.raises(ValueError, match="root legacy release"):
+        preview_chained_batch_next(calendar, queue, ledger, ancestors=ancestors[1:], **common)
+    stale = list(ancestors)
+    ancestor_queue, ancestor_ledger, raw = stale[1]
+    stale[1] = (ancestor_queue, ancestor_ledger, raw + b" ")
+    with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+        preview_chained_batch_next(calendar, queue, ledger, ancestors=stale, **common)
