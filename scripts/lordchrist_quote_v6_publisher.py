@@ -1632,6 +1632,7 @@ def _prepare_batch_provider_outcome(
     observed_at: datetime,
     root_ledger: TelegramLedger | None = None,
     root_ledger_bytes: bytes | None = None,
+    v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> tuple[QuoteBatchLedger, dict[str, Any]]:
     """Validate a provider response into a local outcome; never send or persist it.
 
@@ -1639,6 +1640,37 @@ def _prepare_batch_provider_outcome(
     A caller must prove the exact protected claim and durably commit this result.
     """
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    if queue.release_id == V9_RELEASE_ID:
+        if v9_ancestors is None or len(v9_ancestors) != 3:
+            raise ValueError("v9 outcome requires exact v6, v7 and v8 ancestor snapshots")
+        v6, v7, v8 = v9_ancestors
+        if (
+            not isinstance(v6[0], QuoteV6NativeQueue)
+            or not isinstance(v6[1], TelegramLedger)
+            or not isinstance(v7[0], QuoteBatchQueue)
+            or not isinstance(v7[1], QuoteBatchLedger)
+            or not isinstance(v8[0], QuoteBatchQueue)
+            or not isinstance(v8[1], QuoteBatchLedger)
+            or v8 != (predecessor_queue, predecessor_ledger, predecessor_ledger_bytes)
+            or v6[1] != root_ledger
+            or v6[2] != root_ledger_bytes
+        ):
+            raise ValueError("v9 outcome requires correctly typed exact ancestor snapshots")
+        verify_v9_chain_no_replay(
+            queue,
+            ledger,
+            v6_queue=v6[0],
+            v6_ledger=v6[1],
+            raw_v6=v6[2],
+            v7_queue=v7[0],
+            v7_ledger=v7[1],
+            raw_v7=v7[2],
+            v8_queue=v8[0],
+            v8_ledger=v8[1],
+            raw_v8=v8[2],
+        )
+    elif v9_ancestors is not None:
+        raise ValueError("v9 ancestor snapshots are only valid for a v9 outcome")
     if isinstance(predecessor_queue, QuoteBatchQueue):
         if root_ledger is None or root_ledger_bytes is None:
             raise ValueError("chained quote batch outcome requires exact root v6 ledger and bytes")
@@ -1670,6 +1702,8 @@ def _prepare_batch_provider_outcome(
     tracks: tuple[TelegramLedger | QuoteBatchLedger, ...] = (
         (ledger, predecessor_ledger, root_ledger) if root_ledger is not None else (ledger, predecessor_ledger)
     )
+    if v9_ancestors is not None:
+        tracks = (ledger, *(ancestor[1] for ancestor in v9_ancestors))
     known_ids = {
         entry.message_id for track in tracks for entry in track.entries.values() if entry.message_id is not None
     }

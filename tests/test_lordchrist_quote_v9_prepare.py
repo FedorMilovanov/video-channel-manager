@@ -397,3 +397,74 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
     # Send/outcome routes remain unsupported; a claim is never send authorization.
     with pytest.raises(ValueError, match="unsupported quote batch track binding"):
         publisher._require_canonical_batch_track(publisher._V9_INTENT_TRACK)
+
+
+def test_v9_advisory_outcome_checks_all_ancestors_and_reused_message_ids(simulated_inputs: dict) -> None:
+    """Synthetic responses only: this helper neither sends nor persists anything."""
+    from test_lordchrist_quote_batch import _prepared_batch_fixture
+
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.lordchrist_quote_batch import QuoteBatchQueue
+
+    queue = QuoteBatchQueue.model_validate(prepare_v9_offline(**simulated_inputs)["queue"])
+    pending = publisher._pending_batch_ledger(queue)
+    generic_q, generic_l, args = _prepared_batch_fixture()
+    template, draft = publisher.prepare_batch_intent_preview(generic_q, generic_l, **args)
+    post = queue.posts[0]
+    _, plain, entities = publisher.make_rendered_batch(post)
+    envelope = template.model_copy(
+        update={
+            "queue_digest": queue.digest,
+            "publication_id": post.publication_id,
+            "sequence": post.sequence,
+            "payload_sha256": post.payload_sha256,
+            "text": plain,
+        }
+    )
+    fields = draft.entries[template.publication_id].model_dump(mode="json")
+    fields.update(publication_id=post.publication_id, payload_sha256=post.payload_sha256)
+    pending.entries[post.publication_id] = LedgerEntry.model_validate(fields)
+    ancestors = tuple(
+        (simulated_inputs[f"v{n}_queue"], simulated_inputs[f"v{n}_ledger"], simulated_inputs[f"v{n}_bytes"])
+        for n in (6, 7, 8)
+    )
+    common = dict(
+        predecessor_queue=ancestors[2][0],
+        predecessor_ledger=ancestors[2][1],
+        predecessor_ledger_bytes=ancestors[2][2],
+        root_ledger=ancestors[0][1],
+        root_ledger_bytes=ancestors[0][2],
+        observed_at=envelope.prepared_at_utc,
+    )
+    response = {
+        "chat": {"id": publisher.EXPECTED_CHAT_ID, "username": "lordchrist", "type": "channel"},
+        "text": plain,
+        "entities": [e.model_dump(mode="json") for e in entities],
+        "message_id": 999999,
+    }
+    original = pending.model_dump_json()
+    with pytest.raises(ValueError, match="requires exact v6, v7 and v8"):
+        publisher._prepare_batch_provider_outcome(queue, pending, envelope, message=response, **common)
+    stale = list(ancestors)
+    q, ledger, raw = stale[1]
+    stale[1] = (q, ledger, raw + b" ")
+    with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+        publisher._prepare_batch_provider_outcome(
+            queue, pending, envelope, message=response, v9_ancestors=stale, **common
+        )
+    updated, outcome = publisher._prepare_batch_provider_outcome(
+        queue, pending, envelope, message=response, v9_ancestors=ancestors, **common
+    )
+    assert outcome["state"] == "published" and outcome["provider_effect"] == "verified"
+    assert updated.entries[post.publication_id].message_id == 999999
+    for _, ancestor, _ in ancestors:
+        reused = next(e.message_id for e in ancestor.entries.values() if e.message_id is not None)
+        _, result = publisher._prepare_batch_provider_outcome(
+            queue, pending, envelope, message=dict(response, message_id=reused), v9_ancestors=ancestors, **common
+        )
+        assert result["state"] == "unknown" and result["provider_effect"] == "may_exist"
+    _, timeout = publisher._prepare_batch_provider_outcome(
+        queue, pending, envelope, message=None, v9_ancestors=ancestors, **common
+    )
+    assert timeout["state"] == "unknown" and timeout["provider_effect"] == "may_exist"
+    assert pending.model_dump_json() == original
