@@ -16,7 +16,7 @@
 |---|---|---|---|---|---|
 | 1 | `2027-01-20` | `lordchrist-quiz-s07-rachel-weeping-hope` | Scripture / Context | 3 (`index 2`) | `Иер. 31:15–17; Мф. 2:18` |
 | 2 | `2027-01-21` | `lordchrist-quiz-s07-cassian-egypt-epiphany` | Early Church / Liturgy | 1 (`index 0`) | `Кассиан, Собес. X.2` |
-| 3 | `2027-01-22` | `lordchrist-quiz-s07-isaiah9-father-eternity` | Scripture / Brenton LXX & Alex. | 1 (`index 0`) | `Ис. 9:6` |
+| 3 | `2027-01-22` | `lordchrist-quiz-s07-isaiah9-father-eternity` | Scripture / Brenton LXX & Alex. | 4 (`index 3`) | `Ис. 9:6` |
 | 4 | `2027-01-23` | `lordchrist-quiz-s07-hebrews2-seed-abraham` | Scripture / Soteriology | 2 (`index 1`) | `Евр. 2:14–17` |
 | 5 | `2027-01-24` | `lordchrist-quiz-s07-jesus-and-emmanuel-names` | Scripture / Christology | 1 (`index 0`) | `Мф. 1:21–23; Ис. 7:14` |
 | 6 | `2027-01-25` | `lordchrist-quiz-s07-chrysostom-antioch-386` | Patristics / History | 3 (`index 2`) | `Златоуст, На Рожд. 1` |
