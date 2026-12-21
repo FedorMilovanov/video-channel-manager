@@ -150,6 +150,22 @@ def test_validated_base_cannot_change_before_claim(repository):
         (
             "lord-god-strength",
             "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v1",
+            "lordchrist-quiz-s05-test-01",
+            "lordchrist/quiz/lordchrist-quiz-series-05-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-99-v1",
+            "lordchrist-quiz-s99-test-01",
+            "lordchrist/quiz/lordchrist-quiz-series-99-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
             "lordchrist-shorts-v1-20261106",
             "short",
             "lordchrist/shorts-v1-publication-ledger.json",
