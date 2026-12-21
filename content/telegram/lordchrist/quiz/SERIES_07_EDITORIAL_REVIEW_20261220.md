@@ -1,8 +1,8 @@
 # @lordchrist QUIZ — Редакционный разбор Series 07 (`lordchrist-quiz-series-07.json`)
 
-**Дата обновления:** 2026-12-21 (`arena/a0915097`)
+**Дата первоначального разбора:** 2026-12-21 (`arena/a0915097`); поправка карточки 3 — 2026-12-21, в текущем PR.
 **Интеграция с execution contract:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336), merged into `main@c8d82608`)
-**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:ec7b0614d35d89403bc1b1a859b184b473389431ba3526b922be3d8033d3f376`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
+**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, старый `candidate_digest` (до поправки, не использовать): `sha256:ec7b0614d35d89403bc1b1a859b184b473389431ba3526b922be3d8033d3f376`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
 
 ---
 
@@ -16,7 +16,7 @@
 |---|---|---|---|---|---|
 | 1 | `2027-01-20` | `lordchrist-quiz-s07-rachel-weeping-hope` | Scripture / Context | 3 (`index 2`) | `Иер. 31:15–17; Мф. 2:18` |
 | 2 | `2027-01-21` | `lordchrist-quiz-s07-cassian-egypt-epiphany` | Early Church / Liturgy | 1 (`index 0`) | `Кассиан, Собес. X.2` |
-| 3 | `2027-01-22` | `lordchrist-quiz-s07-isaiah9-father-eternity` | Scripture / Hebrew & LXX | 4 (`index 3`) | `Ис. 9:6–7` |
+| 3 | `2027-01-22` | `lordchrist-quiz-s07-isaiah9-father-eternity` | Scripture / LXX textual variant | 4 (`index 3`) | `Ис. 9:6–7` |
 | 4 | `2027-01-23` | `lordchrist-quiz-s07-hebrews2-seed-abraham` | Scripture / Soteriology | 2 (`index 1`) | `Евр. 2:14–17` |
 | 5 | `2027-01-24` | `lordchrist-quiz-s07-jesus-and-emmanuel-names` | Scripture / Christology | 1 (`index 0`) | `Мф. 1:21–23; Ис. 7:14` |
 | 6 | `2027-01-25` | `lordchrist-quiz-s07-chrysostom-antioch-386` | Patristics / History | 3 (`index 2`) | `Златоуст, На Рожд. 1` |
@@ -24,3 +24,12 @@
 | 8 | `2027-01-27` | `lordchrist-quiz-s07-galatians4-woman-and-law` | Scripture / Christology | 2 (`index 1`) | `Гал. 4:4–5` |
 | 9 | `2027-01-28` | `lordchrist-quiz-s07-philippians2-kenosis-grammar` | Scripture / Greek Syntax | 3 (`index 2`) | `Флп. 2:6–8` |
 | 10 | `2027-01-29` | `lordchrist-quiz-s07-titus2-two-epiphanies` | Scripture / Eschatology | 2 (`index 1`) | `Тит. 2:11–13` |
+
+
+## 2. Исправление карточки 3: Ис. 9:6 и греческая текстовая традиция
+
+Предыдущий вопрос выдавал чтение «Отец будущего века» за общее для LXX и утверждал единственное толкование «Податель вечности». Новый вопрос проверяет ограниченный факт об издании Брэнтона, а не решает спор об историческом значении еврейского титула. В [основном тексте и примечании Alex. издания LXX2012](https://ebible.org/eng-lxx2012/ISA09.htm) это именование приведено именно как добавление Александрийского кодекса; в основном тексте — «Посланник великого совета». Изображение самой рукописи не сверялось.
+
+Правильный вариант — «Отец будущего века» (index 3). Три другие формулы не указаны в данном примечании как искомое добавление; они отвлекающие варианты, а не утверждения о том, что они нигде не встречаются в Писании. Вопрос и объяснение проверены по указанному изданию ассистентом, **не независимым человеком**. Следует независимо перечитать эти варианты и проверить обычному читателю понятность задания.
+
+Изменение карточки отменило прежнюю привязку: новый provider-inert `candidate_digest` — `sha256:1553c55a3204a30a9169c564d9e3abcb26df208831faf3947ebdf16cfc205df8`. Статус HOLD сохраняется; нужны независимое одобрение, runtime и защищённая регистрация в существующем контуре. S05 и его ledger не изменялись.
