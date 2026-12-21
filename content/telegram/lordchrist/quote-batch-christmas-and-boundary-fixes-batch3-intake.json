@@ -14,6 +14,8 @@
   ],
   "counts": {
     "total": 11,
+    "verified_intake": 10,
+    "hold_source_variant": 1,
     "christmas_reserve_boundary_verified": 9,
     "next_season_doctrine_and_discipleship": 2
   },
@@ -22,7 +24,7 @@
       "research_id": "A03",
       "publication_id": "lordchrist-christmas-a03",
       "lane": "christmas_reserve_boundary_verified",
-      "status": "PROVIDER_INERT_VERIFIED_INTAKE",
+      "status": "HOLD_SOURCE_VARIANT",
       "author": "Томас Уотсон",
       "author_lifespan": "c. 1620–1686",
       "work": "Основы богословия (Воплощение Христа)",
@@ -37,8 +39,8 @@
       "preview_html_sha256": "sha256:77ded0fdf04be9d01799f0a84d7ee56b533e815fd5415ba5938bd43a623b6b52",
       "rendered_chars": 296,
       "format_code": "А",
-      "editorial_review_note": "Primary online witness fetched and collated verbatim on 2026-12-21; NOT formal rights clearance or provider approval.",
-      "context_note": "Resolved fivesolas.com typo ('that we might bring us to heaven') against CCEL and Monergism ('that he might bring us to heaven'); printed edition spot-check optional. First word 'He' rendered 'Христос' for standalone clarity (note antecedent in Watson's heading 'Christ's humiliation'). Space apart from Watson A01/A02/A05.",
+      "editorial_review_note": "HOLD_SOURCE_VARIANT per #1308#issuecomment-7914857016 (2026-12-21): primary printed leaf NOT viewed. CCEL reads 'that we might be born of God', while EEBO/TCP 1692 p. 114 reads 'that he might be born of God'. Do NOT activate A03 as finally verified until the 1692 printed leaf is inspected. Separate from fivesolas.com typo in final sentence ('we' vs 'he' bring us).",
+      "context_note": "SOURCE VARIANT UNRESOLVED (witnesses directly inspected 2026-12-21): (1) CCEL https://ccel.org/ccel/watson/divinity/divinity.viii.vi.html reads 'He was born of a virgin, that we might be born of God.'; (2) EEBO/TCP 1692 p. 114 https://quod.lib.umich.edu/e/eebo/A65285.0001.001/1:37?rgn=div1;view=fulltext reads 'He was born of a Virgin, that he might be born of God;'. Separately, fivesolas.com prints a typo 'that we might bring us to heaven' in the final clause where both CCEL and EEBO/TCP 1692 read 'that he might bring us to heaven'. Editorial replacement of leading 'He' -> 'Христос' is kept and flagged as non-verbatim subject identification. Does NOT block active v8 or the other 10 batch3 cards.",
       "rights_verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
       "formal_rights_clearance": false,
       "rights_note": "UK/RU/US PD by author lifespan (life+340); CCEL online transcription (collated vs fivesolas/monergism); own Russian draft.",
@@ -48,7 +50,19 @@
       "dedup_state_ref": "d9f0eaf06e2eef43d90c90d2b7205ed9aba0d702",
       "manual_channel_export_status": "UNAVAILABLE_OUTSIDE_GIT",
       "release_authorized": false,
-      "provider_writes_authorized": false
+      "provider_writes_authorized": false,
+      "source_variant_witnesses": [
+        {
+          "witness": "CCEL (modernized online transcription)",
+          "url": "https://ccel.org/ccel/watson/divinity/divinity.viii.vi.html",
+          "reading": "that we might be born of God"
+        },
+        {
+          "witness": "University of Michigan EEBO/TCP (1692 print transcription, p. 114; NOT page scan)",
+          "url": "https://quod.lib.umich.edu/e/eebo/A65285.0001.001/1:37?rgn=div1;view=fulltext",
+          "reading": "that he might be born of God"
+        }
+      ]
     },
     {
       "research_id": "A04",
@@ -63,18 +77,18 @@
       "source_locator": "Use one (2), after 2 Cor 5:21 citation",
       "source_span": "A further degree of Christ's humility was, that he not only was made flesh, but in the likeness of sinful flesh. 'He knew no sin, yet he was made sin.' 2 Cor 5:21. He was like a sinner; he had all sin laid upon him, but no sin lived in him.",
       "source_span_sha256": "sha256:c0ba7806cca5988af064d7c5827e883d86bcdb63409d4cfc30bd489c7c4f16af",
-      "russian_text": "Ещё более глубокой ступенью смирения Христа было то, что Он не просто стал плотью, но уподобился плоти греховной. «Не знавшего греха Он сделал для нас жертвою за грех» (2 Кор. 5:21). Он был подобен грешнику: на Него был возложен весь грех, но ни один грех не жил в Нём.",
-      "translation_sha256": "sha256:7639795130e155c7ca910d7940358f40a6517fc864bb548bde97afbddb304d74",
-      "html_text": "Ещё более глубокой ступенью смирения Христа было то, что Он не просто стал плотью, но уподобился плоти греховной. «Не знавшего греха Он сделал для нас жертвою за грех» (2 Кор. 5:21). Он был подобен грешнику: <b>на Него был возложен весь грех, но ни один грех не жил в Нём.</b>\n\n<i>— Томас Уотсон, «Основы богословия (Воплощение Христа)».</i>\n\n#ТомасУотсон #БезгрешностьХриста #Заместительство",
-      "preview_html_sha256": "sha256:2f447a25e26ee1aa674bb99b2004114975bafd1f9078e092b5396f5107673a75",
-      "rendered_chars": 378,
+      "russian_text": "Ещё более глубокой ступенью смирения Христа было то, что Он не просто стал плотью, но уподобился плоти греховной. «Он не знал греха, но был сделан грехом» (2 Кор. 5:21). Он был подобен грешнику: на Него был возложен весь грех, но ни один грех не жил в Нём.",
+      "translation_sha256": "sha256:3468a2616e9a055f786b7fe153e4a88b4cde42e4fede9e1b1c8feaa5075a937d",
+      "html_text": "Ещё более глубокой ступенью смирения Христа было то, что Он не просто стал плотью, но уподобился плоти греховной. «Он не знал греха, но был сделан грехом» (2 Кор. 5:21). Он был подобен грешнику: <b>на Него был возложен весь грех, но ни один грех не жил в Нём.</b>\n\n<i>— Томас Уотсон, «Основы богословия (Воплощение Христа)».</i>\n\n#ТомасУотсон #БезгрешностьХриста #Заместительство",
+      "preview_html_sha256": "sha256:bc8c8acf81f07139fc07a1e3b05b56bd95f4ef95c1fc6785322ecb3794746063",
+      "rendered_chars": 365,
       "format_code": "А",
-      "editorial_review_note": "Primary online witness fetched and collated verbatim on 2026-12-21; NOT formal rights clearance or provider approval.",
-      "context_note": "Continuous preceding sentences added to name Christ explicitly and supply the 2 Cor 5:21 context. Note Russian quotes standard Synodal-sense paraphrase of KJV 'made sin' (owner may confirm exact Bible citation style). Space apart from Watson A01/A02/A05/A03.",
+      "editorial_review_note": "Fixed per #1308#issuecomment-7914857016 (2026-12-21): replaced non-literal Synodal-style paraphrase with literal translation of Watson's English quote ('He knew no sin, yet he was made sin.') and recomputed all hashes; NOT formal rights clearance or provider approval.",
+      "context_note": "Continuous preceding sentences added to name Christ explicitly and supply Watson's 2 Cor 5:21 citation. Russian translates Watson's exact English wording ('He knew no sin, yet he was made sin.') literally as «Он не знал греха, но был сделан грехом» (not the Synodal phrase «жертвою за грех»). Space apart from Watson A01/A02/A05.",
       "rights_verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
       "formal_rights_clearance": false,
       "rights_note": "UK/RU/US PD by author lifespan (life+340); online transcription collated vs CCEL; own Russian draft.",
-      "dedup_checked_corpora": 542,
+      "dedup_checked_corpora": 544,
       "dedup_text_hits": 0,
       "dedup_id_hits": 0,
       "dedup_state_ref": "d9f0eaf06e2eef43d90c90d2b7205ed9aba0d702",
@@ -370,5 +384,6 @@
       "release_authorized": false,
       "provider_writes_authorized": false
     }
-  ]
+  ],
+  "provenance_fix_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7914857016"
 }
