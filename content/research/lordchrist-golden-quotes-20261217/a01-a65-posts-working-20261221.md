@@ -160,7 +160,7 @@ HTML SHA-256: `sha256:498f631a145e6ba42d34ab20b3a7475834f3f396212fc535da87dc538a
 
 ## A12 — Keach — prison and Friend
 
-**Активная V8** · `content/telegram/lordchrist/quote-batch-v8-queue.json`
+**Опубликовано — https://t.me/lordchrist/1664 (21.12.2026, 20:38:49 МСК; protected receipt и публичный текст проверены)** · `content/telegram/lordchrist/quote-batch-v8-queue.json`
 Источник: https://sermonindex.net/books/writings-of-benjamin-keach-volume-1/87/
 HTML SHA-256: `sha256:f01aa4ca8fdd308c99ac555f97c6bd33e5df0b70b647344fb1d9889c730c2784`
 
