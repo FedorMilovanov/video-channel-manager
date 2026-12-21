@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 RETIRED_SERIES_IDS = frozenset({"lordchrist-quiz-series-01", "lordchrist-quiz-series-02"})
 RETIRED_ONE_OFF_IDS = frozenset({"lordchrist-quiz-city-of-palms", "lordchrist-quiz-book-without-gods-name"})
 EDITORIAL_HOLD_SERIES_IDS = frozenset({"lordchrist-quiz-series-03"})
-AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset({"lordchrist-quiz-series-04"})
+AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset({"lordchrist-quiz-series-04", "lordchrist-quiz-series-05"})
 SERIES04_SUCCESSOR_ID = "lordchrist-quiz-series-04-v2"
 SERIES04_SUCCESSOR_CANDIDATE_DIGEST = "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
 # A separate exact owner decision is required to pin the authorized release
@@ -62,13 +62,30 @@ def _load_authorized_series04_successor() -> GenericReleaseQueue | None:
     return release
 
 
+_ORIGINAL_LOAD_AUTHORIZED_ROLLOUT_RELEASE = _load_authorized_rollout_release
+
+
 def _is_authorized_quiz_series_release(release: GenericReleaseQueue) -> bool:
+    from video_channel_manager.lordchrist_quiz import load_quiz_release, series_runtime_path
+
     if release.release_id == SERIES04_SUCCESSOR_ID:
         successor = _load_authorized_series04_successor()
         return successor is not None and release.model_dump(mode="json") == successor.model_dump(mode="json")
     for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
         if release.release_id != f"{series_id}-v1" or not release.release_authorized:
             continue
+        if _load_authorized_rollout_release is _ORIGINAL_LOAD_AUTHORIZED_ROLLOUT_RELEASE:
+            runtime_path = series_runtime_path(series_id)
+            if not runtime_path.is_file():
+                return False
+            try:
+                raw_committed = load_quiz_release(runtime_path)
+            except ValueError:
+                return False
+            if release.digest != raw_committed.digest or release.model_dump(mode="json") != raw_committed.model_dump(
+                mode="json"
+            ):
+                return False
         committed = _load_authorized_rollout_release(series_id)
         if committed is None:
             return False
