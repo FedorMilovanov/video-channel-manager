@@ -8,7 +8,7 @@
   "predecessor_release_id": "lordchrist-quote-v8-christmas-2026",
   "predecessor_queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
   "predecessor_ledger_sha256": null,
-  "calendar_note": "PROPOSED (NOT APPROVED / NOT ACTIVE) continuation after v8 (2026-12-24 10:00 MSK); 2026-12-24 uses midday+evening (completing a 3-slot day with v8 a23), 2026-12-25 uses morning+midday+evening, 2026-12-26 uses morning+evening. Requires per-item editor/rights decisions, terminal v8 digest, and v9 track support in publisher.",
+  "calendar_note": "PROPOSED (NOT APPROVED / NOT ACTIVE) continuation after v8 (2026-12-24 10:00 MSK); realigned to avoid QUIZ Series 05 (22/24/26/28/... 15:00 MSK) and Charnock V4 (Tue/Fri 12:05-13:59 MSK): 2026-12-24 evening (A17), 2026-12-25 morning+midday+evening (A09/A25/A52), 2026-12-26 morning+evening (A21/A13), 2026-12-27 morning (A50). Requires per-item editor/rights decisions, terminal v8 digest, and v9 track support in publisher.",
   "boundary_check_note": "partial_start_requires_adjacent_calendar_and_verified_morning_receipt",
   "posts": [
     {
@@ -25,22 +25,9 @@
       "format_code": "А"
     },
     {
-      "publication_id": "lordchrist-christmas-a25",
-      "research_id": "A25",
-      "sequence": 2,
-      "author": "Томас Бостон",
-      "work": "Христос, Сын Божий, дарованный грешникам",
-      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
-      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
-      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
-      "html_text": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
-      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
-      "format_code": "А"
-    },
-    {
       "publication_id": "lordchrist-christmas-a09",
       "research_id": "A09",
-      "sequence": 3,
+      "sequence": 2,
       "author": "Чарльз Сперджен",
       "work": "Первая рождественская песнь",
       "source_url": "https://www.spurgeon.org/sermons/the-first-christmas-carol",
@@ -48,6 +35,19 @@
       "translation_sha256": "sha256:2e4039df09e6c399f03acc5272803d1a3bc4fab23aa68f2a2bd6f97d11d7c96c",
       "html_text": "Но теперь, когда явился новорождённый Царь, пелены, в которые Он был повит, были белым знаменем мира. <b>Эти ясли были местом, где был заключён договор, по которому должна была прекратиться война между совестью человека и им самим, между его совестью и его Богом.</b>\n\n<i>— Чарльз Сперджен, «Первая рождественская песнь».</i>\n\n#Сперджен #Рождество #МирСБогом",
       "preview_html_sha256": "sha256:5df2668b2681a4e0a42b148d0db553ec07054a85a0bdd87a9bea6559837d5a9b",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a25",
+      "research_id": "A25",
+      "sequence": 3,
+      "author": "Томас Бостон",
+      "work": "Христос, Сын Божий, дарованный грешникам",
+      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
+      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
+      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
+      "html_text": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
+      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
       "format_code": "А"
     },
     {
@@ -106,13 +106,8 @@
   "calendar_slots": [
     {
       "scheduled_on": "2026-12-24",
-      "slot": "midday",
-      "publication_id": "lordchrist-christmas-a17"
-    },
-    {
-      "scheduled_on": "2026-12-24",
       "slot": "evening",
-      "publication_id": "lordchrist-christmas-a25"
+      "publication_id": "lordchrist-christmas-a17"
     },
     {
       "scheduled_on": "2026-12-25",
@@ -122,21 +117,26 @@
     {
       "scheduled_on": "2026-12-25",
       "slot": "midday",
-      "publication_id": "lordchrist-christmas-a52"
+      "publication_id": "lordchrist-christmas-a25"
     },
     {
       "scheduled_on": "2026-12-25",
       "slot": "evening",
-      "publication_id": "lordchrist-christmas-a21"
+      "publication_id": "lordchrist-christmas-a52"
     },
     {
       "scheduled_on": "2026-12-26",
       "slot": "morning",
-      "publication_id": "lordchrist-christmas-a13"
+      "publication_id": "lordchrist-christmas-a21"
     },
     {
       "scheduled_on": "2026-12-26",
       "slot": "evening",
+      "publication_id": "lordchrist-christmas-a13"
+    },
+    {
+      "scheduled_on": "2026-12-27",
+      "slot": "morning",
       "publication_id": "lordchrist-christmas-a50"
     }
   ],
@@ -155,19 +155,6 @@
       "editorial_note": "Exact PDF text-layer continuous span; needs formal rights + reader decision."
     },
     {
-      "research_id": "A25",
-      "publication_id": "lordchrist-christmas-a25",
-      "origin_note": "additional-source-observations.json (Whole Works X p.191)",
-      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
-      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
-      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
-      "rendered_chars": 274,
-      "editorial_verdict": "REVIEW_REQUIRED",
-      "formal_rights_clearance": false,
-      "independent_review": null,
-      "editorial_note": "Online transcription Whole Works X p.191; needs formal rights + reader decision (check scabbard metaphor note)."
-    },
-    {
       "research_id": "A09",
       "publication_id": "lordchrist-christmas-a09",
       "origin_note": "a09-boundary-collation.json (full sentence boundary restored)",
@@ -179,6 +166,19 @@
       "formal_rights_clearance": false,
       "independent_review": null,
       "editorial_note": "Full sentence boundary restored from sermon 168; needs formal rights + reader decision."
+    },
+    {
+      "research_id": "A25",
+      "publication_id": "lordchrist-christmas-a25",
+      "origin_note": "additional-source-observations.json (Whole Works X p.191)",
+      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
+      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
+      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
+      "rendered_chars": 274,
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "formal_rights_clearance": false,
+      "independent_review": null,
+      "editorial_note": "Online transcription Whole Works X p.191; needs formal rights + reader decision (check scabbard metaphor note)."
     },
     {
       "research_id": "A52",
