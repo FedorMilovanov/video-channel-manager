@@ -642,6 +642,16 @@ def quote_daily_slot_closed_reason(
             raise ValueError("exactly one predecessor ledger is required")
         predecessor_obj = legacy_predecessors[0]
         successors = [ledger for ledger in ledgers if ledger is not predecessor_obj]
+    seen_digests: set[str] = set()
+    for daily_ledger in ledgers:
+        if daily_ledger.queue_digest in seen_digests:
+            raise ValueError("duplicate ledger in daily budget calculation")
+        seen_digests.add(daily_ledger.queue_digest)
+    if (
+        isinstance(predecessor_queue, QuoteBatchQueue)
+        and sum(isinstance(ledger, TelegramLedger) for ledger in ledgers) > 1
+    ):
+        raise ValueError("at most one root legacy ledger is permitted in chained daily budget calculation")
     proof = verify_predecessor_terminal(predecessor_queue, predecessor_obj, raw_ledger_bytes=predecessor_ledger_bytes)
     for ledger in successors:
         if isinstance(ledger, QuoteBatchLedger) and (
