@@ -42,3 +42,44 @@ def test_existing_candidate_calendars_are_not_silently_rescheduled() -> None:
         expected = {(x["publication_id"], x["scheduled_on"], x["slot"]) for x in candidate["calendar_slots"]}
         actual = {(x["publication_id"], x["date"], x["slot"]) for x in plan["entries"] if x["state"] == label}
         assert actual == expected
+
+
+def test_planned_material_is_hash_bound_without_implying_approval() -> None:
+    import hashlib
+    import re
+
+    plan = _load(RESEARCH / "a01-a65-schedule-plan-20261221.json")
+    book = (RESEARCH / "a01-a65-posts-working-20261221.md").read_text(encoding="utf-8")
+    sections = {
+        m.group(1): m.group(2)
+        for m in re.finditer(
+            r"^## (A\d{2}) — [^\n]*\n(.*?)(?=^## A\d{2} — |\Z)",
+            book,
+            flags=re.MULTILINE | re.DOTALL,
+        )
+    }
+    drafts = _load(RESEARCH / "a21-a65-unverified-drafts-intake.json")
+    by_id = {item["research_id"]: item for item in drafts["items"]}
+    for entry in plan["entries"]:
+        if entry["state"] != "proposed_unbound":
+            continue
+        rid = entry["id"]
+        if entry["candidate_kind"] == "research_draft_preview":
+            assert entry["candidate_evidence_path"].endswith("a21-a65-unverified-drafts-intake.json")
+            assert by_id[rid]["provider_writes_authorized"] is False
+            text = by_id[rid]["html_preview"]
+        else:
+            assert entry["candidate_kind"] == "prepared_html_snapshot"
+            assert entry["candidate_evidence_path"].endswith("a01-a65-posts-working-20261221.md")
+            match = re.search(r"```html\n(.*?)\n```", sections[rid], flags=re.DOTALL)
+            assert match is not None
+            text = match.group(1)
+        assert entry["candidate_html_sha256"] == "sha256:" + hashlib.sha256(text.encode()).hexdigest()
+
+
+def test_planned_quote_times_do_not_match_series_05_polls() -> None:
+    plan = _load(RESEARCH / "a01-a65-schedule-plan-20261221.json")
+    polls = _load(TELEGRAM / "quiz/lordchrist-quiz-series-05-runtime.json")
+    poll_times = {item["scheduled_at"][:16] for item in polls["items"]}
+    quote_times = {f"{entry['date']}T{plan['slots'][entry['slot']]}" for entry in plan["entries"] if "date" in entry}
+    assert not (quote_times & poll_times)
