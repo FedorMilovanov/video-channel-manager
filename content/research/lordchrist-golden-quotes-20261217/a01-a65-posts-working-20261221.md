@@ -897,4 +897,3 @@ HTML SHA-256: `sha256:9d2045100f534cefbca4ba87af72eef8c15baae05e516ad88d7b98cecf
 [Цитата исследовательского центра](https://andrewfullercenter.org/media/blog/2015/03/but-if-i-preach-christ-in-every-text): “The doctrine we teach must be that of Jesus Christ and him crucified. The person and work of Christ have ever been the cornerstone of the Christian fabric: take away his divinity and atonement, and all will go to ruins. This is the doctrine taught by the apostles, and which God, in all ages, has delighted to honor.”
 
 Центр указывает современное собрание сочинений, с. 570–571. Историческое издание 1801 года ещё не сверено; этот фрагмент отличен от ранее присланных непроверенных цитат Фуллера.
-

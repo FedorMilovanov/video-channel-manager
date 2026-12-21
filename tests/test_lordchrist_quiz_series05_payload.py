@@ -324,12 +324,33 @@ def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs
 
         candidate = quiz.build_quiz_candidate(profile, spec, binding)
         assert candidate.release_authorized is False
+        assert entry["candidate_digest"] == candidate.candidate_digest()
         payload = candidate.items[0].payload
         assert isinstance(payload, GenericTrainerQuizPayload)
         assert payload.description is None
         assert payload.explanation is not None
         assert payload.explanation.endswith(" Проверь себя ещё!")
         assert len(payload.explanation) <= 200
+
+    missing_conditions = handoff["release_intake_checklist"]["missing_conditions"]
+    assert len(missing_conditions) >= 3
+    for cond in missing_conditions:
+        assert isinstance(cond["condition"], str) and cond["condition"].strip()
+        assert isinstance(cond["owner"], str) and cond["owner"].strip()
+
+
+def test_series07_isaiah9_distinguishes_brenton_main_text_from_alexandrinus_note() -> None:
+    series07 = quiz.load_quiz_series(SERIES_07_PATH)
+    isaiah = next(
+        item for item in series07.items if item.publication_id == "lordchrist-quiz-s07-isaiah9-father-eternity"
+    )
+    assert "LXX — «Отец будущего века»" not in isaiah.question
+    assert "LXX: «Отец будущего века»" not in isaiah.explanation
+    assert "Посланником великого совета" in isaiah.question
+    assert "Александрийского кодекса" in isaiah.question
+    assert "Посланник великого совета" in isaiah.explanation
+    assert "Александрийскому кодексу" in isaiah.explanation
+    assert isaiah.options[isaiah.correct_option_index] == "Отец будущего века"
 
 
 def test_future_series_cadence_allows_uniform_one_or_two_days_and_rejects_mixed() -> None:
