@@ -16,7 +16,7 @@
 |---|---|---|---|---|---|
 | 1 | `2027-01-20` | `lordchrist-quiz-s07-rachel-weeping-hope` | Scripture / Context | 3 (`index 2`) | `Иер. 31:15–17; Мф. 2:18` |
 | 2 | `2027-01-21` | `lordchrist-quiz-s07-cassian-egypt-epiphany` | Early Church / Liturgy | 1 (`index 0`) | `Кассиан, Собес. X.2` |
-| 3 | `2027-01-22` | `lordchrist-quiz-s07-isaiah9-father-eternity` | Scripture / Hebrew & LXX | 4 (`index 3`) | `Ис. 9:6–7` |
+| 3 | `2027-01-22` | `lordchrist-quiz-s07-isaiah9-father-eternity` | Scripture / Brenton LXX & Alex. | 1 (`index 0`) | `Ис. 9:6` |
 | 4 | `2027-01-23` | `lordchrist-quiz-s07-hebrews2-seed-abraham` | Scripture / Soteriology | 2 (`index 1`) | `Евр. 2:14–17` |
 | 5 | `2027-01-24` | `lordchrist-quiz-s07-jesus-and-emmanuel-names` | Scripture / Christology | 1 (`index 0`) | `Мф. 1:21–23; Ис. 7:14` |
 | 6 | `2027-01-25` | `lordchrist-quiz-s07-chrysostom-antioch-386` | Patristics / History | 3 (`index 2`) | `Златоуст, На Рожд. 1` |
@@ -24,3 +24,7 @@
 | 8 | `2027-01-27` | `lordchrist-quiz-s07-galatians4-woman-and-law` | Scripture / Christology | 2 (`index 1`) | `Гал. 4:4–5` |
 | 9 | `2027-01-28` | `lordchrist-quiz-s07-philippians2-kenosis-grammar` | Scripture / Greek Syntax | 3 (`index 2`) | `Флп. 2:6–8` |
 | 10 | `2027-01-29` | `lordchrist-quiz-s07-titus2-two-epiphanies` | Scripture / Eschatology | 2 (`index 1`) | `Тит. 2:11–13` |
+
+## Правка от 2026-12-21 (`#1009#issuecomment-7920091424`)
+
+- Исправлен `lordchrist-quiz-s07-isaiah9-father-eternity`: проверено напрямую по [Brenton/LXX2012, Ис. 9:6](https://ebible.org/eng-lxx2012/ISA09.htm). Основной текст Брэнтона читает `Messenger of great counsel`, а `Father of the age to come` приведено в примечании `§ 9:6` как добавление Александрийского кодекса (`Alex. +`). Формулировка больше не выдаёт это чтение за единогласный текст всей Септуагинты. `S07` остаётся на **`EDITORIAL HOLD`**.
