@@ -219,3 +219,18 @@ os.execv({real_python!r}, [{real_python!r}, *sys.argv[1:]])
         "confirm=PUBLISH-SLOT:@lordchrist:lordchrist-quiz-series-05:lordchrist-quiz-s05-matthew1-missing-kings"
         in outputs
     )
+    wf_text = QUIZ.read_text(encoding="utf-8")
+    assert "github.event.schedule" in workflow.get("run-name", "")
+    assert "timezone: Europe/Moscow" not in wf_text
+    for expected_cron in (
+        "17 3 * * *",
+        "17 5 * * *",
+        "43 6 * * *",
+        "23 8 * * *",
+        "11 10 * * *",
+        "5 12 * * *",
+        "35 12 * * *",
+        "15 13 * * *",
+        "45 14 * * *",
+    ):
+        assert f'cron: "{expected_cron}"' in wf_text

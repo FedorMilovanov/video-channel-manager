@@ -1,13 +1,21 @@
 name: Lordchrist quiz series publisher
+run-name: >-
+  Quiz ${{ github.event_name }} / ${{ github.event.schedule || inputs.operation || 'no-slot' }}
 
 on:
   # Series 04 expired on 2026-12-15. Keep exact manual validation, future-series
   # registration/recovery, and scheduled dispatch strictly via active-series.json.
   schedule:
-    # 12:00 UTC = 15:00 Europe/Moscow (max_lag_minutes=360 -> 15:00-21:00 MSK,
-    # strictly disjoint from Charnock V4 12:05-13:59 MSK). Fallback ticks tolerate
-    # delayed GitHub cron delivery; read-only admission and the protected ledger
-    # ensure at most one verified send per due slot.
+    # Early UTC pre-fire attempts absorb measured ~+6-8h GitHub cron delivery lag
+    # so a delayed tick still lands inside 12:00-18:00 UTC (15:00-21:00 MSK,
+    # max_lag_minutes=360, strictly disjoint from Charnock V4 12:05-13:59 MSK).
+    # Read-only admission exits 0 with no writer lock before 12:00 UTC, and the
+    # protected ledger ensures at most one verified send per due slot.
+    - cron: "17 3 * * *"
+    - cron: "17 5 * * *"
+    - cron: "43 6 * * *"
+    - cron: "23 8 * * *"
+    - cron: "11 10 * * *"
     - cron: "5 12 * * *"
     - cron: "35 12 * * *"
     - cron: "15 13 * * *"
