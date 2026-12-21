@@ -510,10 +510,20 @@ def _validate_active_v7_release(
             "predecessor_queue_digest",
             "predecessor_ledger_sha256",
             "provider_writes_authorized",
+            "release_state",
         )
     )
     versioned_review = any(
-        key in review_payload for key in ("schema_name", "schema_version", "release_id", "provider_writes_authorized")
+        key in review_payload
+        for key in (
+            "schema_name",
+            "schema_version",
+            "release_id",
+            "queue_digest",
+            "provider_writes_authorized",
+            "release_authorized",
+            "candidate_state",
+        )
     )
     review_calendar = review_payload.get("calendar")
     versioned_review = versioned_review or (
@@ -528,6 +538,7 @@ def _validate_active_v7_release(
             "release_id",
             "predecessor_queue_digest",
             "predecessor_ledger_sha256",
+            "queue_digest",
         )
     )
     if activation_payload is None:

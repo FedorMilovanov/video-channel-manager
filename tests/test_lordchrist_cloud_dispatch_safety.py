@@ -273,6 +273,44 @@ def test_v7_activation_cannot_be_bypassed_by_stripping_queue_version_markers(tmp
     assert client.dispatches == []
 
 
+@pytest.mark.parametrize(
+    ("artifact", "marker"),
+    [
+        ("queue", "release_state"),
+        ("review", "queue_digest"),
+        ("review", "release_authorized"),
+        ("review", "candidate_state"),
+        ("calendar", "queue_digest"),
+        ("ledger", "queue_digest"),
+    ],
+)
+def test_v7_release_markers_cannot_fall_back_to_legacy_dispatch_without_activation(
+    tmp_path: Path,
+    artifact: str,
+    marker: str,
+) -> None:
+    queue = QuoteBatchQueue.model_validate(json.loads((ROOT / cd.QUOTE_QUEUE_PATH).read_text(encoding="utf-8")))
+    legacy_ledger = {"entries": _batch_ledger_payload(queue)["entries"]}
+    client = _real_repo_client(legacy_queue=True, quote_ledger=legacy_ledger)
+    if artifact == "queue":
+        client.quote_queue[marker] = "provider_inert_candidate"
+    elif artifact == "review":
+        client.quote_review[marker] = "sha256:" + "a" * 64 if marker.endswith("digest") else "candidate"
+    elif artifact == "calendar":
+        client.quote_review["calendar"][marker] = "sha256:" + "a" * 64
+    elif artifact == "ledger":
+        client.quote_ledger[marker] = "sha256:" + "b" * 64
+    else:
+        raise AssertionError(f"unsupported artifact: {artifact}")
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == "v7_activation_missing"
+    assert client.dispatches == []
+
+
 def test_active_v7_dispatch_rejects_stray_may_exist_ledger_entry(tmp_path: Path) -> None:
     client = _real_repo_client()
     queue = QuoteBatchQueue.model_validate(client.quote_queue)
