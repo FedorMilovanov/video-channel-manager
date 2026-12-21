@@ -3,7 +3,11 @@
 `video_channel_manager.lordchrist_quiz_preflight` is provider-inert and does
 not authorize a publication. Registration is routed through the existing
 Series 04 control-plane workflow under its existing shared writer lock.
-The live execution HOLD remains in effect. `video_channel_manager.lordchrist_quiz_receiver`
+The general live execution HOLD remains in effect for Series 06+ and all
+unreviewed items; only owner-authorized `lordchrist-quiz-series-04` (historical)
+and `lordchrist-quiz-series-05` (PR #1367, `active-series.json`, scheduled via
+`.github/workflows/lordchrist-quiz-series-04-poster.yml`) hold narrow
+`owner_publish_first_post_publication_human_review` authorization. `video_channel_manager.lordchrist_quiz_receiver`
 is wired into that workflow's existing `lordchrist-telegram-publisher` lock and
 protected state branch, not a parallel writer or a Windows-only clock. The
 cloud selector targets that same workflow and refuses held releases.
