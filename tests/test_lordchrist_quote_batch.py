@@ -511,6 +511,29 @@ def test_verify_predecessor_terminal_accepts_30_of_30_and_rejects_pending() -> N
         verify_predecessor_terminal(queue, ledger)
 
 
+@pytest.mark.parametrize(
+    ("field", "replacement"),
+    [
+        ("release_id", "lordchrist-quote-v8-different-release"),
+        ("predecessor_queue_digest", sha256_prefixed("different-upstream-queue")),
+        ("predecessor_ledger_sha256", sha256_prefixed("different-upstream-ledger")),
+    ],
+)
+def test_terminal_batch_predecessor_requires_exact_identity_and_upstream_binding(field: str, replacement: str) -> None:
+    queue = _make_batch_queue(1)
+    ledger = _make_batch_ledger(queue)
+    entry = ledger.entries[queue.posts[0].publication_id]
+    entry.state = "skipped"
+    entry.provider_effect = "impossible"
+    raw = ledger.model_dump_json().encode()
+    assert verify_predecessor_terminal(queue, ledger, raw_ledger_bytes=raw).skipped_count == 1
+
+    setattr(ledger, field, replacement)
+    raw = ledger.model_dump_json().encode()
+    with pytest.raises(ValueError, match="identity or upstream binding"):
+        verify_predecessor_terminal(queue, ledger, raw_ledger_bytes=raw)
+
+
 def test_format_a_html_and_variable_size_batch_queue_validation() -> None:
     single = validate_format_a_html(SAMPLE_HTML)
     assert single.uses_blockquote is False
