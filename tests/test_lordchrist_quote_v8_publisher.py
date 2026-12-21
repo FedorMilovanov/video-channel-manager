@@ -1026,3 +1026,139 @@ def test_v8_outcome_rejects_mismatched_root_v6_ledger_model_and_bytes(tmp_path: 
             root_ledger=v6_ledger,
             root_ledger_bytes=b"{corrupt",
         )
+
+
+def test_v8_daily_budget_and_manual_lock_include_root_v6_ledger(tmp_path: Path) -> None:
+    """Root v6 publications on the same Moscow date must count toward v8 daily cap and manual lock."""
+    from video_channel_manager.lordchrist_quote_batch import preview_planned_batch_next
+
+    ws, _state_root, v6_queue, v6_ledger, _v6_bytes, v7_queue, v7_ledger, _v7_bytes, _v8q = _setup_workspace(
+        tmp_path,
+        activate_v8=True,
+    )
+    v8_ctx = publisher.load_v8_release_context(ws)
+    assert v8_ctx is not None
+    v8_pending = publisher._pending_batch_ledger(v8_ctx.queue)
+    now = datetime(2026, 12, 21, 20, 15, tzinfo=MSK).astimezone(UTC)
+
+    # Case 1: v6 manual post on 2026-12-21 closes the scheduled v8 evening slot.
+    v6_manual = v6_ledger.model_copy(deep=True)
+    last_v6_key = list(v6_manual.entries)[-1]
+    v6_manual.entries[last_v6_key].published_at_utc = datetime(2026, 12, 21, 10, 5, tzinfo=MSK).astimezone(UTC)
+    v6_manual.entries[last_v6_key].dispatch_mode = "manual"
+    v6_manual.entries[last_v6_key].scheduled_slot = None
+    v6_manual_bytes = (v6_manual.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v7_q_manual = v7_queue.model_copy(update={"predecessor_ledger_sha256": sha256_prefixed(v6_manual_bytes)})
+    v7_l_manual = v7_ledger.model_copy(
+        update={
+            "predecessor_ledger_sha256": sha256_prefixed(v6_manual_bytes),
+            "queue_digest": v7_q_manual.digest,
+        }
+    )
+    v7_l_manual_bytes = (v7_l_manual.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v8_q_manual = v8_ctx.queue.model_copy(
+        update={
+            "predecessor_queue_digest": v7_q_manual.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(v7_l_manual_bytes),
+        }
+    )
+    v8_cal_manual = v8_ctx.calendar.model_copy(update={"queue_digest": v8_q_manual.digest})
+    v8_l_manual = v8_pending.model_copy(
+        update={
+            "predecessor_queue_digest": v7_q_manual.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(v7_l_manual_bytes),
+            "queue_digest": v8_q_manual.digest,
+        }
+    )
+    manual_preview = preview_planned_batch_next(
+        v8_cal_manual,
+        v8_q_manual,
+        v8_l_manual,
+        predecessor_queue=v7_q_manual,
+        predecessor_ledger=v7_l_manual,
+        predecessor_ledger_bytes=v7_l_manual_bytes,
+        now=now,
+        additional_ledgers=(v6_manual,),
+    )
+    assert manual_preview.publication_id is None
+    assert "manual quote publication already verified" in manual_preview.reason
+
+    # Case 2: v6(evening) + v7(morning + midday) = 3 verified posts on 2026-12-21 blocks a 4th v8 post.
+    v6_cap = v6_manual.model_copy(deep=True)
+    v6_cap.entries[last_v6_key].dispatch_mode = "scheduled"
+    v6_cap.entries[last_v6_key].scheduled_slot = "evening"
+    v6_cap_bytes = (v6_cap.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v7_q_cap = v7_queue.model_copy(update={"predecessor_ledger_sha256": sha256_prefixed(v6_cap_bytes)})
+    v7_l_cap = v7_ledger.model_copy(deep=True).model_copy(
+        update={
+            "predecessor_ledger_sha256": sha256_prefixed(v6_cap_bytes),
+            "queue_digest": v7_q_cap.digest,
+        }
+    )
+    v7_l_cap.entries["lordchrist-christmas-a01"].published_at_utc = datetime(
+        2026, 12, 21, 10, 10, tzinfo=MSK
+    ).astimezone(UTC)
+    v7_l_cap.entries["lordchrist-christmas-a01"].scheduled_slot = "morning"
+    v7_l_cap.entries["lordchrist-christmas-a47"].published_at_utc = datetime(
+        2026, 12, 21, 15, 10, tzinfo=MSK
+    ).astimezone(UTC)
+    v7_l_cap.entries["lordchrist-christmas-a47"].scheduled_slot = "midday"
+    v7_l_cap_bytes = (v7_l_cap.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v8_q_cap = v8_ctx.queue.model_copy(
+        update={
+            "predecessor_queue_digest": v7_q_cap.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(v7_l_cap_bytes),
+        }
+    )
+    v8_cal_cap = v8_ctx.calendar.model_copy(update={"queue_digest": v8_q_cap.digest})
+    v8_l_cap = v8_pending.model_copy(
+        update={
+            "predecessor_queue_digest": v7_q_cap.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(v7_l_cap_bytes),
+            "queue_digest": v8_q_cap.digest,
+        }
+    )
+    cap_preview = preview_planned_batch_next(
+        v8_cal_cap,
+        v8_q_cap,
+        v8_l_cap,
+        predecessor_queue=v7_q_cap,
+        predecessor_ledger=v7_l_cap,
+        predecessor_ledger_bytes=v7_l_cap_bytes,
+        now=now,
+        additional_ledgers=(v6_cap,),
+    )
+    assert cap_preview.publication_id is None
+    assert "3 quote publications are already verified" in cap_preview.reason
+
+    # Same protection through prepare_batch_intent_preview with a review bound to v8_cal_cap.
+    review_cap = json.loads(v8_ctx.review_bytes.decode("utf-8"))
+    review_cap["calendar"] = v8_cal_cap.model_dump(mode="json")
+    review_cap_bytes = (json.dumps(review_cap, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    with pytest.raises(ValueError, match="3 quote publications are already verified"):
+        publisher.prepare_batch_intent_preview(
+            v8_q_cap,
+            v8_l_cap,
+            predecessor_queue=v7_q_cap,
+            predecessor_ledger=v7_l_cap,
+            predecessor_ledger_bytes=v7_l_cap_bytes,
+            item=v8_ctx.items["lordchrist-christmas-a12"],
+            review_path=publisher.V8_REVIEW_PATH.as_posix(),
+            review_bytes=review_cap_bytes,
+            github_get=lambda *a, **k: {},
+            github_token="",
+            target=_make_target_proof(now),
+            mode="scheduled",
+            scheduled_slot="evening",
+            expected_id=None,
+            now=now,
+            run_id="50700000301",
+            run_attempt="1",
+            github_sha=SHA,
+            github_workflow_sha=SHA,
+            calendar=v8_cal_cap,
+            activation_version=2,
+            root_queue=v6_queue,
+            root_ledger=v6_cap,
+            root_ledger_bytes=v6_cap_bytes,
+        )
