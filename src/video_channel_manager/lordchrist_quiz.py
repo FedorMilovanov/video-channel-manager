@@ -164,9 +164,18 @@ class LordchristQuizSeriesSpec(BaseModel):
             raise ValueError("quiz series publication_id values must be unique")
         if any(item.layout != "v2" for item in self.items):
             raise ValueError("quiz series items must use the clean layout v2")
-        for previous, current in zip(self.items, self.items[1:], strict=False):
-            if current.scheduled_at - previous.scheduled_at != timedelta(days=2):
+        series_number = int(self.series_id.rsplit("-", 1)[-1])
+        allowed_steps = (timedelta(days=2),) if series_number <= 4 else (timedelta(days=1), timedelta(days=2))
+        expected_step = self.items[1].scheduled_at - self.items[0].scheduled_at
+        if expected_step not in allowed_steps:
+            if series_number <= 4:
                 raise ValueError("quiz series items must be scheduled exactly two days apart")
+            raise ValueError("future quiz series items must be scheduled uniformly one or two days apart")
+        for previous, current in zip(self.items, self.items[1:], strict=False):
+            if current.scheduled_at - previous.scheduled_at != expected_step:
+                if series_number <= 4:
+                    raise ValueError("quiz series items must be scheduled exactly two days apart")
+                raise ValueError("future quiz series items must be scheduled uniformly one or two days apart")
         return self
 
 
@@ -705,136 +714,6 @@ def series_state_check(series_id: str, state_checkout: Path) -> dict[str, int]:
     return counts
 
 
-_FUTURE_SERIES_ID_RE = re.compile(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])\Z")
-_SHA256_RE = re.compile(r"sha256:[0-9a-f]{64}\Z")
-_REVIEW_URL_RE = re.compile(
-    r"https://github\.com/FedorMilovanov/video-channel-manager/pull/[1-9][0-9]*#pullrequestreview-[1-9][0-9]*\Z"
-)
-
-
-def validate_admitted_series_slot(
-    series_id: str,
-    state_checkout: Path,
-    *,
-    expected_release_digest: str | None = None,
-) -> dict[str, object]:
-    """Verify an already-admitted future quiz series slot without re-running GitHub review APIs.
-
-    Approval provenance is checked once when admitting the exact release
-    (during runtime creation and ``series-state-init``). Per-slot execution
-    verifies that the sealed runtime matches the checked-in spec, target
-    binding, local signoff, and the initialized protected ledger digest.
-    """
-    if not _FUTURE_SERIES_ID_RE.fullmatch(series_id):
-        raise ValueError("admitted slot validation supports future series 05+ only")
-    if series_id in EDITORIAL_HOLD_SERIES_IDS or series_id in RETIRED_SERIES_IDS:
-        raise ValueError("quiz series is held or retired; execution forbidden")
-
-    spec_file = series_spec_path(series_id)
-    runtime_file = series_runtime_path(series_id)
-    if spec_file.is_symlink() or runtime_file.is_symlink() or PROFILE_PATH.is_symlink() or BINDING_PATH.is_symlink():
-        raise ValueError("admitted future quiz series spec/runtime/binding must not be symlinks")
-
-    profile = load_channel_profile(PROFILE_PATH)
-    binding = load_target_binding(BINDING_PATH, profile)
-    series, release = _load_series_bundle(series_id)
-    if series.series_id != series_id:
-        raise ValueError("quiz series_id differs from the requested series")
-    candidate = build_series_candidate(profile, series, binding)
-    require_not_historical_quiz(candidate)
-
-    if release.release_id != f"{series_id}-v1":
-        raise ValueError("quiz series release_id differs from the exact series version")
-    if not release.release_authorized:
-        raise ValueError("quiz series release is not authorized")
-    if (
-        release.reviewed_candidate_sha256 != candidate.candidate_digest()
-        or release.candidate_digest() != candidate.candidate_digest()
-    ):
-        raise ValueError("quiz series runtime does not match the checked-in spec")
-    if release.profile_sha256 != profile.digest or release.target_binding_sha256 != binding.digest:
-        raise ValueError("quiz series target or channel profile changed since authorization")
-    if (
-        release.chat_id != binding.chat_id
-        or release.bot_id != binding.bot_id
-        or (release.bot_username or "").casefold() != binding.bot_username.casefold()
-    ):
-        raise ValueError("quiz series release target differs from exact bound Telegram target")
-    if expected_release_digest is not None:
-        if _SHA256_RE.fullmatch(expected_release_digest) is None or release.digest != expected_release_digest:
-            raise ValueError("quiz dispatch release_digest differs from the exact admitted series")
-    if not profile.provider_writes_authorized:
-        raise ValueError("lordchrist channel profile does not authorize provider writes")
-    require_execution_not_held(release)
-
-    signoff_path = QUIZ_DIR / f"{series.series_id}-editorial-signoff.json"
-    if signoff_path.is_symlink() or not signoff_path.is_file():
-        raise ValueError("admitted future quiz series requires local editorial signoff")
-    try:
-        signoff = parse_evidence(signoff_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise ValueError("admitted future quiz series requires local editorial signoff") from exc
-    if not isinstance(signoff, dict):
-        raise ValueError("future quiz editorial signoff must be a JSON object")
-    reviews = signoff.get("items")
-    if (
-        signoff.get("series_id") != series.series_id
-        or signoff.get("approval_state") != "independent_human_approved"
-        or not isinstance(reviews, list)
-        or len(reviews) != len(series.items)
-    ):
-        raise ValueError("admitted future quiz editorial signoff has wrong series, state or item count")
-
-    requirements = (
-        "scripture_context_checked",
-        "russian_reader_checked",
-        "single_correct_answer_checked",
-        "three_distractors_checked",
-        "post_vote_explanation_checked",
-    )
-    for spec, review in zip(series.items, reviews, strict=True):
-        if not isinstance(review, dict):
-            raise ValueError("future quiz editorial item review must be an object")
-        reviewer = review.get("reviewed_by")
-        preparer = review.get("prepared_by")
-        review_url = review.get("review_url")
-        item_requirements: tuple[str, ...] = requirements if spec.scripture_references else requirements[1:]
-        if spec.historical_references:
-            item_requirements += ("source_context_checked",)
-        if (
-            review.get("publication_id") != spec.publication_id
-            or review.get("source_sha256") != spec_source_sha256(spec)
-            or review.get("status") != "approved"
-            or review.get("reviewer_type") != "human"
-            or not isinstance(reviewer, str)
-            or not reviewer.strip()
-            or not isinstance(preparer, str)
-            or not preparer.strip()
-            or reviewer.strip().casefold() == preparer.strip().casefold()
-            or not isinstance(review_url, str)
-            or _REVIEW_URL_RE.fullmatch(review_url) is None
-            or any(review.get(field) is not True for field in item_requirements)
-        ):
-            raise ValueError(f"admitted future quiz editorial signoff invalid for {spec.publication_id}")
-
-    ledger_path = state_checkout / series_ledger_relative_path(series_id)
-    if ledger_path.is_symlink() or ledger_path.parent.is_symlink() or not ledger_path.is_file():
-        raise ValueError("admitted quiz series publication ledger is not initialized")
-    ledger = load_ledger(ledger_path, release)
-    if ledger.release_digest != release.digest or ledger.release_id != release.release_id:
-        raise ValueError("protected quiz ledger release differs from exact admitted series")
-    counts: dict[str, int] = {}
-    for entry in ledger.entries.values():
-        counts[entry.state] = counts.get(entry.state, 0) + 1
-    return {
-        "series_id": series_id,
-        "release_id": release.release_id,
-        "release_digest": release.digest,
-        "candidate_sha256": candidate.candidate_digest(),
-        "ledger_states": counts,
-    }
-
-
 def spec_path(publication_id: str) -> Path:
     directory = ARCHIVED_QUIZ_DIR if publication_id in RETIRED_ONE_OFF_IDS else QUIZ_DIR
     return directory / f"{publication_id}.json"
@@ -1132,11 +1011,6 @@ def main(argv: list[str] | None = None) -> int:
     series_check.add_argument("--series-id", required=True)
     series_check.add_argument("--state-checkout", type=Path, required=True)
 
-    validate_slot = sub.add_parser("validate-admitted-slot")
-    validate_slot.add_argument("--series-id", required=True)
-    validate_slot.add_argument("--state-checkout", type=Path, required=True)
-    validate_slot.add_argument("--expected-release-digest")
-
     preview = sub.add_parser("preview-series04-trainer-successor")
     preview.add_argument("--ledger", type=Path, required=True)
     preview.add_argument("--expected-ledger-sha256", required=True)
@@ -1192,17 +1066,6 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "series-state-check":
         counts = series_state_check(args.series_id, args.state_checkout)
         print(json.dumps({"series_id": args.series_id, "ledger_states": counts}, ensure_ascii=False))
-    elif args.command == "validate-admitted-slot":
-        print(
-            json.dumps(
-                validate_admitted_series_slot(
-                    args.series_id,
-                    args.state_checkout,
-                    expected_release_digest=args.expected_release_digest,
-                ),
-                ensure_ascii=False,
-            )
-        )
     elif args.command == "preview-series04-trainer-successor":
         candidate, projected = preview_series04_trainer_successor(
             args.ledger.read_bytes(),

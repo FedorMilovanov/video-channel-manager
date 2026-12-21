@@ -57,6 +57,7 @@ def _assert_series_quality_and_balance(
     expected_series_id: str,
     expected_prefix: str,
     expected_start: datetime,
+    expected_step: timedelta,
     expected_historical_only: int,
     expected_mixed_source: int,
 ) -> GenericReleaseQueue:
@@ -74,7 +75,7 @@ def _assert_series_quality_and_balance(
 
     assert series.items[0].scheduled_at == expected_start
     for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
-        assert curr.scheduled_at - prev.scheduled_at == timedelta(days=2)
+        assert curr.scheduled_at - prev.scheduled_at == expected_step
 
     historical_only = [item for item in series.items if item.historical_references and not item.scripture_references]
     mixed_source = [item for item in series.items if item.historical_references and item.scripture_references]
@@ -118,6 +119,7 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         expected_series_id="lordchrist-quiz-series-05",
         expected_prefix="lordchrist-quiz-s05-",
         expected_start=datetime(2026, 12, 21, 13, 0, tzinfo=MSK),
+        expected_step=timedelta(days=2),
         expected_historical_only=3,
         expected_mixed_source=1,
     )
@@ -125,7 +127,8 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series06,
         expected_series_id="lordchrist-quiz-series-06",
         expected_prefix="lordchrist-quiz-s06-",
-        expected_start=datetime(2027, 1, 10, 13, 0, tzinfo=MSK),
+        expected_start=datetime(2027, 1, 9, 13, 0, tzinfo=MSK),
+        expected_step=timedelta(days=1),
         expected_historical_only=4,
         expected_mixed_source=1,
     )
@@ -133,12 +136,15 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series07,
         expected_series_id="lordchrist-quiz-series-07",
         expected_prefix="lordchrist-quiz-s07-",
-        expected_start=datetime(2027, 2, 5, 13, 0, tzinfo=MSK),
+        expected_start=datetime(2027, 1, 19, 13, 0, tzinfo=MSK),
+        expected_step=timedelta(days=1),
         expected_historical_only=2,
         expected_mixed_source=0,
     )
-    # Series 06 continues seamlessly 48 hours after Series 05 finishes on 2027-01-08.
-    assert series06.items[0].scheduled_at - series05.items[-1].scheduled_at == timedelta(days=2)
+    # Seasonal order: all 30 Christmas/Epiphany items complete in Jan before February.
+    assert series06.items[0].scheduled_at - series05.items[-1].scheduled_at == timedelta(days=1)
+    assert series07.items[0].scheduled_at - series06.items[-1].scheduled_at == timedelta(days=1)
+    assert series07.items[-1].scheduled_at.month == 1
 
     historical = _historical_specs()
     assert len(historical) == 40
@@ -241,8 +247,7 @@ def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs
     series06 = quiz.load_quiz_series(SERIES_06_PATH)
     series07 = quiz.load_quiz_series(SERIES_07_PATH)
     christmas_ids = {item.publication_id for item in [*series05.items, *series06.items, *series07.items]}
-    series06_last = series06.items[-1].scheduled_at
-    series07_first = series07.items[0].scheduled_at
+    series07_last = series07.items[-1].scheduled_at
 
     handoff = json.loads(RECOVERY_HANDOFF_PATH.read_text(encoding="utf-8"))
     assert handoff["separated_from_series_05"] is True
@@ -270,7 +275,7 @@ def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs
         assert spec.publication_id == entry["recovery_publication_id"]
         assert spec.publication_id not in christmas_ids
         assert not spec.publication_id.startswith("lordchrist-quiz-s04-")
-        assert series06_last < spec.scheduled_at < series07_first
+        assert spec.scheduled_at > series07_last
         assert spec.scheduled_at == datetime.fromisoformat(entry["proposed_scheduled_at"])
 
         orig = s04_by_id[entry["original_publication_id"]]
@@ -288,3 +293,21 @@ def test_series04_three_skipped_items_are_separated_into_distinct_recovery_specs
         assert payload.explanation is not None
         assert payload.explanation.endswith(" Проверь себя ещё!")
         assert len(payload.explanation) <= 200
+
+
+def test_future_series_cadence_allows_uniform_one_or_two_days_and_rejects_mixed() -> None:
+    raw = json.loads(SERIES_06_PATH.read_text(encoding="utf-8"))
+
+    bad_initial = json.loads(json.dumps(raw))
+    bad_initial["items"][1]["scheduled_at"] = (
+        datetime.fromisoformat(raw["items"][0]["scheduled_at"]) + timedelta(days=3)
+    ).isoformat()
+    with pytest.raises(ValueError, match="uniformly one or two days apart"):
+        quiz.LordchristQuizSeriesSpec.model_validate(bad_initial)
+
+    bad_mixed = json.loads(json.dumps(raw))
+    bad_mixed["items"][2]["scheduled_at"] = (
+        datetime.fromisoformat(raw["items"][1]["scheduled_at"]) + timedelta(days=2)
+    ).isoformat()
+    with pytest.raises(ValueError, match="uniformly one or two days apart"):
+        quiz.LordchristQuizSeriesSpec.model_validate(bad_mixed)

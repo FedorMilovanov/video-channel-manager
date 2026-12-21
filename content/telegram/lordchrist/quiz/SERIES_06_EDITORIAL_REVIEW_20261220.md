@@ -1,29 +1,29 @@
 # @lordchrist QUIZ — Редакционный разбор Series 06 (`lordchrist-quiz-series-06.json`)
 
-**Дата обновления:** 2026-12-20 (`arena/a0915097`)
+**Дата обновления:** 2026-12-21 (`arena/a0915097`)
 **Интеграция с execution contract:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336))
-**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:94798669a5d486d40ba0794dc3a0b2285b6745304d24f07c94799cbdd14cd539`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
+**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:512066d329e181a0fa59b23795c69dbec9408a1138d8a73be8c12142361b0efc`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
 
 ---
 
 ## 1. Назначение Series 06 и связь с Series 05
 
-- **График (`Europe/Moscow`, `13:00 MSK`, шаг 48 ч):** `2027-01-10` .. `2027-01-28`, ровно через 48 часов после финала `Series 05` (`2027-01-08`) — без разрыва святочно-богоявленского цикла, а 3 recovery-вопроса `Series 04` вынесены следом на `2027-01-30` / `2027-02-01` / `2027-02-03`.
+- **График (`Europe/Moscow`, `13:00 MSK`, ежедневный святочный шаг 24 ч):** `2027-01-09` .. `2027-01-18`, сразу после финала `Series 05` (`2027-01-08`), чтобы весь рождественско-святочный цикл (`Series 05–07`) завершился в январе (до февраля), а 3 нерождественских recovery-вопроса `Series 04` перенесены следом на `2027-01-30` / `2027-02-01` / `2027-02-03`.
 - **Источники и баланс ответов:** 4 `historical_only` (`#01`, `#03`, `#06`, `#09`), 1 `mixed_source` (`#08`), 5 библейских (`#02`, `#04`, `#05`, `#07`, `#10`); индексы `[1, 0, 2, 3, 1, 3, 2, 0, 2, 1]` (`{0: 2, 1: 3, 2: 3, 3: 2}`, без соседних повторов и коротких циклов).
 - **Технические пределы Telegram `sendPoll`:** 0 `*`, все варианты `25–87` симв. (`<100`), сырые объяснения `128–172` симв. (`raw+20 <= 192`), рендер с `Проверь себя ещё!` — `145–189 / 200`.
 
 | # | Дата (`13:00 MSK`) | `publication_id` | Категория | Правильный ответ | Ссылка после `\n\n` |
 |---|---|---|---|---|---|
-| 1 | `2027-01-10` | `lordchrist-quiz-s06-chronography-354` | Early Church / Calendar | 2 (`index 1`) | `Chronogr. 354, Dep. mart.` |
-| 2 | `2027-01-12` | `lordchrist-quiz-s06-micah-david-shepherd` | Scripture / LXX | 1 (`index 0`) | `Мих. 5:2, 4; 2 Цар. 5:2; Мф. 2:6` |
-| 3 | `2027-01-14` | `lordchrist-quiz-s06-augustine-march25-dec25` | Patristics | 3 (`index 2`) | `Августин, О Троице IV.5.9` |
-| 4 | `2027-01-16` | `lordchrist-quiz-s06-magi-paidion-brephos` | Scripture / Greek Lexis | 4 (`index 3`) | `Мф. 2:11; Лк. 2:16–17` |
-| 5 | `2027-01-18` | `lordchrist-quiz-s06-katalyma-pandocheion` | Scripture / Greek Lexis | 2 (`index 1`) | `Лк. 2:7; 10:34; 22:11` |
-| 6 | `2027-01-20` | `lordchrist-quiz-s06-dionysius-anno-domini` | Church History / Computus | 4 (`index 3`) | `Dionys. Exig. Ep. ad Petron.` |
-| 7 | `2027-01-22` | `lordchrist-quiz-s06-anna-84-years` | Scripture / Syntax | 3 (`index 2`) | `Лк. 2:36–37` |
-| 8 | `2027-01-24` | `lordchrist-quiz-s06-luke-acts-censuses` | Mixed / History & Luke | 1 (`index 0`) | `Лк. 2:1–2; Деян. 5:37; Jos. Ant. 18.1` |
-| 9 | `2027-01-26` | `lordchrist-quiz-s06-december-25-theories` | Historiography | 3 (`index 2`) | `Oxf. Handb. Christmas, ch. 2` |
-| 10 | `2027-01-28` | `lordchrist-quiz-s06-matthew2-prophets-plural` | Scripture / Formula | 2 (`index 1`) | `Мф. 2:23; Ис. 11:1` |
+| 1 | `2027-01-09` | `lordchrist-quiz-s06-chronography-354` | Early Church / Calendar | 2 (`index 1`) | `Chronogr. 354, Dep. mart.` |
+| 2 | `2027-01-10` | `lordchrist-quiz-s06-micah-david-shepherd` | Scripture / LXX | 1 (`index 0`) | `Мих. 5:2, 4; 2 Цар. 5:2; Мф. 2:6` |
+| 3 | `2027-01-11` | `lordchrist-quiz-s06-augustine-march25-dec25` | Patristics | 3 (`index 2`) | `Августин, О Троице IV.5.9` |
+| 4 | `2027-01-12` | `lordchrist-quiz-s06-magi-paidion-brephos` | Scripture / Greek Lexis | 4 (`index 3`) | `Мф. 2:11; Лк. 2:16–17` |
+| 5 | `2027-01-13` | `lordchrist-quiz-s06-katalyma-pandocheion` | Scripture / Greek Lexis | 2 (`index 1`) | `Лк. 2:7; 10:34; 22:11` |
+| 6 | `2027-01-14` | `lordchrist-quiz-s06-dionysius-anno-domini` | Church History / Computus | 4 (`index 3`) | `Dionys. Exig. Ep. ad Petron.` |
+| 7 | `2027-01-15` | `lordchrist-quiz-s06-anna-84-years` | Scripture / Syntax | 3 (`index 2`) | `Лк. 2:36–37` |
+| 8 | `2027-01-16` | `lordchrist-quiz-s06-luke-acts-censuses` | Mixed / History & Luke | 1 (`index 0`) | `Лк. 2:1–2; Деян. 5:37; Jos. Ant. 18.1` |
+| 9 | `2027-01-17` | `lordchrist-quiz-s06-december-25-theories` | Historiography | 3 (`index 2`) | `Oxf. Handb. Christmas, ch. 2` |
+| 10 | `2027-01-18` | `lordchrist-quiz-s06-matthew2-prophets-plural` | Scripture / Formula | 2 (`index 1`) | `Мф. 2:23; Ис. 11:1` |
 
 ---
 

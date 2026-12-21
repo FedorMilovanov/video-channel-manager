@@ -11,7 +11,6 @@ RICH_CONTROLLER_WORKFLOW = WORKFLOWS_DIR / "lordchrist-rich-live-controller.yml"
 RESEARCH_WORKFLOW = WORKFLOWS_DIR / "lordchrist-research-v2-publisher.yml"
 WRITER_GROUP = "group: lordchrist-telegram-publisher"
 QUIZ_WORKFLOW = WORKFLOWS_DIR / "lordchrist-quiz-series-04-poster.yml"
-FUTURE_QUIZ_WORKFLOW = WORKFLOWS_DIR / "lordchrist-quiz-future-poster.yml"
 TELEGRAPH_WORKFLOW = WORKFLOWS_DIR / "lordchrist-telegraph-poster.yml"
 QUOTE_V6_WORKFLOW = WORKFLOWS_DIR / "lordchrist-quote-v6-publisher.yml"
 SHORTS4_WORKFLOW = WORKFLOWS_DIR / "lordchrist-shorts4-publisher.yml"
@@ -23,7 +22,6 @@ EXPECTED_LOCK_PARTICIPANTS = {
     RECOVERY_WORKFLOW,
     APPROVAL_WORKFLOW,
     QUIZ_WORKFLOW,
-    FUTURE_QUIZ_WORKFLOW,
     TELEGRAPH_WORKFLOW,
     QUOTE_V6_WORKFLOW,
     SHORTS4_WORKFLOW,
