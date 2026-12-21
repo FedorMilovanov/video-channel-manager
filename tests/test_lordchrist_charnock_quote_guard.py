@@ -371,3 +371,42 @@ def test_direct_receipt_reconciliation_remains_available_during_uncertain_batch(
     monkeypatch.setattr(charnock, "_reconcile_sent", lambda *_a, **_kw: {"stage": "verified"})
     monkeypatch.setattr(charnock, "_require_quote_batch_barrier", lambda *_: pytest.fail("must not block recovery"))
     assert charnock.execute(args) == {"stage": "verified"}
+
+
+@pytest.mark.parametrize("status", ["pending", "dispatching", "unknown"])
+def test_future_v9_effect_barrier_for_charnock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: str) -> None:
+    state, _ = _repo(tmp_path, monkeypatch)
+    path = state / guard._V9_LEDGER
+    path.parent.mkdir(parents=True, exist_ok=True)
+    v9 = _ledger(status).model_copy(update={"release_id": "lordchrist-quote-v9-christmas-2026"})
+    path.write_text(v9.model_dump_json(), encoding="utf-8")
+    _commit(state)
+    if status == "pending":
+        guard.require_clear_quote_batch_for_charnock(state)
+        path.unlink()
+        _commit(state)
+        with pytest.raises(ValueError, match="existed in history"):
+            guard.require_clear_quote_batch_for_charnock(state)
+    else:
+        with pytest.raises(ValueError, match="unresolved quote batch effect blocks Charnock"):
+            guard.require_clear_quote_batch_for_charnock(state)
+
+
+def test_future_v9_wrong_identity_blocks_charnock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    state, _ = _repo(tmp_path, monkeypatch)
+    path = state / guard._V9_LEDGER
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_ledger("pending").model_dump_json(), encoding="utf-8")
+    _commit(state)
+    with pytest.raises(ValueError, match="invalid protected quote batch v9 release identity"):
+        guard.require_clear_quote_batch_for_charnock(state)
+
+
+def test_missing_v9_ledger_with_dispatch_history_is_not_safe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    state, _ = _repo(tmp_path, monkeypatch)
+    evidence = state / guard._V9_EVIDENCE / "fixture" / "dispatch.json"
+    evidence.parent.mkdir(parents=True)
+    evidence.write_text("{}", encoding="utf-8")
+    _commit(state)
+    with pytest.raises(ValueError, match="existed in history"):
+        guard.require_clear_quote_batch_for_charnock(state)
