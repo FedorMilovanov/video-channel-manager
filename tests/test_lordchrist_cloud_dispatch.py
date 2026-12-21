@@ -22,6 +22,41 @@ def _b64_content(payload: dict[str, Any]) -> dict[str, Any]:
     return {"encoding": "base64", "content": base64.b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")}
 
 
+def test_repo_json_reader_accepts_github_line_wrapped_base64() -> None:
+    payload = {"text": "quote evidence " * 20}
+    raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    encoded = base64.b64encode(raw).decode("ascii")
+    wrapped = "\n".join(encoded[index : index + 60] for index in range(0, len(encoded), 60))
+
+    class ContentsClient:
+        def get_json(self, path: str) -> Any:
+            assert path == "contents/fixture.json?ref=" + MAIN_SHA
+            return {"encoding": "base64", "content": wrapped}
+
+        def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
+            raise AssertionError("contents decoding must not dispatch a workflow")
+
+    parsed, decoded_raw = cd._read_repo_json_with_raw(ContentsClient(), "fixture.json", ref=MAIN_SHA)
+
+    assert parsed == payload
+    assert decoded_raw == raw
+
+
+def test_repo_json_reader_rejects_non_whitespace_base64_garbage() -> None:
+    raw = json.dumps({"safe": True}).encode("utf-8")
+    encoded = base64.b64encode(raw).decode("ascii") + "!"
+
+    class ContentsClient:
+        def get_json(self, path: str) -> Any:
+            return {"encoding": "base64", "content": encoded}
+
+        def dispatch_workflow(self, workflow_file: str, inputs: dict[str, str]) -> int:
+            raise AssertionError("contents decoding must not dispatch a workflow")
+
+    with pytest.raises(ValueError):
+        cd._read_repo_json_with_raw(ContentsClient(), "fixture.json", ref=MAIN_SHA)
+
+
 class FakeGitHubClient:
     def __init__(
         self,
@@ -79,6 +114,8 @@ class FakeGitHubClient:
         if path == "git/ref/heads/main":
             return {"ref": "refs/heads/main", "object": {"sha": self.main_sha, "type": "commit"}}
         if path.startswith(f"contents/{cd.QUOTE_V8_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
+        if path.startswith(f"contents/{cd.QUOTE_ACTIVATION_PATH}?"):
             raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
         if path.startswith(f"contents/{cd.QUOTE_QUEUE_PATH}?"):
             return _b64_content(self.quote_queue)
@@ -207,6 +244,7 @@ def test_quote_dispatcher_blocks_unproved_partial_midday_boundaries(
             {
                 "state": "published",
                 "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
                 "message_id": 1663,
                 "published_at_utc": "2026-12-20T17:00:00Z",
             },
@@ -253,7 +291,13 @@ def test_quote_batch_blocks_terminal_entries_after_pending_head(
     ("terminal_entry", "state"),
     [
         (
-            {"state": "published", "provider_effect": "verified", "message_id": None},
+            {
+                "state": "published",
+                "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
+                "message_id": None,
+                "published_at_utc": "2026-12-20T17:00:00Z",
+            },
             "published",
         ),
         (
@@ -287,11 +331,15 @@ def test_quote_batch_rejects_corrupt_orphan_terminal_history(
 
     quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
 
-    assert quote["action"] == "blocked"
-    assert (
-        quote["reason"]
-        == f"corrupt_terminal_entry:lordchrist-christmas-stray:{state}:{terminal_entry['provider_effect']}"
-    )
+    if state == "published":
+        assert quote["action"] == "evidence_unknown"
+        assert quote["reason"] == "invalid_published_message_id:lordchrist-christmas-stray"
+    else:
+        assert quote["action"] == "blocked"
+        assert (
+            quote["reason"]
+            == f"unresolved_out_of_queue_entry:lordchrist-christmas-stray:{state}:{terminal_entry['provider_effect']}"
+        )
     assert client.dispatches == []
 
 

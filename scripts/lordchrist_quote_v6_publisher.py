@@ -1343,7 +1343,7 @@ def _persist_batch_intent(
         raise ValueError("batch intent checkout is not the exact current remote state")
     if track == _V8_BATCH_TRACK and root_ledger_bytes is None:
         raise ValueError("v8 batch intent requires exact root v6 ledger bytes")
-    checked_paths = (track.predecessor_ledger_path, track.state_ledger_path)
+    checked_paths: tuple[Path, ...] = (track.predecessor_ledger_path, track.state_ledger_path)
     if track == _V8_BATCH_TRACK:
         checked_paths = (STATE_LEDGER, *checked_paths)
     for path in checked_paths:
@@ -1614,7 +1614,13 @@ def _persist_batch_provider_outcome(
     lease_rel = claim_lease_path(state_root / claim_rel).relative_to(state_root)
     if track == _V8_BATCH_TRACK and root_ledger_bytes is None:
         raise ValueError("v8 batch outcome requires exact root v6 ledger bytes")
-    checked_outcome_paths = (track.predecessor_ledger_path, track.state_ledger_path, dispatch_rel, claim_rel, lease_rel)
+    checked_outcome_paths: tuple[Path, ...] = (
+        track.predecessor_ledger_path,
+        track.state_ledger_path,
+        dispatch_rel,
+        claim_rel,
+        lease_rel,
+    )
     if track == _V8_BATCH_TRACK:
         checked_outcome_paths = (STATE_LEDGER, *checked_outcome_paths)
     for path in checked_outcome_paths:
