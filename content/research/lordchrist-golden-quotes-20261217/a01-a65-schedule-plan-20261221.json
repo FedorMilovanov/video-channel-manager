@@ -1,0 +1,530 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quote-65-planning-inventory",
+  "schema_version": 1,
+  "as_of_utc": "2026-12-21T18:13:00Z",
+  "timezone": "Europe/Moscow",
+  "note": "Planning only: 49 slots are placeholders, not queues or provider authority. Revalidate actual protected state, existing calendar, exact material and predecessor before activation. A52/A18/A33 use alternative excerpts, A21 only once, A64/A65 alternative excerpts. Dates shift if predecessors are late.",
+  "owner_direction": "All 65, spaced schedule; owner says no rights approval needed. Do not infer a rights clearance or change existing signed records.",
+  "provider_writes_authorized": false,
+  "slots": {
+    "morning": "10:00",
+    "midday": "15:00",
+    "evening": "20:00"
+  },
+  "entries": [
+    {
+      "id": "A01",
+      "description": "Watson — flesh and sins",
+      "state": "published_verified",
+      "url": "https://t.me/lordchrist/1662"
+    },
+    {
+      "id": "A47",
+      "description": "Spurgeon — love precedes the cross",
+      "state": "published_verified",
+      "url": "https://t.me/lordchrist/1663"
+    },
+    {
+      "id": "A12",
+      "description": "Keach — prison and Friend",
+      "state": "published_verified",
+      "url": "https://t.me/lordchrist/1664"
+    },
+    {
+      "id": "A58",
+      "description": "Spurgeon — dead in darkness and light",
+      "state": "v8_active",
+      "date": "2026-12-22",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a58"
+    },
+    {
+      "id": "A29",
+      "description": "Rutherford — no angels",
+      "state": "v8_active",
+      "date": "2026-12-22",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a29"
+    },
+    {
+      "id": "A02",
+      "description": "Watson — love in flesh",
+      "state": "v8_active",
+      "date": "2026-12-23",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a02"
+    },
+    {
+      "id": "A56",
+      "description": "Spurgeon — not for our righteousness",
+      "state": "v8_active",
+      "date": "2026-12-23",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a56"
+    },
+    {
+      "id": "A23",
+      "description": "Manton — love incarnate",
+      "state": "v8_active",
+      "date": "2026-12-24",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a23"
+    },
+    {
+      "id": "A17",
+      "description": "Spurgeon — majesty and mercy",
+      "state": "v9_candidate",
+      "date": "2026-12-24",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a17"
+    },
+    {
+      "id": "A09",
+      "description": "Spurgeon — peace banner",
+      "state": "v9_candidate",
+      "date": "2026-12-25",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a09"
+    },
+    {
+      "id": "A25",
+      "description": "Boston — sword in scabbard",
+      "state": "v9_candidate",
+      "date": "2026-12-25",
+      "slot": "midday",
+      "publication_id": "lordchrist-christmas-a25"
+    },
+    {
+      "id": "A52",
+      "description": "Booth — no mere man could redeem",
+      "state": "v9_candidate",
+      "date": "2026-12-25",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a52-alt"
+    },
+    {
+      "id": "A13",
+      "description": "Bunyan — righteousness in Christ (NEW W10)",
+      "state": "v9_candidate",
+      "date": "2026-12-26",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a13"
+    },
+    {
+      "id": "A50",
+      "description": "Spurgeon — sons, not servants",
+      "state": "v9_candidate",
+      "date": "2026-12-26",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a50"
+    },
+    {
+      "id": "A18",
+      "description": "Spurgeon — Creator and tiny atom",
+      "state": "v10_candidate",
+      "date": "2026-12-27",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a18-alt"
+    },
+    {
+      "id": "A33",
+      "description": "Spurgeon — power and compassion",
+      "state": "v10_candidate",
+      "date": "2026-12-27",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a33-alt"
+    },
+    {
+      "id": "A04",
+      "description": "Watson — sin imputed, not inherent",
+      "state": "proposed_unbound",
+      "date": "2026-12-28",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A08",
+      "description": "Flavel — foundation",
+      "state": "proposed_unbound",
+      "date": "2026-12-28",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A05",
+      "description": "Watson — pride",
+      "state": "proposed_unbound",
+      "date": "2026-12-29",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A10",
+      "description": "Spurgeon — Infinite and infant",
+      "state": "proposed_unbound",
+      "date": "2026-12-29",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A06",
+      "description": "Watson — borrowed ring (NEW W10)",
+      "state": "proposed_unbound",
+      "date": "2026-12-30",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A11",
+      "description": "Spurgeon — necessity of atonement",
+      "state": "proposed_unbound",
+      "date": "2026-12-30",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A07",
+      "description": "Watson — price of redemption",
+      "state": "proposed_unbound",
+      "date": "2026-12-31",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A14",
+      "description": "Brooks — bait and hook (NEW W10)",
+      "state": "proposed_unbound",
+      "date": "2026-12-31",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A19",
+      "description": "Spurgeon — personal Christmas",
+      "state": "proposed_unbound",
+      "date": "2027-01-01",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A15",
+      "description": "Brooks — poison gilded (NEW W10)",
+      "state": "proposed_unbound",
+      "date": "2027-01-01",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A20",
+      "description": "Spurgeon — harp of humanity",
+      "state": "proposed_unbound",
+      "date": "2027-01-02",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A16",
+      "description": "Brooks — flatterer and tyrant (NEW W10)",
+      "state": "proposed_unbound",
+      "date": "2027-01-02",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A21",
+      "description": "Calvin — from heirs of hell to sons of God",
+      "state": "proposed_unbound",
+      "date": "2027-01-03",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A24",
+      "description": "Manton — sword and sheath at death",
+      "state": "proposed_unbound",
+      "date": "2027-01-03",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A22",
+      "description": "Calvin — descended without leaving heaven",
+      "state": "proposed_unbound",
+      "date": "2027-01-04",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A26",
+      "description": "Boston — burial clothes and court apparel",
+      "state": "proposed_unbound",
+      "date": "2027-01-04",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A27",
+      "description": "Durham — bridge",
+      "state": "proposed_unbound",
+      "date": "2027-01-05",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A28",
+      "description": "Rutherford — God and dust",
+      "state": "proposed_unbound",
+      "date": "2027-01-05",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A31",
+      "description": "Goodwin — Christ's heart",
+      "state": "proposed_unbound",
+      "date": "2027-01-06",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A30",
+      "description": "Rutherford — breathing grace",
+      "state": "proposed_unbound",
+      "date": "2027-01-06",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A32",
+      "description": "Binning — justice and mercy",
+      "state": "proposed_unbound",
+      "date": "2027-01-07",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A34",
+      "description": "Bunyan — union as pledge",
+      "state": "proposed_unbound",
+      "date": "2027-01-07",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A36",
+      "description": "Spurgeon — Christ in arms of faith",
+      "state": "proposed_unbound",
+      "date": "2027-01-08",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A35",
+      "description": "Bunyan — cross and throne",
+      "state": "proposed_unbound",
+      "date": "2027-01-08",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A37",
+      "description": "Spurgeon — substitution commenced",
+      "state": "proposed_unbound",
+      "date": "2027-01-09",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A38",
+      "description": "Gill — the eternal council and the Mediator",
+      "state": "proposed_unbound",
+      "date": "2027-01-09",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A39",
+      "description": "Bunyan — faith and law (new find, not from supplied material)",
+      "state": "proposed_unbound",
+      "date": "2027-01-10",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A40",
+      "description": "Coxe — all creation ordered towards redemption",
+      "state": "proposed_unbound",
+      "date": "2027-01-10",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A42",
+      "description": "Watson — the wonder of humility",
+      "state": "proposed_unbound",
+      "date": "2027-01-11",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A41",
+      "description": "Coxe — church raised out of ruins",
+      "state": "proposed_unbound",
+      "date": "2027-01-11",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A43",
+      "description": "Flavel — law honored by Christ",
+      "state": "proposed_unbound",
+      "date": "2027-01-12",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A45",
+      "description": "Edwards — Infant and roaring lion",
+      "state": "proposed_unbound",
+      "date": "2027-01-12",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A44",
+      "description": "Flavel — veil and access",
+      "state": "proposed_unbound",
+      "date": "2027-01-13",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A46",
+      "description": "Spurgeon — swaddling and grave-clothes",
+      "state": "proposed_unbound",
+      "date": "2027-01-13",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A53",
+      "description": "Flavel — garment made by three, worn by one",
+      "state": "proposed_unbound",
+      "date": "2027-01-14",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A48",
+      "description": "Spurgeon — covenant before time",
+      "state": "proposed_unbound",
+      "date": "2027-01-14",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A60",
+      "description": "Gill — victory over the devil's power",
+      "state": "proposed_unbound",
+      "date": "2027-01-15",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A49",
+      "description": "Spurgeon — loved before we existed (fresh discovery)",
+      "state": "proposed_unbound",
+      "date": "2027-01-15",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A62",
+      "description": "Dutton — perfect justification, imperfect assurance",
+      "state": "proposed_unbound",
+      "date": "2027-01-16",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A51",
+      "description": "Spurgeon — music of the name Saviour",
+      "state": "proposed_unbound",
+      "date": "2027-01-16",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A64",
+      "description": "Knollys — guilt and pollution",
+      "state": "proposed_unbound",
+      "date": "2027-01-17",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A54",
+      "description": "Spurgeon — Christ for me",
+      "state": "proposed_unbound",
+      "date": "2027-01-17",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A65",
+      "description": "Fuller — cornerstone of Christian doctrine",
+      "state": "proposed_unbound",
+      "date": "2027-01-18",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A55",
+      "description": "Spurgeon — the first step towards substitution",
+      "state": "proposed_unbound",
+      "date": "2027-01-18",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A57",
+      "description": "Spurgeon — incomprehensible God",
+      "state": "proposed_unbound",
+      "date": "2027-01-19",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A59",
+      "description": "Spurgeon — life as one river",
+      "state": "proposed_unbound",
+      "date": "2027-01-19",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A61",
+      "description": "Spurgeon — new creation",
+      "state": "proposed_unbound",
+      "date": "2027-01-20",
+      "slot": "morning",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A63",
+      "description": "Spurgeon — no room in the world",
+      "state": "proposed_unbound",
+      "date": "2027-01-20",
+      "slot": "evening",
+      "blocked_source_variant": false
+    },
+    {
+      "id": "A03",
+      "description": "Watson — manger and paradise",
+      "state": "proposed_unbound",
+      "date": "2027-01-21",
+      "slot": "morning",
+      "blocked_source_variant": true
+    }
+  ]
+}
