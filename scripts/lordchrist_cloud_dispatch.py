@@ -449,6 +449,62 @@ def _review_items_match(
     }
 
 
+def _validate_active_v7_release(
+    activation_payload: dict[str, Any] | None,
+    queue_payload: dict[str, Any],
+    review_payload: dict[str, Any],
+    ledger_payload: dict[str, Any],
+    *,
+    review_raw: bytes,
+    now_utc: datetime,
+) -> DispatchDecision | None:
+    versioned_queue = any(
+        key in queue_payload
+        for key in (
+            "schema_name",
+            "schema_version",
+            "release_id",
+            "predecessor_queue_digest",
+            "predecessor_ledger_sha256",
+            "provider_writes_authorized",
+        )
+    )
+    if activation_payload is None:
+        if versioned_queue:
+            return DispatchDecision(lane="quote-batch", action="blocked", reason="v7_activation_missing")
+        return None
+    if not versioned_queue:
+        return _v8_evidence_unknown("v7_activation_without_versioned_queue")
+    if activation_payload.get("automatic_execution") is not True:
+        return DispatchDecision(lane="quote-batch", action="blocked", reason="v7_automatic_execution_disabled")
+
+    try:
+        activation = QuoteBatchActivation.model_validate(activation_payload)
+        queue = QuoteBatchQueue.model_validate(queue_payload)
+        calendar = QuoteBatchCalendar.model_validate(review_payload.get("calendar"))
+        ledger = QuoteBatchLedger.model_validate(ledger_payload)
+        validate_batch_calendar(calendar, queue)
+        require_reviewed_calendar_binding(calendar, queue, review_raw)
+    except (TypeError, ValueError):
+        return _v8_evidence_unknown("invalid_v7_release_contract_schema")
+
+    if (
+        activation.release_id != queue.release_id
+        or activation.queue_digest != queue.digest
+        or activation.review_sha256 != sha256_prefixed(review_raw)
+        or not _review_items_match(
+            queue,
+            review_payload,
+            activation,
+            review_raw=review_raw,
+            now_utc=now_utc,
+        )
+        or not _quote_batch_ledger_matches(queue, ledger)
+    ):
+        return _v8_evidence_unknown("invalid_v7_activation_or_ledger_binding")
+    return None
+
+
 def _verify_v8_predecessor(
     v7_queue: QuoteBatchQueue,
     v7_ledger: QuoteBatchLedger,
@@ -745,8 +801,19 @@ def _evaluate_quote_batch(
         queue, review, ledger, history_entries = v8_inputs
     else:
         queue = _read_repo_json(client, QUOTE_QUEUE_PATH, ref=main_sha)
-        review = _read_repo_json(client, QUOTE_REVIEW_PATH, ref=main_sha)
+        review, review_raw = _read_repo_json_with_raw(client, QUOTE_REVIEW_PATH, ref=main_sha)
         ledger = _read_repo_json(client, QUOTE_LEDGER_PATH, ref=STATE_BRANCH)
+        v7_activation = _read_optional_repo_json(client, QUOTE_ACTIVATION_PATH, ref=main_sha)
+        activation_decision = _validate_active_v7_release(
+            v7_activation,
+            queue,
+            review,
+            ledger,
+            review_raw=review_raw,
+            now_utc=now_utc,
+        )
+        if activation_decision is not None:
+            return activation_decision
     posts = queue.get("posts")
     entries = ledger.get("entries")
     calendar = review.get("calendar")

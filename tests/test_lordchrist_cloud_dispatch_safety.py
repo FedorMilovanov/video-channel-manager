@@ -12,8 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from scripts import lordchrist_cloud_dispatch as cd
-from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger, QuoteBatchQueue, sha256_prefixed
-from video_channel_manager.telegram_models import SHA256_PATTERN
+from video_channel_manager.lordchrist_quote_batch import QuoteBatchQueue, sha256_prefixed
 
 ROOT = Path(__file__).resolve().parents[1]
 MSK = ZoneInfo("Europe/Moscow")
@@ -68,6 +67,7 @@ class _RepoBackedClient:
         quote_review: dict[str, Any],
         quote_ledger: dict[str, Any],
         charnock_calendar: dict[str, Any],
+        quote_activation: dict[str, Any] | None = None,
         charnock_ledger: dict[str, Any] | None = None,
         dispatch_exc: Exception | None = None,
         state_dir: Path | None = None,
@@ -75,6 +75,7 @@ class _RepoBackedClient:
         self.quote_queue = quote_queue
         self.quote_review = quote_review
         self.quote_ledger = quote_ledger
+        self.quote_activation = quote_activation
         self.charnock_calendar = charnock_calendar
         self.charnock_ledger = charnock_ledger or {"entries": {}}
         self.dispatch_exc = dispatch_exc
@@ -87,6 +88,10 @@ class _RepoBackedClient:
             return {"ref": "refs/heads/main", "object": {"sha": MAIN_SHA, "type": "commit"}}
         if path.startswith(f"contents/{cd.QUOTE_V8_ACTIVATION_PATH}?"):
             raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
+        if path.startswith(f"contents/{cd.QUOTE_ACTIVATION_PATH}?"):
+            if self.quote_activation is None:
+                raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
+            return _b64(self.quote_activation)
         if path.startswith(f"contents/{cd.QUOTE_QUEUE_PATH}?"):
             return _b64(self.quote_queue)
         if path.startswith(f"contents/{cd.QUOTE_REVIEW_PATH}?"):
@@ -113,57 +118,28 @@ class _RepoBackedClient:
 
 def _real_repo_client(**kwargs: Any) -> _RepoBackedClient:
     queue = json.loads((ROOT / cd.QUOTE_QUEUE_PATH).read_text(encoding="utf-8"))
+    queue_model = QuoteBatchQueue.model_validate(queue)
     review = json.loads((ROOT / cd.QUOTE_REVIEW_PATH).read_text(encoding="utf-8"))
     charnock_cal = json.loads((ROOT / cd.CHARNOCK_CALENDAR_V4_PATH).read_text(encoding="utf-8"))
-    # Construct a real QuoteBatchLedger schema with untouched pending/impossible entries.
-    real_entries = {
-        post["publication_id"]: {
-            "publication_id": post["publication_id"],
-            "payload_sha256": "sha256:" + ("0" * 64),
-            "state": "pending",
-            "provider_effect": "impossible",
-            "intent_id": None,
-            "dispatch_mode": None,
-            "scheduled_slot": None,
-            "workflow_run_id": None,
-            "workflow_run_attempt": None,
-            "github_sha": None,
-            "github_workflow_sha": None,
-            "attempted_at_utc": None,
-            "published_at_utc": None,
-            "resolved_at_utc": None,
-            "resolved_by": None,
-            "reconciliation_note": None,
-            "message_id": None,
-            "message_url": None,
-            "actual_chat_id": None,
-            "actual_chat_username": None,
-            "bot_id": None,
-            "bot_username": None,
-            "last_error": None,
+    legacy_queue = kwargs.pop("legacy_queue", False)
+    quote_ledger = kwargs.pop("quote_ledger", None)
+    if legacy_queue:
+        if quote_ledger is None:
+            raise ValueError("legacy queue fixture requires its explicit ledger")
+        queue = {
+            "posts": [{"sequence": post.sequence, "publication_id": post.publication_id} for post in queue_model.posts]
         }
-        for post in queue["posts"]
-    }
-    ledger = QuoteBatchLedger.model_validate(
-        {
-            "schema_name": "video-channel-manager.telegram-quote-batch-ledger",
-            "schema_version": 1,
-            "release_id": queue["release_id"],
-            "project_key": "lord-god-strength",
-            "channel_username": "@lordchrist",
-            "predecessor_queue_digest": queue["predecessor_queue_digest"],
-            "predecessor_ledger_sha256": queue["predecessor_ledger_sha256"],
-            "queue_digest": "sha256:" + ("1" * 64),
-            "entries": real_entries,
-        }
-    ).model_dump(mode="json")
-    assert SHA256_PATTERN
-    quote_ledger = kwargs.pop("quote_ledger", ledger)
+        quote_activation = None
+    else:
+        quote_activation = kwargs.pop("quote_activation", _batch_activation_payload(queue_model, review))
+        if quote_ledger is None:
+            quote_ledger = _batch_ledger_payload(queue_model)
     return _RepoBackedClient(
         quote_queue=queue,
         quote_review=review,
         quote_ledger=quote_ledger,
         charnock_calendar=charnock_cal,
+        quote_activation=quote_activation,
         **kwargs,
     )
 
@@ -190,6 +166,79 @@ def test_real_repo_quote_batch_pending_impossible_dispatches_in_20_msk_slot(tmp_
     assert (
         post_journal["dispatches"]["quote-batch:lordchrist-christmas-a01:2026-12-20:evening"]["status"] == "dispatched"
     )
+
+
+def test_active_v7_dispatch_honors_automatic_execution_flag(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _real_repo_client()
+    assert client.quote_activation is not None
+    activation = dict(client.quote_activation)
+    activation["automatic_execution"] = False
+    original_get_json = client.get_json
+
+    def get_json(path: str) -> Any:
+        if path.startswith(f"contents/{cd.QUOTE_ACTIVATION_PATH}?"):
+            return _b64(activation)
+        return original_get_json(path)
+
+    monkeypatch.setattr(client, "get_json", get_json)
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == "v7_automatic_execution_disabled"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    ("mutation", "expected_action", "expected_reason"),
+    [
+        ("missing", "blocked", "v7_activation_missing"),
+        ("queue-digest", "evidence_unknown", "invalid_v7_activation_or_ledger_binding"),
+        ("review-digest", "evidence_unknown", "invalid_v7_activation_or_ledger_binding"),
+    ],
+)
+def test_active_v7_dispatch_requires_exact_activation_binding(
+    tmp_path: Path,
+    mutation: str,
+    expected_action: str,
+    expected_reason: str,
+) -> None:
+    client = _real_repo_client()
+    if mutation == "missing":
+        client.quote_activation = None
+    else:
+        assert client.quote_activation is not None
+        client.quote_activation["queue_digest" if mutation == "queue-digest" else "review_sha256"] = (
+            "sha256:" + "0" * 64
+        )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == expected_action
+    assert quote["reason"] == expected_reason
+    assert client.dispatches == []
+
+
+def test_active_v7_dispatch_rejects_stray_may_exist_ledger_entry(tmp_path: Path) -> None:
+    client = _real_repo_client()
+    queue = QuoteBatchQueue.model_validate(client.quote_queue)
+    stray_id = "lordchrist-stray-may-exist"
+    stray_entry = _batch_ledger_entry(queue.posts[0], {"state": "unknown"})
+    stray_entry["publication_id"] = stray_id
+    assert client.quote_ledger is not None
+    client.quote_ledger["entries"][stray_id] = stray_entry
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "evidence_unknown"
+    assert quote["reason"] == "invalid_v7_activation_or_ledger_binding"
+    assert client.dispatches == []
 
 
 def test_earlier_same_day_quote_does_not_block_planned_later_slot_but_same_slot_or_cap_does(tmp_path: Path) -> None:
@@ -444,7 +493,8 @@ def test_quote_batch_refuses_blind_retry_after_prior_attempt(tmp_path: Path, ent
                 "lordchrist-christmas-a01": entry_patch,
                 "lordchrist-christmas-a47": {"state": "pending", "provider_effect": "impossible"},
             }
-        }
+        },
+        legacy_queue=True,
     )
     now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
     report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
