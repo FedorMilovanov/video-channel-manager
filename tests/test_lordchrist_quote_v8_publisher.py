@@ -637,6 +637,7 @@ def test_v8_uncertain_outcome_never_retries_and_blocks_cross_track_and_charnock(
         message=None,
         observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
         root_ledger=v6_ledger,
+        root_ledger_bytes=v6_bytes,
     )
     assert outcome["state"] == "unknown"
     assert outcome["provider_effect"] == "may_exist"
@@ -659,6 +660,7 @@ def test_v8_uncertain_outcome_never_retries_and_blocks_cross_track_and_charnock(
         },
         observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
         root_ledger=v6_ledger,
+        root_ledger_bytes=v6_bytes,
     )
     assert replayed_outcome["state"] == "unknown"
     assert replayed_outcome["provider_effect"] == "may_exist"
@@ -999,8 +1001,8 @@ def test_v8_outcome_rejects_mismatched_root_v6_ledger_model_and_bytes(tmp_path: 
     assert not (state_root / publisher.V8_DISPATCH_DIR / "50700000201-1/outcome.json").exists()
     persisted_v8 = QuoteBatchLedger.model_validate_json((state_root / V8_REL).read_text(encoding="utf-8"))
     assert persisted_v8.entries["lordchrist-christmas-a12"].state == "dispatching"
-    # Direct helper checks: missing root_ledger or corrupt root_ledger_bytes fail closed.
-    with pytest.raises(ValueError, match="chained quote batch outcome requires root v6 ledger"):
+    # Direct helper checks: missing root_ledger, missing root_ledger_bytes, or corrupt bytes fail closed.
+    with pytest.raises(ValueError, match="chained quote batch outcome requires exact root v6 ledger and bytes"):
         publisher._prepare_batch_provider_outcome(
             v8_ctx.queue,
             prepared,
@@ -1012,6 +1014,19 @@ def test_v8_outcome_rejects_mismatched_root_v6_ledger_model_and_bytes(tmp_path: 
             observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
             root_ledger=None,
             root_ledger_bytes=v6_bytes,
+        )
+    with pytest.raises(ValueError, match="chained quote batch outcome requires exact root v6 ledger and bytes"):
+        publisher._prepare_batch_provider_outcome(
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v7_queue,
+            predecessor_ledger=v7_ledger,
+            predecessor_ledger_bytes=v7_bytes,
+            message=reused_message,
+            observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+            root_ledger=forged_root,
+            root_ledger_bytes=None,
         )
     with pytest.raises(ValueError, match="invalid root v6 ledger bytes"):
         publisher._prepare_batch_provider_outcome(
@@ -1082,6 +1097,19 @@ def test_v8_daily_budget_and_manual_lock_include_root_v6_ledger(tmp_path: Path) 
     )
     assert manual_preview.publication_id is None
     assert "manual quote publication already verified" in manual_preview.reason
+
+    # Duplicate additional_ledgers must fail closed instead of double-counting receipts.
+    with pytest.raises(ValueError, match="duplicate ledger in daily budget calculation"):
+        preview_planned_batch_next(
+            v8_cal_manual,
+            v8_q_manual,
+            v8_l_manual,
+            predecessor_queue=v7_q_manual,
+            predecessor_ledger=v7_l_manual,
+            predecessor_ledger_bytes=v7_l_manual_bytes,
+            now=now,
+            additional_ledgers=(v6_manual, v6_manual),
+        )
 
     # Case 2: v6(evening) + v7(morning + midday) = 3 verified posts on 2026-12-21 blocks a 4th v8 post.
     v6_cap = v6_manual.model_copy(deep=True)

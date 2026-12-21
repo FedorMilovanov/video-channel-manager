@@ -976,8 +976,14 @@ def preview_batch_next(
         else TelegramLedger.model_validate(item.model_dump(mode="json"))
         for item in additional_ledgers
     )
+    all_daily_ledgers = [predecessor_ledger, *validated_additional, ledger]
+    seen_digests: set[str] = set()
+    for daily_ledger in all_daily_ledgers:
+        if daily_ledger.queue_digest in seen_digests:
+            raise ValueError("duplicate ledger in daily budget calculation")
+        seen_digests.add(daily_ledger.queue_digest)
     reason = quote_daily_slot_closed_reason(
-        [predecessor_ledger, *validated_additional, ledger],
+        all_daily_ledgers,
         mode=mode,
         scheduled_slot=scheduled_slot,
         now=current,
