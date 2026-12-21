@@ -368,17 +368,17 @@ HTML SHA-256: `sha256:1513d41cc6491ff27cc9b7fcf115d199463006f43ecc0d60d60f084a5b
 
 ## A27 — Durham — bridge
 
-**Рабочий расширенный перевод — не активирован.**
+**Рабочий перевод — не активирован.**
 
-> Душа приходит к Богу через Христа так, как переходят пропасть по мосту. На это указывает апостол в Евр. 10:19–20: мы имеем дерзновение входить во святилище кровью Иисуса, путём новым и живым, который Он открыл нам через завесу, то есть плоть Свою.
+> Между Богом и человеком лежит расстояние, подобное пропасти. Душа приходит к Богу через Христа так, как переходят пропасть по мосту. На это указывает апостол в Евр. 10:19–20: «имея дерзновение входить во святилище посредством Крови Иисуса Христа, путём новым и живым, который Он вновь открыл нам через завесу, то есть плоть Свою».
 >
 > Сила этого сравнения, как мы полагаем, вот в чём: если между человеком и тем, к кому он желает приблизиться, висит завеса, ему нужно пройти сквозь неё. Так и здесь: плоть Христа — завеса; Он Своей смертью разорвал её, чтобы грешники могли через этот разрыв прийти к Богу. Иначе говоря, когда прежде всякий путь между Богом и грешниками был закрыт, Христос согласился, чтобы в Его теле открылся разрыв, через который они могли бы прийти к Богу. Прийти к Богу через Христа в этом смысле — значит идти, как бы по мосту, по страданиям Христа, не имея иной опоры, на которой можно стоять и идти к Богу.
 
 — Джеймс Дарем, «Христос распятый», т. II, проповедь 40 на Ис. 53:10.
 
-[Редакторская публикация фрагмента](https://www.puritanboard.com/threads/durham-there-is-a-distance-which-like-a-gulf-is-fixed-between-god-and-man.94415/): “A soul then comes to God by Christ as one goes over a gulf by a bridge; hinted at by the apostle in Hebrews 10:19–20, ‘Having therefore boldness to enter into the holiest by the blood of Jesus, by a new and living way, which he hath consecrated to us through the veil, which is his flesh.’ We take the force of the similitude to lie in this: That as one that has a veil between him and another whom he desires to approach to, must go through the veil ere he win to that other, so here, Christ’s flesh being the veil, He by His death has rent it that sinners might step through that rent or breach to God. That is, when all was before shut up and closed between God and sinners, Christ was content that a rent should be made in His body, through which they might come to God. Coming to God by Christ in this sense, is to walk, as it were, on Christ’s sufferings as a bridge and to have no other place or ground to stand or walk on to God, but this.”
+[Редакторская публикация фрагмента](https://www.puritanboard.com/threads/durham-there-is-a-distance-which-like-a-gulf-is-fixed-between-god-and-man.94415/): “There is a distance which like a gulf is fixed between God and man. A soul then comes to God by Christ as one goes over a gulf by a bridge; hinted at by the apostle in Hebrews 10:19–20, ‘Having therefore boldness to enter into the holiest by the blood of Jesus, by a new and living way, which he hath consecrated to us through the veil, which is his flesh.’ We take the force of the similitude to lie in this: That as one that has a veil between him and another whom he desires to approach to, must go through the veil ere he win to that other, so here, Christ’s flesh being the veil, He by His death has rent it that sinners might step through that rent or breach to God. That is, when all was before shut up and closed between God and sinners, Christ was content that a rent should be made in His body, through which they might come to God. Coming to God by Christ in this sense, is to walk, as it were, on Christ’s sufferings as a bridge and to have no other place or ground to stand or walk on to God, but this.”
 
-Первое предложение источника в этом абзаце опущено; библейская цитата пересказана по смыслу, а не представлена как дословный русский перевод. Образ разрыва тела оставлен в контексте завесы и смерти, без утверждения о буквальном рассечении. Перед выпуском сверить перевод по полному тексту и решить, как оформлять библейскую цитату.
+Начало восстановлено; русский стих — [Синодальный перевод Евр. 10:19–20](https://bible.by/syn/65/10/), отделён кавычками. В его тексте «Крови Иисуса Христа», тогда как английский источник говорит «blood of Jesus»: это различие переводов, не буквальная передача английской цитаты. Образ разрыва тела сохранён в контексте завесы. Историческое издание, права редакции и весь перевод ещё требуют независимой проверки.
 
 ## A28 — Rutherford — God and dust
 
@@ -420,17 +420,19 @@ HTML SHA-256: `sha256:b0fcd35ca4e0115ba9203162edd4e8b00417be7186a4fad005b36a89bb
 
 ## A31 — Goodwin — Christ's heart
 
-**Рабочий полный перевод — требуется выпускная вычитка, не активирован.**
+**Рабочий расширенный перевод — не активирован.**
 
-Контекст вне цитаты: Гудвин объясняет Евр. 4:15. Не заменять «этот текст» словом «Библия».
-
-> Я избрал этот текст, потому что более всякого другого он говорит о сердце Христа и раскрывает его расположение и движения к грешникам; и делает это столь ощутимо, что как бы берёт нас за руки, кладёт их на грудь Христа и даёт нам почувствовать, как бьётся Его сердце и как Его чувства устремлены к нам, даже теперь, когда Он во славе. Ведь смысл этих слов, очевидно, в том, чтобы ободрить верующих перед всем, что может их обескуражить, напоминая им о сердце Христа, обращённом к ним ныне на небесах.
+> «Ибо мы имеем не такого первосвященника, который не может сострадать нам в немощах наших, но Который, подобно нам, искушён во всём, кроме греха» (Евр. 4:15).
+>
+> Единственное применение, которое я сделаю этим словам, — положить их в основание второй части учения, к которому я уже приступил: показать милостивое расположение сердца Христа к грешникам теперь, когда Он на небесах.
+>
+> Внешние доказательства этого, составляющие первую часть, уже изложены. А в основание более внутренних доказательств, составляющих вторую часть, я избрал этот текст, потому что более всякого другого он говорит о сердце Христа и раскрывает его расположение и движения к грешникам; и делает это столь ощутимо, что как бы берёт нас за руки, кладёт их на грудь Христа и даёт нам почувствовать, как бьётся Его сердце и как Его чувства устремлены к нам, даже теперь, когда Он во славе. Ведь смысл этих слов, очевидно, в том, чтобы ободрить верующих перед всем, что может их обескуражить, напоминая им о сердце Христа, обращённом к ним ныне на небесах.
 
 — Томас Гудвин, «Сердце Христа на небесах к грешникам на земле», часть II, Евр. 4:15.
 
-[Английский полный фрагмент](https://gabc.org/blog/a-note-from-michael-gossett-11): “I have chosen this text, as that which above any other speaks his heart most, and sets out the frame and workings of it towards sinners; and that so sensibly that it does, as it were, take our hands, and lay them upon Christ’s breast, and let us feel how his heart beats and his affections yearn toward us, even now he is in glory – the very scope of these words being manifestly to encourage believers against all that may discourage them, from the consideration of Christ’s heart toward them now in heaven.”
+[Транскрипция полного начала части II](https://www.blueletterbible.org/Comm/goodwin_thomas/GoodwinVol4/HoC/HoCPt2a.cfm): “For we have not an high priest which cannot be touched with the feeling of our infirmities; but was in all points tempted like as we are, yet without sin.—Hebrews 4:15. The only use I shall make of these words is, to be a foundation unto that second part of that head or point of doctrine into which I have made an entrance; which was to demonstrate the gracious inclination and temper of Christ’s heart toward sinners, now he is in heaven. II. The extrinsic demonstrations of this, which I make the first part of it, are dispatched. And for a groundwork to these more intrinsic demonstrations, which make a second part, I have chosen this text, as that which above any other speaks his heart most, and sets out the frame and workings of it towards sinners; and that so sensibly that it does, as it were, take our hands, and lay them upon Christ’s breast, and let us feel how his heart beats and his bowels yearn towards us, even now he is in glory—the very scope of these words being manifestly to encourage believers against all that may discourage them, from the consideration of Christ’s heart towards them now in heaven.”
 
-Сверено по современной цитате; исторический лист не просмотрен. «Этот текст» сам по себе не называет Евр. 4:15, поэтому ссылка сохранена в атрибуции, а не подменяет слова автора. Историю канала и права на конкретную редакцию проверить перед выпуском.
+«Этот текст» теперь имеет непосредственный антецедент: стих Гудвин приводит перед рассуждением. Русский стих — [Синодальный перевод](https://bible.by/syn/65/4/); «чувства» передаёт английскую метафору bowels, а не буквальную анатомию. [Историческое собрание, т. IV](https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Goodwin,%20Thomas/Works%20(Vol.4)%20Ind%20Titles/%5BTG%5D%20The%20Heart%20of%20Christ%20in%20Heaven%20Towards%20Sinners%20on%20Earth.pdf) просмотрено по текстовому слою, не по фотографии страницы. Права транскрипции, перевод и самостоятельность длинного фрагмента требуют независимой проверки.
 
 ## A32 — Binning — justice and mercy
 
@@ -514,15 +516,15 @@ HTML SHA-256: `sha256:91c3ea4b7a6fbf0c863fb8e84d005d62cf7c62affcb31873e3a7bae4df
 
 ## A38 — Gill — the eternal council and the Mediator
 
-**Рабочий полный перевод — требуется выпускная вычитка, не активирован.**
+**Рабочий сокращённый перевод непрерывного фрагмента — не активирован.**
 
-> Далее оказалось необходимым, чтобы эта природа была принята в личное единение с Сыном Божьим, то есть чтобы Спаситель был Богом и человеком в одном Лице: человеком — чтобы Ему было что принести в жертву и тем совершить примирение за грехи народа; и Богом — чтобы придать силу Своим делам и страданиям, сделать их действенными для их цели, быть достойным Посредником между Богом и людьми и заботиться о том, что принадлежит обеим сторонам.
+> Спаситель должен быть Богом и человеком в одном Лице: человеком — чтобы Ему было что принести в жертву и тем совершить примирение за грехи народа; и Богом — чтобы придать силу Своим делам и страданиям, сделать их действенными для их цели, быть достойным Посредником между Богом и людьми и заботиться о том, что принадлежит обеим сторонам.
 
 — Джон Гилл, «Основы вероучения», книга II, глава VI.
 
-[Непрерывный источник](https://ccel.org/ccel/gill/doctrinal/doctrinal.iii.vi.html): “Once more, it appeared necessary that this nature should be taken up into personal union with the Son of God; or, that the Saviour should be God and man in one person; that he should be man, that he might have somewhat to offer, and thereby make reconciliation for the sins of the people; and that he should be God, to give virtue to his deeds and sufferings, to make them effectual to the purposes of them, and he be a fit Mediator, a daysman between God and men, and take care of the things belonging to both.”
+[Источник CCEL](https://ccel.org/ccel/gill/doctrinal/doctrinal.iii.vi.html): “that the Saviour should be God and man in one person; that he should be man, that he might have somewhat to offer, and thereby make reconciliation for the sins of the people; and that he should be God, to give virtue to his deeds and sufferings, to make them effectual to the purposes of them, and he be a fit Mediator, a daysman between God and men, and take care of the things belonging to both.”
 
-«Эта природа» отсылает к непосредственно предыдущему рассуждению о человеческой природе Христа: для отдельного поста понадобится честная подводка или проверенное расширение границы. Онлайн-транскрипция, не исторический печатный лист. Историю канала и права на конкретную редакцию проверить перед выпуском.
+Фрагмент начинается внутри более длинного английского предложения, не является полным периодом. В предшествующем контексте речь идёт о восприятии человеческой природы Сыном; текст начинается с названного Спасителя, а не с неопределённого «эта природа». Нужно независимо сверить сокращение, перевод и права транскрипции.
 
 ## A39 — Bunyan — faith and law (new find, not from supplied material)
 
