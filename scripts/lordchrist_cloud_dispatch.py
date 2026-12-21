@@ -947,7 +947,7 @@ def _evaluate_quote_batch(
                 action="evidence_unknown",
                 reason="invalid_v8_activation_schema",
             )
-        if "automatic_execution" in v8_activation and v8_activation["automatic_execution"] is not True:
+        if v8_activation.get("automatic_execution") is not True:
             return DispatchDecision(
                 lane="quote-batch",
                 action="blocked",

@@ -8,7 +8,7 @@
   "predecessor_release_id": "lordchrist-quote-v8-christmas-2026",
   "predecessor_queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
   "predecessor_ledger_sha256": null,
-  "calendar_note": "Continuation after v8 (2026-12-24 10:00 MSK); 2026-12-24 uses midday+evening (completing a 3-slot day with v8 a23), 2026-12-25 uses morning+midday+evening (Christmas), 2026-12-26 uses morning+evening.",
+  "calendar_note": "PROPOSED (NOT APPROVED / NOT ACTIVE) continuation after v8 (2026-12-24 10:00 MSK); 2026-12-24 uses midday+evening (completing a 3-slot day with v8 a23), 2026-12-25 uses morning+midday+evening, 2026-12-26 uses morning+evening. Requires per-item editor/rights decisions, terminal v8 digest, and v9 track support in publisher.",
   "boundary_check_note": "partial_start_requires_adjacent_calendar_and_verified_morning_receipt",
   "posts": [
     {
@@ -71,9 +71,9 @@
       "work": "Наставление в христианской вере",
       "source_url": "https://calvin.reformation.nl/872-Institutes+of+the+Christian+Religion.+Institutio+christianae+religionis.+Institution+de+la+religion+chrestienne/2/12",
       "source_span_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
-      "translation_sha256": "sha256:e15eebddb4b9a7fe8388ebd432b5d467ae5afd8129326023c37be63b9707b88e",
-      "html_text": "Это станет ещё яснее, если мы задумаемся, насколько необычайным было дело, которое надлежало совершить Посреднику: вернуть нас к Божьему благоволению, сделав <b>из сынов человеческих сынов Божьих</b>, а из наследников геенны — наследниками Небесного Царства. Кто мог бы это совершить, если бы Сын Божий не стал также Сыном Человеческим и не принял нашего, чтобы передать нам Своё? Кто, если бы Он не сделал по благодати нашим то, что принадлежало Ему по природе?\n\n<i>— Жан Кальвин, «Наставление в христианской вере».</i>\n\n#ЖанКальвин #Воплощение #Усыновление",
-      "preview_html_sha256": "sha256:550779a72b21ca1c780d8dafadb3e612e339a628e06778dd76a7ea73c32edafe",
+      "translation_sha256": "sha256:717d8b4aadc4019fe3684496519dafa8920840b010ec2f94e684c9c2e9557c79",
+      "html_text": "Это станет ещё яснее, если мы задумаемся, насколько необычайным было дело, которое надлежало совершить Посреднику: вернуть нас к Божьему благоволению, сделав <b>из сынов человеческих сынов Божьих</b>, а из наследников геенны — наследников Небесного Царства. Кто мог бы это совершить, если бы Сын Божий не стал также Сыном Человеческим и не принял нашего, чтобы передать нам Своё? Кто, если бы Он не сделал по благодати нашим то, что принадлежало Ему по природе?\n\n<i>— Жан Кальвин, «Наставление в христианской вере».</i>\n\n#ЖанКальвин #Воплощение #Усыновление",
+      "preview_html_sha256": "sha256:c5065adf59e17e5a2d84b3f22fbf34b867cc6edcb3c034d0469c6104a9b3421f",
       "format_code": "А"
     },
     {
@@ -97,9 +97,9 @@
       "work": "Великий день рождения нашего совершеннолетия",
       "source_url": "https://www.spurgeon.org/sermons/the-great-birthday-of-our-coming-age",
       "source_span_sha256": "sha256:5d717202a1e2ffdc64301b9256781c7c5a436553751b2c668c16b668ea09fd76",
-      "translation_sha256": "sha256:cb7985ef61f60c78b03461bfeca89b08aa7dcc327e57fef32435d17d7c469863",
-      "html_text": "Так мы искуплены от закона тем, что наш Господь был подчинён закону; <b>и мы становимся сынами, а не рабами, потому что великий Сын Божий стал рабом вместо нас.</b>\n\n<i>— Чарльз Сперджен, «Великий день рождения нашего совершеннолетия».</i>\n\n#Сперджен #Усыновление #Искупление",
-      "preview_html_sha256": "sha256:65bc422a0e0c1461e30e2bf8cdbe82ce0305a4866b5c663c9c0dea78b3c3612f",
+      "translation_sha256": "sha256:8781927a3a7d361735a548b652c4fe5a304b287640ed215fc0d8ea38ac3c3ad8",
+      "html_text": "Так мы искуплены от закона тем, что наш Господь был подчинён закону; <b>и мы становимся сынами и больше не рабами, потому что великий Сын Божий стал рабом вместо нас.</b>\n\n<i>— Чарльз Сперджен, «Великий день рождения нашего совершеннолетия».</i>\n\n#Сперджен #Усыновление #Искупление",
+      "preview_html_sha256": "sha256:5d8977cf84e6a9807f0882b6a8a29fe8cfca7bf616032ab6216fbcb3e447cddf",
       "format_code": "А"
     }
   ],
@@ -148,7 +148,11 @@
       "source_span_sha256": "sha256:18cb95337f62c5e470d3eac33e6d8eeb289d021c5c3cf936658a356a8078c4f1",
       "translation_sha256": "sha256:20f704a11ff7b10b1b806081a8130a11365c45bcdba2557b36632770fb457464",
       "preview_html_sha256": "sha256:d16ccb8d73417c1f71695cf9b679db95c37ed37ed3d7b8474db801d16b0b2807",
-      "rendered_chars": 320
+      "rendered_chars": 320,
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "formal_rights_clearance": false,
+      "independent_review": null,
+      "editorial_note": "Exact PDF text-layer continuous span; needs formal rights + reader decision."
     },
     {
       "research_id": "A25",
@@ -157,7 +161,11 @@
       "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
       "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
       "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
-      "rendered_chars": 274
+      "rendered_chars": 274,
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "formal_rights_clearance": false,
+      "independent_review": null,
+      "editorial_note": "Online transcription Whole Works X p.191; needs formal rights + reader decision (check scabbard metaphor note)."
     },
     {
       "research_id": "A09",
@@ -166,7 +174,11 @@
       "source_span_sha256": "sha256:3ad659d746db5f5b1ee70d249967683652511165a4ae89d6130e723f543304f3",
       "translation_sha256": "sha256:2e4039df09e6c399f03acc5272803d1a3bc4fab23aa68f2a2bd6f97d11d7c96c",
       "preview_html_sha256": "sha256:5df2668b2681a4e0a42b148d0db553ec07054a85a0bdd87a9bea6559837d5a9b",
-      "rendered_chars": 344
+      "rendered_chars": 344,
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "formal_rights_clearance": false,
+      "independent_review": null,
+      "editorial_note": "Full sentence boundary restored from sermon 168; needs formal rights + reader decision."
     },
     {
       "research_id": "A52",
@@ -175,16 +187,24 @@
       "source_span_sha256": "sha256:228148315abfc79b5f5ee4dfec1bc970bb2799d95abc0aa2086f7de94701a9cc",
       "translation_sha256": "sha256:f00b2138aa7cdfcfbea6c0ef017b813272cb322d62c6cbaedc80e7f4fd893644",
       "preview_html_sha256": "sha256:5cf7a7a6de15d3efc92be5d176dcabef97299bd9cce02481cc8754759a6f9399",
-      "rendered_chars": 387
+      "rendered_chars": 387,
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "formal_rights_clearance": false,
+      "independent_review": null,
+      "editorial_note": "Distinct continuous span from The Reign of Grace ch. XI (booth-distinct-excerpt.json); needs formal rights + reader decision."
     },
     {
       "research_id": "A21",
       "publication_id": "lordchrist-christmas-a21",
-      "origin_note": "a21-latin-complete-alternative.json (Latin 1559 Institutio II.12.2; case typo fixed)",
+      "origin_note": "a21-latin-complete-alternative.json (Latin 1559 Institutio II.12.2; fixed case agreement сынов/наследников)",
       "source_span_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
-      "translation_sha256": "sha256:e15eebddb4b9a7fe8388ebd432b5d467ae5afd8129326023c37be63b9707b88e",
-      "preview_html_sha256": "sha256:550779a72b21ca1c780d8dafadb3e612e339a628e06778dd76a7ea73c32edafe",
-      "rendered_chars": 544
+      "translation_sha256": "sha256:717d8b4aadc4019fe3684496519dafa8920840b010ec2f94e684c9c2e9557c79",
+      "preview_html_sha256": "sha256:c5065adf59e17e5a2d84b3f22fbf34b867cc6edcb3c034d0469c6104a9b3421f",
+      "rendered_chars": 543,
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "formal_rights_clearance": false,
+      "independent_review": null,
+      "editorial_note": "Latin 1559 Institutio II.12.2; fixed case agreement (сынов Божьих / наследников Небесного Царства). Leading 'Это' refers to prior paragraph — editor to confirm standalone opening."
     },
     {
       "research_id": "A13",
@@ -193,16 +213,32 @@
       "source_span_sha256": "sha256:d7028fb8c2a38a5c21ffd08c486262f6af43158cd29e1da52c83014d0fbf9ab0",
       "translation_sha256": "sha256:253b96755610772bb57a9579273a5f39103da67a96f17f5af5e19fb1d23a5ad5",
       "preview_html_sha256": "sha256:067d5a2442245d009005c30610291b6894ed17f498f2cfb7f97b02acca9b3095",
-      "rendered_chars": 728
+      "rendered_chars": 728,
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "formal_rights_clearance": false,
+      "independent_review": null,
+      "editorial_note": "Exact W27 Russian text (sha256:253b9675…) preserved verbatim; per #1308#issuecomment-7908651791 do NOT schedule as ready before existing editor decides this exact version."
     },
     {
       "research_id": "A50",
       "publication_id": "lordchrist-christmas-a50",
-      "origin_note": "a17-a50-continuous-collation.json (full sentence restored)",
+      "origin_note": "a17-a50-continuous-collation.json (full sentence restored; 'no more servants' -> 'и больше не рабами')",
       "source_span_sha256": "sha256:5d717202a1e2ffdc64301b9256781c7c5a436553751b2c668c16b668ea09fd76",
-      "translation_sha256": "sha256:cb7985ef61f60c78b03461bfeca89b08aa7dcc327e57fef32435d17d7c469863",
-      "preview_html_sha256": "sha256:65bc422a0e0c1461e30e2bf8cdbe82ce0305a4866b5c663c9c0dea78b3c3612f",
-      "rendered_chars": 261
+      "translation_sha256": "sha256:8781927a3a7d361735a548b652c4fe5a304b287640ed215fc0d8ea38ac3c3ad8",
+      "preview_html_sha256": "sha256:5d8977cf84e6a9807f0882b6a8a29fe8cfca7bf616032ab6216fbcb3e447cddf",
+      "rendered_chars": 267,
+      "editorial_verdict": "REVIEW_REQUIRED",
+      "formal_rights_clearance": false,
+      "independent_review": null,
+      "editorial_note": "Full sentence restored from sermon 1815; refined 'no more servants' to 'и больше не рабами'. Needs formal rights + reader decision."
     }
-  ]
+  ],
+  "readiness_status": {
+    "all_items_ready_for_activation": false,
+    "editorial_review_complete": false,
+    "formal_rights_clearance_complete": false,
+    "requires_publisher_v9_track": true,
+    "publisher_note": "scripts/lordchrist_quote_v6_publisher.py currently supports Literal['v7', 'v8'] only; adding v9 track is deferred while #1352/#1362 remain open on scripts/lordchrist_quote_v6_publisher.py and scripts/wave-executors.json.",
+    "a13_coordinator_note": "Per #1308#issuecomment-7908651791, A13 W27 Russian text sha256:253b9675… remains REVIEW_REQUIRED without independent decision; do not activate or schedule as ready until decided."
+  }
 }

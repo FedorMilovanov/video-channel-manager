@@ -373,3 +373,112 @@ def test_operator_handoff_prepares_service_account_and_tokenized_dry_run() -> No
     assert readme.index("read-only GitHub GETs; no workflow-dispatch POST") < readme.index("systemctl enable --now")
     assert "A running timer or accepted workflow-dispatch request is not a publication receipt" in readme
     assert "No blind retry" not in readme
+
+
+# Retained #1362 safety regressions in the integrated dispatcher branch.
+
+
+@pytest.mark.parametrize(
+    ("terminal_entry", "state"),
+    [
+        (
+            {
+                "state": "published",
+                "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
+                "message_id": 1663,
+                "published_at_utc": "2026-12-20T17:00:00Z",
+            },
+            "published",
+        ),
+        (
+            {
+                "state": "skipped",
+                "provider_effect": "impossible",
+                "intent_id": None,
+                "attempted_at_utc": None,
+                "published_at_utc": None,
+            },
+            "skipped",
+        ),
+    ],
+    ids=["published-after-pending", "skipped-after-pending"],
+)
+def test_quote_batch_blocks_terminal_entries_after_pending_head(
+    tmp_path: Path, terminal_entry: dict[str, Any], state: str
+) -> None:
+    client = FakeGitHubClient(
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "published_at_utc": None,
+                },
+                "lordchrist-christmas-a47": terminal_entry,
+            }
+        }
+    )
+    now_utc = datetime(2026, 12, 20, 20, 10, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == f"terminal_entry_after_pending:lordchrist-christmas-a47:{state}"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    ("terminal_entry", "state"),
+    [
+        (
+            {
+                "state": "published",
+                "provider_effect": "verified",
+                "dispatch_mode": "scheduled",
+                "message_id": None,
+                "published_at_utc": "2026-12-20T17:00:00Z",
+            },
+            "published",
+        ),
+        (
+            {"state": "skipped", "provider_effect": "impossible", "intent_id": "old-intent"},
+            "skipped",
+        ),
+        (
+            {
+                "state": "skipped",
+                "provider_effect": "impossible",
+                "attempted_at_utc": "2026-12-20T16:59:00Z",
+            },
+            "skipped",
+        ),
+    ],
+    ids=["published-without-message-id", "skipped-with-residual-intent", "skipped-with-attempt-time"],
+)
+def test_quote_batch_rejects_corrupt_orphan_terminal_history(
+    tmp_path: Path, terminal_entry: dict[str, Any], state: str
+) -> None:
+    client = FakeGitHubClient(
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": {"state": "pending", "provider_effect": "impossible"},
+                "lordchrist-christmas-a47": {"state": "pending", "provider_effect": "impossible"},
+                "lordchrist-christmas-stray": terminal_entry,
+            }
+        }
+    )
+    now_utc = datetime(2026, 12, 20, 20, 10, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    if state == "published":
+        assert quote["action"] == "evidence_unknown"
+        assert quote["reason"] == "invalid_published_message_id:lordchrist-christmas-stray"
+    else:
+        assert quote["action"] == "blocked"
+        assert (
+            quote["reason"]
+            == f"unresolved_out_of_queue_entry:lordchrist-christmas-stray:{state}:{terminal_entry['provider_effect']}"
+        )
+    assert client.dispatches == []
