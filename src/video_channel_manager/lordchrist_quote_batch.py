@@ -401,6 +401,17 @@ def verify_predecessor_terminal(
 ) -> PredecessorTerminalProof:
     """Prove every predecessor item is durably terminal with zero unresolved effects."""
     expected_digest = predecessor_queue.digest
+    if isinstance(predecessor_queue, QuoteBatchQueue):
+        if not isinstance(predecessor_ledger, QuoteBatchLedger):
+            raise ValueError("batch predecessor requires a batch ledger")
+        if (
+            predecessor_ledger.release_id != predecessor_queue.release_id
+            or predecessor_ledger.predecessor_queue_digest != predecessor_queue.predecessor_queue_digest
+            or predecessor_ledger.predecessor_ledger_sha256 != predecessor_queue.predecessor_ledger_sha256
+        ):
+            raise ValueError("batch predecessor ledger identity or upstream binding differs from queue")
+    elif isinstance(predecessor_ledger, QuoteBatchLedger):
+        raise ValueError("legacy predecessor requires a legacy ledger")
     if predecessor_ledger.queue_digest != expected_digest:
         raise ValueError("predecessor ledger queue_digest differs from predecessor queue")
     if raw_ledger_bytes is not None:
