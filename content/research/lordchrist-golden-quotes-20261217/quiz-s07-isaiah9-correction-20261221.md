@@ -6,4 +6,4 @@
 
 ## Применение к удерживаемому кандидату
 
-Поправка внесена в `content/telegram/lordchrist/quiz/lordchrist-quiz-series-07.json`, карточка сохраняет тот же ID и правильный ответ `index 3` для неизменного баланса серии. Подробная мотивировка — `content/telegram/lordchrist/quiz/SERIES_07_EDITORIAL_REVIEW_20261220.md`. Новый candidate digest: `sha256:df9f4a7201d81add3bf49fa99de56a808ce61dd94642387a236058808469f872`; прежний digest более не описывает исправленную серию. Изменение не является независимым человеческим signoff или разрешением к отправке. Исторические и защищённые записи не менялись.
+Поправка внесена в `content/telegram/lordchrist/quiz/lordchrist-quiz-series-07.json`, карточка сохраняет тот же ID и правильный ответ `index 3` для неизменного баланса серии. Подробная мотивировка — `content/telegram/lordchrist/quiz/SERIES_07_EDITORIAL_REVIEW_20261220.md`. Новый candidate digest: `sha256:e111e4380b408c0c32f32dd0672432ac05f4291442022fc262a602ec21ad2e6f`; прежний digest более не описывает исправленную серию. Изменение не является независимым человеческим signoff или разрешением к отправке. Исторические и защищённые записи не менялись.

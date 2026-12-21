@@ -23,3 +23,14 @@ def test_held_quizzes_do_not_resolve_translation_ambiguities_as_facts() -> None:
     hebrews = next(item for item in s07.items if item.publication_id == "lordchrist-quiz-s07-hebrews2-seed-abraham")
     assert hebrews.options[hebrews.correct_option_index] == "Семя Авраамово"
     assert "другие переводы" in hebrews.explanation
+
+
+def test_historical_claims_stay_within_sources() -> None:
+    root = Path(__file__).resolve().parents[1] / "content/telegram/lordchrist/quiz"
+    s06 = quiz.load_quiz_series(root / "lordchrist-quiz-series-06.json")
+    by_id = {item.publication_id: item for item in s06.items}
+    assert "одно из возможных объяснений" in by_id["lordchrist-quiz-s06-matthew2-prophets-plural"].explanation
+    assert "не доказательство происхождения" in by_id["lordchrist-quiz-s06-augustine-march25-dec25"].explanation
+    s07 = quiz.load_quiz_series(root / "lordchrist-quiz-series-07.json")
+    item = next(item for item in s07.items if item.publication_id == "lordchrist-quiz-s07-chrysostom-antioch-386")
+    assert "в Антиохии" in item.options[item.correct_option_index]
