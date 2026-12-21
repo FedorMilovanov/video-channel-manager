@@ -56,6 +56,8 @@ LEGACY_PUBLISH_FIRST_COMMENT_ID = 7287596085
 MAX_DAILY_QUOTES = 3
 MAX_PREPARE_AGE_MINUTES = 15
 FORMAT_A_TAG = "А"
+# Numeric successor versions start at 7; v10 and later must not be rejected.
+QUOTE_BATCH_RELEASE_ID_PATTERN = r"^lordchrist-quote-v(?:[7-9]|[1-9][0-9]+)-[a-z0-9-]+$"
 
 # Batch-only Moscow windows are deliberately short: a delayed scheduled run
 # cannot turn a 20:00 quote into a late-night post. Boundaries are half-open.
@@ -297,7 +299,7 @@ class QuoteBatchQueue(BaseModel):
 
     schema_name: Literal["video-channel-manager.lordchrist-quote-batch-queue"]
     schema_version: Literal[1]
-    release_id: str = Field(pattern=r"^lordchrist-quote-v[7-9][0-9]*-[a-z0-9-]+$")
+    release_id: str = Field(pattern=QUOTE_BATCH_RELEASE_ID_PATTERN)
     project_key: Literal["lord-god-strength"] = "lord-god-strength"
     channel_username: Literal["@lordchrist"] = "@lordchrist"
     predecessor_queue_digest: str = Field(pattern=SHA256_PATTERN)
@@ -355,7 +357,7 @@ class QuoteBatchLedger(BaseModel):
 
     schema_name: Literal["video-channel-manager.telegram-quote-batch-ledger"]
     schema_version: Literal[1]
-    release_id: str = Field(pattern=r"^lordchrist-quote-v[7-9][0-9]*-[a-z0-9-]+$")
+    release_id: str = Field(pattern=QUOTE_BATCH_RELEASE_ID_PATTERN)
     project_key: Literal["lord-god-strength"] = "lord-god-strength"
     channel_username: Literal["@lordchrist"] = "@lordchrist"
     predecessor_queue_digest: str = Field(pattern=SHA256_PATTERN)
@@ -827,7 +829,7 @@ class QuoteBatchApprovalPointer(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     state: Literal["APPROVED"]
-    release_id: str = Field(pattern=r"^lordchrist-quote-v[7-9][0-9]*-[a-z0-9-]+$")
+    release_id: str = Field(pattern=QUOTE_BATCH_RELEASE_ID_PATTERN)
     pr_number: int = Field(gt=0, strict=True)
     approved_pr_head_sha: str = Field(pattern=r"^[0-9a-f]{40}$")
     reviewer_login: str = Field(min_length=1, max_length=100)
@@ -845,7 +847,7 @@ class QuoteBatchActivation(BaseModel):
 
     schema_name: Literal["video-channel-manager.lordchrist-quote-batch-activation"]
     schema_version: Literal[1, 2]
-    release_id: str = Field(pattern=r"^lordchrist-quote-v[7-9][0-9]*-[a-z0-9-]+$")
+    release_id: str = Field(pattern=QUOTE_BATCH_RELEASE_ID_PATTERN)
     channel_username: Literal["@lordchrist"]
     queue_digest: str = Field(pattern=SHA256_PATTERN)
     review_sha256: str = Field(pattern=SHA256_PATTERN)
@@ -1234,7 +1236,7 @@ def validate_preaccepted_item_offline(
     intentionally not connected to an activation, writer, or provider path.
     """
     rid = str(item.get("research_id") or "<unknown>")
-    if not re.fullmatch(r"lordchrist-quote-v[7-9][0-9]*-[a-z0-9-]+", expected_release_id):
+    if not re.fullmatch(QUOTE_BATCH_RELEASE_ID_PATTERN, expected_release_id):
         raise QuoteBatchAdmissionError(f"{rid}: invalid successor release")
     try:
         document = json.loads(register_bytes, object_pairs_hook=unique_json_object)
@@ -1356,7 +1358,7 @@ def require_successor_item_admission(
     if item.get("intake_acceptance") is not None:
         raise QuoteBatchAdmissionError("version 1 cannot mix preaccepted intake and approval pointers")
     rid = str(item.get("research_id") or "<unknown>")
-    if not re.fullmatch(r"lordchrist-quote-v[7-9][0-9]*-[a-z0-9-]+", expected_release_id):
+    if not re.fullmatch(QUOTE_BATCH_RELEASE_ID_PATTERN, expected_release_id):
         raise QuoteBatchAdmissionError("successor release_id must be explicit and distinct from quote-v6")
     if item.get("admitted") is not True:
         raise QuoteBatchAdmissionError(f"{rid}: item is not admitted")
