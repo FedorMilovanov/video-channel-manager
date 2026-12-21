@@ -304,8 +304,9 @@ def test_v9_chained_budget_rejects_missing_or_stale_ancestors(simulated_inputs: 
         preview_chained_batch_next(calendar, queue, ledger, ancestors=stale, **common)
 
 
+@pytest.mark.parametrize("response_kind", ["verified", "missing", "reused_v7", "tampered_committed_v7"])
 def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
-    simulated_inputs: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    simulated_inputs: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, response_kind: str
 ) -> None:
     """All receipts and the bare Git remote here are synthetic test fixtures."""
     from test_lordchrist_quote_batch import _prepared_batch_fixture
@@ -390,11 +391,87 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
         ("v8", publisher.V8_STATE_LEDGER),
     ):
         assert (state / path).read_bytes() == simulated_inputs[f"{name}_bytes"]
+    if response_kind == "tampered_committed_v7":
+        v7_path.write_bytes(simulated_inputs["v7_bytes"] + b" ")
+        git(state, "add", "-A")
+        git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "changed committed v7")
+        git(state, "push", "origin", "state/lordchrist-telegram")
+    _, rendered, entities = publisher.make_rendered_batch(post)
+    message_id = (
+        999999
+        if response_kind in ("verified", "tampered_committed_v7")
+        else next(entry.message_id for entry in ancestors[1][1].entries.values() if entry.message_id is not None)
+    )
+    response = (
+        None
+        if response_kind == "missing"
+        else {
+            "chat": {"id": publisher.EXPECTED_CHAT_ID, "username": "lordchrist", "type": "channel"},
+            "text": rendered,
+            "entities": [entity.model_dump(mode="json") for entity in entities],
+            "message_id": message_id,
+        }
+    )
+    outcome_args = dict(
+        predecessor_queue=ancestors[2][0],
+        predecessor_ledger=ancestors[2][1],
+        predecessor_ledger_bytes=ancestors[2][2],
+        root_ledger=ancestors[0][1],
+        root_ledger_bytes=ancestors[0][2],
+        v9_ancestors=ancestors,
+        message=response,
+        observed_at=envelope.prepared_at_utc,
+        track=publisher._V9_INTENT_TRACK,
+    )
+    with pytest.raises(ValueError, match="tracked exact state and claim"):
+        publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
     publisher._consume_batch_intent(ws, queue, prepared, envelope, track=publisher._V9_INTENT_TRACK)
     assert (state / publisher.V9_DISPATCH_DIR / "777-1/claim.json").is_file()
     with pytest.raises(ValueError, match="already claimed"):
         publisher._consume_batch_intent(ws, queue, prepared, envelope, track=publisher._V9_INTENT_TRACK)
-    # Send/outcome routes remain unsupported; a claim is never send authorization.
+    claim_head = git(state, "rev-parse", "HEAD")
+    if response_kind == "tampered_committed_v7":
+        with pytest.raises(ValueError, match="differs from exact committed ledgers"):
+            publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
+        assert git(state, "rev-parse", "HEAD") == claim_head
+        assert not (state / publisher.V9_DISPATCH_DIR / "777-1/outcome.json").exists()
+        return
+    # A modified lease is never accepted, even if it still parses as JSON.
+    from video_channel_manager.telegram_dispatch_claim import claim_lease_path
+
+    lease = claim_lease_path(state / publisher.V9_DISPATCH_DIR / "777-1/claim.json")
+    lease_bytes = lease.read_bytes()
+    lease.write_bytes(lease_bytes + b" ")
+    with pytest.raises(ValueError, match="clean protected checkout"):
+        publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
+    lease.write_bytes(lease_bytes)
+    assert git(state, "rev-parse", "HEAD") == claim_head
+    # Bad snapshots cannot modify the committed claim or its exact parent state.
+    stale = list(ancestors)
+    q, ledger, raw = stale[1]
+    stale[1] = (q, ledger, raw + b" ")
+    with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+        publisher._persist_batch_provider_outcome(
+            ws, queue, prepared, envelope, **dict(outcome_args, v9_ancestors=stale)
+        )
+    assert git(state, "rev-parse", "HEAD") == claim_head
+    result = publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
+    expected_state = "published" if response_kind == "verified" else "unknown"
+    assert result["state"] == expected_state
+    assert result["provider_effect"] == ("verified" if response_kind == "verified" else "may_exist")
+    outcome_path = state / publisher.V9_DISPATCH_DIR / "777-1/outcome.json"
+    assert json.loads(outcome_path.read_text())["state"] == expected_state
+    committed = git(state, "rev-parse", "HEAD")
+    assert git(state, "rev-list", "--parents", "-n", "1", committed).split() == [committed, claim_head]
+    for name, path in (
+        ("v6", publisher.STATE_LEDGER),
+        ("v7", publisher.BATCH_STATE_LEDGER),
+        ("v8", publisher.V8_STATE_LEDGER),
+    ):
+        assert (state / path).read_bytes() == simulated_inputs[f"{name}_bytes"]
+    with pytest.raises(ValueError, match="already exists"):
+        publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
+    # Live send path remains unsupported; a claim is never send authorization.
     with pytest.raises(ValueError, match="unsupported quote batch track binding"):
         publisher._require_canonical_batch_track(publisher._V9_INTENT_TRACK)
 
