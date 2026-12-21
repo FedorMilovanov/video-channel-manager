@@ -302,3 +302,98 @@ def test_v9_chained_budget_rejects_missing_or_stale_ancestors(simulated_inputs: 
     stale[1] = (ancestor_queue, ancestor_ledger, raw + b" ")
     with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
         preview_chained_batch_next(calendar, queue, ledger, ancestors=stale, **common)
+
+
+def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
+    simulated_inputs: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """All receipts and the bare Git remote here are synthetic test fixtures."""
+    from test_lordchrist_quote_batch import _prepared_batch_fixture
+
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.lordchrist_quote_batch import QuoteBatchQueue
+    from video_channel_manager.telegram_models import LedgerEntry
+
+    staged = prepare_v9_offline(**simulated_inputs)
+    queue = QuoteBatchQueue.model_validate(staged["queue"])
+    before = publisher._pending_batch_ledger(queue)
+    generic_queue, generic_ledger, generic_args = _prepared_batch_fixture()
+    template, generic_prepared = publisher.prepare_batch_intent_preview(generic_queue, generic_ledger, **generic_args)
+    post = queue.posts[0]
+    _, plain, _ = publisher.make_rendered_batch(post)
+    envelope = template.model_copy(
+        update={
+            "queue_digest": queue.digest,
+            "publication_id": post.publication_id,
+            "sequence": post.sequence,
+            "payload_sha256": post.payload_sha256,
+            "text": plain,
+        }
+    )
+    entry_data = generic_prepared.entries[template.publication_id].model_dump(mode="json")
+    entry_data.update(publication_id=post.publication_id, payload_sha256=post.payload_sha256)
+    prepared = before.model_copy(deep=True)
+    prepared.entries[post.publication_id] = LedgerEntry.model_validate(entry_data)
+    publisher._validate_batch_intent(queue, prepared, envelope)
+    ws = tmp_path / "ws"
+    state = ws / publisher.STATE_PATH
+    git = publisher._state_git
+    (state / publisher.V8_STATE_LEDGER).write_bytes(simulated_inputs["v8_bytes"])
+    (state / publisher.V9_STATE_LEDGER).write_text(before.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    git(state, "add", "-A")
+    git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "synthetic v9 pending")
+    git(state, "push", "origin", "state/lordchrist-telegram")
+    monkeypatch.setattr(
+        publisher,
+        "_require_state_origin",
+        lambda root: (
+            None
+            if git(root, "remote", "get-url", "origin") == str(tmp_path / "remote.git")
+            else pytest.fail("wrong origin")
+        ),
+    )
+    monkeypatch.setattr(publisher, "_api_call", lambda *a, **k: pytest.fail("provider access forbidden"))
+    monkeypatch.setattr(publisher, "_telegram_send_client", lambda: pytest.fail("provider access forbidden"))
+    ancestors = tuple(
+        (simulated_inputs[f"v{n}_queue"], simulated_inputs[f"v{n}_ledger"], simulated_inputs[f"v{n}_bytes"])
+        for n in (6, 7, 8)
+    )
+    kwargs = {"predecessor_ledger_bytes": simulated_inputs["v8_bytes"], "track": publisher._V9_INTENT_TRACK}
+    base = git(state, "rev-parse", "HEAD")
+    with pytest.raises(ValueError, match="requires exact v6, v7 and v8"):
+        publisher._persist_batch_intent(ws, queue, before, prepared, envelope, **kwargs)
+    wrong = list(ancestors)
+    q, ancestor, raw = wrong[1]
+    wrong[1] = (q, ancestor, raw + b" ")
+    with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+        publisher._persist_batch_intent(ws, queue, before, prepared, envelope, **kwargs, v9_ancestors=wrong)
+    assert git(state, "rev-parse", "HEAD") == base
+    assert git(state, "status", "--porcelain=v1", "--untracked-files=all") == ""
+    # Even semantically identical but different committed bytes must stop before intent.
+    v7_path = state / publisher.BATCH_STATE_LEDGER
+    v7_path.write_bytes(simulated_inputs["v7_bytes"] + b" ")
+    git(state, "add", "-A")
+    git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "changed v7 bytes")
+    git(state, "push", "origin", "state/lordchrist-telegram")
+    changed_head = git(state, "rev-parse", "HEAD")
+    with pytest.raises(ValueError, match="differs from exact committed ledgers"):
+        publisher._persist_batch_intent(ws, queue, before, prepared, envelope, **kwargs, v9_ancestors=ancestors)
+    assert git(state, "rev-parse", "HEAD") == changed_head
+    v7_path.write_bytes(simulated_inputs["v7_bytes"])
+    git(state, "add", "-A")
+    git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "restore synthetic v7")
+    git(state, "push", "origin", "state/lordchrist-telegram")
+    publisher._persist_batch_intent(ws, queue, before, prepared, envelope, **kwargs, v9_ancestors=ancestors)
+    for name, path in (
+        ("v6", publisher.STATE_LEDGER),
+        ("v7", publisher.BATCH_STATE_LEDGER),
+        ("v8", publisher.V8_STATE_LEDGER),
+    ):
+        assert (state / path).read_bytes() == simulated_inputs[f"{name}_bytes"]
+    publisher._consume_batch_intent(ws, queue, prepared, envelope, track=publisher._V9_INTENT_TRACK)
+    assert (state / publisher.V9_DISPATCH_DIR / "777-1/claim.json").is_file()
+    with pytest.raises(ValueError, match="already claimed"):
+        publisher._consume_batch_intent(ws, queue, prepared, envelope, track=publisher._V9_INTENT_TRACK)
+    # Send/outcome routes remain unsupported; a claim is never send authorization.
+    with pytest.raises(ValueError, match="unsupported quote batch track binding"):
+        publisher._require_canonical_batch_track(publisher._V9_INTENT_TRACK)

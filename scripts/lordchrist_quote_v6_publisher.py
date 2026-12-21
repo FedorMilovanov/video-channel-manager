@@ -12,6 +12,7 @@ import json
 import os
 import stat
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from pathlib import Path
@@ -45,6 +46,8 @@ from video_channel_manager.lordchrist_cross_track_effect_guard import (
     QUOTE_BATCH_LEDGER_FILENAME,
     QUOTE_BATCH_V8_DISPATCH_SUBDIR,
     QUOTE_BATCH_V8_LEDGER_FILENAME,
+    QUOTE_BATCH_V9_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V9_LEDGER_FILENAME,
     require_no_cross_track_unresolved_effects,
 )
 from video_channel_manager.telegram_dispatch_claim import (
@@ -137,6 +140,8 @@ V9_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-batch-v9-candidate.j
 V9_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v9-activation.json")
 V9_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v9-queue.json")
 V9_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v9-review.json")
+V9_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V9_LEDGER_FILENAME
+V9_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V9_DISPATCH_SUBDIR
 V9_RELEASE_ID = "lordchrist-quote-v9-christmas-2026"
 V9_EXPECTED_RESEARCH_IDS = ("A17", "A09", "A25", "A52", "A13", "A50")
 V8_RELEASE_ID = "lordchrist-quote-v8-christmas-2026"
@@ -226,7 +231,7 @@ def _read_batch_release_file(root: Path, relative: Path, *, optional: bool = Fal
 class _BatchTrackSpec:
     """Canonical path pairing for one successor quote-batch release."""
 
-    name: Literal["v7", "v8"]
+    name: Literal["v7", "v8", "v9"]
     activation_path: Path
     queue_path: Path
     review_path: Path
@@ -255,6 +260,18 @@ _V8_BATCH_TRACK = _BatchTrackSpec(
     predecessor_ledger_path=BATCH_STATE_LEDGER,
     dispatch_dir=V8_DISPATCH_DIR,
     ledger_filename=QUOTE_BATCH_V8_LEDGER_FILENAME,
+)
+
+
+_V9_INTENT_TRACK = _BatchTrackSpec(
+    name="v9",
+    activation_path=V9_ACTIVATION_PATH,
+    queue_path=V9_QUEUE_PATH,
+    review_path=V9_REVIEW_PATH,
+    state_ledger_path=V9_STATE_LEDGER,
+    predecessor_ledger_path=V8_STATE_LEDGER,
+    dispatch_dir=V9_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_V9_LEDGER_FILENAME,
 )
 
 
@@ -1403,6 +1420,7 @@ def _persist_batch_intent(
     predecessor_ledger_bytes: bytes,
     track: _BatchTrackSpec = _V7_BATCH_TRACK,
     root_ledger_bytes: bytes | None = None,
+    v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> str:
     """Persist a prepared intent with a non-force CAS; never call Telegram.
 
@@ -1411,11 +1429,41 @@ def _persist_batch_intent(
     checks under that lock, both before this call and again before sending.
     A push/readback failure is ambiguous and must be reconciled, not retried.
     """
-    _require_canonical_batch_track(track)
+    if track != _V9_INTENT_TRACK:
+        _require_canonical_batch_track(track)
+        if v9_ancestors is not None:
+            raise ValueError("v9 ancestor snapshots are only valid for the v9 intent path")
     if track != _V8_BATCH_TRACK and root_ledger_bytes is not None:
         raise ValueError("root v6 ledger bytes are only valid for chained quote batches")
     queue, prepared, envelope = _validate_batch_intent(queue, prepared, envelope)
     before = QuoteBatchLedger.model_validate(before.model_dump(mode="json"))
+    if track == _V9_INTENT_TRACK:
+        if v9_ancestors is None or len(v9_ancestors) != 3:
+            raise ValueError("v9 intent requires exact v6, v7 and v8 ancestor snapshots")
+        v6, v7, v8 = v9_ancestors
+        if (
+            not isinstance(v6[0], QuoteV6NativeQueue)
+            or not isinstance(v6[1], TelegramLedger)
+            or not isinstance(v7[0], QuoteBatchQueue)
+            or not isinstance(v7[1], QuoteBatchLedger)
+            or not isinstance(v8[0], QuoteBatchQueue)
+            or not isinstance(v8[1], QuoteBatchLedger)
+            or v8[2] != predecessor_ledger_bytes
+        ):
+            raise ValueError("v9 intent requires correctly typed exact ancestor snapshots")
+        verify_v9_chain_no_replay(
+            queue,
+            before,
+            v6_queue=v6[0],
+            v6_ledger=v6[1],
+            raw_v6=v6[2],
+            v7_queue=v7[0],
+            v7_ledger=v7[1],
+            raw_v7=v7[2],
+            v8_queue=v8[0],
+            v8_ledger=v8[1],
+            raw_v8=v8[2],
+        )
     publication_id = envelope.publication_id
     if (
         before.model_dump(exclude={"entries"}) != prepared.model_dump(exclude={"entries"})
@@ -1445,6 +1493,8 @@ def _persist_batch_intent(
     checked_paths: tuple[Path, ...] = (track.predecessor_ledger_path, track.state_ledger_path)
     if track == _V8_BATCH_TRACK:
         checked_paths = (STATE_LEDGER, *checked_paths)
+    elif track == _V9_INTENT_TRACK:
+        checked_paths = (STATE_LEDGER, BATCH_STATE_LEDGER, *checked_paths)
     for path in checked_paths:
         if (state_root / path).resolve() != state_root / path or _state_git(
             state_root, "ls-files", "-v", "--", path.as_posix()
@@ -1460,6 +1510,14 @@ def _persist_batch_intent(
         recorded != before
         or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes
         or (track == _V8_BATCH_TRACK and (state_root / STATE_LEDGER).read_bytes() != root_ledger_bytes)
+        or (
+            track == _V9_INTENT_TRACK
+            and (
+                v9_ancestors is None
+                or (state_root / STATE_LEDGER).read_bytes() != v9_ancestors[0][2]
+                or (state_root / BATCH_STATE_LEDGER).read_bytes() != v9_ancestors[1][2]
+            )
+        )
     ):
         raise ValueError("batch intent differs from exact committed ledgers")
     evidence = track.dispatch_dir / f"{envelope.workflow_run_id}-{envelope.workflow_run_attempt}"
@@ -1515,7 +1573,12 @@ def _consume_batch_intent(
     channel effects, current-main CI and receipt persistence. It is not wired
     to a CLI or workflow and is not permission to send.
     """
-    _require_canonical_batch_track(track)
+    if track != _V9_INTENT_TRACK:
+        _require_canonical_batch_track(track)
+    elif (
+        queue.release_id != V9_RELEASE_ID or tuple(post.research_id for post in queue.posts) != V9_EXPECTED_RESEARCH_IDS
+    ):
+        raise ValueError("v9 claim requires the exact v9 release")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
 
