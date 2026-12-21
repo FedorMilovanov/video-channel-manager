@@ -175,7 +175,10 @@ def _read_repo_json_with_raw(client: GitHubClient, path: str, *, ref: str) -> tu
         or not isinstance(response.get("content"), str)
     ):
         raise ValueError(f"unexpected GitHub contents response for {path}@{ref}")
-    raw = base64.b64decode(response["content"], validate=True)
+    # GitHub's Contents API line-wraps base64 payloads; permit only CR/LF line
+    # separators, then strictly reject all other non-base64 characters.
+    encoded_content = response["content"].replace("\r", "").replace("\n", "")
+    raw = base64.b64decode(encoded_content, validate=True)
     parsed = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_object)
     if not isinstance(parsed, dict):
         raise ValueError(f"expected JSON object for {path}@{ref}")
