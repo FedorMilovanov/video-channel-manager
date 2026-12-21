@@ -1,0 +1,10 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quote-batch-activation",
+  "schema_version": 2,
+  "release_id": "lordchrist-quote-v8-christmas-2026",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
+  "review_sha256": "sha256:34ced3be6b46007e7a97215855a8f696777aebc7ac2ec356d0316f6718d8743b",
+  "automatic_execution": true,
+  "intake_schema": "preaccepted-v1"
+}
