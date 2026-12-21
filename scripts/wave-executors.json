@@ -867,7 +867,8 @@
     },
     {
       "callers": [
-        ".github/workflows/lordchrist-quote-v6-publisher.yml"
+        ".github/workflows/lordchrist-quote-v6-publisher.yml",
+        "scripts/lordchrist_quote_v9_prepare.py"
       ],
       "direct_entrypoint": true,
       "path": "scripts/lordchrist_quote_v6_publisher.py",
@@ -910,6 +911,16 @@
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
       "sha256": "fb486bf335a9475a7d02b9a5c9358bd9dad9ba4df03a18860da17cfa90c568fd",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_quote_v9_prepare.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "12fcfcb453e2765f19acb99d6c2aceee621372613e5788204dd92722475c25b9",
       "status": "independent_tool"
     },
     {
