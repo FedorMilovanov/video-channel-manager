@@ -12,3 +12,14 @@ def test_isaiah_s07_names_alexandrian_variant_without_claiming_all_lxx() -> None
     assert "добавление Александрийского кодекса" in item.explanation
     assert "в основном тексте этого именования нет" in item.explanation
     assert item.scripture_references == ("Ис. 9:6–7",)
+
+
+def test_held_quizzes_do_not_resolve_translation_ambiguities_as_facts() -> None:
+    root = Path(__file__).resolve().parents[1] / "content/telegram/lordchrist/quiz"
+    s06 = quiz.load_quiz_series(root / "lordchrist-quiz-series-06.json")
+    anna = next(item for item in s06.items if item.publication_id == "lordchrist-quiz-s06-anna-84-years")
+    assert "не уточняет это однозначно" in anna.explanation
+    s07 = quiz.load_quiz_series(root / "lordchrist-quiz-series-07.json")
+    hebrews = next(item for item in s07.items if item.publication_id == "lordchrist-quiz-s07-hebrews2-seed-abraham")
+    assert hebrews.options[hebrews.correct_option_index] == "Семя Авраамово"
+    assert "другие переводы" in hebrews.explanation
