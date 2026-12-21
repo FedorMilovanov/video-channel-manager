@@ -8,7 +8,7 @@
   "predecessor_release_id": "lordchrist-quote-v8-christmas-2026",
   "predecessor_queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
   "predecessor_ledger_sha256": null,
-  "calendar_note": "PROPOSED (NOT APPROVED / NOT ACTIVE) continuation after v8 (2026-12-24 10:00 MSK); realigned to avoid QUIZ Series 05 (22/24/26/28/... 15:00 MSK) and Charnock V4 (Tue/Fri 12:05-13:59 MSK): 2026-12-24 evening (A17), 2026-12-25 morning+midday+evening (A09/A25/A52), 2026-12-26 morning+evening (A21/A13), 2026-12-27 morning (A50). Requires per-item editor/rights decisions, terminal v8 digest, and v9 track support in publisher.",
+  "calendar_note": "PROPOSED (NOT APPROVED / NOT ACTIVE) 6-card continuation after v8 actually finishes (do NOT activate based on calendar date alone — requires verified terminal v8 protected ledger SHA-256). A21 deferred to deferred_items due to non-standalone leading 'Это'. 0 collisions with QUIZ Series 05 (22/24/26/... 15:00 MSK) and Charnock V4 (Tue/Fri 12:05-13:59 MSK).",
   "boundary_check_note": "partial_start_requires_adjacent_calendar_and_verified_morning_receipt",
   "posts": [
     {
@@ -64,22 +64,9 @@
       "format_code": "А"
     },
     {
-      "publication_id": "lordchrist-christmas-a21",
-      "research_id": "A21",
-      "sequence": 5,
-      "author": "Жан Кальвин",
-      "work": "Наставление в христианской вере",
-      "source_url": "https://calvin.reformation.nl/872-Institutes+of+the+Christian+Religion.+Institutio+christianae+religionis.+Institution+de+la+religion+chrestienne/2/12",
-      "source_span_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
-      "translation_sha256": "sha256:6ce2fe8b76530e991c4d8f8ec1c7127e4af343bd00981563cd99c092863b21d1",
-      "html_text": "Это станет ещё яснее, если мы задумаемся, насколько необычайным было дело, которое надлежало совершить Посреднику: вернуть нас к Божьему благоволению, сделав <b>из сынов человеческих сынами Божьими</b>, а из наследников геенны — наследниками Небесного Царства. Кто мог бы это совершить, если бы Сын Божий не стал также Сыном Человеческим и не принял нашего, чтобы передать нам Своё? Кто, если бы Он не сделал по благодати нашим то, что принадлежало Ему по природе?\n\n<i>— Жан Кальвин, «Наставление в христианской вере».</i>\n\n#ЖанКальвин #Воплощение #Усыновление",
-      "preview_html_sha256": "sha256:61267eb8558d730bcaacc0ff3f11af7913eeabc669c02b3a9e3a19ddb3ba2d5a",
-      "format_code": "А"
-    },
-    {
       "publication_id": "lordchrist-christmas-a13",
       "research_id": "A13",
-      "sequence": 6,
+      "sequence": 5,
       "author": "Джон Баньян",
       "work": "Благодать, преизобилующая к первому из грешников",
       "source_url": "https://www.gutenberg.org/cache/epub/654/pg654-images.html",
@@ -92,7 +79,7 @@
     {
       "publication_id": "lordchrist-christmas-a50",
       "research_id": "A50",
-      "sequence": 7,
+      "sequence": 6,
       "author": "Чарльз Сперджен",
       "work": "Великий день рождения нашего совершеннолетия",
       "source_url": "https://www.spurgeon.org/sermons/the-great-birthday-of-our-coming-age",
@@ -127,16 +114,11 @@
     {
       "scheduled_on": "2026-12-26",
       "slot": "morning",
-      "publication_id": "lordchrist-christmas-a21"
+      "publication_id": "lordchrist-christmas-a13"
     },
     {
       "scheduled_on": "2026-12-26",
       "slot": "evening",
-      "publication_id": "lordchrist-christmas-a13"
-    },
-    {
-      "scheduled_on": "2026-12-27",
-      "slot": "morning",
       "publication_id": "lordchrist-christmas-a50"
     }
   ],
@@ -153,7 +135,15 @@
       "formal_rights_clearance": false,
       "independent_review": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909829639",
       "editorial_note": "Spurgeon Library PDF sermon #1270 (26.12.1875, Mt 1:23): continuous span & exact Russian antitheses verified (PDF text layer). Rights & full manual-history check remain open.",
-      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909829639"
+      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909829639",
+      "author_lifespan": "1834–1892",
+      "work_date": "1875-12-26 (sermon #1270)",
+      "rights_verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "rights_note": "UK/RU/US PD by author lifespan (life+134); original PDF text layer of Spurgeon Library; own Russian draft; no modern Russian translation or illustration copied. Final formal rights signoff stays with owner/reviewer.",
+      "dedup_checked_corpora": 123,
+      "dedup_text_hits": 0,
+      "dedup_id_hits": 0,
+      "manual_channel_export_status": "UNAVAILABLE_OUTSIDE_GIT"
     },
     {
       "research_id": "A09",
@@ -167,7 +157,15 @@
       "formal_rights_clearance": false,
       "independent_review": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983",
       "editorial_note": "Spurgeon Library sermon #168 (20.12.1857, I.2): two consecutive sentences verified; newborn King/manger context clear. Do not treat metaphor as historical treaty or universalism. Rights & manual history open.",
-      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983"
+      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983",
+      "author_lifespan": "1834–1892",
+      "work_date": "1857-12-20 (sermon #168)",
+      "rights_verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "rights_note": "UK/RU/US PD by author lifespan (life+134); pre-1929 sermon; own Russian draft. Final formal rights signoff stays with owner/reviewer.",
+      "dedup_checked_corpora": 123,
+      "dedup_text_hits": 0,
+      "dedup_id_hits": 0,
+      "manual_channel_export_status": "UNAVAILABLE_OUTSIDE_GIT"
     },
     {
       "research_id": "A25",
@@ -181,7 +179,15 @@
       "formal_rights_clearance": false,
       "independent_review": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983",
       "editorial_note": "Monergism, Christ the Son of God Gifted to Sinners: continuous sword/scabbard comparison verified; preceding sentence confirms human nature is glorified, not discarded. Rights & manual history open.",
-      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983"
+      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983",
+      "author_lifespan": "1676–1732",
+      "work_date": "18th c. (Whole Works X, p.191)",
+      "rights_verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "rights_note": "UK/RU/US PD by author lifespan (life+294); public historic work; own Russian draft. Final formal rights signoff stays with owner/reviewer.",
+      "dedup_checked_corpora": 123,
+      "dedup_text_hits": 0,
+      "dedup_id_hits": 0,
+      "manual_channel_export_status": "UNAVAILABLE_OUTSIDE_GIT"
     },
     {
       "research_id": "A52",
@@ -197,21 +203,15 @@
       "editorial_note": "SermonIndex Reign of Grace ch. XI (Hence it appears): two consecutive sentences verified. DISTINCT excerpt (is_existing_a52_span=false), NOT original triage A52 — assigned distinct publication_id lordchrist-christmas-a52-alt to avoid confusion. Rights & manual history open.",
       "is_existing_a52_span": false,
       "distinct_from_original_research_id": "A52",
-      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983"
-    },
-    {
-      "research_id": "A21",
-      "publication_id": "lordchrist-christmas-a21",
-      "origin_note": "a21-latin-complete-alternative.json (Latin 1559 Institutio II.12.2; exact instrumental case сынами/наследниками restored per #7909313581)",
-      "source_span_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
-      "translation_sha256": "sha256:6ce2fe8b76530e991c4d8f8ec1c7127e4af343bd00981563cd99c092863b21d1",
-      "preview_html_sha256": "sha256:61267eb8558d730bcaacc0ff3f11af7913eeabc669c02b3a9e3a19ddb3ba2d5a",
-      "rendered_chars": 546,
-      "editorial_verdict": "FIXED_PENDING_CONTEXT_CHECK",
-      "formal_rights_clearance": false,
-      "independent_review": null,
-      "editorial_note": "Restored exact instrumental case agreement: 'сделав из сынов человеческих сынами Божьими, а из наследников геенны — наследниками Небесного Царства'; SHA-256 recomputed. Editor to confirm standalone leading 'Это'. Rights & manual history open.",
-      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909313581"
+      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983",
+      "author_lifespan": "1734–1806",
+      "work_date": "1768 (The Reign of Grace, ch. XI)",
+      "rights_verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "rights_note": "UK/RU/US PD by author lifespan (life+220); public historic work; own Russian draft. Final formal rights signoff stays with owner/reviewer.",
+      "dedup_checked_corpora": 123,
+      "dedup_text_hits": 0,
+      "dedup_id_hits": 0,
+      "manual_channel_export_status": "UNAVAILABLE_OUTSIDE_GIT"
     },
     {
       "research_id": "A13",
@@ -225,7 +225,15 @@
       "formal_rights_clearance": false,
       "independent_review": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909322081",
       "editorial_note": "Gutenberg RTS 1905 §228–232: exact W27 text (source d7028fb8…, Russian 253b9675…, HTML 067d5a24…) verified; personal experience, not verbatim Bible quote (§230 links to 1 Cor 1:30). Rights & manual history open.",
-      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909322081"
+      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909322081",
+      "author_lifespan": "1628–1688",
+      "work_date": "1666 (RTS 1905 edition, §229)",
+      "rights_verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "rights_note": "W26 confirmed: Gutenberg #654 explicit US PD, author life+338, David Price transcription, modest 1905 spelling modernization, own Russian draft. Final formal rights signoff stays with owner/reviewer.",
+      "dedup_checked_corpora": 123,
+      "dedup_text_hits": 0,
+      "dedup_id_hits": 0,
+      "manual_channel_export_status": "UNAVAILABLE_OUTSIDE_GIT"
     },
     {
       "research_id": "A50",
@@ -239,11 +247,31 @@
       "formal_rights_clearance": false,
       "independent_review": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983",
       "editorial_note": "Sermon #1815 (21.12.1884, Gal 4:3–6): coherent Russian translation including 'и больше не рабами'; following context affirms willing service to God. Rights & manual history open.",
-      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983"
+      "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983",
+      "author_lifespan": "1834–1892",
+      "work_date": "1884-12-21 (sermon #1815)",
+      "rights_verdict": "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED",
+      "rights_note": "UK/RU/US PD by author lifespan (life+134); pre-1929 sermon; own Russian draft. Final formal rights signoff stays with owner/reviewer.",
+      "dedup_checked_corpora": 123,
+      "dedup_text_hits": 0,
+      "dedup_id_hits": 0,
+      "manual_channel_export_status": "UNAVAILABLE_OUTSIDE_GIT"
     }
   ],
   "readiness_status": {
     "all_items_ready_for_activation": false,
+    "active_candidate_count": 6,
+    "active_candidate_ids": [
+      "A17",
+      "A09",
+      "A25",
+      "A52",
+      "A13",
+      "A50"
+    ],
+    "deferred_ids": [
+      "A21"
+    ],
     "editorial_meaning_pass_count": 6,
     "editorial_meaning_pass_ids": [
       "A17",
@@ -253,13 +281,55 @@
       "A13",
       "A50"
     ],
-    "editorial_pending_context_ids": [
-      "A21"
-    ],
+    "rights_pd_basis_supported_count": 6,
     "formal_rights_clearance_complete": false,
-    "full_manual_history_verified": false,
-    "requires_publisher_v9_track": true,
-    "publisher_note": "scripts/lordchrist_quote_v6_publisher.py currently supports Literal['v7', 'v8'] only; adding v9 track should follow #1352/#1362 merge.",
+    "git_and_archive_dedup": {
+      "corpora_checked": 123,
+      "text_hits": 0,
+      "id_hits": 0,
+      "manual_channel_export_status": "UNAVAILABLE_OUTSIDE_GIT"
+    },
+    "activation_requires": [
+      "Actual terminal v8 protected ledger (all 6 entries verified/published; calendar date alone does NOT prove completion)",
+      "Bind exact v8 terminal ledger SHA-256 into predecessor_ledger_sha256",
+      "Owner/authorized reviewer confirmation of formal_rights_clearance & manual Telegram history outside Git",
+      "Minimal v9 track support in scripts/lordchrist_quote_v6_publisher.py (coordinated with #1352)"
+    ],
     "a52_identity_note": "A52 uses distinct continuous excerpt booth-distinct-excerpt.json (is_existing_a52_span=false) under publication_id lordchrist-christmas-a52-alt."
-  }
+  },
+  "deferred_items": [
+    {
+      "research_id": "A21",
+      "publication_id": "lordchrist-christmas-a21",
+      "status": "DEFERRED_HOLD_STANDALONE_OPENING",
+      "reason": "Leading 'Это станет ещё яснее' refers back to Calvin Institutio II.12.1, which is absent from the standalone quote (see a21-latin-complete-alternative.md). Deferred so it does not block the 6 ready PASS_MEANING cards; revisit for v10 via an approved continuous standalone slice or alternative excerpt.",
+      "post": {
+        "publication_id": "lordchrist-christmas-a21",
+        "research_id": "A21",
+        "sequence": 5,
+        "author": "Жан Кальвин",
+        "work": "Наставление в христианской вере",
+        "source_url": "https://calvin.reformation.nl/872-Institutes+of+the+Christian+Religion.+Institutio+christianae+religionis.+Institution+de+la+religion+chrestienne/2/12",
+        "source_span_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
+        "translation_sha256": "sha256:6ce2fe8b76530e991c4d8f8ec1c7127e4af343bd00981563cd99c092863b21d1",
+        "html_text": "Это станет ещё яснее, если мы задумаемся, насколько необычайным было дело, которое надлежало совершить Посреднику: вернуть нас к Божьему благоволению, сделав <b>из сынов человеческих сынами Божьими</b>, а из наследников геенны — наследниками Небесного Царства. Кто мог бы это совершить, если бы Сын Божий не стал также Сыном Человеческим и не принял нашего, чтобы передать нам Своё? Кто, если бы Он не сделал по благодати нашим то, что принадлежало Ему по природе?\n\n<i>— Жан Кальвин, «Наставление в христианской вере».</i>\n\n#ЖанКальвин #Воплощение #Усыновление",
+        "preview_html_sha256": "sha256:61267eb8558d730bcaacc0ff3f11af7913eeabc669c02b3a9e3a19ddb3ba2d5a",
+        "format_code": "А"
+      },
+      "provenance": {
+        "research_id": "A21",
+        "publication_id": "lordchrist-christmas-a21",
+        "origin_note": "a21-latin-complete-alternative.json (Latin 1559 Institutio II.12.2; exact instrumental case сынами/наследниками restored per #7909313581)",
+        "source_span_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
+        "translation_sha256": "sha256:6ce2fe8b76530e991c4d8f8ec1c7127e4af343bd00981563cd99c092863b21d1",
+        "preview_html_sha256": "sha256:61267eb8558d730bcaacc0ff3f11af7913eeabc669c02b3a9e3a19ddb3ba2d5a",
+        "rendered_chars": 546,
+        "editorial_verdict": "FIXED_PENDING_CONTEXT_CHECK",
+        "formal_rights_clearance": false,
+        "independent_review": null,
+        "editorial_note": "Restored exact instrumental case agreement: 'сделав из сынов человеческих сынами Божьими, а из наследников геенны — наследниками Небесного Царства'; SHA-256 recomputed. Editor to confirm standalone leading 'Это'. Rights & manual history open.",
+        "editorial_review_ref": "https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909313581"
+      }
+    }
+  ]
 }
