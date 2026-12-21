@@ -147,12 +147,14 @@ jobs:
           OPERATION="$INPUT_OPERATION"
           DISPATCH_MODE="manual"
           EXACT_SLOT_ID=""
+          STATE_BASE_SHA=""
+          spec_path="content/telegram/lordchrist/quiz/$SERIES_ID.json"
           release_path="content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json"
 
           case "$OPERATION" in
             validate)
-              if [[ -L "$release_path" ]]; then
-                echo "quiz release path must not be a symlink" >&2
+              if [[ -L "$spec_path" || -L "$release_path" ]]; then
+                echo "quiz spec/release path must not be a symlink" >&2
                 exit 3
               fi
               if [[ -f "$release_path" ]]; then
@@ -197,6 +199,10 @@ jobs:
                 echo "exact state initialization confirmation is missing" >&2
                 exit 3
               }
+              [[ ! -L "$spec_path" && ! -L "$release_path" && -f "$release_path" ]] || {
+                echo "initialize-state requires existing non-symlink series spec and runtime" >&2
+                exit 3
+              }
               # Full editorial approval + GitHub provenance check runs once here upon admitting the exact release.
               python -m video_channel_manager.lordchrist_quiz validate-series \
                 --series-id "$SERIES_ID" \
@@ -223,6 +229,7 @@ jobs:
                 --series-id "$SERIES_ID" \
                 --state-checkout "$STATE_DIR" \
                 "${digest_args[@]}"
+              STATE_BASE_SHA="$(git -C "$STATE_DIR" rev-parse HEAD)"
               ;;
             publish-exact-slot)
               [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s${series_num}-[a-z0-9-]+$ ]] || {
@@ -241,6 +248,7 @@ jobs:
                 --series-id "$SERIES_ID" \
                 --state-checkout "$STATE_DIR" \
                 "${digest_args[@]}"
+              STATE_BASE_SHA="$(git -C "$STATE_DIR" rev-parse HEAD)"
               EXACT_SLOT_ID="$PUBLICATION_ID"
               OPERATION="publish"
               ;;
@@ -262,8 +270,8 @@ jobs:
                 echo "reconcile-outcome requires exact confirmation: $expected_confirm" >&2
                 exit 2
               }
-              [[ ! -L "$release_path" && -f "$release_path" ]] || {
-                echo "reconcile-outcome requires existing non-symlink series runtime" >&2
+              [[ ! -L "$spec_path" && ! -L "$release_path" && -f "$release_path" ]] || {
+                echo "reconcile-outcome requires existing non-symlink series spec and runtime" >&2
                 exit 3
               }
               python -m video_channel_manager.lordchrist_quiz validate-series --series-id "$SERIES_ID"
@@ -284,6 +292,7 @@ jobs:
           echo "operation=$OPERATION" >> "$GITHUB_OUTPUT"
           echo "dispatch_mode=$DISPATCH_MODE" >> "$GITHUB_OUTPUT"
           echo "exact_slot_id=$EXACT_SLOT_ID" >> "$GITHUB_OUTPUT"
+          echo "state_base_sha=$STATE_BASE_SHA" >> "$GITHUB_OUTPUT"
           echo "release_path=$release_path" >> "$GITHUB_OUTPUT"
           ledger_rel="content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json"
           echo "ledger_relative_path=$ledger_rel" >> "$GITHUB_OUTPUT"
@@ -313,7 +322,7 @@ jobs:
           set -euo pipefail
           evidence_dir="$STATE_DIR/content/telegram/lordchrist/quiz-series-dispatches/$SOURCE_RUN_ID-$SOURCE_RUN_ATTEMPT"
           dispatch="$evidence_dir/dispatch.json"
-          [[ -f "$dispatch" && -f "$evidence_dir/target-proof.json" ]] || {
+          [[ ! -L "$evidence_dir" && -d "$evidence_dir" && ! -L "$dispatch" && -f "$dispatch" && ! -L "$evidence_dir/target-proof.json" && -f "$evidence_dir/target-proof.json" ]] || {
             echo "exact future quiz dispatch/target-proof evidence is missing" >&2
             exit 3
           }
@@ -459,6 +468,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          current_state_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$current_state_sha" == "${{ steps.gate.outputs.state_base_sha }}" ]] || {
+            echo "durable Lordchrist state changed after admission gate; refusing stale dispatch" >&2
+            exit 3
+          }
           mkdir -p "$(dirname "$FRESHNESS_PATH")"
           set +e
           python -m video_channel_manager.telegram_publication_freshness next \
@@ -487,6 +501,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          current_state_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$current_state_sha" == "${{ steps.gate.outputs.state_base_sha }}" ]] || {
+            echo "durable Lordchrist state changed after admission gate; refusing stale dispatch" >&2
+            exit 3
+          }
           python -m video_channel_manager.lordchrist_quiz series-state-check \
             --series-id "$SERIES_ID" \
             --state-checkout "$STATE_DIR"
@@ -605,6 +624,10 @@ jobs:
           set -euo pipefail
           evidence_rel_dir="content/telegram/lordchrist/quiz-series-dispatches/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           evidence_abs_dir="$STATE_DIR/$evidence_rel_dir"
+          if [[ -e "$evidence_abs_dir" || -L "$evidence_abs_dir" ]]; then
+            echo "quiz dispatch evidence directory already exists or is a symlink" >&2
+            exit 3
+          fi
           mkdir -p "$evidence_abs_dir"
           cp -- "$ENVELOPE_PATH" "$evidence_abs_dir/dispatch.json"
           cp -- "$TARGET_PROOF_PATH" "$evidence_abs_dir/target-proof.json"
@@ -687,7 +710,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ -f "$OUTCOME_PATH" ]] || {
+          [[ ! -L "$OUTCOME_PATH" && -f "$OUTCOME_PATH" ]] || {
             echo "provider outcome artifact missing; intent remains non-replayable" >&2
             exit 5
           }
@@ -698,6 +721,10 @@ jobs:
             --outcome "$OUTCOME_PATH"
 
           evidence_rel_dir="${{ steps.persist_intent.outputs.evidence_rel_dir }}"
+          if [[ -e "$STATE_DIR/$evidence_rel_dir/outcome.json" || -L "$STATE_DIR/$evidence_rel_dir/outcome.json" ]]; then
+            echo "quiz dispatch outcome evidence already exists or is a symlink" >&2
+            exit 3
+          fi
           cp -- "$OUTCOME_PATH" "$STATE_DIR/$evidence_rel_dir/outcome.json"
           git -C "$STATE_DIR" config user.name "lordchrist-quiz[bot]"
           git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"

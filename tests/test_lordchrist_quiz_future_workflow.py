@@ -334,10 +334,32 @@ def test_future_quiz_workflow_contract_and_shared_lock() -> None:
         for step in job["steps"]
         if step.get("name") == "Reconcile archived quiz outcome without provider access"
     )
-    assert 'if [[ -L "$release_path" ]]' in gate_run
-    assert "reconcile-outcome requires existing non-symlink series runtime" in gate_run
+    assert 'if [[ -L "$spec_path" || -L "$release_path" ]]' in gate_run
+    assert "initialize-state requires existing non-symlink series spec and runtime" in gate_run
+    assert "reconcile-outcome requires existing non-symlink series spec and runtime" in gate_run
+    assert 'STATE_BASE_SHA="$(git -C "$STATE_DIR" rev-parse HEAD)"' in gate_run
+    assert 'echo "state_base_sha=$STATE_BASE_SHA" >> "$GITHUB_OUTPUT"' in gate_run
     assert "load_quiz_release(sys.argv[1])" not in gate_run
     assert "load_quiz_release(Path(sys.argv[1]))" in gate_run
+    exact_slot_run = next(
+        step["run"]
+        for step in job["steps"]
+        if step.get("name") == "Prove requested exact slot is still due before changing state"
+    )
+    prove_run = next(
+        step["run"]
+        for step in job["steps"]
+        if step.get("name") == "Prove and download exact archived quiz provider outcome"
+    )
+    assert '[[ "$current_state_sha" == "${{ steps.gate.outputs.state_base_sha }}" ]]' in exact_slot_run
+    assert '[[ "$current_state_sha" == "${{ steps.gate.outputs.state_base_sha }}" ]]' in skip_run
+    assert '! -L "$evidence_dir"' in prove_run
+    assert '! -L "$dispatch"' in prove_run
+    assert 'if [[ -e "$evidence_abs_dir" || -L "$evidence_abs_dir" ]]' in persist_run
+    assert (
+        'if [[ -e "$STATE_DIR/$evidence_rel_dir/outcome.json" || -L "$STATE_DIR/$evidence_rel_dir/outcome.json" ]]'
+        in apply_run
+    )
     # Execute the exact inline release-digest extractor used by gate_run against a real release file.
     sample_release = (
         ROOT / "content/telegram/lordchrist/quiz/archived-old-queues/lordchrist-quiz-city-of-palms-runtime.json"
@@ -361,7 +383,7 @@ def test_future_quiz_workflow_contract_and_shared_lock() -> None:
     assert digest_proc.stdout.strip() == quiz.load_quiz_release(sample_release).digest
     for step_run in (init_run, skip_run, persist_run, apply_run, reconcile_run):
         assert '[[ "$remote_before" == "$parent_sha" ]]' in step_run
-    assert '[[ -f "$OUTCOME_PATH" ]]' in apply_run
+    assert '[[ ! -L "$OUTCOME_PATH" && -f "$OUTCOME_PATH" ]]' in apply_run
     assert "diff --cached --quiet" in apply_run
 
     # Reconcile steps must never receive bot tokens or secrets and must not block on unrelated CI.
@@ -496,6 +518,7 @@ def test_approval_checked_once_at_exact_release_admission_not_per_slot(
         "missing_mixed_source_scripture",
         "missing_ledger",
         "ledger_is_directory",
+        "ledger_parent_symlink",
     ],
 )
 def test_validate_admitted_series_slot_negative_cases(
@@ -578,6 +601,12 @@ def test_validate_admitted_series_slot_negative_cases(
     elif case == "ledger_is_directory":
         ledger_path.unlink()
         ledger_path.mkdir()
+    elif case == "ledger_parent_symlink":
+        alt_dir = tmp_path / "alt-quiz-state"
+        alt_dir.mkdir()
+        shutil.copy2(ledger_path, alt_dir / ledger_path.name)
+        shutil.rmtree(ledger_path.parent)
+        ledger_path.parent.symlink_to(alt_dir)
 
     with pytest.raises(ValueError):
         quiz.validate_admitted_series_slot(SERIES_ID, state_checkout)

@@ -818,7 +818,7 @@ def validate_admitted_series_slot(
             raise ValueError(f"admitted future quiz editorial signoff invalid for {spec.publication_id}")
 
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
-    if ledger_path.is_symlink() or not ledger_path.is_file():
+    if ledger_path.is_symlink() or ledger_path.parent.is_symlink() or not ledger_path.is_file():
         raise ValueError("admitted quiz series publication ledger is not initialized")
     ledger = load_ledger(ledger_path, release)
     if ledger.release_digest != release.digest or ledger.release_id != release.release_id:
