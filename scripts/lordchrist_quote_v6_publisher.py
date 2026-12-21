@@ -1464,6 +1464,7 @@ def _prepare_batch_provider_outcome(
     message: Any,
     observed_at: datetime,
     root_ledger: TelegramLedger | None = None,
+    root_ledger_bytes: bytes | None = None,
 ) -> tuple[QuoteBatchLedger, dict[str, Any]]:
     """Validate a provider response into a local outcome; never send or persist it.
 
@@ -1473,6 +1474,17 @@ def _prepare_batch_provider_outcome(
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     if isinstance(predecessor_queue, QuoteBatchQueue) and root_ledger is None:
         raise ValueError("chained quote batch outcome requires root v6 ledger")
+    if root_ledger_bytes is not None:
+        if root_ledger is None:
+            raise ValueError("root v6 ledger bytes require root v6 ledger")
+        try:
+            parsed_root = TelegramLedger.model_validate(
+                json.loads(root_ledger_bytes, object_pairs_hook=unique_json_object)
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("invalid root v6 ledger bytes") from exc
+        if parsed_root != root_ledger:
+            raise ValueError("root v6 ledger differs from exact root ledger bytes")
     proof = verify_predecessor_terminal(
         predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_ledger_bytes
     )
@@ -1558,6 +1570,8 @@ def _persist_batch_provider_outcome(
     primitive alone is not an admission check or a complete live writer.
     """
     _require_canonical_batch_track(track)
+    if track == _V8_BATCH_TRACK and (root_ledger is None or root_ledger_bytes is None):
+        raise ValueError("v8 batch outcome requires exact root v6 ledger and bytes")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     updated, outcome = _prepare_batch_provider_outcome(
         queue,
@@ -1569,6 +1583,7 @@ def _persist_batch_provider_outcome(
         message=message,
         observed_at=observed_at,
         root_ledger=root_ledger,
+        root_ledger_bytes=root_ledger_bytes,
     )
     state_root = root.resolve() / STATE_PATH
     if state_root.resolve() != state_root:
