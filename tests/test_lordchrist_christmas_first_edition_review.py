@@ -207,6 +207,49 @@ def test_revision_proposals_keep_exact_sources_and_do_not_promote():
             assert item["candidate_translation"] != card["russian_working_text"]
 
 
+def test_next_wave_intake_is_hash_bound_format_a_and_provider_inert():
+    from video_channel_manager.lordchrist_quote_batch import validate_format_a_html
+
+    intake = json.loads(Path("content/telegram/lordchrist/quote-batch-next-wave-intake.json").read_text())
+    assert intake["schema_name"] == "video-channel-manager.lordchrist-quote-next-wave-intake"
+    assert intake["schema_version"] == 1
+    assert intake["release_state"] == "provider_inert_intake"
+    assert intake["release_authorized"] is intake["provider_writes_authorized"] is False
+    assert intake["does_not_modify"] == [
+        "content/telegram/lordchrist/quote-batch-v8-queue.json",
+        "content/telegram/lordchrist/quote-batch-v9-candidate.json",
+        "content/telegram/lordchrist/quote-batch-v10-candidate.json",
+    ]
+    assert intake["counts"] == {
+        "total": 8,
+        "christmas_reserve": 4,
+        "incarnation_fixed": 1,
+        "next_season_redemption_and_temptation": 3,
+    }
+    items = intake["items"]
+    assert [item["research_id"] for item in items] == ["A05", "A22", "A26", "A36", "A10", "A07", "A08", "A14"]
+    assert len({item["publication_id"] for item in items}) == len(items)
+    for item in items:
+        assert item["status"] == "PROVIDER_INERT_VERIFIED_INTAKE"
+        assert item["source_span_sha256"] == digest(item["source_span"])
+        assert item["translation_sha256"] == digest(item["russian_text"])
+        assert item["preview_html_sha256"] == digest(item["html_text"])
+        rendered = validate_format_a_html(item["html_text"])
+        assert rendered.body_text == item["russian_text"]
+        assert rendered.utf16_length == item["rendered_chars"]
+        assert item["formal_rights_clearance"] is False
+        assert item["dedup_checked_corpora"] == 540
+        assert item["dedup_text_hits"] == item["dedup_id_hits"] == 0
+        assert item["dedup_state_ref"] == "d9f0eaf06e2eef43d90c90d2b7205ed9aba0d702"
+        assert item["manual_channel_export_status"] == "UNAVAILABLE_OUTSIDE_GIT"
+        assert item["release_authorized"] is item["provider_writes_authorized"] is False
+
+    a10 = next(item for item in items if item["research_id"] == "A10")
+    assert a10["source_span"].endswith("Wonderful art thou O Jesus, and that shall be thy name for ever.")
+    assert "the reputed son of Joseph" in a10["source_span"]
+    assert "считавшийся сыном Иосифа" in a10["russian_text"]
+
+
 def test_contextual_l1_drafts_keep_editorial_text_out_of_quote_and_out_of_quote_sender():
     import pytest
 
