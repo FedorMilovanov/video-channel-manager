@@ -513,6 +513,24 @@ def _validate_active_v7_release(
             "release_state",
         )
     )
+    queue_posts = queue_payload.get("posts")
+    versioned_queue = versioned_queue or (
+        isinstance(queue_posts, list)
+        and any(
+            isinstance(post, dict)
+            and any(
+                key in post
+                for key in (
+                    "research_id",
+                    "source_span_sha256",
+                    "translation_sha256",
+                    "preview_html_sha256",
+                    "format_code",
+                )
+            )
+            for post in queue_posts
+        )
+    )
     versioned_review = any(
         key in review_payload
         for key in (

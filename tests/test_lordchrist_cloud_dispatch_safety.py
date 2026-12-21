@@ -277,6 +277,7 @@ def test_v7_activation_cannot_be_bypassed_by_stripping_queue_version_markers(tmp
     ("artifact", "marker"),
     [
         ("queue", "release_state"),
+        ("post", "research_id"),
         ("review", "queue_digest"),
         ("review", "release_authorized"),
         ("review", "candidate_state"),
@@ -294,6 +295,8 @@ def test_v7_release_markers_cannot_fall_back_to_legacy_dispatch_without_activati
     client = _real_repo_client(legacy_queue=True, quote_ledger=legacy_ledger)
     if artifact == "queue":
         client.quote_queue[marker] = "provider_inert_candidate"
+    elif artifact == "post":
+        client.quote_queue["posts"][0][marker] = "lordchrist-research-001"
     elif artifact == "review":
         client.quote_review[marker] = "sha256:" + "a" * 64 if marker.endswith("digest") else "candidate"
     elif artifact == "calendar":
