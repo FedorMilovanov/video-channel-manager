@@ -1475,8 +1475,8 @@ def _prepare_batch_provider_outcome(
     A caller must prove the exact protected claim and durably commit this result.
     """
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
-    if isinstance(predecessor_queue, QuoteBatchQueue) and root_ledger is None:
-        raise ValueError("chained quote batch outcome requires root v6 ledger")
+    if isinstance(predecessor_queue, QuoteBatchQueue) and (root_ledger is None or root_ledger_bytes is None):
+        raise ValueError("chained quote batch outcome requires exact root v6 ledger and bytes")
     if root_ledger_bytes is not None:
         if root_ledger is None:
             raise ValueError("root v6 ledger bytes require root v6 ledger")
