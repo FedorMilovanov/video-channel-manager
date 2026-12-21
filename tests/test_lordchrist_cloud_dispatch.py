@@ -257,8 +257,16 @@ def test_quote_batch_blocks_terminal_entries_after_pending_head(
             {"state": "skipped", "provider_effect": "impossible", "intent_id": "old-intent"},
             "skipped",
         ),
+        (
+            {
+                "state": "skipped",
+                "provider_effect": "impossible",
+                "attempted_at_utc": "2026-12-20T16:59:00Z",
+            },
+            "skipped",
+        ),
     ],
-    ids=["published-without-message-id", "skipped-with-residual-intent"],
+    ids=["published-without-message-id", "skipped-with-residual-intent", "skipped-with-attempt-time"],
 )
 def test_quote_batch_rejects_corrupt_orphan_terminal_history(
     tmp_path: Path, terminal_entry: dict[str, Any], state: str
