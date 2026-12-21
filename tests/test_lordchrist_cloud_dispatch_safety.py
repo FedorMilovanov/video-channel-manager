@@ -477,6 +477,38 @@ def test_legacy_dispatch_blocks_terminal_ledger_entry_after_first_pending_item(t
     assert client.dispatches == []
 
 
+def test_legacy_dispatch_rejects_stray_may_exist_ledger_entry(tmp_path: Path) -> None:
+    client = _RepoBackedClient(
+        quote_queue={"posts": [{"sequence": 1, "publication_id": "lordchrist-christmas-a47"}]},
+        quote_review={
+            "calendar": {
+                "slots": [
+                    {"scheduled_on": "2026-12-20", "slot": "evening", "publication_id": "lordchrist-christmas-a47"}
+                ]
+            }
+        },
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a47": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "intent_id": None,
+                    "attempted_at_utc": None,
+                },
+                "lordchrist-christmas-stray": {"state": "unknown", "provider_effect": "may_exist"},
+            }
+        },
+        charnock_calendar={"schema_version": 4, "calendar_status": "scheduled", "slots": []},
+    )
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == "unresolved_out_of_queue_entry:lordchrist-christmas-stray:unknown:may_exist"
+    assert client.dispatches == []
+
+
 @pytest.mark.parametrize(
     "entry_patch",
     [

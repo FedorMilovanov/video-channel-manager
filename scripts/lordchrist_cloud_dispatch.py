@@ -313,20 +313,16 @@ def _preflight_quote_ledger_entries(
             return None, DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
         state = str(entry.get("state", ""))
         effect = str(entry.get("provider_effect", ""))
-        is_stray_predecessor = (
-            known_publication_ids is None
-            or not isinstance(publication_id, str)
-            or (publication_id not in known_publication_ids)
+        is_stray = (predecessor_track and known_publication_ids is None) or (
+            known_publication_ids is not None
+            and (not isinstance(publication_id, str) or publication_id not in known_publication_ids)
         )
-        if (
-            predecessor_track
-            and is_stray_predecessor
-            and (state in {"dispatching", "unknown"} or effect == "may_exist")
-        ):
+        if is_stray and (state in {"dispatching", "unknown"} or effect == "may_exist"):
+            reason_prefix = "unresolved_v7_predecessor_entry" if predecessor_track else "unresolved_out_of_queue_entry"
             return None, DispatchDecision(
                 lane="quote-batch",
                 action="blocked",
-                reason=f"unresolved_v7_predecessor_entry:{publication_id}:{state}:{effect}",
+                reason=f"{reason_prefix}:{publication_id}:{state}:{effect}",
                 publication_id=publication_id if isinstance(publication_id, str) else None,
             )
         if state == "published":
@@ -839,7 +835,11 @@ def _evaluate_quote_batch(
     if boundary_reason is not None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason=boundary_reason)
     if v8_activation is None:
-        _, ledger_error = _preflight_quote_ledger_entries(entries, now_utc=now_utc)
+        _, ledger_error = _preflight_quote_ledger_entries(
+            entries,
+            now_utc=now_utc,
+            known_publication_ids=set(publication_ids),
+        )
         if ledger_error is not None:
             return ledger_error
 
