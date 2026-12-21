@@ -563,6 +563,7 @@ def preview_batch_schedule(root: Path, *, now: datetime, github_get: Any, github
         predecessor_ledger=predecessor,
         predecessor_ledger_bytes=raw_predecessor,
         now=now,
+        additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
     )
     if selection.publication_id is None:
         return {
@@ -892,6 +893,7 @@ def prepare_batch_intent_preview(
             predecessor_ledger=predecessor_ledger,
             predecessor_ledger_bytes=predecessor_ledger_bytes,
             now=now,
+            additional_ledgers=(root_ledger,) if root_ledger is not None else (),
         )
         if resolve_quote_slot(now) != scheduled_slot:
             raise ValueError("scheduled batch preview slot does not match the current window")
@@ -907,6 +909,7 @@ def prepare_batch_intent_preview(
             now=now,
             mode=mode,
             scheduled_slot=scheduled_slot,
+            additional_ledgers=(root_ledger,) if root_ledger is not None else (),
         )
     if selection.publication_id is None:
         raise ValueError(f"batch preview blocked: {selection.reason}")
@@ -1310,6 +1313,8 @@ def _persist_batch_intent(
     A push/readback failure is ambiguous and must be reconciled, not retried.
     """
     _require_canonical_batch_track(track)
+    if track != _V8_BATCH_TRACK and root_ledger_bytes is not None:
+        raise ValueError("root v6 ledger bytes are only valid for chained quote batches")
     queue, prepared, envelope = _validate_batch_intent(queue, prepared, envelope)
     before = QuoteBatchLedger.model_validate(before.model_dump(mode="json"))
     publication_id = envelope.publication_id
@@ -1464,6 +1469,7 @@ def _prepare_batch_provider_outcome(
     message: Any,
     observed_at: datetime,
     root_ledger: TelegramLedger | None = None,
+    root_ledger_bytes: bytes | None = None,
 ) -> tuple[QuoteBatchLedger, dict[str, Any]]:
     """Validate a provider response into a local outcome; never send or persist it.
 
@@ -1471,8 +1477,22 @@ def _prepare_batch_provider_outcome(
     A caller must prove the exact protected claim and durably commit this result.
     """
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
-    if isinstance(predecessor_queue, QuoteBatchQueue) and root_ledger is None:
-        raise ValueError("chained quote batch outcome requires root v6 ledger")
+    if isinstance(predecessor_queue, QuoteBatchQueue):
+        if root_ledger is None or root_ledger_bytes is None:
+            raise ValueError("chained quote batch outcome requires exact root v6 ledger and bytes")
+    elif root_ledger is not None or root_ledger_bytes is not None:
+        raise ValueError("root v6 ledger arguments are only valid for chained quote batches")
+    if root_ledger_bytes is not None:
+        if root_ledger is None:
+            raise ValueError("root v6 ledger bytes require root v6 ledger")
+        try:
+            parsed_root = TelegramLedger.model_validate(
+                json.loads(root_ledger_bytes, object_pairs_hook=unique_json_object)
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("invalid root v6 ledger bytes") from exc
+        if parsed_root != root_ledger:
+            raise ValueError("root v6 ledger differs from exact root ledger bytes")
     proof = verify_predecessor_terminal(
         predecessor_queue, predecessor_ledger, raw_ledger_bytes=predecessor_ledger_bytes
     )
@@ -1537,23 +1557,6 @@ def _prepare_batch_provider_outcome(
     }
 
 
-def _require_exact_root_v6_ledger_model(
-    root_ledger: TelegramLedger | None,
-    root_ledger_bytes: bytes | None,
-) -> None:
-    """Bind the in-memory v6 ancestor to the exact protected-ledger bytes."""
-    if root_ledger is None or not isinstance(root_ledger_bytes, bytes):
-        raise ValueError("v8 batch outcome requires exact root v6 ledger bytes and model")
-    try:
-        parsed = TelegramLedger.model_validate(
-            json.loads(root_ledger_bytes.decode("utf-8"), object_pairs_hook=unique_json_object)
-        )
-    except (TypeError, UnicodeDecodeError, ValueError) as exc:
-        raise ValueError("v8 batch outcome requires valid root v6 ledger bytes") from exc
-    if parsed != root_ledger:
-        raise ValueError("root v6 ledger model differs from exact root v6 ledger bytes")
-
-
 def _persist_batch_provider_outcome(
     root: Path,
     queue: QuoteBatchQueue,
@@ -1575,9 +1578,12 @@ def _persist_batch_provider_outcome(
     primitive alone is not an admission check or a complete live writer.
     """
     _require_canonical_batch_track(track)
-    queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     if track == _V8_BATCH_TRACK:
-        _require_exact_root_v6_ledger_model(root_ledger, root_ledger_bytes)
+        if root_ledger is None or root_ledger_bytes is None or not isinstance(predecessor_queue, QuoteBatchQueue):
+            raise ValueError("v8 batch outcome requires exact root v6 ledger and bytes")
+    elif isinstance(predecessor_queue, QuoteBatchQueue) or root_ledger is not None or root_ledger_bytes is not None:
+        raise ValueError("root v6 ledger arguments are only valid for chained quote batches")
+    queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     updated, outcome = _prepare_batch_provider_outcome(
         queue,
         ledger,
@@ -1588,6 +1594,7 @@ def _persist_batch_provider_outcome(
         message=message,
         observed_at=observed_at,
         root_ledger=root_ledger,
+        root_ledger_bytes=root_ledger_bytes,
     )
     state_root = root.resolve() / STATE_PATH
     if state_root.resolve() != state_root:
@@ -1797,6 +1804,7 @@ def _send_committed_batch(
             predecessor_ledger=predecessor_ledger,
             predecessor_ledger_bytes=predecessor_ledger_bytes,
             now=now,
+            additional_ledgers=(root_ledger,) if root_ledger is not None else (),
         )
         if selection.publication_id != envelope.publication_id:
             raise ValueError(f"batch dispatch is not the planned strict-next item: {selection.reason}")
@@ -2092,6 +2100,7 @@ def initialize_batch_ledger(
             predecessor_ledger=predecessor,
             predecessor_ledger_bytes=raw_predecessor,
             now=now,
+            additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
         )
         if selection.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization requires the planned strict-next item")
@@ -2137,6 +2146,7 @@ def initialize_batch_ledger(
             predecessor_ledger=predecessor,
             predecessor_ledger_bytes=raw_predecessor,
             now=now,
+            additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
         )
         if selected.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization selection changed before state write")

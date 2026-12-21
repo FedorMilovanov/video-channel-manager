@@ -484,20 +484,58 @@ def _evaluate_quote_batch(
             lane="quote-batch", action="blocked", reason=f"missing_ledger_entry:{missing_id}", publication_id=missing_id
         )
     for publication_id, entry in entries.items():
-        if publication_id in expected_publication_ids:
-            continue
         if not isinstance(entry, dict):
             return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason="invalid_ledger_entry")
         state = str(entry.get("state", ""))
         effect = str(entry.get("provider_effect", ""))
-        if (state, effect) in {("published", "verified"), ("skipped", "impossible")}:
+        if state == "published":
+            message_id = entry.get("message_id")
+            if effect != "verified" or type(message_id) is not int or message_id <= 0:
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"corrupt_terminal_entry:{publication_id}:{state}:{effect}",
+                    publication_id=publication_id if isinstance(publication_id, str) else None,
+                )
             continue  # Keep terminal history; published records still count toward the daily cap.
-        return DispatchDecision(
-            lane="quote-batch",
-            action="blocked",
-            reason=f"unresolved_ledger_entry_not_in_queue:{publication_id}:{state}:{effect}",
-            publication_id=publication_id if isinstance(publication_id, str) else None,
-        )
+        if state == "skipped":
+            if (
+                effect != "impossible"
+                or entry.get("intent_id") is not None
+                or entry.get("attempted_at_utc") is not None
+                or entry.get("message_id") is not None
+                or entry.get("message_url") is not None
+                or entry.get("published_at_utc") is not None
+            ):
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"corrupt_terminal_entry:{publication_id}:{state}:{effect}",
+                    publication_id=publication_id if isinstance(publication_id, str) else None,
+                )
+            continue
+        if publication_id not in expected_publication_ids:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"unresolved_ledger_entry_not_in_queue:{publication_id}:{state}:{effect}",
+                publication_id=publication_id if isinstance(publication_id, str) else None,
+            )
+        if (
+            state != "pending"
+            or effect not in _UNTOUCHED_PENDING_EFFECTS
+            or entry.get("intent_id") is not None
+            or entry.get("attempted_at_utc") is not None
+            or entry.get("message_id") is not None
+            or entry.get("message_url") is not None
+            or entry.get("published_at_utc") is not None
+        ):
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"unresolved_no_retry:{publication_id}:{state}:{effect}",
+                publication_id=publication_id if isinstance(publication_id, str) else None,
+            )
 
     boundary_reason = quote_calendar_boundary_block_reason(calendar_slots)
     if boundary_reason is not None:
@@ -536,7 +574,7 @@ def _evaluate_quote_batch(
                 reason="duplicate_message_id_across_tracks",
             )
 
-    # Keep strict sequence, but inspect later queue entries before dispatching.
+    # Preserve strict order: terminal history can only precede the pending suffix.
     target_id: str | None = None
     for post in sorted(posts, key=lambda item: int(item.get("sequence", 0))):
         pub_id = post.get("publication_id")
@@ -546,41 +584,15 @@ def _evaluate_quote_batch(
         if not isinstance(post_entry, dict):
             return DispatchDecision(lane="quote-batch", action="blocked", reason=f"missing_ledger_entry:{pub_id}")
         state = str(post_entry.get("state", ""))
-        effect = str(post_entry.get("provider_effect", ""))
-        if state == "published":
-            message_id = post_entry.get("message_id")
-            if effect != "verified" or type(message_id) is not int or message_id <= 0:
+        if state in {"published", "skipped"}:
+            if target_id is not None:
                 return DispatchDecision(
                     lane="quote-batch",
                     action="blocked",
-                    reason=f"corrupt_terminal_entry:{pub_id}:{state}:{effect}",
+                    reason=f"terminal_entry_after_pending:{pub_id}:{state}",
                     publication_id=pub_id,
                 )
             continue
-        if state == "skipped":
-            if effect != "impossible":
-                return DispatchDecision(
-                    lane="quote-batch",
-                    action="blocked",
-                    reason=f"corrupt_terminal_entry:{pub_id}:{state}:{effect}",
-                    publication_id=pub_id,
-                )
-            continue
-        if (
-            state != "pending"
-            or effect not in _UNTOUCHED_PENDING_EFFECTS
-            or post_entry.get("intent_id") is not None
-            or post_entry.get("attempted_at_utc") is not None
-            or post_entry.get("message_id") is not None
-            or post_entry.get("message_url") is not None
-            or post_entry.get("published_at_utc") is not None
-        ):
-            return DispatchDecision(
-                lane="quote-batch",
-                action="blocked",
-                reason=f"unresolved_no_retry:{pub_id}:{state}:{effect}",
-                publication_id=pub_id,
-            )
         if target_id is None:
             target_id = pub_id
 

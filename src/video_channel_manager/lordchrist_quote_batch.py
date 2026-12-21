@@ -319,6 +319,8 @@ class QuoteBatchQueue(BaseModel):
             raise ValueError("duplicate research_id in quote batch")
         if len({post.source_span_sha256 for post in self.posts}) != len(self.posts):
             raise ValueError("duplicate source_span_sha256 in quote batch")
+        if len({post.translation_sha256 for post in self.posts}) != len(self.posts):
+            raise ValueError("duplicate translation_sha256 in quote batch")
         return self
 
     @property
@@ -640,6 +642,16 @@ def quote_daily_slot_closed_reason(
             raise ValueError("exactly one predecessor ledger is required")
         predecessor_obj = legacy_predecessors[0]
         successors = [ledger for ledger in ledgers if ledger is not predecessor_obj]
+    seen_digests: set[str] = set()
+    for daily_ledger in ledgers:
+        if daily_ledger.queue_digest in seen_digests:
+            raise ValueError("duplicate ledger in daily budget calculation")
+        seen_digests.add(daily_ledger.queue_digest)
+    if (
+        isinstance(predecessor_queue, QuoteBatchQueue)
+        and sum(isinstance(ledger, TelegramLedger) for ledger in ledgers) > 1
+    ):
+        raise ValueError("at most one root legacy ledger is permitted in chained daily budget calculation")
     proof = verify_predecessor_terminal(predecessor_queue, predecessor_obj, raw_ledger_bytes=predecessor_ledger_bytes)
     for ledger in successors:
         if isinstance(ledger, QuoteBatchLedger) and (
@@ -896,6 +908,7 @@ def preview_batch_next(
     mode: DispatchMode,
     scheduled_slot: ScheduledSlot | None = None,
     max_daily_quotes: int = 1,
+    additional_ledgers: Sequence[TelegramLedger | QuoteBatchLedger] = (),
 ) -> QuoteBatchNextPreview:
     """Select a strict-next candidate from one exact snapshot, without mutation.
 
@@ -967,8 +980,20 @@ def preview_batch_next(
     current = _require_aware(now, "now")
     if mode == "scheduled" and resolve_quote_slot(current) != scheduled_slot:
         return QuoteBatchNextPreview(None, "scheduled slot is not open; no catch-up")
+    validated_additional = tuple(
+        QuoteBatchLedger.model_validate(item.model_dump(mode="json"))
+        if isinstance(item, QuoteBatchLedger)
+        else TelegramLedger.model_validate(item.model_dump(mode="json"))
+        for item in additional_ledgers
+    )
+    all_daily_ledgers = [predecessor_ledger, *validated_additional, ledger]
+    seen_digests: set[str] = set()
+    for daily_ledger in all_daily_ledgers:
+        if daily_ledger.queue_digest in seen_digests:
+            raise ValueError("duplicate ledger in daily budget calculation")
+        seen_digests.add(daily_ledger.queue_digest)
     reason = quote_daily_slot_closed_reason(
-        [predecessor_ledger, ledger],
+        all_daily_ledgers,
         mode=mode,
         scheduled_slot=scheduled_slot,
         now=current,
@@ -992,6 +1017,7 @@ def preview_planned_batch_next(
     predecessor_ledger: TelegramLedger | QuoteBatchLedger,
     predecessor_ledger_bytes: bytes,
     now: datetime,
+    additional_ledgers: Sequence[TelegramLedger | QuoteBatchLedger] = (),
 ) -> QuoteBatchNextPreview:
     """Advisory selection for the current calendar slot, never a dispatch authorization.
 
@@ -1019,6 +1045,7 @@ def preview_planned_batch_next(
         mode="scheduled",
         scheduled_slot=slot,
         max_daily_quotes=3,
+        additional_ledgers=additional_ledgers,
     )
     if result.publication_id is not None and result.publication_id != planned.publication_id:
         return QuoteBatchNextPreview(None, "planned quote is not strict-next; reconcile missed slot without catch-up")

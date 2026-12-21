@@ -197,6 +197,93 @@ def test_quote_dispatcher_blocks_unproved_partial_midday_boundaries(
     assert client.dispatches == []
 
 
+@pytest.mark.parametrize(
+    ("terminal_entry", "state"),
+    [
+        (
+            {
+                "state": "published",
+                "provider_effect": "verified",
+                "message_id": 1663,
+                "published_at_utc": "2026-12-20T17:00:00Z",
+            },
+            "published",
+        ),
+        (
+            {
+                "state": "skipped",
+                "provider_effect": "impossible",
+                "intent_id": None,
+                "attempted_at_utc": None,
+                "published_at_utc": None,
+            },
+            "skipped",
+        ),
+    ],
+    ids=["published-after-pending", "skipped-after-pending"],
+)
+def test_quote_batch_blocks_terminal_entries_after_pending_head(
+    tmp_path: Path, terminal_entry: dict[str, Any], state: str
+) -> None:
+    client = FakeGitHubClient(
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": {
+                    "state": "pending",
+                    "provider_effect": "impossible",
+                    "published_at_utc": None,
+                },
+                "lordchrist-christmas-a47": terminal_entry,
+            }
+        }
+    )
+    now_utc = datetime(2026, 12, 20, 20, 10, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert quote["reason"] == f"terminal_entry_after_pending:lordchrist-christmas-a47:{state}"
+    assert client.dispatches == []
+
+
+@pytest.mark.parametrize(
+    ("terminal_entry", "state"),
+    [
+        (
+            {"state": "published", "provider_effect": "verified", "message_id": None},
+            "published",
+        ),
+        (
+            {"state": "skipped", "provider_effect": "impossible", "intent_id": "old-intent"},
+            "skipped",
+        ),
+    ],
+    ids=["published-without-message-id", "skipped-with-residual-intent"],
+)
+def test_quote_batch_rejects_corrupt_orphan_terminal_history(
+    tmp_path: Path, terminal_entry: dict[str, Any], state: str
+) -> None:
+    client = FakeGitHubClient(
+        quote_ledger={
+            "entries": {
+                "lordchrist-christmas-a01": {"state": "pending", "provider_effect": "impossible"},
+                "lordchrist-christmas-a47": {"state": "pending", "provider_effect": "impossible"},
+                "lordchrist-christmas-stray": terminal_entry,
+            }
+        }
+    )
+    now_utc = datetime(2026, 12, 20, 20, 10, tzinfo=MSK).astimezone(UTC)
+
+    quote = _lane(cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True), "quote-batch")
+
+    assert quote["action"] == "blocked"
+    assert (
+        quote["reason"]
+        == f"corrupt_terminal_entry:lordchrist-christmas-stray:{state}:{terminal_entry['provider_effect']}"
+    )
+    assert client.dispatches == []
+
+
 @pytest.mark.parametrize("state,effect", [("claimed", "none"), ("sent", "may_exist"), ("unknown", "uncertain")])
 def test_quote_batch_refuses_blind_retry_on_unresolved_entry(tmp_path: Path, state: str, effect: str) -> None:
     client = FakeGitHubClient(

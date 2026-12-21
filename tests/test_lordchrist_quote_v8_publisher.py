@@ -637,6 +637,7 @@ def test_v8_uncertain_outcome_never_retries_and_blocks_cross_track_and_charnock(
         message=None,
         observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
         root_ledger=v6_ledger,
+        root_ledger_bytes=v6_bytes,
     )
     assert outcome["state"] == "unknown"
     assert outcome["provider_effect"] == "may_exist"
@@ -659,6 +660,7 @@ def test_v8_uncertain_outcome_never_retries_and_blocks_cross_track_and_charnock(
         },
         observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
         root_ledger=v6_ledger,
+        root_ledger_bytes=v6_bytes,
     )
     assert replayed_outcome["state"] == "unknown"
     assert replayed_outcome["provider_effect"] == "may_exist"
@@ -823,7 +825,7 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
             )
 
         # Missing or tampered root v6 ledger bytes must fail closed before writing outcome.
-        with pytest.raises(ValueError, match="root v6 ledger bytes"):
+        with pytest.raises(ValueError, match="root v6 ledger and bytes"):
             publisher._persist_batch_provider_outcome(
                 ws,
                 v8_ctx.queue,
@@ -852,34 +854,6 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
                 root_ledger=v6_ledger,
                 root_ledger_bytes=v6_bytes + b" ",
             )
-        # Exact v6 bytes cannot be paired with a different valid in-memory root model.
-        reused_v6_message_id = next(
-            entry.message_id for entry in v6_ledger.entries.values() if entry.message_id is not None
-        )
-        mismatched_root_ledger = TelegramLedger.model_validate({**v6_ledger.model_dump(mode="json"), "entries": {}})
-        _, exact_plain, exact_entities = publisher.make_rendered_batch(v8_ctx.queue.posts[0])
-        with pytest.raises(ValueError, match="root v6 ledger model differs from exact root v6 ledger bytes"):
-            publisher._persist_batch_provider_outcome(
-                ws,
-                v8_ctx.queue,
-                prepared,
-                envelope,
-                predecessor_queue=v7_queue,
-                predecessor_ledger=v7_ledger,
-                predecessor_ledger_bytes=v7_bytes,
-                message={
-                    "chat": {"id": publisher.EXPECTED_CHAT_ID, "username": "lordchrist", "type": "channel"},
-                    "text": exact_plain,
-                    "entities": exact_entities,
-                    "message_id": reused_v6_message_id,
-                },
-                observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
-                track=publisher._V8_BATCH_TRACK,
-                root_ledger=mismatched_root_ledger,
-                root_ledger_bytes=v6_bytes,
-            )
-        assert not (state_root / publisher.V8_DISPATCH_DIR / "50700000200-1/outcome.json").exists()
-
         # Record uncertain outcome (timeout) -> v8 ledger stays unknown/may_exist; v6 & v7 untouched.
         outcome = publisher._persist_batch_provider_outcome(
             ws,
@@ -923,3 +897,453 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
     # Verify rendered HTML matches Format-A for A12.
     rich, plain, _entities = publisher.make_rendered_batch(v8_ctx.queue.posts[0])
     assert plain == validate_format_a_html(rich).plain_text
+
+
+def test_v8_outcome_rejects_mismatched_root_v6_ledger_model_and_bytes(tmp_path: Path) -> None:
+    """Exact protected v6 bytes paired with a forged empty root_ledger must fail before outcome write."""
+    ws, state_root, v6_queue, v6_ledger, v6_bytes, v7_queue, v7_ledger, v7_bytes, _v8q = _setup_workspace(
+        tmp_path,
+        activate_v8=True,
+    )
+    v8_ctx = publisher.load_v8_release_context(ws)
+    assert v8_ctx is not None
+    v8_pending = publisher._pending_batch_ledger(v8_ctx.queue)
+    (state_root / V8_REL).write_text(v8_pending.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    _git(state_root, "add", V8_REL.as_posix())
+    _git(state_root, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "init v8")
+    _git(state_root, "push", "origin", "state/lordchrist-telegram")
+
+    now = datetime(2026, 12, 21, 20, 15, tzinfo=MSK).astimezone(UTC)
+    envelope, prepared = publisher.prepare_batch_intent_preview(
+        v8_ctx.queue,
+        v8_pending,
+        predecessor_queue=v7_queue,
+        predecessor_ledger=v7_ledger,
+        predecessor_ledger_bytes=v7_bytes,
+        item=v8_ctx.items["lordchrist-christmas-a12"],
+        review_path=publisher.V8_REVIEW_PATH.as_posix(),
+        review_bytes=v8_ctx.review_bytes,
+        github_get=lambda *a, **k: {},
+        github_token="",
+        target=_make_target_proof(now),
+        mode="scheduled",
+        scheduled_slot="evening",
+        expected_id=None,
+        now=now,
+        run_id="50700000201",
+        run_attempt="1",
+        github_sha=SHA,
+        github_workflow_sha=SHA,
+        calendar=v8_ctx.calendar,
+        activation_version=2,
+        root_queue=v6_queue,
+        root_ledger=v6_ledger,
+        root_ledger_bytes=v6_bytes,
+    )
+    reused_v6_mid = next(entry.message_id for entry in v6_ledger.entries.values() if entry.message_id is not None)
+    forged_root = TelegramLedger(
+        schema_name=v6_ledger.schema_name,
+        schema_version=v6_ledger.schema_version,
+        project_key=v6_ledger.project_key,
+        channel_username=v6_ledger.channel_username,
+        queue_digest=v6_ledger.queue_digest,
+        entries={
+            key: LedgerEntry(publication_id=key, payload_sha256=entry.payload_sha256)
+            for key, entry in v6_ledger.entries.items()
+        },
+    )
+    _, plain, entities = publisher.make_rendered_batch(v8_ctx.queue.posts[0])
+    reused_message = {
+        "message_id": reused_v6_mid,
+        "chat": {"id": publisher.EXPECTED_CHAT_ID, "username": "lordchrist", "type": "channel"},
+        "text": plain,
+        "entities": [entity.model_dump(mode="json", exclude_none=True) for entity in entities],
+    }
+    with (
+        patch.object(publisher, "_require_state_origin", return_value=None),
+        patch(
+            "video_channel_manager.telegram_multichannel_cli._require_state_origin",
+            return_value=None,
+        ),
+    ):
+        publisher._persist_batch_intent(
+            ws,
+            v8_ctx.queue,
+            v8_pending,
+            prepared,
+            envelope,
+            predecessor_ledger_bytes=v7_bytes,
+            track=publisher._V8_BATCH_TRACK,
+            root_ledger_bytes=v6_bytes,
+        )
+        publisher._consume_batch_intent(
+            ws,
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            track=publisher._V8_BATCH_TRACK,
+        )
+        with pytest.raises(ValueError, match="root v6 ledger differs from exact root ledger bytes"):
+            publisher._persist_batch_provider_outcome(
+                ws,
+                v8_ctx.queue,
+                prepared,
+                envelope,
+                predecessor_queue=v7_queue,
+                predecessor_ledger=v7_ledger,
+                predecessor_ledger_bytes=v7_bytes,
+                message=reused_message,
+                observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+                track=publisher._V8_BATCH_TRACK,
+                root_ledger=forged_root,
+                root_ledger_bytes=v6_bytes,
+            )
+    assert not (state_root / publisher.V8_DISPATCH_DIR / "50700000201-1/outcome.json").exists()
+    persisted_v8 = QuoteBatchLedger.model_validate_json((state_root / V8_REL).read_text(encoding="utf-8"))
+    assert persisted_v8.entries["lordchrist-christmas-a12"].state == "dispatching"
+    # Direct helper checks: missing root_ledger, missing root_ledger_bytes, or corrupt bytes fail closed.
+    with pytest.raises(ValueError, match="chained quote batch outcome requires exact root v6 ledger and bytes"):
+        publisher._prepare_batch_provider_outcome(
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v7_queue,
+            predecessor_ledger=v7_ledger,
+            predecessor_ledger_bytes=v7_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+            root_ledger=None,
+            root_ledger_bytes=v6_bytes,
+        )
+    with pytest.raises(ValueError, match="chained quote batch outcome requires exact root v6 ledger and bytes"):
+        publisher._prepare_batch_provider_outcome(
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v7_queue,
+            predecessor_ledger=v7_ledger,
+            predecessor_ledger_bytes=v7_bytes,
+            message=reused_message,
+            observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+            root_ledger=forged_root,
+            root_ledger_bytes=None,
+        )
+    with pytest.raises(ValueError, match="invalid root v6 ledger bytes"):
+        publisher._prepare_batch_provider_outcome(
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v7_queue,
+            predecessor_ledger=v7_ledger,
+            predecessor_ledger_bytes=v7_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+            root_ledger=v6_ledger,
+            root_ledger_bytes=b"{corrupt",
+        )
+
+
+def test_v8_daily_budget_and_manual_lock_include_root_v6_ledger(tmp_path: Path) -> None:
+    """Root v6 publications on the same Moscow date must count toward v8 daily cap and manual lock."""
+    from video_channel_manager.lordchrist_quote_batch import preview_planned_batch_next
+
+    ws, _state_root, v6_queue, v6_ledger, _v6_bytes, v7_queue, v7_ledger, _v7_bytes, _v8q = _setup_workspace(
+        tmp_path,
+        activate_v8=True,
+    )
+    v8_ctx = publisher.load_v8_release_context(ws)
+    assert v8_ctx is not None
+    v8_pending = publisher._pending_batch_ledger(v8_ctx.queue)
+    now = datetime(2026, 12, 21, 20, 15, tzinfo=MSK).astimezone(UTC)
+
+    # Case 1: v6 manual post on 2026-12-21 closes the scheduled v8 evening slot.
+    v6_manual = v6_ledger.model_copy(deep=True)
+    last_v6_key = list(v6_manual.entries)[-1]
+    v6_manual.entries[last_v6_key].published_at_utc = datetime(2026, 12, 21, 10, 5, tzinfo=MSK).astimezone(UTC)
+    v6_manual.entries[last_v6_key].dispatch_mode = "manual"
+    v6_manual.entries[last_v6_key].scheduled_slot = None
+    v6_manual_bytes = (v6_manual.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v7_q_manual = v7_queue.model_copy(update={"predecessor_ledger_sha256": sha256_prefixed(v6_manual_bytes)})
+    v7_l_manual = v7_ledger.model_copy(
+        update={
+            "predecessor_ledger_sha256": sha256_prefixed(v6_manual_bytes),
+            "queue_digest": v7_q_manual.digest,
+        }
+    )
+    v7_l_manual_bytes = (v7_l_manual.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v8_q_manual = v8_ctx.queue.model_copy(
+        update={
+            "predecessor_queue_digest": v7_q_manual.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(v7_l_manual_bytes),
+        }
+    )
+    v8_cal_manual = v8_ctx.calendar.model_copy(update={"queue_digest": v8_q_manual.digest})
+    v8_l_manual = v8_pending.model_copy(
+        update={
+            "predecessor_queue_digest": v7_q_manual.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(v7_l_manual_bytes),
+            "queue_digest": v8_q_manual.digest,
+        }
+    )
+    manual_preview = preview_planned_batch_next(
+        v8_cal_manual,
+        v8_q_manual,
+        v8_l_manual,
+        predecessor_queue=v7_q_manual,
+        predecessor_ledger=v7_l_manual,
+        predecessor_ledger_bytes=v7_l_manual_bytes,
+        now=now,
+        additional_ledgers=(v6_manual,),
+    )
+    assert manual_preview.publication_id is None
+    assert "manual quote publication already verified" in manual_preview.reason
+
+    # Duplicate additional_ledgers must fail closed instead of double-counting receipts.
+    with pytest.raises(ValueError, match="duplicate ledger in daily budget calculation"):
+        preview_planned_batch_next(
+            v8_cal_manual,
+            v8_q_manual,
+            v8_l_manual,
+            predecessor_queue=v7_q_manual,
+            predecessor_ledger=v7_l_manual,
+            predecessor_ledger_bytes=v7_l_manual_bytes,
+            now=now,
+            additional_ledgers=(v6_manual, v6_manual),
+        )
+
+    # Case 2: v6(evening) + v7(morning + midday) = 3 verified posts on 2026-12-21 blocks a 4th v8 post.
+    v6_cap = v6_manual.model_copy(deep=True)
+    v6_cap.entries[last_v6_key].dispatch_mode = "scheduled"
+    v6_cap.entries[last_v6_key].scheduled_slot = "evening"
+    v6_cap_bytes = (v6_cap.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v7_q_cap = v7_queue.model_copy(update={"predecessor_ledger_sha256": sha256_prefixed(v6_cap_bytes)})
+    v7_l_cap = v7_ledger.model_copy(deep=True).model_copy(
+        update={
+            "predecessor_ledger_sha256": sha256_prefixed(v6_cap_bytes),
+            "queue_digest": v7_q_cap.digest,
+        }
+    )
+    v7_l_cap.entries["lordchrist-christmas-a01"].published_at_utc = datetime(
+        2026, 12, 21, 10, 10, tzinfo=MSK
+    ).astimezone(UTC)
+    v7_l_cap.entries["lordchrist-christmas-a01"].scheduled_slot = "morning"
+    v7_l_cap.entries["lordchrist-christmas-a47"].published_at_utc = datetime(
+        2026, 12, 21, 15, 10, tzinfo=MSK
+    ).astimezone(UTC)
+    v7_l_cap.entries["lordchrist-christmas-a47"].scheduled_slot = "midday"
+    v7_l_cap_bytes = (v7_l_cap.model_dump_json(indent=2) + "\n").encode("utf-8")
+    v8_q_cap = v8_ctx.queue.model_copy(
+        update={
+            "predecessor_queue_digest": v7_q_cap.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(v7_l_cap_bytes),
+        }
+    )
+    v8_cal_cap = v8_ctx.calendar.model_copy(update={"queue_digest": v8_q_cap.digest})
+    v8_l_cap = v8_pending.model_copy(
+        update={
+            "predecessor_queue_digest": v7_q_cap.digest,
+            "predecessor_ledger_sha256": sha256_prefixed(v7_l_cap_bytes),
+            "queue_digest": v8_q_cap.digest,
+        }
+    )
+    cap_preview = preview_planned_batch_next(
+        v8_cal_cap,
+        v8_q_cap,
+        v8_l_cap,
+        predecessor_queue=v7_q_cap,
+        predecessor_ledger=v7_l_cap,
+        predecessor_ledger_bytes=v7_l_cap_bytes,
+        now=now,
+        additional_ledgers=(v6_cap,),
+    )
+    assert cap_preview.publication_id is None
+    assert "3 quote publications are already verified" in cap_preview.reason
+
+    # Same protection through prepare_batch_intent_preview with a review bound to v8_cal_cap.
+    review_cap = json.loads(v8_ctx.review_bytes.decode("utf-8"))
+    review_cap["calendar"] = v8_cal_cap.model_dump(mode="json")
+    review_cap_bytes = (json.dumps(review_cap, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    with pytest.raises(ValueError, match="3 quote publications are already verified"):
+        publisher.prepare_batch_intent_preview(
+            v8_q_cap,
+            v8_l_cap,
+            predecessor_queue=v7_q_cap,
+            predecessor_ledger=v7_l_cap,
+            predecessor_ledger_bytes=v7_l_cap_bytes,
+            item=v8_ctx.items["lordchrist-christmas-a12"],
+            review_path=publisher.V8_REVIEW_PATH.as_posix(),
+            review_bytes=review_cap_bytes,
+            github_get=lambda *a, **k: {},
+            github_token="",
+            target=_make_target_proof(now),
+            mode="scheduled",
+            scheduled_slot="evening",
+            expected_id=None,
+            now=now,
+            run_id="50700000301",
+            run_attempt="1",
+            github_sha=SHA,
+            github_workflow_sha=SHA,
+            calendar=v8_cal_cap,
+            activation_version=2,
+            root_queue=v6_queue,
+            root_ledger=v6_cap,
+            root_ledger_bytes=v6_cap_bytes,
+        )
+
+
+def test_daily_budget_rejects_duplicate_and_extra_root_ledgers(tmp_path: Path) -> None:
+    """Direct quote_daily_slot_closed_reason must reject duplicate digests and extra legacy ledgers."""
+    from video_channel_manager.lordchrist_quote_batch import quote_daily_slot_closed_reason
+
+    ws, _state_root, _v6_queue, v6_ledger, _v6_bytes, v7_queue, v7_ledger, v7_bytes, _v8q = _setup_workspace(
+        tmp_path,
+        activate_v8=True,
+    )
+    v8_ctx = publisher.load_v8_release_context(ws)
+    assert v8_ctx is not None
+    v8_pending = publisher._pending_batch_ledger(v8_ctx.queue)
+    now = datetime(2026, 12, 21, 20, 15, tzinfo=MSK).astimezone(UTC)
+
+    v6_today = v6_ledger.model_copy(deep=True)
+    first_key = next(iter(v6_today.entries))
+    v6_today.entries[first_key].published_at_utc = datetime(2026, 12, 21, 10, 15, tzinfo=MSK).astimezone(UTC)
+    v6_today.entries[first_key].dispatch_mode = "scheduled"
+    v6_today.entries[first_key].scheduled_slot = "morning"
+    v6_today = TelegramLedger.model_validate(v6_today.model_dump(mode="json"))
+
+    with pytest.raises(ValueError, match="duplicate ledger in daily budget calculation"):
+        quote_daily_slot_closed_reason(
+            [v7_ledger, v6_today, v6_today, v8_pending],
+            mode="scheduled",
+            scheduled_slot="evening",
+            now=now,
+            max_daily_quotes=2,
+            predecessor_queue=v7_queue,
+            predecessor_ledger_bytes=v7_bytes,
+        )
+
+    with pytest.raises(ValueError, match="duplicate ledger in daily budget calculation"):
+        quote_daily_slot_closed_reason(
+            [v7_ledger, v8_pending, v8_pending],
+            mode="scheduled",
+            scheduled_slot="evening",
+            now=now,
+            max_daily_quotes=2,
+            predecessor_queue=v7_queue,
+            predecessor_ledger_bytes=v7_bytes,
+        )
+
+    extra_legacy = v6_today.model_copy(deep=True)
+    extra_legacy.queue_digest = "sha256:" + "f" * 64
+    extra_legacy = TelegramLedger.model_validate(extra_legacy.model_dump(mode="json"))
+    with pytest.raises(ValueError, match="at most one root legacy ledger is permitted"):
+        quote_daily_slot_closed_reason(
+            [v7_ledger, v6_today, extra_legacy, v8_pending],
+            mode="scheduled",
+            scheduled_slot="evening",
+            now=now,
+            max_daily_quotes=3,
+            predecessor_queue=v7_queue,
+            predecessor_ledger_bytes=v7_bytes,
+        )
+
+
+def test_batch_track_and_root_ledger_args_must_match(tmp_path: Path) -> None:
+    """Reject mismatched track/predecessor combinations and stray root ledger arguments."""
+    ws, _state_root, v6_queue, v6_ledger, v6_bytes, v7_queue, v7_ledger, v7_bytes, _v8q = _setup_workspace(
+        tmp_path,
+        activate_v8=True,
+    )
+    v8_ctx = publisher.load_v8_release_context(ws)
+    assert v8_ctx is not None
+    v8_pending = publisher._pending_batch_ledger(v8_ctx.queue)
+    now = datetime(2026, 12, 21, 20, 15, tzinfo=MSK).astimezone(UTC)
+    envelope, prepared = publisher.prepare_batch_intent_preview(
+        v8_ctx.queue,
+        v8_pending,
+        predecessor_queue=v7_queue,
+        predecessor_ledger=v7_ledger,
+        predecessor_ledger_bytes=v7_bytes,
+        item=v8_ctx.items["lordchrist-christmas-a12"],
+        review_path=publisher.V8_REVIEW_PATH.as_posix(),
+        review_bytes=v8_ctx.review_bytes,
+        github_get=lambda *a, **k: {},
+        github_token="",
+        target=_make_target_proof(now),
+        mode="scheduled",
+        scheduled_slot="evening",
+        expected_id=None,
+        now=now,
+        run_id="50700000401",
+        run_attempt="1",
+        github_sha=SHA,
+        github_workflow_sha=SHA,
+        calendar=v8_ctx.calendar,
+        activation_version=2,
+        root_queue=v6_queue,
+        root_ledger=v6_ledger,
+        root_ledger_bytes=v6_bytes,
+    )
+
+    # _persist_batch_intent forbids stray root_ledger_bytes on non-v8 track.
+    with pytest.raises(ValueError, match="root v6 ledger bytes are only valid for chained quote batches"):
+        publisher._persist_batch_intent(
+            ws,
+            v8_ctx.queue,
+            v8_pending,
+            prepared,
+            envelope,
+            predecessor_ledger_bytes=v7_bytes,
+            track=publisher._V7_BATCH_TRACK,
+            root_ledger_bytes=v6_bytes,
+        )
+
+    # _persist_batch_provider_outcome forbids QuoteBatchQueue predecessor or root args on non-v8 track.
+    with pytest.raises(ValueError, match="root v6 ledger arguments are only valid for chained quote batches"):
+        publisher._persist_batch_provider_outcome(
+            ws,
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v7_queue,
+            predecessor_ledger=v7_ledger,
+            predecessor_ledger_bytes=v7_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
+            track=publisher._V7_BATCH_TRACK,
+            root_ledger=v6_ledger,
+            root_ledger_bytes=v6_bytes,
+        )
+
+    # _persist_batch_provider_outcome forbids non-chained predecessor on v8 track.
+    with pytest.raises(ValueError, match="v8 batch outcome requires exact root v6 ledger and bytes"):
+        publisher._persist_batch_provider_outcome(
+            ws,
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v6_queue,
+            predecessor_ledger=v6_ledger,
+            predecessor_ledger_bytes=v6_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
+            track=publisher._V8_BATCH_TRACK,
+            root_ledger=v6_ledger,
+            root_ledger_bytes=v6_bytes,
+        )
+
+    # _prepare_batch_provider_outcome forbids stray root_ledger on non-chained predecessor.
+    with pytest.raises(ValueError, match="root v6 ledger arguments are only valid for chained quote batches"):
+        publisher._prepare_batch_provider_outcome(
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v6_queue,
+            predecessor_ledger=v6_ledger,
+            predecessor_ledger_bytes=v6_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 30, tzinfo=MSK).astimezone(UTC),
+            root_ledger=v6_ledger,
+            root_ledger_bytes=None,
+        )
