@@ -2,7 +2,7 @@
 
 **Дата обновления:** 2026-12-21 (`arena/a0915097`)
 **Интеграция с execution contract:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336), merged into `main@c8d82608`); правка `isaiah9` по [PR #1380](https://github.com/FedorMilovanov/video-channel-manager/pull/1380) / `#1009#issuecomment-7920091424`
-**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:23f0b97351bdc27985c366e8892bc754caf68f178d13cfdff36c47430f7d1fb7`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
+**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
 
 ---
 
@@ -36,7 +36,17 @@
 
 | Условие до допуска (`lordchrist-quiz-series-07`) | Текущий статус | Ответственный владелец |
 |---|---|---|
-| 1. Редакционная `APPROVED` рецензия PR от отличного от автора рецензента (`OWNER`/`MEMBER`/`COLLABORATOR`) под `candidate_digest=sha256:23f0b97351bdc27985c366e8892bc754caf68f178d13cfdff36c47430f7d1fb7` | Не выполнено | Рецензент-человек (`FedorMilovanov`) |
+| 1. Редакционная `APPROVED` рецензия PR от отличного от автора рецензента (`OWNER`/`MEMBER`/`COLLABORATOR`) под `candidate_digest=sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17` | Не выполнено | Рецензент-человек (`FedorMilovanov`) |
 | 2. Явное снятие `HOLD` в `telegram_editorial_hold.py` (`Series 07`) и создание `lordchrist-quiz-series-07-editorial-signoff.json` + `-runtime.json` | Не выполнено (на `HOLD`) | Владелец / координатор (`FedorMilovanov`) |
 | 3. Завершение `Series 05` и `Series 06`, переключение `active-series.json` и однократный `register-future` на `state/lordchrist-telegram` | Ожидает очереди (после `2027-01-19`) | Исполнитель QUIZ (`arena/a0915097`) |
 
+
+
+## 4. Исправление карточки 4: Евр. 2:16
+
+Вопрос теперь спрашивает о противопоставлении ангелов и семени Авраамова; он не объявляет спорное значение «восприемлет» единственным. В Синодальном переводе стоит «восприемлет», тогда как современные переводы передают ἐπιλαμβάνεται как «помогает»; [параллельные переводы Евр. 2:16](https://biblehub.com/multi/hebrews/2-16.htm). Евр. 2:14 отдельно говорит о причастности плоти и крови. Пересмотр карточки выполнен ассистентом, не независимым рецензентом; HOLD неизменен.
+
+
+## 5. Златоуст и граница географического утверждения
+
+По свидетельству проповеди праздник стал известен «нам» менее чем за десять лет; формулировка кандидата ограничена Антиохией, а не утверждает, что ни в одном месте Востока дата не была известна раньше. Сравнение проповеди и датировок: [Journal of Ecclesiastical History](https://www.cambridge.org/core/journals/journal-of-ecclesiastical-history/article/travelling-festivals-in-late-antiquity-how-christmas-came-to-the-greek-east/14E309530669870F53A47E440CBE7C77). Это не независимый человеческий review.

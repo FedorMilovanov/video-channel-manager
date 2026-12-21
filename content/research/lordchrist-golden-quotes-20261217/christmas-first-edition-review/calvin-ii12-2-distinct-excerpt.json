@@ -23,7 +23,7 @@
     "HOLD_INTAKE: a distinct passage cannot inherit A21 identity or approval"
   ],
   "lexical_filter": {
-    "source_readme_sha256": "sha256:5bdfccdbf72039f52c52bf4f6ada028b96f2b0fc958248f834d92e1acc0271a4",
+    "source_readme_sha256": "sha256:6476ec689d0d2c20ef98687d4b5e832d89ba54cfff2cbedac322d6e23e48105a",
     "source_records": 65,
     "corpus_matches": [],
     "archive_rows": 90,

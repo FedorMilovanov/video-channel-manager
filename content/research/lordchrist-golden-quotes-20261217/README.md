@@ -219,7 +219,7 @@ RU: О, какая любовь! Христос не пожелал поручи
 Continuous span confirmed. Supplied Gemini joins this with separate “sold all” phrase not established contiguous: no stitching. Strong compact candidate.
  
 ### A30 Rutherford — breathing grace
-Same work, dedicatory epistle, paragraph beginning Christ, for this cause especially. Same URL. Anchor: visible, living, and breathing grace.
+The Trial and Triumph of Faith, dedicatory epistle to Lady Jane Campbell (not Fourteen Communion Sermons). https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Rutherford,%20Samuel/The%20Trial%20and%20Triumph%20of%20Faith.pdf ; CCEL PDF transcription, not a facsimile. Anchor: visible, living, and breathing grace.
 RU: Христос главным образом ради этого оставил лоно Божье и облёкся в плоть и наше естество, чтобы стать неисчерпаемым морем и безбрежной рекой зримой, живой и дышащей благодати, разливающейся до самых высоких берегов не только обитаемого мира, но и небес небес, чтобы орошать людей и ангелов. Так Христос был словно благодатью говорящей, благодатью вздыхающей, плачущей, взывающей в ужасе, умирающей, увядающей за грешников, вновь оживающей; и ныне Он — прославленная благодать, изливающая потоки благодати на Свои члены.
 HOLD_TRANSLATION: capture precise entire passage incl source Scripture references separately; “mass” missing, wording “неисчерпаемым” editorial. The supplied final millions of worlds / never tires paragraph not contiguous in located span; reject composite. Gold longer candidate after polish; theme overlap A23.
  
