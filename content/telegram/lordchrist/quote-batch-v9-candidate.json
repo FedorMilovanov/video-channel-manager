@@ -1,0 +1,208 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quote-batch-staged-candidate",
+  "schema_version": 1,
+  "release_id": "lordchrist-quote-v9-christmas-2026",
+  "release_state": "provider_inert_candidate",
+  "release_authorized": false,
+  "provider_writes_authorized": false,
+  "predecessor_release_id": "lordchrist-quote-v8-christmas-2026",
+  "predecessor_queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
+  "predecessor_ledger_sha256": null,
+  "calendar_note": "Continuation after v8 (2026-12-24 10:00 MSK); 2026-12-24 uses midday+evening (completing a 3-slot day with v8 a23), 2026-12-25 uses morning+midday+evening (Christmas), 2026-12-26 uses morning+evening.",
+  "boundary_check_note": "partial_start_requires_adjacent_calendar_and_verified_morning_receipt",
+  "posts": [
+    {
+      "publication_id": "lordchrist-christmas-a17",
+      "research_id": "A17",
+      "sequence": 1,
+      "author": "Чарльз Сперджен",
+      "work": "Бог с нами",
+      "source_url": "https://www.spurgeon.org/wp-content/uploads/2020/03/62_God_With_Us.pdf",
+      "source_span_sha256": "sha256:18cb95337f62c5e470d3eac33e6d8eeb289d021c5c3cf936658a356a8078c4f1",
+      "translation_sha256": "sha256:20f704a11ff7b10b1b806081a8130a11365c45bcdba2557b36632770fb457464",
+      "html_text": "Тот, Кто родился в Вифлееме, есть Бог и «Бог с нами». Бог — в этом величие; «Бог с нами» — в этом милость. Бог — в этом слава; «Бог с нами» — в этом благодать. Бог Сам по Себе мог бы внушать нам ужас; <b>но «Бог с нами» вселяет в нас надежду и уверенность.</b>\n\n<i>— Чарльз Сперджен, «Бог с нами».</i>\n\n#Сперджен #БогСНами #Воплощение",
+      "preview_html_sha256": "sha256:d16ccb8d73417c1f71695cf9b679db95c37ed37ed3d7b8474db801d16b0b2807",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a25",
+      "research_id": "A25",
+      "sequence": 2,
+      "author": "Томас Бостон",
+      "work": "Христос, Сын Божий, дарованный грешникам",
+      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
+      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
+      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
+      "html_text": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
+      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a09",
+      "research_id": "A09",
+      "sequence": 3,
+      "author": "Чарльз Сперджен",
+      "work": "Первая рождественская песнь",
+      "source_url": "https://www.spurgeon.org/sermons/the-first-christmas-carol",
+      "source_span_sha256": "sha256:3ad659d746db5f5b1ee70d249967683652511165a4ae89d6130e723f543304f3",
+      "translation_sha256": "sha256:2e4039df09e6c399f03acc5272803d1a3bc4fab23aa68f2a2bd6f97d11d7c96c",
+      "html_text": "Но теперь, когда явился новорождённый Царь, пелены, в которые Он был повит, были белым знаменем мира. <b>Эти ясли были местом, где был заключён договор, по которому должна была прекратиться война между совестью человека и им самим, между его совестью и его Богом.</b>\n\n<i>— Чарльз Сперджен, «Первая рождественская песнь».</i>\n\n#Сперджен #Рождество #МирСБогом",
+      "preview_html_sha256": "sha256:5df2668b2681a4e0a42b148d0db553ec07054a85a0bdd87a9bea6559837d5a9b",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a52",
+      "research_id": "A52",
+      "sequence": 4,
+      "author": "Абрахам Бут",
+      "work": "Царствование благодати",
+      "source_url": "https://sermonindex.net/books/writings-of-abraham-booth/15/",
+      "source_span_sha256": "sha256:228148315abfc79b5f5ee4dfec1bc970bb2799d95abc0aa2086f7de94701a9cc",
+      "translation_sha256": "sha256:f00b2138aa7cdfcfbea6c0ef017b813272cb322d62c6cbaedc80e7f4fd893644",
+      "html_text": "Грех, совершённый против бесконечного Величия, заслужил бесконечного наказания; жертва Христа имеет бесконечную ценность, потому что её принёс Тот, Чьё достоинство бесконечно. <b>Это была жертва не простого человека и не высшего ангела, но Иисуса — воплотившегося Бога, Сияния славы Отца и Главы всего творения.</b>\n\n<i>— Абрахам Бут, «Царствование благодати».</i>\n\n#АбрахамБут #Воплощение #Искупление",
+      "preview_html_sha256": "sha256:5cf7a7a6de15d3efc92be5d176dcabef97299bd9cce02481cc8754759a6f9399",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a21",
+      "research_id": "A21",
+      "sequence": 5,
+      "author": "Жан Кальвин",
+      "work": "Наставление в христианской вере",
+      "source_url": "https://calvin.reformation.nl/872-Institutes+of+the+Christian+Religion.+Institutio+christianae+religionis.+Institution+de+la+religion+chrestienne/2/12",
+      "source_span_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
+      "translation_sha256": "sha256:e15eebddb4b9a7fe8388ebd432b5d467ae5afd8129326023c37be63b9707b88e",
+      "html_text": "Это станет ещё яснее, если мы задумаемся, насколько необычайным было дело, которое надлежало совершить Посреднику: вернуть нас к Божьему благоволению, сделав <b>из сынов человеческих сынов Божьих</b>, а из наследников геенны — наследниками Небесного Царства. Кто мог бы это совершить, если бы Сын Божий не стал также Сыном Человеческим и не принял нашего, чтобы передать нам Своё? Кто, если бы Он не сделал по благодати нашим то, что принадлежало Ему по природе?\n\n<i>— Жан Кальвин, «Наставление в христианской вере».</i>\n\n#ЖанКальвин #Воплощение #Усыновление",
+      "preview_html_sha256": "sha256:550779a72b21ca1c780d8dafadb3e612e339a628e06778dd76a7ea73c32edafe",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a13",
+      "research_id": "A13",
+      "sequence": 6,
+      "author": "Джон Баньян",
+      "work": "Благодать, преизобилующая к первому из грешников",
+      "source_url": "https://www.gutenberg.org/cache/epub/654/pg654-images.html",
+      "source_span_sha256": "sha256:d7028fb8c2a38a5c21ffd08c486262f6af43158cd29e1da52c83014d0fbf9ab0",
+      "translation_sha256": "sha256:253b96755610772bb57a9579273a5f39103da67a96f17f5af5e19fb1d23a5ad5",
+      "html_text": "<blockquote>И вот однажды, когда я шёл по полю, всё ещё испытывая уколы совести и опасаясь, что не всё у меня в порядке, внезапно в душу мою запали слова: «Твоя праведность на небесах». И мне показалось, что очами души я увидел Иисуса Христа одесную Бога: там, говорю я, была моя праведность. Где бы я ни был и что бы ни делал, Бог не мог сказать обо мне: «Ему недостаёт Моей праведности», ибо она была прямо пред Ним.\n\nЯ увидел также, что ни доброе расположение моего сердца не делало мою праведность лучше, ни дурное расположение не делало её хуже: ибо <b>моей праведностью был Сам Иисус Христос</b>, вчера и сегодня и вовеки Тот же.</blockquote>\n\n<i>— Джон Баньян, «Благодать, преизобилующая к первому из грешников».</i>\n\n#ДжонБаньян #Оправдание #ПраведностьХриста",
+      "preview_html_sha256": "sha256:067d5a2442245d009005c30610291b6894ed17f498f2cfb7f97b02acca9b3095",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a50",
+      "research_id": "A50",
+      "sequence": 7,
+      "author": "Чарльз Сперджен",
+      "work": "Великий день рождения нашего совершеннолетия",
+      "source_url": "https://www.spurgeon.org/sermons/the-great-birthday-of-our-coming-age",
+      "source_span_sha256": "sha256:5d717202a1e2ffdc64301b9256781c7c5a436553751b2c668c16b668ea09fd76",
+      "translation_sha256": "sha256:cb7985ef61f60c78b03461bfeca89b08aa7dcc327e57fef32435d17d7c469863",
+      "html_text": "Так мы искуплены от закона тем, что наш Господь был подчинён закону; <b>и мы становимся сынами, а не рабами, потому что великий Сын Божий стал рабом вместо нас.</b>\n\n<i>— Чарльз Сперджен, «Великий день рождения нашего совершеннолетия».</i>\n\n#Сперджен #Усыновление #Искупление",
+      "preview_html_sha256": "sha256:65bc422a0e0c1461e30e2bf8cdbe82ce0305a4866b5c663c9c0dea78b3c3612f",
+      "format_code": "А"
+    }
+  ],
+  "calendar_slots": [
+    {
+      "scheduled_on": "2026-12-24",
+      "slot": "midday",
+      "publication_id": "lordchrist-christmas-a17"
+    },
+    {
+      "scheduled_on": "2026-12-24",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a25"
+    },
+    {
+      "scheduled_on": "2026-12-25",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a09"
+    },
+    {
+      "scheduled_on": "2026-12-25",
+      "slot": "midday",
+      "publication_id": "lordchrist-christmas-a52"
+    },
+    {
+      "scheduled_on": "2026-12-25",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a21"
+    },
+    {
+      "scheduled_on": "2026-12-26",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a13"
+    },
+    {
+      "scheduled_on": "2026-12-26",
+      "slot": "evening",
+      "publication_id": "lordchrist-christmas-a50"
+    }
+  ],
+  "provenance": [
+    {
+      "research_id": "A17",
+      "publication_id": "lordchrist-christmas-a17",
+      "origin_note": "a17-a50-continuous-collation.json (PDF text layer verified)",
+      "source_span_sha256": "sha256:18cb95337f62c5e470d3eac33e6d8eeb289d021c5c3cf936658a356a8078c4f1",
+      "translation_sha256": "sha256:20f704a11ff7b10b1b806081a8130a11365c45bcdba2557b36632770fb457464",
+      "preview_html_sha256": "sha256:d16ccb8d73417c1f71695cf9b679db95c37ed37ed3d7b8474db801d16b0b2807",
+      "rendered_chars": 320
+    },
+    {
+      "research_id": "A25",
+      "publication_id": "lordchrist-christmas-a25",
+      "origin_note": "additional-source-observations.json (Whole Works X p.191)",
+      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
+      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
+      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
+      "rendered_chars": 274
+    },
+    {
+      "research_id": "A09",
+      "publication_id": "lordchrist-christmas-a09",
+      "origin_note": "a09-boundary-collation.json (full sentence boundary restored)",
+      "source_span_sha256": "sha256:3ad659d746db5f5b1ee70d249967683652511165a4ae89d6130e723f543304f3",
+      "translation_sha256": "sha256:2e4039df09e6c399f03acc5272803d1a3bc4fab23aa68f2a2bd6f97d11d7c96c",
+      "preview_html_sha256": "sha256:5df2668b2681a4e0a42b148d0db553ec07054a85a0bdd87a9bea6559837d5a9b",
+      "rendered_chars": 344
+    },
+    {
+      "research_id": "A52",
+      "publication_id": "lordchrist-christmas-a52",
+      "origin_note": "booth-distinct-excerpt.json (distinct chapter XI continuous span)",
+      "source_span_sha256": "sha256:228148315abfc79b5f5ee4dfec1bc970bb2799d95abc0aa2086f7de94701a9cc",
+      "translation_sha256": "sha256:f00b2138aa7cdfcfbea6c0ef017b813272cb322d62c6cbaedc80e7f4fd893644",
+      "preview_html_sha256": "sha256:5cf7a7a6de15d3efc92be5d176dcabef97299bd9cce02481cc8754759a6f9399",
+      "rendered_chars": 387
+    },
+    {
+      "research_id": "A21",
+      "publication_id": "lordchrist-christmas-a21",
+      "origin_note": "a21-latin-complete-alternative.json (Latin 1559 Institutio II.12.2; case typo fixed)",
+      "source_span_sha256": "sha256:bd0eca35f56032b172068d2dfb3829f3e639ad5ec47a345467ca33e8933105fa",
+      "translation_sha256": "sha256:e15eebddb4b9a7fe8388ebd432b5d467ae5afd8129326023c37be63b9707b88e",
+      "preview_html_sha256": "sha256:550779a72b21ca1c780d8dafadb3e612e339a628e06778dd76a7ea73c32edafe",
+      "rendered_chars": 544
+    },
+    {
+      "research_id": "A13",
+      "publication_id": "lordchrist-christmas-a13",
+      "origin_note": "W27-successor-intake.json (exact html_preview with outer blockquote)",
+      "source_span_sha256": "sha256:d7028fb8c2a38a5c21ffd08c486262f6af43158cd29e1da52c83014d0fbf9ab0",
+      "translation_sha256": "sha256:253b96755610772bb57a9579273a5f39103da67a96f17f5af5e19fb1d23a5ad5",
+      "preview_html_sha256": "sha256:067d5a2442245d009005c30610291b6894ed17f498f2cfb7f97b02acca9b3095",
+      "rendered_chars": 728
+    },
+    {
+      "research_id": "A50",
+      "publication_id": "lordchrist-christmas-a50",
+      "origin_note": "a17-a50-continuous-collation.json (full sentence restored)",
+      "source_span_sha256": "sha256:5d717202a1e2ffdc64301b9256781c7c5a436553751b2c668c16b668ea09fd76",
+      "translation_sha256": "sha256:cb7985ef61f60c78b03461bfeca89b08aa7dcc327e57fef32435d17d7c469863",
+      "preview_html_sha256": "sha256:65bc422a0e0c1461e30e2bf8cdbe82ce0305a4866b5c663c9c0dea78b3c3612f",
+      "rendered_chars": 261
+    }
+  ]
+}
