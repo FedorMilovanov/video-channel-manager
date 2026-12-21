@@ -823,7 +823,7 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
             )
 
         # Missing or tampered root v6 ledger bytes must fail closed before writing outcome.
-        with pytest.raises(ValueError, match="root v6 ledger bytes"):
+        with pytest.raises(ValueError, match="root v6 ledger and bytes"):
             publisher._persist_batch_provider_outcome(
                 ws,
                 v8_ctx.queue,
@@ -895,3 +895,134 @@ def test_v8_track_persistence_and_outcome_use_separate_ledger_and_dispatch_dir(t
     # Verify rendered HTML matches Format-A for A12.
     rich, plain, _entities = publisher.make_rendered_batch(v8_ctx.queue.posts[0])
     assert plain == validate_format_a_html(rich).plain_text
+
+
+def test_v8_outcome_rejects_mismatched_root_v6_ledger_model_and_bytes(tmp_path: Path) -> None:
+    """Exact protected v6 bytes paired with a forged empty root_ledger must fail before outcome write."""
+    ws, state_root, v6_queue, v6_ledger, v6_bytes, v7_queue, v7_ledger, v7_bytes, _v8q = _setup_workspace(
+        tmp_path,
+        activate_v8=True,
+    )
+    v8_ctx = publisher.load_v8_release_context(ws)
+    assert v8_ctx is not None
+    v8_pending = publisher._pending_batch_ledger(v8_ctx.queue)
+    (state_root / V8_REL).write_text(v8_pending.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    _git(state_root, "add", V8_REL.as_posix())
+    _git(state_root, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "init v8")
+    _git(state_root, "push", "origin", "state/lordchrist-telegram")
+
+    now = datetime(2026, 12, 21, 20, 15, tzinfo=MSK).astimezone(UTC)
+    envelope, prepared = publisher.prepare_batch_intent_preview(
+        v8_ctx.queue,
+        v8_pending,
+        predecessor_queue=v7_queue,
+        predecessor_ledger=v7_ledger,
+        predecessor_ledger_bytes=v7_bytes,
+        item=v8_ctx.items["lordchrist-christmas-a12"],
+        review_path=publisher.V8_REVIEW_PATH.as_posix(),
+        review_bytes=v8_ctx.review_bytes,
+        github_get=lambda *a, **k: {},
+        github_token="",
+        target=_make_target_proof(now),
+        mode="scheduled",
+        scheduled_slot="evening",
+        expected_id=None,
+        now=now,
+        run_id="50700000201",
+        run_attempt="1",
+        github_sha=SHA,
+        github_workflow_sha=SHA,
+        calendar=v8_ctx.calendar,
+        activation_version=2,
+        root_queue=v6_queue,
+        root_ledger=v6_ledger,
+        root_ledger_bytes=v6_bytes,
+    )
+    reused_v6_mid = next(entry.message_id for entry in v6_ledger.entries.values() if entry.message_id is not None)
+    forged_root = TelegramLedger(
+        schema_name=v6_ledger.schema_name,
+        schema_version=v6_ledger.schema_version,
+        project_key=v6_ledger.project_key,
+        channel_username=v6_ledger.channel_username,
+        queue_digest=v6_ledger.queue_digest,
+        entries={
+            key: LedgerEntry(publication_id=key, payload_sha256=entry.payload_sha256)
+            for key, entry in v6_ledger.entries.items()
+        },
+    )
+    _, plain, entities = publisher.make_rendered_batch(v8_ctx.queue.posts[0])
+    reused_message = {
+        "message_id": reused_v6_mid,
+        "chat": {"id": publisher.EXPECTED_CHAT_ID, "username": "lordchrist", "type": "channel"},
+        "text": plain,
+        "entities": [entity.model_dump(mode="json", exclude_none=True) for entity in entities],
+    }
+    with (
+        patch.object(publisher, "_require_state_origin", return_value=None),
+        patch(
+            "video_channel_manager.telegram_multichannel_cli._require_state_origin",
+            return_value=None,
+        ),
+    ):
+        publisher._persist_batch_intent(
+            ws,
+            v8_ctx.queue,
+            v8_pending,
+            prepared,
+            envelope,
+            predecessor_ledger_bytes=v7_bytes,
+            track=publisher._V8_BATCH_TRACK,
+            root_ledger_bytes=v6_bytes,
+        )
+        publisher._consume_batch_intent(
+            ws,
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            track=publisher._V8_BATCH_TRACK,
+        )
+        with pytest.raises(ValueError, match="root v6 ledger differs from exact root ledger bytes"):
+            publisher._persist_batch_provider_outcome(
+                ws,
+                v8_ctx.queue,
+                prepared,
+                envelope,
+                predecessor_queue=v7_queue,
+                predecessor_ledger=v7_ledger,
+                predecessor_ledger_bytes=v7_bytes,
+                message=reused_message,
+                observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+                track=publisher._V8_BATCH_TRACK,
+                root_ledger=forged_root,
+                root_ledger_bytes=v6_bytes,
+            )
+    assert not (state_root / publisher.V8_DISPATCH_DIR / "50700000201-1/outcome.json").exists()
+    persisted_v8 = QuoteBatchLedger.model_validate_json((state_root / V8_REL).read_text(encoding="utf-8"))
+    assert persisted_v8.entries["lordchrist-christmas-a12"].state == "dispatching"
+    # Direct helper checks: missing root_ledger or corrupt root_ledger_bytes fail closed.
+    with pytest.raises(ValueError, match="chained quote batch outcome requires root v6 ledger"):
+        publisher._prepare_batch_provider_outcome(
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v7_queue,
+            predecessor_ledger=v7_ledger,
+            predecessor_ledger_bytes=v7_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+            root_ledger=None,
+            root_ledger_bytes=v6_bytes,
+        )
+    with pytest.raises(ValueError, match="invalid root v6 ledger bytes"):
+        publisher._prepare_batch_provider_outcome(
+            v8_ctx.queue,
+            prepared,
+            envelope,
+            predecessor_queue=v7_queue,
+            predecessor_ledger=v7_ledger,
+            predecessor_ledger_bytes=v7_bytes,
+            message=None,
+            observed_at=datetime(2026, 12, 21, 20, 15, 25, tzinfo=MSK).astimezone(UTC),
+            root_ledger=v6_ledger,
+            root_ledger_bytes=b"{corrupt",
+        )
