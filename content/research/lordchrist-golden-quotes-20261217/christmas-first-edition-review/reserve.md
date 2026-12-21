@@ -12,6 +12,8 @@
 
 > Какое непристойное зрелище — Бог смиряет Себя, а человек превозносится; смиренный Спаситель и гордый грешник!
 
+Сверка Use one (2), зафиксированная в [#1308#issuecomment-7910701645](https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7910701645): оба последовательных оборота переданы точно; Watson непосредственно ранее говорит о смирении Христа в воплощении. Резерв близок к A01/A02 того же автора в существующей редакционной цепочке, поэтому перед любым новым intake отдельно сверить актуальный ledger и историю. Это не формальная clearance и не разрешение на загрузку.
+
 [Источник](https://www.fivesolas.com/Watson/humilia.htm); точное место и ограничения — в исходном README и [таблице отбора](triage.md).
 
 ## A09 Spurgeon — peace banner
@@ -36,9 +38,11 @@
 
 ## A22 Calvin — descended without leaving heaven
 
-**HOLD_TRANSLATION:** латинское *gestari* / французское *porté* и английское *conceived*, лежащее под русским «зачатым», требуют отдельной сверки; [разбор](reserve-pair-comparison.md).
+**HOLD_TRANSLATION:** латинское *gestari* / французское *porté* и английское *conceived*, лежащее под русским «зачатым», требуют отдельной сверки; [разбор](reserve-pair-comparison.md). Текущая цитата ниже сохраняет старый рабочий вариант; не переносить его в intake без правки и пересчёта hashes.
 
 > Сын Божий чудесным образом сошёл с небес, не оставив при этом небес; благоволил чудесным образом быть зачатым во чреве Девы, жить на земле и висеть на кресте — и при этом, как от начала, наполнял Собою весь мир.
+
+По предыдущей онлайн-сверке II.13.4 в [#1308#issuecomment-7910701645](https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7910701645), латинское `in utero Virginis gestari` допускает рабочее предложение «чудесным образом быть носимым во чреве Девы, жить на земле и висеть на кресте». Это предложение к редактуре, не утверждённая замена; проверен онлайн-свидетель, не факсимиле. После принятия конкретной формулировки пересчитать translation/preview hashes.
 
 [Источник](https://www.ccel.org/ccel/calvin/institutes.iv.xiv.html); точное место и ограничения — в исходном README и [таблице отбора](triage.md).
 
@@ -46,10 +50,14 @@
 
 > Он облёкся в наше естество, как в одеяние для страданий, как в одежду узника; и дар был словно послан нам в погребальном саване. Сын, Господь жизни, сошёл, словно облачённый в погребальные одежды нашей плоти, ибо в ней Ему предстояло умереть. Но ныне это одеяние нашей плоти не снято, а превратилось в придворное облачение: оно уже не смертно, но бессмертно, светло и сияет славнее солнца, так что дар ныне просиявает сквозь него и будет вовеки сиять преславно.
 
+**Boundary hold:** the working excerpt opens with «Он»; connect it only to the exact preceding continuous source that names the Son of God, or choose a new complete span. Do not invent an editor's lead and do not read the clothing metaphor as Christ's humanity being discarded. This is a content note, not a revised or approved quote.
+
 [Источник](https://www.monergism.com/christ-son-god-gifted-sinners?page=3); точное место и ограничения — в исходном README и [таблице отбора](triage.md).
 
 ## A36 Spurgeon — Christ in arms of faith
 
 > Небо небес не может вместить Тебя, и всё же я держу Тебя. Ты наполняешь все миры, и всё же Ты весь мой, Возлюбленный моей души навеки.
+
+**Attribution hold:** по сверке раздела II проповеди №1417, зафиксированной в [#1308#issuecomment-7910701645](https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7910701645), это молитвенное обращение Сперджена к слушателям («Come, let us one by one do the same»), а не прямая речь Симеона и не текст Лк 2. Если использовать, атрибутировать Сперджену; не приписывать Симеону/Писанию.
 
 [Источник](https://www.spurgeon.org/sermons/thy-salvation); точное место и ограничения — в исходном README и [таблице отбора](triage.md).
