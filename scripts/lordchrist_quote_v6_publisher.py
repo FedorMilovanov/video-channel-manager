@@ -1632,6 +1632,7 @@ def _prepare_batch_provider_outcome(
     observed_at: datetime,
     root_ledger: TelegramLedger | None = None,
     root_ledger_bytes: bytes | None = None,
+    v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> tuple[QuoteBatchLedger, dict[str, Any]]:
     """Validate a provider response into a local outcome; never send or persist it.
 
@@ -1639,6 +1640,37 @@ def _prepare_batch_provider_outcome(
     A caller must prove the exact protected claim and durably commit this result.
     """
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    if queue.release_id == V9_RELEASE_ID:
+        if v9_ancestors is None or len(v9_ancestors) != 3:
+            raise ValueError("v9 outcome requires exact v6, v7 and v8 ancestor snapshots")
+        v6, v7, v8 = v9_ancestors
+        if (
+            not isinstance(v6[0], QuoteV6NativeQueue)
+            or not isinstance(v6[1], TelegramLedger)
+            or not isinstance(v7[0], QuoteBatchQueue)
+            or not isinstance(v7[1], QuoteBatchLedger)
+            or not isinstance(v8[0], QuoteBatchQueue)
+            or not isinstance(v8[1], QuoteBatchLedger)
+            or v8 != (predecessor_queue, predecessor_ledger, predecessor_ledger_bytes)
+            or v6[1] != root_ledger
+            or v6[2] != root_ledger_bytes
+        ):
+            raise ValueError("v9 outcome requires correctly typed exact ancestor snapshots")
+        verify_v9_chain_no_replay(
+            queue,
+            ledger,
+            v6_queue=v6[0],
+            v6_ledger=v6[1],
+            raw_v6=v6[2],
+            v7_queue=v7[0],
+            v7_ledger=v7[1],
+            raw_v7=v7[2],
+            v8_queue=v8[0],
+            v8_ledger=v8[1],
+            raw_v8=v8[2],
+        )
+    elif v9_ancestors is not None:
+        raise ValueError("v9 ancestor snapshots are only valid for a v9 outcome")
     if isinstance(predecessor_queue, QuoteBatchQueue):
         if root_ledger is None or root_ledger_bytes is None:
             raise ValueError("chained quote batch outcome requires exact root v6 ledger and bytes")
@@ -1670,6 +1702,8 @@ def _prepare_batch_provider_outcome(
     tracks: tuple[TelegramLedger | QuoteBatchLedger, ...] = (
         (ledger, predecessor_ledger, root_ledger) if root_ledger is not None else (ledger, predecessor_ledger)
     )
+    if v9_ancestors is not None:
+        tracks = (ledger, *(ancestor[1] for ancestor in v9_ancestors))
     known_ids = {
         entry.message_id for track in tracks for entry in track.entries.values() if entry.message_id is not None
     }
@@ -1733,18 +1767,24 @@ def _persist_batch_provider_outcome(
     track: _BatchTrackSpec = _V7_BATCH_TRACK,
     root_ledger: TelegramLedger | None = None,
     root_ledger_bytes: bytes | None = None,
+    v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> dict[str, Any]:
     """Persist one claimed outcome on the protected state ref; no provider call.
 
     A failure at any point requires reconciliation, never another send. This
     primitive alone is not an admission check or a complete live writer.
     """
-    _require_canonical_batch_track(track)
-    if track == _V8_BATCH_TRACK:
+    if track != _V9_INTENT_TRACK:
+        _require_canonical_batch_track(track)
+        if v9_ancestors is not None:
+            raise ValueError("v9 ancestor snapshots are only valid for the v9 outcome path")
+    if track in (_V8_BATCH_TRACK, _V9_INTENT_TRACK):
         if root_ledger is None or root_ledger_bytes is None or not isinstance(predecessor_queue, QuoteBatchQueue):
-            raise ValueError("v8 batch outcome requires exact root v6 ledger and bytes")
+            raise ValueError(f"{track.name} batch outcome requires exact root v6 ledger and bytes")
     elif isinstance(predecessor_queue, QuoteBatchQueue) or root_ledger is not None or root_ledger_bytes is not None:
         raise ValueError("root v6 ledger arguments are only valid for chained quote batches")
+    if track == _V9_INTENT_TRACK and queue.release_id != V9_RELEASE_ID:
+        raise ValueError("v9 outcome track requires exact v9 release")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     updated, outcome = _prepare_batch_provider_outcome(
         queue,
@@ -1757,6 +1797,7 @@ def _persist_batch_provider_outcome(
         observed_at=observed_at,
         root_ledger=root_ledger,
         root_ledger_bytes=root_ledger_bytes,
+        v9_ancestors=v9_ancestors,
     )
     state_root = root.resolve() / STATE_PATH
     if state_root.resolve() != state_root:
@@ -1785,6 +1826,8 @@ def _persist_batch_provider_outcome(
     )
     if track == _V8_BATCH_TRACK:
         checked_outcome_paths = (STATE_LEDGER, *checked_outcome_paths)
+    elif track == _V9_INTENT_TRACK:
+        checked_outcome_paths = (STATE_LEDGER, BATCH_STATE_LEDGER, *checked_outcome_paths)
     for path in checked_outcome_paths:
         relative = path.as_posix()
         if (state_root / path).resolve() != state_root / path:
@@ -1818,7 +1861,14 @@ def _persist_batch_provider_outcome(
     if (
         committed_ledger != ledger
         or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes
-        or (track == _V8_BATCH_TRACK and (state_root / STATE_LEDGER).read_bytes() != root_ledger_bytes)
+        or (
+            track in (_V8_BATCH_TRACK, _V9_INTENT_TRACK)
+            and (state_root / STATE_LEDGER).read_bytes() != root_ledger_bytes
+        )
+        or (
+            track == _V9_INTENT_TRACK
+            and (v9_ancestors is None or (state_root / BATCH_STATE_LEDGER).read_bytes() != v9_ancestors[1][2])
+        )
     ):
         raise ValueError("batch outcome differs from exact committed ledgers")
 
