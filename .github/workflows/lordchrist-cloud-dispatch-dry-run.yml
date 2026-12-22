@@ -1,0 +1,128 @@
+name: Lordchrist cloud-dispatch read-only preflight
+
+# This is a read-only PR/manual preflight, not an independent fallback and not a systemd test.
+# No recurring schedule is configured: polling GitHub more often would share the same scheduler failure domain.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/lordchrist-cloud-dispatch-dry-run.yml
+      - scripts/lordchrist_cloud_dispatch.py
+      - src/video_channel_manager/**
+      - requirements/telegram-publisher.txt
+      - content/telegram/lordchrist/quote-batch-*.json
+      - content/telegram/lordchrist/telegraph-v1/**
+      - content/telegram/lordchrist/quiz/active-series.json
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: lordchrist-cloud-dispatch-read-only-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install the pinned read-only runtime
+        run: python -m pip install --disable-pip-version-check --require-hashes -r requirements/telegram-publisher.txt
+
+      - name: Observe without dispatching
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src:.
+        shell: bash
+        run: |
+          set -uo pipefail
+          report_path="$RUNNER_TEMP/cloud-dispatch-report.json"
+
+          # Dry-run is the CLI default. Do not add --dispatch or a nonexistent --dry-run option.
+          set +e
+          python -B -m scripts.lordchrist_cloud_dispatch --state-dir "$RUNNER_TEMP/vcm-cloud-dispatch-read-only" > "$report_path"
+          dispatcher_rc=$?
+          set -e
+
+          python - "$report_path" "$dispatcher_rc" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          dispatcher_rc = int(sys.argv[2])
+          expected_lanes = {"quote-batch", "charnock-v4", "quiz"}
+          known_actions = {
+              "blocked",
+              "dispatch",
+              "dispatch_blocked",
+              "dispatch_failed_no_retry",
+              "evidence_unknown",
+              "noop",
+          }
+          attention_actions = {
+              "blocked",
+              "dispatch_blocked",
+              "dispatch_failed_no_retry",
+              "evidence_unknown",
+          }
+          lanes = report.get("lanes")
+          if report.get("mode") != "dry-run" or not isinstance(lanes, list) or len(lanes) != 3:
+              raise SystemExit("dispatcher did not return a complete dry-run report")
+          if any(not isinstance(lane, dict) for lane in lanes):
+              raise SystemExit("dispatcher returned a malformed lane record")
+          if {lane.get("lane") for lane in lanes} != expected_lanes:
+              raise SystemExit("dispatcher report does not contain exactly the expected lanes")
+          if any(
+              lane.get("action") not in known_actions
+              or lane.get("dispatched") is not False
+              or "http_status" in lane
+              for lane in lanes
+          ):
+              raise SystemExit("dry-run report is malformed or indicates a dispatch")
+          if dispatcher_rc not in (0, 1):
+              raise SystemExit(f"unexpected dispatcher exit code: {dispatcher_rc}")
+
+          holds = sorted(lane["lane"] for lane in lanes if lane["action"] in attention_actions)
+          would_dispatch = sorted(lane["lane"] for lane in lanes if lane["action"] == "dispatch")
+          if dispatcher_rc == 1 and not holds:
+              raise SystemExit("dispatcher failed without a reported safety hold")
+          if dispatcher_rc == 0 and holds:
+              raise SystemExit("dispatcher exit code conflicts with reported safety holds")
+
+          summary = [
+              "### Cloud dispatcher read-only observation",
+              f"- Observed at: `{report.get('observed_at', 'unknown')}`",
+              f"- Main SHA: `{report.get('main_sha', 'unknown')}`",
+              "- Mode: `dry-run` (default CLI mode)",
+              "- Workflow-dispatch requests: `0` (read-only token; no `--dispatch` flag)",
+              f"- Dispatcher exit code: `{dispatcher_rc}`",
+              f"- Would-dispatch lanes (preview only): `{', '.join(would_dispatch) if would_dispatch else 'none'}`",
+              f"- Lanes with safety holds: `{', '.join(holds) if holds else 'none'}`",
+              "- This is a read-only preflight, not publication authorization, an independent fallback, or a systemd test.",
+              "",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write("\n".join(summary))
+          for lane in lanes:
+              print(
+                  f"{lane['lane']}: action={lane['action']} "
+                  f"dispatched=false reason={lane['reason']}"
+              )
+          PY
