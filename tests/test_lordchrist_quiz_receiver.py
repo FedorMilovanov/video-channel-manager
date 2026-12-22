@@ -482,3 +482,36 @@ def test_future_recovery_workflow_reuses_shared_lock_and_has_no_telegram_secret(
     assert "reconcile-future" in step["if"]
     assert "lordchrist_quiz_future_apply" in step["run"]
     assert "TELEGRAM" not in str(step.get("env", {})).upper()
+
+
+def test_future_recovery_accepts_scheduled_runs_and_rejects_untrusted_events() -> None:
+    from tests.test_lordchrist_quiz_future_recovery import ATTEMPT, NOW, RUN_ID, _data
+    from video_channel_manager import lordchrist_quiz_future_recovery as recovery
+
+    run, jobs, artifacts, dispatch, archive = _data()
+    scheduled_run = {**run, "event": "schedule"}
+
+    proof = recovery.prove_future_outcome_artifact(
+        run_payload=scheduled_run,
+        jobs_payload=jobs,
+        artifacts_payload=artifacts,
+        dispatch=dispatch,
+        source_run_id=RUN_ID,
+        source_run_attempt=ATTEMPT,
+        now=NOW,
+    )
+    recovered = recovery.validate_future_outcome_archive(archive, proof, dispatch)
+    assert proof.source_run_id == RUN_ID
+    assert recovered.receipt and recovered.receipt.message_id == 2001
+
+    bad_event = {**scheduled_run, "event": "pull_request"}
+    with pytest.raises(ValueError, match="provenance does not match"):
+        recovery.prove_future_outcome_artifact(
+            run_payload=bad_event,
+            jobs_payload=jobs,
+            artifacts_payload=artifacts,
+            dispatch=dispatch,
+            source_run_id=RUN_ID,
+            source_run_attempt=ATTEMPT,
+            now=NOW,
+        )
