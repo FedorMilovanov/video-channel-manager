@@ -20,7 +20,7 @@ import re
 import unicodedata
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypedDict
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -32,6 +32,7 @@ from video_channel_manager.telegram_editorial_hold import (
     RETIRED_ONE_OFF_IDS,
     RETIRED_SERIES_IDS,
     SERIES04_SUCCESSOR_CANDIDATE_DIGEST,
+    SEQUENTIAL_ROLLOUT_SERIES_IDS,
     require_execution_not_held,
     require_not_historical_quiz,
 )
@@ -334,6 +335,157 @@ OWNER_SERIES05_APPROVED_ITEMS = (
 )
 
 
+OWNER_FUTURE_CHAT_DIRECTION_SOURCE = "Arena chat owner direction for S06/S07: publish-first using the exact candidate digests prepared in PR #1394; human review after actual publication; chat-derived, not GitHub APPROVED review or delivery evidence."
+OWNER_FUTURE_NO_GITHUB_DECISION_BASIS = "No GitHub owner decision or independent pre-publication APPROVED review is claimed; PR #1380 is content provenance only."
+OWNER_PR1380_CONTENT_PROVENANCE = (
+    "PR #1380 merge ee285af59ee5fdb44755ef5326a0bcc6a16f3a21 binds final S06/S07 spec bytes only; "
+    "it is not independent GitHub APPROVED review or delivery evidence."
+)
+OWNER_PR1394_PREPARATION_URL = "https://github.com/FedorMilovanov/video-channel-manager/pull/1394"
+
+
+class _OwnerPublishFirstAuthorization(TypedDict):
+    candidate_digest: str
+    runtime_digest: str
+    content_provenance_url: str
+    content_provenance_commit_sha: str
+    preparation_pr_url: str
+    preparation_pr_number: int
+    direction_source: str
+    authorization: str
+    approved_items: tuple[tuple[str, str], ...]
+
+
+# PR #1380 is content provenance only. The publish-first direction is chat-derived,
+# not an independent GitHub review; delegated audits are not pre-publication human review.
+OWNER_FUTURE_PUBLISH_FIRST_AUTHORIZATIONS: dict[str, _OwnerPublishFirstAuthorization] = {
+    "lordchrist-quiz-series-06": {
+        "candidate_digest": "sha256:c1118ddae853454eea99a5df3150b8a38a7dbbb5140bb46b87d1eb507cd90673",
+        "runtime_digest": "sha256:845b449f002590570320add94a4a87247db36078402acf28dc9f2ed4a9027b39",
+        "content_provenance_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1380",
+        "content_provenance_commit_sha": "ee285af59ee5fdb44755ef5326a0bcc6a16f3a21",
+        "preparation_pr_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1394",
+        "preparation_pr_number": 1394,
+        "direction_source": "Arena chat owner direction for S06/S07: publish-first using the "
+        "exact candidate digests prepared in PR #1394; human review after "
+        "actual publication; chat-derived, not GitHub APPROVED review or "
+        "delivery evidence.",
+        "authorization": "Chat-derived owner direction authorizes publish-first rollout of "
+        "lordchrist-quiz-series-06 using candidate "
+        "sha256:c1118ddae853454eea99a5df3150b8a38a7dbbb5140bb46b87d1eb507cd90673; "
+        "10 items (daily schedule 2027-01-10 through 2027-01-19 at 15:00 MSK, "
+        "layout v2, trainer CTA). PR #1380 is content provenance only and PR "
+        "#1394 is preparation provenance; no independent pre-publication human "
+        "review or GitHub APPROVED review is claimed; human review follows "
+        "verified Telegram publication.",
+        "approved_items": (
+            (
+                "lordchrist-quiz-s06-chronography-354",
+                "sha256:cf25413221be58e2b3aa592c66d0c8affc3539ea81cf42a847e6782115629c7e",
+            ),
+            (
+                "lordchrist-quiz-s06-micah-david-shepherd",
+                "sha256:9cb8eb27fdb3e9c8ae8cd4bad58f1556ef6ef5d27938bead896d8b8940a82ed4",
+            ),
+            (
+                "lordchrist-quiz-s06-augustine-march25-dec25",
+                "sha256:5476d711a0cd47686e9b8fc12fd3084f07af0491c6338b5081a5d51f87a01918",
+            ),
+            (
+                "lordchrist-quiz-s06-magi-paidion-brephos",
+                "sha256:cc043ab9eb1294acb23411a5dcb6bc62cbfeb022285d9917012beaa464f8677d",
+            ),
+            (
+                "lordchrist-quiz-s06-katalyma-pandocheion",
+                "sha256:a6488d117b73c31e13eba271ea912dd1d53021267c61445c2c2d0175416aaedb",
+            ),
+            (
+                "lordchrist-quiz-s06-dionysius-anno-domini",
+                "sha256:ac79a9505148c82ff07032cf9f4818437624401a7ab67636884576c1e3a9455b",
+            ),
+            (
+                "lordchrist-quiz-s06-anna-84-years",
+                "sha256:d6f7de6b929c085eb2b89dcee5c9635f535fb70775ab79fcaf57a82abff3b6da",
+            ),
+            (
+                "lordchrist-quiz-s06-luke-acts-censuses",
+                "sha256:10fdb7994c112ca3bafdeb531370407a83f04a0fe3975749fe651ba0f024e17e",
+            ),
+            (
+                "lordchrist-quiz-s06-december-25-theories",
+                "sha256:34cb1c63e83e5267b0d3e499d7bd515a4da28d77b0572bf8ffe59a00a29fd699",
+            ),
+            (
+                "lordchrist-quiz-s06-matthew2-prophets-plural",
+                "sha256:09a1777b969606ac72b66d2078acf8fa0296ae968b19019eaa82619a4cbeac3b",
+            ),
+        ),
+    },
+    "lordchrist-quiz-series-07": {
+        "candidate_digest": "sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17",
+        "runtime_digest": "sha256:37cb24347a59d04917115b72936c4daf7a7b31ee858afc4f0c729606c13acf7a",
+        "content_provenance_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1380",
+        "content_provenance_commit_sha": "ee285af59ee5fdb44755ef5326a0bcc6a16f3a21",
+        "preparation_pr_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1394",
+        "preparation_pr_number": 1394,
+        "direction_source": "Arena chat owner direction for S06/S07: publish-first using the "
+        "exact candidate digests prepared in PR #1394; human review after "
+        "actual publication; chat-derived, not GitHub APPROVED review or "
+        "delivery evidence.",
+        "authorization": "Chat-derived owner direction authorizes publish-first rollout of "
+        "lordchrist-quiz-series-07 using candidate "
+        "sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17; "
+        "10 items (daily schedule 2027-01-20 through 2027-01-29 at 15:00 MSK, "
+        "layout v2, trainer CTA). PR #1380 is content provenance only and PR "
+        "#1394 is preparation provenance; no independent pre-publication human "
+        "review or GitHub APPROVED review is claimed; human review follows "
+        "verified Telegram publication.",
+        "approved_items": (
+            (
+                "lordchrist-quiz-s07-rachel-weeping-hope",
+                "sha256:c20c609176add1498178bd2df63bb5a76ddf8731dbd9c2bcc1287eeb06eb5499",
+            ),
+            (
+                "lordchrist-quiz-s07-cassian-egypt-epiphany",
+                "sha256:93e69f624ef11b9334cb9a6ab97baa39f0049f5a3c118ce08621c39874c1cb22",
+            ),
+            (
+                "lordchrist-quiz-s07-isaiah9-father-eternity",
+                "sha256:27b99895a746bc25f620ee9f5ef1ffd5750f694e043b959fb3fdbb82418689b3",
+            ),
+            (
+                "lordchrist-quiz-s07-hebrews2-seed-abraham",
+                "sha256:dbf3f32a6a850ed355e6495190fb772af3da120d712f1dfc82a8ffa95547a86a",
+            ),
+            (
+                "lordchrist-quiz-s07-jesus-and-emmanuel-names",
+                "sha256:50ff4f1db759c4fc7301727c8c475020913bf63a2ae064bb10cd6cbac6c4cb48",
+            ),
+            (
+                "lordchrist-quiz-s07-chrysostom-antioch-386",
+                "sha256:68cf6d0273548c0bc048f65953da3cf5b30c1f480c9ab64a8be8f429f303ca66",
+            ),
+            (
+                "lordchrist-quiz-s07-simeon-servant-light",
+                "sha256:9fdefd9862c2c210f23dff3b0b29f1fc16a01af6f827ac6362a76a77044f7ae4",
+            ),
+            (
+                "lordchrist-quiz-s07-galatians4-woman-and-law",
+                "sha256:358a70afd66d206f883a1c533d394867f8a4060117a28a4ff52a03d31a461d03",
+            ),
+            (
+                "lordchrist-quiz-s07-philippians2-kenosis-grammar",
+                "sha256:9cc405f5112286a76c1f2f2d8d481d768de4a2374d737b394b6f0188b8c4ef5d",
+            ),
+            (
+                "lordchrist-quiz-s07-titus2-two-epiphanies",
+                "sha256:0eb37ff550106335f8a20a4048cf30aed48ac245bef6a8935836ad3a42bc9848",
+            ),
+        ),
+    },
+}
+
+
 def require_future_series_editorial_signoff(
     series: LordchristQuizSeriesSpec,
     *,
@@ -389,10 +541,14 @@ def require_future_series_editorial_signoff(
         "post_vote_explanation_checked",
     )
     if approval_state == "owner_publish_first_post_publication_human_review":
-        if release_version != 1 or series.series_id not in {"lordchrist-quiz-series-04", "lordchrist-quiz-series-05"}:
+        if release_version != 1 or series.series_id not in {
+            "lordchrist-quiz-series-04",
+            "lordchrist-quiz-series-05",
+            *OWNER_FUTURE_PUBLISH_FIRST_AUTHORIZATIONS,
+        }:
             raise ValueError(
-                "owner publish-first authorization is restricted to owner-authorized Series 04 and Series 05; "
-                "future series require independent human review"
+                "owner publish-first authorization is restricted to owner-authorized Series 04 through Series 07; "
+                "later series require independent human review"
             )
         if series.series_id == "lordchrist-quiz-series-04":
             if (
@@ -411,7 +567,7 @@ def require_future_series_editorial_signoff(
                 )
             expected_items: tuple[tuple[str, str], ...] = OWNER_SERIES04_APPROVED_ITEMS
             decision_ref = "PR #1164"
-        else:
+        elif series.series_id == "lordchrist-quiz-series-05":
             if (
                 signoff.get("owner_policy_decision_url") != OWNER_SERIES05_POLICY_URL
                 or signoff.get("owner_policy_comment_id") != OWNER_SERIES05_POLICY_COMMENT_ID
@@ -426,6 +582,31 @@ def require_future_series_editorial_signoff(
                 )
             expected_items = OWNER_SERIES05_APPROVED_ITEMS
             decision_ref = "PR #1342"
+        else:
+            authorization = OWNER_FUTURE_PUBLISH_FIRST_AUTHORIZATIONS[series.series_id]
+            if (
+                signoff.get("owner_policy_decision_url") is not None
+                or signoff.get("owner_policy_comment_id") is not None
+                or signoff.get("owner_series_decision_url") is not None
+                or signoff.get("owner_series_decision_pr_number") is not None
+                or signoff.get("owner_series_decision_merged_commit_sha") is not None
+                or signoff.get("owner_series_decision_basis") != OWNER_FUTURE_NO_GITHUB_DECISION_BASIS
+                or signoff.get("owner_direction_source") != authorization["direction_source"]
+                or signoff.get("owner_content_provenance_url") != authorization["content_provenance_url"]
+                or signoff.get("owner_content_provenance_commit_sha") != authorization["content_provenance_commit_sha"]
+                or signoff.get("owner_preparation_pr_url") != authorization["preparation_pr_url"]
+                or signoff.get("owner_preparation_pr_number") != authorization["preparation_pr_number"]
+                or signoff.get("owner_candidate_sha256") != authorization["candidate_digest"]
+                or signoff.get("owner_runtime_sha256") != authorization["runtime_digest"]
+                or signoff.get("owner_series_authorization") != authorization["authorization"]
+                or signoff.get("independent_human_pre_publication_review_claimed") is not False
+            ):
+                raise ValueError(
+                    "owner publish-first authorization is restricted to the exact Series 06/07 chat direction; "
+                    "missing exact policy and series authorization provenance"
+                )
+            expected_items = authorization["approved_items"]
+            decision_ref = "PR #1394 preparation / PR #1380 content provenance"
         for spec, review in zip(series.items, reviews, strict=True):
             if not isinstance(review, dict):
                 raise ValueError("future quiz editorial item review must be an object")
@@ -455,7 +636,7 @@ def require_future_series_editorial_signoff(
                 )
         authorized_items = tuple((review["publication_id"], review["source_sha256"]) for review in reviews)
         if authorized_items != expected_items:
-            series_label = "Series 04" if series.series_id == "lordchrist-quiz-series-04" else "Series 05"
+            series_label = f"Series {series.series_id.rsplit('-', 1)[-1]}"
             raise ValueError(
                 f"owner publish-first signoff differs from the exact {series_label} item set authorized by {decision_ref}"
             )
@@ -587,6 +768,12 @@ def validate_series(
         require_future_series_editorial_signoff(series, release_version=release_version)
         if not release.release_authorized or release.reviewed_candidate_sha256 != candidate.candidate_digest():
             raise ValueError("quiz series runtime release is not authorized for the exact reviewed candidate")
+        if release_version == 1 and series_id in OWNER_FUTURE_PUBLISH_FIRST_AUTHORIZATIONS:
+            expected_runtime_digest = OWNER_FUTURE_PUBLISH_FIRST_AUTHORIZATIONS[series_id]["runtime_digest"]
+            if release.digest != expected_runtime_digest or (
+                load_quiz_release(series_runtime_path(series_id)).digest != expected_runtime_digest
+            ):
+                raise ValueError("quiz series runtime differs from the exact owner-directed digest")
     if require_execution_authorized and series_id in EDITORIAL_HOLD_SERIES_IDS:
         raise ValueError("quiz series is on editorial hold after owner rejection; execution forbidden")
     if require_execution_authorized and series_id in RETIRED_SERIES_IDS:
@@ -863,7 +1050,18 @@ def select_future_series_runtime(series_id: str, state_checkout: Path) -> Path:
     else:
         raise ValueError("unexpected future quiz ledger release identity")
     release = load_quiz_release(path)
-    require_execution_not_held(release)
+    if series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+        # Selection is read-only and is also used while checking a successor's
+        # history. It must not require the successor's own active context.
+        # Every state/provider boundary still calls require_execution_not_held
+        # with the explicit QuizRolloutExecution context.
+        validate_series(
+            series_id,
+            require_release_authorized=True,
+            release_version=2 if release.release_id == f"{series_id}-v2" else 1,
+        )
+    else:
+        require_execution_not_held(release)
     verify_ledger_against_release(ledger, release)
     return path
 
@@ -1163,6 +1361,14 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
                 raise ValueError("quiz history contains an unresolved provider effect")
             if old_id == predecessor and entry.state not in {"published", "skipped"}:
                 raise ValueError("quiz immediate predecessor is not terminal")
+            if (
+                old_id.startswith("lordchrist-quiz-series-")
+                and int(old_id.rsplit("-", 1)[-1]) >= 5
+                and entry.state not in {"published", "skipped"}
+            ):
+                # Do not let a manually terminal S06 hide an unresolved S05.
+                # S05→S06→S07 is a chain, not just an immediate-parent check.
+                raise ValueError(f"quiz predecessor chain is not terminal: {old_id}")
             if not isinstance(item.payload, GenericPollPayload) or item.payload.poll_type != "quiz":
                 raise ValueError("quiz historical item is not a native quiz")
             question = " ".join(unicodedata.normalize("NFKC", item.payload.question).casefold().split())

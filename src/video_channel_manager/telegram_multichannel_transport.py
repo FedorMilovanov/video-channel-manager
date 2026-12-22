@@ -16,7 +16,7 @@ from video_channel_manager.lordchrist_quiz_trainer import (
     require_quiz_trainer_payload,
 )
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
-from video_channel_manager.telegram_editorial_hold import require_quiz_target_not_held
+from video_channel_manager.telegram_editorial_hold import QuizRolloutExecution, require_quiz_target_not_held
 from video_channel_manager.telegram_html_entities import (
     GenericMessageEntity,
     message_entities_match,
@@ -846,14 +846,25 @@ def send_poll_once(
     api_base: str = DEFAULT_API_BASE,
     client: httpx.Client | None = None,
     now: datetime | None = None,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> GenericSendReceipt:
-    # This transport can be called directly, without the release CLI.
-    require_quiz_target_not_held(
-        channel_username=target.channel_username,
-        chat_id=target.chat_id,
-        poll_type=payload.poll_type,
-        payload=payload,
-    )
+    # This transport can be called directly, without the release CLI. S06/S07
+    # still require the explicit sequential context at this final boundary.
+    if quiz_execution is None:
+        require_quiz_target_not_held(
+            channel_username=target.channel_username,
+            chat_id=target.chat_id,
+            poll_type=payload.poll_type,
+            payload=payload,
+        )
+    else:
+        require_quiz_target_not_held(
+            channel_username=target.channel_username,
+            chat_id=target.chat_id,
+            poll_type=payload.poll_type,
+            payload=payload,
+            quiz_execution=quiz_execution,
+        )
     _require_provider_write_authorized(profile)
     target_check_now = now or datetime.now(tz=UTC)
     _verified_target(profile, target, target_check_now)

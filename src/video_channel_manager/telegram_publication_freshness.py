@@ -6,7 +6,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_editorial_hold import (
+    SEQUENTIAL_ROLLOUT_SERIES_IDS,
+    QuizRolloutExecution,
+    require_execution_not_held,
+)
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release
 from video_channel_manager.telegram_multichannel_state import (
     GenericPublicationLedger,
@@ -82,6 +86,7 @@ def skip_expired_pending_by_freshness(
     *,
     now: datetime | None = None,
     max_lag_minutes: int = DEFAULT_MAX_LAG_MINUTES,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> tuple[str, ...]:
     """Skip strict-next pending items exactly when their dispatch freshness expires.
 
@@ -90,7 +95,10 @@ def skip_expired_pending_by_freshness(
     remains available in ``telegram_multichannel_state.skip_expired_pending``.
     """
 
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     effective_now = now or datetime.now(tz=UTC)
     if effective_now.tzinfo is None:
         raise ValueError("stale-publication check timestamp must be timezone-aware")
@@ -211,6 +219,7 @@ def scheduled_writer_admission(
     *,
     now: datetime,
     max_lag_minutes: int = DEFAULT_MAX_LAG_MINUTES,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> tuple[bool, FreshnessDecision]:
     """Read-only optimization, never a dispatch authorization.
 
@@ -223,7 +232,10 @@ def scheduled_writer_admission(
         raise ValueError("max publication lag must be between 1 and 360 minutes")
     if not release.release_authorized:
         raise ValueError("scheduled admission requires an authorized immutable release")
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     verify_ledger_against_release(ledger, release)
     decision = next_publication_freshness(release, ledger, now=now, max_lag_minutes=max_lag_minutes)
     if not decision.eligible and decision.reason == "release complete":
@@ -274,6 +286,8 @@ def parser() -> argparse.ArgumentParser:
     admission.add_argument("--release", type=Path, required=True)
     admission.add_argument("--ledger", type=Path, required=True)
     admission.add_argument("--max-lag-minutes", type=int, default=DEFAULT_MAX_LAG_MINUTES)
+    admission.add_argument("--quiz-state-checkout", type=Path)
+    admission.add_argument("--quiz-activation-path", type=Path)
     return root
 
 
@@ -284,8 +298,27 @@ def main() -> int:
 
     if args.command == "admission":
         ledger = load_ledger(args.ledger, release)
+        if (args.quiz_state_checkout is None) != (args.quiz_activation_path is None):
+            raise ValueError("quiz admission requires both state checkout and activation path")
+        quiz_execution = None
+        if args.quiz_state_checkout is not None and args.quiz_activation_path is not None:
+            if not release.release_id.endswith("-v1"):
+                raise ValueError("quiz admission context requires an exact series release")
+            series_id = release.release_id.removesuffix("-v1")
+            if series_id not in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+                raise ValueError("quiz admission context is restricted to sequential S06/S07 releases")
+            quiz_execution = QuizRolloutExecution(
+                series_id=series_id,
+                release_digest=release.digest,
+                activation_path=args.quiz_activation_path,
+                state_checkout=args.quiz_state_checkout,
+            )
         requires_writer, decision = scheduled_writer_admission(
-            release, ledger, now=now, max_lag_minutes=args.max_lag_minutes
+            release,
+            ledger,
+            now=now,
+            max_lag_minutes=args.max_lag_minutes,
+            quiz_execution=quiz_execution,
         )
         result = json.loads(_decision_json(decision))
         result["requires_writer"] = requires_writer

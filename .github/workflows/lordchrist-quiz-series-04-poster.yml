@@ -135,8 +135,17 @@ jobs:
             }
             ledger_path=".state/lordchrist/content/telegram/lordchrist/quiz/$active_series_id-ledger.json"
             if [[ ! -f "$ledger_path" ]]; then
-              python -m video_channel_manager.lordchrist_quiz validate-series \
-                --series-id "$active_series_id" --require-execution-authorized
+              # Admission is read-only. S06/S07 have content authorization but
+              # still need their sequential execution context at the writer.
+              if [[ "$active_series_id" == "lordchrist-quiz-series-06" || "$active_series_id" == "lordchrist-quiz-series-07" ]]; then
+                python -m video_channel_manager.lordchrist_quiz validate-series \
+                  --series-id "$active_series_id" --require-release-authorized
+                python -m video_channel_manager.lordchrist_quiz check-series-history \
+                  --series-id "$active_series_id" --state-checkout .state/lordchrist
+              else
+                python -m video_channel_manager.lordchrist_quiz validate-series \
+                  --series-id "$active_series_id" --require-execution-authorized
+              fi
               decision='{"eligible":false,"requires_writer":false,"reason":"future_ledger_not_registered"}'
             else
               release_path="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$active_series_id" --state-checkout .state/lordchrist)"
@@ -144,12 +153,21 @@ jobs:
               if [[ "$release_path" == *-v2-runtime.json ]]; then
                 release_version=2
               fi
-              python -m video_channel_manager.lordchrist_quiz validate-series \
-                --series-id "$active_series_id" --require-execution-authorized --release-version "$release_version"
+              admission_context=()
+              if [[ ("$active_series_id" == "lordchrist-quiz-series-06" || "$active_series_id" == "lordchrist-quiz-series-07") && "$release_version" == "1" ]]; then
+                python -m video_channel_manager.lordchrist_quiz validate-series \
+                  --series-id "$active_series_id" --require-release-authorized --release-version 1
+                admission_context=(--quiz-state-checkout .state/lordchrist --quiz-activation-path "$activation_path")
+              else
+                python -m video_channel_manager.lordchrist_quiz validate-series \
+                  --series-id "$active_series_id" --require-execution-authorized --release-version "$release_version"
+              fi
+              # The receiver rechecks the sequential execution HOLD before intent.
               decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
                 --release "$release_path" \
                 --ledger "$ledger_path" \
-                --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
+                --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES" \
+                "${admission_context[@]}")"
             fi
           else
             python -m video_channel_manager.lordchrist_quiz validate-series \
@@ -340,10 +358,21 @@ jobs:
               if [[ "$future_selected" == *-v2-runtime.json ]]; then
                 future_release_version=2
               fi
-              python -m video_channel_manager.lordchrist_quiz validate-series \
-                --series-id "$FUTURE_SERIES_ID" \
-                --require-execution-authorized \
-                --release-version "$future_release_version"
+              if [[ ("$FUTURE_SERIES_ID" == "lordchrist-quiz-series-06" || "$FUTURE_SERIES_ID" == "lordchrist-quiz-series-07") && "$future_release_version" == "1" ]]; then
+                # The provider-free gate checks content and predecessor history.
+                # The receiver performs the sequential execution check again
+                # after exact main/state verification and before any intent.
+                python -m video_channel_manager.lordchrist_quiz validate-series \
+                  --series-id "$FUTURE_SERIES_ID" \
+                  --require-release-authorized --release-version 1
+                python -m video_channel_manager.lordchrist_quiz check-series-history \
+                  --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR"
+              else
+                python -m video_channel_manager.lordchrist_quiz validate-series \
+                  --series-id "$FUTURE_SERIES_ID" \
+                  --require-execution-authorized \
+                  --release-version "$future_release_version"
+              fi
               ;;
             validate)
               python -m video_channel_manager.lordchrist_quiz validate-series \

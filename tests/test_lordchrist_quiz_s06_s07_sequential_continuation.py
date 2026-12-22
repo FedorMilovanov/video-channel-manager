@@ -96,14 +96,17 @@ def test_s06_s07_sequential_continuation_preserves_hold_and_non_burst_dates(
     assert s07["candidate_digest"] == "sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17"
 
     assert s05["release_authorized"] is True
-    for held_summary in (s06, s07):
-        assert held_summary["runtime_present"] is False
-        assert held_summary["signoff_present"] is False
-        assert held_summary["release_authorized"] is False
+    for prepared_summary in (s06, s07):
+        assert prepared_summary["runtime_present"] is True
+        assert prepared_summary["signoff_present"] is True
+        assert prepared_summary["release_authorized"] is True
 
     for sid in ("lordchrist-quiz-series-06", "lordchrist-quiz-series-07"):
-        with pytest.raises(ValueError):
-            q.validate_series(sid, require_release_authorized=True)
+        validated = q.validate_series(sid, require_release_authorized=True)
+        assert validated["items"] == 10
+        # Content authorization is not activation or permission to publish.
+        with pytest.raises(EditorialExecutionHold):
+            q.validate_series(sid, require_release_authorized=True, require_execution_authorized=True)
 
 
 def test_s05_owner_publish_first_signoff_cannot_be_reused_for_s06_or_s07(
