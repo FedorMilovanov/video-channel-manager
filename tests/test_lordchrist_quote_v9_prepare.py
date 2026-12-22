@@ -304,7 +304,9 @@ def test_v9_chained_budget_rejects_missing_or_stale_ancestors(simulated_inputs: 
         preview_chained_batch_next(calendar, queue, ledger, ancestors=stale, **common)
 
 
-@pytest.mark.parametrize("response_kind", ["verified", "missing", "reused_v7", "tampered_committed_v7"])
+@pytest.mark.parametrize(
+    "response_kind", ["verified", "missing", "reused_v7", "tampered_v6", "tampered_v7", "tampered_v8"]
+)
 def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
     simulated_inputs: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, response_kind: str
 ) -> None:
@@ -391,15 +393,19 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
         ("v8", publisher.V8_STATE_LEDGER),
     ):
         assert (state / path).read_bytes() == simulated_inputs[f"{name}_bytes"]
-    if response_kind == "tampered_committed_v7":
-        v7_path.write_bytes(simulated_inputs["v7_bytes"] + b" ")
+    if response_kind.startswith("tampered_"):
+        version = response_kind.removeprefix("tampered_")
+        path = {"v6": publisher.STATE_LEDGER, "v7": publisher.BATCH_STATE_LEDGER, "v8": publisher.V8_STATE_LEDGER}[
+            version
+        ]
+        (state / path).write_bytes(simulated_inputs[f"{version}_bytes"] + b" ")
         git(state, "add", "-A")
-        git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "changed committed v7")
+        git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "changed committed ancestor")
         git(state, "push", "origin", "state/lordchrist-telegram")
     _, rendered, entities = publisher.make_rendered_batch(post)
     message_id = (
         999999
-        if response_kind in ("verified", "tampered_committed_v7")
+        if response_kind == "verified" or response_kind.startswith("tampered_")
         else next(entry.message_id for entry in ancestors[1][1].entries.values() if entry.message_id is not None)
     )
     response = (
@@ -425,12 +431,38 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
     )
     with pytest.raises(ValueError, match="tracked exact state and claim"):
         publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
-    publisher._consume_batch_intent(ws, queue, prepared, envelope, track=publisher._V9_INTENT_TRACK)
-    assert (state / publisher.V9_DISPATCH_DIR / "777-1/claim.json").is_file()
-    with pytest.raises(ValueError, match="already claimed"):
+    with pytest.raises(ValueError, match="requires exact v6, v7 and v8"):
         publisher._consume_batch_intent(ws, queue, prepared, envelope, track=publisher._V9_INTENT_TRACK)
+    claim_kwargs = {"track": publisher._V9_INTENT_TRACK, "v9_ancestors": ancestors}
+    if response_kind.startswith("tampered_"):
+        with pytest.raises(ValueError, match="differs from exact tracked ancestor ledgers"):
+            publisher._consume_batch_intent(ws, queue, prepared, envelope, **claim_kwargs)
+        assert not (state / publisher.V9_DISPATCH_DIR / "777-1/claim.json").exists()
+        # Simulate an independently consumed claim to check the outcome barrier too.
+        from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim
+
+        consume_dispatch_claim(
+            state,
+            "state/lordchrist-telegram",
+            state / publisher.V9_DISPATCH_DIR / "777-1/claim.json",
+            envelope.model_dump_json(),
+            git(state, "rev-parse", "HEAD"),
+            git,
+        )
+    else:
+        stale_claim = list(ancestors)
+        q, ledger, raw = stale_claim[1]
+        stale_claim[1] = (q, ledger, raw + b" ")
+        with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+            publisher._consume_batch_intent(
+                ws, queue, prepared, envelope, **dict(claim_kwargs, v9_ancestors=stale_claim)
+            )
+        publisher._consume_batch_intent(ws, queue, prepared, envelope, **claim_kwargs)
+        with pytest.raises(ValueError, match="already claimed"):
+            publisher._consume_batch_intent(ws, queue, prepared, envelope, **claim_kwargs)
+    assert (state / publisher.V9_DISPATCH_DIR / "777-1/claim.json").is_file()
     claim_head = git(state, "rev-parse", "HEAD")
-    if response_kind == "tampered_committed_v7":
+    if response_kind.startswith("tampered_"):
         with pytest.raises(ValueError, match="differs from exact committed ledgers"):
             publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
         assert git(state, "rev-parse", "HEAD") == claim_head

@@ -1565,6 +1565,7 @@ def _consume_batch_intent(
     envelope: DispatchEnvelope,
     *,
     track: _BatchTrackSpec = _V7_BATCH_TRACK,
+    v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> None:
     """Claim an exact committed batch intent; never contact the provider.
 
@@ -1575,11 +1576,35 @@ def _consume_batch_intent(
     """
     if track != _V9_INTENT_TRACK:
         _require_canonical_batch_track(track)
-    elif (
-        queue.release_id != V9_RELEASE_ID or tuple(post.research_id for post in queue.posts) != V9_EXPECTED_RESEARCH_IDS
-    ):
-        raise ValueError("v9 claim requires the exact v9 release")
+        if v9_ancestors is not None:
+            raise ValueError("v9 ancestor snapshots are only valid for the v9 claim path")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
+    if track == _V9_INTENT_TRACK:
+        if v9_ancestors is None or len(v9_ancestors) != 3:
+            raise ValueError("v9 claim requires exact v6, v7 and v8 ancestor snapshots")
+        v6, v7, v8 = v9_ancestors
+        if (
+            not isinstance(v6[0], QuoteV6NativeQueue)
+            or not isinstance(v6[1], TelegramLedger)
+            or not isinstance(v7[0], QuoteBatchQueue)
+            or not isinstance(v7[1], QuoteBatchLedger)
+            or not isinstance(v8[0], QuoteBatchQueue)
+            or not isinstance(v8[1], QuoteBatchLedger)
+        ):
+            raise ValueError("v9 claim requires correctly typed ancestor snapshots")
+        verify_v9_chain_no_replay(
+            queue,
+            ledger,
+            v6_queue=v6[0],
+            v6_ledger=v6[1],
+            raw_v6=v6[2],
+            v7_queue=v7[0],
+            v7_ledger=v7[1],
+            raw_v7=v7[2],
+            v8_queue=v8[0],
+            v8_ledger=v8[1],
+            raw_v8=v8[2],
+        )
     run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
 
     state_root = root.resolve() / STATE_PATH
@@ -1610,6 +1635,16 @@ def _consume_batch_intent(
     )
     if committed_ledger != ledger or committed_dispatch != envelope:
         raise ValueError("batch runtime differs from committed ledger or dispatch")
+    if track == _V9_INTENT_TRACK:
+        assert v9_ancestors is not None
+        for path, (_, _, raw) in zip((STATE_LEDGER, BATCH_STATE_LEDGER, V8_STATE_LEDGER), v9_ancestors, strict=True):
+            relative = path.as_posix()
+            if (
+                (state_root / path).resolve() != state_root / path
+                or _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}"
+                or (state_root / path).read_bytes() != raw
+            ):
+                raise ValueError("v9 claim differs from exact tracked ancestor ledgers")
     consume_dispatch_claim(
         state_root,
         "state/lordchrist-telegram",
