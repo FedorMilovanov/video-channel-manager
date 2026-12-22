@@ -156,11 +156,21 @@ def _checked_active_release(
 
     # This verifies rebuilt candidate, target binding and real GitHub review.
     # It is intentionally before state changes and before intent persistence.
-    quiz.validate_series(series_id, require_release_authorized=True)
-    _, release = quiz._load_series_bundle(series_id)
+    v2_runtime_path = quiz.series_v2_runtime_path(series_id)
+    use_v2 = (
+        v2_runtime_path.is_file()
+        and not v2_runtime_path.is_symlink()
+        and quiz.load_quiz_release(v2_runtime_path).digest == release_digest
+    )
+    if use_v2:
+        quiz.validate_series(series_id, require_release_authorized=True, release_version=2)
+        _, release = quiz._load_series_bundle(series_id, release_version=2)
+    else:
+        quiz.validate_series(series_id, require_release_authorized=True)
+        _, release = quiz._load_series_bundle(series_id)
     if (
         not release.release_authorized
-        or release.release_id != f"{series_id}-v1"
+        or release.release_id not in {f"{series_id}-v1", f"{series_id}-v2"}
         or release.digest != release_digest
         or release.project_key != "lord-god-strength"
         or release.channel_username.casefold() != "@lordchrist"
@@ -368,7 +378,7 @@ def verify_preflight_intent_binding(
     if (
         not _SERIES.fullmatch(preflight.series_id)
         or not _SHA.fullmatch(preflight.source_main_sha)
-        or release.release_id != f"{preflight.series_id}-v1"
+        or release.release_id not in {f"{preflight.series_id}-v1", f"{preflight.series_id}-v2"}
         or release.digest != preflight.release_digest
         or envelope.release_digest != preflight.release_digest
         or envelope.publication_id != preflight.publication_id

@@ -18,7 +18,7 @@ import json
 import os
 import re
 import unicodedata
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
@@ -145,6 +145,14 @@ def series_runtime_path(series_id: str) -> Path:
     return directory / f"{series_id}-runtime.json"
 
 
+def series_v2_spec_path(series_id: str) -> Path:
+    return QUIZ_DIR / f"{series_id}-v2.json"
+
+
+def series_v2_runtime_path(series_id: str) -> Path:
+    return QUIZ_DIR / f"{series_id}-v2-runtime.json"
+
+
 def series_ledger_relative_path(series_id: str) -> str:
     return f"{STATE_LEDGER_PREFIX}/{series_id}-ledger.json"
 
@@ -193,7 +201,11 @@ def build_series_candidate(
     profile: TelegramChannelProfile,
     series: LordchristQuizSeriesSpec,
     binding: TelegramTargetBinding,
+    *,
+    release_version: int = 1,
 ) -> GenericReleaseQueue:
+    if release_version not in {1, 2}:
+        raise ValueError("quiz series release_version must be 1 or 2")
     if binding.project_key != profile.project_key or binding.profile_sha256 != profile.digest:
         raise ValueError("quiz target binding differs from the selected channel profile")
     if binding.channel_username.casefold() != profile.channel_username.casefold():
@@ -217,7 +229,7 @@ def build_series_candidate(
     return GenericReleaseQueue(
         schema_name="video-channel-manager.telegram-release-queue",
         schema_version=1,
-        release_id=f"{series.series_id}-v1",
+        release_id=f"{series.series_id}-v{release_version}",
         project_key=profile.project_key,
         channel_username=profile.channel_username,
         profile_sha256=profile.digest,
@@ -322,7 +334,11 @@ OWNER_SERIES05_APPROVED_ITEMS = (
 )
 
 
-def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) -> None:
+def require_future_series_editorial_signoff(
+    series: LordchristQuizSeriesSpec,
+    *,
+    release_version: int = 1,
+) -> None:
     """Fail closed for new quiz releases until each exact item has verified signoff.
 
     Historical Series 01/02 are retired; Series 03 has an unconditional
@@ -333,13 +349,19 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
     owner decision while separately authorizing only Series 04 as a quiz
     release; the exact #1164 merge is the quiz-series authority and is not reusable.
     """
+    if release_version not in {1, 2}:
+        raise ValueError("future quiz release_version must be 1 or 2")
     if series.series_id in {
         "lordchrist-quiz-series-01",
         "lordchrist-quiz-series-02",
         "lordchrist-quiz-series-03",
     }:
         return
-    path = QUIZ_DIR / f"{series.series_id}-editorial-signoff.json"
+    path = (
+        QUIZ_DIR / f"{series.series_id}-v2-editorial-signoff.json"
+        if release_version == 2
+        else QUIZ_DIR / f"{series.series_id}-editorial-signoff.json"
+    )
     try:
         signoff = parse_evidence(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -367,7 +389,7 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
         "post_vote_explanation_checked",
     )
     if approval_state == "owner_publish_first_post_publication_human_review":
-        if series.series_id not in {"lordchrist-quiz-series-04", "lordchrist-quiz-series-05"}:
+        if release_version != 1 or series.series_id not in {"lordchrist-quiz-series-04", "lordchrist-quiz-series-05"}:
             raise ValueError(
                 "owner publish-first authorization is restricted to owner-authorized Series 04 and Series 05; "
                 "future series require independent human review"
@@ -469,17 +491,21 @@ def require_future_series_editorial_signoff(series: LordchristQuizSeriesSpec) ->
     # Local claims are insufficient: verify the actual GitHub review and the
     # complete series source at the final reviewed PR head before authorizing.
     try:
-        path = series_spec_path(series.series_id)
+        path = series_v2_spec_path(series.series_id) if release_version == 2 else series_spec_path(series.series_id)
         if path.is_symlink():
             raise ValueError("quiz reviewed source may not be a symlink")
         source = path.read_bytes()
         if load_quiz_series(path) != series:
             raise ValueError("quiz source changed during review verification")
+        kwargs: dict[str, Any] = {}
+        if release_version == 2:
+            kwargs["series_path"] = f"content/telegram/lordchrist/quiz/{series.series_id}-v2.json"
         verify_quiz_review_provenance(
             series_id=series.series_id,
             series_bytes=source,
             item_reviews=reviews,
             token=os.environ.get("GITHUB_TOKEN", ""),
+            **kwargs,
         )
         if path.is_symlink() or path.read_bytes() != source:
             raise ValueError("quiz source changed during review verification")
@@ -510,11 +536,19 @@ def build_series_runtime(
     )
 
 
-def _load_series_bundle(series_id: str) -> tuple[LordchristQuizSeriesSpec, GenericReleaseQueue]:
-    series = load_quiz_series(series_spec_path(series_id))
+def _load_series_bundle(
+    series_id: str,
+    *,
+    release_version: int = 1,
+) -> tuple[LordchristQuizSeriesSpec, GenericReleaseQueue]:
+    if release_version not in {1, 2}:
+        raise ValueError("quiz release_version must be 1 or 2")
+    spec = series_v2_spec_path(series_id) if release_version == 2 else series_spec_path(series_id)
+    runtime = series_v2_runtime_path(series_id) if release_version == 2 else series_runtime_path(series_id)
+    series = load_quiz_series(spec)
     if series.series_id != series_id:
         raise ValueError("quiz series_id differs from the requested series")
-    return series, load_quiz_release(series_runtime_path(series_id))
+    return series, load_quiz_release(runtime)
 
 
 def validate_series(
@@ -522,11 +556,18 @@ def validate_series(
     *,
     require_release_authorized: bool = False,
     require_execution_authorized: bool = False,
+    release_version: int = 1,
 ) -> dict[str, object]:
     profile = load_channel_profile(PROFILE_PATH)
     binding = load_target_binding(BINDING_PATH, profile)
-    series, release = _load_series_bundle(series_id)
-    candidate = build_series_candidate(profile, series, binding)
+    if release_version == 1:
+        series, release = _load_series_bundle(series_id)
+        candidate = build_series_candidate(profile, series, binding)
+    else:
+        series, release = _load_series_bundle(series_id, release_version=release_version)
+        candidate = build_series_candidate(profile, series, binding, release_version=release_version)
+    if release.release_id != f"{series_id}-v{release_version}":
+        raise ValueError("quiz series runtime release_id differs from requested release version")
     if len(release.items) != len(candidate.items):
         raise ValueError("quiz series runtime item count differs from the reviewed series spec")
     for actual, expected in zip(release.items, candidate.items, strict=True):
@@ -543,7 +584,7 @@ def validate_series(
     ):
         raise ValueError("quiz series runtime release target fields differ from the target binding")
     if require_release_authorized or require_execution_authorized:
-        require_future_series_editorial_signoff(series)
+        require_future_series_editorial_signoff(series, release_version=release_version)
         if not release.release_authorized or release.reviewed_candidate_sha256 != candidate.candidate_digest():
             raise ValueError("quiz series runtime release is not authorized for the exact reviewed candidate")
     if require_execution_authorized and series_id in EDITORIAL_HOLD_SERIES_IDS:
@@ -785,6 +826,268 @@ def activate_series04_trainer_successor(state_checkout: Path, *, confirm: str) -
     return migrated
 
 
+_FUTURE_SERIES_ID_RE = re.compile(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])")
+
+
+def select_future_series_runtime(series_id: str, state_checkout: Path) -> Path:
+    """Select the immutable v1 or v2 release for a future series by its durable ledger."""
+    if _FUTURE_SERIES_ID_RE.fullmatch(series_id) is None:
+        raise ValueError("future quiz runtime selection requires Series 05–99")
+    ledger_path = state_checkout / series_ledger_relative_path(series_id)
+    if ledger_path.is_symlink() or not ledger_path.is_file():
+        raise ValueError("exact protected future quiz ledger required")
+    ledger = _parse_quiz_ledger(ledger_path.read_bytes())
+    if ledger.release_id == f"{series_id}-v1":
+        path = series_runtime_path(series_id)
+    elif ledger.release_id == f"{series_id}-v2":
+        path = series_v2_runtime_path(series_id)
+    else:
+        raise ValueError("unexpected future quiz ledger release identity")
+    release = load_quiz_release(path)
+    require_execution_not_held(release)
+    verify_ledger_against_release(ledger, release)
+    return path
+
+
+def preview_future_series_v2_cutover(
+    series_id: str,
+    ledger_snapshot: bytes,
+    *,
+    expected_ledger_sha256: str,
+    v2_series: LordchristQuizSeriesSpec,
+    as_of: datetime,
+) -> tuple[GenericReleaseQueue, GenericPublicationLedger]:
+    """Project an authorized-content v2 queue and ledger from an exact v1 ledger snapshot.
+
+    Preserves every published/skipped terminal prefix byte-for-byte without replay and
+    updates only untouched future pending slots whose scheduled_at is strictly after as_of.
+    Read-only: never authorizes execution or persists state.
+    """
+    if _FUTURE_SERIES_ID_RE.fullmatch(series_id) is None or v2_series.series_id != series_id:
+        raise ValueError("future quiz v2 cutover requires matching Series 05–99 identity")
+    snapshot_digest = "sha256:" + hashlib.sha256(ledger_snapshot).hexdigest()
+    if snapshot_digest != expected_ledger_sha256:
+        raise ValueError("future quiz v2 ledger snapshot changed; rebuild the preview")
+    if as_of.tzinfo is None or as_of.utcoffset() is None:
+        raise ValueError("future quiz v2 preview timestamp must be timezone-aware")
+
+    validate_series(series_id, require_execution_authorized=True, release_version=1)
+    _, old = _load_series_bundle(series_id, release_version=1)
+    ledger = _parse_quiz_ledger(ledger_snapshot)
+    verify_ledger_against_release(ledger, old)
+    if ledger.release_id != f"{series_id}-v1":
+        raise ValueError("future quiz v2 cutover requires an active v1 ledger")
+
+    profile = load_channel_profile(PROFILE_PATH)
+    binding = load_target_binding(BINDING_PATH, profile)
+    rendered = build_series_candidate(profile, v2_series, binding, release_version=2)
+
+    pending: set[str] = set()
+    message_ids: set[int] = set()
+    for previous, current in zip(old.items, rendered.items, strict=True):
+        if (previous.sequence, previous.publication_id, previous.scheduled_at) != (
+            current.sequence,
+            current.publication_id,
+            current.scheduled_at,
+        ):
+            raise ValueError(f"future quiz v2 cutover changed sequence, id, or date: {previous.publication_id}")
+        entry = ledger.entries[previous.publication_id]
+        untouched = GenericLedgerEntry(
+            publication_id=previous.publication_id,
+            provider_payload_sha256=previous.payload.provider_payload_sha256,
+        )
+        if entry.state == "pending":
+            if entry != untouched:
+                raise ValueError(f"future quiz v2 pending slot is not pristine: {previous.publication_id}")
+            if previous.scheduled_at <= as_of:
+                raise ValueError(f"future quiz v2 pending slot is already due: {previous.publication_id}")
+            pending.add(previous.publication_id)
+            continue
+        if entry.state not in {"published", "skipped"} or pending:
+            raise ValueError(
+                f"future quiz v2 cutover requires a terminal prefix and pristine pending suffix: {previous.publication_id}"
+            )
+        if current != previous:
+            raise ValueError(f"future quiz v2 cutover altered terminal slot payload: {previous.publication_id}")
+        if entry.state == "published":
+            if (
+                entry.message_id is None
+                or entry.message_id in message_ids
+                or entry.actual_chat_id != binding.chat_id
+                or entry.actual_chat_username != binding.chat_username
+                or entry.bot_id != binding.bot_id
+                or entry.bot_username != binding.bot_username
+                or entry.message_url != f"https://t.me/{binding.chat_username}/{entry.message_id}"
+            ):
+                raise ValueError(f"future quiz v2 receipt identity differs: {previous.publication_id}")
+            message_ids.add(entry.message_id)
+        elif entry != untouched.model_copy(update={"state": "skipped", "last_error": entry.last_error}):
+            raise ValueError(
+                f"future quiz v2 skipped slot contains unexpected dispatch evidence: {previous.publication_id}"
+            )
+
+    if not pending:
+        raise ValueError("future quiz v2 cutover has no untouched future pending slots")
+
+    entries = {}
+    for previous, current in zip(old.items, rendered.items, strict=True):
+        if previous.publication_id in pending:
+            entries[previous.publication_id] = GenericLedgerEntry(
+                publication_id=current.publication_id,
+                provider_payload_sha256=current.payload.provider_payload_sha256,
+            )
+        else:
+            entries[previous.publication_id] = ledger.entries[previous.publication_id].model_copy(deep=True)
+    projected = GenericPublicationLedger.model_validate(
+        {
+            **ledger.model_dump(mode="json"),
+            "release_id": rendered.release_id,
+            "release_digest": rendered.digest,
+            "entries": entries,
+        }
+    )
+    verify_ledger_against_release(projected, rendered)
+    return rendered, projected
+
+
+def activate_future_series_v2_cutover(
+    series_id: str,
+    state_checkout: Path,
+    *,
+    confirm: str,
+    as_of: datetime | None = None,
+) -> GenericPublicationLedger:
+    """Apply a separately authorized future v2 release to the isolated writer checkout."""
+    if _FUTURE_SERIES_ID_RE.fullmatch(series_id) is None:
+        raise ValueError("future quiz v2 activation requires Series 05–99")
+    match = re.fullmatch(
+        rf"ACTIVATE-QUIZ-V2:@lordchrist:{re.escape(series_id)}:(sha256:[0-9a-f]{{64}}):(sha256:[0-9a-f]{{64}})",
+        confirm,
+    )
+    if match is None:
+        raise ValueError("exact future v2 candidate and ledger snapshot confirmation required")
+    expected_candidate, expected_snapshot = match.groups()
+    path = state_checkout / series_ledger_relative_path(series_id)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("exact existing protected future quiz ledger required")
+    raw = path.read_bytes()
+    v2_spec_file = series_v2_spec_path(series_id)
+    v2_runtime_file = series_v2_runtime_path(series_id)
+    if v2_spec_file.is_symlink() or not v2_spec_file.is_file():
+        raise ValueError("separately authorized future v2 spec is required")
+    if v2_runtime_file.is_symlink() or not v2_runtime_file.is_file():
+        raise ValueError("separately authorized future v2 runtime is required")
+    v2_series = load_quiz_series(v2_spec_file)
+    candidate, projected = preview_future_series_v2_cutover(
+        series_id,
+        raw,
+        expected_ledger_sha256=expected_snapshot,
+        v2_series=v2_series,
+        as_of=as_of or datetime.now(UTC),
+    )
+    if candidate.candidate_digest() != expected_candidate:
+        raise ValueError("future v2 candidate differs from the exact confirmation")
+    validate_series(series_id, require_execution_authorized=True, release_version=2)
+    approved = load_quiz_release(v2_runtime_file)
+    if not approved.release_authorized or approved.candidate_digest() != expected_candidate:
+        raise ValueError("future v2 release is not separately authorized for the exact candidate")
+    require_execution_not_held(approved)
+    migrated = GenericPublicationLedger.model_validate(
+        {**projected.model_dump(mode="json"), "release_digest": approved.digest}
+    )
+    verify_ledger_against_release(migrated, approved)
+    if path.read_bytes() != raw:
+        raise ValueError("protected future quiz ledger changed during cutover preparation")
+    save_ledger(path, migrated)
+    return migrated
+
+
+def check_sequential_continuation() -> dict[str, Any]:
+    """Read-only verification of S05 -> S06 -> S07 non-burst sequence and honest HOLD state."""
+    profile = load_channel_profile(PROFILE_PATH)
+    binding = load_target_binding(BINDING_PATH, profile)
+    moscow = ZoneInfo(profile.timezone)
+
+    series_ids = (
+        "lordchrist-quiz-series-05",
+        "lordchrist-quiz-series-06",
+        "lordchrist-quiz-series-07",
+    )
+    seen_ids: set[str] = set()
+    seen_questions: set[str] = set()
+    local_dates_all: list[date] = []
+    summaries: dict[str, dict[str, Any]] = {}
+
+    for old_id in (
+        "lordchrist-quiz-city-of-palms",
+        "lordchrist-quiz-series-01",
+        "lordchrist-quiz-series-02",
+        "lordchrist-quiz-series-03",
+        "lordchrist-quiz-series-04",
+    ):
+        if old_id == "lordchrist-quiz-city-of-palms":
+            old_spec = load_quiz_spec(spec_path(old_id))
+            old_items = [old_spec]
+        else:
+            old_items = list(load_quiz_series(series_spec_path(old_id)).items)
+        for item in old_items:
+            seen_ids.add(item.publication_id)
+            seen_questions.add(" ".join(unicodedata.normalize("NFKC", item.question).casefold().split()))
+
+    retired_spec = load_quiz_spec(spec_path("lordchrist-quiz-book-without-gods-name"))
+    seen_ids.add(retired_spec.publication_id)
+    seen_questions.add(" ".join(unicodedata.normalize("NFKC", retired_spec.question).casefold().split()))
+
+    prev_last_date: date | None = None
+    for sid in series_ids:
+        spec = load_quiz_series(series_spec_path(sid))
+        cand = build_series_candidate(profile, spec, binding)
+        dates = [item.scheduled_at.astimezone(moscow).date() for item in spec.items]
+        if len(set(dates)) != len(dates):
+            raise ValueError(f"sequential continuation burst detected inside {sid}")
+        if dates != sorted(dates):
+            raise ValueError(f"sequential continuation dates unsorted in {sid}")
+        if prev_last_date is not None and dates[0] <= prev_last_date:
+            raise ValueError(f"sequential continuation overlaps predecessor in {sid}")
+        prev_last_date = dates[-1]
+        for d in dates:
+            if d in local_dates_all:
+                raise ValueError(f"cross-series same-day burst detected on {d.isoformat()}")
+            local_dates_all.append(d)
+        for item in spec.items:
+            if item.publication_id in seen_ids:
+                raise ValueError(f"duplicate publication_id across series: {item.publication_id}")
+            nq = " ".join(unicodedata.normalize("NFKC", item.question).casefold().split())
+            if nq in seen_questions:
+                raise ValueError(f"duplicate question across series: {item.publication_id}")
+            seen_ids.add(item.publication_id)
+            seen_questions.add(nq)
+        has_runtime = series_runtime_path(sid).is_file()
+        has_signoff = (QUIZ_DIR / f"{sid}-editorial-signoff.json").is_file()
+        authorized = False
+        if has_runtime:
+            try:
+                validate_series(sid, require_release_authorized=True)
+                authorized = True
+            except ValueError:
+                authorized = False
+        summaries[sid] = {
+            "candidate_digest": cand.candidate_digest(),
+            "first_local_date": dates[0].isoformat(),
+            "last_local_date": dates[-1].isoformat(),
+            "items": len(spec.items),
+            "runtime_present": has_runtime,
+            "signoff_present": has_signoff,
+            "release_authorized": authorized,
+        }
+
+    return {
+        "sequential_non_burst_ok": True,
+        "daily_verified_limit": profile.daily_verified_limit,
+        "series": summaries,
+    }
+
+
 def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, state_checkout: Path) -> None:
     """Check protected QUIZ history before a future series can be initialized.
 
@@ -794,7 +1097,7 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
     paraphrases. This check grants no authority.
     """
     match = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id)
-    if match is None or release.release_id != f"{series_id}-v1":
+    if match is None or release.release_id not in {f"{series_id}-v1", f"{series_id}-v2"}:
         raise ValueError("quiz history check requires an exact future series release")
     if release.chat_id is None or release.target_binding_sha256 is None:
         raise ValueError("quiz history check requires an exact target binding")
@@ -833,11 +1136,13 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
             old_release = load_quiz_release(runtime_path(old_id))
         elif old_id == "lordchrist-quiz-series-04":
             old_release = load_quiz_release(select_series04_runtime(state_checkout))
+        elif _FUTURE_SERIES_ID_RE.fullmatch(old_id) is not None:
+            old_release = load_quiz_release(select_future_series_runtime(old_id, state_checkout))
         else:
             old_release = load_quiz_release(series_runtime_path(old_id))
         valid_release_ids = {f"{old_id}-v1"}
-        if old_id == "lordchrist-quiz-series-04":
-            valid_release_ids.add("lordchrist-quiz-series-04-v2")
+        if old_id == "lordchrist-quiz-series-04" or _FUTURE_SERIES_ID_RE.fullmatch(old_id) is not None:
+            valid_release_ids.add(f"{old_id}-v2")
         if (
             old_release.release_id not in valid_release_ids
             or not old_release.release_authorized
@@ -1185,6 +1490,7 @@ def main(argv: list[str] | None = None) -> int:
     validate_series_cmd.add_argument("--series-id", required=True)
     validate_series_cmd.add_argument("--require-release-authorized", action="store_true")
     validate_series_cmd.add_argument("--require-execution-authorized", action="store_true")
+    validate_series_cmd.add_argument("--release-version", type=int, choices=[1, 2], default=1)
 
     series_init = sub.add_parser("series-state-init")
     series_init.add_argument("--series-id", required=True)
@@ -1209,6 +1515,17 @@ def main(argv: list[str] | None = None) -> int:
     activate_series04 = sub.add_parser("activate-series04-trainer-successor")
     activate_series04.add_argument("--state-checkout", type=Path, required=True)
     activate_series04.add_argument("--confirm", required=True)
+
+    select_future = sub.add_parser("select-future-runtime")
+    select_future.add_argument("--series-id", required=True)
+    select_future.add_argument("--state-checkout", type=Path, required=True)
+
+    activate_future_v2 = sub.add_parser("activate-future-v2-cutover")
+    activate_future_v2.add_argument("--series-id", required=True)
+    activate_future_v2.add_argument("--state-checkout", type=Path, required=True)
+    activate_future_v2.add_argument("--confirm", required=True)
+
+    sub.add_parser("check-sequential-continuation")
 
     args = parser.parse_args(argv)
     if args.command == "build-runtime":
@@ -1246,6 +1563,7 @@ def main(argv: list[str] | None = None) -> int:
             args.series_id,
             require_release_authorized=args.require_release_authorized,
             require_execution_authorized=args.require_execution_authorized,
+            release_version=args.release_version,
         )
         print(json.dumps(result, ensure_ascii=False))
     elif args.command == "series-state-init":
@@ -1281,6 +1599,13 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "activate-series04-trainer-successor":
         migrated = activate_series04_trainer_successor(args.state_checkout, confirm=args.confirm)
         print(json.dumps({"release_id": migrated.release_id, "release_digest": migrated.release_digest}))
+    elif args.command == "select-future-runtime":
+        print(select_future_series_runtime(args.series_id, args.state_checkout))
+    elif args.command == "activate-future-v2-cutover":
+        migrated = activate_future_series_v2_cutover(args.series_id, args.state_checkout, confirm=args.confirm)
+        print(json.dumps({"release_id": migrated.release_id, "release_digest": migrated.release_digest}))
+    elif args.command == "check-sequential-continuation":
+        print(json.dumps(check_sequential_continuation(), ensure_ascii=False, indent=2))
     return 0
 
 
