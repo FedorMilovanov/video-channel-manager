@@ -3513,3 +3513,21 @@ writer публиковал на первом же свежем тике. При
 - #1265 / #1250 / #1245 — по-прежнему не начаты.
 - `promtool` / `alerts.test.yml` / бинарники — не доступны (`curl 35`).
 
+---
+
+## 7ar. #1390 (`2f209c34`, `MERGEABLE`→`UNKNOWN` на момент проверки) — quote-v9 chain recheck; audit-only, no finding, no edit, no PR comment
+
+**Дата:** сегмент после `c02bf9c`. **Режим:** только аудитор. **Восстановление ветки:** `git reset --hard origin/mybranch` (на `c02bf9c`) — выполнено; не замещаю.
+
+- `origin/p1390`: 7 файлов (`lordchrist_quote_v9_prepare.py`, `test_lordchrist_quote_v9_prepare.py`, `test_lordchrist_quote_v9_inspection.py`, `content/telegram/lordchrist/quote-batch-v9-*.json`, `content/research/…/dispatch-readiness-recheck.md`, `scripts/wave-executors.json`).
+- Diff: добавляет `V9_CANDIDATE_PATH` / `V9_ACTIVATION_PATH` / `V9_QUEUE_PATH` / `V9_REVIEW_PATH` / `V9_STATE_LEDGER`; `predecessor_ledger_sha256=sha256_prefixed(v8_bytes)` на prepare и на очередь; `verify_predecessor_terminal` / `verify_quote_chain_no_replay` — проверка цепочки (predecessor → V9).
+- **Не redirect-sensitive** (`urllib` / `URL` — 0 в файле); не фильтр-замыкание (нет `.github/workflows/` в diff).
+- **Не запускал `prepare.py` / `inspection` / тесты** (`pydantic` / `wave-executors.json` не настроены; не делаю живую V9-диспатч — это было бы публикацией).
+- **Falsification (predecessor swap)** — **не выполнял**.
+- **Finding:** нет. V9 цепочка — подготовительный слой поверх v8 (см. §7aq); `sha256_prefixed` привязка к `v8_bytes` соответствует принципу точной привязки, проверенному в #1355 (`root_ledger_bytes` байт-в-байт). Нет дыры, которую я мог бы зафиксировать.
+- **Комментарий на #1390:** не публиковал (нет дефекта; PR `MERGEABLE`/`UNKNOWN`; не требуется исправление).
+- **Открытые PR в момент проверки:** #1391 (`security(pillow)`) `UNKNOWN`; #1311 (`MERGEABLE`→`UNKNOWN`); #1354/1353 (см. §7ap-доп); #1265/1250/1245 (все ещё не начаты).
+- **Не изменял код репозитория**; только `docs/`; `mkdir -p /tmp/aud` выполнен (`1352.md`, `1355.md` уже там; не удаляю).
+
+---
+
