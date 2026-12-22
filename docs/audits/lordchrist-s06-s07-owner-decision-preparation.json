@@ -1,0 +1,156 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-s06-s07-owner-decision-preparation",
+  "schema_version": 1,
+  "status": "proposal_only_not_authorization",
+  "source_main_sha": "a25819b6aa9e195129048c31efc2c526cacbbcc9",
+  "protected_state_tip": "b0905de0308d17c691d238ba47097f0229c49155",
+  "active_series": "lordchrist-quiz-series-05",
+  "active_release_digest": "sha256:106a5e3d50e31edb811e51528ceef126c7cde46daa09c94280f06dc4886b3bcb",
+  "s05_ledger_blob_sha": "3fe0affa53710e6dae731c514520a6259693645e",
+  "s05_ledger_snapshot": {
+    "pending": 10,
+    "published_verified": 0,
+    "skipped": 0,
+    "unknown_or_dispatching": 0,
+    "receipt_fields_nonnull": 0
+  },
+  "authorization": {
+    "owner_publish_first": "proposal_only_not_confirmed",
+    "independent_human_pr_review": "not_verified",
+    "activation": "blocked_until_predecessor_terminal_and_explicit_admission",
+    "provider_writes": "not_performed",
+    "protected_state_writes": "not_performed"
+  },
+  "series": [
+    {
+      "series_id": "lordchrist-quiz-series-06",
+      "spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-series-06.json",
+      "spec_sha256": "sha256:4e962f47bf71bc4f1dd5f7b609ec4ea9f1c66cb892efac5ab1c5a0b9afe68531",
+      "candidate_release_id": "lordchrist-quiz-series-06-v1",
+      "candidate_digest": "sha256:c1118ddae853454eea99a5df3150b8a38a7dbbb5140bb46b87d1eb507cd90673",
+      "candidate_release_authorized": false,
+      "item_count": 10,
+      "first_scheduled_at": "2027-01-10T15:00:00+03:00",
+      "last_scheduled_at": "2027-01-19T15:00:00+03:00",
+      "items": [
+        {
+          "publication_id": "lordchrist-quiz-s06-chronography-354",
+          "source_sha256": "sha256:cf25413221be58e2b3aa592c66d0c8affc3539ea81cf42a847e6782115629c7e",
+          "scheduled_at": "2027-01-10T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-micah-david-shepherd",
+          "source_sha256": "sha256:9cb8eb27fdb3e9c8ae8cd4bad58f1556ef6ef5d27938bead896d8b8940a82ed4",
+          "scheduled_at": "2027-01-11T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-augustine-march25-dec25",
+          "source_sha256": "sha256:5476d711a0cd47686e9b8fc12fd3084f07af0491c6338b5081a5d51f87a01918",
+          "scheduled_at": "2027-01-12T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-magi-paidion-brephos",
+          "source_sha256": "sha256:cc043ab9eb1294acb23411a5dcb6bc62cbfeb022285d9917012beaa464f8677d",
+          "scheduled_at": "2027-01-13T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-katalyma-pandocheion",
+          "source_sha256": "sha256:a6488d117b73c31e13eba271ea912dd1d53021267c61445c2c2d0175416aaedb",
+          "scheduled_at": "2027-01-14T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-dionysius-anno-domini",
+          "source_sha256": "sha256:ac79a9505148c82ff07032cf9f4818437624401a7ab67636884576c1e3a9455b",
+          "scheduled_at": "2027-01-15T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-anna-84-years",
+          "source_sha256": "sha256:d6f7de6b929c085eb2b89dcee5c9635f535fb70775ab79fcaf57a82abff3b6da",
+          "scheduled_at": "2027-01-16T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-luke-acts-censuses",
+          "source_sha256": "sha256:10fdb7994c112ca3bafdeb531370407a83f04a0fe3975749fe651ba0f024e17e",
+          "scheduled_at": "2027-01-17T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-december-25-theories",
+          "source_sha256": "sha256:34cb1c63e83e5267b0d3e499d7bd515a4da28d77b0572bf8ffe59a00a29fd699",
+          "scheduled_at": "2027-01-18T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s06-matthew2-prophets-plural",
+          "source_sha256": "sha256:09a1777b969606ac72b66d2078acf8fa0296ae968b19019eaa82619a4cbeac3b",
+          "scheduled_at": "2027-01-19T15:00:00+03:00"
+        }
+      ],
+      "canonical_runtime_present": false,
+      "canonical_signoff_present": false
+    },
+    {
+      "series_id": "lordchrist-quiz-series-07",
+      "spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-series-07.json",
+      "spec_sha256": "sha256:4639cb2e09682e2b9480d53aeace567408941b4892737b43dddf3e782cd1d06c",
+      "candidate_release_id": "lordchrist-quiz-series-07-v1",
+      "candidate_digest": "sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17",
+      "candidate_release_authorized": false,
+      "item_count": 10,
+      "first_scheduled_at": "2027-01-20T15:00:00+03:00",
+      "last_scheduled_at": "2027-01-29T15:00:00+03:00",
+      "items": [
+        {
+          "publication_id": "lordchrist-quiz-s07-rachel-weeping-hope",
+          "source_sha256": "sha256:c20c609176add1498178bd2df63bb5a76ddf8731dbd9c2bcc1287eeb06eb5499",
+          "scheduled_at": "2027-01-20T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-cassian-egypt-epiphany",
+          "source_sha256": "sha256:93e69f624ef11b9334cb9a6ab97baa39f0049f5a3c118ce08621c39874c1cb22",
+          "scheduled_at": "2027-01-21T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-isaiah9-father-eternity",
+          "source_sha256": "sha256:27b99895a746bc25f620ee9f5ef1ffd5750f694e043b959fb3fdbb82418689b3",
+          "scheduled_at": "2027-01-22T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-hebrews2-seed-abraham",
+          "source_sha256": "sha256:dbf3f32a6a850ed355e6495190fb772af3da120d712f1dfc82a8ffa95547a86a",
+          "scheduled_at": "2027-01-23T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-jesus-and-emmanuel-names",
+          "source_sha256": "sha256:50ff4f1db759c4fc7301727c8c475020913bf63a2ae064bb10cd6cbac6c4cb48",
+          "scheduled_at": "2027-01-24T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-chrysostom-antioch-386",
+          "source_sha256": "sha256:68cf6d0273548c0bc048f65953da3cf5b30c1f480c9ab64a8be8f429f303ca66",
+          "scheduled_at": "2027-01-25T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-simeon-servant-light",
+          "source_sha256": "sha256:9fdefd9862c2c210f23dff3b0b29f1fc16a01af6f827ac6362a76a77044f7ae4",
+          "scheduled_at": "2027-01-26T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-galatians4-woman-and-law",
+          "source_sha256": "sha256:358a70afd66d206f883a1c533d394867f8a4060117a28a4ff52a03d31a461d03",
+          "scheduled_at": "2027-01-27T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-philippians2-kenosis-grammar",
+          "source_sha256": "sha256:9cc405f5112286a76c1f2f2d8d481d768de4a2374d737b394b6f0188b8c4ef5d",
+          "scheduled_at": "2027-01-28T15:00:00+03:00"
+        },
+        {
+          "publication_id": "lordchrist-quiz-s07-titus2-two-epiphanies",
+          "source_sha256": "sha256:0eb37ff550106335f8a20a4048cf30aed48ac245bef6a8935836ad3a42bc9848",
+          "scheduled_at": "2027-01-29T15:00:00+03:00"
+        }
+      ],
+      "canonical_runtime_present": false,
+      "canonical_signoff_present": false
+    }
+  ]
+}

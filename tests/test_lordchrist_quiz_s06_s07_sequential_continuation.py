@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -90,6 +92,8 @@ def test_s06_s07_sequential_continuation_preserves_hold_and_non_burst_dates(
     assert (s05["first_local_date"], s05["last_local_date"]) == ("2026-12-22", "2027-01-09")
     assert (s06["first_local_date"], s06["last_local_date"]) == ("2027-01-10", "2027-01-19")
     assert (s07["first_local_date"], s07["last_local_date"]) == ("2027-01-20", "2027-01-29")
+    assert s06["candidate_digest"] == "sha256:c1118ddae853454eea99a5df3150b8a38a7dbbb5140bb46b87d1eb507cd90673"
+    assert s07["candidate_digest"] == "sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17"
 
     assert s05["release_authorized"] is True
     for held_summary in (s06, s07):
@@ -100,6 +104,57 @@ def test_s06_s07_sequential_continuation_preserves_hold_and_non_burst_dates(
     for sid in ("lordchrist-quiz-series-06", "lordchrist-quiz-series-07"):
         with pytest.raises(ValueError):
             q.validate_series(sid, require_release_authorized=True)
+
+
+def test_s05_owner_publish_first_signoff_cannot_be_reused_for_s06_or_s07(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s05_id = "lordchrist-quiz-series-05"
+    s05_signoff = json.loads((q.QUIZ_DIR / f"{s05_id}-editorial-signoff.json").read_text(encoding="utf-8"))
+    specs = {
+        sid: q.load_quiz_series(q.series_spec_path(sid))
+        for sid in ("lordchrist-quiz-series-06", "lordchrist-quiz-series-07")
+    }
+    # The S05 exception is valid only for its own exact item set. Copying its
+    # decision into a later series must not manufacture release authority.
+    q.require_future_series_editorial_signoff(q.load_quiz_series(q.series_spec_path(s05_id)))
+    monkeypatch.setattr(q, "QUIZ_DIR", tmp_path)
+    for sid, spec in specs.items():
+        copied_signoff = {**s05_signoff, "series_id": sid}
+        (tmp_path / f"{sid}-editorial-signoff.json").write_text(
+            json.dumps(copied_signoff, ensure_ascii=False), encoding="utf-8"
+        )
+        with pytest.raises(ValueError, match="restricted to"):
+            q.require_future_series_editorial_signoff(spec)
+
+
+def test_s06_s07_preparation_manifest_binds_exact_unsigned_content() -> None:
+    manifest = json.loads(
+        (q.ROOT / "docs/audits/lordchrist-s06-s07-owner-decision-preparation.json").read_text(encoding="utf-8")
+    )
+    assert manifest["status"] == "proposal_only_not_authorization"
+    profile = load_channel_profile(q.PROFILE_PATH)
+    binding = load_target_binding(q.BINDING_PATH, profile)
+    assert [row["series_id"] for row in manifest["series"]] == [
+        "lordchrist-quiz-series-06",
+        "lordchrist-quiz-series-07",
+    ]
+    for row in manifest["series"]:
+        spec_path = q.series_spec_path(row["series_id"])
+        spec = q.load_quiz_series(spec_path)
+        candidate = q.build_series_candidate(profile, spec, binding)
+        assert row["spec_sha256"] == "sha256:" + hashlib.sha256(spec_path.read_bytes()).hexdigest()
+        assert row["candidate_digest"] == candidate.candidate_digest()
+        assert row["candidate_release_authorized"] is False
+        assert candidate.release_authorized is False
+        assert row["items"] == [
+            {
+                "publication_id": item.publication_id,
+                "source_sha256": q.spec_source_sha256(item),
+                "scheduled_at": item.scheduled_at.isoformat(),
+            }
+            for item in spec.items
+        ]
 
 
 def test_s06_s07_history_gate_enforces_strict_sequential_activation(
