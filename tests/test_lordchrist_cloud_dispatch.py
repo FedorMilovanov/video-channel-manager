@@ -171,6 +171,10 @@ def test_quote_batch_open_evening_slot_dry_run_then_dispatch_once(tmp_path: Path
     client = FakeGitHubClient()
     now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
 
+    journal_path = tmp_path / "cloud-dispatch-journal.json"
+    journal_before = b'{"schema_version":1,"dispatches":{}}\n'
+    journal_path.write_bytes(journal_before)
+
     dry = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=False)
     assert client.dispatches == []
     assert _lane(dry, "quote-batch")["action"] == "dispatch"
@@ -181,6 +185,7 @@ def test_quote_batch_open_evening_slot_dry_run_then_dispatch_once(tmp_path: Path
         "reason": "no_future_series_activation",
         "dispatched": False,
     }
+    assert journal_path.read_bytes() == journal_before
 
     live = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
     assert _lane(live, "quote-batch")["dispatched"] is True
@@ -199,6 +204,32 @@ def test_quote_batch_open_evening_slot_dry_run_then_dispatch_once(tmp_path: Path
     second = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=True)
     assert _lane(second, "quote-batch")["reason"] == "already_dispatched_in_local_journal"
     assert len(client.dispatches) == 1
+
+
+def test_dry_run_reads_existing_journal_without_mutating_it(tmp_path: Path) -> None:
+    client = FakeGitHubClient()
+    now_utc = datetime(2026, 12, 20, 20, 5, tzinfo=MSK).astimezone(UTC)
+    journal_path = tmp_path / "cloud-dispatch-journal.json"
+    journal_key = "quote-batch:lordchrist-christmas-a01:2026-12-20:evening"
+    journal_before = (
+        json.dumps(
+            {"schema_version": 1, "dispatches": {journal_key: {"status": "dispatched"}}},
+            separators=(",", ":"),
+        )
+        + "\n"
+    ).encode("utf-8")
+    journal_path.write_bytes(journal_before)
+
+    report = cd.evaluate_and_dispatch(client, now_utc=now_utc, state_dir=tmp_path, execute=False)
+    quote = _lane(report, "quote-batch")
+
+    assert quote["action"] == "noop"
+    assert quote["reason"] == "already_dispatched_in_local_journal"
+    assert quote["publication_id"] == "lordchrist-christmas-a01"
+    assert quote["slot_key"] == "2026-12-20:evening"
+    assert quote["dispatched"] is False
+    assert client.dispatches == []
+    assert journal_path.read_bytes() == journal_before
 
 
 @pytest.mark.parametrize(
@@ -470,12 +501,35 @@ def test_operator_handoff_prepares_service_account_and_tokenized_dry_run() -> No
     assert "exact 40-hex `main` commit whose post-merge CI is green" in readme
     assert "Partial-midday boundary calendars remain non-authorizing" in readme
     assert "Until that proof gate is implemented in both the writer and dispatcher" in readme
-    assert "After any `main` advance, disable the timer using step 6" in readme
+    assert "After any `main` advance, disable the timer using step 7" in readme
     assert "lost-response regressions cover both quote-batch and Charnock" in readme
-    assert "Activation — only after step 4" in readme
+    assert "Activation — only after step 5" in readme
     assert "do not create paid infrastructure without approval" in readme
     assert "Previously granted publication authorization does not need to be requested again" in readme
     assert readme.index("Pre-activation gate") < readme.index("systemctl enable --now")
     assert readme.index("read-only GitHub GETs; no workflow-dispatch POST") < readme.index("systemctl enable --now")
     assert "A running timer or accepted workflow-dispatch request is not a publication receipt" in readme
     assert "No blind retry" not in readme
+
+
+def test_operator_handoff_marks_one_shot_acceptance_unperformed_without_host() -> None:
+    readme = (ROOT / "ops/lordchrist-cloud-dispatch/README.md").read_text(encoding="utf-8")
+    marker = "4. **One-shot timer-triggered acceptance"
+    section = readme.split(marker, maxsplit=1)[1].split("\n5. **Pre-activation gate", maxsplit=1)[0]
+    code = section.split("```sh\n", maxsplit=1)[1].split("\n     ```", maxsplit=1)[0]
+
+    assert "Current acceptance status: NOT PERFORMED" in section
+    assert "Do not ask the repository owner to search for a host" in section
+    assert "infer a target" in section
+    assert "connect to the already prepared Linux host" not in section
+    assert "Persistent=false" in code
+    assert "--on-active=2s" in code
+    assert "--wait --collect --pipe" in code
+    assert "--dispatch" not in code
+    assert "systemctl enable" not in code
+    assert "journal_sha256_before" in code
+    assert "journal_sha256_after" in code
+    assert "Operational journal changed" in code
+    assert "cloud-dispatch-journal.json" in code
+    assert "/var/lib/vcm-cloud-dispatch" in code
+    assert "expected_main=a5cf510cc3fc5b75bec31724bbc189a4563a250f" in code
