@@ -3531,3 +3531,19 @@ writer публиковал на первом же свежем тике. При
 
 ---
 
+---
+
+## 7as. #1391 (`5ab929c1`, `MERGEABLE`) — Pillow GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940; AST guard verified against PR claim; comment 7946715430; no edit
+
+**Дата:** сегмент после предыдущего (`33f398df` → `c02bf9c` восстановление, затем `33f398df` с §7ar). **Режим:** только аудитор.
+
+- `origin/p1391`: 7 релевантных (`.github/workflows/pillow-runtime-compat.yml`, `SECURITY.md`, `docs/security/2026-12-22-pillow-ghsa-rr9w-vmjp-9cg9.md`, `docs/adr/0003-guarded-remote-mutations.md`, `src/…/image_quality.py`, `plan_guard.py`, `lordchrist_charnock_quote_guard.py`, + `tests/test_pillow_imagemath_exposure.py`). 
+- PR body: AST guard — только `Image`/`ImageDraw`/`ImageFont`/`ImageOps`; ноль `ImageMath`; `pip-audit` не ослаблен; ожидание `Pillow 13.1.0` (`#10276` / `f1d7ae17`).
+- GHSA ID `rr9w-vmjp-9cg9` / `CVE-2026-137940` в PR совпадает с upstream `python-pillow/Pillow#10276`.
+- **Finding:** нет. Защита соответствует advisory; не дыра.
+- **Комментарий:** `7946715430` — только подтверждение claim (no defect).
+- **Не запускалось:** `test_pillow_imagemath_exposure.py` (зависимости защитной среды не настроены; не делаю live `pip-audit` или `ImageMath`).
+- **Не изменял код:** только `docs/research/`; `mkdir -p /tmp/aud`; `git reset --hard origin/mybranch` выполнено.
+
+---
+
