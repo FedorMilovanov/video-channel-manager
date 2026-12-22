@@ -18,6 +18,7 @@ from pathlib import Path
 
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_evidence import parse_evidence
+from video_channel_manager.telegram_editorial_hold import SEQUENTIAL_ROLLOUT_SERIES_IDS, QuizRolloutExecution
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_multichannel_state import (
     GenericDispatchEnvelope,
@@ -320,7 +321,17 @@ def register_future_quiz_protected(
     _, release = quiz._load_series_bundle(series_id)
     if release.digest != preview.release_digest or release.release_id != f"{preview.series_id}-v1":
         raise ValueError("quiz registration release changed after preview")
-    ledger = initialize_ledger(release)  # Keeps the existing execution HOLD.
+    if series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+        quiz_execution = QuizRolloutExecution(
+            series_id=series_id,
+            release_digest=release_digest,
+            activation_path=activation_path,
+            state_checkout=state_checkout,
+        )
+        # Rechecks sequential activation and HOLD at the state boundary.
+        ledger = initialize_ledger(release, quiz_execution=quiz_execution)
+    else:
+        ledger = initialize_ledger(release)  # Keeps the existing execution HOLD.
     if _remote_state_head(runtime, "main") != current:
         raise ValueError("quiz registration main advanced after review")
     if verify_quiz_state_checkout(state_checkout, series_id) != base:

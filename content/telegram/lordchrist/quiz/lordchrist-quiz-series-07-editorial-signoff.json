@@ -1,0 +1,213 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-series-editorial-signoff",
+  "schema_version": 1,
+  "series_id": "lordchrist-quiz-series-07",
+  "approval_state": "owner_publish_first_post_publication_human_review",
+  "independent_human_pre_publication_review_claimed": false,
+  "owner_direction_source": "Arena chat owner direction for S06/S07: publish-first using the exact candidate digests prepared in PR #1394; human review after actual publication; chat-derived, not GitHub APPROVED review or delivery evidence.",
+  "owner_policy_decision_url": null,
+  "owner_policy_comment_id": null,
+  "owner_series_decision_url": null,
+  "owner_series_decision_pr_number": null,
+  "owner_series_decision_merged_commit_sha": null,
+  "owner_series_decision_basis": "No GitHub owner decision or independent pre-publication APPROVED review is claimed; PR #1380 is content provenance only.",
+  "owner_series_authorization": "Chat-derived owner direction authorizes publish-first rollout of lordchrist-quiz-series-07 using candidate sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17; 10 items (daily schedule 2027-01-20 through 2027-01-29 at 15:00 MSK, layout v2, trainer CTA). PR #1380 is content provenance only and PR #1394 is preparation provenance; no independent pre-publication human review or GitHub APPROVED review is claimed; human review follows verified Telegram publication.",
+  "items": [
+    {
+      "publication_id": "lordchrist-quiz-s07-rachel-weeping-hope",
+      "source_sha256": "sha256:c20c609176add1498178bd2df63bb5a76ddf8731dbd9c2bcc1287eeb06eb5499",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Иер. 31:16–17 не содержит проклятия ассирийскому царю; там утешение и обещание возврата.",
+        "Обличение за отказ приносить жертвы в Силоме не следует в этих стихах; контекст — возврат из плена.",
+        "Призыва к бегству в Египет нет; Господь обещает возврат детей в их землю."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-cassian-egypt-epiphany",
+      "source_sha256": "sha256:93e69f624ef11b9334cb9a6ab97baa39f0049f5a3c118ce08621c39874c1cb22",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Кассиан сообщает, что в Египте вместе праздновали и Крещение, и Рождество, а не только Рождество.",
+        "Западная практика разделяла эти даты; в Египте 6 января они соединялись, что противоположно варианту.",
+        "В Кассиане X.2 нет переноса праздника на весну или Пасху; речь идёт о 6 января в Египте."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-isaiah9-father-eternity",
+      "source_sha256": "sha256:27b99895a746bc25f620ee9f5ef1ffd5750f694e043b959fb3fdbb82418689b3",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "«Великий первосвященник Сиона» не является дополнительным именованием в примечании Брэнтона.",
+        "«Пастырь вифлеемских полей» не входит в примечание об Александрийском кодексе к Ис. 9:6.",
+        "«Царь четырёх сторон света» не совпадает с примечанием; там дано «Отец будущего века»."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-hebrews2-seed-abraham",
+      "source_sha256": "sha256:dbf3f32a6a850ed355e6495190fb772af3da120d712f1dfc82a8ffa95547a86a",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Ангелам противопоставлено семя Авраамово, а не падшие ангелы, потерявшие первоначальное достоинство.",
+        "Речь не об исключительном царском колене Левия; Евр. 2:16 прямо называет семя Авраамово.",
+        "Не только праведники до закона: контекст стиха 16 — противопоставление ангелам семени Авраамова."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-jesus-and-emmanuel-names",
+      "source_sha256": "sha256:50ff4f1db759c4fc7301727c8c475020913bf63a2ae064bb10cd6cbac6c4cb48",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Имя «Иисус» здесь не указывает на род Давида; оно связано со спасением народа от грехов.",
+        "«Еммануил» не относится лишь к будущему веку; он раскрывает присутствие Бога с нами.",
+        "Имена не являются политическим титулом «вождь над Римом»; речь о спасении и присутствии Бога."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-chrysostom-antioch-386",
+      "source_sha256": "sha256:68cf6d0273548c0bc048f65953da3cf5b30c1f480c9ab64a8be8f429f303ca66",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Златоуст говорит, что дата стала известна менее десяти лет назад, а не непрерывно с апостольских времён.",
+        "Он не приписывает установление даты императору Феодосию за два месяца до слова.",
+        "Златоуст не утверждает, что Антиохия всегда праздновала отдельно; его утверждение ограничено услышанным."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-simeon-servant-light",
+      "source_sha256": "sha256:9fdefd9862c2c210f23dff3b0b29f1fc16a01af6f827ac6362a76a77044f7ae4",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Медный змей не является циклом, на который отсылает формула света; соответствующий параллель — Ис. 42:6 и 49:6.",
+        "Завет с Ноем о радуге после потопа не является источником формулы Симеона о свете.",
+        "Образ скинии не является цитируемым циклом; смысл — свет для язычников и слава Израиля."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-galatians4-woman-and-law",
+      "source_sha256": "sha256:358a70afd66d206f883a1c533d394867f8a4060117a28a4ff52a03d31a461d03",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Сын не обретает божественность постепенно через закон; «от жены» означает подлинную человечность.",
+        "Речь не о противопоставлении детей Марии детям Авраама по вере; смысл — человечность и подзаконные.",
+        "Искупление не ограничено жителями Израиля; «под законом» показывает солидарность со всеми подзаконными."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-philippians2-kenosis-grammar",
+      "source_sha256": "sha256:9cc405f5112286a76c1f2f2d8d481d768de4a2374d737b394b6f0188b8c4ef5d",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Кенозис не описан как временная утрата мудрости и всемогущества; текст говорит об образе раба.",
+        "Христос не оставил божественную сущность на небе; «приняв образ раба» раскрывает Воплощение.",
+        "Слава от людей до страданий не упомянута в Флп. 2:7; там речь об образе раба и подобии людям."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-titus2-two-epiphanies",
+      "source_sha256": "sha256:0eb37ff550106335f8a20a4048cf30aed48ac245bef6a8935836ad3a42bc9848",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Тайное знание в сокровищницах не является общим понятием в Тит. 2:11 и 13.",
+        "Речь не о двух обрядах храмового очищения; общий корень относится к явлению благодати и славы.",
+        "Не происходит переход от иудейского храма к греческим полисам; оба стиха говорят об эпифании."
+      ]
+    }
+  ],
+  "owner_content_provenance_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1380",
+  "owner_content_provenance_commit_sha": "ee285af59ee5fdb44755ef5326a0bcc6a16f3a21",
+  "owner_preparation_pr_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1394",
+  "owner_preparation_pr_number": 1394,
+  "owner_candidate_sha256": "sha256:63292df3bfc456ebac0b8a309e4b5ce4b98ce2d9343d000e54e23249b6870b17",
+  "owner_runtime_sha256": "sha256:37cb24347a59d04917115b72936c4daf7a7b31ee858afc4f0c729606c13acf7a"
+}

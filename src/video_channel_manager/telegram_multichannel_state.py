@@ -23,7 +23,7 @@ from pydantic import (
 from video_channel_manager.telegram_retry_policy import RetryAttempt
 from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
-from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_editorial_hold import QuizRolloutExecution, require_execution_not_held
 from video_channel_manager.telegram_dispatch_claim import REMOTE_CLAIM_INTENT_PREFIX
 from video_channel_manager.telegram_multichannel_release import GenericReleaseItem, GenericReleaseQueue, load_release
 from video_channel_manager.telegram_multichannel_audio import GenericAudioPayload
@@ -316,8 +316,12 @@ def skip_expired_pending(
     ledger: GenericPublicationLedger,
     *,
     now: datetime | None = None,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> tuple[str, ...]:
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     effective_now = now or utc_now()
     if effective_now.tzinfo is None:
         raise ValueError("stale-publication check timestamp must be timezone-aware")
@@ -341,8 +345,13 @@ def skip_expired_pending(
     return tuple(skipped)
 
 
-def initialize_ledger(release: GenericReleaseQueue) -> GenericPublicationLedger:
-    require_execution_not_held(release)
+def initialize_ledger(
+    release: GenericReleaseQueue, *, quiz_execution: QuizRolloutExecution | None = None
+) -> GenericPublicationLedger:
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     if not release.release_authorized:
         raise ValueError("publication ledger initialization requires an authorized immutable release")
     if release.release_id == "lordchrist-quiz-series-04-v2":
@@ -791,8 +800,12 @@ def prepare_next(
     now: datetime | None = None,
     scheduled_canary_approval: OwnerScheduledCanaryApproval | None = None,
     verified_canary: tuple[GenericReleaseQueue, GenericPublicationLedger] | None = None,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> PreparedGenericDispatch:
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     prepared_at = now or utc_now()
     if prepared_at.tzinfo is None:
         raise ValueError("prepare timestamp must be timezone-aware")

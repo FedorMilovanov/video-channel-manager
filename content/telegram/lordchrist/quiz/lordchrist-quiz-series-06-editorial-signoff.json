@@ -1,0 +1,213 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-series-editorial-signoff",
+  "schema_version": 1,
+  "series_id": "lordchrist-quiz-series-06",
+  "approval_state": "owner_publish_first_post_publication_human_review",
+  "independent_human_pre_publication_review_claimed": false,
+  "owner_direction_source": "Arena chat owner direction for S06/S07: publish-first using the exact candidate digests prepared in PR #1394; human review after actual publication; chat-derived, not GitHub APPROVED review or delivery evidence.",
+  "owner_policy_decision_url": null,
+  "owner_policy_comment_id": null,
+  "owner_series_decision_url": null,
+  "owner_series_decision_pr_number": null,
+  "owner_series_decision_merged_commit_sha": null,
+  "owner_series_decision_basis": "No GitHub owner decision or independent pre-publication APPROVED review is claimed; PR #1380 is content provenance only.",
+  "owner_series_authorization": "Chat-derived owner direction authorizes publish-first rollout of lordchrist-quiz-series-06 using candidate sha256:c1118ddae853454eea99a5df3150b8a38a7dbbb5140bb46b87d1eb507cd90673; 10 items (daily schedule 2027-01-10 through 2027-01-19 at 15:00 MSK, layout v2, trainer CTA). PR #1380 is content provenance only and PR #1394 is preparation provenance; no independent pre-publication human review or GitHub APPROVED review is claimed; human review follows verified Telegram publication.",
+  "items": [
+    {
+      "publication_id": "lordchrist-quiz-s06-chronography-354",
+      "source_sha256": "sha256:cf25413221be58e2b3aa592c66d0c8affc3539ea81cf42a847e6782115629c7e",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "N. Invicti — титул Непобедимого, а не название Рима; Depositio martyrum называет рождение Христа в Вифлееме.",
+        "В Fasti Philocali N. Invicti относится к Непобедимому, а не к Христу; в Depositio martyrum — рождение Христа.",
+        "В обеих частях нет сообщения о крещении 6 января; сравниваются N. Invicti и рождение Христа 25 декабря."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-micah-david-shepherd",
+      "source_sha256": "sha256:9cb8eb27fdb3e9c8ae8cd4bad58f1556ef6ef5d27938bead896d8b8940a82ed4",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Быт. 49:10 говорит о Примирителе, но не содержит формулы «упасёт народ Мой, Израиля» из 2 Цар. 5:2 LXX.",
+        "Чис. 27:17 — о преемстве Иисуса Навина, а не о пастырском завете с Давидом.",
+        "Иез. 34:23 — о едином пастыре, но заключение Мф. 2:6 прямо совпадает с 2 Цар. 5:2 LXX."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-augustine-march25-dec25",
+      "source_sha256": "sha256:5476d711a0cd47686e9b8fc12fd3084f07af0491c6338b5081a5d51f87a01918",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Августин не относит сотворение Адама к 25 марта в этом свидетельстве; речь о зачатии и страданиях.",
+        "Благовещение и крещение не являются парой событий, которые Августин относит к 25 марта здесь.",
+        "Вторым событием является страдание Христа, а не воскресение; рождение относится к 25 декабря."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-magi-paidion-brephos",
+      "source_sha256": "sha256:cc043ab9eb1294acb23411a5dcb6bc62cbfeb022285d9917012beaa464f8677d",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "В Лк. 1:41 используется βρέφος, а не παιδίον; поэтому вариант не подтверждает тезис о том же слове.",
+        "В Лк. 2:43 речь о двенадцатилетнем Иисусе, но это не объясняет лексическое различие Мф. 2:11 и Лк. 2:16–17.",
+        "Мф. 2:11 применяет παιδίον в доме, а не только в вопросах Ирода; Лука использует βρέφος в 2:16."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-katalyma-pandocheion",
+      "source_sha256": "sha256:a6488d117b73c31e13eba271ea912dd1d53021267c61445c2c2d0175416aaedb",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "В Лк. 10:34 платный двор назван πανδοχεῖον, а не κατάλυμα; два динария не меняют термин.",
+        "В Лк. 2:7 и 22:11 используется κατάλυμα; ξενία не заменяет его в цитируемых отрывках.",
+        "Термины не синонимичны: κατάλυμα — гостевая комната, πανδοχεῖον — платный постояльный двор."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-dionysius-anno-domini",
+      "source_sha256": "sha256:ac79a9505148c82ff07032cf9f4818437624401a7ab67636884576c1e3a9455b",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Дионисий отказался именно от эры Диоклетиана, а не от римского счёта Ab urbe condita.",
+        "Консульские даты не являются эрой, которую он заменил в пасхальных таблицах.",
+        "Речь не о византийской эре от сотворения мира; источник — письмо Petronius об эре Диоклетиана."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-anna-84-years",
+      "source_sha256": "sha256:d6f7de6b929c085eb2b89dcee5c9635f535fb70775ab79fcaf57a82abff3b6da",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Вопрос о синтаксисе числа 84, а не о времени получения дара пророчества.",
+        "Фраза о посте и молитве не является главной развилкой греческого текста в Лк. 2:37.",
+        "Семь лет брака уже указаны ранее; 84 не относится к сроку совместной жизни с мужем."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-luke-acts-censuses",
+      "source_sha256": "sha256:10fdb7994c112ca3bafdeb531370407a83f04a0fe3975749fe651ba0f024e17e",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Деян. 5:37 не называет перепись 6 г. «второй» после вифлеемской; это не прямая хронологическая ссылка.",
+        "Упоминание переписи 6 г. не доказывает отсутствие переписей при Ироде; оно используется для обсуждения дат.",
+        "Деян. 5:37 не содержит прямого упоминания двух наместничеств Квириния; речь о мятеже Иуды Галилеянина."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-december-25-theories",
+      "source_sha256": "sha256:34cb1c63e83e5267b0d3e499d7bd515a4da28d77b0572bf8ffe59a00a29fd699",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": false,
+      "source_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Кумранский календарь и Сатурналии не являются парой гипотез, описанных в цитируемой главе.",
+        "Налоговые списки не являются основанием обеих гипотез; одна считает от 25 марта, другая — религиозная полемика.",
+        "Ипполит III и папа Либерий не являются этими двумя гипотезами; это другие споры об истории даты."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-matthew2-prophets-plural",
+      "source_sha256": "sha256:09a1777b969606ac72b66d2078acf8fa0296ae968b19019eaa82619a4cbeac3b",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent delegated source/payload audit (2026-12-21); post-publication human review pending",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "source_context_checked": false,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "В Мф. 2:23 нет прямого имени Исаии; вводная формула говорит о пророках во множественном числе.",
+        "Цитату не вводит ангел; Матфей сам использует формулу «через пророков».",
+        "Не указаны книги историков и Псалтирь; формула относится к пророкам, а не к этим книгам."
+      ]
+    }
+  ],
+  "owner_content_provenance_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1380",
+  "owner_content_provenance_commit_sha": "ee285af59ee5fdb44755ef5326a0bcc6a16f3a21",
+  "owner_preparation_pr_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1394",
+  "owner_preparation_pr_number": 1394,
+  "owner_candidate_sha256": "sha256:c1118ddae853454eea99a5df3150b8a38a7dbbb5140bb46b87d1eb507cd90673",
+  "owner_runtime_sha256": "sha256:845b449f002590570320add94a4a87247db36078402acf28dc9f2ed4a9027b39"
+}

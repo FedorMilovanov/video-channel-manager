@@ -19,7 +19,11 @@ from video_channel_manager.lordchrist_quiz_preflight import (
 )
 from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
-from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_editorial_hold import (
+    SEQUENTIAL_ROLLOUT_SERIES_IDS,
+    QuizRolloutExecution,
+    require_execution_not_held,
+)
 from video_channel_manager.telegram_multichannel_cli import (
     _preflight_release_target,
     _remote_state_head,
@@ -115,7 +119,20 @@ def dispatch_future_quiz(
         _, release = quiz._load_series_bundle(series_id)
     if release.digest != proof.release_digest or release.release_id not in {f"{series_id}-v1", f"{series_id}-v2"}:
         raise ValueError("quiz release changed after preflight")
-    require_execution_not_held(release)
+    quiz_execution = None
+    if series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+        if release.release_id != f"{series_id}-v1":
+            raise ValueError("sequential S06/S07 execution requires the exact v1 release")
+        quiz_execution = QuizRolloutExecution(
+            series_id=series_id,
+            release_digest=release_digest,
+            activation_path=quiz.QUIZ_DIR / "active-series.json",
+            state_checkout=root,
+        )
+        require_execution_not_held(release, quiz_execution=quiz_execution)
+    else:
+        # Preserve the existing S04/S05 call contract and mock boundary.
+        require_execution_not_held(release)
     profile = load_channel_profile(quiz.PROFILE_PATH)
     target = _preflight_release_target(profile, release, quiz.BINDING_PATH)
     if outcome_path.exists() or outcome_path.is_symlink() or outcome_path.resolve().is_relative_to(root):
@@ -156,6 +173,7 @@ def dispatch_future_quiz(
         target=target,
         expected_publication_id=publication_id,
         now=now,
+        quiz_execution=quiz_execution,
     )
     if prepared.envelope is None:
         raise ValueError(f"quiz intent was not prepared: {prepared.reason}")
@@ -176,7 +194,12 @@ def dispatch_future_quiz(
     verify_preflight_intent_binding(proof, release, load_ledger(ledger_path, release), envelope)
     if _remote_state_head(runtime, "main") != current:
         raise ValueError("main advanced after quiz intent; reconcile without replay")
-    outcome = _send_persisted_once(profile, release, ledger_path, envelope, outcome_path)
+    if quiz_execution is None:
+        outcome = _send_persisted_once(profile, release, ledger_path, envelope, outcome_path)
+    else:
+        outcome = _send_persisted_once(
+            profile, release, ledger_path, envelope, outcome_path, quiz_execution=quiz_execution
+        )
     # The protected claim has already won before the adapter; a lost outcome or
     # failed state push is an incident, not permission for another provider call.
     ledger = load_ledger(ledger_path, release)

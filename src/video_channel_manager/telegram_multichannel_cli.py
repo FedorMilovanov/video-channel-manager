@@ -15,7 +15,11 @@ from pydantic import BaseModel, ValidationError
 
 from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
-from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_editorial_hold import (
+    EditorialExecutionHold,
+    QuizRolloutExecution,
+    require_execution_not_held,
+)
 from video_channel_manager.telegram_dispatch_claim import (
     REMOTE_CLAIM_INTENT_PREFIX,
     consume_dispatch_claim,
@@ -286,6 +290,7 @@ def _recover_expired_before_exact_manual_prepare(
     expected_publication_id: str | None,
     recover_stale_predecessors: bool = False,
     now: datetime | None = None,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> tuple[str, ...]:
     """Apply bounded stale predecessors only under an explicit exact-manual opt-in.
 
@@ -306,6 +311,7 @@ def _recover_expired_before_exact_manual_prepare(
         ledger,
         now=now,
         max_lag_minutes=max_lag_minutes,
+        quiz_execution=quiz_execution,
     )
 
 
@@ -356,10 +362,14 @@ def _send_exact_payload(
     envelope: GenericDispatchEnvelope,
     *,
     now: datetime | None = None,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> GenericProviderOutcome:
     # A prior intent may already have had an effect; HOLD must not fabricate
     # a no-effect outcome that would clear the conservative may_exist state.
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     provider_invoked = False
     try:
         _require_runtime_profile(profile, release)
@@ -388,7 +398,17 @@ def _send_exact_payload(
         if isinstance(item.payload, GenericMessagePayload):
             receipt = send_message_once(profile, envelope.target, item.payload, token=token, now=now)
         elif isinstance(item.payload, GenericPollPayload):
-            receipt = send_poll_once(profile, envelope.target, item.payload, token=token, now=now)
+            if quiz_execution is None:
+                receipt = send_poll_once(profile, envelope.target, item.payload, token=token, now=now)
+            else:
+                receipt = send_poll_once(
+                    profile,
+                    envelope.target,
+                    item.payload,
+                    token=token,
+                    now=now,
+                    quiz_execution=quiz_execution,
+                )
         elif isinstance(item.payload, GenericPhotoPayload):
             receipt = send_photo_once(profile, envelope.target, item.payload, token=token, now=now)
         elif isinstance(item.payload, GenericVideoPayload):
@@ -398,6 +418,10 @@ def _send_exact_payload(
         else:
             provider_invoked = False
             raise ValueError("unsupported generic Telegram provider payload")
+    except EditorialExecutionHold:
+        # A HOLD is not a provider outcome. In particular, never turn a
+        # late sequential-context failure into a retryable no-effect receipt.
+        raise
     except TelegramApiError as exc:
         effect = _provider_effect(exc)
         retryable = exc.retryable if effect in {"not_dispatched", "confirmed_absent"} else False
@@ -785,9 +809,14 @@ def _send_persisted_once(
     ledger_path: Path,
     envelope: GenericDispatchEnvelope,
     outcome_path: Path,
+    *,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> GenericProviderOutcome:
     """Consume a persisted intent once on its canonical protected state ref."""
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     _require_runtime_profile(profile, release)
     _require_release_target(release, envelope.target)
     ledger_path = ledger_path.resolve()
@@ -830,7 +859,10 @@ def _send_persisted_once(
     # An interrupted or losing process retains its claim and cannot send again.
     if state_root is not None:
         _persist_remote_audio_state(state_root, profile, "claim", claim)
-    outcome = _send_exact_payload(profile, release, ledger, envelope)
+    if quiz_execution is None:
+        outcome = _send_exact_payload(profile, release, ledger, envelope)
+    else:
+        outcome = _send_exact_payload(profile, release, ledger, envelope, quiz_execution=quiz_execution)
     if outcome.intent_id != envelope.intent_id:
         raise ValueError("new Telegram outcome is not bound to the consumed intent")
     # Persist the canonical result before exporting it to the workflow handoff.
