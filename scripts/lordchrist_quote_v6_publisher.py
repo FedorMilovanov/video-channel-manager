@@ -29,6 +29,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     QuoteBatchQueue,
     QuoteChainNoReplayProof,
     preview_batch_next,
+    preview_chained_batch_next,
     preview_planned_batch_next,
     quote_daily_slot_closed_reason,
     require_quote_send_window,
@@ -1141,6 +1142,167 @@ def prepare_batch_intent_preview(
         }
     )
     return prepared.envelope, preview_ledger
+
+
+def prepare_v9_scheduled_intent_preview(
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    calendar: QuoteBatchCalendar,
+    *,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]],
+    item: dict[str, Any],
+    review_path: str,
+    review_bytes: bytes,
+    github_get: Any,
+    github_token: str,
+    target: TargetProof,
+    now: datetime,
+    scheduled_slot: ScheduledSlot,
+    run_id: str,
+    run_attempt: str,
+    github_sha: str,
+    github_workflow_sha: str,
+    activation_version: Literal[1, 2] = 1,
+) -> tuple[DispatchEnvelope, QuoteBatchLedger]:
+    """Draft one scheduled V9 intent in memory; never select, persist or send live.
+
+    This does not establish source or protected-state provenance, a channel lock,
+    other channel tracks, live target/main/CI, or authority to send. The caller
+    must revalidate all of those, including the complete history, under the lock.
+    """
+    if len(ancestors) != 3:
+        raise ValueError("v9 preview requires exact v6, v7 and v8 ancestors")
+    v6, v7, v8 = ancestors
+    if (
+        not isinstance(v6[0], QuoteV6NativeQueue)
+        or not isinstance(v6[1], TelegramLedger)
+        or not isinstance(v7[0], QuoteBatchQueue)
+        or not isinstance(v7[1], QuoteBatchLedger)
+        or not isinstance(v8[0], QuoteBatchQueue)
+        or not isinstance(v8[1], QuoteBatchLedger)
+    ):
+        raise ValueError("v9 preview requires correctly typed ancestors")
+    queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
+    ledger = QuoteBatchLedger.model_validate(ledger.model_dump(mode="json"))
+    verify_v9_chain_no_replay(
+        queue,
+        ledger,
+        v6_queue=v6[0],
+        v6_ledger=v6[1],
+        raw_v6=v6[2],
+        v7_queue=v7[0],
+        v7_ledger=v7[1],
+        raw_v7=v7[2],
+        v8_queue=v8[0],
+        v8_ledger=v8[1],
+        raw_v8=v8[2],
+    )
+    if any(not x.isascii() or not x.isdecimal() or x.startswith("0") for x in (run_id, run_attempt)):
+        raise ValueError("v9 preview requires exact positive numeric run provenance")
+    target = TargetProof.model_validate(target.model_dump(mode="json"))
+    if (
+        target.chat_id != EXPECTED_CHAT_ID
+        or target.bot_id != EXPECTED_BOT_ID
+        or target.bot_username.casefold() != EXPECTED_BOT_USERNAME
+    ):
+        raise ValueError("v9 preview target differs from the exact production binding")
+    require_reviewed_calendar_binding(calendar, queue, review_bytes)
+    if resolve_quote_slot(now) != scheduled_slot:
+        raise ValueError("v9 preview slot does not match the current window")
+    required = (*V8_REQUIRED_PREDECESSOR_PUBLICATIONS, *(post.publication_id for post in v8[0].posts))
+
+    def select() -> Any:
+        return preview_chained_batch_next(
+            calendar, queue, ledger, ancestors=ancestors, required_verified_publications=required, now=now
+        )
+
+    selection = select()
+    if selection.publication_id is None:
+        raise ValueError(f"v9 preview blocked: {selection.reason}")
+    post = next(post for post in queue.posts if post.publication_id == selection.publication_id)
+    require_successor_item_admission(
+        item,
+        expected_release_id=queue.release_id,
+        github_get=github_get,
+        github_token=github_token,
+        review_path=review_path,
+        review_bytes=review_bytes,
+        expected_post=post,
+        activation_version=activation_version,
+    )
+    require_quote_send_window(
+        prepared_at_utc=now, dispatch_mode="scheduled", scheduled_slot=scheduled_slot, now=now, run_attempt=run_attempt
+    )
+    make_rendered_batch(post)
+    history_entries = {
+        key: value.model_copy(deep=True) for _, ancestor, _ in ancestors for key, value in ancestor.entries.items()
+    }
+    history = TelegramLedger(
+        schema_name="video-channel-manager.telegram-publication-ledger",
+        schema_version=3,
+        project_key=v6[1].project_key,
+        channel_username=v6[1].channel_username,
+        queue_digest=v6[1].queue_digest,
+        entries=history_entries,
+    )
+    shadow = TelegramLedger(
+        schema_name="video-channel-manager.telegram-publication-ledger",
+        schema_version=3,
+        project_key=ledger.project_key,
+        channel_username=ledger.channel_username,
+        queue_digest=ledger.queue_digest,
+        entries={key: value.model_copy(deep=True) for key, value in ledger.entries.items()},
+    )
+    from functools import partial
+
+    def daily_guard(
+        combined: TelegramLedger,
+        *,
+        mode: DispatchMode,
+        scheduled_slot: ScheduledSlot | None,
+        publication_timezone: str,
+        now: datetime,
+    ) -> str | None:
+        if (
+            combined.entries != {**history_entries, **ledger.entries}
+            or mode != "scheduled"
+            or scheduled_slot != selected_slot
+            or publication_timezone != "Europe/Moscow"
+            or now != selected_time
+        ):
+            raise ValueError("v9 daily guard differs from exact validated preview")
+        refreshed = select()
+        if refreshed.publication_id != selection.publication_id:
+            return refreshed.reason
+        return None
+
+    selected_slot, selected_time = scheduled_slot, now
+    prepared = prepare_with_history(
+        _batch_runtime_queue(queue),
+        shadow,
+        history,
+        partial(_prepare_next_with_daily_guard, daily_guard=daily_guard),
+        run_id=run_id,
+        run_attempt=run_attempt,
+        github_sha=github_sha,
+        github_workflow_sha=github_workflow_sha,
+        mode="scheduled",
+        target=target,
+        expected_publication_id=None,
+        scheduled_slot=scheduled_slot,
+        now=now,
+        remote_claim_required=True,
+    )
+    if prepared.envelope is None or prepared.envelope.publication_id != selection.publication_id:
+        raise ValueError(f"v9 state preparer refused exact selection: {prepared.reason}")
+    result = QuoteBatchLedger.model_validate(
+        {
+            **ledger.model_dump(mode="json"),
+            "entries": {key: value.model_dump(mode="json") for key, value in shadow.entries.items()},
+        }
+    )
+    _validate_batch_intent(queue, result, prepared.envelope)
+    return prepared.envelope, result
 
 
 def make_rendered(post: QuoteV6NativePost) -> tuple[str, str, tuple]:

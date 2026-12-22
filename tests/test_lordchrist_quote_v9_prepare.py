@@ -577,3 +577,79 @@ def test_v9_advisory_outcome_checks_all_ancestors_and_reused_message_ids(simulat
     )
     assert timeout["state"] == "unknown" and timeout["provider_effect"] == "may_exist"
     assert pending.model_dump_json() == original
+
+
+@pytest.mark.parametrize("v7_today", ["none", "manual", "scheduled"])
+def test_v9_scheduled_intent_preview_includes_all_history_and_never_sends(
+    simulated_inputs: dict, monkeypatch: pytest.MonkeyPatch, v7_today: str
+) -> None:
+    from test_lordchrist_quote_v8_publisher import _make_target_proof
+
+    from scripts import lordchrist_quote_v6_publisher as publisher
+
+    calendar, queue, ledger, ancestors, _ = _v9_budget_fixture(simulated_inputs, v7_today=v7_today)
+    before = ledger.model_dump_json()
+    originals = [item[1].model_dump_json() for item in ancestors]
+    review = json.dumps({"release_id": queue.release_id, "calendar": calendar.model_dump(mode="json")}).encode()
+    admissions = []
+    monkeypatch.setattr(publisher, "require_successor_item_admission", lambda item, **kw: admissions.append((item, kw)))
+    monkeypatch.setattr(publisher, "_telegram_send_client", lambda: pytest.fail("provider access forbidden"))
+    now = datetime(2026, 12, 24, 17, 15, tzinfo=UTC)
+    args = dict(
+        ancestors=ancestors,
+        item={"fixture": True},
+        review_path="fixture.json",
+        review_bytes=review,
+        github_get=lambda *a, **k: pytest.fail("network access forbidden"),
+        github_token="fixture",
+        target=_make_target_proof(now),
+        now=now,
+        scheduled_slot="evening",
+        run_id="777",
+        run_attempt="1",
+        github_sha="b" * 40,
+        github_workflow_sha="b" * 40,
+    )
+    if v7_today != "none":
+        with pytest.raises(ValueError, match="v9 preview blocked"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
+        assert admissions == []
+    else:
+        envelope, prepared = publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
+        assert envelope.publication_id == "lordchrist-christmas-a17"
+        assert prepared.entries[envelope.publication_id].state == "dispatching"
+        assert prepared.entries[envelope.publication_id].provider_effect == "may_exist"
+        assert admissions[0][1]["expected_post"] == queue.posts[0]
+        assert admissions[0][1]["review_bytes"] == review
+        for key, value in prepared.entries.items():
+            if key != envelope.publication_id:
+                assert value == ledger.entries[key]
+        with pytest.raises(ValueError, match="slot does not match"):
+            publisher.prepare_v9_scheduled_intent_preview(
+                queue, ledger, calendar, **dict(args, scheduled_slot="morning")
+            )
+        with pytest.raises(ValueError, match="review register lacks"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **dict(args, review_bytes=b"{}"))
+        with pytest.raises(ValueError, match="requires exact v6, v7 and v8"):
+            publisher.prepare_v9_scheduled_intent_preview(
+                queue, ledger, calendar, **dict(args, ancestors=ancestors[1:])
+            )
+        stale = list(ancestors)
+        q, ancestor_ledger, raw = stale[1]
+        stale[1] = (q, ancestor_ledger, raw + b" ")
+        with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **dict(args, ancestors=stale))
+        with pytest.raises(ValueError, match="re-run forbidden"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **dict(args, run_attempt="2"))
+        wrong_target = args["target"].model_copy(update={"chat_id": -1009999999999})
+        with pytest.raises(ValueError, match="target differs"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **dict(args, target=wrong_target))
+
+        def reject_admission(*_args, **_kwargs):
+            raise ValueError("synthetic admission denied")
+
+        monkeypatch.setattr(publisher, "require_successor_item_admission", reject_admission)
+        with pytest.raises(ValueError, match="synthetic admission denied"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
+    assert ledger.model_dump_json() == before
+    assert [item[1].model_dump_json() for item in ancestors] == originals
