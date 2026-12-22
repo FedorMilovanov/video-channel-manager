@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
+  "publication_id": "lordchrist-christmas-a58",
+  "sequence": 2,
+  "intent_id": "protected-git-v1-8fdaa27b2076c645c264b0b928181a23",
+  "workflow_run_id": "51000709424",
+  "workflow_run_attempt": "1",
+  "github_sha": "f97559b66f28b0e4e9ccf9ea3805bc24eed6d08d",
+  "github_workflow_sha": "f97559b66f28b0e4e9ccf9ea3805bc24eed6d08d",
+  "payload_sha256": "sha256:9b2480592ec83acb2228c6257fce66588d7ddc678605088707b95ab9cc88646e",
+  "text": "Не знающие, что Бог существует, мертвы во тьме; знающие, что Бог существует, но не уповающие на Него, мертвы при свете.\n\n— Чарльз Сперджен, «Вечная жизнь!».\n\n#Сперджен #Вера #ПознаниеБога",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-22T07:30:39.373552Z"
+  },
+  "prepared_at_utc": "2026-12-22T07:30:39.373743Z"
+}
