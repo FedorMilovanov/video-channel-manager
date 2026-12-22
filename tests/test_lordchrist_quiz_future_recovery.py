@@ -115,7 +115,7 @@ def test_future_outcome_proof_rejects_mismatches(fault: str) -> None:
     if fault == "conclusion":
         run["conclusion"] = "success"
     if fault == "event":
-        run["event"] = "schedule"
+        run["event"] = "pull_request"
     if fault == "workflow":
         run["path"] = ".github/workflows/wrong.yml"
     if fault == "send":

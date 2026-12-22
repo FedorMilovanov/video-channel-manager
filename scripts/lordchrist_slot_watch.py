@@ -13,7 +13,12 @@ from zoneinfo import ZoneInfo
 from scripts.lordchrist_quote_v6_native_readonly import build_attribution_spacing_v6_queue
 from video_channel_manager import telegram_state as quotes
 from video_channel_manager import telegram_multichannel_state as generic
-from video_channel_manager.lordchrist_quiz import QUIZ_LAG_MINUTES, QUIZ_V2_DIGEST, series04_recovery
+from video_channel_manager.lordchrist_quiz import (
+    QUIZ_LAG_MINUTES,
+    QUIZ_V2_DIGEST,
+    future_series_recovery,
+    series04_recovery,
+)
 from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_models import LedgerEntry, TelegramLedger
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, load_release
@@ -106,10 +111,42 @@ def _created_runs(lane: str, start: datetime, end: datetime, now: datetime) -> l
     return sorted(matching)
 
 
-def _quiz_slot(raw: dict, now: datetime) -> dict:
+def _active_quiz_series_id() -> str | None:
+    activation_path = ROOT / "content/telegram/lordchrist/quiz/active-series.json"
+    try:
+        info = activation_path.lstat()
+    except FileNotFoundError:
+        return None
+    if not (info.st_mode & 0o100000) or (info.st_mode & 0o170000) == 0o120000:
+        raise ValueError("active-series.json must be a regular file")
+    doc = parse_evidence(activation_path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(doc, dict)
+        or doc.get("schema_name") != "video-channel-manager.lordchrist-quiz-activation"
+        or doc.get("schema_version") != 1
+        or doc.get("automatic_execution") is not True
+    ):
+        raise ValueError("invalid active-series.json for slot watch")
+    sid = doc.get("series_id")
+    if not isinstance(sid, str) or not re.fullmatch(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])", sid):
+        raise ValueError("invalid series_id in active-series.json")
+    return sid
+
+
+def _quiz_slot(raw: dict, now: datetime, *, active_series: str | None = None) -> dict:
     ledger = generic.GenericPublicationLedger.model_validate(raw)
-    # Only the two fixed runtime artifacts known to the backlog. Never derive a path from state.
     directory = ROOT / "content/telegram/lordchrist"
+    if active_series is not None:
+        if ledger.release_id == f"{active_series}-v1":
+            rel_name = f"quiz/{active_series}-runtime.json"
+        elif ledger.release_id == f"{active_series}-v2":
+            rel_name = f"quiz/{active_series}-v2-runtime.json"
+        else:
+            raise ValueError("unexpected active quiz ledger release_id")
+        release = load_release(directory / rel_name)
+        recovery = future_series_recovery(release, ledger, now)
+        return dict(_quiz_window(release, ledger, now), recovery=recovery)
+    # Only the two fixed runtime artifacts known to the backlog. Never derive a path from state.
     successor = ledger.release_digest == QUIZ_V2_DIGEST
     release = load_release(directory / (f"{QUIZ}-v2-runtime.json" if successor else f"{QUIZ}-runtime.json"))
     recovery = series04_recovery(release, ledger, now)
@@ -188,13 +225,19 @@ def observe(lane: str, sha: str, now: datetime) -> dict:
     # supersedes it; never report its terminal predecessor as the live queue.
     if lane == "quote" and _batch_activation_present():
         return {"status": "unknown", "reason": "active quote batch is not supported by this observer"}
-    filename = "quote-v6-publication-ledger.json" if lane == "quote" else f"{QUIZ}-ledger.json"
+    active_series = _active_quiz_series_id() if lane == "quiz" else None
+    if lane == "quote":
+        filename = "quote-v6-publication-ledger.json"
+    elif active_series is not None:
+        filename = f"quiz/{active_series}-ledger.json"
+    else:
+        filename = f"{QUIZ}-ledger.json"
     raw = _get(f"contents/content/telegram/lordchrist/{filename}?ref={sha}")
     doc = parse_evidence(raw)
     if type(doc["schema_version"]) is not int:
         raise ValueError("invalid schema")
     if lane == "quiz":
-        slot = _quiz_slot(doc, now)
+        slot = _quiz_slot(doc, now, active_series=active_series)
     else:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "snapshot.json"

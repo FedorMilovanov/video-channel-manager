@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from _workflow_actions import assert_actions_pinned, assert_no_retired_refs
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ALLOWED_PIL_MODULES = frozenset({"Image", "ImageDraw", "ImageFont", "ImageOps"})
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 PYPROJECT = ROOT / "pyproject.toml"
 PACKAGE_A = ROOT / "src" / "video_channel_manager" / "wave_engine" / "package_a.py"
@@ -59,4 +61,23 @@ def test_ci_pip_audit_exception_is_narrowly_scoped_to_unused_pillow_imagemath() 
     ]
     for folder in (ROOT / "src", ROOT / "scripts"):
         for py_file in folder.rglob("*.py"):
-            assert "ImageMath" not in py_file.read_text(encoding="utf-8"), py_file
+            source = py_file.read_text(encoding="utf-8")
+            assert "ImageMath" not in source, py_file
+            tree = ast.parse(source, filename=str(py_file))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        assert alias.name != "PIL" and not alias.name.startswith("PIL."), py_file
+                elif (
+                    isinstance(node, ast.ImportFrom)
+                    and node.module
+                    and (node.module == "PIL" or node.module.startswith("PIL."))
+                ):
+                    if node.module == "PIL":
+                        for alias in node.names:
+                            assert alias.name != "*" and alias.name in ALLOWED_PIL_MODULES, (py_file, alias.name)
+                    else:
+                        submod = node.module.split(".", 2)[1]
+                        assert submod in ALLOWED_PIL_MODULES, (py_file, node.module)
+                elif isinstance(node, ast.Attribute):
+                    assert node.attr != "ImageMath", py_file
