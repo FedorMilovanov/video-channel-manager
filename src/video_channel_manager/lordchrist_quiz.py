@@ -1015,7 +1015,6 @@ def check_sequential_continuation() -> dict[str, Any]:
     )
     seen_ids: set[str] = set()
     seen_questions: set[str] = set()
-    local_dates_all: list[date] = []
     summaries: dict[str, dict[str, Any]] = {}
 
     for old_id in (
@@ -1025,11 +1024,11 @@ def check_sequential_continuation() -> dict[str, Any]:
         "lordchrist-quiz-series-03",
         "lordchrist-quiz-series-04",
     ):
-        if old_id == "lordchrist-quiz-city-of-palms":
-            old_spec = load_quiz_spec(spec_path(old_id))
-            old_items = [old_spec]
-        else:
-            old_items = list(load_quiz_series(series_spec_path(old_id)).items)
+        old_items = (
+            [load_quiz_spec(spec_path(old_id))]
+            if old_id == "lordchrist-quiz-city-of-palms"
+            else list(load_quiz_series(series_spec_path(old_id)).items)
+        )
         for item in old_items:
             seen_ids.add(item.publication_id)
             seen_questions.add(" ".join(unicodedata.normalize("NFKC", item.question).casefold().split()))
@@ -1043,34 +1042,19 @@ def check_sequential_continuation() -> dict[str, Any]:
         spec = load_quiz_series(series_spec_path(sid))
         cand = build_series_candidate(profile, spec, binding)
         dates = [item.scheduled_at.astimezone(moscow).date() for item in spec.items]
-        if len(set(dates)) != len(dates):
-            raise ValueError(f"sequential continuation burst detected inside {sid}")
-        if dates != sorted(dates):
-            raise ValueError(f"sequential continuation dates unsorted in {sid}")
-        if prev_last_date is not None and dates[0] <= prev_last_date:
-            raise ValueError(f"sequential continuation overlaps predecessor in {sid}")
+        if len(set(dates)) != len(dates) or dates != sorted(dates) or (prev_last_date and dates[0] <= prev_last_date):
+            raise ValueError(f"sequential continuation date/burst conflict in {sid}")
         prev_last_date = dates[-1]
-        for d in dates:
-            if d in local_dates_all:
-                raise ValueError(f"cross-series same-day burst detected on {d.isoformat()}")
-            local_dates_all.append(d)
-        for item in spec.items:
-            if item.publication_id in seen_ids:
-                raise ValueError(f"duplicate publication_id across series: {item.publication_id}")
-            nq = " ".join(unicodedata.normalize("NFKC", item.question).casefold().split())
-            if nq in seen_questions:
-                raise ValueError(f"duplicate question across series: {item.publication_id}")
-            seen_ids.add(item.publication_id)
-            seen_questions.add(nq)
+        norm_questions = [" ".join(unicodedata.normalize("NFKC", it.question).casefold().split()) for it in spec.items]
+        if any(it.publication_id in seen_ids for it in spec.items) or any(
+            nq in seen_questions for nq in norm_questions
+        ):
+            raise ValueError(f"cross-series duplicate detected in {sid}")
+        seen_ids.update(it.publication_id for it in spec.items)
+        seen_questions.update(norm_questions)
         has_runtime = series_runtime_path(sid).is_file()
         has_signoff = (QUIZ_DIR / f"{sid}-editorial-signoff.json").is_file()
-        authorized = False
-        if has_runtime:
-            try:
-                validate_series(sid, require_release_authorized=True)
-                authorized = True
-            except ValueError:
-                authorized = False
+        authorized = bool(has_runtime and has_signoff and validate_series(sid, require_release_authorized=True))
         summaries[sid] = {
             "candidate_digest": cand.candidate_digest(),
             "first_local_date": dates[0].isoformat(),

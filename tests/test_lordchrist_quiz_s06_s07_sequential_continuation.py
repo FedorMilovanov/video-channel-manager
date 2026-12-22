@@ -74,10 +74,14 @@ def _published_ledger(release: GenericReleaseQueue, *, msg_base: int) -> Generic
     )
 
 
-def test_s06_s07_sequential_continuation_preserves_hold_and_non_burst_dates() -> None:
+def test_s06_s07_sequential_continuation_preserves_hold_and_non_burst_dates(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     report = q.check_sequential_continuation()
     assert report["sequential_non_burst_ok"] is True
     assert report["daily_verified_limit"] == 1
+    assert q.main(["check-sequential-continuation"]) == 0
+    assert '"sequential_non_burst_ok": true' in capsys.readouterr().out
 
     s05 = report["series"]["lordchrist-quiz-series-05"]
     s06 = report["series"]["lordchrist-quiz-series-06"]
