@@ -2,14 +2,14 @@
 
 **Директива владельца (Max VCM, 2026-12-22):** рождественский интенсив — **один QUIZ ежедневно в 15:00 МСК включительно до 7 января 2027 г.**, на уже подготовленных и проверенных вопросах, без потери редакционного качества; **после 7 января — один раз в 2–3 дня** по запасу готового материала, праздникам и редакционной готовности; **без искусственного растягивания готовой очереди**. Файл — постоянный накопительный реестр этого режима: календари, контрольные суммы, CI, состояние очереди, шаги продолжения и открытые блокеры. Обновляется при каждом фактическом изменении; провайдер-мутации этот документ не авторизует.
 
-> **Состояние документа:** разделы «Интеграция» и «Активация» заполняются в отдельном small docs-sync PR сразу после интеграции и активации (правило `AGENTS.md`: operational-state sync — отдельное изменение после сдвига baseline). Ниже — факты, зафиксированные при подготовке.
+> **Состояние документа:** интеграция и активация выполнены и зафиксированы ниже (docs-sync 2026-12-22); разделы §3/§5 заполнены фактическими SHA/run id.
 
 ## 1. Итоговые календари (15:00 MSK, окно отправки `[15:00, 21:00)` / `12:00–18:00 UTC`)
 
 | Блок | Даты | Штук | Шаг | Статус |
 |---|---|---|---|---|
 | **S05 v1 (sealed)** | `2026-12-22 … 2027-01-09`, 48 ч | 10 | 2 д | запечатан; слот 1 опубликован, остальные перейдут в v2 |
-| **S05 v2 (active)** | `2026-12-22` (опубликован) + `2026-12-23 … 2026-12-31` ежедневно | 10 | 1 д | этот PR: спека/runtime/signoff/активация |
+| **S05 v2 (active)** | `2026-12-22` (опубликован) + `2026-12-23 … 2026-12-31` ежедневно | 10 | 1 д | **интегрировано и активировано** (PR #1399, run `51105104518`) |
 | **S06** | цель: `2027-01-01 … 2027-01-07` ежедневно + `01-09, 01-11, 01-13` (2 д) | 10 | 1–2 д смешанно | на редакционном HOLD; перекалендирование — в PR с независимым `APPROVED`-review |
 | **S07** | цель: `2027-01-15 … 2027-02-02` через 2 дня | 10 | 2 д | на HOLD; тот же review-PR |
 | **3 × S04 recovery** | `2027-02-04 / 02-06 / 02-08` | 3 | 2 д | перекалендированы этим PR; HOLD до review/упаковки |
@@ -34,7 +34,7 @@
 
 Валидности: `validate-series S05 --release-version 1|2 --require-execution-authorized` — зелёные; `require_future_series_editorial_signoff` v1+v2 — зелёные; полный прогон provider-free активации на реальных байтах ledger (см. §4) — зелёный.
 
-## 3. Состав изменений этого этапа (этап интеграции — PR из `arena/c41f9482-video-channel-manager`)
+## 3. Состав изменений этого этапа (интегрировано: [PR #1399](https://github.com/FedorMilovanov/video-channel-manager/pull/1399), squash `d74d54083ba9ec1e16869acaa644632095dfa7dc`, 2026-12-22)
 
 - **Контент:** новый `lordchrist-quiz-series-05-v2.json` (перекалендирование + карточка 5 V2), `lordchrist-quiz-series-05-v2-runtime.json`, `lordchrist-quiz-series-05-v2-editorial-signoff.json`; `active-series.json` → v2 digest; recovery-спеки `2027-02-04/06/08` + handoff (`proposed_scheduled_at`, `candidate_digest`, checklist).
 - **Код (минимальные снятия системных лимитов):**
@@ -56,16 +56,18 @@
 4. **Тесты:** 3150 `test_telegram_*`+`test_lordchrist_*` зелёные локально; ruff/mypy чистые; полный matrix даёт CI на точном head PR.
 5. **Публичный слот 1:** https://t.me/lordchrist/1666 — открыт, текст/варианты совпадают со спекой (виджет: 19 answered / 67 views на момент проверки 2026-12-22).
 
-## 5. Интеграция и активация _(заполняется в docs-sync)_
+## 5. Интеграция и активация (факты, 2026-12-22)
 
-- PR: _(pending)_
-- Merge в `main`: _(pending)_; main CI на точном head: _(pending)_
-- Диспетч `activate-future-v2` (run id): _(pending)_
-- Состояние ledger после активации (`state/lordchrist-telegram` head): _(pending)_
+- **PR:** [#1399](https://github.com/FedorMilovanov/video-channel-manager/pull/1399) (`arena/c41f9482-video-channel-manager` → `main`), 13/13 checks green на точном head `44b05ff8…`.
+- **Merge (squash) в `main`:** `d74d54083ba9ec1e16869acaa644632095dfa7dc` (16:00:53 UTC); push-matrix `main CI` run [`51103400232`](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/51103400232) — **success** на `d74d5408` (full pytest + coverage ratchet + Pester, требование `telegram_github_quality_gate` для state-путей).
+- **Диспетч `activate-future-v2`:** run [`51105104518`](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/51105104518) (workflow_dispatch, 16:08:17 UTC), `exact-control-plane=success`; шаг «Activate separately authorized future v2 successor without provider access» — success; Telegram-секрет в шаге не использовался.
+- **Состояние после активации:** `state/lordchrist-telegram` head **`01f4f3e`** («Activate exact lordchrist-quiz-series-05 v2 successor [skip ci]», 16:08:42 UTC); ledger `release_id=lordchrist-quiz-series-05-v2`, `release_digest sha256:c0b22bfb…` == `active-series.json`; слот 1 — `published/verified`, `message_id 1666`, `https://t.me/lordchrist/1666` (байты префикса не менялись); 9 × `pending/impossible` с v2 payload digests; sha256 файла ledger после миграции `sha256:9a01b261396c08593eb1c963b3d744c05f70da3b61b36ae98dca5ec912ecb87e`.
+- **Пост-проверки:** `select-future-runtime` → `lordchrist-quiz-series-05-v2-runtime.json`; `next_publication_freshness`: `now` → `publication_not_due`; `2026-12-23T12:05Z` → eligible `lordchrist-quiz-s05-origen-chrysostom-star`, deadline `2026-12-23T18:00Z`; live read-only `lordchrist_cloud_dispatch.py` dry-run (`main@d74d5408`) → quiz lane `action=noop, reason=publication_not_due, publication_id=lordchrist-quiz-s05-origen-chrysostom-star` (quote/charnock noop). Следующая отправка — только штатным `schedule` в окне `2026-12-23 12:00–18:00 UTC`.
+- **Ожидаемые run-и:** первый полный ежедневный цикл под v2 — тик `schedule` 23.12 (окно 15:00–21:00 MSK); свидетельство публикации — ledger `published/verified` + receipt в `quiz-series-dispatches/` + ссылка на сообщение (фиксируется здесь после отправки, см. §6.1).
 
 ## 6. Операционные шаги продолжения (датированы, выполняет исполнитель QUIZ)
 
-1. **Сегодня (до `2026-12-23 12:00 UTC` / `15:00 MSK`):** слить этот PR, дождаться зелёного main CI, выполнить `activate-future-v2` (confirm из §4; если ledger с момента подготовки изменился — пересчитать снимок, не подгонять). Проверить: run зелёный, ledger `-v2`, `select-future-runtime` → v2, слот 2 уходит по расписанию 23.12. Если активация не состоялась до открытия окна 23.12 — НЕ отправлять вручную: провал окна слота 2 разбирается по `future_series_recovery` (`review_missed_slot`), слот не переигрывается автоматически.
+1. **Слот 2 — `2026-12-23 15:00 MSK`:** активация выполнена 22.12 (`§5`), лента готова (`publication_not_due` → due в окне 23.12). Отправка — только штатным `schedule`/`publish-exact-slot` в окне `12:00–18:00 UTC`; вручную не отправлять. Если окно 23.12 будет пропущено — НЕ переигрывать слот: разбор через `future_series_recovery` (`review_missed_slot`), как и для любого пропущенного будущего слота.
 2. **`2026-12-31` после verified-отправки слота 10 (до `2027-01-01 15:00 MSK`):** один PR меняет `active-series.json` → `lordchrist-quiz-series-06` (digest будущего v1-runtime S06), затем однократный `register-future` (series_id/release_digest/source_main_sha/confirm `REGISTER:@lordchrist:lordchrist-quiz-series-06:<digest>`); предшественник S05 к этому моменту терминален (10/10 published) — требование `check_future_quiz_history`. Без этого шага 1–7 января останутся без QUIZ.
 3. **`2027-01-13` после verified-отправки последнего S06 (до `2027-01-15 15:00 MSK`):** тот же паттерн для S07.
 4. **После `2027-02-02` (конец S07):** упаковка/review 3 recovery и `register-future` до `2027-02-04 15:00 MSK` — условия в handoff JSON.
