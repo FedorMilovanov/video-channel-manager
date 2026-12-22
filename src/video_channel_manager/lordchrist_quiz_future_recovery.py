@@ -50,7 +50,7 @@ def prove_future_outcome_artifact(
     """Bind one archived result to one completed failed receiver invocation."""
     _positive_integer(source_run_id, field_name="source_run_id")
     attempt = _positive_integer(source_run_attempt, field_name="source_run_attempt")
-    series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v1", dispatch.release_id)
+    series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v[12]", dispatch.release_id)
     if (
         not series
         or not dispatch.publication_id.startswith(f"lordchrist-quiz-s{series.group(1)}-")
@@ -253,7 +253,7 @@ def verify_protected_future_claim(
     from video_channel_manager.telegram_multichannel_cli import _remote_state_head, _state_git
     from video_channel_manager.telegram_multichannel_state import load_ledger, verify_persisted_intent
 
-    match = re.fullmatch(r"(lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9]))-v1", release.release_id)
+    match = re.fullmatch(r"(lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9]))-v[12]", release.release_id)
     if match is None or dispatch.release_id != release.release_id:
         raise ValueError("future quiz claim requires an exact series release")
     root = state_checkout.absolute()

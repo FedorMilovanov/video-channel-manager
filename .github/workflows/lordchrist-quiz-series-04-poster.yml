@@ -35,6 +35,7 @@ on:
           - publish-exact-slot
           - reconcile-outcome
           - activate-trainer-successor
+          - activate-future-v2
       confirm:
         description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>, or ACTIVATE-TRAINER:@lordchrist:<candidate sha256>:<ledger snapshot sha256>
         required: false
@@ -132,13 +133,19 @@ jobs:
               echo "invalid active-series.json for scheduled QUIZ admission" >&2
               exit 3
             }
-            python -m video_channel_manager.lordchrist_quiz validate-series \
-              --series-id "$active_series_id" --require-execution-authorized
-            release_path="content/telegram/lordchrist/quiz/$active_series_id-runtime.json"
             ledger_path=".state/lordchrist/content/telegram/lordchrist/quiz/$active_series_id-ledger.json"
             if [[ ! -f "$ledger_path" ]]; then
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$active_series_id" --require-execution-authorized
               decision='{"eligible":false,"requires_writer":false,"reason":"future_ledger_not_registered"}'
             else
+              release_path="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$active_series_id" --state-checkout .state/lordchrist)"
+              release_version=1
+              if [[ "$release_path" == *-v2-runtime.json ]]; then
+                release_version=2
+              fi
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$active_series_id" --require-execution-authorized --release-version "$release_version"
               decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
                 --release "$release_path" \
                 --ledger "$ledger_path" \
@@ -271,11 +278,11 @@ jobs:
                 echo "invalid active-series.json in scheduled control plane" >&2
                 exit 3
               }
-              future_release="content/telegram/lordchrist/quiz/$active_series_id-runtime.json"
               future_ledger="$STATE_DIR/content/telegram/lordchrist/quiz/$active_series_id-ledger.json"
               if [[ ! -f "$future_ledger" ]]; then
                 OPERATION="noop-scheduled"
               else
+                future_release="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$active_series_id" --state-checkout "$STATE_DIR")"
                 mkdir -p "$(dirname "$FRESHNESS_PATH")"
                 set +e
                 python -m video_channel_manager.telegram_publication_freshness next \
@@ -328,9 +335,15 @@ jobs:
                 echo "scheduled future dispatch confirmation does not match the exact slot" >&2
                 exit 3
               }
+              future_selected="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR")"
+              future_release_version=1
+              if [[ "$future_selected" == *-v2-runtime.json ]]; then
+                future_release_version=2
+              fi
               python -m video_channel_manager.lordchrist_quiz validate-series \
                 --series-id "$FUTURE_SERIES_ID" \
-                --require-execution-authorized
+                --require-execution-authorized \
+                --release-version "$future_release_version"
               ;;
             validate)
               python -m video_channel_manager.lordchrist_quiz validate-series \
@@ -409,6 +422,18 @@ jobs:
               python -m video_channel_manager.lordchrist_quiz validate-series \
                 --series-id "$SERIES_ID" --require-execution-authorized
               ;;
+            activate-future-v2)
+              [[ "$EVENT_NAME" == "workflow_dispatch" && "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ ]] || {
+                echo "future v2 activation requires an exact Series 05–99 identity" >&2
+                exit 3
+              }
+              [[ "$CONFIRM" =~ ^ACTIVATE-QUIZ-V2:@lordchrist:lordchrist-quiz-series-[0-9][0-9]:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || {
+                echo "exact future v2 candidate and ledger confirmation required" >&2
+                exit 3
+              }
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$FUTURE_SERIES_ID" --require-execution-authorized --release-version 2
+              ;;
             reconcile-outcome)
               [[ "$EVENT_NAME" == "workflow_dispatch" ]] || {
                 echo "reconcile-outcome requires workflow_dispatch" >&2
@@ -457,19 +482,23 @@ jobs:
           echo "publication_id=$PUBLICATION_ID" >> "$GITHUB_OUTPUT"
           echo "confirm=$CONFIRM" >> "$GITHUB_OUTPUT"
           release_path="content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json"
+          ledger_series="$SERIES_ID"
           if [[ "$OPERATION" == "publish" || "$OPERATION" == "reconcile-outcome" ]]; then
             release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout "$STATE_DIR")"
+          elif [[ "$OPERATION" == "activate-future-v2" ]]; then
+            release_path="content/telegram/lordchrist/quiz/$FUTURE_SERIES_ID-v2-runtime.json"
+            ledger_series="$FUTURE_SERIES_ID"
           fi
           echo "release_path=$release_path" >> "$GITHUB_OUTPUT"
-          echo "ledger_relative_path=content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
-          echo "ledger_path=$STATE_DIR/content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
+          echo "ledger_relative_path=content/telegram/lordchrist/quiz/$ledger_series-ledger.json" >> "$GITHUB_OUTPUT"
+          echo "ledger_path=$STATE_DIR/content/telegram/lordchrist/quiz/$ledger_series-ledger.json" >> "$GITHUB_OUTPUT"
 
       - name: Provider-free validation complete
         if: steps.gate.outputs.operation == 'validate'
         run: echo "Exact lordchrist quiz series bundle is valid. This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main CI proof before state/provider path
-        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'register-future' || steps.gate.outputs.operation == 'publish-future' || steps.gate.outputs.operation == 'activate-trainer-successor'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'register-future' || steps.gate.outputs.operation == 'publish-future' || steps.gate.outputs.operation == 'activate-trainer-successor' || steps.gate.outputs.operation == 'activate-future-v2'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -616,6 +645,32 @@ jobs:
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$local_sha" ]]
           python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout "$STATE_DIR"
+
+      - name: Activate separately authorized future v2 successor without provider access
+        if: steps.gate.outputs.operation == 'activate-future-v2'
+        env:
+          FUTURE_SERIES_ID: ${{ steps.gate.outputs.future_series_id }}
+          CONFIRM: ${{ inputs.confirm }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          python -m video_channel_manager.lordchrist_quiz activate-future-v2-cutover \
+            --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR" --confirm "$CONFIRM"
+          git -C "$STATE_DIR" config user.name "lordchrist-quiz[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "${{ steps.gate.outputs.ledger_relative_path }}"
+          [[ "$(git -C "$STATE_DIR" diff --cached --name-only)" == "${{ steps.gate.outputs.ledger_relative_path }}" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          git -C "$STATE_DIR" commit -m "Activate exact $FUTURE_SERIES_ID v2 successor [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$local_sha" ]]
+          python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR"
 
       - name: Reconcile archived quiz outcome without provider access
         if: steps.gate.outputs.operation == 'reconcile-outcome'
