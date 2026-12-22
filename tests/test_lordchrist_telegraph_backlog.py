@@ -1392,7 +1392,7 @@ def test_daily_lifecycle_and_slot_history_survive_a_finished_calendar(tmp_path, 
     plan = _plan(tmp_path, channel_lanes=lanes)
     assert "lifecycle_review=unknown" in backlog.render(plan)
     view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=today)
-    assert len(view["queues"]) == 22
+    assert len(view["queues"]) == 26
     by_key = {q["report_key"]: q for q in view["queues"]}
     assert by_key["quiz_s04"]["consistency"] == "recovery_open"
     assert by_key["quiz_s04"]["pending"] == 0
@@ -1477,7 +1477,7 @@ def test_corrupt_secondary_platform_does_not_hide_telegram(tmp_path, bad):
     reg.write_bytes((backlog.ROOT / backlog.REGISTRY_PATH).read_bytes())
     plan = _plan(tmp_path)
     rows = plan["queue_lifecycle"]["queues"]
-    assert len(rows) == 22
+    assert len(rows) == 26
     assert next(q for q in rows if q["platform"] == "instagram")["pending"] is None
     assert "lifecycle_review=unknown" not in backlog.render(plan)
 

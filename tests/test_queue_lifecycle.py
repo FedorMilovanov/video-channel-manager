@@ -49,7 +49,7 @@ def _declaration(**overrides) -> QueueDeclaration:
 
 def test_real_registry_is_valid_and_covers_every_platform() -> None:
     registry = load_registry(ROOT)
-    assert len(registry.queues) == 22
+    assert len(registry.queues) == 26
     platforms = {queue.platform for queue in registry.queues}
     assert {"telegram", "vk", "instagram", "youtube"} <= platforms
     assert len(registry.queues) == len({queue.queue_id for queue in registry.queues})

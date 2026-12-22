@@ -1,0 +1,421 @@
+{
+  "schema_name": "video-channel-manager.telegram-release-queue",
+  "schema_version": 1,
+  "release_id": "lordchrist-quiz-series-05-v2",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+  "timezone": "Europe/Moscow",
+  "daily_verified_limit": 1,
+  "target_binding_sha256": "sha256:4d4bd46405080512aaf31b4ee4bbeeca22eb1703642b585efc656b8f95e15bcd",
+  "chat_id": -1001295216957,
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "release_authorized": true,
+  "reviewed_candidate_sha256": "sha256:49747bf63e52d709703e23a8254693fb2a05eb0f6a018a7d41596dd7c057b60e",
+  "reviewed_publication_id": null,
+  "reviewed_by": "FedorMilovanov",
+  "reviewed_at": "2026-12-22T15:30:00Z",
+  "items": [
+    {
+      "sequence": 1,
+      "publication_id": "lordchrist-quiz-s05-matthew1-missing-kings",
+      "scheduled_at": "2026-12-22T15:00:00+03:00",
+      "source_sha256": "sha256:6940feecb6f8c887befd030da883c9b2e69c2c3e2e8ee61c01591f9bae528477",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-matthew1-missing-kings",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:3c3e43282af2982843d6c0d371152f550a2fa530295826e17b20b70f72ecb247",
+        "question": "Матфей в родословии Христа пишет: «Иорам родил Озию» (Мф. 1:8). Каких трёх иудейских царей между ними называет Ветхий Завет?",
+        "options": [
+          "Иоахаза, Иоакима и Седекию",
+          "Ииуя, Иоахаза и Иеровоама",
+          "Охозию, Иоаса и Амасию",
+          "Ахава, Охозию и Иорама"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "Между Иорамом и Озией (Азарией) в 1 Пар. 3:11–12 стоят Охозия, Иоас и Амасия: список сжат в 3 группы по 14 родов.\nМф. 1:8, 17; 1 Пар. 3:11–12 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 142,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2,
+      "publication_id": "lordchrist-quiz-s05-origen-chrysostom-star",
+      "scheduled_at": "2026-12-23T15:00:00+03:00",
+      "source_sha256": "sha256:aae73d9a196e3fe4c5627297242d823e8d571f12d881b0f233f3dd6200420288",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-origen-chrysostom-star",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:c9d92a97b17bd9b3a7cf8c544c3415a59ac212dd16b19ea3d63861cd8115c1c9",
+        "question": "Древние отцы не держались единого объяснения природы Вифлеемской звезды. Как её толковали Ориген и Иоанн Златоуст?",
+        "options": [
+          "Ориген видел невидимую силу в образе звезды, а Златоуст — комету",
+          "Ориген сближал её с кометами, а Златоуст видел невидимую силу",
+          "Ориген считал её обычной звездой, а Златоуст — новым светилом",
+          "Оба видели природную комету, но спорили о сроке её появления"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "Ориген сближал звезду с необычными явлениями вроде комет, а Златоуст видел невидимую силу (путь на юг, свет днём).\nОриген, Против Цельса I.58; Златоуст, Бес. 6 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 160,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 3,
+      "publication_id": "lordchrist-quiz-s05-hosea11-exodus-typology",
+      "scheduled_at": "2026-12-24T15:00:00+03:00",
+      "source_sha256": "sha256:fcbb4807426483a4d00bfdd4d83fb4b61048905c3026ae5a10e3211606a7777d",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-hosea11-exodus-typology",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:2a191d0302e4dc23bd6c284e6297854bc0964f7b797b3fcb0f95723c76942853",
+        "question": "В Мф. 2:15 слова «из Египта вызвал Сына Моего» (Ос. 11:1) отнесены ко Христу. Чем перевод Септуагинты (LXX) отличается здесь от цитаты у Матфея?",
+        "options": [
+          "В LXX этот стих вообще отсутствует из-за сокращения книги Осии",
+          "В LXX вместо «Египта» упомянуто возвращение из «земли Вавилона»",
+          "В LXX вместо слова «сын» употреблён титул «раб Мой Израиль»",
+          "В LXX стоит множественное число «детей его», а не «сына Моего»"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          3
+        ],
+        "explanation": "В Ос. 11:1 LXX стоит «детей его» (τὰ τέκνα αὐτοῦ), а Мф. 2:15 следует еврейскому «сына Моего» (ср. Исх. 4:22 об Израиле).\nОс. 11:1; Исх. 4:22; Мф. 2:15 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 152,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 4,
+      "publication_id": "lordchrist-quiz-s05-magnificat-hannah-vow",
+      "scheduled_at": "2026-12-25T15:00:00+03:00",
+      "source_sha256": "sha256:da76aa7fbc89d692cb3999c60488eebe8888631ce4f3d798e7d802e718806e36",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-magnificat-hannah-vow",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:81bdbf25e32707593555454af8759473c4745698dec7d4f6df3c8f78df975b45",
+        "question": "Мария говорит, что Бог «призрел на смирение Рабы Своей» (Лк. 1:48). Где в Ветхом Завете (LXX) точнее всего совпадает вся эта формула, включая слова о рабе?",
+        "options": [
+          "В обете бездетной Анны в Силоме ещё до зачатия Самуила (1 Цар. 1:11)",
+          "В благодарственной песни Анны после отнятия сына от груди (1 Цар. 2:7–8)",
+          "В словах Лии при рождении Рувима: «призрел на бедствие моё» (Быт. 29:32)",
+          "В речи Авигеи, назвавшей себя рабой пред будущим царём (1 Цар. 25:41)"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          0
+        ],
+        "explanation": "Анна ещё до зачатия просит призреть на «смирение (низкое положение) рабы Твоей» (ср. бедствие Лии в Быт. 29:32).\n1 Цар. 1:11; Быт. 29:32; Лк. 1:48 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 147,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 5,
+      "publication_id": "lordchrist-quiz-s05-julian-2100-to-2101",
+      "scheduled_at": "2026-12-26T15:00:00+03:00",
+      "source_sha256": "sha256:621ad285ee134dcd46a59189fe032d89e9a6effbff080c8ff394f3a1d6cefef7",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-julian-2100-to-2101",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:724503203975bcc1733c411e918487965e30a48e909a5906f923fd053e7c5741",
+        "question": "На какую григорианскую дату придётся 25 декабря 2100 года по юлианскому календарю при сохранении действующих правил?",
+        "options": [
+          "7 января 2100 года",
+          "8 января 2100 года",
+          "8 января 2101 года",
+          "7 января 2101 года"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "В 2100 г. юлианский календарь високосный, а григорианский — нет: сдвиг растёт с марта 2100 г., поэтому 25 дек. 2100 г. (юл.) = 8 янв. 2101 г.\nUSNO, Calendars Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 158,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 6,
+      "publication_id": "lordchrist-quiz-s05-luke2-eudokia-letter",
+      "scheduled_at": "2026-12-27T15:00:00+03:00",
+      "source_sha256": "sha256:7c23c5553d9073df8b4bf65d26f6b33b83dc97c4f4704283ade4cb364e3b8dfc",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-luke2-eudokia-letter",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:b17a09908d224e1397619c8bea418bf584bf1f362734b61eaea00c69f32fbc77",
+        "question": "Почему в одних переводах Лк. 2:14 звучит «в человеках благоволение», а в других — мир людям Божьего благоволения?",
+        "options": [
+          "В части рукописей перед словом «люди» стоит другой греческий предлог",
+          "В древних списках различается время глагола «благоволить» в конце",
+          "В части рукописей добавлено притяжательное местоимение «Его»",
+          "В рукописях различается падеж существительного «благоволение»"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          3
+        ],
+        "explanation": "В рукописях (NA28) стоят εὐδοκία (им. п.) и εὐδοκίας (род. п.): одна буква ς меняет синтаксис и переводы песни ангелов.\nЛк. 2:14 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 129,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 7,
+      "publication_id": "lordchrist-quiz-s05-reformation-holidays",
+      "scheduled_at": "2026-12-28T15:00:00+03:00",
+      "source_sha256": "sha256:1c02a660faeba812ef21533f1dfdce0c75b8271102f23b91240febff06f0d766",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-reformation-holidays",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:8dab35be4f888fc2c59e2b7a70d65af3d0d1b0f98df4e9b5e67a3889dbebd57e",
+        "question": "Как относились Второе Гельветическое исповедание (1566) и Вестминстерское руководство (1645) к ежегодным праздникам в память о событиях жизни Христа?",
+        "options": [
+          "Оба документа поощряли такие праздники при условии христианской свободы",
+          "Гельветическое допускало их в свободе, а Вестминстерское отвергало",
+          "Оба документа одинаково запрещали ежегодное воспоминание Рождества",
+          "Гельветическое запрещало их, а Вестминстерское прямо предписывало"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "II Гельветическое (гл. 24) одобряло свободу праздников; Вестминстерское отвергало неустановленные Писанием дни.\nII Гельв. XXIV; Westm. DPW App. Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 144,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 8,
+      "publication_id": "lordchrist-quiz-s05-leviticus12-two-birds-insight",
+      "scheduled_at": "2026-12-29T15:00:00+03:00",
+      "source_sha256": "sha256:6e13a53e47226628d591f8db4792c4a2bbfbfa2ae371a498f76740dc4d4ace46",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-leviticus12-two-birds-insight",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:630054fc34d72b2d18ad74a3cc755e2281446bdb24b4463a715d5f15370b79b4",
+        "question": "В храме за Иисуса приносят пару горлиц или двух птенцов (Лк. 2:24). Что именно в законе Моисея заменяла эта жертва при недостатке средств?",
+        "options": [
+          "Только агнца всесожжения: одна птица за грех полагалась и при достатке",
+          "Обе жертвы очищения: агнца всесожжения и тельца за грех матери",
+          "Денежный выкуп первенца, равный пяти сиклям серебра, при бедности",
+          "Однолетнего агнца всесожжения вместе с благодарственной мирной жертвой"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          0
+        ],
+        "explanation": "В Лев. 12:6–8 одна птица за грех требовалась всегда; при нехватке средств заменялся лишь агнец всесожжения (выкуп Чис. 18:16 — отдельно).\nЛев. 12:6–8; Чис. 18:16; Лк. 2:24 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 172,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 9,
+      "publication_id": "lordchrist-quiz-s05-ambrose-gigas-psalm18",
+      "scheduled_at": "2026-12-30T15:00:00+03:00",
+      "source_sha256": "sha256:2af43ad336a011235baed97354f46fc2c01d03cd7a1860b3a2d71346bec72fe8",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-ambrose-gigas-psalm18",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:46c1bf006bc5f04707b8f7ea0553fb1f8008d5359d8121b85b81e9205b219003",
+        "question": "В гимне «Veni, redemptor gentium» Амвросий зовёт Христа «исполином двойной субстанции» (geminae gigas substantiae). К какому образу Псалтири отсылает этот стих?",
+        "options": [
+          "К воину-Жениху из Псалма 44, выходящему с мечом в славе",
+          "К солнцу из Псалма 18:6: жених из чертога и могучий бегун",
+          "К «сильному в брани» Царю славы у древних врат в Псалме 23",
+          "К Царю из Псалма 71, сходящему на землю как дождь и роса"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "Из Пс. 18:6 (евр. 19:6) Амвросий взял жениха и гиганта-бегуна (gigas): в воплощении Сын соединяет две природы.\nПс. 18:6; Амвросий, Veni redemptor Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 146,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 10,
+      "publication_id": "lordchrist-quiz-s05-galatians4-romans8-abba",
+      "scheduled_at": "2026-12-31T15:00:00+03:00",
+      "source_sha256": "sha256:99971ab8d99b20935aca70ae4de69e4130b2244844df9587e2f3084fb288048d",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s05-galatians4-romans8-abba",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:ee0274c24b28c296b64e589195b9b178ae0c2b6c0c6497b3ef52326c71427495",
+        "question": "Рассказывая об усыновлении, Павел дважды приводит возглас «Авва, Отче!». Кто непосредственно взывает к Отцу в Гал. 4:6 и Рим. 8:15?",
+        "options": [
+          "В обоих текстах — Святой Дух, действующий в сердцах верующих",
+          "В Галатам — сами верующие, в Римлянам — Дух Сына Божьего",
+          "В Галатам — Дух Сына, в Римлянам — верующие посредством Духа",
+          "В обоих текстах — усыновлённые верующие, получившие Духа"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "В Гал. 4:6 взывает Дух Сына (κρᾶζον), а в Рим. 8:15 Духом взываем мы (κράζομεν). Оба текста раскрывают дар усыновления.\nГал. 4:6; Рим. 8:15 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 140,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    }
+  ]
+}

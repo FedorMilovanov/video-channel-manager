@@ -105,14 +105,25 @@ def _assert_series_quality_and_balance(
         )
 
     if expected_series_id == "lordchrist-quiz-series-05":
+        # Both sealed v1 and the active regime v2 release files exist; the
+        # activation binds the v2 digest executed under the 2026-12-22 regime.
         assert quiz.series_runtime_path(expected_series_id).is_file()
+        assert quiz.series_v2_runtime_path(expected_series_id).is_file()
         assert (QUIZ_DIR / f"{expected_series_id}-editorial-signoff.json").is_file()
+        assert (QUIZ_DIR / f"{expected_series_id}-v2-editorial-signoff.json").is_file()
         validated = quiz.validate_series(
             expected_series_id, require_release_authorized=True, require_execution_authorized=True
         )
         assert validated["release_authorized"] is True
+        validated_v2 = quiz.validate_series(
+            expected_series_id,
+            require_release_authorized=True,
+            require_execution_authorized=True,
+            release_version=2,
+        )
+        assert validated_v2["release_authorized"] is True
         activation = json.loads((QUIZ_DIR / "active-series.json").read_text(encoding="utf-8"))
-        runtime = quiz.load_quiz_release(quiz.series_runtime_path(expected_series_id))
+        runtime = quiz.load_quiz_release(quiz.series_v2_runtime_path(expected_series_id))
         assert activation == {
             "schema_name": "video-channel-manager.lordchrist-quiz-activation",
             "schema_version": 1,
@@ -353,19 +364,41 @@ def test_series07_isaiah9_distinguishes_brenton_main_text_from_alexandrinus_note
     assert isaiah.options[isaiah.correct_option_index] == "Отец будущего века"
 
 
-def test_future_series_cadence_allows_uniform_one_or_two_days_and_rejects_mixed() -> None:
+def test_future_series_cadence_allows_owner_regime_steps_and_rejects_out_of_range() -> None:
+    """Owner regime (2026-12-22): future series step freely by 1-3 days.
+
+    Daily Christmas-intensiv slots and 2-3 day post-holiday slots may mix
+    inside one series; zero-day (same-day) and 4-day+ gaps stay forbidden, so
+    the lane never bursts past one quiz per day and never stretches beyond the
+    approved interval. Frozen Series 01-04 keep the exact 48h rhythm.
+    """
     raw = json.loads(SERIES_06_PATH.read_text(encoding="utf-8"))
+    base = datetime.fromisoformat(raw["items"][0]["scheduled_at"])
 
-    bad_initial = json.loads(json.dumps(raw))
-    bad_initial["items"][1]["scheduled_at"] = (
-        datetime.fromisoformat(raw["items"][0]["scheduled_at"]) + timedelta(days=3)
-    ).isoformat()
-    with pytest.raises(ValueError, match="uniformly one or two days apart"):
-        quiz.LordchristQuizSeriesSpec.model_validate(bad_initial)
+    def with_steps(steps: list[int]) -> dict:
+        clone = json.loads(json.dumps(raw))
+        current = base
+        for item, step in zip(clone["items"], [0, *steps], strict=True):
+            current = current + timedelta(days=step)
+            item["scheduled_at"] = current.isoformat()
+        return clone
 
-    bad_mixed = json.loads(json.dumps(raw))
-    bad_mixed["items"][2]["scheduled_at"] = (
-        datetime.fromisoformat(raw["items"][1]["scheduled_at"]) + timedelta(days=2)
+    # Any mix of 1/2/3-day steps validates for a future series.
+    quiz.LordchristQuizSeriesSpec.model_validate(with_steps([3, 1, 2, 3, 1, 2, 3, 1, 2]))
+    quiz.LordchristQuizSeriesSpec.model_validate(with_steps([1] * 9))
+
+    same_day = with_steps([1, 1, 0, 1, 1, 1, 1, 1, 1])
+    with pytest.raises(ValueError, match="one to three days apart"):
+        quiz.LordchristQuizSeriesSpec.model_validate(same_day)
+
+    too_sparse = with_steps([1, 1, 4, 1, 1, 1, 1, 1, 1])
+    with pytest.raises(ValueError, match="one to three days apart"):
+        quiz.LordchristQuizSeriesSpec.model_validate(too_sparse)
+
+    # Frozen historical cadence: mixed steps stay forbidden for Series 01-04.
+    s04 = json.loads(quiz.series_spec_path("lordchrist-quiz-series-04").read_text(encoding="utf-8"))
+    s04["items"][1]["scheduled_at"] = (
+        datetime.fromisoformat(s04["items"][0]["scheduled_at"]) + timedelta(days=1)
     ).isoformat()
-    with pytest.raises(ValueError, match="uniformly one or two days apart"):
-        quiz.LordchristQuizSeriesSpec.model_validate(bad_mixed)
+    with pytest.raises(ValueError, match="exactly two days apart"):
+        quiz.LordchristQuizSeriesSpec.model_validate(s04)
