@@ -273,3 +273,70 @@ def test_real_future_hold_prevents_cloud_dispatch_and_journal(
     )
     assert _lane(result, "quiz")["reason"] == "quiz_execution_held"
     assert client.dispatches == []
+
+
+def test_future_quiz_supports_v2_runtime_when_ledger_activated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cd, "require_execution_not_held", lambda _: None)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    original = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
+    items = tuple(
+        item.model_copy(
+            update={
+                "publication_id": f"lordchrist-quiz-s05-test-{i}",
+                "scheduled_at": datetime(2026, 12, 23, 10, tzinfo=UTC) + timedelta(days=2 * i),
+            }
+        )
+        for i, item in enumerate(original.items)
+    )
+    series = original.model_copy(update={"series_id": "lordchrist-quiz-series-05", "items": items})
+    monkeypatch.setattr(quiz, "_requires_default_trainer_cta", lambda *_: False)
+    candidate = quiz.build_series_candidate(profile, series, binding, release_version=2)
+    release = authorize_release_candidate(
+        candidate,
+        profile=profile,
+        binding=binding,
+        expected_candidate_sha256=candidate.candidate_digest(),
+        reviewed_by="test only",
+        reviewed_at=datetime(2026, 12, 20, tzinfo=UTC),
+    )
+    ledger = GenericPublicationLedger(
+        schema_name="video-channel-manager.telegram-generic-publication-ledger",
+        schema_version=1,
+        release_digest=release.digest,
+        release_id=release.release_id,
+        project_key=release.project_key,
+        channel_username=release.channel_username,
+        profile_sha256=release.profile_sha256,
+        entries={
+            item.publication_id: GenericLedgerEntry(
+                publication_id=item.publication_id, provider_payload_sha256=item.payload.provider_payload_sha256
+            )
+            for item in release.items
+        },
+    )
+    activation = {
+        "schema_name": "video-channel-manager.lordchrist-quiz-activation",
+        "schema_version": 1,
+        "series_id": series.series_id,
+        "release_digest": release.digest,
+        "automatic_execution": True,
+    }
+
+    class V2Client(QuizClient):
+        def get_json(self, path: str) -> Any:
+            if path.startswith(f"contents/{cd.QUIZ_DIRECTORY}/lordchrist-quiz-series-05-v2-runtime.json?"):
+                return _b64_content(self.runtime)
+            return super().get_json(path)
+
+    client = V2Client((activation, release.model_dump(mode="json"), ledger.model_dump(mode="json")))
+    now = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
+    report = cd.evaluate_and_dispatch(client, now_utc=now, state_dir=tmp_path, execute=False)
+    assert _lane(report, "quiz")["action"] == "dispatch"
+    assert _lane(report, "quiz")["publication_id"] == "lordchrist-quiz-s05-test-0"
+
+    # Unknown release_id in ledger still fails closed.
+    bad_ledger = {**ledger.model_dump(mode="json"), "release_id": "lordchrist-quiz-series-05-v3"}
+    bad_client = V2Client((activation, release.model_dump(mode="json"), bad_ledger))
+    bad_report = cd.evaluate_and_dispatch(bad_client, now_utc=now, state_dir=tmp_path, execute=False)
+    assert _lane(bad_report, "quiz")["reason"] == "future_series_release_mismatch"

@@ -1240,15 +1240,19 @@ def _evaluate_quiz(
     series_id = activation.get("series_id")
     if not isinstance(series_id, str) or _QUIZ_SERIES_RE.fullmatch(series_id) is None:
         return DispatchDecision(lane="quiz", action="blocked", reason="invalid_future_series_id")
-    release = GenericReleaseQueue.model_validate(
-        _read_repo_json(client, f"{QUIZ_DIRECTORY}/{series_id}-runtime.json", ref=main_sha)
-    )
     ledger = GenericPublicationLedger.model_validate(
         _read_repo_json(client, f"{QUIZ_DIRECTORY}/{series_id}-ledger.json", ref=STATE_BRANCH)
     )
+    if ledger.release_id == f"{series_id}-v1":
+        runtime_rel = f"{QUIZ_DIRECTORY}/{series_id}-runtime.json"
+    elif ledger.release_id == f"{series_id}-v2":
+        runtime_rel = f"{QUIZ_DIRECTORY}/{series_id}-v2-runtime.json"
+    else:
+        return DispatchDecision(lane="quiz", action="blocked", reason="future_series_release_mismatch")
+    release = GenericReleaseQueue.model_validate(_read_repo_json(client, runtime_rel, ref=main_sha))
     if (
         not release.release_authorized
-        or release.release_id != f"{series_id}-v1"
+        or release.release_id != ledger.release_id
         or release.digest != activation.get("release_digest")
         or release.project_key != "lord-god-strength"
         or release.channel_username.casefold() != "@lordchrist"
