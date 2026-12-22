@@ -1,8 +1,25 @@
 name: Lordchrist quiz series publisher
+run-name: >-
+  Quiz ${{ github.event_name }} / ${{ github.event.schedule || inputs.operation || 'no-slot' }}
 
 on:
-  # Series 04 expired on 2026-12-15. Keep exact manual validation and outcome recovery;
-  # no recurring schedule, no catch-up and no new publication authority.
+  # Series 04 expired on 2026-12-15. Keep exact manual validation, future-series
+  # registration/recovery, and scheduled dispatch strictly via active-series.json.
+  schedule:
+    # Early UTC pre-fire attempts absorb measured ~+6-8h GitHub cron delivery lag
+    # so a delayed tick still lands inside 12:00-18:00 UTC (15:00-21:00 MSK,
+    # max_lag_minutes=360, strictly disjoint from Charnock V4 12:05-13:59 MSK).
+    # Read-only admission exits 0 with no writer lock before 12:00 UTC, and the
+    # protected ledger ensures at most one verified send per due slot.
+    - cron: "17 3 * * *"
+    - cron: "17 5 * * *"
+    - cron: "43 6 * * *"
+    - cron: "23 8 * * *"
+    - cron: "11 10 * * *"
+    - cron: "5 12 * * *"
+    - cron: "35 12 * * *"
+    - cron: "15 13 * * *"
+    - cron: "45 14 * * *"
   workflow_dispatch:
     inputs:
       operation:
@@ -13,16 +30,18 @@ on:
         options:
           - validate
           - initialize-state
+          - register-future
           - publish
           - publish-exact-slot
           - reconcile-outcome
           - activate-trainer-successor
+          - activate-future-v2
       confirm:
         description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>, or ACTIVATE-TRAINER:@lordchrist:<candidate sha256>:<ledger snapshot sha256>
         required: false
         type: string
       source_run_id:
-        description: Exact failed/cancelled Series 04 quiz workflow run id (reconcile-outcome only)
+        description: Exact failed/cancelled quiz workflow run id (reconcile-outcome only)
         required: false
         type: string
       source_run_attempt:
@@ -30,8 +49,20 @@ on:
         required: false
         default: "1"
         type: string
+      series_id:
+        description: Exact future Series 05–99 identifier (registration, dispatch or recovery)
+        required: false
+        type: string
+      release_digest:
+        description: Exact authorized future release digest (register-future only)
+        required: false
+        type: string
+      source_main_sha:
+        description: Exact current main SHA (register-future only)
+        required: false
+        type: string
       publication_id:
-        description: Exact Series 04 publication_id (publish-exact-slot or reconcile-outcome)
+        description: Exact publication_id (publish-exact-slot or reconcile-outcome)
         required: false
         type: string
 
@@ -90,13 +121,45 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
-          python -m video_channel_manager.lordchrist_quiz validate-series \
-            --series-id lordchrist-quiz-series-04 --require-execution-authorized
-          release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout .state/lordchrist)"
-          decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
-            --release "$release_path" \
-            --ledger .state/lordchrist/content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json \
-            --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
+          activation_path="content/telegram/lordchrist/quiz/active-series.json"
+          if [[ -f "$activation_path" ]]; then
+            read -r active_series_id active_digest active_auto < <(python - "$activation_path" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(data.get("series_id", ""), data.get("release_digest", ""), str(data.get("automatic_execution") is True).lower())
+          PY
+            )
+            [[ "$active_auto" == "true" && "$active_series_id" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ ]] || {
+              echo "invalid active-series.json for scheduled QUIZ admission" >&2
+              exit 3
+            }
+            ledger_path=".state/lordchrist/content/telegram/lordchrist/quiz/$active_series_id-ledger.json"
+            if [[ ! -f "$ledger_path" ]]; then
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$active_series_id" --require-execution-authorized
+              decision='{"eligible":false,"requires_writer":false,"reason":"future_ledger_not_registered"}'
+            else
+              release_path="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$active_series_id" --state-checkout .state/lordchrist)"
+              release_version=1
+              if [[ "$release_path" == *-v2-runtime.json ]]; then
+                release_version=2
+              fi
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$active_series_id" --require-execution-authorized --release-version "$release_version"
+              decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
+                --release "$release_path" \
+                --ledger "$ledger_path" \
+                --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
+            fi
+          else
+            python -m video_channel_manager.lordchrist_quiz validate-series \
+              --series-id lordchrist-quiz-series-04 --require-execution-authorized
+            release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout .state/lordchrist)"
+            decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
+              --release "$release_path" \
+              --ledger .state/lordchrist/content/telegram/lordchrist/quiz/lordchrist-quiz-series-04-ledger.json \
+              --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
+          fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           echo "$decision"
           required="$(jq -er 'if .requires_writer == true then "true" elif .requires_writer == false then "false" else error("invalid admission") end' <<< "$decision")"
@@ -193,6 +256,9 @@ jobs:
           SOURCE_RUN_ID: ${{ inputs.source_run_id || '' }}
           SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt || '1' }}
           PUBLICATION_ID: ${{ inputs.publication_id || '' }}
+          FUTURE_SERIES_ID: ${{ inputs.series_id || '' }}
+          FUTURE_RELEASE_DIGEST: ${{ inputs.release_digest || '' }}
+          SOURCE_MAIN_SHA: ${{ inputs.source_main_sha || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -200,10 +266,85 @@ jobs:
           DISPATCH_MODE="manual"
           EXACT_SLOT_ID=""
           if [[ "$EVENT_NAME" == "schedule" ]]; then
-            OPERATION="publish"
-            DISPATCH_MODE="scheduled"
+            activation_path="content/telegram/lordchrist/quiz/active-series.json"
+            if [[ -f "$activation_path" ]]; then
+              read -r active_series_id active_digest active_auto < <(python - "$activation_path" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(data.get("series_id", ""), data.get("release_digest", ""), str(data.get("automatic_execution") is True).lower())
+          PY
+              )
+              [[ "$active_auto" == "true" && "$active_series_id" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ && "$active_digest" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+                echo "invalid active-series.json in scheduled control plane" >&2
+                exit 3
+              }
+              future_ledger="$STATE_DIR/content/telegram/lordchrist/quiz/$active_series_id-ledger.json"
+              if [[ ! -f "$future_ledger" ]]; then
+                OPERATION="noop-scheduled"
+              else
+                future_release="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$active_series_id" --state-checkout "$STATE_DIR")"
+                mkdir -p "$(dirname "$FRESHNESS_PATH")"
+                set +e
+                python -m video_channel_manager.telegram_publication_freshness next \
+                  --release "$future_release" \
+                  --ledger "$future_ledger" \
+                  --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES" > "$FRESHNESS_PATH"
+                fstatus=$?
+                set -e
+                [[ "$fstatus" == "0" || "$fstatus" == "3" ]]
+                eligible_pub_id="$(python - "$FRESHNESS_PATH" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(d["publication_id"] if d.get("eligible") and d.get("publication_id") else "")
+          PY
+                )"
+                if [[ -n "$eligible_pub_id" ]]; then
+                  OPERATION="publish-future"
+                  FUTURE_SERIES_ID="$active_series_id"
+                  FUTURE_RELEASE_DIGEST="$active_digest"
+                  SOURCE_MAIN_SHA="$GITHUB_SHA"
+                  PUBLICATION_ID="$eligible_pub_id"
+                  CONFIRM="PUBLISH-SLOT:@lordchrist:$FUTURE_SERIES_ID:$PUBLICATION_ID"
+                  DISPATCH_MODE="scheduled"
+                else
+                  OPERATION="noop-scheduled"
+                fi
+              fi
+            else
+              OPERATION="publish"
+              DISPATCH_MODE="scheduled"
+            fi
           fi
           case "$OPERATION" in
+            noop-scheduled)
+              [[ "$EVENT_NAME" == "schedule" ]] || {
+                echo "noop-scheduled is schedule-only" >&2
+                exit 3
+              }
+              ;;
+            publish-future)
+              [[ "$EVENT_NAME" == "schedule" && "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s[0-9][0-9]-[a-z0-9-]+$ ]] || {
+                echo "scheduled future dispatch requires exact series and publication IDs" >&2
+                exit 3
+              }
+              [[ "$FUTURE_RELEASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$SOURCE_MAIN_SHA" == "$GITHUB_SHA" ]] || {
+                echo "scheduled future dispatch requires exact release digest and current main SHA" >&2
+                exit 3
+              }
+              [[ "$CONFIRM" == "PUBLISH-SLOT:@lordchrist:$FUTURE_SERIES_ID:$PUBLICATION_ID" ]] || {
+                echo "scheduled future dispatch confirmation does not match the exact slot" >&2
+                exit 3
+              }
+              future_selected="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR")"
+              future_release_version=1
+              if [[ "$future_selected" == *-v2-runtime.json ]]; then
+                future_release_version=2
+              fi
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$FUTURE_SERIES_ID" \
+                --require-execution-authorized \
+                --release-version "$future_release_version"
+              ;;
             validate)
               python -m video_channel_manager.lordchrist_quiz validate-series \
                 --series-id "$SERIES_ID"
@@ -217,6 +358,20 @@ jobs:
                 --series-id "$SERIES_ID" \
                 --require-release-authorized
               ;;
+            register-future)
+              [[ "$EVENT_NAME" == "workflow_dispatch" && "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ ]] || {
+                echo "future registration requires an exact Series 05–99 identity" >&2
+                exit 3
+              }
+              [[ "$FUTURE_RELEASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$SOURCE_MAIN_SHA" == "$GITHUB_SHA" ]] || {
+                echo "future registration requires the exact digest and current runtime SHA" >&2
+                exit 3
+              }
+              [[ "$CONFIRM" == "REGISTER:@lordchrist:$FUTURE_SERIES_ID:$FUTURE_RELEASE_DIGEST" ]] || {
+                echo "future registration confirmation does not match the series and digest" >&2
+                exit 3
+              }
+              ;;
             publish)
               if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
                 [[ "$CONFIRM" == "PUBLISH:@lordchrist:$SERIES_ID" ]] || {
@@ -229,6 +384,21 @@ jobs:
                 --require-execution-authorized
               ;;
             publish-exact-slot)
+              if [[ -n "$FUTURE_SERIES_ID" ]]; then
+                [[ "$EVENT_NAME" == "workflow_dispatch" && "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s[0-9][0-9]-[a-z0-9-]+$ ]] || {
+                  echo "future dispatch requires exact series and publication IDs" >&2
+                  exit 3
+                }
+                [[ "$FUTURE_RELEASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$SOURCE_MAIN_SHA" == "$GITHUB_SHA" ]] || {
+                  echo "future dispatch requires exact release digest and current main SHA" >&2
+                  exit 3
+                }
+                [[ "$CONFIRM" == "PUBLISH-SLOT:@lordchrist:$FUTURE_SERIES_ID:$PUBLICATION_ID" ]] || {
+                  echo "future dispatch confirmation does not match the exact slot" >&2
+                  exit 3
+                }
+                OPERATION="publish-future"
+              else
               [[ "$EVENT_NAME" == "workflow_dispatch" && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
                 echo "exact-slot dispatch requires one Series 04 publication_id" >&2
                 exit 3
@@ -242,6 +412,7 @@ jobs:
                 --require-execution-authorized
               EXACT_SLOT_ID="$PUBLICATION_ID"
               OPERATION="publish"
+              fi
               ;;
             activate-trainer-successor)
               [[ "$EVENT_NAME" == "workflow_dispatch" && "$CONFIRM" =~ ^ACTIVATE-TRAINER:@lordchrist:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || {
@@ -250,6 +421,18 @@ jobs:
               }
               python -m video_channel_manager.lordchrist_quiz validate-series \
                 --series-id "$SERIES_ID" --require-execution-authorized
+              ;;
+            activate-future-v2)
+              [[ "$EVENT_NAME" == "workflow_dispatch" && "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ ]] || {
+                echo "future v2 activation requires an exact Series 05–99 identity" >&2
+                exit 3
+              }
+              [[ "$CONFIRM" =~ ^ACTIVATE-QUIZ-V2:@lordchrist:lordchrist-quiz-series-[0-9][0-9]:sha256:[0-9a-f]{64}:sha256:[0-9a-f]{64}$ ]] || {
+                echo "exact future v2 candidate and ledger confirmation required" >&2
+                exit 3
+              }
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$FUTURE_SERIES_ID" --require-execution-authorized --release-version 2
               ;;
             reconcile-outcome)
               [[ "$EVENT_NAME" == "workflow_dispatch" ]] || {
@@ -264,18 +447,26 @@ jobs:
                 echo "source_run_attempt must be a positive integer" >&2
                 exit 2
               }
-              [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
-                echo "publication_id must be an exact Series 04 quiz id" >&2
-                exit 2
-              }
               expected_confirm="RECOVER-LORDCHRIST-QUIZ:$SOURCE_RUN_ID:$SOURCE_RUN_ATTEMPT:$PUBLICATION_ID"
               [[ "$CONFIRM" == "$expected_confirm" ]] || {
                 echo "reconcile-outcome requires exact confirmation: $expected_confirm" >&2
                 exit 2
               }
-              python -m video_channel_manager.lordchrist_quiz validate-series \
-                --series-id "$SERIES_ID" \
-                --require-release-authorized
+              if [[ -n "$FUTURE_SERIES_ID" ]]; then
+                [[ "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s[0-9][0-9]-[a-z0-9-]+$ ]] || {
+                  echo "future recovery requires exact series and publication IDs" >&2
+                  exit 2
+                }
+                OPERATION="reconcile-future"
+              else
+                [[ "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
+                  echo "publication_id must be an exact Series 04 quiz id" >&2
+                  exit 2
+                }
+                python -m video_channel_manager.lordchrist_quiz validate-series \
+                  --series-id "$SERIES_ID" \
+                  --require-release-authorized
+              fi
               ;;
             *)
               echo "unsupported control-plane operation" >&2
@@ -285,20 +476,29 @@ jobs:
           echo "operation=$OPERATION" >> "$GITHUB_OUTPUT"
           echo "dispatch_mode=$DISPATCH_MODE" >> "$GITHUB_OUTPUT"
           echo "exact_slot_id=$EXACT_SLOT_ID" >> "$GITHUB_OUTPUT"
+          echo "future_series_id=$FUTURE_SERIES_ID" >> "$GITHUB_OUTPUT"
+          echo "future_release_digest=$FUTURE_RELEASE_DIGEST" >> "$GITHUB_OUTPUT"
+          echo "source_main_sha=$SOURCE_MAIN_SHA" >> "$GITHUB_OUTPUT"
+          echo "publication_id=$PUBLICATION_ID" >> "$GITHUB_OUTPUT"
+          echo "confirm=$CONFIRM" >> "$GITHUB_OUTPUT"
           release_path="content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json"
+          ledger_series="$SERIES_ID"
           if [[ "$OPERATION" == "publish" || "$OPERATION" == "reconcile-outcome" ]]; then
             release_path="$(python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout "$STATE_DIR")"
+          elif [[ "$OPERATION" == "activate-future-v2" ]]; then
+            release_path="content/telegram/lordchrist/quiz/$FUTURE_SERIES_ID-v2-runtime.json"
+            ledger_series="$FUTURE_SERIES_ID"
           fi
           echo "release_path=$release_path" >> "$GITHUB_OUTPUT"
-          echo "ledger_relative_path=content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
-          echo "ledger_path=$STATE_DIR/content/telegram/lordchrist/quiz/$SERIES_ID-ledger.json" >> "$GITHUB_OUTPUT"
+          echo "ledger_relative_path=content/telegram/lordchrist/quiz/$ledger_series-ledger.json" >> "$GITHUB_OUTPUT"
+          echo "ledger_path=$STATE_DIR/content/telegram/lordchrist/quiz/$ledger_series-ledger.json" >> "$GITHUB_OUTPUT"
 
       - name: Provider-free validation complete
         if: steps.gate.outputs.operation == 'validate'
         run: echo "Exact lordchrist quiz series bundle is valid. This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main CI proof before state/provider path
-        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'activate-trainer-successor'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'register-future' || steps.gate.outputs.operation == 'publish-future' || steps.gate.outputs.operation == 'activate-trainer-successor' || steps.gate.outputs.operation == 'activate-future-v2'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -345,13 +545,81 @@ jobs:
           echo "QUIZ_STATE_BASE_SHA=$(git -C "$STATE_DIR" rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Check out isolated durable lordchrist state
-        if: steps.gate.outputs.operation != 'validate'
+        if: steps.gate.outputs.operation != 'validate' && steps.gate.outputs.operation != 'noop-scheduled'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: state/lordchrist-telegram
           path: .state/lordchrist
           fetch-depth: 0
           persist-credentials: true
+
+      - name: Register exact future quiz series through the existing writer
+        if: steps.gate.outputs.operation == 'register-future'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FUTURE_SERIES_ID: ${{ inputs.series_id }}
+          FUTURE_RELEASE_DIGEST: ${{ inputs.release_digest }}
+          SOURCE_MAIN_SHA: ${{ inputs.source_main_sha }}
+          CONFIRM: ${{ inputs.confirm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.lordchrist_quiz_preflight \
+            --series-id "$FUTURE_SERIES_ID" \
+            --release-digest "$FUTURE_RELEASE_DIGEST" \
+            --source-main-sha "$SOURCE_MAIN_SHA" \
+            --confirm "$CONFIRM" \
+            --state-checkout "$STATE_DIR"
+
+      - name: Reconcile exact future quiz outcome without provider access
+        if: steps.gate.outputs.operation == 'reconcile-future'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FUTURE_SERIES_ID: ${{ inputs.series_id }}
+          PUBLICATION_ID: ${{ inputs.publication_id }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt || '1' }}
+          CONFIRM: ${{ inputs.confirm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.lordchrist_quiz_future_apply \
+            --series-id "$FUTURE_SERIES_ID" --publication-id "$PUBLICATION_ID" \
+            --source-run-id "$SOURCE_RUN_ID" --source-run-attempt "$SOURCE_RUN_ATTEMPT" \
+            --confirm "$CONFIRM" --state-checkout "$STATE_DIR"
+
+      - name: Dispatch exact future quiz through the existing writer
+        if: steps.gate.outputs.operation == 'publish-future'
+        id: future_send
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
+          FUTURE_SERIES_ID: ${{ steps.gate.outputs.future_series_id }}
+          FUTURE_RELEASE_DIGEST: ${{ steps.gate.outputs.future_release_digest }}
+          SOURCE_MAIN_SHA: ${{ steps.gate.outputs.source_main_sha }}
+          PUBLICATION_ID: ${{ steps.gate.outputs.publication_id }}
+          CONFIRM: ${{ steps.gate.outputs.confirm }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .runtime
+          python -m video_channel_manager.lordchrist_quiz_receiver \
+            --series-id "$FUTURE_SERIES_ID" --publication-id "$PUBLICATION_ID" \
+            --release-digest "$FUTURE_RELEASE_DIGEST" --source-main-sha "$SOURCE_MAIN_SHA" \
+            --confirm "$CONFIRM" --state-checkout "$STATE_DIR" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --workflow-sha "$WORKFLOW_SHA" --outcome .runtime/lordchrist-quiz-future-outcome.json
+
+      - name: Preserve exact future quiz outcome if available
+        if: always() && steps.gate.outputs.operation == 'publish-future' && steps.future_send.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lordchrist-quiz-future-outcome-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .runtime/lordchrist-quiz-future-outcome.json
+          if-no-files-found: warn
+          retention-days: 30
+          include-hidden-files: true
 
       - name: Activate separately authorized trainer successor without provider access
         if: steps.gate.outputs.operation == 'activate-trainer-successor'
@@ -377,6 +645,32 @@ jobs:
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$local_sha" ]]
           python -m video_channel_manager.lordchrist_quiz select-series04-runtime --state-checkout "$STATE_DIR"
+
+      - name: Activate separately authorized future v2 successor without provider access
+        if: steps.gate.outputs.operation == 'activate-future-v2'
+        env:
+          FUTURE_SERIES_ID: ${{ steps.gate.outputs.future_series_id }}
+          CONFIRM: ${{ inputs.confirm }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          python -m video_channel_manager.lordchrist_quiz activate-future-v2-cutover \
+            --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR" --confirm "$CONFIRM"
+          git -C "$STATE_DIR" config user.name "lordchrist-quiz[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "${{ steps.gate.outputs.ledger_relative_path }}"
+          [[ "$(git -C "$STATE_DIR" diff --cached --name-only)" == "${{ steps.gate.outputs.ledger_relative_path }}" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          git -C "$STATE_DIR" commit -m "Activate exact $FUTURE_SERIES_ID v2 successor [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$local_sha" ]]
+          python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR"
 
       - name: Reconcile archived quiz outcome without provider access
         if: steps.gate.outputs.operation == 'reconcile-outcome'
@@ -573,7 +867,7 @@ jobs:
           PY
 
       - name: Nothing due in this run
-        if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due != 'true'
+        if: (steps.gate.outputs.operation == 'publish' && steps.due.outputs.due != 'true') || steps.gate.outputs.operation == 'noop-scheduled'
         run: echo "No lordchrist series quiz is due right now; nothing was sent."
 
       - name: Fresh exact target preflight

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-video, exact-state YouTube tag/license repair; no upload, delete, or retries."""
+"""One-use exact-state YouTube tag/license repair; no upload, delete, or retries."""
 
 from __future__ import annotations
 
@@ -12,10 +12,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from platformdirs import user_state_path
+
 from video_channel_manager.platforms.youtube import InstalledClientConfig, TokenStore, YouTubeDescriptionWriter
 from video_channel_manager.platforms.youtube.write_lock import local_youtube_write_lock
 
 PARTS = "snippet,status,contentDetails,localizations"
+TARGET_VIDEO_ID = "Ba-1IHVz3H8"
+SINGLE_USE_STATE_SCHEMA = "youtube-exact-metadata-repair-lifecycle-v1"
 
 
 def digest(value: object) -> str:
@@ -57,6 +61,8 @@ def observed(raw: dict[str, Any]) -> dict[str, Any]:
 def validate_plan(plan: dict[str, Any]) -> None:
     if plan.get("schema") != "youtube-exact-metadata-repair-v1":
         raise ValueError("Wrong schema")
+    if plan.get("video_id") != TARGET_VIDEO_ID:
+        raise ValueError("Wrong target video")
     before = plan["before"]
     after = plan["after"]
     if plan.get("account") != "fedor-milovanov":
@@ -148,6 +154,16 @@ def replace_json(path: Path, data: dict[str, Any]) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def single_use_state_path() -> Path:
+    """Return the durable per-target write marker, independent of the caller's token-store path."""
+
+    return (
+        user_state_path("video-channel-manager", appauthor=False)
+        / "youtube-exact-metadata-repair"
+        / f"{TARGET_VIDEO_ID}.json"
+    )
+
+
 def execute(
     plan: dict[str, Any],
     writer: YouTubeDescriptionWriter,
@@ -155,10 +171,13 @@ def execute(
     account: str,
     channel: str,
     execute_write: bool,
+    confirmed_plan_sha256: str | None = None,
     backup_path: Path | None = None,
     receipt_path: Path | None = None,
 ) -> dict[str, Any]:
     validate_plan(plan)
+    if execute_write and confirmed_plan_sha256 != digest(plan):
+        raise ValueError("Provider write requires an independent --confirm-plan-sha256 matching this exact plan")
     if account != plan["account"] or channel != plan["channel_id"]:
         raise ValueError("Account/channel argument mismatch")
 
@@ -172,13 +191,25 @@ def execute(
     if not execute_write:
         live = read()
         validate_live(plan, live)
-        return {"status": "dry_run_verified", "video_id": plan["video_id"], "provider_writes": 0}
+        return {
+            "status": "dry_run_verified",
+            "video_id": plan["video_id"],
+            "plan_sha256": digest(plan),
+            "provider_writes": 0,
+        }
     if backup_path is None or receipt_path is None:
         raise ValueError("Unique immutable backup and receipt paths required")
     if backup_path.resolve() == receipt_path.resolve() or backup_path.exists() or receipt_path.exists():
         raise ValueError("Existing or identical journals: refusing provider mutation")
-    lock = Path(writer.token_store.data_dir) / "locks" / f"youtube-{account}-{channel}.lock"
+    data_dir = Path(writer.token_store.data_dir)
+    lock = data_dir / "locks" / f"youtube-{account}-{channel}.lock"
+    lifecycle_path = single_use_state_path()
     with local_youtube_write_lock(lock, account=account, channel_id=channel):
+        if lifecycle_path.exists():
+            raise ValueError(
+                "Single-use repair already consumed or pending; manual reconciliation is required before any retry. "
+                f"Lifecycle marker: {lifecycle_path}"
+            )
         live = read()
         validate_live(plan, live)
         backup = {
@@ -193,14 +224,32 @@ def execute(
             "video_id": plan["video_id"],
             "source_plan_sha256": digest(plan),
             "backup": str(backup_path),
+            "lifecycle_marker": str(lifecycle_path),
             "status": "attempting",
             "provider_writes_attempted": 0,
         }
         exclusive_json(receipt_path, receipt)
-        # No replay after this point. Even a transport timeout is an ambiguous mutation.
+        # Reserve the one-use marker before the request. Pending/ambiguous attempts cannot be replayed.
+        lifecycle = {
+            "schema": SINGLE_USE_STATE_SCHEMA,
+            "video_id": plan["video_id"],
+            "account": account,
+            "channel_id": channel,
+            "source_plan_sha256": digest(plan),
+            "status": "write_reserved",
+            "provider_writes_attempted": 0,
+            "reserved_at": datetime.now(UTC).isoformat(),
+            "backup": str(backup_path),
+            "receipt": str(receipt_path),
+        }
+        exclusive_json(lifecycle_path, lifecycle)
         receipt["provider_writes_attempted"] = 1
         receipt["status"] = "pending_reconciliation"
         replace_json(receipt_path, receipt)
+        lifecycle["provider_writes_attempted"] = 1
+        lifecycle["status"] = "pending_reconciliation"
+        lifecycle["write_started_at"] = datetime.now(UTC).isoformat()
+        replace_json(lifecycle_path, lifecycle)
         try:
             writer._request(
                 "PUT",
@@ -219,6 +268,10 @@ def execute(
         receipt["status"] = "completed_live_verified"
         receipt["verified_at"] = datetime.now(UTC).isoformat()
         receipt["observed_after_sha256"] = digest(observed(postflight))
+        lifecycle["status"] = "completed_live_verified"
+        lifecycle["verified_at"] = receipt["verified_at"]
+        lifecycle["observed_after_sha256"] = receipt["observed_after_sha256"]
+        replace_json(lifecycle_path, lifecycle)
         replace_json(receipt_path, receipt)
         return receipt
 
@@ -228,11 +281,19 @@ def main() -> int:
     parser.add_argument("plan", type=Path)
     parser.add_argument("--account", required=True)
     parser.add_argument("--confirm-channel", required=True)
+    parser.add_argument(
+        "--confirm-plan-sha256",
+        help="Independently reviewed full-plan digest; required with --execute.",
+    )
     parser.add_argument("--client-secret", type=Path, required=True)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--backup", type=Path)
     parser.add_argument("--receipt", type=Path)
-    parser.add_argument("--execute", action="store_true")
+    parser.add_argument(
+        "--execute",
+        action="store_true",
+        help="Consume the target's one-use write marker; ambiguous attempts require manual reconciliation.",
+    )
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     writer = YouTubeDescriptionWriter(
@@ -246,6 +307,7 @@ def main() -> int:
         account=args.account,
         channel=args.confirm_channel,
         execute_write=args.execute,
+        confirmed_plan_sha256=args.confirm_plan_sha256,
         backup_path=args.backup,
         receipt_path=args.receipt,
     )

@@ -37,3 +37,200 @@ def test_quiz_series_creates_freshness_directory_before_redirecting_output() -> 
     # must still be read so a non-eligible quiz is never dispatched.
     assert "set +e" in step
     assert 'decision.get("eligible") and decision.get("publication_id")' in step
+
+
+def test_future_quiz_registration_reuses_existing_lock_and_never_exposes_provider_token() -> None:
+    import yaml  # type: ignore[import-untyped]
+
+    workflow = yaml.safe_load(QUIZ.read_text(encoding="utf-8"))
+    writer = workflow["jobs"]["exact-control-plane"]
+    assert writer["concurrency"]["group"] == "lordchrist-telegram-publisher"
+    assert writer["concurrency"]["cancel-in-progress"] is False
+    steps = writer["steps"]
+    names = [step.get("name") for step in steps]
+    quality = names.index("Require exact current-main CI proof before state/provider path")
+    checkout = names.index("Check out isolated durable lordchrist state")
+    registration = names.index("Register exact future quiz series through the existing writer")
+    assert quality < checkout < registration
+    assert "register-future" in steps[quality]["if"]
+    assert steps[checkout]["with"]["ref"] == "state/lordchrist-telegram"
+    register = steps[registration]
+    assert register["if"] == "steps.gate.outputs.operation == 'register-future'"
+    assert "lordchrist_quiz_preflight" in register["run"]
+    assert "secrets." not in str(register)
+    assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in str(register)
+    assert "send-once" not in register["run"]
+    gate = next(step for step in steps if step.get("id") == "gate")
+    for required in (
+        "register-future)",
+        "FUTURE_SERIES_ID",
+        "FUTURE_RELEASE_DIGEST",
+        "SOURCE_MAIN_SHA",
+        "REGISTER:@lordchrist:",
+    ):
+        assert required in gate["run"]
+
+
+def test_future_registration_workflow_gate_accepts_only_exact_dispatch(tmp_path: Path) -> None:
+    import os
+    import subprocess
+
+    import yaml
+
+    workflow = yaml.safe_load(QUIZ.read_text(encoding="utf-8"))
+    gate = next(s for s in workflow["jobs"]["exact-control-plane"]["steps"] if s.get("id") == "gate")
+    digest = "sha256:" + "a" * 64
+    sha = "b" * 40
+    series = "lordchrist-quiz-series-05"
+    env = {
+        **os.environ,
+        "EVENT_NAME": "workflow_dispatch",
+        "INPUT_OPERATION": "register-future",
+        "CONFIRM": f"REGISTER:@lordchrist:{series}:{digest}",
+        "SOURCE_RUN_ID": "",
+        "SOURCE_RUN_ATTEMPT": "1",
+        "PUBLICATION_ID": "",
+        "FUTURE_SERIES_ID": series,
+        "FUTURE_RELEASE_DIGEST": digest,
+        "SOURCE_MAIN_SHA": sha,
+        "GITHUB_SHA": sha,
+        "GITHUB_OUTPUT": str(tmp_path / "outputs"),
+        "SERIES_ID": "lordchrist-quiz-series-04",
+        "STATE_DIR": ".state/lordchrist",
+    }
+
+    def run(**updates: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", "-e", "-c", gate["run"]], env={**env, **updates}, capture_output=True, text=True, check=False
+        )
+
+    assert run().returncode == 0
+    assert "operation=register-future" in (tmp_path / "outputs").read_text()
+    pid = "lordchrist-quiz-s05-test-0"
+    future = {
+        "INPUT_OPERATION": "publish-exact-slot",
+        "PUBLICATION_ID": pid,
+        "CONFIRM": f"PUBLISH-SLOT:@lordchrist:{series}:{pid}",
+    }
+    assert run(**future).returncode == 0
+    assert "operation=publish-future" in (tmp_path / "outputs").read_text()
+    assert run(**{**future, "SOURCE_MAIN_SHA": "c" * 40}).returncode != 0
+    assert run(**{**future, "CONFIRM": "wrong"}).returncode != 0
+    for update in (
+        {"FUTURE_SERIES_ID": "lordchrist-quiz-series-04"},
+        {"FUTURE_SERIES_ID": "lordchrist-quiz-series-05;echo bad"},
+        {"FUTURE_RELEASE_DIGEST": "sha256:wrong"},
+        {"SOURCE_MAIN_SHA": "c" * 40},
+        {"CONFIRM": "REGISTER:@lordchrist:wrong"},
+    ):
+        assert run(**update).returncode != 0
+
+
+def test_quiz_workflow_scheduled_active_series_gate_routes_due_future_slot(tmp_path: Path) -> None:
+    import os
+    import subprocess
+    import sys
+
+    import yaml
+
+    from video_channel_manager import lordchrist_quiz as quiz
+    from video_channel_manager.telegram_multichannel_state import initialize_ledger
+
+    workflow = yaml.safe_load(QUIZ.read_text(encoding="utf-8"))
+    gate = next(s for s in workflow["jobs"]["exact-control-plane"]["steps"] if s.get("id") == "gate")
+    runtime = quiz.load_quiz_release(quiz.series_runtime_path("lordchrist-quiz-series-05"))
+    state_dir = tmp_path / "state"
+    ledger_dir = state_dir / "content/telegram/lordchrist/quiz"
+    ledger_dir.mkdir(parents=True)
+    ledger_path = ledger_dir / "lordchrist-quiz-series-05-ledger.json"
+
+    out_file = tmp_path / "outputs"
+    freshness_file = tmp_path / "freshness.json"
+    env = {
+        **os.environ,
+        "EVENT_NAME": "schedule",
+        "INPUT_OPERATION": "validate",
+        "CONFIRM": "",
+        "SOURCE_RUN_ID": "",
+        "SOURCE_RUN_ATTEMPT": "1",
+        "PUBLICATION_ID": "",
+        "FUTURE_SERIES_ID": "",
+        "FUTURE_RELEASE_DIGEST": "",
+        "SOURCE_MAIN_SHA": "",
+        "GITHUB_SHA": "b" * 40,
+        "GITHUB_OUTPUT": str(out_file),
+        "FRESHNESS_PATH": str(freshness_file),
+        "MAX_PUBLICATION_LAG_MINUTES": "360",
+        "SERIES_ID": "lordchrist-quiz-series-04",
+        "STATE_DIR": str(state_dir),
+        "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+    }
+
+    # 1. Missing future ledger fails closed to noop-scheduled without calling Telegram.
+    out_file.write_text("", encoding="utf-8")
+    res_missing = subprocess.run(
+        ["bash", "-e", "-c", gate["run"]], env=env, capture_output=True, text=True, check=False
+    )
+    assert res_missing.returncode == 0, res_missing.stderr
+    assert "operation=noop-scheduled" in out_file.read_text(encoding="utf-8")
+
+    # 2. Registered future ledger with non-due slot routes to noop-scheduled.
+    ledger_path.write_text(initialize_ledger(runtime).model_dump_json(indent=2), encoding="utf-8")
+    out_file.write_text("", encoding="utf-8")
+    res_not_due = subprocess.run(
+        ["bash", "-e", "-c", gate["run"]], env=env, capture_output=True, text=True, check=False
+    )
+    assert res_not_due.returncode == 0, res_not_due.stderr
+    assert "operation=noop-scheduled" in out_file.read_text(encoding="utf-8")
+
+    # 3. Eligible due slot routes strictly into publish-future with exact Series 05 bindings.
+    stub_dir = tmp_path / "stub_bin"
+    stub_dir.mkdir()
+    real_python = sys.executable
+    stub_py = stub_dir / "python"
+    stub_py.write_text(
+        f"""#!{real_python}
+import json, sys
+if len(sys.argv) >= 3 and sys.argv[1] == "-m" and sys.argv[2] == "video_channel_manager.telegram_publication_freshness":
+    print(json.dumps({{"eligible": True, "publication_id": "lordchrist-quiz-s05-matthew1-missing-kings"}}))
+    sys.exit(0)
+import os
+os.execv({real_python!r}, [{real_python!r}, *sys.argv[1:]])
+""",
+        encoding="utf-8",
+    )
+    stub_py.chmod(0o755)
+    out_file.write_text("", encoding="utf-8")
+    res_due = subprocess.run(
+        ["bash", "-e", "-c", gate["run"]],
+        env={**env, "PATH": f"{stub_dir}:{env['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_due.returncode == 0, res_due.stderr
+    outputs = out_file.read_text(encoding="utf-8")
+    assert "operation=publish-future" in outputs
+    assert "dispatch_mode=scheduled" in outputs
+    assert "future_series_id=lordchrist-quiz-series-05" in outputs
+    assert f"future_release_digest={runtime.digest}" in outputs
+    assert "publication_id=lordchrist-quiz-s05-matthew1-missing-kings" in outputs
+    assert (
+        "confirm=PUBLISH-SLOT:@lordchrist:lordchrist-quiz-series-05:lordchrist-quiz-s05-matthew1-missing-kings"
+        in outputs
+    )
+    wf_text = QUIZ.read_text(encoding="utf-8")
+    assert "github.event.schedule" in workflow.get("run-name", "")
+    assert "timezone: Europe/Moscow" not in wf_text
+    for expected_cron in (
+        "17 3 * * *",
+        "17 5 * * *",
+        "43 6 * * *",
+        "23 8 * * *",
+        "11 10 * * *",
+        "5 12 * * *",
+        "35 12 * * *",
+        "15 13 * * *",
+        "45 14 * * *",
+    ):
+        assert f'cron: "{expected_cron}"' in wf_text

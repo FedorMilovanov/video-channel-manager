@@ -1,13 +1,23 @@
 from __future__ import annotations
 
+import json
+import os
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 
 import pytest
 
-from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim, dispatch_state_paths
+from video_channel_manager.telegram_dispatch_claim import (
+    claim_lease_document,
+    claim_lease_path,
+    consume_dispatch_claim,
+    describe_claim,
+    dispatch_state_paths,
+    verify_committed_dispatch_claim,
+)
 
 BRANCH = "state/test-telegram"
 CLAIM = Path("content/telegram/test/.ledger.json.dispatch-claims/exact.json")
@@ -140,6 +150,22 @@ def test_validated_base_cannot_change_before_claim(repository):
         (
             "lord-god-strength",
             "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v1",
+            "lordchrist-quiz-s05-test-01",
+            "lordchrist/quiz/lordchrist-quiz-series-05-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-99-v1",
+            "lordchrist-quiz-s99-test-01",
+            "lordchrist/quiz/lordchrist-quiz-series-99-ledger.json",
+            "lordchrist/quiz-series-dispatches",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
             "lordchrist-shorts-v1-20261106",
             "short",
             "lordchrist/shorts-v1-publication-ledger.json",
@@ -187,6 +213,45 @@ def test_paths_bind_existing_lane(project, branch, release, publication, ledger,
 
 
 @pytest.mark.parametrize(
+    ("release", "publication", "ledger"),
+    [
+        (
+            "lordchrist-quiz-series-05-v1",
+            "lordchrist-quiz-s05-matthew1-missing-kings",
+            "lordchrist/quiz/lordchrist-quiz-series-05-ledger.json",
+        ),
+        (
+            "lordchrist-quiz-series-06-v1",
+            "lordchrist-quiz-s06-solomon-temple-date",
+            "lordchrist/quiz/lordchrist-quiz-series-06-ledger.json",
+        ),
+        (
+            "lordchrist-quiz-series-07-v1",
+            "lordchrist-quiz-s07-paul-areopagus-altar",
+            "lordchrist/quiz/lordchrist-quiz-series-07-ledger.json",
+        ),
+        (
+            "lordchrist-quiz-series-99-v1",
+            "lordchrist-quiz-s99-test-01",
+            "lordchrist/quiz/lordchrist-quiz-series-99-ledger.json",
+        ),
+    ],
+)
+def test_paths_bind_future_quiz_series_05_to_99(release, publication, ledger):
+    assert dispatch_state_paths(
+        "lord-god-strength",
+        "state/lordchrist-telegram",
+        release,
+        publication,
+        "777",
+        "1",
+    ) == (
+        Path("content/telegram") / ledger,
+        Path("content/telegram") / "lordchrist/quiz-series-dispatches" / "777-1",
+    )
+
+
+@pytest.mark.parametrize(
     ("project", "branch", "release", "publication", "run", "attempt"),
     [
         ("svodka", "state/wrong", "svodka-release", "post", "777", "1"),
@@ -196,6 +261,55 @@ def test_paths_bind_existing_lane(project, branch, release, publication, ledger,
         ("milovi-cake", "state/milovi-cake-telegram", "milovi-feed-123", "milovi-feed-123", "777", "1"),
         ("milovi-cake", "state/milovi-cake-telegram", "milovi-feed-../x", "milovi-feed-../x", "777", "1"),
         ("lord-god-strength", "state/lordchrist-telegram", "retired-release", "post", "777", "1"),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-03-v1",
+            "lordchrist-quiz-s03-test",
+            "777",
+            "1",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v2",
+            "lordchrist-quiz-s05-test",
+            "777",
+            "1",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v1/../x",
+            "lordchrist-quiz-s05-test",
+            "777",
+            "1",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v1",
+            "lordchrist-quiz-../x",
+            "777",
+            "1",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v1",
+            "lordchrist-quiz-s06-test",
+            "777",
+            "1",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v1",
+            "lordchrist-quiz-other",
+            "777",
+            "1",
+        ),
+        ("lord-god-strength", "state/wrong", "lordchrist-quiz-series-05-v1", "lordchrist-quiz-s05-test", "777", "1"),
     ],
 )
 def test_paths_reject_unreviewed_state(project, branch, release, publication, run, attempt):
@@ -256,3 +370,255 @@ def test_outcome_without_claim_is_recovery_only(repository):
     with pytest.raises(ValueError, match="outcome already recorded"):
         consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
     assert not (root / CLAIM).exists()
+
+
+def _reaped_child_pid() -> int:
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait(timeout=15)
+    return child.pid
+
+
+def _write_lease(claim: Path, envelope: str, *, pid: int) -> Path:
+    lease = claim_lease_path(claim)
+    document = claim_lease_document(envelope)
+    document["pid"] = pid
+    lease.parent.mkdir(parents=True, exist_ok=True)
+    lease.write_text(json.dumps(document, sort_keys=True) + "\n", encoding="utf-8")
+    return lease
+
+
+def test_consume_records_a_lease_that_diagnoses_a_live_claim(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    consume(root, BRANCH, claim, ENVELOPE, git)
+
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["claim_present"] is True
+    assert report["claim_matches_envelope"] is True
+    assert report["outcome_present"] is False
+    assert report["lease_present"] is True
+    assert report["lease_matches_envelope"] is True
+    assert report["claim_pid"] == os.getpid()
+    assert report["claim_pid_alive"] is True
+    assert report["verdict"] == "live_claim"
+    assert report["resend_permitted"] is False
+
+
+def test_exact_claim_lease_commit_is_accepted_as_a_durable_witness(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    consume(root, BRANCH, claim, ENVELOPE, git)
+    head = git(root, "rev-parse", "HEAD")
+
+    assert verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git) == head
+    assert git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines() == sorted(
+        (CLAIM.as_posix(), claim_lease_path(claim).relative_to(root).as_posix())
+    )
+
+
+def test_claim_witness_rejects_a_path_escape_and_stale_head(repository):
+    root = repository("first")
+    with pytest.raises(ValueError, match="outside its protected checkout"):
+        verify_committed_dispatch_claim(root, root.parent / "outside.json", ENVELOPE, "0" * 40, git)
+
+    claim = root / CLAIM
+    consume(root, BRANCH, claim, ENVELOPE, git)
+    with pytest.raises(ValueError, match="HEAD changed"):
+        verify_committed_dispatch_claim(root, claim, ENVELOPE, "0" * 40, git)
+
+
+def test_claim_witness_rejects_a_commit_with_an_unrelated_change(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    consume(root, BRANCH, claim, ENVELOPE, git)
+    (root / "unexpected.txt").write_text("not part of the claim transaction\n", encoding="utf-8")
+    git(root, "add", "unexpected.txt")
+    git(
+        root,
+        "-c",
+        "user.name=fixture",
+        "-c",
+        "user.email=fixture@example.test",
+        "commit",
+        "--no-gpg-sign",
+        "-m",
+        "unrelated protected-state update",
+    )
+    head = git(root, "rev-parse", "HEAD")
+
+    with pytest.raises(ValueError, match="not the exact claim-and-lease commit"):
+        verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git)
+
+
+def test_claim_lease_witness_rejects_a_mismatched_envelope_digest(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    lease = claim_lease_path(claim)
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    document = claim_lease_document(ENVELOPE)
+    document["envelope_sha256"] = "sha256:" + "0" * 64
+    lease.write_text(json.dumps(document, sort_keys=True) + "\n", encoding="utf-8")
+    git(root, "add", "--", CLAIM.as_posix(), lease.relative_to(root).as_posix())
+    git(
+        root,
+        "-c",
+        "user.name=fixture",
+        "-c",
+        "user.email=fixture@example.test",
+        "commit",
+        "--no-gpg-sign",
+        "-m",
+        "claim with mismatched lease",
+    )
+    head = git(root, "rev-parse", "HEAD")
+
+    with pytest.raises(ValueError, match="lease does not match its exact envelope"):
+        verify_committed_dispatch_claim(root, claim, ENVELOPE, head, git)
+
+
+def test_describe_claim_reports_a_proven_dead_holder_without_resend(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+
+    unresolved = describe_claim(claim, ENVELOPE)
+    assert unresolved["verdict"] == "claim_holder_unresolved"
+    assert unresolved["claim_pid_alive"] is None
+
+    resolved = describe_claim(claim, ENVELOPE, resolve_pid=True)
+    assert resolved["verdict"] == "stale_claim_proven_dead_holder"
+    assert resolved["claim_pid_alive"] is False
+    assert resolved["resend_permitted"] is False
+
+
+def test_describe_claim_reports_recorded_outcome(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+    claim.with_name("outcome.json").write_text("{}\n", encoding="utf-8")
+
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["outcome_present"] is True
+    assert report["verdict"] == "outcome_recorded"
+    assert report["resend_permitted"] is False
+
+
+def test_lease_for_another_envelope_is_not_trusted(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    _write_lease(claim, '{"intent_id":"different-intent"}', pid=os.getpid())
+
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["lease_matches_envelope"] is False
+    assert report["verdict"] == "live_claim"
+
+
+def test_orphan_lease_blocks_a_new_claim(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    lease = _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+    git(root, "add", "--", lease.relative_to(root).as_posix())
+    git(
+        root,
+        "-c",
+        "user.name=fixture",
+        "-c",
+        "user.email=fixture@example.test",
+        "commit",
+        "--no-gpg-sign",
+        "-m",
+        "orphan lease",
+    )
+    git(root, "push", "origin", BRANCH)
+
+    with pytest.raises(ValueError, match="lease already exists"):
+        consume(root, BRANCH, claim, ENVELOPE, git)
+    assert not claim.exists()
+
+
+def test_describe_claim_reports_an_absent_claim(tmp_path: Path) -> None:
+    report = describe_claim(tmp_path / "absent.json", ENVELOPE)
+
+    assert report["verdict"] == "no_claim"
+    assert report["claim_present"] is False
+    assert report["resend_permitted"] is False
+
+
+def test_describe_claim_ignores_an_unreadable_lease(repository) -> None:
+    root = repository("first")
+    consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
+    claim_lease_path(root / CLAIM).write_text("{not json", encoding="utf-8")
+
+    report = describe_claim(root / CLAIM, ENVELOPE, resolve_pid=True)
+
+    assert report["lease_present"] is False
+    assert report["verdict"] == "claim_without_lease"
+    assert report["resend_permitted"] is False
+
+
+def test_missing_remote_ref_is_rejected(repository) -> None:
+    root = repository("first")
+
+    def blind(directory, *args):
+        if args[0] == "ls-remote":
+            return ""
+        return git(directory, *args)
+
+    with pytest.raises(ValueError, match="remote ref is missing or ambiguous"):
+        consume(root, BRANCH, root / CLAIM, ENVELOPE, blind)
+
+
+def test_claim_path_must_be_an_exact_json_path(repository) -> None:
+    root = repository("first")
+
+    with pytest.raises(ValueError, match="redirected or invalid"):
+        consume(root, BRANCH, root / "claim.txt", ENVELOPE, git)
+
+
+def test_lease_path_must_not_be_redirected(repository) -> None:
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim_lease_path(claim).symlink_to(root / "target.json")
+
+    with pytest.raises(ValueError, match="lease path is redirected or invalid"):
+        consume(root, BRANCH, claim, ENVELOPE, git)
+
+
+def test_a_claim_rewritten_before_the_commit_is_refused(repository) -> None:
+    """The post-commit readback must catch a claim tampered after it was written."""
+    root = repository("first")
+    claim = root / CLAIM
+
+    def tampering_runner(directory, *args):
+        if args[0] == "add":
+            claim.write_text('{"intent_id":"tampered"}', encoding="utf-8")
+        return git(directory, *args)
+
+    with pytest.raises(ValueError, match="committed dispatch claim differs from exact envelope"):
+        consume(root, BRANCH, claim, ENVELOPE, tampering_runner)
+
+
+def test_a_lease_rewritten_before_the_commit_is_refused(repository) -> None:
+    """The post-commit readback must catch a lease tampered after it was written."""
+    root = repository("first")
+    claim = root / CLAIM
+
+    def tampering_runner(directory, *args):
+        if args[0] == "add":
+            claim_lease_path(claim).write_text('{"tampered": true}\n', encoding="utf-8")
+        return git(directory, *args)
+
+    with pytest.raises(ValueError, match="lease differs from the recorded claimant"):
+        consume(root, BRANCH, claim, ENVELOPE, tampering_runner)

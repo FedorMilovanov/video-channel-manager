@@ -1,0 +1,52 @@
+{
+  "schema": "contextual-l1-editorial-preview-not-sender-input",
+  "status": "INERT_DRAFT",
+  "not_quote_v6": true,
+  "items": [
+    {
+      "id": "A03",
+      "lane": "L1_contextual_editorial_preview",
+      "status": "DRAFT_NOT_FOR_SENDING",
+      "title": "ЗАЧЕМ ХРИСТОС ПРИШЁЛ",
+      "editorial_lead": "Рассуждая о воплощении, Томас Уотсон спрашивает, зачем Христос пришёл в мир. В своём ответе он связывает рождение Спасителя с даром Духа и надеждой на жизнь с Богом.",
+      "author_quote": "Он родился от Девы, чтобы мы могли родиться от Бога. Он принял нашу плоть, чтобы даровать нам Своего Духа. Он лежал в яслях, чтобы мы могли почивать в раю. Он сошёл с небес, чтобы возвести нас на небеса.",
+      "author_quote_sha256": "sha256:d9e4ac6127374c760ba299f3e563624c12a8529e37dfd72b5a23779137de07e2",
+      "source_span_sha256": "sha256:bb533e48c8a6aa23536e10012ca4b15a04e015b76500b5aac065f4b240a2efa1",
+      "source_url": "https://www.fivesolas.com/Watson/humilia.htm",
+      "context_sources": [
+        "https://www.fivesolas.com/Watson/humilia.htm",
+        "https://baptistcatechism.org/watson1692/30"
+      ],
+      "attribution_author": "Томас Уотсон",
+      "attribution_work": "Основы богословия",
+      "html_preview": "<b>ЗАЧЕМ ХРИСТОС ПРИШЁЛ</b>\n\n⁠\n\nРассуждая о воплощении, Томас Уотсон спрашивает, зачем Христос пришёл в мир. В своём ответе он связывает рождение Спасителя с даром Духа и надеждой на жизнь с Богом.\n\n⁠\n\n<blockquote>Он родился от Девы, чтобы мы могли родиться от Бога. <b>Он принял нашу плоть, чтобы даровать нам Своего Духа.</b> Он лежал в яслях, чтобы мы могли почивать в раю. Он сошёл с небес, чтобы возвести нас на небеса.</blockquote>\n<i>— Томас Уотсон, «Основы богословия».</i>\n\n⁠\n\n⁠\n\n#ТомасУотсон #Рождество #Воплощение #СвятойДух",
+      "html_preview_sha256": "sha256:47f48d93e689b28d4387935b498f944414cda67174aa327a02802b8fefe2bbe5",
+      "plain_text_sha256": "sha256:38c587585f9fb7df7d6bf1bd464aa2fa7fe910816849a0a1184d60a97fad7c17",
+      "plain_text_utf16_length": 489,
+      "open_quality_issue": "Свидетель 1692 he и Five Solas/CCEL we расходятся; не публиковать, пока расхождение не разобрано.",
+      "provider_writes_authorized": false
+    },
+    {
+      "id": "A18",
+      "lane": "L1_contextual_editorial_preview",
+      "status": "DRAFT_NOT_FOR_SENDING",
+      "title": "БОГ С НАМИ",
+      "editorial_lead": "В проповеди, произнесённой 24 декабря 1854 года, Чарльз Сперджен размышлял об имени Эммануил — «Бог с нами». Он говорил о воплощении: Творец вошёл в сотворённый Им мир.",
+      "author_quote": "Тот, Кто сотворил десять тысяч небесных светил, каждое из которых могущественнее и обширнее нашей Земли, стал обитателем этой крошечной частицы мироздания.",
+      "author_quote_sha256": "sha256:5717b9e8e7c091f232d8f67be5a9ce2d529b6cb53434368347adf71d7bddc8c9",
+      "source_span_sha256": "sha256:8eeacf84b5cd3ac6971f4beb42a01d3a45beb6aa2254212f23df80570bea2946",
+      "source_url": "https://www.spurgeon.org/sermons/the-birth-of-christ",
+      "context_sources": [
+        "https://www.spurgeon.org/sermons/the-birth-of-christ"
+      ],
+      "attribution_author": "Чарльз Сперджен",
+      "attribution_work": "Рождение Христа",
+      "html_preview": "<b>БОГ С НАМИ</b>\n\n⁠\n\nВ проповеди, произнесённой 24 декабря 1854 года, Чарльз Сперджен размышлял об имени Эммануил — «Бог с нами». Он говорил о воплощении: Творец вошёл в сотворённый Им мир.\n\n⁠\n\n<blockquote>Тот, Кто сотворил десять тысяч небесных светил, каждое из которых могущественнее и обширнее нашей Земли, <b>стал обитателем этой крошечной частицы мироздания.</b></blockquote>\n<i>— Чарльз Сперджен, «Рождение Христа».</i>\n\n⁠\n\n⁠\n\n#Сперджен #Рождество #Эммануил #Воплощение",
+      "html_preview_sha256": "sha256:ed4b421d9fd5bd7285efc98d567845106e949c4ed26cba4f6f13251f9a629b4f",
+      "plain_text_sha256": "sha256:ffaa5cd597c519a5497fe66aca6baf21ab3b20745e6fd6297a57e4931a67e8b1",
+      "plain_text_utf16_length": 431,
+      "open_quality_issue": "Сверить перевод, границу цитаты и историческую подводку; опубликованный номер 2392 и чтение 1894 не являются датой произнесения.",
+      "provider_writes_authorized": false
+    }
+  ]
+}

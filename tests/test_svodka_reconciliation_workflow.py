@@ -97,13 +97,19 @@ def test_reconciliation_writes_confirmed_absent_outcome_only_after_proof() -> No
 
 def test_skipped_send_recovery_never_reopens_a_consumed_intent() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
-    guard = '[[ ! -e "$evidence_abs_dir/claim.json" && ! -L "$evidence_abs_dir/claim.json" ]]'
-    assert workflow.count(guard) == 2
+    claim_guard = '"$evidence_abs_dir/claim.json"'
+    lease_guard = '"$evidence_abs_dir/claim.meta.json"'
+    assert workflow.count(claim_guard) == 4
+    assert workflow.count(lease_guard) == 4
     verify = workflow.index("Verify persisted abandoned intent")
     prove = workflow.index("Prove original provider send step never ran")
     resolve = workflow.index("Resolve only the proven no-effect intent")
-    assert verify < workflow.index(guard, verify) < prove
-    assert resolve < workflow.index(guard, resolve) < workflow.index("outcome = GenericProviderOutcome(", resolve)
+    first_claim_guard = workflow.index(claim_guard, verify)
+    second_claim_guard = workflow.index(claim_guard, resolve)
+    assert verify < first_claim_guard < prove
+    assert resolve < second_claim_guard < workflow.index("outcome = GenericProviderOutcome(", resolve)
+    assert workflow.index(lease_guard, verify) < prove
+    assert workflow.index(lease_guard, resolve) < workflow.index("outcome = GenericProviderOutcome(", resolve)
     assert "intent_id=envelope.intent_id," in workflow
     remote_check = workflow.index('[[ "$remote_before" == "$parent_sha" ]]', resolve)
     push = workflow.index('git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"', resolve)

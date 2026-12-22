@@ -3,6 +3,15 @@ name: Slot alert acceptance
 on:
   pull_request:
     paths: &inputs
+      - src/video_channel_manager/platforms/http.py
+      - src/video_channel_manager/platforms/vk/flood_control.py
+      - src/video_channel_manager/platforms/vk/lock.py
+      - src/video_channel_manager/platforms/vk/models.py
+      - src/video_channel_manager/platforms/vk/quarantine.py
+      - src/video_channel_manager/platforms/vk/store.py
+      - src/video_channel_manager/platforms/vk/upload_lifecycle.py
+      - src/video_channel_manager/platforms/vk/wall_safety.py
+      - src/video_channel_manager/platforms/vk/writer.py
       - .github/workflows/slot-watch-acceptance.yml
       - ops/lordchrist-slot-watch/**
       - scripts/lordchrist_slot_*.py
@@ -25,6 +34,7 @@ on:
       - src/video_channel_manager/domain/models.py
       - src/video_channel_manager/editorial/_bible_trainer_links.py
       - src/video_channel_manager/lordchrist_quiz.py
+      - src/video_channel_manager/lordchrist_quiz_review_provenance.py
       - src/video_channel_manager/lordchrist_quiz_trainer.py
       - src/video_channel_manager/telegram_channel_profile.py
       - src/video_channel_manager/telegram_dispatch_claim.py

@@ -1,0 +1,17 @@
+{
+  "status": "INERT_LEXICAL_AND_EDITORIAL_REVIEW",
+  "readme_sha256": "sha256:6476ec689d0d2c20ef98687d4b5e832d89ba54cfff2cbedac322d6e23e48105a",
+  "candidate_source_sha256": "sha256:d5cb8463a4cc96acfb7b02002e4ade007855ef775842151b3ffd87e93168f2b7",
+  "candidate_translation_sha256": "sha256:341a9fe8fd9683fc419c236582fc276b2ae10ca509728347fe7f72d4480032c0",
+  "records_checked": 65,
+  "missing_russian": [],
+  "same_explicit_source_url": [
+    "A09"
+  ],
+  "lexical_matches": [],
+  "checks": [
+    "single-line RU field from each A heading; HTML removal, lowercasing, ё→е, alphanumeric words; bidirectional containment and common five-word sequence",
+    "does not compare source text variants, semantic equivalence, earlier versions, or full Telegram history"
+  ],
+  "provider_writes_authorized": false
+}

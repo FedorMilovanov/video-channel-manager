@@ -12,6 +12,15 @@ from scripts import lordchrist_slot_watch as watch
 
 NOW = datetime(2026, 12, 13, 11, tzinfo=UTC)
 SHA = "a" * 40
+BATCH_ACTIVATION_PRESENT = watch._batch_activation_present
+ACTIVE_QUIZ_SERIES_ID = watch._active_quiz_series_id
+
+
+@pytest.fixture(autouse=True)
+def legacy_release_by_default(monkeypatch):
+    # Most historical tests exercise V6/Series 04 specifically, not active successors.
+    monkeypatch.setattr(watch, "_batch_activation_present", lambda: False)
+    monkeypatch.setattr(watch, "_active_quiz_series_id", lambda: None)
 
 
 def _run(**patch):
@@ -123,6 +132,28 @@ def test_attempted_and_skipped_heads_are_not_missing_runs(monkeypatch, quiz):
     row.state = "skipped"
     assert watch.observe("quiz", SHA, NOW)["status"] == "skipped"
     assert watch.observe("quiz", SHA, NOW + timedelta(days=1))["status"] == "not_due"
+
+
+def test_active_batch_is_never_reported_as_legacy_complete(monkeypatch, tmp_path):
+    activation = tmp_path / "content/telegram/lordchrist/quote-batch-activation.json"
+    activation.parent.mkdir(parents=True)
+    activation.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(watch, "ROOT", tmp_path)
+    monkeypatch.setattr(watch, "_batch_activation_present", BATCH_ACTIVATION_PRESENT)
+    monkeypatch.setattr(watch, "_get", lambda _path: pytest.fail("legacy ledger must not be read"))
+    result = watch.observe("quote", SHA, NOW)
+    assert result == {"status": "unknown", "reason": "active quote batch is not supported by this observer"}
+    assert watch.incomplete(result)
+
+
+def test_invalid_batch_activation_is_incomplete_not_legacy(monkeypatch, tmp_path):
+    activation = tmp_path / "content/telegram/lordchrist/quote-batch-activation.json"
+    activation.parent.mkdir(parents=True)
+    activation.write_text("invalid", encoding="utf-8")
+    monkeypatch.setattr(watch, "ROOT", tmp_path)
+    monkeypatch.setattr(watch, "_batch_activation_present", BATCH_ACTIVATION_PRESENT)
+    monkeypatch.setattr(watch, "_get", lambda _path: pytest.fail("legacy ledger must not be read"))
+    assert watch.observe("quote", SHA, NOW)["status"] == "unknown"
 
 
 def test_quote_daily_limit_real_queue_and_target_binding(monkeypatch):
@@ -526,3 +557,58 @@ def test_a_delivered_slot_never_reports_a_last_hour_risk(monkeypatch, quiz) -> N
     # The gauges always exist (absent = 0); none of them may be raised for a finished slot.
     raised = [line for line in lines if line.startswith("vcm_slot_last_hour_") and line.endswith(" 1")]
     assert raised == []
+
+
+def test_active_series05_slot_watch_observes_live_window_and_receipt(monkeypatch) -> None:
+    monkeypatch.setattr(watch, "_active_quiz_series_id", ACTIVE_QUIZ_SERIES_ID)
+    assert watch._active_quiz_series_id() == "lordchrist-quiz-series-05"
+
+    release = watch.load_release(watch.ROOT / "content/telegram/lordchrist/quiz/lordchrist-quiz-series-05-runtime.json")
+    ledger = watch.generic.initialize_ledger(release)
+
+    def get(path: str) -> str:
+        if path.startswith("contents/"):
+            assert path == f"contents/content/telegram/lordchrist/quiz/lordchrist-quiz-series-05-ledger.json?ref={SHA}"
+            return ledger.model_dump_json()
+        return json.dumps({"workflow_runs": [], "total_count": 0})
+
+    monkeypatch.setattr(watch, "_get", get)
+
+    before_slot1 = datetime(2026, 12, 22, 11, 0, tzinfo=UTC)
+    row_early = watch.observe("quiz", SHA, before_slot1)
+    assert row_early["publication_id"] == "lordchrist-quiz-s05-matthew1-missing-kings"
+    assert row_early["status"] == "not_due"
+
+    inside_last_hour = datetime(2026, 12, 22, 17, 15, tzinfo=UTC)
+    row_risk = watch.observe("quiz", SHA, inside_last_hour)
+    assert row_risk["publication_id"] == "lordchrist-quiz-s05-matthew1-missing-kings"
+    assert row_risk["status"] == "pending_without_receipt"
+    assert row_risk["last_hour_risk"] == "no_creation"
+
+    # Once slot #1 is published, slot_watch reports published on 2026-12-22 and advances to slot #2 on 2026-12-23.
+    first_entry = ledger.entries["lordchrist-quiz-s05-matthew1-missing-kings"]
+    first_entry.state = "published"
+    first_entry.provider_effect = "verified"
+    first_entry.intent_id = "protected-git-v1-" + "0" * 32
+    first_entry.dispatch_mode = "manual"
+    first_entry.workflow_run_id = "9001"
+    first_entry.workflow_run_attempt = "1"
+    first_entry.github_sha = SHA
+    first_entry.github_workflow_sha = SHA
+    first_entry.attempted_at_utc = datetime(2026, 12, 22, 12, 17, tzinfo=UTC)
+    first_entry.published_at_utc = datetime(2026, 12, 22, 12, 18, tzinfo=UTC)
+    first_entry.message_id = 1700
+    first_entry.message_url = "https://t.me/lordchrist/1700"
+    first_entry.actual_chat_id = release.chat_id
+    first_entry.actual_chat_username = "lordchrist"
+    first_entry.bot_id = release.bot_id
+    first_entry.bot_username = release.bot_username
+
+    row_done = watch.observe("quiz", SHA, inside_last_hour)
+    assert row_done["status"] == "published"
+    assert row_done["publication_id"] == "lordchrist-quiz-s05-matthew1-missing-kings"
+
+    next_day = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
+    row_slot2 = watch.observe("quiz", SHA, next_day)
+    assert row_slot2["publication_id"] == release.items[1].publication_id
+    assert row_slot2["status"] == "not_due"

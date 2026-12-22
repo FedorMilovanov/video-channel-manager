@@ -1,0 +1,33 @@
+{
+  "schema": "research-new-span-not-admitted",
+  "status": "HOLD_NOT_FOR_PUBLICATION",
+  "related_research_id": "A21",
+  "is_existing_a21_span": false,
+  "runtime_publication_id": null,
+  "source_url": "https://calvin.reformation.nl/872-Institutes+of+the+Christian+Religion.+Institutio+christianae+religionis.+Institution+de+la+religion+chrestienne/2/12",
+  "source_locator": "Institutio christianae religionis II.12.2, Latin 1559, Barth/Niesel transcription: Adhaec apprime ... voluit",
+  "source_witness": "online critical text transcription, not image of a 1559 edition; editorial apparatus marks removed",
+  "normalization": "Remove site apparatus markers, page markers, delimiters; retain punctuation, spelling and capitalization; single spaces; no final LF. Hash is normalized span, not webpage bytes.",
+  "latin_normalized": "Adhaec apprime utile fuit hac etiam de causa verum esse Deum et hominem qui redemptor noster futurus esset. Eius erat mortem absorbere: quis hoc poterat nisi vita? Eius erat peccatum vincere: quis hoc poterat nisi ipsa iustitia? Eius erat mundi et aeris potestates profligare: quis hoc poterat nisi virtus et mundo et aere superior? Porro penes quem vita est, aut iustitia, aut caeli imperium et potestas, nisi penes solum Deum? Sese ergo clementissimus Deus in persona unigeniti Redemptorem nostrum fecit, dum nos redemptos voluit.",
+  "latin_normalized_sha256": "sha256:104aa631cff2f3eae6396b4dc754166e1c6828907f07859e51096cdfc5deed2f",
+  "russian_proposed": "Кроме того, и по этой причине было весьма важно, чтобы Тот, Кому предстояло стать нашим Искупителем, был истинным Богом и человеком. Ему надлежало поглотить смерть: кто мог сделать это, кроме жизни? Ему надлежало победить грех: кто мог сделать это, кроме самой праведности? Ему надлежало сокрушить власти мира и воздуха: кто мог сделать это, кроме силы, превосходящей мир и воздух? Но у кого жизнь, праведность, власть и владычество над небом, кроме одного Бога? Поэтому премилосердный Бог, восхотев искупить нас, Сам стал нашим Искупителем в Лице Единородного.",
+  "russian_sha256": "sha256:e4cf6de61c4860fddff54485b1087ec4837cb8cad6154fd1be150ef1f617e9ea",
+  "admitted": false,
+  "independent_review": false,
+  "provider_writes_authorized": false,
+  "gates": [
+    "HOLD_TRANSLATION: utile, potestates and unigeniti need linguistic and theological collation",
+    "HOLD_MEANING: phrase hac etiam de causa connects prior argument; reread without attribution and independently",
+    "HOLD_SOURCE: online critical edition text, not an inspected print image",
+    "HOLD_HISTORY: new translation is not checked against full Telegram history",
+    "HOLD_INTAKE: a distinct passage cannot inherit A21 identity or approval"
+  ],
+  "lexical_filter": {
+    "source_readme_sha256": "sha256:6476ec689d0d2c20ef98687d4b5e832d89ba54cfff2cbedac322d6e23e48105a",
+    "source_records": 65,
+    "corpus_matches": [],
+    "archive_rows": 90,
+    "archive_match_indexes": [],
+    "limitations": "Only single RU field per record and local snapshot strings; no source URL, semantic or complete Telegram history comparison."
+  }
+}

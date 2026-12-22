@@ -129,20 +129,119 @@ def _stale(path: Path, *, invalid_grace_seconds: float = _INVALID_LOCK_GRACE_SEC
     return not _pid_is_running(pid)
 
 
-def _remove_stale_lock(path: Path) -> bool:
-    """Atomically quarantine a stale lock before deleting it."""
+def _guard_lock_path(path: Path) -> Path:
+    """Return the companion OS-advisory lock file (never unlinked)."""
 
-    if not _stale(path):
-        return False
-    quarantine = path.with_name(f"{path.name}.stale-{uuid.uuid4().hex}")
-    try:
-        os.replace(path, quarantine)
-    except FileNotFoundError:
+    return path.with_name(f"{path.name}.guard")
+
+
+def _try_acquire_os_lock(fd: int) -> bool:
+    if os.name == "nt":
+        import msvcrt
+
+        try:
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b"\x00")
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined]
+        except OSError:
+            return False
         return True
+
+    import fcntl
+
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return False
-    quarantine.unlink(missing_ok=True)
     return True
+
+
+def _release_os_lock(fd: int) -> None:
+    if os.name == "nt":
+        import msvcrt
+
+        try:
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)  # type: ignore[attr-defined]
+        except OSError:
+            pass
+        return
+
+    import fcntl
+
+    try:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        pass
+
+
+def _try_open_guard(path: Path) -> int | None:
+    guard_path = _guard_lock_path(path)
+    fd = os.open(guard_path, os.O_CREAT | os.O_RDWR, 0o600)
+    if not _try_acquire_os_lock(fd):
+        os.close(fd)
+        return None
+    return fd
+
+
+def _close_guard(fd: int) -> None:
+    try:
+        _release_os_lock(fd)
+    finally:
+        os.close(fd)
+
+
+def _lock_file_identity(path: Path) -> tuple[int, int] | None:
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    return (info.st_dev, info.st_ino)
+
+
+def _remove_stale_lock(path: Path, *, _guard_held: bool = False) -> bool:
+    """Atomically quarantine a stale lock without evicting a fresh replacement."""
+
+    guard_fd: int | None = None
+    if not _guard_held:
+        guard_fd = _try_open_guard(path)
+        if guard_fd is None:
+            return False
+    try:
+        before_identity = _lock_file_identity(path)
+        if before_identity is None:
+            return True
+        before_payload = _read_lock_payload(path)
+        if not _stale(path):
+            return False
+        after_identity = _lock_file_identity(path)
+        after_payload = _read_lock_payload(path)
+        if after_identity != before_identity or after_payload != before_payload:
+            return False
+        quarantine = path.with_name(f"{path.name}.stale-{uuid.uuid4().hex}")
+        try:
+            os.replace(path, quarantine)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        moved_identity = _lock_file_identity(quarantine)
+        moved_payload = _read_lock_payload(quarantine)
+        if moved_identity != before_identity or moved_payload != before_payload or not _stale(quarantine):
+            try:
+                os.link(quarantine, path)
+            except FileExistsError:
+                pass
+            except OSError:
+                return False
+            quarantine.unlink(missing_ok=True)
+            return False
+        quarantine.unlink(missing_ok=True)
+        return True
+    finally:
+        if guard_fd is not None:
+            _close_guard(guard_fd)
 
 
 def _release_owned_lock(path: Path, nonce: str) -> None:
@@ -273,61 +372,74 @@ def local_vk_write_lock(path: Path, *, account: str, community_id: int, operatio
     execution_identity = _require_issue323_execution_identity(community_id=community_id, operation=operation)
     path = _canonicalize_requested_lock_path(path, community_id=community_id)
     path.parent.mkdir(parents=True, exist_ok=True)
+    guard_fd = _try_open_guard(path)
+    if guard_fd is None:
+        try:
+            details = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            details = "unreadable lock metadata"
+        raise VkWriteError(
+            f"Another local VK write process is already active for this community. Lock: {path}. Details: {details}",
+            method="local.lock",
+        )
     descriptor: int | None = None
     nonce = uuid.uuid4().hex
-    for attempt in range(2):
-        try:
-            descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        except FileExistsError as exc:
-            if attempt == 0 and _remove_stale_lock(path):
-                continue
-            try:
-                details = path.read_text(encoding="utf-8").strip()
-            except OSError:
-                details = "unreadable lock metadata"
-            raise VkWriteError(
-                "Another local VK write process is already active for this community. "
-                f"Lock: {path}. Details: {details}",
-                method="local.lock",
-            ) from exc
-        else:
-            payload = {
-                "pid": os.getpid(),
-                "hostname": socket.gethostname(),
-                "nonce": nonce,
-                "account": account,
-                "community_id": community_id,
-                "operation": operation,
-                "started_at": datetime.now(UTC).isoformat(),
-            }
-            if execution_identity is not None:
-                payload["execution_identity"] = execution_identity
-            encoded = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
-            try:
-                written = 0
-                while written < len(encoded):
-                    count = os.write(descriptor, encoded[written:])
-                    if count <= 0:
-                        raise OSError("os.write returned no progress while writing VK lock metadata")
-                    written += count
-                os.fsync(descriptor)
-            except BaseException:
-                os.close(descriptor)
-                descriptor = None
-                _release_owned_lock(path, nonce)
-                raise
-            break
-
-    if descriptor is None:
-        raise VkWriteError(f"Cannot acquire local VK write lock: {path}", method="local.lock")
-
     try:
-        yield
-    finally:
+        for attempt in range(2):
+            try:
+                descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            except FileExistsError as exc:
+                if attempt == 0 and _remove_stale_lock(path, _guard_held=True):
+                    continue
+                try:
+                    details = path.read_text(encoding="utf-8").strip()
+                except OSError:
+                    details = "unreadable lock metadata"
+                raise VkWriteError(
+                    "Another local VK write process is already active for this community. "
+                    f"Lock: {path}. Details: {details}",
+                    method="local.lock",
+                ) from exc
+            else:
+                payload = {
+                    "pid": os.getpid(),
+                    "hostname": socket.gethostname(),
+                    "nonce": nonce,
+                    "account": account,
+                    "community_id": community_id,
+                    "operation": operation,
+                    "started_at": datetime.now(UTC).isoformat(),
+                }
+                if execution_identity is not None:
+                    payload["execution_identity"] = execution_identity
+                encoded = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+                try:
+                    written = 0
+                    while written < len(encoded):
+                        count = os.write(descriptor, encoded[written:])
+                        if count <= 0:
+                            raise OSError("os.write returned no progress while writing VK lock metadata")
+                        written += count
+                    os.fsync(descriptor)
+                except BaseException:
+                    os.close(descriptor)
+                    descriptor = None
+                    _release_owned_lock(path, nonce)
+                    raise
+                break
+
+        if descriptor is None:
+            raise VkWriteError(f"Cannot acquire local VK write lock: {path}", method="local.lock")
+
         try:
-            os.close(descriptor)
+            yield
         finally:
-            _release_owned_lock(path, nonce)
+            try:
+                os.close(descriptor)
+            finally:
+                _release_owned_lock(path, nonce)
+    finally:
+        _close_guard(guard_fd)
 
 
 __all__ = ["community_vk_write_lock_path", "local_vk_write_lock"]

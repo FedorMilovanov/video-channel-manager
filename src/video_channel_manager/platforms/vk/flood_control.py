@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import json
 import os
+import socket
+import threading
 import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 from collections.abc import Iterator, Mapping
+from typing import Any, NamedTuple
 
 from video_channel_manager.platforms.vk.store import VkAccountNotFoundError, VkTokenStore
 
@@ -18,6 +20,26 @@ VK_FLOOD_CONTROL_SCHEMA = "video-manager.vk-flood-control"
 VK_FLOOD_CONTROL_VERSION = 1
 VK_FLOOD_CONTROL_CODE = 9
 _WINDOWS_LOCK_PERMISSION_IS_CONTENTION = os.name == "nt"
+_LOCK_GUARD_MUTEXES: dict[str, Any] = {}
+_LOCK_GUARD_MUTEXES_GUARD = threading.Lock()
+
+
+def _local_lock_guard_mutex(path: Path) -> Any:
+    key = os.path.normcase(str(path.resolve()))
+    with _LOCK_GUARD_MUTEXES_GUARD:
+        mutex = _LOCK_GUARD_MUTEXES.get(key)
+        if mutex is None:
+            mutex = threading.Lock()
+            _LOCK_GUARD_MUTEXES[key] = mutex
+        return mutex
+
+
+class _LockSnapshot(NamedTuple):
+    device: int
+    inode: int
+    mtime_ns: int
+    size: int
+    payload: bytes
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,60 +102,238 @@ class VkFloodControlGate:
         self.path = data_dir / "vk" / "flood-control" / f"{normalized_alias}.json"
         self.lock_path = self.path.with_name(f"{self.path.name}.lock")
 
+    @staticmethod
+    def _lock_snapshot(path: Path) -> _LockSnapshot | None:
+        """Read payload and file identity from one stable open file description."""
+        try:
+            with path.open("rb") as stream:
+                before = os.fstat(stream.fileno())
+                payload = stream.read()
+                after = os.fstat(stream.fileno())
+        except OSError:
+            return None
+
+        before_identity = (before.st_dev, before.st_ino, before.st_mtime_ns, before.st_size)
+        after_identity = (after.st_dev, after.st_ino, after.st_mtime_ns, after.st_size)
+        if before_identity != after_identity or len(payload) != after.st_size:
+            return None
+        return _LockSnapshot(*after_identity, payload)
+
+    def _is_reclaimable_stale_lock(self, age_seconds: float) -> bool:
+        return self._is_reclaimable_stale_lock_at(self.lock_path, age_seconds)
+
+    def _is_reclaimable_stale_lock_at(self, path: Path, age_seconds: float) -> bool:
+        """Only reclaim locks proven dead on this host; never steal by age alone."""
+        from video_channel_manager.platforms.vk.lock import _pid_is_running
+
+        try:
+            raw = path.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return False
+        parts = raw.split()
+        if len(parts) == 3:
+            owner_host, pid_text, _nonce = parts
+            if owner_host != socket.gethostname():
+                return False
+            try:
+                owner_pid = int(pid_text)
+            except ValueError:
+                return age_seconds > 30.0
+            return not _pid_is_running(owner_pid)
+        if len(parts) == 2:
+            # Legacy "<pid> <nonce>" format: still require proven-dead PID.
+            try:
+                owner_pid = int(parts[0])
+            except ValueError:
+                return age_seconds > 30.0
+            return not _pid_is_running(owner_pid)
+        # Empty/corrupt lock: wait out grace period so a concurrent writer can finish flushing metadata.
+        return age_seconds > 30.0
+
+    @contextmanager
+    def _lock_state_guard(self, deadline: float) -> Iterator[None]:
+        """Serialize lock creation, stale recovery, and release across processes.
+
+        The companion path is intentionally persistent. Unlinking a locked
+        inode could split waiters across different files with the same pathname.
+        Kernel advisory locks are released automatically if a holder exits or
+        crashes; callers hold this guard for the complete owner-lock lifetime.
+        """
+        from video_channel_manager.platforms.vk.lock import _release_os_lock, _try_acquire_os_lock
+
+        guard_path = self.lock_path.with_name(f"{self.lock_path.name}.reclaim")
+        guard_path.parent.mkdir(parents=True, exist_ok=True)
+        local_mutex = _local_lock_guard_mutex(guard_path)
+        remaining = max(0.0, deadline - time.monotonic())
+        if not local_mutex.acquire(timeout=remaining):
+            raise TimeoutError(f"Timed out waiting for VK flood-control state lock: {self.lock_path}")
+
+        descriptor: int | None = None
+        process_lock_acquired = False
+        try:
+            flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_BINARY", 0)
+            descriptor = os.open(guard_path, flags, 0o600)
+            while not _try_acquire_os_lock(descriptor):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(f"Timed out waiting for VK flood-control state lock: {self.lock_path}")
+                time.sleep(min(0.01, remaining))
+            process_lock_acquired = True
+
+            yield
+        finally:
+            try:
+                if descriptor is not None:
+                    try:
+                        if process_lock_acquired:
+                            _release_os_lock(descriptor)
+                    finally:
+                        os.close(descriptor)
+            finally:
+                local_mutex.release()
+
+    def _quarantine_stale_lock(self, *, deadline: float | None = None) -> bool:
+        if deadline is None:
+            deadline = time.monotonic() + 5.0
+        with self._lock_state_guard(deadline):
+            return self._quarantine_stale_lock_guarded()
+
+    def _quarantine_stale_lock_guarded(self) -> bool:
+        snapshot = self._lock_snapshot(self.lock_path)
+        if snapshot is None:
+            return False
+        age_seconds = max(0.0, time.time() - snapshot.mtime_ns / 1_000_000_000)
+        if not self._is_reclaimable_stale_lock(age_seconds):
+            return False
+        if self._lock_snapshot(self.lock_path) != snapshot:
+            return False
+
+        quarantine = self.lock_path.with_name(f"{self.lock_path.name}.stale.{uuid.uuid4().hex}")
+        try:
+            os.replace(self.lock_path, quarantine)
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return False
+
+        quarantined = self._lock_snapshot(quarantine)
+        if (
+            quarantined is None
+            or quarantined != snapshot
+            or not self._is_reclaimable_stale_lock_at(quarantine, age_seconds)
+        ):
+            self._restore_quarantined_lock(quarantine)
+            return False
+        try:
+            quarantine.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return True
+
+    def _restore_quarantined_lock(self, quarantine: Path) -> None:
+        """Restore a raced owner lock without overwriting a newer pathname."""
+        try:
+            os.link(quarantine, self.lock_path)
+        except FileExistsError as exc:
+            raise RuntimeError(
+                f"VK lock path reappeared during recovery; preserving changed owner at {quarantine}"
+            ) from exc
+        except OSError as exc:
+            raise RuntimeError(f"Cannot safely restore changed VK lock from {quarantine} to {self.lock_path}") from exc
+        try:
+            quarantine.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def _discard_created_lock(self, descriptor: int, expected_payload: bytes) -> None:
+        try:
+            owner_stat = os.fstat(descriptor)
+        except OSError:
+            return
+        finally:
+            os.close(descriptor)
+        try:
+            snapshot = self._lock_snapshot(self.lock_path)
+            if (
+                snapshot is not None
+                and (snapshot.device, snapshot.inode) == (owner_stat.st_dev, owner_stat.st_ino)
+                and snapshot.payload == expected_payload
+            ):
+                self.lock_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def _release_owned_lock(self, descriptor: int, host: str, owner_pid: int, nonce: str) -> None:
+        try:
+            owner_stat = os.fstat(descriptor)
+        except OSError:
+            return
+        finally:
+            os.close(descriptor)
+        snapshot = self._lock_snapshot(self.lock_path)
+        if snapshot is None or (snapshot.device, snapshot.inode) != (owner_stat.st_dev, owner_stat.st_ino):
+            return
+        try:
+            current = snapshot.payload.decode("utf-8").strip().split()
+        except UnicodeDecodeError:
+            return
+        if current == [host, str(owner_pid), nonce]:
+            self.lock_path.unlink(missing_ok=True)
+
     @contextmanager
     def _mutation_lock(self, *, timeout_seconds: float = 5.0) -> Iterator[None]:
         self.lock_path.parent.mkdir(parents=True, exist_ok=True)
         deadline = time.monotonic() + timeout_seconds
+        host = socket.gethostname()
+        owner_pid = os.getpid()
         nonce = uuid.uuid4().hex
         descriptor: int | None = None
-        while descriptor is None:
-            try:
-                descriptor = os.open(self.lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-            except OSError as exc:
-                if not isinstance(exc, (FileExistsError, PermissionError)):
-                    raise
-                try:
-                    age = max(0.0, time.time() - self.lock_path.stat().st_mtime)
-                except FileNotFoundError:
-                    if isinstance(exc, PermissionError) and not _WINDOWS_LOCK_PERMISSION_IS_CONTENTION:
-                        raise
-                    time.sleep(0.01)
-                    continue
-                except PermissionError:
-                    raise
-                if isinstance(exc, PermissionError) and not _WINDOWS_LOCK_PERMISSION_IS_CONTENTION:
-                    raise
-                if age > 30.0:
-                    try:
-                        self.lock_path.unlink()
-                    except FileNotFoundError:
-                        pass
-                    continue
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(f"Timed out waiting for VK flood-control state lock: {self.lock_path}") from None
-                time.sleep(0.01)
-                continue
-            payload = f"{os.getpid()} {nonce}\n".encode("ascii")
-            try:
-                os.write(descriptor, payload)
-                os.fsync(descriptor)
-            except BaseException:
-                os.close(descriptor)
-                descriptor = None
-                self.lock_path.unlink(missing_ok=True)
-                raise
 
-        try:
-            yield
-        finally:
-            assert descriptor is not None
-            os.close(descriptor)
-            try:
-                current = self.lock_path.read_text(encoding="ascii").strip().split()
-            except OSError:
-                current = []
-            if len(current) == 2 and current[1] == nonce:
-                self.lock_path.unlink(missing_ok=True)
+        while True:
+            waiting_for_owner = False
+            with self._lock_state_guard(deadline):
+                while descriptor is None:
+                    flags = os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, "O_BINARY", 0)
+                    try:
+                        descriptor = os.open(self.lock_path, flags, 0o600)
+                    except OSError as exc:
+                        if not isinstance(exc, (FileExistsError, PermissionError)):
+                            raise
+                        if isinstance(exc, PermissionError) and not _WINDOWS_LOCK_PERMISSION_IS_CONTENTION:
+                            raise
+                        if self._quarantine_stale_lock_guarded():
+                            continue
+                        waiting_for_owner = True
+                        break
+
+                    payload = f"{host} {owner_pid} {nonce}\n".encode("utf-8")
+                    written = 0
+                    try:
+                        while written < len(payload):
+                            count = os.write(descriptor, payload[written:])
+                            if count <= 0:
+                                raise OSError("os.write returned no progress while writing VK lock metadata")
+                            written += count
+                        os.fsync(descriptor)
+                    except BaseException:
+                        self._discard_created_lock(descriptor, payload[:written])
+                        descriptor = None
+                        raise
+
+                if descriptor is not None:
+                    try:
+                        yield
+                    finally:
+                        self._release_owned_lock(descriptor, host, owner_pid, nonce)
+                    return
+
+            if waiting_for_owner:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(f"Timed out waiting for VK flood-control state lock: {self.lock_path}") from None
+                time.sleep(min(0.01, remaining))
 
     @staticmethod
     def _now() -> str:

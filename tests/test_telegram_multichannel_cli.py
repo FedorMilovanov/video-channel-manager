@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -1108,3 +1109,52 @@ def test_blocking_head_cannot_be_reported_as_an_ineligible_tick(tmp_path, monkey
     assert main() == 5
     assert "strict queue blocked" in capsys.readouterr().out
     assert not output.exists() and path.read_bytes() == before
+
+
+def test_inspect_claim_diagnoses_an_interrupted_send_without_resend(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    profile, release, ledger, envelope = _prepared_runtime()
+    _, _, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
+    release_path = tmp_path / "release.json"
+    envelope_path = tmp_path / "envelope.json"
+    save_release(release_path, release)
+    envelope_path.write_text(envelope.model_dump_json(), encoding="utf-8")
+
+    def crash(*args):
+        raise RuntimeError("simulated crash after claim")
+
+    monkeypatch.setattr("video_channel_manager.telegram_multichannel_cli._send_exact_payload", crash)
+    with pytest.raises(RuntimeError, match="simulated crash"):
+        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "outcome.json")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "inspect-claim",
+            "--profile",
+            str(PROFILE_PATH),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--resolve-pid",
+        ],
+    )
+    assert main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["resend_permitted"] is False
+    assert report["remote"]["claim_present"] is True
+    assert report["remote"]["outcome_present"] is False
+    assert report["remote"]["lease_matches_envelope"] is True
+    assert report["remote"]["verdict"] == "live_claim"
+
+    # Diagnosis must not become authority to replay the intent.
+    with pytest.raises(ValueError, match="already claimed"):
+        _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")

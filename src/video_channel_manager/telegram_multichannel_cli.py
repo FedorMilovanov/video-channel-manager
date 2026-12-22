@@ -19,6 +19,7 @@ from video_channel_manager.telegram_editorial_hold import require_execution_not_
 from video_channel_manager.telegram_dispatch_claim import (
     REMOTE_CLAIM_INTENT_PREFIX,
     consume_dispatch_claim,
+    describe_claim,
     dispatch_state_paths,
 )
 from video_channel_manager.telegram_multichannel_outcome import (
@@ -138,6 +139,16 @@ def parser() -> argparse.ArgumentParser:
     verify.add_argument("--release", type=Path, required=True)
     verify.add_argument("--ledger", type=Path, required=True)
     verify.add_argument("--envelope", type=Path, required=True)
+
+    inspect = sub.add_parser(
+        "inspect-claim",
+        help="Read-only diagnosis of a consumed dispatch claim; never resends.",
+    )
+    inspect.add_argument("--profile", type=Path, required=True)
+    inspect.add_argument("--release", type=Path, required=True)
+    inspect.add_argument("--ledger", type=Path, required=True)
+    inspect.add_argument("--envelope", type=Path, required=True)
+    inspect.add_argument("--resolve-pid", action="store_true")
 
     send = sub.add_parser("send-once")
     send.add_argument("--profile", type=Path, required=True)
@@ -1056,6 +1067,32 @@ def main() -> int:
                 ensure_ascii=False,
             )
         )
+        return 0
+
+    if args.command == "inspect-claim":
+        profile = load_channel_profile(args.profile)
+        release = load_release(args.release)
+        envelope = _load_model(args.envelope, GenericDispatchEnvelope)
+        verify_dispatch_against_release(release, envelope)
+        envelope_json = envelope.model_dump_json()
+        local_claim, _ = _local_dispatch_paths(args.ledger, envelope)
+        _ledger_rel, evidence_rel = dispatch_state_paths(
+            profile.project_key,
+            profile.state_branch,
+            release.release_id,
+            envelope.publication_id,
+            envelope.workflow_run_id,
+            envelope.workflow_run_attempt,
+        )
+        state_root = Path(_state_git(args.ledger.parent, "rev-parse", "--show-toplevel")).resolve()
+        remote_claim = state_root / evidence_rel / "claim.json"
+        report = {
+            "remote_claim": str(remote_claim),
+            "remote": describe_claim(remote_claim, envelope_json, resolve_pid=args.resolve_pid),
+            "local": describe_claim(local_claim, envelope_json, resolve_pid=args.resolve_pid),
+            "resend_permitted": False,
+        }
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "send-once":

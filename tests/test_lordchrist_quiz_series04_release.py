@@ -371,8 +371,17 @@ def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_de
     (tmp_path / f"{series05_id}-editorial-signoff.json").write_text(
         json.dumps(copied_signoff, ensure_ascii=False), encoding="utf-8"
     )
-    with pytest.raises(ValueError, match="restricted to Series 04"):
+    with pytest.raises(ValueError, match="missing exact policy and series authorization provenance"):
         quiz.require_future_series_editorial_signoff(series05)
+
+    series06_id = "lordchrist-quiz-series-06"
+    series06 = series.model_copy(update={"series_id": series06_id})
+    copied_s06_signoff = {**signoff, "series_id": series06_id}
+    (tmp_path / f"{series06_id}-editorial-signoff.json").write_text(
+        json.dumps(copied_s06_signoff, ensure_ascii=False), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="restricted to"):
+        quiz.require_future_series_editorial_signoff(series06)
 
     # Series 04 itself must carry the separate owner decision, not just #1148.
     missing_series_decision = dict(signoff)
@@ -414,8 +423,9 @@ def test_series04_schedule_retired_and_manual_recovery_preserved() -> None:
     assert "github.ref == 'refs/heads/main'" in wf
     assert "github.event_name != 'schedule'" not in wf
     assert "Series 03 publication on editorial hold" not in wf
-    assert "  schedule:" not in wf
-    assert "- cron:" not in wf
+    assert "  schedule:" in wf
+    assert 'cron: "5 12 * * *"' in wf
+    assert "active-series.json" in wf
     assert "workflow_dispatch:" in wf
     assert "- reconcile-outcome" in wf
     assert "::warning title=lordchrist-quiz-series-04::" in wf
