@@ -21,5 +21,22 @@
     "p50": 666.72,
     "max": 1414.07,
     "gt_115m_count": 53
+  },
+  "measurement_quality": {
+    "classification": "directional_historical_signal_not_sla",
+    "limits": [
+      "This aggregate has no per-run rows, cron-to-occurrence mapping, or calculation script; its lag figures are not independently reproducible from this file alone.",
+      "GitHub documents that schedule events can be delayed or dropped, but its scheduled-event documentation does not supply a nominal occurrence timestamp. A run creation/start timestamp is not itself the scheduled due time.",
+      "Workflow-level run_started_at may equal created_at while the job waits in a concurrency or runner queue. Measure that separate wait from the workflow-job started_at field; do not infer it from run_started_at."
+    ],
+    "verified_queue_wait_example": {
+      "run_id": 48923910607,
+      "run_created_at_utc": "2026-12-12T03:14:16Z",
+      "workflow_run_started_at_utc": "2026-12-12T03:14:16Z",
+      "job_started_at_utc": "2026-12-12T04:58:27Z",
+      "queue_wait_seconds": 6251,
+      "job_runtime_seconds": 13
+    },
+    "interpretation": "Preserve the lag values as the prior audit's reported heuristic. They indicate a serious reliability signal, but are not an exact per-trigger delivery-lag distribution, service-level objective, or future-run guarantee."
   }
 }
