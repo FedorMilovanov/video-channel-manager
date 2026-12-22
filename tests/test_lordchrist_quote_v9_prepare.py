@@ -304,7 +304,9 @@ def test_v9_chained_budget_rejects_missing_or_stale_ancestors(simulated_inputs: 
         preview_chained_batch_next(calendar, queue, ledger, ancestors=stale, **common)
 
 
-@pytest.mark.parametrize("response_kind", ["verified", "missing", "reused_v7", "tampered_committed_v7"])
+@pytest.mark.parametrize(
+    "response_kind", ["verified", "missing", "reused_v7", "tampered_v6", "tampered_v7", "tampered_v8"]
+)
 def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
     simulated_inputs: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, response_kind: str
 ) -> None:
@@ -391,15 +393,19 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
         ("v8", publisher.V8_STATE_LEDGER),
     ):
         assert (state / path).read_bytes() == simulated_inputs[f"{name}_bytes"]
-    if response_kind == "tampered_committed_v7":
-        v7_path.write_bytes(simulated_inputs["v7_bytes"] + b" ")
+    if response_kind.startswith("tampered_"):
+        version = response_kind.removeprefix("tampered_")
+        path = {"v6": publisher.STATE_LEDGER, "v7": publisher.BATCH_STATE_LEDGER, "v8": publisher.V8_STATE_LEDGER}[
+            version
+        ]
+        (state / path).write_bytes(simulated_inputs[f"{version}_bytes"] + b" ")
         git(state, "add", "-A")
-        git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "changed committed v7")
+        git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "changed committed ancestor")
         git(state, "push", "origin", "state/lordchrist-telegram")
     _, rendered, entities = publisher.make_rendered_batch(post)
     message_id = (
         999999
-        if response_kind in ("verified", "tampered_committed_v7")
+        if response_kind == "verified" or response_kind.startswith("tampered_")
         else next(entry.message_id for entry in ancestors[1][1].entries.values() if entry.message_id is not None)
     )
     response = (
@@ -425,12 +431,38 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
     )
     with pytest.raises(ValueError, match="tracked exact state and claim"):
         publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
-    publisher._consume_batch_intent(ws, queue, prepared, envelope, track=publisher._V9_INTENT_TRACK)
-    assert (state / publisher.V9_DISPATCH_DIR / "777-1/claim.json").is_file()
-    with pytest.raises(ValueError, match="already claimed"):
+    with pytest.raises(ValueError, match="requires exact v6, v7 and v8"):
         publisher._consume_batch_intent(ws, queue, prepared, envelope, track=publisher._V9_INTENT_TRACK)
+    claim_kwargs = {"track": publisher._V9_INTENT_TRACK, "v9_ancestors": ancestors}
+    if response_kind.startswith("tampered_"):
+        with pytest.raises(ValueError, match="differs from exact tracked ancestor ledgers"):
+            publisher._consume_batch_intent(ws, queue, prepared, envelope, **claim_kwargs)
+        assert not (state / publisher.V9_DISPATCH_DIR / "777-1/claim.json").exists()
+        # Simulate an independently consumed claim to check the outcome barrier too.
+        from video_channel_manager.telegram_dispatch_claim import consume_dispatch_claim
+
+        consume_dispatch_claim(
+            state,
+            "state/lordchrist-telegram",
+            state / publisher.V9_DISPATCH_DIR / "777-1/claim.json",
+            envelope.model_dump_json(),
+            git(state, "rev-parse", "HEAD"),
+            git,
+        )
+    else:
+        stale_claim = list(ancestors)
+        q, ledger, raw = stale_claim[1]
+        stale_claim[1] = (q, ledger, raw + b" ")
+        with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+            publisher._consume_batch_intent(
+                ws, queue, prepared, envelope, **dict(claim_kwargs, v9_ancestors=stale_claim)
+            )
+        publisher._consume_batch_intent(ws, queue, prepared, envelope, **claim_kwargs)
+        with pytest.raises(ValueError, match="already claimed"):
+            publisher._consume_batch_intent(ws, queue, prepared, envelope, **claim_kwargs)
+    assert (state / publisher.V9_DISPATCH_DIR / "777-1/claim.json").is_file()
     claim_head = git(state, "rev-parse", "HEAD")
-    if response_kind == "tampered_committed_v7":
+    if response_kind.startswith("tampered_"):
         with pytest.raises(ValueError, match="differs from exact committed ledgers"):
             publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
         assert git(state, "rev-parse", "HEAD") == claim_head
@@ -545,3 +577,79 @@ def test_v9_advisory_outcome_checks_all_ancestors_and_reused_message_ids(simulat
     )
     assert timeout["state"] == "unknown" and timeout["provider_effect"] == "may_exist"
     assert pending.model_dump_json() == original
+
+
+@pytest.mark.parametrize("v7_today", ["none", "manual", "scheduled"])
+def test_v9_scheduled_intent_preview_includes_all_history_and_never_sends(
+    simulated_inputs: dict, monkeypatch: pytest.MonkeyPatch, v7_today: str
+) -> None:
+    from test_lordchrist_quote_v8_publisher import _make_target_proof
+
+    from scripts import lordchrist_quote_v6_publisher as publisher
+
+    calendar, queue, ledger, ancestors, _ = _v9_budget_fixture(simulated_inputs, v7_today=v7_today)
+    before = ledger.model_dump_json()
+    originals = [item[1].model_dump_json() for item in ancestors]
+    review = json.dumps({"release_id": queue.release_id, "calendar": calendar.model_dump(mode="json")}).encode()
+    admissions = []
+    monkeypatch.setattr(publisher, "require_successor_item_admission", lambda item, **kw: admissions.append((item, kw)))
+    monkeypatch.setattr(publisher, "_telegram_send_client", lambda: pytest.fail("provider access forbidden"))
+    now = datetime(2026, 12, 24, 17, 15, tzinfo=UTC)
+    args = dict(
+        ancestors=ancestors,
+        item={"fixture": True},
+        review_path="fixture.json",
+        review_bytes=review,
+        github_get=lambda *a, **k: pytest.fail("network access forbidden"),
+        github_token="fixture",
+        target=_make_target_proof(now),
+        now=now,
+        scheduled_slot="evening",
+        run_id="777",
+        run_attempt="1",
+        github_sha="b" * 40,
+        github_workflow_sha="b" * 40,
+    )
+    if v7_today != "none":
+        with pytest.raises(ValueError, match="v9 preview blocked"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
+        assert admissions == []
+    else:
+        envelope, prepared = publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
+        assert envelope.publication_id == "lordchrist-christmas-a17"
+        assert prepared.entries[envelope.publication_id].state == "dispatching"
+        assert prepared.entries[envelope.publication_id].provider_effect == "may_exist"
+        assert admissions[0][1]["expected_post"] == queue.posts[0]
+        assert admissions[0][1]["review_bytes"] == review
+        for key, value in prepared.entries.items():
+            if key != envelope.publication_id:
+                assert value == ledger.entries[key]
+        with pytest.raises(ValueError, match="slot does not match"):
+            publisher.prepare_v9_scheduled_intent_preview(
+                queue, ledger, calendar, **dict(args, scheduled_slot="morning")
+            )
+        with pytest.raises(ValueError, match="review register lacks"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **dict(args, review_bytes=b"{}"))
+        with pytest.raises(ValueError, match="requires exact v6, v7 and v8"):
+            publisher.prepare_v9_scheduled_intent_preview(
+                queue, ledger, calendar, **dict(args, ancestors=ancestors[1:])
+            )
+        stale = list(ancestors)
+        q, ancestor_ledger, raw = stale[1]
+        stale[1] = (q, ancestor_ledger, raw + b" ")
+        with pytest.raises(ValueError, match="upstream quote chain linkage is broken"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **dict(args, ancestors=stale))
+        with pytest.raises(ValueError, match="re-run forbidden"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **dict(args, run_attempt="2"))
+        wrong_target = args["target"].model_copy(update={"chat_id": -1009999999999})
+        with pytest.raises(ValueError, match="target differs"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **dict(args, target=wrong_target))
+
+        def reject_admission(*_args, **_kwargs):
+            raise ValueError("synthetic admission denied")
+
+        monkeypatch.setattr(publisher, "require_successor_item_admission", reject_admission)
+        with pytest.raises(ValueError, match="synthetic admission denied"):
+            publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
+    assert ledger.model_dump_json() == before
+    assert [item[1].model_dump_json() for item in ancestors] == originals
