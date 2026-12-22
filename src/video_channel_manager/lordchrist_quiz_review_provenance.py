@@ -57,6 +57,7 @@ def verify_quiz_review_provenance(
     series_bytes: bytes,
     item_reviews: list[dict[str, Any]],
     token: str,
+    series_path: str | None = None,
     github_get: Callable[[str, str], Any] = github_evidence_get,
 ) -> None:
     """Prove every item has a current independent approval of these exact bytes.
@@ -138,7 +139,7 @@ def verify_quiz_review_provenance(
             or latest.get("author_association") not in {"OWNER", "MEMBER", "COLLABORATOR"}
         ):
             raise ValueError("quiz review is not the latest decisive independent approval of exact PR head")
-        path = f"content/telegram/lordchrist/quiz/{series_id}.json"
+        path = series_path or f"content/telegram/lordchrist/quiz/{series_id}.json"
         files = github_get(f"/pulls/{number}/files?per_page=100", token)
         if (
             not isinstance(files, list)

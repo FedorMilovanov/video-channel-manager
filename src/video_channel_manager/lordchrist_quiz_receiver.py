@@ -104,8 +104,16 @@ def dispatch_future_quiz(
         state_checkout=root,
         now=_now(),
     )
-    _, release = quiz._load_series_bundle(series_id)
-    if release.digest != proof.release_digest or release.release_id != f"{series_id}-v1":
+    v2_runtime_path = quiz.series_v2_runtime_path(series_id)
+    if (
+        v2_runtime_path.is_file()
+        and not v2_runtime_path.is_symlink()
+        and quiz.load_quiz_release(v2_runtime_path).digest == proof.release_digest
+    ):
+        _, release = quiz._load_series_bundle(series_id, release_version=2)
+    else:
+        _, release = quiz._load_series_bundle(series_id)
+    if release.digest != proof.release_digest or release.release_id not in {f"{series_id}-v1", f"{series_id}-v2"}:
         raise ValueError("quiz release changed after preflight")
     require_execution_not_held(release)
     profile = load_channel_profile(quiz.PROFILE_PATH)

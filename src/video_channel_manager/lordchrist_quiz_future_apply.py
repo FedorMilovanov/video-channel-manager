@@ -48,7 +48,19 @@ def recover_future_quiz(
     current = _state_git(runtime, "rev-parse", "HEAD")
     if not re.fullmatch(r"[0-9a-f]{40}", current) or _remote_state_head(runtime, "main") != current:
         raise ValueError("future quiz recovery requires exact current main")
-    _, release = quiz._load_series_bundle(series_id)
+    root = state_checkout.absolute()
+    ledger_probe = root / quiz.series_ledger_relative_path(series_id)
+    v2_runtime_path = quiz.series_v2_runtime_path(series_id)
+    if (
+        ledger_probe.is_file()
+        and not ledger_probe.is_symlink()
+        and v2_runtime_path.is_file()
+        and not v2_runtime_path.is_symlink()
+        and quiz._parse_quiz_ledger(ledger_probe.read_bytes()).release_id == f"{series_id}-v2"
+    ):
+        _, release = quiz._load_series_bundle(series_id, release_version=2)
+    else:
+        _, release = quiz._load_series_bundle(series_id)
     ledger_rel, evidence_rel = dispatch_state_paths(
         release.project_key,
         "state/lordchrist-telegram",
@@ -57,9 +69,8 @@ def recover_future_quiz(
         source_run_id,
         source_run_attempt,
     )
-    if release.release_id != f"{series_id}-v1":
+    if release.release_id not in {f"{series_id}-v1", f"{series_id}-v2"}:
         raise ValueError("future quiz recovery release differs from requested series")
-    root = state_checkout.absolute()
     dispatch_path = root / evidence_rel / "dispatch.json"
     if dispatch_path.resolve() != dispatch_path or not dispatch_path.is_file():
         raise ValueError("future quiz recovery dispatch is missing or redirected")

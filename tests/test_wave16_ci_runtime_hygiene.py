@@ -47,3 +47,16 @@ def test_mp3_contract_records_fail_closed_identity_rules() -> None:
         "40 deterministic chunks of 25",
     ):
         assert phrase in text
+
+
+def test_ci_pip_audit_exception_is_narrowly_scoped_to_unused_pillow_imagemath() -> None:
+    ci_text = CI.read_text(encoding="utf-8")
+    audit_lines = [line.strip() for line in ci_text.splitlines() if "pip-audit " in line]
+    assert audit_lines == [
+        "pip-audit -r requirements/telegram-publisher.txt --desc on",
+        "pip-audit -r requirements/milovi-photo-publisher.txt --ignore-vuln CVE-2026-137940 --desc on",
+        "pip-audit --skip-editable --desc on 2>&1 | tee pip-audit.log",
+    ]
+    for folder in (ROOT / "src", ROOT / "scripts"):
+        for py_file in folder.rglob("*.py"):
+            assert "ImageMath" not in py_file.read_text(encoding="utf-8"), py_file
