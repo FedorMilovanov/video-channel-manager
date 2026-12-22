@@ -1,29 +1,29 @@
 # @lordchrist QUIZ — Редакционный разбор Series 06 (`lordchrist-quiz-series-06.json`)
 
-**Дата обновления:** 2026-12-21 (`arena/a0915097`)
+**Дата обновления:** 2026-12-21 (`arena/a0915097`); 2026-12-22 — перекалендирование по режиму владельца (PR с независимым review)
 **Интеграция с execution contract:** `arena/78b2dfda` ([PR #1336](https://github.com/FedorMilovanov/video-channel-manager/pull/1336), merged into `main@c8d82608`)
-**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:c1118ddae853454eea99a5df3150b8a38a7dbbb5140bb46b87d1eb507cd90673`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
+**Статус исполнения:** редакционно подготовленный payload на **HOLD** (`release_authorized=false`, `candidate_digest`: `sha256:bcf9a0f68f532728c9d8bedfeb8cae2b4a6c199cc1fe023befbcdcbbd13047f9`); никаких `-editorial-signoff.json` / `-runtime.json` не создаётся до независимой человеческой `APPROVED` рецензии.
 
 ---
 
 ## 1. Назначение Series 06 и связь с Series 05
 
-- **График (`Europe/Moscow`, `15:00 MSK`, ежедневный святочный шаг 24 ч):** `2027-01-10` .. `2027-01-19`, сразу после финала `Series 05` (`2027-01-09`), чтобы весь рождественско-святочный цикл (`Series 05–07`) завершился в январе (до февраля), а 3 нерождественских recovery-вопроса `Series 04` перенесены следом на `2027-01-31` / `2027-02-02` / `2027-02-04`.
+- **График (`Europe/Moscow`, `15:00 MSK`) по режиму 2026-12-22:** `2027-01-01` .. `2027-01-07` ежедневно (закрывает рождественский интенсив до `07.01` включительно сразу после финала `Series 05 v2` `2026-12-31`), затем `2027-01-09` / `01-11` / `01-13` с шагом 2 дня — переход к режиму «раз в 2–3 дня»; 3 recovery-вопроса `Series 04` идут после `Series 07` на `2027-02-04` / `02-06` / `02-08`. Шаг внутри серии смешанный (1–3 дня), что разрешено контрактом cadence от 2026-12-22.
 - **Источники и баланс ответов:** 4 `historical_only` (`#01`, `#03`, `#06`, `#09`), 1 `mixed_source` (`#08`), 5 библейских (`#02`, `#04`, `#05`, `#07`, `#10`); индексы `[1, 0, 2, 3, 1, 3, 2, 0, 2, 1]` (`{0: 2, 1: 3, 2: 3, 3: 2}`, без соседних повторов и коротких циклов).
 - **Технические пределы Telegram `sendPoll`:** 0 `*`, все варианты `25–87` симв. (`<100`), сырые объяснения `128–172` симв. (`raw+20 <= 192`), рендер с `Проверь себя ещё!` — `145–189 / 200`.
 
 | # | Дата (`15:00 MSK`) | `publication_id` | Категория | Правильный ответ | Ссылка после `\n\n` |
 |---|---|---|---|---|---|
-| 1 | `2027-01-10` | `lordchrist-quiz-s06-chronography-354` | Early Church / Calendar | 2 (`index 1`) | `Chronogr. 354, Dep. mart.` |
-| 2 | `2027-01-11` | `lordchrist-quiz-s06-micah-david-shepherd` | Scripture / LXX | 1 (`index 0`) | `Мих. 5:2, 4; 2 Цар. 5:2; Мф. 2:6` |
-| 3 | `2027-01-12` | `lordchrist-quiz-s06-augustine-march25-dec25` | Patristics | 3 (`index 2`) | `Августин, О Троице IV.5.9` |
-| 4 | `2027-01-13` | `lordchrist-quiz-s06-magi-paidion-brephos` | Scripture / Greek Lexis | 4 (`index 3`) | `Мф. 2:11; Лк. 2:16–17` |
-| 5 | `2027-01-14` | `lordchrist-quiz-s06-katalyma-pandocheion` | Scripture / Greek Lexis | 2 (`index 1`) | `Лк. 2:7; 10:34; 22:11` |
-| 6 | `2027-01-15` | `lordchrist-quiz-s06-dionysius-anno-domini` | Church History / Computus | 4 (`index 3`) | `Dionys. Exig. Ep. ad Petron.` |
-| 7 | `2027-01-16` | `lordchrist-quiz-s06-anna-84-years` | Scripture / Syntax | 3 (`index 2`) | `Лк. 2:36–37` |
-| 8 | `2027-01-17` | `lordchrist-quiz-s06-luke-acts-censuses` | Mixed / History & Luke | 1 (`index 0`) | `Лк. 2:1–2; Деян. 5:37; Jos. Ant. 18.1` |
-| 9 | `2027-01-18` | `lordchrist-quiz-s06-december-25-theories` | Historiography | 3 (`index 2`) | `Oxf. Handb. Christmas, ch. 2` |
-| 10 | `2027-01-19` | `lordchrist-quiz-s06-matthew2-prophets-plural` | Scripture / Formula | 2 (`index 1`) | `Мф. 2:23; Ис. 11:1` |
+| 1 | `2027-01-01` | `lordchrist-quiz-s06-chronography-354` | Early Church / Calendar | 2 (`index 1`) | `Chronogr. 354, Dep. mart.` |
+| 2 | `2027-01-02` | `lordchrist-quiz-s06-micah-david-shepherd` | Scripture / LXX | 1 (`index 0`) | `Мих. 5:2, 4; 2 Цар. 5:2; Мф. 2:6` |
+| 3 | `2027-01-03` | `lordchrist-quiz-s06-augustine-march25-dec25` | Patristics | 3 (`index 2`) | `Августин, О Троице IV.5.9` |
+| 4 | `2027-01-04` | `lordchrist-quiz-s06-magi-paidion-brephos` | Scripture / Greek Lexis | 4 (`index 3`) | `Мф. 2:11; Лк. 2:16–17` |
+| 5 | `2027-01-05` | `lordchrist-quiz-s06-katalyma-pandocheion` | Scripture / Greek Lexis | 2 (`index 1`) | `Лк. 2:7; 10:34; 22:11` |
+| 6 | `2027-01-06` | `lordchrist-quiz-s06-dionysius-anno-domini` | Church History / Computus | 4 (`index 3`) | `Dionys. Exig. Ep. ad Petron.` |
+| 7 | `2027-01-07` | `lordchrist-quiz-s06-anna-84-years` | Scripture / Syntax | 3 (`index 2`) | `Лк. 2:36–37` |
+| 8 | `2027-01-09` | `lordchrist-quiz-s06-luke-acts-censuses` | Mixed / History & Luke | 1 (`index 0`) | `Лк. 2:1–2; Деян. 5:37; Jos. Ant. 18.1` |
+| 9 | `2027-01-11` | `lordchrist-quiz-s06-december-25-theories` | Historiography | 3 (`index 2`) | `Oxf. Handb. Christmas, ch. 2` |
+| 10 | `2027-01-13` | `lordchrist-quiz-s06-matthew2-prophets-plural` | Scripture / Formula | 2 (`index 1`) | `Мф. 2:23; Ис. 11:1` |
 
 ---
 
@@ -46,7 +46,7 @@
 
 | Условие до допуска (`lordchrist-quiz-series-06`) | Текущий статус | Ответственный владелец |
 |---|---|---|
-| 1. Редакционная `APPROVED` рецензия PR от отличного от автора рецензента (`OWNER`/`MEMBER`/`COLLABORATOR`) под `candidate_digest=sha256:c1118ddae853454eea99a5df3150b8a38a7dbbb5140bb46b87d1eb507cd90673` | Не выполнено | Рецензент-человек (`FedorMilovanov`) |
+| 1. Редакционная `APPROVED` рецензия PR от отличного от автора рецензента (`OWNER`/`MEMBER`/`COLLABORATOR`) под `candidate_digest=sha256:bcf9a0f68f532728c9d8bedfeb8cae2b4a6c199cc1fe023befbcdcbbd13047f9` | Не выполнено | Рецензент-человек (`FedorMilovanov`) |
 | 2. Явное снятие `HOLD` в `telegram_editorial_hold.py` (`Series 06`) и создание `lordchrist-quiz-series-06-editorial-signoff.json` + `-runtime.json` | Не выполнено (на `HOLD`) | Владелец / координатор (`FedorMilovanov`) |
 | 3. Завершение `Series 05` (`2027-01-09`), переключение `active-series.json` и однократный `register-future` на `state/lordchrist-telegram` | Ожидает очереди (после `2027-01-09`) | Исполнитель QUIZ (`arena/a0915097`) |
 

@@ -1099,6 +1099,31 @@ def activate_future_series_v2_cutover(
     return migrated
 
 
+def _active_forward_spec(series_id: str) -> tuple[LordchristQuizSeriesSpec, int]:
+    """Load the spec that will actually run: the active v2 when pinned, else v1.
+
+    The sealed v1 spec stays the historical record; once active-series.json
+    binds the digest-pinned v2 successor, the continuation contract must check
+    the calendar production will execute.
+    """
+    v2_spec_path = series_v2_spec_path(series_id)
+    v2_runtime_path = series_v2_runtime_path(series_id)
+    if v2_spec_path.is_file() and v2_runtime_path.is_file():
+        try:
+            activation = parse_evidence((QUIZ_DIR / "active-series.json").read_text(encoding="utf-8"))
+            runtime = load_quiz_release(v2_runtime_path)
+        except (OSError, ValueError):
+            pass
+        else:
+            if (
+                isinstance(activation, dict)
+                and activation.get("series_id") == series_id
+                and activation.get("release_digest") == runtime.digest
+            ):
+                return load_quiz_series(v2_spec_path), 2
+    return load_quiz_series(series_spec_path(series_id)), 1
+
+
 def check_sequential_continuation() -> dict[str, Any]:
     """Read-only verification of S05 -> S06 -> S07 non-burst sequence and honest HOLD state."""
     profile = load_channel_profile(PROFILE_PATH)
@@ -1136,8 +1161,8 @@ def check_sequential_continuation() -> dict[str, Any]:
 
     prev_last_date: date | None = None
     for sid in series_ids:
-        spec = load_quiz_series(series_spec_path(sid))
-        cand = build_series_candidate(profile, spec, binding)
+        spec, release_version = _active_forward_spec(sid)
+        cand = build_series_candidate(profile, spec, binding, release_version=release_version)
         dates = [item.scheduled_at.astimezone(moscow).date() for item in spec.items]
         if len(set(dates)) != len(dates) or dates != sorted(dates) or (prev_last_date and dates[0] <= prev_last_date):
             raise ValueError(f"sequential continuation date/burst conflict in {sid}")
@@ -1149,9 +1174,15 @@ def check_sequential_continuation() -> dict[str, Any]:
             raise ValueError(f"cross-series duplicate detected in {sid}")
         seen_ids.update(it.publication_id for it in spec.items)
         seen_questions.update(norm_questions)
-        has_runtime = series_runtime_path(sid).is_file()
-        has_signoff = (QUIZ_DIR / f"{sid}-editorial-signoff.json").is_file()
-        authorized = bool(has_runtime and has_signoff and validate_series(sid, require_release_authorized=True))
+        runtime_file = series_v2_runtime_path(sid) if release_version == 2 else series_runtime_path(sid)
+        signoff_name = f"{sid}-v2-editorial-signoff.json" if release_version == 2 else f"{sid}-editorial-signoff.json"
+        has_runtime = runtime_file.is_file()
+        has_signoff = (QUIZ_DIR / signoff_name).is_file()
+        authorized = bool(
+            has_runtime
+            and has_signoff
+            and validate_series(sid, require_release_authorized=True, release_version=release_version)
+        )
         summaries[sid] = {
             "candidate_digest": cand.candidate_digest(),
             "first_local_date": dates[0].isoformat(),
