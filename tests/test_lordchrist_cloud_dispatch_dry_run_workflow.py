@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from scripts import lordchrist_cloud_dispatch as cd
 
@@ -16,7 +17,13 @@ WORKFLOW = ROOT / ".github/workflows/lordchrist-cloud-dispatch-dry-run.yml"
 
 def test_read_only_workflow_is_manual_and_pr_only_without_a_recurring_schedule() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
+    parsed = yaml.safe_load(text)
 
+    assert isinstance(parsed, dict)
+    triggers = parsed.get("on", parsed.get(True))
+    assert isinstance(triggers, dict)
+    assert set(triggers) == {"pull_request", "workflow_dispatch"}
+    assert parsed["permissions"] == {"actions": "read", "contents": "read"}
     assert re.search(r"(?m)^  pull_request:$", text)
     assert re.search(r"(?m)^  workflow_dispatch:$", text)
     assert not re.search(r"(?m)^  schedule:$", text)
