@@ -37,7 +37,7 @@ on:
           - activate-trainer-successor
           - activate-future-v2
       confirm:
-        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, or RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>, or ACTIVATE-TRAINER:@lordchrist:<candidate sha256>:<ledger snapshot sha256>
+        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>, ACTIVATE-TRAINER:@lordchrist:<candidate sha256>:<ledger snapshot sha256>, or ACTIVATE-QUIZ-V2:@lordchrist:<series_id>:<candidate sha256>:<ledger snapshot sha256>
         required: false
         type: string
       source_run_id:

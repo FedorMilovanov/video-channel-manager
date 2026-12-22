@@ -176,17 +176,21 @@ class LordchristQuizSeriesSpec(BaseModel):
         if any(item.layout != "v2" for item in self.items):
             raise ValueError("quiz series items must use the clean layout v2")
         series_number = int(self.series_id.rsplit("-", 1)[-1])
-        allowed_steps = (timedelta(days=2),) if series_number <= 4 else (timedelta(days=1), timedelta(days=2))
-        expected_step = self.items[1].scheduled_at - self.items[0].scheduled_at
-        if expected_step not in allowed_steps:
+        # Series 01-04 keep their frozen 48h rhythm. Future series follow the
+        # owner cadence regime (2026-12-22): daily during the Christmas
+        # intensive, then one item every 2-3 days — steps of 1-3 days are
+        # allowed in any mix, but items stay strictly ordered (max one per day).
+        allowed_steps = (
+            (timedelta(days=2),) if series_number <= 4 else (timedelta(days=1), timedelta(days=2), timedelta(days=3))
+        )
+        steps = [
+            current.scheduled_at - previous.scheduled_at
+            for previous, current in zip(self.items, self.items[1:], strict=False)
+        ]
+        if any(step not in allowed_steps for step in steps):
             if series_number <= 4:
                 raise ValueError("quiz series items must be scheduled exactly two days apart")
-            raise ValueError("future quiz series items must be scheduled uniformly one or two days apart")
-        for previous, current in zip(self.items, self.items[1:], strict=False):
-            if current.scheduled_at - previous.scheduled_at != expected_step:
-                if series_number <= 4:
-                    raise ValueError("quiz series items must be scheduled exactly two days apart")
-                raise ValueError("future quiz series items must be scheduled uniformly one or two days apart")
+            raise ValueError("future quiz series items must be scheduled one to three days apart")
         return self
 
 
@@ -333,6 +337,64 @@ OWNER_SERIES05_APPROVED_ITEMS = (
     ),
 )
 
+# The owner's 2026-12-22 scheduling-regime directive (Christmas intensive:
+# one QUIZ daily through 2027-01-07, then every 2-3 days) re-dates only the
+# untouched pending Series 05 slots and applies the separately reviewed
+# card-5 V2 wording from SERIES_05_CARD5_V2_PROPOSAL_20261221.json. Published
+# slot 1 (2026-12-22) keeps its exact v1 item hash; these v2 hashes bind the
+# v2 successor signoff and nothing else. The v1 pins above stay byte-frozen
+# for the sealed v1 release.
+OWNER_SERIES05_V2_AUTHORIZATION = (
+    "Owner-authorized publish-first rollout of lordchrist-quiz-series-05-v2 on 2026-12-22 under the owner "
+    "scheduling regime (Christmas intensive, one quiz daily through 2027-01-07): 10 Christmas items with the "
+    "untouched pending slots re-dated daily 2026-12-23..2026-12-31 at 15:00 MSK (published slot 1 of "
+    "2026-12-22 stays immutable), card 5 replaced by the reviewed V2 wording from "
+    "SERIES_05_CARD5_V2_PROPOSAL_20261221.json, layout v2, trainer CTA; human review follows verified "
+    "Telegram publication."
+)
+OWNER_SERIES05_V2_APPROVED_ITEMS = (
+    (
+        "lordchrist-quiz-s05-matthew1-missing-kings",
+        "sha256:6940feecb6f8c887befd030da883c9b2e69c2c3e2e8ee61c01591f9bae528477",
+    ),
+    (
+        "lordchrist-quiz-s05-origen-chrysostom-star",
+        "sha256:aae73d9a196e3fe4c5627297242d823e8d571f12d881b0f233f3dd6200420288",
+    ),
+    (
+        "lordchrist-quiz-s05-hosea11-exodus-typology",
+        "sha256:fcbb4807426483a4d00bfdd4d83fb4b61048905c3026ae5a10e3211606a7777d",
+    ),
+    (
+        "lordchrist-quiz-s05-magnificat-hannah-vow",
+        "sha256:da76aa7fbc89d692cb3999c60488eebe8888631ce4f3d798e7d802e718806e36",
+    ),
+    (
+        "lordchrist-quiz-s05-julian-2100-to-2101",
+        "sha256:621ad285ee134dcd46a59189fe032d89e9a6effbff080c8ff394f3a1d6cefef7",
+    ),
+    (
+        "lordchrist-quiz-s05-luke2-eudokia-letter",
+        "sha256:7c23c5553d9073df8b4bf65d26f6b33b83dc97c4f4704283ade4cb364e3b8dfc",
+    ),
+    (
+        "lordchrist-quiz-s05-reformation-holidays",
+        "sha256:1c02a660faeba812ef21533f1dfdce0c75b8271102f23b91240febff06f0d766",
+    ),
+    (
+        "lordchrist-quiz-s05-leviticus12-two-birds-insight",
+        "sha256:6e13a53e47226628d591f8db4792c4a2bbfbfa2ae371a498f76740dc4d4ace46",
+    ),
+    (
+        "lordchrist-quiz-s05-ambrose-gigas-psalm18",
+        "sha256:2af43ad336a011235baed97354f46fc2c01d03cd7a1860b3a2d71346bec72fe8",
+    ),
+    (
+        "lordchrist-quiz-s05-galatians4-romans8-abba",
+        "sha256:99971ab8d99b20935aca70ae4de69e4130b2244844df9587e2f3084fb288048d",
+    ),
+)
+
 
 def require_future_series_editorial_signoff(
     series: LordchristQuizSeriesSpec,
@@ -389,10 +451,22 @@ def require_future_series_editorial_signoff(
         "post_vote_explanation_checked",
     )
     if approval_state == "owner_publish_first_post_publication_human_review":
-        if release_version != 1 or series.series_id not in {"lordchrist-quiz-series-04", "lordchrist-quiz-series-05"}:
+        # Owner publish-first stays bound to Series 04/05 v1 and to the
+        # separately digest-pinned Series 05 v2 successor that carries the
+        # owner's 2026-12-22 scheduling regime; no other series or version
+        # may reuse it.
+        owner_branch_allowed = (
+            release_version == 1
+            and series.series_id
+            in {
+                "lordchrist-quiz-series-04",
+                "lordchrist-quiz-series-05",
+            }
+        ) or (release_version == 2 and series.series_id == "lordchrist-quiz-series-05")
+        if not owner_branch_allowed:
             raise ValueError(
-                "owner publish-first authorization is restricted to owner-authorized Series 04 and Series 05; "
-                "future series require independent human review"
+                "owner publish-first authorization is restricted to owner-authorized Series 04 and Series 05 "
+                "(including the pinned Series 05 v2 successor); future series require independent human review"
             )
         if series.series_id == "lordchrist-quiz-series-04":
             if (
@@ -412,20 +486,23 @@ def require_future_series_editorial_signoff(
             expected_items: tuple[tuple[str, str], ...] = OWNER_SERIES04_APPROVED_ITEMS
             decision_ref = "PR #1164"
         else:
+            expected_authorization = (
+                OWNER_SERIES05_V2_AUTHORIZATION if release_version == 2 else OWNER_SERIES05_AUTHORIZATION
+            )
             if (
                 signoff.get("owner_policy_decision_url") != OWNER_SERIES05_POLICY_URL
                 or signoff.get("owner_policy_comment_id") != OWNER_SERIES05_POLICY_COMMENT_ID
                 or signoff.get("owner_series_decision_url") != OWNER_SERIES05_DECISION_URL
                 or signoff.get("owner_series_decision_pr_number") != OWNER_SERIES05_DECISION_PR_NUMBER
                 or signoff.get("owner_series_decision_merged_commit_sha") != OWNER_SERIES05_DECISION_MERGED_COMMIT_SHA
-                or signoff.get("owner_series_authorization") != OWNER_SERIES05_AUTHORIZATION
+                or signoff.get("owner_series_authorization") != expected_authorization
                 or signoff.get("independent_human_pre_publication_review_claimed") is not False
             ):
                 raise ValueError(
                     "owner publish-first quiz signoff is missing exact policy and series authorization provenance"
                 )
-            expected_items = OWNER_SERIES05_APPROVED_ITEMS
-            decision_ref = "PR #1342"
+            expected_items = OWNER_SERIES05_V2_APPROVED_ITEMS if release_version == 2 else OWNER_SERIES05_APPROVED_ITEMS
+            decision_ref = "PR #1342 (Series 05 v1) / the pinned Series 05 v2 successor"
         for spec, review in zip(series.items, reviews, strict=True):
             if not isinstance(review, dict):
                 raise ValueError("future quiz editorial item review must be an object")
@@ -522,10 +599,11 @@ def build_series_runtime(
     *,
     reviewed_by: str,
     reviewed_at: datetime,
+    release_version: int = 1,
 ) -> GenericReleaseQueue:
-    candidate = build_series_candidate(profile, series, binding)
+    candidate = build_series_candidate(profile, series, binding, release_version=release_version)
     require_not_historical_quiz(candidate)
-    require_future_series_editorial_signoff(series)
+    require_future_series_editorial_signoff(series, release_version=release_version)
     return authorize_release_candidate(
         candidate,
         profile=profile,
@@ -904,12 +982,12 @@ def preview_future_series_v2_cutover(
     pending: set[str] = set()
     message_ids: set[int] = set()
     for previous, current in zip(old.items, rendered.items, strict=True):
-        if (previous.sequence, previous.publication_id, previous.scheduled_at) != (
-            current.sequence,
-            current.publication_id,
-            current.scheduled_at,
-        ):
-            raise ValueError(f"future quiz v2 cutover changed sequence, id, or date: {previous.publication_id}")
+        # Sequence and publication identity are immutable for every slot.
+        # Terminal slots additionally keep their exact payload and date;
+        # pristine pending slots may be re-dated (owner scheduling regime),
+        # but only to a strictly future instant at activation time.
+        if (previous.sequence, previous.publication_id) != (current.sequence, current.publication_id):
+            raise ValueError(f"future quiz v2 cutover changed sequence or id: {previous.publication_id}")
         entry = ledger.entries[previous.publication_id]
         untouched = GenericLedgerEntry(
             publication_id=previous.publication_id,
@@ -918,7 +996,7 @@ def preview_future_series_v2_cutover(
         if entry.state == "pending":
             if entry != untouched:
                 raise ValueError(f"future quiz v2 pending slot is not pristine: {previous.publication_id}")
-            if previous.scheduled_at <= as_of:
+            if current.scheduled_at <= as_of:
                 raise ValueError(f"future quiz v2 pending slot is already due: {previous.publication_id}")
             pending.add(previous.publication_id)
             continue
@@ -1487,6 +1565,7 @@ def main(argv: list[str] | None = None) -> int:
     build_series.add_argument("--series-id", required=True)
     build_series.add_argument("--reviewed-by", required=True)
     build_series.add_argument("--reviewed-at", required=True)
+    build_series.add_argument("--release-version", type=int, choices=[1, 2], default=1)
     build_series.add_argument("--output", type=Path)
 
     validate_series_cmd = sub.add_parser("validate-series")
@@ -1555,10 +1634,23 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "build-series-runtime":
         profile = load_channel_profile(PROFILE_PATH)
         binding = load_target_binding(BINDING_PATH, profile)
-        series = load_quiz_series(series_spec_path(args.series_id))
+        spec_file = (
+            series_v2_spec_path(args.series_id) if args.release_version == 2 else series_spec_path(args.series_id)
+        )
+        series = load_quiz_series(spec_file)
         reviewed_at = datetime.fromisoformat(args.reviewed_at)
-        runtime = build_series_runtime(profile, series, binding, reviewed_by=args.reviewed_by, reviewed_at=reviewed_at)
-        output = args.output or series_runtime_path(args.series_id)
+        runtime = build_series_runtime(
+            profile,
+            series,
+            binding,
+            reviewed_by=args.reviewed_by,
+            reviewed_at=reviewed_at,
+            release_version=args.release_version,
+        )
+        default_output = (
+            series_v2_runtime_path(args.series_id) if args.release_version == 2 else series_runtime_path(args.series_id)
+        )
+        output = args.output or default_output
         output.write_text(runtime.model_dump_json(indent=2) + "\n", encoding="utf-8")
         print(json.dumps({"runtime": str(output), "candidate_sha256": runtime.reviewed_candidate_sha256}))
     elif args.command == "validate-series":

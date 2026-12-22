@@ -51,12 +51,16 @@ def test_series05_card5_v2_proposal_is_valid_inert_and_calendar_accurate() -> No
     assert proposal["release_authorized"] is False
     assert proposal["execution_status"] == "PROPOSED_V2_REPLACEMENT_HOLD"
 
-    # Active sealed Series 05 v1 remains completely untouched.
+    # Sealed Series 05 v1 files remain completely untouched; the activation
+    # now points at the separately pinned regime v2 successor.
     v1_spec = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-05"))
     v1_runtime = quiz.load_quiz_release(quiz.series_runtime_path("lordchrist-quiz-series-05"))
     assert v1_runtime.digest == proposal["current_active_release_digest"]
     activation = json.loads((QUIZ_DIR / "active-series.json").read_text(encoding="utf-8"))
-    assert activation["release_digest"] == v1_runtime.digest
+    v2_runtime = quiz.load_quiz_release(quiz.series_v2_runtime_path("lordchrist-quiz-series-05"))
+    assert activation["series_id"] == "lordchrist-quiz-series-05"
+    assert activation["release_digest"] == v2_runtime.digest
+    assert activation["release_digest"] != v1_runtime.digest
 
     new_item = quiz.LordchristQuizSpec.model_validate(proposal["proposed_spec"])
     assert new_item.publication_id == "lordchrist-quiz-s05-julian-2100-to-2101"
@@ -525,23 +529,58 @@ def test_activate_future_v2_cutover_and_cli_round_trip(
             v2_series=v2_spec,
             as_of=datetime(2026, 12, 28, 16, 0),
         )
-    shifted_item4 = v2_spec.items[4].model_copy(
-        update={"scheduled_at": v2_spec.items[4].scheduled_at + timedelta(hours=1)}
+    # Terminal slots keep their exact date: shifting a published slot fails closed.
+    shifted_terminal = v2_spec.items[0].model_copy(
+        update={"scheduled_at": v2_spec.items[0].scheduled_at + timedelta(hours=1)}
     )
-    shifted_spec = quiz.LordchristQuizSeriesSpec.model_construct(
+    shifted_terminal_spec = quiz.LordchristQuizSeriesSpec.model_construct(
         schema_name=v2_spec.schema_name,
         schema_version=v2_spec.schema_version,
         series_id=v2_spec.series_id,
         title=v2_spec.title,
-        items=(*v2_spec.items[:4], shifted_item4, *v2_spec.items[5:]),
+        items=(shifted_terminal, *v2_spec.items[1:]),
     )
-    with pytest.raises(ValueError, match="changed sequence, id, or date"):
+    with pytest.raises(ValueError, match="altered terminal slot payload"):
         quiz.preview_future_series_v2_cutover(
             "lordchrist-quiz-series-05",
             raw_ledger,
             expected_ledger_sha256=snapshot_sha,
-            v2_series=shifted_spec,
+            v2_series=shifted_terminal_spec,
             as_of=datetime(2026, 12, 28, 16, 0, tzinfo=UTC),
+        )
+
+    # Pristine pending slots may be re-dated (owner scheduling regime) as long
+    # as the new date is strictly future at activation time.
+    shifted_pending = v2_spec.items[4].model_copy(
+        update={"scheduled_at": v2_spec.items[4].scheduled_at + timedelta(hours=1)}
+    )
+    shifted_pending_spec = quiz.LordchristQuizSeriesSpec.model_construct(
+        schema_name=v2_spec.schema_name,
+        schema_version=v2_spec.schema_version,
+        series_id=v2_spec.series_id,
+        title=v2_spec.title,
+        items=(*v2_spec.items[:4], shifted_pending, *v2_spec.items[5:]),
+    )
+    redated_candidate, redated_ledger = quiz.preview_future_series_v2_cutover(
+        "lordchrist-quiz-series-05",
+        raw_ledger,
+        expected_ledger_sha256=snapshot_sha,
+        v2_series=shifted_pending_spec,
+        as_of=datetime(2026, 12, 28, 16, 0, tzinfo=UTC),
+    )
+    redated_item4 = next(
+        item for item in redated_candidate.items if item.publication_id == v2_spec.items[4].publication_id
+    )
+    assert redated_item4.scheduled_at == v2_spec.items[4].scheduled_at + timedelta(hours=1)
+    assert redated_ledger.entries[v2_spec.items[4].publication_id].state == "pending"
+    # A pending slot whose new date is already due at activation fails closed.
+    with pytest.raises(ValueError, match="already due"):
+        quiz.preview_future_series_v2_cutover(
+            "lordchrist-quiz-series-05",
+            raw_ledger,
+            expected_ledger_sha256=snapshot_sha,
+            v2_series=shifted_pending_spec,
+            as_of=shifted_pending.scheduled_at,
         )
     all_pub_entries = {
         item.publication_id: GenericLedgerEntry.model_validate(

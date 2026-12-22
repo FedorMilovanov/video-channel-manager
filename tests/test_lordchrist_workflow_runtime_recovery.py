@@ -127,6 +127,7 @@ def test_future_registration_workflow_gate_accepts_only_exact_dispatch(tmp_path:
 
 
 def test_quiz_workflow_scheduled_active_series_gate_routes_due_future_slot(tmp_path: Path) -> None:
+    import json
     import os
     import subprocess
     import sys
@@ -175,10 +176,32 @@ def test_quiz_workflow_scheduled_active_series_gate_routes_due_future_slot(tmp_p
     assert "operation=noop-scheduled" in out_file.read_text(encoding="utf-8")
 
     # 2. Registered future ledger with non-due slot routes to noop-scheduled.
+    # The freshness CLI reads the wall clock, so stub the not-due decision to
+    # keep this gate test independent of whether slot 1's live window is open.
     ledger_path.write_text(initialize_ledger(runtime).model_dump_json(indent=2), encoding="utf-8")
+    not_due_dir = tmp_path / "stub_not_due_bin"
+    not_due_dir.mkdir()
+    not_due_py = not_due_dir / "python"
+    not_due_py.write_text(
+        f"""#!{sys.executable}
+import json, sys
+if len(sys.argv) >= 3 and sys.argv[1] == "-m" and sys.argv[2] == "video_channel_manager.telegram_publication_freshness":
+    print(json.dumps({{"eligible": False, "reason": "publication_not_due", "publication_id": None,
+                      "scheduled_at_utc": None, "deadline_utc": None}}))
+    sys.exit(3)
+import os
+os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
+""",
+        encoding="utf-8",
+    )
+    not_due_py.chmod(0o755)
     out_file.write_text("", encoding="utf-8")
     res_not_due = subprocess.run(
-        ["bash", "-e", "-c", gate["run"]], env=env, capture_output=True, text=True, check=False
+        ["bash", "-e", "-c", gate["run"]],
+        env={**env, "PATH": f"{not_due_dir}:{env['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert res_not_due.returncode == 0, res_not_due.stderr
     assert "operation=noop-scheduled" in out_file.read_text(encoding="utf-8")
@@ -210,10 +233,22 @@ os.execv({real_python!r}, [{real_python!r}, *sys.argv[1:]])
     )
     assert res_due.returncode == 0, res_due.stderr
     outputs = out_file.read_text(encoding="utf-8")
+    # The scheduled gate binds the exact active-series digest (the regime v2
+    # successor), while runtime above stays the sealed v1 release.
+    activation = json.loads(
+        (Path(__file__).resolve().parents[1] / "content/telegram/lordchrist/quiz/active-series.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert (
+        activation["release_digest"]
+        == quiz.load_quiz_release(quiz.series_v2_runtime_path("lordchrist-quiz-series-05")).digest
+    )
+    assert activation["release_digest"] != runtime.digest
     assert "operation=publish-future" in outputs
     assert "dispatch_mode=scheduled" in outputs
     assert "future_series_id=lordchrist-quiz-series-05" in outputs
-    assert f"future_release_digest={runtime.digest}" in outputs
+    assert f"future_release_digest={activation['release_digest']}" in outputs
     assert "publication_id=lordchrist-quiz-s05-matthew1-missing-kings" in outputs
     assert (
         "confirm=PUBLISH-SLOT:@lordchrist:lordchrist-quiz-series-05:lordchrist-quiz-s05-matthew1-missing-kings"
