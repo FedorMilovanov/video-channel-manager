@@ -496,6 +496,9 @@ def test_operator_handoff_prepares_service_account_and_tokenized_dry_run() -> No
     assert "Do not add `--dispatch` for this check." in readme
     assert "No measured GitHub schedule lag or delivery SLA is claimed here" in readme
     assert "Single-host scope" in readme
+    assert "independent clock only" in readme
+    assert "not an independent execution provider" in readme
+    assert "Adding another workflow or cron in the same GitHub repository does not change that boundary." in readme
     assert "fsyncs the journal file and containing directory before POST" in readme
     assert "validates journal schema and every dispatch record" in readme
     assert "exact 40-hex `main` commit whose post-merge CI is green" in readme

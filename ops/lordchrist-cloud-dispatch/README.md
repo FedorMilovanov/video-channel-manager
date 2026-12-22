@@ -2,6 +2,8 @@
 
 This is an **opt-in deployment template**, not an active service. It is intended to trigger the exact existing shared-writer `main` workflows (`lordchrist-quote-v6-publisher.yml` and `lordchrist-charnock-scheduled-reissue.yml`); it never sends to Telegram or Telegraph itself. **No measured GitHub schedule lag or delivery SLA is claimed here**: run-creation timestamps alone do not establish the scheduled event's due time or delivery delay.
 
+**Reliability boundary:** The Linux timer is an independent clock only. The dispatch request, GitHub-hosted runner, concurrency group, and downstream writer remain in GitHub Actions; a GitHub API, Actions queue, or runner failure can still prevent execution. This is not an independent execution provider or a delivery guarantee. Adding another workflow or cron in the same GitHub repository does not change that boundary.
+
 - **No Windows** — runs on a Linux host with `systemd` 252+ and Python 3.11+.
 - **No third publishing engine** — the dispatcher does not hold or use `LORDCHRIST_TELEGRAM_BOT_TOKEN`.
 - **Single-host scope** — `flock` and the local journal do not coordinate separate hosts; never install multiple active copies.
