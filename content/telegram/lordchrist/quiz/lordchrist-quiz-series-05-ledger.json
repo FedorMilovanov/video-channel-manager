@@ -1,8 +1,8 @@
 {
   "schema_name": "video-channel-manager.telegram-generic-publication-ledger",
   "schema_version": 1,
-  "release_digest": "sha256:106a5e3d50e31edb811e51528ceef126c7cde46daa09c94280f06dc4886b3bcb",
-  "release_id": "lordchrist-quiz-series-05-v1",
+  "release_digest": "sha256:c0b22bfb2bd1fd12fb980874a30acc2fa20ddd0b4f64a01ce585b20a3a640638",
+  "release_id": "lordchrist-quiz-series-05-v2",
   "project_key": "lord-god-strength",
   "channel_username": "@lordchrist",
   "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
@@ -93,7 +93,7 @@
     },
     "lordchrist-quiz-s05-julian-2100-to-2101": {
       "publication_id": "lordchrist-quiz-s05-julian-2100-to-2101",
-      "provider_payload_sha256": "sha256:b0ad12e159e9598ac9c9adb4c54bfd6ce1e21a012b0cc269db1966893396a47f",
+      "provider_payload_sha256": "sha256:724503203975bcc1733c411e918487965e30a48e909a5906f923fd053e7c5741",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
