@@ -240,7 +240,7 @@ def test_sequential_context_cannot_authorize_another_series_payload(
     sequential_rollout: tuple[Path, Path],
 ) -> None:
     state, quiz_dir = sequential_rollout
-    _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
     _write_quiz_ledger(state, "lordchrist-quiz-series-05", terminal=True)
     execution = _quiz_execution("lordchrist-quiz-series-06", quiz_dir, state)
     other = quiz.load_quiz_release(quiz.series_runtime_path("lordchrist-quiz-series-05"))
@@ -252,6 +252,66 @@ def test_sequential_context_cannot_authorize_another_series_payload(
             payload=other.items[0].payload,
             quiz_execution=execution,
         )
+
+    wrong_context = QuizRolloutExecution(
+        series_id="lordchrist-quiz-series-05",
+        release_digest=other.digest,
+        activation_path=quiz_dir / "active-series.json",
+        state_checkout=state,
+    )
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=other.channel_username,
+            chat_id=other.chat_id,
+            poll_type="quiz",
+            payload=other.items[0].payload,
+            quiz_execution=wrong_context,
+        )
+
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username="other-channel",
+            chat_id=runtime.chat_id,
+            poll_type="quiz",
+            payload=runtime.items[0].payload,
+            quiz_execution=execution,
+        )
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=runtime.channel_username,
+            chat_id=-1,
+            poll_type="quiz",
+            payload=runtime.items[0].payload,
+            quiz_execution=execution,
+        )
+
+
+def test_sequential_payload_guard_fails_closed_without_committed_release(
+    sequential_rollout: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    _write_quiz_ledger(state, "lordchrist-quiz-series-05", terminal=True)
+    execution = _quiz_execution("lordchrist-quiz-series-06", quiz_dir, state)
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_editorial_hold._load_authorized_rollout_release", lambda _: None
+    )
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=runtime.channel_username,
+            chat_id=runtime.chat_id,
+            poll_type="quiz",
+            payload=runtime.items[0].payload,
+            quiz_execution=execution,
+        )
+
+
+def test_rollout_context_rejects_nonsequential_release(sequential_rollout: tuple[Path, Path]) -> None:
+    state, quiz_dir = sequential_rollout
+    execution = _quiz_execution("lordchrist-quiz-series-06", quiz_dir, state)
+    other = quiz.load_quiz_release(quiz.series_runtime_path("lordchrist-quiz-series-05"))
+    with pytest.raises(EditorialExecutionHold, match="only valid for exact S06/S07"):
+        require_execution_not_held(other, quiz_execution=execution)
 
 
 def test_sequential_context_rejects_wrong_active_series_and_bare_payload(
@@ -316,6 +376,7 @@ def test_sequential_context_rejects_invalid_context_and_committed_release_mismat
         spec, committed = original_bundle_loader(series_id)
         return spec, committed.model_copy(update={"release_id": "lordchrist-quiz-series-06-v2"})
 
+    monkeypatch.setattr(quiz, "validate_series", lambda *args, **kwargs: {})
     monkeypatch.setattr(quiz, "_load_series_bundle", mismatched_bundle)
     with pytest.raises(EditorialExecutionHold, match="sequentially activated"):
         execution.require(runtime)
@@ -383,3 +444,68 @@ def test_no_context_remains_held_at_every_state_and_transport_boundary(
                 client=client,
                 now=now,
             )
+
+
+def test_registration_threads_exact_sequential_context_without_writing_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager import lordchrist_quiz_preflight as pre
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager.lordchrist_quiz_preflight import QuizRegistrationPreview
+
+    runtime = quiz.load_quiz_release(quiz.series_runtime_path("lordchrist-quiz-series-06"))
+    main = "a" * 40
+    base = "b" * 40
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "_require_state_origin", lambda _: None)
+
+    def fake_git(root: Path, *args: str) -> str:
+        if args[:2] == ("rev-parse", "--show-toplevel"):
+            return str(tmp_path)
+        if args[0] == "status":
+            return ""
+        if args[:2] == ("rev-parse", "HEAD"):
+            return main
+        raise AssertionError(f"unexpected git call: {args}")
+
+    monkeypatch.setattr(cli, "_state_git", fake_git)
+    monkeypatch.setattr(cli, "_remote_state_head", lambda _root, _branch: main)
+    monkeypatch.setattr(pre, "require_tracked_future_source", lambda *args: None)
+    monkeypatch.setattr(pre, "verify_quiz_state_checkout", lambda *args: base)
+    monkeypatch.setattr(pre, "_require_pristine_future_registration", lambda *args: None)
+    preview = QuizRegistrationPreview(
+        series_id="lordchrist-quiz-series-06",
+        release_digest=runtime.digest,
+        source_main_sha=main,
+        first_scheduled_at=runtime.items[0].scheduled_at,
+    )
+    monkeypatch.setattr(pre, "preview_future_quiz_registration", lambda **kwargs: preview)
+    monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, runtime))
+    captured: dict[str, object] = {}
+
+    class StopRegistration(Exception):
+        pass
+
+    def fake_initialize(release: GenericReleaseQueue, *, quiz_execution: QuizRolloutExecution | None = None):
+        captured["release"] = release
+        captured["execution"] = quiz_execution
+        raise StopRegistration
+
+    monkeypatch.setattr(pre, "initialize_ledger", fake_initialize)
+    with pytest.raises(StopRegistration):
+        pre.register_future_quiz_protected(
+            series_id="lordchrist-quiz-series-06",
+            release_digest=runtime.digest,
+            source_main_sha=main,
+            activation_path=quiz.QUIZ_DIR / "active-series.json",
+            state_checkout=tmp_path / "state",
+            now=datetime(2027, 1, 9, 12, tzinfo=UTC),
+        )
+
+    assert captured["release"] is runtime
+    execution = captured["execution"]
+    assert isinstance(execution, QuizRolloutExecution)
+    assert execution.series_id == "lordchrist-quiz-series-06"
+    assert execution.release_digest == runtime.digest
+    assert execution.activation_path == quiz.QUIZ_DIR / "active-series.json"
+    assert execution.state_checkout == tmp_path / "state"
