@@ -32,6 +32,7 @@ def test_read_only_workflow_is_manual_and_pr_only_without_a_recurring_schedule()
     assert "--dry-run" not in command_tokens
 
     assert re.search(r"(?m)^permissions:\n  actions: read\n  contents: read$", text)
+    assert "--only-binary=:all:" in text
     assert not re.search(r"(?m)^\s*(?:actions|contents): write$", text)
     for line in text.splitlines():
         if "uses: actions/" in line:
