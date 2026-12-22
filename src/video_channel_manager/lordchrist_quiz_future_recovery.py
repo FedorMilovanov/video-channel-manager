@@ -74,7 +74,7 @@ def prove_future_outcome_artifact(
         or run_payload.get("head_sha") != dispatch.github_sha
         or run_payload.get("status") != "completed"
         or run_payload.get("conclusion") not in {"failure", "cancelled"}
-        or run_payload.get("event") != "workflow_dispatch"
+        or run_payload.get("event") not in {"workflow_dispatch", "schedule"}
         or str(run_payload.get("path") or "").split("@", 1)[0] != WORKFLOW_PATH
     ):
         raise ValueError("future quiz source run provenance does not match the dispatch")

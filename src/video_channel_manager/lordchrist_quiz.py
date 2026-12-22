@@ -619,12 +619,11 @@ QUIZ_V2_DIGEST = SERIES04_SUCCESSOR_CANDIDATE_DIGEST
 QUIZ_LAG_MINUTES = 360
 
 
-def series04_recovery(release: GenericReleaseQueue, ledger: GenericPublicationLedger, now: datetime) -> dict[str, Any]:
-    """Project the whole bound series, independently of today's slot. Never authorize a retry."""
+def _series_recovery_projection(
+    release: GenericReleaseQueue, ledger: GenericPublicationLedger, now: datetime
+) -> dict[str, Any]:
     from video_channel_manager.telegram_publication_freshness import publication_deadline
 
-    if now.utcoffset() is None or release.digest not in {QUIZ_DIGEST, QUIZ_V2_DIGEST}:
-        raise ValueError("unreviewed calendar or missing observer timezone")
     verify_ledger_against_release(ledger, release)
     if any(e.published_at_utc and e.published_at_utc > now for e in ledger.entries.values()):
         raise ValueError("future receipt")
@@ -670,6 +669,26 @@ def series04_recovery(release: GenericReleaseQueue, ledger: GenericPublicationLe
             }
         )
     return {"release_id": ledger.release_id, "release_digest": ledger.release_digest, "items": items}
+
+
+def series04_recovery(release: GenericReleaseQueue, ledger: GenericPublicationLedger, now: datetime) -> dict[str, Any]:
+    """Project the whole bound series, independently of today's slot. Never authorize a retry."""
+    if now.utcoffset() is None or release.digest not in {QUIZ_DIGEST, QUIZ_V2_DIGEST}:
+        raise ValueError("unreviewed calendar or missing observer timezone")
+    return _series_recovery_projection(release, ledger, now)
+
+
+def future_series_recovery(
+    release: GenericReleaseQueue, ledger: GenericPublicationLedger, now: datetime
+) -> dict[str, Any]:
+    """Project an active future QUIZ release (Series 05–99 v1/v2). Never authorize a retry."""
+    if (
+        now.utcoffset() is None
+        or re.fullmatch(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])-v[12]", release.release_id) is None
+        or not release.release_authorized
+    ):
+        raise ValueError("unreviewed future quiz release or missing observer timezone")
+    return _series_recovery_projection(release, ledger, now)
 
 
 def preview_series04_trainer_successor(
