@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 
 from video_channel_manager.platforms.youtube import write_lock
-from video_channel_manager.platforms.youtube import write_lock
 from video_channel_manager.platforms.youtube.write_lock import (
     _existing_lock_is_stale,
     _pid_is_running,
