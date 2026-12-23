@@ -276,3 +276,41 @@ def test_journal_temp_cleanup_does_not_overlap_a_longer_journal_name(tmp_path: P
         assert orphan_for_second.exists()
 
     assert orphan_for_second.read_text(encoding="utf-8") == "other journal's abandoned temp"
+
+
+
+def test_stable_key_lock_tolerates_lock_release_during_metadata_precheck(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import video_channel_manager.youtube_stable_state as state
+
+    journal = tmp_path / "stable.json"
+    lock_path = journal.with_suffix(journal.suffix + ".lock")
+    lock_path.write_text(
+        json.dumps(
+            {
+                "pid": 99999999,
+                "hostname": "former-owner.invalid",
+                "nonce": "released-owner",
+                "account": "youtube-stable-state",
+                "channel_id": journal.stem,
+                "started_at": "2026-12-24T00:00:00+00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
+    original_read_json = state.read_json
+
+    def read_after_release(path: Path) -> dict:
+        if path == lock_path:
+            lock_path.unlink()
+        return original_read_json(path)
+
+    monkeypatch.setattr(state, "read_json", read_after_release)
+
+    # Simulate the prior owner releasing between the preliminary exists() and
+    # metadata read. The guarded acquisition must re-arbitrate, not fail on a
+    # lock file that no longer exists.
+    with state.stable_key_mutation_lock(journal):
+        payload = json.loads(lock_path.read_text(encoding="utf-8"))
+        assert payload["account"] == "youtube-stable-state"
+        assert payload["channel_id"] == journal.stem
+        assert payload["pid"] == os.getpid()
