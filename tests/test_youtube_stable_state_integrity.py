@@ -238,7 +238,7 @@ def test_atomic_journal_write_crash_preserves_old_state_and_recovers(tmp_path: P
 
 def test_release_plan_loader_rejects_duplicate_approval_keys(tmp_path: Path) -> None:
     approval = tmp_path / "approval.json"
-    approval.write_text('{"approved_child_ids":["upload"],"approved_child_ids":[] }\\n', encoding="utf-8")
+    approval.write_text('{"approved_child_ids":["upload"],"approved_child_ids":[] }\n', encoding="utf-8")
 
     with pytest.raises(UploadPlanError, match="duplicate JSON object key"):
         load_json_object(approval)
