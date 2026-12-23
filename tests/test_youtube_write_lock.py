@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from video_channel_manager.platforms.youtube import write_lock
+from video_channel_manager.platforms.youtube import write_lock
 from video_channel_manager.platforms.youtube.write_lock import (
     _existing_lock_is_stale,
     _pid_is_running,
@@ -263,3 +264,36 @@ def test_crash_after_atomic_lock_link_is_recovered_without_replay(tmp_path: Path
         assert list(tmp_path.glob(f".{lock_path.name}.*.tmp")) == []
 
     assert not lock_path.exists()
+
+
+
+def test_pid_reuse_never_reclaims_a_lock_owned_by_another_live_process(tmp_path: Path, monkeypatch) -> None:
+    lock_path = tmp_path / "youtube.lock"
+    payload = {
+        "pid": 4242,
+        "hostname": __import__("socket").gethostname(),
+        "nonce": "prior-owner",
+        "account": "acc",
+        "channel_id": "chan",
+        "started_at": "2026-12-24T00:00:00+00:00",
+    }
+    lock_path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setattr(write_lock, "_pid_is_running", lambda _pid: True)
+
+    with pytest.raises(YouTubeWriteError, match="already active"):
+        with local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
+            pytest.fail("a reused live PID must keep the prior lock blocking")
+
+    assert json.loads(lock_path.read_text(encoding="utf-8")) == payload
+
+
+def test_lock_temp_cleanup_does_not_overlap_a_longer_lock_name(tmp_path: Path) -> None:
+    first = tmp_path / "youtube.lock"
+    second = tmp_path / "youtube.lock.extra"
+    orphan_for_second = tmp_path / f"{write_lock._lock_temp_prefix(second)}orphan.tmp"
+    orphan_for_second.write_text("other lock's abandoned temp", encoding="utf-8")
+
+    with local_youtube_write_lock(first, account="acc", channel_id="first"):
+        assert orphan_for_second.exists()
+
+    assert orphan_for_second.read_text(encoding="utf-8") == "other lock's abandoned temp"
