@@ -252,8 +252,8 @@ def _write_lock_file_atomically(path: Path, payload: dict[str, Any]) -> None:
     )
     temporary = Path(temporary_name)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\\n") as handle:
-            handle.write(json.dumps(payload, ensure_ascii=False) + "\\n")
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         # The final lock path is visible only after its complete metadata is
