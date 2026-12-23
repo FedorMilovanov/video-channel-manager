@@ -16,6 +16,7 @@ from video_channel_manager.youtube_stable_state import (
     stable_key_mutation_lock,
     write_json_atomic,
 )
+from video_channel_manager.youtube_release_plan import load_json_object
 from video_channel_manager.youtube_upload_plan import UploadPlanError
 
 
@@ -232,3 +233,12 @@ def test_atomic_journal_write_crash_preserves_old_state_and_recovers(tmp_path: P
         write_json_atomic(journal, {"recovered": True})
 
     assert read_json(journal) == {"recovered": True}
+
+
+
+def test_release_plan_loader_rejects_duplicate_approval_keys(tmp_path: Path) -> None:
+    approval = tmp_path / "approval.json"
+    approval.write_text('{"approved_child_ids":["upload"],"approved_child_ids":[] }\\n', encoding="utf-8")
+
+    with pytest.raises(UploadPlanError, match="duplicate JSON object key"):
+        load_json_object(approval)
