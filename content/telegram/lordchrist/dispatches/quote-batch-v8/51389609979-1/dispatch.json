@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
+  "publication_id": "lordchrist-christmas-a56",
+  "sequence": 5,
+  "intent_id": "protected-git-v1-4566a93073560cc8e9f1689322369c22",
+  "workflow_run_id": "51389609979",
+  "workflow_run_attempt": "1",
+  "github_sha": "5e560ee94f2090249a072d4841a147eca64d8cc7",
+  "github_workflow_sha": "5e560ee94f2090249a072d4841a147eca64d8cc7",
+  "payload_sha256": "sha256:c2c91fe03ae8b6a0b76e5309d6fe014b30f9646283fbc9f51dec4436230ec8c7",
+  "text": "Иисус пришёл призвать к покаянию не праведников, а грешников. Он умер не за добрых, а за злых. Он отдал Себя за наши грехи; Он никогда не отдавал Себя за нашу праведность.\n\n— Чарльз Сперджен, «Простота и величие спасения».\n\n#Сперджен #Благодать #Искупление",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "evening",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-23T17:05:40.558651Z"
+  },
+  "prepared_at_utc": "2026-12-23T17:05:40.558851Z"
+}
