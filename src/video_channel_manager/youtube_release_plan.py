@@ -291,9 +291,20 @@ def validate_execution_approval(
 
 
 def load_json_object(path: Path) -> dict[str, Any]:
+    def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in payload:
+                raise ValueError(f"duplicate JSON object key {key!r}")
+            payload[key] = value
+        return payload
+
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        payload = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=reject_duplicate_keys,
+        )
+    except (OSError, UnicodeError, ValueError) as exc:
         raise UploadPlanError(f"Cannot read JSON {path}: {exc}") from exc
     if not isinstance(payload, dict):
         raise UploadPlanError(f"Expected JSON object: {path}")
