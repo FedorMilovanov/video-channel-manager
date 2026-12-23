@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from video_channel_manager.youtube_stable_state import (
+    _journal_temp_prefix,
     read_json,
     stable_key_mutation_lock,
     write_json_atomic,
@@ -190,7 +191,7 @@ def test_write_json_atomic_cleans_temporary_file_when_replace_fails(
         write_json_atomic(target, {"new": True})
 
     assert target.read_text(encoding="utf-8") == '{"old": true}\n'
-    assert list(tmp_path.glob(".journal.json.*.tmp")) == []
+    assert list(tmp_path.glob(f"{_journal_temp_prefix(target)}*.tmp")) == []
 
 
 def test_write_json_atomic_replaces_valid_json_and_cleans_temp(tmp_path: Path) -> None:
@@ -226,7 +227,7 @@ def test_atomic_journal_write_crash_preserves_old_state_and_recovers(tmp_path: P
     )
     assert child.returncode == 38, child.stderr
     assert read_json(journal) == {"old": True}
-    assert len(list(tmp_path.glob(".stable.json.*.tmp"))) == 1
+    assert len(list(tmp_path.glob(f"{_journal_temp_prefix(journal)}*.tmp"))) == 1
 
     with stable_key_mutation_lock(journal):
         assert list(tmp_path.glob(".stable.json.*.tmp")) == []
@@ -263,3 +264,16 @@ def test_read_json_rejects_truncated_state(tmp_path: Path) -> None:
 
     with pytest.raises(UploadPlanError, match="Cannot read JSON"):
         read_json(state)
+
+
+
+def test_journal_temp_cleanup_does_not_overlap_a_longer_journal_name(tmp_path: Path) -> None:
+    first = tmp_path / "stable.json"
+    second = tmp_path / "stable.json.backup"
+    orphan_for_second = tmp_path / f"{_journal_temp_prefix(second)}orphan.tmp"
+    orphan_for_second.write_text("other journal's abandoned temp", encoding="utf-8")
+
+    with stable_key_mutation_lock(first):
+        assert orphan_for_second.exists()
+
+    assert orphan_for_second.read_text(encoding="utf-8") == "other journal's abandoned temp"
