@@ -243,7 +243,6 @@ def test_release_plan_loader_rejects_duplicate_approval_keys(tmp_path: Path) -> 
         load_json_object(approval)
 
 
-
 def test_stable_key_lock_never_reclaims_incomplete_json_metadata(tmp_path: Path) -> None:
     journal = tmp_path / "stable.json"
     lock_path = journal.with_suffix(journal.suffix + ".lock")
