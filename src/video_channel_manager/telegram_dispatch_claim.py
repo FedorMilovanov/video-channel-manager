@@ -106,7 +106,7 @@ def describe_claim(
             and re.fullmatch(r"[0-9a-f]{32}", lease["nonce"]) is not None
             and (
                 lease_version == 1
-                or isinstance(hostname_value, str) and bool(hostname_value.strip())
+                or (isinstance(hostname_value, str) and bool(hostname_value.strip()))
             )
         )
         lease_matches = bool(schema_valid and lease.get("envelope_sha256") == digest)
