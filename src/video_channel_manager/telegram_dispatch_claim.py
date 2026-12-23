@@ -93,7 +93,9 @@ def describe_claim(
             "nonce",
         }
         current_fields = legacy_fields | {"hostname"}
-        expected_fields = legacy_fields if lease_version == 1 else current_fields if lease_version == CLAIM_LEASE_VERSION else set()
+        expected_fields = (
+            legacy_fields if lease_version == 1 else current_fields if lease_version == CLAIM_LEASE_VERSION else set()
+        )
         hostname_value = lease.get("hostname")
         schema_valid = (
             set(lease) == expected_fields
@@ -104,20 +106,14 @@ def describe_claim(
             and isinstance(lease.get("started_at_utc"), str)
             and isinstance(lease.get("nonce"), str)
             and re.fullmatch(r"[0-9a-f]{32}", lease["nonce"]) is not None
-            and (
-                lease_version == 1
-                or (isinstance(hostname_value, str) and bool(hostname_value.strip()))
-            )
+            and (lease_version == 1 or (isinstance(hostname_value, str) and bool(hostname_value.strip())))
         )
         lease_matches = bool(schema_valid and lease.get("envelope_sha256") == digest)
         if lease_version == CLAIM_LEASE_VERSION and isinstance(hostname_value, str):
             holder_hostname = hostname_value.strip() or None
 
     pid_alive: bool | None = None
-    same_host = bool(
-        holder_hostname
-        and holder_hostname.casefold() == socket.gethostname().casefold()
-    )
+    same_host = bool(holder_hostname and holder_hostname.casefold() == socket.gethostname().casefold())
     if resolve_pid and pid is not None and claim_matches and lease_matches and same_host:
         from video_channel_manager.platforms.vk.lock import _pid_is_running
 
