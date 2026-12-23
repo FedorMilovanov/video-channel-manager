@@ -259,10 +259,16 @@ def _write_lock_file_atomically(path: Path, payload: dict[str, Any]) -> None:
     )
     temporary = Path(temporary_name)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
+        encoded = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+        written = 0
+        while written < len(encoded):
+            count = os.write(descriptor, encoded[written:])
+            if count <= 0:
+                raise OSError("os.write returned no progress while writing YouTube lock metadata")
+            written += count
+        os.fsync(descriptor)
+        os.close(descriptor)
+        descriptor = -1
         # The final lock path is visible only after its complete metadata is
         # durable. A crash before this link leaves an orphan temp, not a stale
         # sentinel that can permanently block the next writer.
@@ -273,6 +279,8 @@ def _write_lock_file_atomically(path: Path, payload: dict[str, Any]) -> None:
         except OSError as exc:
             raise YouTubeWriteError(f"Cannot atomically publish YouTube lock {path}: {exc}") from exc
     finally:
+        if descriptor >= 0:
+            os.close(descriptor)
         temporary.unlink(missing_ok=True)
 
 
