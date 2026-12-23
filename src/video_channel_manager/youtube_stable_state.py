@@ -93,11 +93,16 @@ def stable_key_mutation_lock(stable_journal: Path) -> Iterator[Path]:
         try:
             existing_lock = read_json(lock_path)
         except (OSError, ValueError, UploadPlanError) as exc:
-            raise UploadPlanError(
-                f"Stable upload identity is already locked: {lock_path}. "
-                "legacy or incomplete metadata was found; inspect the prior owner before manual recovery; it was not removed."
-            ) from exc
-        if (
+            # A compliant owner may release the lock between exists() and the
+            # read. If it is still present, preserve the fail-closed legacy-lock
+            # rule; if it vanished, let the guarded acquisition arbitrate again.
+            if lock_path.exists():
+                raise UploadPlanError(
+                    f"Stable upload identity is already locked: {lock_path}. "
+                    "legacy or incomplete metadata was found; inspect the prior owner before manual recovery; it was not removed."
+                ) from exc
+            existing_lock = None
+        if existing_lock is not None and (
             not isinstance(existing_lock, dict)
             or existing_lock.get("account") != "youtube-stable-state"
             or existing_lock.get("channel_id") != stable_journal.stem
