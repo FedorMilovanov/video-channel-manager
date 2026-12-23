@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import textwrap
@@ -271,7 +272,7 @@ def test_pid_reuse_never_reclaims_a_lock_owned_by_another_live_process(tmp_path:
     lock_path = tmp_path / "youtube.lock"
     payload = {
         "pid": 4242,
-        "hostname": __import__("socket").gethostname(),
+        "hostname": socket.gethostname(),
         "nonce": "prior-owner",
         "account": "acc",
         "channel_id": "chan",
