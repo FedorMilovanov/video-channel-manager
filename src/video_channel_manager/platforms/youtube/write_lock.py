@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import socket
@@ -234,9 +235,15 @@ def _remove_stale_lock(path: Path, *, _guard_held: bool = False) -> bool:
             _close_guard(guard_fd)
 
 
+def _lock_temp_prefix(path: Path) -> str:
+    """Give each exact lock path a non-overlapping temporary-file namespace."""
+    digest = hashlib.sha256(os.fsencode(str(path.resolve()))).hexdigest()
+    return f".vcm-youtube-lock-{digest}."
+
+
 def _cleanup_abandoned_lock_temps(path: Path) -> None:
     """Remove only this lock's unpublished temp files while its OS guard is held."""
-    for temporary in path.parent.glob(f".{path.name}.*.tmp"):
+    for temporary in path.parent.glob(f"{_lock_temp_prefix(path)}*.tmp"):
         try:
             temporary.unlink(missing_ok=True)
         except OSError as exc:
@@ -246,7 +253,7 @@ def _cleanup_abandoned_lock_temps(path: Path) -> None:
 def _write_lock_file_atomically(path: Path, payload: dict[str, Any]) -> None:
     """Write complete metadata privately, then atomically publish the lock name."""
     descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{path.name}.",
+        prefix=_lock_temp_prefix(path),
         suffix=".tmp",
         dir=path.parent,
     )
