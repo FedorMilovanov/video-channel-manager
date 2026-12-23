@@ -3,6 +3,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import subprocess
+import sys
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -1662,3 +1666,93 @@ def test_youtube_cli_wires_release_prepare_init_execute_reconcile_and_manual_evi
     )
     assert man.exit_code == 0, man.output
     assert child_by_id(_release(stable), "manual-pin-evidence")["provider_effect"] == "verified"
+
+
+def test_process_crash_after_upload_session_response_never_replays_dispatch(tmp_path: Path) -> None:
+    plan, plan_path, stable, absence_sha = _fixture(tmp_path)
+    approval_path = _write_approval(tmp_path, _approval(plan, "upload-session", absence_sha))
+    marker = tmp_path / "provider-session-call.txt"
+    script = textwrap.dedent(
+        """
+        import argparse, os, sys
+        from pathlib import Path
+        import video_channel_manager.youtube_release_execution as execution
+        from video_channel_manager.youtube_release_provider import ReleaseProviderResult
+
+        marker = Path(sys.argv[4])
+
+        class FakeProvider:
+            def start_upload_session(self, **kwargs):
+                marker.write_text("provider called", encoding="utf-8")
+                return ReleaseProviderResult(
+                    provider_effect="verified",
+                    evidence={"fake_provider": True},
+                    runtime={
+                        "session_url": "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=fake",
+                        "session_url_sha256": "sha256:" + "f" * 64,
+                    },
+                )
+
+            def close(self):
+                pass
+
+        original_persist = execution.persist_release
+        persist_calls = 0
+
+        def crash_after_provider(stable_journal, journal, release):
+            global persist_calls
+            persist_calls += 1
+            if persist_calls == 2:
+                os._exit(39)
+            return original_persist(stable_journal, journal, release)
+
+        execution.persist_release = crash_after_provider
+        execution.execute_next(
+            argparse.Namespace(
+                execute=True,
+                plan=Path(sys.argv[1]),
+                approval=Path(sys.argv[2]),
+                data_dir=Path(sys.argv[3]),
+            ),
+            provider_builder=lambda _alias: FakeProvider(),
+        )
+        """
+    )
+    env = os.environ.copy()
+    source = str(Path(__file__).resolve().parents[1] / "src")
+    env["PYTHONPATH"] = source + os.pathsep + env.get("PYTHONPATH", "")
+    child = subprocess.run(
+        [sys.executable, "-c", script, str(plan_path), str(approval_path), str(tmp_path / "state"), str(marker)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    assert child.returncode == 39, child.stderr
+    assert marker.read_text(encoding="utf-8") == "provider called"
+
+    with stable_key_mutation_lock(stable):
+        journal = read_json(stable)
+    upload_session = child_by_id(journal["release"], "upload-session")
+    assert upload_session["provider_effect"] == "may_exist"
+    assert "session_url" not in upload_session.get("runtime", {})
+
+    builder_calls = 0
+
+    def forbidden_builder(_alias: str):
+        nonlocal builder_calls
+        builder_calls += 1
+        raise AssertionError("an ambiguous upload-session must not be dispatched again")
+
+    with pytest.raises(UploadPlanError, match="unresolved provider effect"):
+        execute_next(
+            argparse.Namespace(
+                execute=True,
+                plan=plan_path,
+                approval=approval_path,
+                data_dir=tmp_path / "state",
+            ),
+            provider_builder=forbidden_builder,
+        )
+    assert builder_calls == 0
