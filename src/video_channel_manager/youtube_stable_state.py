@@ -23,7 +23,7 @@ def read_json(path: Path) -> dict[str, Any]:
             path.read_text(encoding="utf-8"),
             object_pairs_hook=reject_duplicate_keys,
         )
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         raise UploadPlanError(f"Cannot read JSON {path}: {exc}") from exc
     if not isinstance(payload, dict):
         raise UploadPlanError(f"Expected JSON object: {path}")
@@ -86,7 +86,7 @@ def stable_key_mutation_lock(stable_journal: Path) -> Iterator[Path]:
     if lock_path.exists():
         try:
             existing_lock = read_json(lock_path)
-        except (OSError, UnicodeError, ValueError, UploadPlanError) as exc:
+        except (OSError, ValueError, UploadPlanError) as exc:
             raise UploadPlanError(
                 f"Stable upload lock has legacy or incomplete metadata: {lock_path}. "
                 "Inspect the prior owner before manual recovery; it was not removed."
