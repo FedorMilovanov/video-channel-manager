@@ -254,6 +254,47 @@ os.execv({real_python!r}, [{real_python!r}, *sys.argv[1:]])
         "confirm=PUBLISH-SLOT:@lordchrist:lordchrist-quiz-series-05:lordchrist-quiz-s05-matthew1-missing-kings"
         in outputs
     )
+    # 4. An expired strict-next slot routes to the provider-free stale-skip
+    # writer instead of a silent noop that would wedge every later slot.
+    stale_dir = tmp_path / "stub_stale_bin"
+    stale_dir.mkdir()
+    stale_py = stale_dir / "python"
+    stale_py.write_text(
+        f"""#!{real_python}
+import json, sys
+if len(sys.argv) >= 3 and sys.argv[1] == "-m" and sys.argv[2] == "video_channel_manager.telegram_publication_freshness":
+    print(json.dumps({{"eligible": False, "reason": "publication_too_stale",
+                      "publication_id": "lordchrist-quiz-s05-matthew1-missing-kings",
+                      "scheduled_at_utc": None, "deadline_utc": None}}))
+    sys.exit(3)
+import os
+os.execv({real_python!r}, [{real_python!r}, *sys.argv[1:]])
+""",
+        encoding="utf-8",
+    )
+    stale_py.chmod(0o755)
+    # The durable ledger must be the active v2 release for the skip lane's
+    # digest binding (the sealed v1 fixture above serves the publish-future
+    # routing case only).
+    runtime_v2 = quiz.load_quiz_release(quiz.series_v2_runtime_path("lordchrist-quiz-series-05"))
+    ledger_path.write_text(initialize_ledger(runtime_v2).model_dump_json(indent=2), encoding="utf-8")
+    out_file.write_text("", encoding="utf-8")
+    res_stale = subprocess.run(
+        ["bash", "-e", "-c", gate["run"]],
+        env={**env, "PATH": f"{stale_dir}:{env['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_stale.returncode == 0, res_stale.stderr
+    stale_outputs = out_file.read_text(encoding="utf-8")
+    assert "operation=skip-stale" in stale_outputs
+    assert "operation=publish-future" not in stale_outputs
+    assert "future_series_id=lordchrist-quiz-series-05" in stale_outputs
+    assert f"future_release_digest={activation['release_digest']}" in stale_outputs
+    assert "publication_id=lordchrist" not in stale_outputs  # exact-slot id stays empty
+    assert "publication_id=\n" in stale_outputs
+
     wf_text = QUIZ.read_text(encoding="utf-8")
     assert "github.event.schedule" in workflow.get("run-name", "")
     assert "timezone: Europe/Moscow" not in wf_text
@@ -269,3 +310,92 @@ os.execv({real_python!r}, [{real_python!r}, *sys.argv[1:]])
         "45 14 * * *",
     ):
         assert f'cron: "{expected_cron}"' in wf_text
+
+
+def test_quiz_workflow_skip_stale_operation_is_exact_locked_and_provider_free(tmp_path: Path) -> None:
+    import json
+    import os
+    import subprocess
+    import sys
+
+    import yaml
+
+    from video_channel_manager import lordchrist_quiz as quiz
+    from video_channel_manager.telegram_multichannel_state import initialize_ledger
+
+    workflow = yaml.safe_load(QUIZ.read_text(encoding="utf-8"))
+    gate = next(s for s in workflow["jobs"]["exact-control-plane"]["steps"] if s.get("id") == "gate")
+    steps = workflow["jobs"]["exact-control-plane"]["steps"]
+    names = [s.get("name") for s in steps]
+
+    # The new state mutation is covered by exact-current-main CI proof and the
+    # shared writer lock; it never touches provider secrets.
+    quality = steps[names.index("Require exact current-main CI proof before state/provider path")]
+    assert "skip-stale" in quality["if"]
+    assert workflow["jobs"]["exact-control-plane"]["concurrency"]["group"] == "lordchrist-telegram-publisher"
+    read_only = steps[names.index("Check out durable quiz state read-only for release selection")]
+    assert "skip-stale" in str(read_only["if"])
+    skip_step = steps[names.index("Skip expired future quiz slot in durable ledger")]
+    assert skip_step["if"] == "steps.gate.outputs.operation == 'skip-stale'"
+    assert "skip-expired" in skip_step["run"]
+    assert "review_missed_slot" in skip_step["run"]
+    assert "secrets." not in str(skip_step)
+    assert "LORDCHRIST_TELEGRAM_BOT_TOKEN" not in str(skip_step)
+    on_block = workflow.get("on", workflow.get(True))
+    assert "skip-stale" in on_block["workflow_dispatch"]["inputs"]["operation"]["options"]
+
+    # Manual dispatch requires the exact active series, its digest, the current
+    # main SHA and the exact confirmation; scheduled stale routing is covered
+    # by the gate test above.
+    out_file = tmp_path / "outputs"
+    state_dir = tmp_path / "state"
+    (state_dir / "content/telegram/lordchrist/quiz").mkdir(parents=True)
+    activation = json.loads(
+        (Path(__file__).resolve().parents[1] / "content/telegram/lordchrist/quiz/active-series.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    sha = "b" * 40
+    env = {
+        **os.environ,
+        "EVENT_NAME": "workflow_dispatch",
+        "INPUT_OPERATION": "skip-stale",
+        "CONFIRM": f"SKIP-STALE:@lordchrist:{activation['series_id']}",
+        "SOURCE_RUN_ID": "",
+        "SOURCE_RUN_ATTEMPT": "1",
+        "PUBLICATION_ID": "",
+        "FUTURE_SERIES_ID": activation["series_id"],
+        "FUTURE_RELEASE_DIGEST": activation["release_digest"],
+        "SOURCE_MAIN_SHA": sha,
+        "GITHUB_SHA": sha,
+        "GITHUB_OUTPUT": str(out_file),
+        "FRESHNESS_PATH": str(tmp_path / "freshness.json"),
+        "MAX_PUBLICATION_LAG_MINUTES": "360",
+        "SERIES_ID": "lordchrist-quiz-series-04",
+        "STATE_DIR": str(state_dir),
+        "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+    }
+
+    # The durable ledger of the active v2 release is the exact lane skip-stale
+    # may touch; a v1-fixture digest must not satisfy the v2 binding.
+    runtime_v2 = quiz.load_quiz_release(quiz.series_v2_runtime_path(activation["series_id"]))
+    ledger_path = state_dir / "content/telegram/lordchrist/quiz" / f"{activation['series_id']}-ledger.json"
+    ledger_path.write_text(initialize_ledger(runtime_v2).model_dump_json(indent=2), encoding="utf-8")
+
+    def run(**updates: str) -> subprocess.CompletedProcess[str]:
+        out_file.write_text("", encoding="utf-8")
+        return subprocess.run(
+            ["bash", "-e", "-c", gate["run"]], env={**env, **updates}, capture_output=True, text=True, check=False
+        )
+
+    res_ok = run()
+    assert res_ok.returncode == 0, res_ok.stderr
+    ok_outputs = out_file.read_text(encoding="utf-8")
+    assert "operation=skip-stale" in ok_outputs
+    assert f"future_release_digest={activation['release_digest']}" in ok_outputs
+    assert "ledger_relative_path=content/telegram/lordchrist/quiz/lordchrist-quiz-series-05-ledger.json" in ok_outputs
+
+    assert run(FUTURE_RELEASE_DIGEST="sha256:" + "0" * 64).returncode != 0
+    assert run(CONFIRM="SKIP-STALE:@lordchrist:wrong").returncode != 0
+    assert run(SOURCE_MAIN_SHA="c" * 40).returncode != 0
+    assert run(FUTURE_SERIES_ID="lordchrist-quiz-series-04").returncode != 0

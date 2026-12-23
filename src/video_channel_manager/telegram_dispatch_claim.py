@@ -284,8 +284,11 @@ def dispatch_state_paths(
         if release_id in {"lordchrist-quiz-series-04-v1", "lordchrist-quiz-series-04-v2"}:
             return root / "quiz/lordchrist-quiz-series-04-ledger.json", root / "quiz-series-dispatches" / run
         # Resolve future series to their own protected ledger, but never grant
-        # authority: editorial HOLD and the verified release/intent remain in force.
-        series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v1", release_id)
+        # authority: editorial HOLD and the verified release/intent remain in
+        # force. Both reviewed envelope versions (sealed v1 and the digest-
+        # pinned v2 successor) map to the same canonical series ledger; any
+        # other version stays an unreviewed lane.
+        series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v[12]", release_id)
         if (
             series
             and re.fullmatch(r"lordchrist-quiz-[a-z0-9][a-z0-9-]{3,80}", publication_id)

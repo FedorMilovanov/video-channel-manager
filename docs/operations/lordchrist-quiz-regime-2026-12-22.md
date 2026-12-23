@@ -83,3 +83,27 @@
 | 5 | Карточка 5 V2 применена в рамках директивы «подготовленные и проверенные вопросы» + `SERIES_05_CARD5_V2_PROPOSAL_20261221.json`; отдельного персонального «одобрения формулировки» в issue не было — если владелец не согласен, замена идёт отдельным v2-наследником до `2026-12-26` (слот карточки 5) | `FedorMilovanov` | применено, помечено |
 
 Защиты не тронуты: published-квитанции и история, no-replay/writer-lock/claim, target binding, `daily_verified_limit=1`, свежесть-окно, отсутствие повторных publish-джоб (следующая отправка — только штатным `schedule`/`publish-exact-slot` в окне слота).
+
+## 8. Инцидент 2026-12-23: слот 2 не ушёл — причина, устранение, состояние
+
+**Симптомы.** Тиканье `schedule` 23.12: 09:59 UTC — успех (слот ещё не наступил); 12:18 / 14:19 / 15:54 / 17:12 UTC — `exact-control-plane` падает на шаге «Dispatch exact future quiz» (exit 1). Отправлено в Telegram: **ноль** сообщений — в `state/lordchrist-telegram` нет ни одного `Record future quiz intent`/`outcome` за 23.12 и нет директорий `quiz-series-dispatches/<run_id>-*` для упавших ранов; ledger не менялся (head `4764229` — только quote-коммиты). Единственные провайдерские вызовы в упавших ранах — read-only `getChat`/`getMe` из `_preflight_release_target`.
+
+**Первопричина (воспроизведена локально, provider-inert).** `dispatch_state_paths()` в `src/video_channel_manager/telegram_dispatch_claim.py` резолвил будущие серии только по `release_id` с суффиксом `-v1` (`re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v1", …)`). После PR #1399 активный релиз S05 — `-v2`, поэтому receiver падал с `ValueError: dispatch has no reviewed canonical protected state lane` **до** записи intent и до какой-либо мутации состояния или провайдера. Тестовый пин `test_paths_reject_unreviewed_state` (`lordchrist-quiz-series-05-v2` в reject-списке) закреплял этот дефект как «норму» — устаревшее допущение до вливания v2-преемника.
+
+**Второй дефект (системный; без него слот 3 не вышел бы вообще).** После `2026-12-23 18:00 UTC` strict-next слот 2 имеет причину `publication_too_stale`, а штатный `schedule`-путь будущих серий **не умеет пропускать просроченные pending-слоты** (шаг `skip-expired` подключён только к S04-пути `publish`): gate уходил в `noop-scheduled`, слот оставался бы pending навсегда и заблокировал strict-next всех последующих слотов — то есть весь ежедневный режим встал бы после первого пропущенного окна.
+
+**Исправления (зафиксированы этим изменением).**
+
+1. `dispatch_state_paths`: суффикс `-v1` → `-v[12]` — обе reviewed-версии резолвятся в один канонический ledger серии; `-v3` и любые чужие/перекрёстные id остаются отклонёнными. Тесты: `-v2` (+`s05-origen…`) в accept-списке `test_paths_bind_future_quiz_series_05_to_99`; в reject — `…-v3` и `…-v2` c publication другой серии.
+2. Новая операция **`skip-stale`** в `lordchrist-quiz-series-04-poster.yml`: gate при `publication_too_stale` вместо `noop-scheduled` маршрутизирует в provider-free writer-путь под тем же lock `lordchrist-telegram-publisher` с CI-proof на state-мутацию; ветка gate дополнительно сверяет `FUTURE_RELEASE_DIGEST` с digest фактически выбранного runtime (`select-future-runtime`) и гонит `validate-series --require-execution-authorized` (`--release-version 1|2` по суффиксу файла). Шаг `skip-expired` (freshness-based, `MAX_PUBLICATION_LAG_MINUTES=360`) помечает просроченный strict-next как `skipped` с `last_error` «publication freshness deadline expired at … before dispatch» — ровно тем сообщением, которое observer (`future_series_recovery`) классифицирует как `expired_before_dispatch` / `review_missed_slot`; затем коммит + non-forced push + witness в `state/lordchrist-telegram`. Ручной запуск: `workflow_dispatch`, `operation=skip-stale`, `series_id`, `release_digest`, `source_main_sha`, `confirm=SKIP-STALE:@lordchrist:<series_id>`; в опции enum и описание `confirm` добавлены. Провайдер-мутации нет ни в одном из путей (только файл ledger).
+3. Тесты: gate-кейс «stale → skip-stale» со штубом свежести (не зависит от wall-clock, как и кейсы 1–3 после #1399); новый `test_quiz_workflow_skip_stale_operation_is_exact_locked_and_provider_free` — структура (CI-proof покрывает операцию, lock, read-only checkout, отсутствие `secrets.`/бот-токена в шаге, наличие опции enum) + позитив ручного dispatch на v2-ledger + негативы (чужой digest, чужой confirm, чужой SHA, чужая серия).
+
+**Слот 2 — `lordchrist-quiz-s05-origen-chrysostom-star` (2026-12-23 15:00 MSK).** Окно закрылось в 18:00 UTC 23.12 — до интеграции фикса; переигрывать его нельзя (§6.1). После вливания фикса ближайший `schedule` (03:17 UTC 24.12) либо ручной `skip-stale` переведёт слот в `skipped`: содержимое карточки сохранено в `-v2.json`, `publication_id` не меняется, очередь разблокируется. Судьба карточки — `review_missed_slot` у владельца (как у 3 recovery-пропусков Series 04); автоповтора и переноса даты не будет.
+
+**Ожидаемое поведение после интеграции (проверяется фактическими ранами).**
+
+- первый `schedule` после слияния: `skip-stale` → state-коммит «Skip expired lordchrist future quiz slot for run …» (head ветки сдвигается; ledger: слот 2 `skipped/impossible`);
+- следующее окно `12:00–18:00 UTC` 24.12: публикация слота 3 (`lordchrist-quiz-s05-hosea11-exodus-typology`, 15:00 MSK) штатным `publish-future` — путь резолвит `-v2`;
+- далее ежедневно слоты 4–10 (25–31.12) и интенсив Series 06 01–07.01 по §1/§6.
+
+Статус слота 2 и фактические run id / SHA состояния фиксируются здесь после их появления.
