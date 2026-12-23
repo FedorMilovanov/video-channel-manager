@@ -304,7 +304,7 @@ def load_json_object(path: Path) -> dict[str, Any]:
             path.read_text(encoding="utf-8"),
             object_pairs_hook=reject_duplicate_keys,
         )
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         raise UploadPlanError(f"Cannot read JSON {path}: {exc}") from exc
     if not isinstance(payload, dict):
         raise UploadPlanError(f"Expected JSON object: {path}")
