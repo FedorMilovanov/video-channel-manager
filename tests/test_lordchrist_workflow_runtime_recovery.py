@@ -94,6 +94,7 @@ def test_future_registration_workflow_gate_accepts_only_exact_dispatch(tmp_path:
         "FUTURE_RELEASE_DIGEST": digest,
         "SOURCE_MAIN_SHA": sha,
         "GITHUB_SHA": sha,
+        "INPUT_RECOVER_STALE": "false",
         "GITHUB_OUTPUT": str(tmp_path / "outputs"),
         "SERIES_ID": "lordchrist-quiz-series-04",
         "STATE_DIR": ".state/lordchrist",
@@ -114,6 +115,13 @@ def test_future_registration_workflow_gate_accepts_only_exact_dispatch(tmp_path:
     }
     assert run(**future).returncode == 0
     assert "operation=publish-future" in (tmp_path / "outputs").read_text()
+    assert "recover_stale_predecessors=false" in (tmp_path / "outputs").read_text()
+    # The stale-predecessor opt-in is valid only for the exact manual future
+    # publish-exact-slot; schedule events and other operations must refuse it.
+    assert run(**{**future, "INPUT_RECOVER_STALE": "true"}).returncode == 0
+    assert "recover_stale_predecessors=true" in (tmp_path / "outputs").read_text()
+    assert run(**{**future, "INPUT_RECOVER_STALE": "true", "EVENT_NAME": "schedule"}).returncode != 0
+    assert run(INPUT_RECOVER_STALE="true").returncode != 0
     assert run(**{**future, "SOURCE_MAIN_SHA": "c" * 40}).returncode != 0
     assert run(**{**future, "CONFIRM": "wrong"}).returncode != 0
     for update in (
@@ -159,6 +167,7 @@ def test_quiz_workflow_scheduled_active_series_gate_routes_due_future_slot(tmp_p
         "FUTURE_RELEASE_DIGEST": "",
         "SOURCE_MAIN_SHA": "",
         "GITHUB_SHA": "b" * 40,
+        "INPUT_RECOVER_STALE": "false",
         "GITHUB_OUTPUT": str(out_file),
         "FRESHNESS_PATH": str(freshness_file),
         "MAX_PUBLICATION_LAG_MINUTES": "360",
@@ -166,6 +175,18 @@ def test_quiz_workflow_scheduled_active_series_gate_routes_due_future_slot(tmp_p
         "STATE_DIR": str(state_dir),
         "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
     }
+
+    # A schedule event can never opt into stale-predecessor recovery: the gate
+    # refuses the flag before any freshness or provider work.
+    res_recover = subprocess.run(
+        ["bash", "-e", "-c", gate["run"]],
+        env={**env, "INPUT_RECOVER_STALE": "true"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_recover.returncode != 0
+    assert "exact manual publish-exact-slot opt-in" in res_recover.stderr
 
     # 1. Missing future ledger fails closed to noop-scheduled without calling Telegram.
     out_file.write_text("", encoding="utf-8")

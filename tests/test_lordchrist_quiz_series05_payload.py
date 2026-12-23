@@ -57,7 +57,7 @@ def _assert_series_quality_and_balance(
     expected_series_id: str,
     expected_prefix: str,
     expected_start: datetime,
-    expected_step: timedelta,
+    expected_steps: tuple[timedelta, ...],
     expected_historical_only: int,
     expected_mixed_source: int,
 ) -> GenericReleaseQueue:
@@ -74,8 +74,12 @@ def _assert_series_quality_and_balance(
         assert any(answer_indices[i] != answer_indices[i % period] for i in range(len(answer_indices)))
 
     assert series.items[0].scheduled_at == expected_start
-    for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
-        assert curr.scheduled_at - prev.scheduled_at == expected_step
+    actual_steps = tuple(
+        curr.scheduled_at - prev.scheduled_at for prev, curr in zip(series.items[:-1], series.items[1:], strict=True)
+    )
+    assert actual_steps == expected_steps
+    # Owner regime bounds: never same-day, never longer than three days.
+    assert all(timedelta(days=1) <= step <= timedelta(days=3) for step in actual_steps)
 
     historical_only = [item for item in series.items if item.historical_references and not item.scripture_references]
     mixed_source = [item for item in series.items if item.historical_references and item.scripture_references]
@@ -138,7 +142,9 @@ def _assert_series_quality_and_balance(
 
 
 def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_history() -> None:
-    series05 = quiz.load_quiz_series(SERIES_05_PATH)
+    # The active Series 05 calendar is the digest-pinned v2 successor; v1 is
+    # the sealed historical record with identical ids/questions.
+    series05 = quiz.load_quiz_series(quiz.series_v2_spec_path("lordchrist-quiz-series-05"))
     series06 = quiz.load_quiz_series(SERIES_06_PATH)
     series07 = quiz.load_quiz_series(SERIES_07_PATH)
 
@@ -147,7 +153,7 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         expected_series_id="lordchrist-quiz-series-05",
         expected_prefix="lordchrist-quiz-s05-",
         expected_start=datetime(2026, 12, 22, 15, 0, tzinfo=MSK),
-        expected_step=timedelta(days=2),
+        expected_steps=(timedelta(days=1),) * 9,
         expected_historical_only=3,
         expected_mixed_source=1,
     )
@@ -155,8 +161,9 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series06,
         expected_series_id="lordchrist-quiz-series-06",
         expected_prefix="lordchrist-quiz-s06-",
-        expected_start=datetime(2027, 1, 10, 15, 0, tzinfo=MSK),
-        expected_step=timedelta(days=1),
+        expected_start=datetime(2027, 1, 1, 15, 0, tzinfo=MSK),
+        # Christmas intensive daily through 2027-01-07, then the 2-3 day regime.
+        expected_steps=(timedelta(days=1),) * 6 + (timedelta(days=2),) * 3,
         expected_historical_only=4,
         expected_mixed_source=1,
     )
@@ -164,15 +171,15 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series07,
         expected_series_id="lordchrist-quiz-series-07",
         expected_prefix="lordchrist-quiz-s07-",
-        expected_start=datetime(2027, 1, 20, 15, 0, tzinfo=MSK),
-        expected_step=timedelta(days=1),
+        expected_start=datetime(2027, 1, 15, 15, 0, tzinfo=MSK),
+        expected_steps=(timedelta(days=2),) * 9,
         expected_historical_only=2,
         expected_mixed_source=0,
     )
-    # Seasonal order: all 30 Christmas/Epiphany items complete in Jan before February.
+    # Owner regime: daily through 2027-01-07, then 2-3 day gaps to the S07 finale.
     assert series06.items[0].scheduled_at - series05.items[-1].scheduled_at == timedelta(days=1)
-    assert series07.items[0].scheduled_at - series06.items[-1].scheduled_at == timedelta(days=1)
-    assert series07.items[-1].scheduled_at.month == 1
+    assert series07.items[0].scheduled_at - series06.items[-1].scheduled_at == timedelta(days=2)
+    assert series07.items[-1].scheduled_at == datetime(2027, 2, 2, 15, 0, tzinfo=MSK)
 
     # Charnock V4 recovery slots run 12:05-13:59 Europe/Moscow; keep all quiz dispatch windows disjoint.
     charnock_path = (

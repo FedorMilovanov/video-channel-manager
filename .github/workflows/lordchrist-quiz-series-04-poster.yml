@@ -66,6 +66,11 @@ on:
         description: Exact publication_id (publish-exact-slot or reconcile-outcome)
         required: false
         type: string
+      recover_stale_predecessors:
+        description: Skip only deadline-expired strict-next predecessors before the exact manual future slot (publish-exact-slot future dispatch only)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -260,12 +265,18 @@ jobs:
           FUTURE_SERIES_ID: ${{ inputs.series_id || '' }}
           FUTURE_RELEASE_DIGEST: ${{ inputs.release_digest || '' }}
           SOURCE_MAIN_SHA: ${{ inputs.source_main_sha || '' }}
+          INPUT_RECOVER_STALE: ${{ inputs.recover_stale_predecessors || false }}
         shell: bash
         run: |
           set -euo pipefail
           OPERATION="$INPUT_OPERATION"
           DISPATCH_MODE="manual"
           EXACT_SLOT_ID=""
+          RECOVER_STALE="false"
+          if [[ "$INPUT_RECOVER_STALE" == "true" && ( "$EVENT_NAME" != "workflow_dispatch" || "$INPUT_OPERATION" != "publish-exact-slot" ) ]]; then
+            echo "stale predecessor recovery is an exact manual publish-exact-slot opt-in" >&2
+            exit 3
+          fi
           if [[ "$EVENT_NAME" == "schedule" ]]; then
             activation_path="content/telegram/lordchrist/quiz/active-series.json"
             if [[ -f "$activation_path" ]]; then
@@ -450,6 +461,7 @@ jobs:
                   echo "future dispatch confirmation does not match the exact slot" >&2
                   exit 3
                 }
+                RECOVER_STALE="$INPUT_RECOVER_STALE"
                 OPERATION="publish-future"
               else
               [[ "$EVENT_NAME" == "workflow_dispatch" && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s04-[a-z0-9-]+$ ]] || {
@@ -534,6 +546,7 @@ jobs:
           echo "source_main_sha=$SOURCE_MAIN_SHA" >> "$GITHUB_OUTPUT"
           echo "publication_id=$PUBLICATION_ID" >> "$GITHUB_OUTPUT"
           echo "confirm=$CONFIRM" >> "$GITHUB_OUTPUT"
+          echo "recover_stale_predecessors=$RECOVER_STALE" >> "$GITHUB_OUTPUT"
           release_path="content/telegram/lordchrist/quiz/$SERIES_ID-runtime.json"
           ledger_series="$SERIES_ID"
           if [[ "$OPERATION" == "publish" || "$OPERATION" == "reconcile-outcome" ]]; then
@@ -655,17 +668,23 @@ jobs:
           SOURCE_MAIN_SHA: ${{ steps.gate.outputs.source_main_sha }}
           PUBLICATION_ID: ${{ steps.gate.outputs.publication_id }}
           CONFIRM: ${{ steps.gate.outputs.confirm }}
+          RECOVER_STALE_PREDECESSORS: ${{ steps.gate.outputs.recover_stale_predecessors }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p .runtime
+          RECOVER_ARGS=()
+          if [[ "$RECOVER_STALE_PREDECESSORS" == "true" ]]; then
+            RECOVER_ARGS+=(--recover-stale-predecessors)
+          fi
           python -m video_channel_manager.lordchrist_quiz_receiver \
             --series-id "$FUTURE_SERIES_ID" --publication-id "$PUBLICATION_ID" \
             --release-digest "$FUTURE_RELEASE_DIGEST" --source-main-sha "$SOURCE_MAIN_SHA" \
             --confirm "$CONFIRM" --state-checkout "$STATE_DIR" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
-            --workflow-sha "$WORKFLOW_SHA" --outcome .runtime/lordchrist-quiz-future-outcome.json
+            --workflow-sha "$WORKFLOW_SHA" --outcome .runtime/lordchrist-quiz-future-outcome.json \
+            "${RECOVER_ARGS[@]}"
 
       - name: Preserve exact future quiz outcome if available
         if: always() && steps.gate.outputs.operation == 'publish-future' && steps.future_send.outcome != 'skipped'
