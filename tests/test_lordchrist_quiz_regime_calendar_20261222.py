@@ -366,3 +366,27 @@ def test_full_regime_chain_is_daily_through_jan7_then_two_to_three_days() -> Non
         end = start + timedelta(minutes=360)
         for c_start, c_end in windows:
             assert end <= c_start or start >= c_end, item.publication_id
+
+
+def test_poster_workflow_manual_stale_recovery_is_an_exact_opt_in() -> None:
+    """Missed future slots recover only through an explicit manual dispatch.
+
+    The scheduled control plane can never skip a missed slot on its own: the
+    recovery flag exists once, is set only by the manual publish-exact-slot
+    future branch, and is refused for schedule events or other operations.
+    """
+    workflow = Path(".github/workflows/lordchrist-quiz-series-04-poster.yml").read_text(encoding="utf-8")
+    assert "recover_stale_predecessors:" in workflow
+    assert "type: boolean" in workflow
+    assert "default: false" in workflow
+    assert "stale predecessor recovery is an exact manual publish-exact-slot opt-in" in workflow, (
+        "the gate must refuse the flag outside an exact manual publish-exact-slot"
+    )
+    assert 'INPUT_RECOVER_STALE" == "true" && ( "$EVENT_NAME" != "workflow_dispatch"' in workflow
+    assert workflow.count('RECOVER_STALE="$INPUT_RECOVER_STALE"') == 1, (
+        "only the manual future exact-slot branch may opt in"
+    )
+    assert 'echo "recover_stale_predecessors=$RECOVER_STALE" >> "$GITHUB_OUTPUT"' in workflow
+    assert "RECOVER_STALE_PREDECESSORS: ${{ steps.gate.outputs.recover_stale_predecessors }}" in workflow
+    assert "RECOVER_ARGS+=(--recover-stale-predecessors)" in workflow
+    assert '"${RECOVER_ARGS[@]}"' in workflow
