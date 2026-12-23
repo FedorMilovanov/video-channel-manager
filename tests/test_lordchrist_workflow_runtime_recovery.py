@@ -389,6 +389,7 @@ def test_quiz_workflow_skip_stale_operation_is_exact_locked_and_provider_free(tm
         "FUTURE_RELEASE_DIGEST": activation["release_digest"],
         "SOURCE_MAIN_SHA": sha,
         "GITHUB_SHA": sha,
+        "INPUT_RECOVER_STALE": "false",
         "GITHUB_OUTPUT": str(out_file),
         "FRESHNESS_PATH": str(tmp_path / "freshness.json"),
         "MAX_PUBLICATION_LAG_MINUTES": "360",
