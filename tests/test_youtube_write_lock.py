@@ -266,7 +266,6 @@ def test_crash_after_atomic_lock_link_is_recovered_without_replay(tmp_path: Path
     assert not lock_path.exists()
 
 
-
 def test_pid_reuse_never_reclaims_a_lock_owned_by_another_live_process(tmp_path: Path, monkeypatch) -> None:
     lock_path = tmp_path / "youtube.lock"
     payload = {
