@@ -89,7 +89,7 @@ def stable_key_mutation_lock(stable_journal: Path) -> Iterator[Path]:
         except (OSError, ValueError, UploadPlanError) as exc:
             raise UploadPlanError(
                 f"Stable upload lock has legacy or incomplete metadata: {lock_path}. "
-                "Inspect the prior owner before manual recovery; it was not removed."
+                "Lock metadata identity is unrecognized; inspect the prior owner before manual recovery; it was not removed."
             ) from exc
         if (
             not isinstance(existing_lock, dict)
@@ -105,7 +105,7 @@ def stable_key_mutation_lock(stable_journal: Path) -> Iterator[Path]:
             or not existing_lock["started_at"].strip()
         ):
             raise UploadPlanError(
-                f"Stable upload lock identity is unrecognized: {lock_path}. "
+                f"Stable upload identity is already locked: {lock_path}. "
                 "Inspect the prior owner before manual recovery; it was not removed."
             )
 
