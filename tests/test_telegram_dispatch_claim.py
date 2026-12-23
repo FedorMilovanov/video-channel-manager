@@ -293,6 +293,14 @@ def test_paths_bind_future_quiz_series_05_to_99(release, publication, ledger):
         (
             "lord-god-strength",
             "state/lordchrist-telegram",
+            "lordchrist-quiz-series-05-v3",
+            "lordchrist-quiz-s05-test",
+            "777",
+            "1",
+        ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
             "lordchrist-quiz-series-05-v1/../x",
             "lordchrist-quiz-s05-test",
             "777",

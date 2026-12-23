@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate, initialize state, publish due quiz, publish exact slot, or reconcile archived outcome
+        description: Validate, initialize state, publish due quiz, publish exact slot, skip an expired future slot, or reconcile archived outcome
         required: true
         default: validate
         type: choice
@@ -36,8 +36,9 @@ on:
           - reconcile-outcome
           - activate-trainer-successor
           - activate-future-v2
+          - skip-stale
       confirm:
-        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>, ACTIVATE-TRAINER:@lordchrist:<candidate sha256>:<ledger snapshot sha256>, or ACTIVATE-QUIZ-V2:@lordchrist:<series_id>:<candidate sha256>:<ledger snapshot sha256>
+        description: INITIALIZE:@lordchrist:lordchrist-quiz-series-04, PUBLISH:@lordchrist:lordchrist-quiz-series-04, PUBLISH-SLOT:@lordchrist:<series_id>:<publication_id>, RECOVER-LORDCHRIST-QUIZ:<run_id>:<attempt>:<publication_id>, ACTIVATE-TRAINER:@lordchrist:<candidate sha256>:<ledger snapshot sha256>, ACTIVATE-QUIZ-V2:@lordchrist:<series_id>:<candidate sha256>:<ledger snapshot sha256>, or SKIP-STALE:@lordchrist:<series_id>
         required: false
         type: string
       source_run_id:
@@ -244,7 +245,7 @@ jobs:
           }
 
       - name: Check out durable quiz state read-only for release selection
-        if: github.event_name == 'schedule' || inputs.operation == 'publish' || inputs.operation == 'publish-exact-slot' || inputs.operation == 'reconcile-outcome'
+        if: github.event_name == 'schedule' || inputs.operation == 'publish' || inputs.operation == 'publish-exact-slot' || inputs.operation == 'reconcile-outcome' || inputs.operation == 'skip-stale'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: state/lordchrist-telegram
@@ -318,7 +319,25 @@ jobs:
                   CONFIRM="PUBLISH-SLOT:@lordchrist:$FUTURE_SERIES_ID:$PUBLICATION_ID"
                   DISPATCH_MODE="scheduled"
                 else
-                  OPERATION="noop-scheduled"
+                  freshness_reason="$(python - "$FRESHNESS_PATH" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(d.get("reason") or "")
+          PY
+                  )"
+                  if [[ "$freshness_reason" == "publication_too_stale" ]]; then
+                    # A strict-next slot whose freshness window already closed
+                    # can never publish and would wedge every later slot behind
+                    # it; route to the provider-free stale-skip writer instead
+                    # of a silent noop. No provider access happens here.
+                    OPERATION="skip-stale"
+                    FUTURE_SERIES_ID="$active_series_id"
+                    FUTURE_RELEASE_DIGEST="$active_digest"
+                    SOURCE_MAIN_SHA="$GITHUB_SHA"
+                    DISPATCH_MODE="scheduled"
+                  else
+                    OPERATION="noop-scheduled"
+                  fi
                 fi
               fi
             else
@@ -332,6 +351,40 @@ jobs:
                 echo "noop-scheduled is schedule-only" >&2
                 exit 3
               }
+              ;;
+            skip-stale)
+              [[ "$EVENT_NAME" == "schedule" || "$EVENT_NAME" == "workflow_dispatch" ]] || {
+                echo "skip-stale requires schedule or exact workflow_dispatch" >&2
+                exit 3
+              }
+              [[ "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ ]] || {
+                echo "skip-stale requires an exact Series 05–99 identity" >&2
+                exit 3
+              }
+              [[ "$FUTURE_RELEASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$SOURCE_MAIN_SHA" == "$GITHUB_SHA" ]] || {
+                echo "skip-stale requires the exact release digest and current main SHA" >&2
+                exit 3
+              }
+              if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+                [[ "$CONFIRM" == "SKIP-STALE:@lordchrist:$FUTURE_SERIES_ID" ]] || {
+                  echo "skip-stale confirmation does not match the exact series" >&2
+                  exit 3
+                }
+              fi
+              future_selected="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR")"
+              future_release_version=1
+              if [[ "$future_selected" == *-v2-runtime.json ]]; then
+                future_release_version=2
+              fi
+              selected_digest="$(python -c 'import pathlib, sys; from video_channel_manager import lordchrist_quiz as q; print(q.load_quiz_release(pathlib.Path(sys.argv[1])).digest)' "$future_selected")"
+              [[ "$selected_digest" == "$FUTURE_RELEASE_DIGEST" ]] || {
+                echo "skip-stale release digest differs from the durable selected runtime" >&2
+                exit 3
+              }
+              python -m video_channel_manager.lordchrist_quiz validate-series \
+                --series-id "$FUTURE_SERIES_ID" \
+                --require-execution-authorized \
+                --release-version "$future_release_version"
               ;;
             publish-future)
               [[ "$EVENT_NAME" == "schedule" && "$FUTURE_SERIES_ID" =~ ^lordchrist-quiz-series-(0[5-9]|[1-9][0-9])$ && "$PUBLICATION_ID" =~ ^lordchrist-quiz-s[0-9][0-9]-[a-z0-9-]+$ ]] || {
@@ -501,6 +554,9 @@ jobs:
           elif [[ "$OPERATION" == "activate-future-v2" ]]; then
             release_path="content/telegram/lordchrist/quiz/$FUTURE_SERIES_ID-v2-runtime.json"
             ledger_series="$FUTURE_SERIES_ID"
+          elif [[ "$OPERATION" == "skip-stale" ]]; then
+            release_path="$(python -m video_channel_manager.lordchrist_quiz select-future-runtime --series-id "$FUTURE_SERIES_ID" --state-checkout "$STATE_DIR")"
+            ledger_series="$FUTURE_SERIES_ID"
           fi
           echo "release_path=$release_path" >> "$GITHUB_OUTPUT"
           echo "ledger_relative_path=content/telegram/lordchrist/quiz/$ledger_series-ledger.json" >> "$GITHUB_OUTPUT"
@@ -511,7 +567,7 @@ jobs:
         run: echo "Exact lordchrist quiz series bundle is valid. This operation had no provider access and created no execution authority."
 
       - name: Require exact current-main CI proof before state/provider path
-        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'register-future' || steps.gate.outputs.operation == 'publish-future' || steps.gate.outputs.operation == 'activate-trainer-successor' || steps.gate.outputs.operation == 'activate-future-v2'
+        if: steps.gate.outputs.operation == 'initialize-state' || steps.gate.outputs.operation == 'publish' || steps.gate.outputs.operation == 'register-future' || steps.gate.outputs.operation == 'publish-future' || steps.gate.outputs.operation == 'activate-trainer-successor' || steps.gate.outputs.operation == 'activate-future-v2' || steps.gate.outputs.operation == 'skip-stale'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -842,6 +898,32 @@ jobs:
             exit 3
           }
           echo "::warning title=lordchrist-quiz-series-04::expired pending quiz item(s) transitioned to skipped in durable ledger"
+
+      - name: Skip expired future quiz slot in durable ledger
+        if: steps.gate.outputs.operation == 'skip-stale'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_multichannel_cli skip-expired \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}"
+
+          git -C "$STATE_DIR" config user.name "lordchrist-quiz[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-quiz@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "${{ steps.gate.outputs.ledger_relative_path }}"
+          if git -C "$STATE_DIR" diff --cached --quiet; then
+            echo "No expired lordchrist future quiz slot to skip."
+            exit 0
+          fi
+          git -C "$STATE_DIR" commit -m "Skip expired lordchrist future quiz slot for run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || {
+            echo "durable lordchrist state branch did not accept expired-slot skip" >&2
+            exit 3
+          }
+          echo "::warning title=lordchrist-quiz-skip-stale::expired pending future quiz slot transitioned to skipped in durable ledger; review_missed_slot applies"
 
       - name: Resolve the next due series quiz
         if: >-
