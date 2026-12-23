@@ -266,7 +266,6 @@ def test_read_json_rejects_truncated_state(tmp_path: Path) -> None:
         read_json(state)
 
 
-
 def test_journal_temp_cleanup_does_not_overlap_a_longer_journal_name(tmp_path: Path) -> None:
     first = tmp_path / "stable.json"
     second = tmp_path / "stable.json.backup"
