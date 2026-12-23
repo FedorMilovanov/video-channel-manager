@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
+import textwrap
 import time
 from pathlib import Path
 
 import pytest
 
+from video_channel_manager.platforms.youtube import write_lock
 from video_channel_manager.platforms.youtube.write_lock import (
     _existing_lock_is_stale,
     _pid_is_running,
@@ -183,3 +187,79 @@ def test_stale_dead_pid_recovery_and_edge_cases(tmp_path: Path, monkeypatch: pyt
 
     monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.kill", raise_perm)
     assert _pid_is_running(12345) is True
+
+
+def _lock_child_env() -> dict[str, str]:
+    env = os.environ.copy()
+    source = str(Path(__file__).resolve().parents[1] / "src")
+    env["PYTHONPATH"] = source + os.pathsep + env.get("PYTHONPATH", "")
+    return env
+
+
+def test_crash_before_atomic_lock_publication_leaves_no_stale_sentinel(tmp_path: Path) -> None:
+    lock_path = tmp_path / "youtube.lock"
+    script = textwrap.dedent(
+        """
+        import os, sys
+        from pathlib import Path
+        from video_channel_manager.platforms.youtube import write_lock
+        write_lock.os.link = lambda *_args, **_kwargs: os._exit(37)
+        with write_lock.local_youtube_write_lock(Path(sys.argv[1]), account="acc", channel_id="chan"):
+            pass
+        """
+    )
+    child = subprocess.run(
+        [sys.executable, "-c", script, str(lock_path)],
+        env=_lock_child_env(),
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert child.returncode == 37, child.stderr
+    assert not lock_path.exists()
+    assert len(list(tmp_path.glob(f".{lock_path.name}.*.tmp"))) == 1
+
+    with local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
+        assert lock_path.exists()
+        assert list(tmp_path.glob(f".{lock_path.name}.*.tmp")) == []
+
+    assert not lock_path.exists()
+
+
+def test_crash_after_atomic_lock_link_is_recovered_without_replay(tmp_path: Path, monkeypatch) -> None:
+    lock_path = tmp_path / "youtube.lock"
+    script = textwrap.dedent(
+        """
+        import os, sys
+        from pathlib import Path
+        from video_channel_manager.platforms.youtube import write_lock
+        original_unlink = Path.unlink
+        lock_path = Path(sys.argv[1])
+        def crash_after_link(path, *args, **kwargs):
+            if path.parent == lock_path.parent and path.name.startswith(f".{lock_path.name}.") and path.suffix == ".tmp":
+                os._exit(38)
+            return original_unlink(path, *args, **kwargs)
+        Path.unlink = crash_after_link
+        with write_lock.local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
+            pass
+        """
+    )
+    child = subprocess.run(
+        [sys.executable, "-c", script, str(lock_path)],
+        env=_lock_child_env(),
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert child.returncode == 38, child.stderr
+    assert lock_path.is_file()
+    assert len(list(tmp_path.glob(f".{lock_path.name}.*.tmp"))) == 1
+    monkeypatch.setattr(write_lock, "_pid_is_running", lambda _pid: False)
+
+    with local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
+        assert json.loads(lock_path.read_text(encoding="utf-8"))["account"] == "acc"
+        assert list(tmp_path.glob(f".{lock_path.name}.*.tmp")) == []
+
+    assert not lock_path.exists()
