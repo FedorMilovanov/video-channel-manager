@@ -241,3 +241,26 @@ def test_release_plan_loader_rejects_duplicate_approval_keys(tmp_path: Path) -> 
 
     with pytest.raises(UploadPlanError, match="duplicate JSON object key"):
         load_json_object(approval)
+
+
+
+def test_stable_key_lock_never_reclaims_incomplete_json_metadata(tmp_path: Path) -> None:
+    journal = tmp_path / "stable.json"
+    lock_path = journal.with_suffix(journal.suffix + ".lock")
+    lock_path.write_text('{"pid": 123, "hostname":', encoding="utf-8")
+    old = time.time() - 120
+    os.utime(lock_path, (old, old))
+
+    with pytest.raises(UploadPlanError, match="legacy or incomplete metadata"):
+        with stable_key_mutation_lock(journal):
+            pytest.fail("incomplete lock metadata must not be reclaimed automatically")
+
+    assert lock_path.read_text(encoding="utf-8") == '{"pid": 123, "hostname":'
+
+
+def test_read_json_rejects_truncated_state(tmp_path: Path) -> None:
+    state = tmp_path / "state.json"
+    state.write_text('{"state":', encoding="utf-8")
+
+    with pytest.raises(UploadPlanError, match="Cannot read JSON"):
+        read_json(state)
