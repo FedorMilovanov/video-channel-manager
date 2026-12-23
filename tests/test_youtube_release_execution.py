@@ -39,7 +39,7 @@ from video_channel_manager.youtube_release_state import (
     prepare_child,
     transition_child,
 )
-from video_channel_manager.youtube_stable_state import read_json, write_json_atomic
+from video_channel_manager.youtube_stable_state import read_json, stable_key_mutation_lock, write_json_atomic
 from video_channel_manager.youtube_upload_plan import (
     UploadPlanError,
     build_intent,
