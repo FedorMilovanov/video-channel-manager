@@ -31,7 +31,7 @@
     "lordchrist-quiz-s05-origen-chrysostom-star": {
       "publication_id": "lordchrist-quiz-s05-origen-chrysostom-star",
       "provider_payload_sha256": "sha256:c9d92a97b17bd9b3a7cf8c544c3415a59ac212dd16b19ea3d63861cd8115c1c9",
-      "state": "pending",
+      "state": "skipped",
       "provider_effect": "impossible",
       "intent_id": null,
       "dispatch_mode": null,
@@ -47,7 +47,7 @@
       "actual_chat_username": null,
       "bot_id": null,
       "bot_username": null,
-      "last_error": null
+      "last_error": "publication freshness deadline expired at 2026-12-23T18:00:00+00:00 before dispatch"
     },
     "lordchrist-quiz-s05-hosea11-exodus-typology": {
       "publication_id": "lordchrist-quiz-s05-hosea11-exodus-typology",
