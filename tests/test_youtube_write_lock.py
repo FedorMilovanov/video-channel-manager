@@ -110,15 +110,25 @@ def test_old_incomplete_lock_is_stale(tmp_path: Path) -> None:
 def test_release_does_not_remove_replacement_lock(tmp_path: Path) -> None:
     lock_path = tmp_path / "youtube.lock"
 
+    replaced = False
     with local_youtube_write_lock(lock_path, account="legendary-poet", channel_id="channel"):
-        lock_path.unlink()
-        lock_path.write_text(
-            json.dumps({"pid": os.getpid(), "nonce": "replacement", "hostname": "replacement-host"}),
-            encoding="utf-8",
-        )
+        try:
+            lock_path.unlink()
+        except PermissionError:
+            # Windows keeps the lock file open while the OS guard is held.
+            assert lock_path.exists()
+        else:
+            replaced = True
+            lock_path.write_text(
+                json.dumps({"pid": os.getpid(), "nonce": "replacement", "hostname": "replacement-host"}),
+                encoding="utf-8",
+            )
 
-    assert lock_path.exists()
-    lock_path.unlink()
+    if replaced:
+        assert lock_path.exists()
+        lock_path.unlink()
+    else:
+        assert not lock_path.exists()
 
 
 def test_lock_rejects_blank_identity(tmp_path: Path) -> None:
@@ -158,7 +168,8 @@ def test_stale_dead_pid_recovery_and_edge_cases(tmp_path: Path, monkeypatch: pyt
     bad_type_lock.write_text(json.dumps({"pid": []}), encoding="utf-8")
     assert _existing_lock_is_stale(bad_type_lock, invalid_grace_seconds=0.0) is True
 
-    # POSIX os.kill branches (ProcessLookupError -> False, PermissionError -> True).
+    # Exercise POSIX os.kill branches explicitly even when the suite runs on Windows.
+    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.name", "posix")
     monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock._pid_is_running", _pid_is_running)
 
     def raise_lookup(_pid: int, _sig: int) -> None:
