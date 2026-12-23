@@ -220,11 +220,11 @@ def test_crash_before_atomic_lock_publication_leaves_no_stale_sentinel(tmp_path:
     )
     assert child.returncode == 37, child.stderr
     assert not lock_path.exists()
-    assert len(list(tmp_path.glob(f".{lock_path.name}.*.tmp"))) == 1
+    assert len(list(tmp_path.glob(f"{write_lock._lock_temp_prefix(lock_path)}*.tmp"))) == 1
 
     with local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
         assert lock_path.exists()
-        assert list(tmp_path.glob(f".{lock_path.name}.*.tmp")) == []
+        assert list(tmp_path.glob(f"{write_lock._lock_temp_prefix(lock_path)}*.tmp")) == []
 
     assert not lock_path.exists()
 
@@ -239,7 +239,7 @@ def test_crash_after_atomic_lock_link_is_recovered_without_replay(tmp_path: Path
         original_unlink = Path.unlink
         lock_path = Path(sys.argv[1])
         def crash_after_link(path, *args, **kwargs):
-            if path.parent == lock_path.parent and path.name.startswith(f".{lock_path.name}.") and path.suffix == ".tmp":
+            if path.parent == lock_path.parent and path.name.startswith(write_lock._lock_temp_prefix(lock_path)) and path.suffix == ".tmp":
                 os._exit(38)
             return original_unlink(path, *args, **kwargs)
         Path.unlink = crash_after_link
@@ -257,12 +257,12 @@ def test_crash_after_atomic_lock_link_is_recovered_without_replay(tmp_path: Path
     )
     assert child.returncode == 38, child.stderr
     assert lock_path.is_file()
-    assert len(list(tmp_path.glob(f".{lock_path.name}.*.tmp"))) == 1
+    assert len(list(tmp_path.glob(f"{write_lock._lock_temp_prefix(lock_path)}*.tmp"))) == 1
     monkeypatch.setattr(write_lock, "_pid_is_running", lambda _pid: False)
 
     with local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
         assert json.loads(lock_path.read_text(encoding="utf-8"))["account"] == "acc"
-        assert list(tmp_path.glob(f".{lock_path.name}.*.tmp")) == []
+        assert list(tmp_path.glob(f"{write_lock._lock_temp_prefix(lock_path)}*.tmp")) == []
 
     assert not lock_path.exists()
 
