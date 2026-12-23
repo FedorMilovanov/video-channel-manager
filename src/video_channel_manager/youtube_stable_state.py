@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -37,14 +40,17 @@ def write_new_json(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def _journal_temp_prefix(path: Path) -> str:
+    """Give each exact stable journal a non-overlapping temporary-file namespace."""
+    digest = hashlib.sha256(os.fsencode(str(path.resolve()))).hexdigest()
+    return f".vcm-youtube-journal-{digest}."
+
+
 def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     """Durably replace mutable JSON without exposing a partial target file."""
-    import os
-    import tempfile
-
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{path.name}.",
+        prefix=_journal_temp_prefix(path),
         suffix=".tmp",
         dir=path.parent,
     )
@@ -124,7 +130,7 @@ def stable_key_mutation_lock(stable_journal: Path) -> Iterator[Path]:
         # A process can die after writing/fsyncing its unique temporary
         # journal but before the atomic replace. Once this exclusive lock
         # is held, no compliant writer can still own one of these files.
-        for abandoned in stable_journal.parent.glob(f".{stable_journal.name}.*.tmp"):
+        for abandoned in stable_journal.parent.glob(f"{_journal_temp_prefix(stable_journal)}*.tmp"):
             try:
                 abandoned.unlink(missing_ok=True)
             except OSError as exc:
