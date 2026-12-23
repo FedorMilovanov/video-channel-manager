@@ -311,3 +311,82 @@ def test_recovery_slots_follow_series07_with_two_day_cadence() -> None:
         assert entry["proposed_scheduled_at"] == spec.scheduled_at.isoformat()
         candidate = quiz.build_quiz_candidate(profile, spec, binding)
         assert entry["candidate_digest"] == candidate.candidate_digest()
+
+
+def test_full_regime_chain_is_daily_through_jan7_then_two_to_three_days() -> None:
+    """S05 v2 → S06 → S07 → S04 recovery spell the owner's regime end to end."""
+    s05 = _v2()
+    s06 = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-06"))
+    s07 = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-07"))
+    recovery = [
+        quiz.load_quiz_spec(QUIZ_DIR / f"lordchrist-quiz-recovery-s04-{name}.json")
+        for name in ("melchizedek-greater", "one-sacrifice", "adam-christ")
+    ]
+
+    items = [*s05.items, *s06.items, *s07.items, *recovery]
+    days = [item.scheduled_at.astimezone(MSK).date() for item in items]
+    assert len(set(days)) == len(days), "never two quizzes on one Moscow day"
+
+    # Christmas intensive: exactly one quiz on every calendar day 22.12..07.01.
+    intensive_end = date(2027, 1, 7)
+    expected_intensive = [
+        date(2026, 12, 22) + timedelta(days=n) for n in range((intensive_end - date(2026, 12, 22)).days + 1)
+    ]
+    assert [d for d in days if d <= intensive_end] == expected_intensive
+
+    # After 07.01 every gap is 2-3 days, through the last recovery slot.
+    after = [d for d in days if d > intensive_end]
+    gaps = [b - a for a, b in zip([intensive_end, *after[:-1]], after, strict=True)]
+    assert gaps, "regime must continue after the intensive"
+    assert all(timedelta(days=2) <= gap <= timedelta(days=3) for gap in gaps)
+    assert after[-1] == date(2027, 2, 8)
+
+    # The read-only sequential continuation contract agrees with the chain.
+    report = quiz.check_sequential_continuation()
+    assert report["sequential_non_burst_ok"] is True
+    assert report["series"]["lordchrist-quiz-series-05"]["last_local_date"] == "2026-12-31"
+    assert report["series"]["lordchrist-quiz-series-06"]["first_local_date"] == "2027-01-01"
+    assert report["series"]["lordchrist-quiz-series-07"]["last_local_date"] == "2027-02-02"
+
+    # Every quiz window (15:00 MSK, +360 min) stays clear of Charnock V4 (12:05-13:59).
+    charnock = json.loads(
+        (QUIZ_DIR.parent / "telegraph-v1/charnock/charnock-recovery-calendar-v4-20261219.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    windows = [
+        (
+            datetime.fromisoformat(f"{slot['scheduled_on_moscow']}T12:05:00+03:00"),
+            datetime.fromisoformat(f"{slot['scheduled_on_moscow']}T14:00:00+03:00"),
+        )
+        for slot in charnock["slots"]
+    ]
+    for item in items:
+        start = item.scheduled_at
+        end = start + timedelta(minutes=360)
+        for c_start, c_end in windows:
+            assert end <= c_start or start >= c_end, item.publication_id
+
+
+def test_poster_workflow_manual_stale_recovery_is_an_exact_opt_in() -> None:
+    """Missed future slots recover only through an explicit manual dispatch.
+
+    The scheduled control plane can never skip a missed slot on its own: the
+    recovery flag exists once, is set only by the manual publish-exact-slot
+    future branch, and is refused for schedule events or other operations.
+    """
+    workflow = Path(".github/workflows/lordchrist-quiz-series-04-poster.yml").read_text(encoding="utf-8")
+    assert "recover_stale_predecessors:" in workflow
+    assert "type: boolean" in workflow
+    assert "default: false" in workflow
+    assert "stale predecessor recovery is an exact manual publish-exact-slot opt-in" in workflow, (
+        "the gate must refuse the flag outside an exact manual publish-exact-slot"
+    )
+    assert 'INPUT_RECOVER_STALE" == "true" && ( "$EVENT_NAME" != "workflow_dispatch"' in workflow
+    assert workflow.count('RECOVER_STALE="$INPUT_RECOVER_STALE"') == 1, (
+        "only the manual future exact-slot branch may opt in"
+    )
+    assert 'echo "recover_stale_predecessors=$RECOVER_STALE" >> "$GITHUB_OUTPUT"' in workflow
+    assert "RECOVER_STALE_PREDECESSORS: ${{ steps.gate.outputs.recover_stale_predecessors }}" in workflow
+    assert "RECOVER_ARGS+=(--recover-stale-predecessors)" in workflow
+    assert '"${RECOVER_ARGS[@]}"' in workflow

@@ -285,7 +285,7 @@ def dispatch_state_paths(
             return root / "quiz/lordchrist-quiz-series-04-ledger.json", root / "quiz-series-dispatches" / run
         # Resolve future series to their own protected ledger, but never grant
         # authority: editorial HOLD and the verified release/intent remain in force.
-        series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v1", release_id)
+        series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v[12]", release_id)
         if (
             series
             and re.fullmatch(r"lordchrist-quiz-[a-z0-9][a-z0-9-]{3,80}", publication_id)

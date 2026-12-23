@@ -87,9 +87,12 @@ def test_s06_s07_sequential_continuation_preserves_hold_and_non_burst_dates(
     s06 = report["series"]["lordchrist-quiz-series-06"]
     s07 = report["series"]["lordchrist-quiz-series-07"]
 
-    assert (s05["first_local_date"], s05["last_local_date"]) == ("2026-12-22", "2027-01-09")
-    assert (s06["first_local_date"], s06["last_local_date"]) == ("2027-01-10", "2027-01-19")
-    assert (s07["first_local_date"], s07["last_local_date"]) == ("2027-01-20", "2027-01-29")
+    # Active calendars under the 2026-12-22 owner regime: S05 v2 daily through
+    # 2026-12-31, S06 daily through 2027-01-07 then 2-3 day gaps, S07 every 2
+    # days to 2027-02-02.
+    assert (s05["first_local_date"], s05["last_local_date"]) == ("2026-12-22", "2026-12-31")
+    assert (s06["first_local_date"], s06["last_local_date"]) == ("2027-01-01", "2027-01-13")
+    assert (s07["first_local_date"], s07["last_local_date"]) == ("2027-01-15", "2027-02-02")
 
     assert s05["release_authorized"] is True
     for held_summary in (s06, s07):
