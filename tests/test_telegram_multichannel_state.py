@@ -490,7 +490,10 @@ def test_save_ledger_retries_only_transient_windows_replace_denial(tmp_path, mon
     assert state.load_ledger(path, release) == ledger
     assert list(tmp_path.glob("*.tmp")) == []
 
-def test_save_ledger_rejects_distinct_stale_snapshot_without_losing_committed_update(tmp_path):
+
+def test_save_ledger_rejects_distinct_stale_snapshot_without_losing_committed_update(
+    tmp_path,
+):
     from video_channel_manager.telegram_multichannel_state import (
         load_ledger_snapshot,
         save_ledger,
