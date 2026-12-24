@@ -34,10 +34,29 @@ def read_json(path: Path) -> dict[str, Any]:
 
 
 def write_new_json(path: Path, payload: dict[str, Any]) -> None:
-    if path.exists():
-        raise UploadPlanError(f"Refusing to overwrite immutable evidence: {path}")
+    """Publish immutable JSON once, without a check-then-write race or partial target."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=path.parent,
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            # Same-directory hard-link creation is atomic and fails if the
+            # immutable destination already exists; os.replace would overwrite it.
+            os.link(temporary, path)
+        except FileExistsError as exc:
+            raise UploadPlanError(f"Refusing to overwrite immutable evidence: {path}") from exc
+        except OSError as exc:
+            raise UploadPlanError(f"Cannot atomically publish immutable evidence {path}: {exc}") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _journal_temp_prefix(path: Path) -> str:
