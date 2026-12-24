@@ -1170,16 +1170,17 @@ def test_inspect_claim_diagnoses_an_interrupted_send_without_resend(
         _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")
 
 
-def test_process_crash_after_provider_boundary_keeps_remote_claim_and_blocks_reentry(
+
+def test_process_crash_after_fake_provider_execution_keeps_remote_claim_and_blocks_reentry(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    profile, release, ledger, envelope = _prepared_runtime()
+    profile, release, ledger, envelope = _prepared_runtime(media_kind="photo")
     root, origin, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
     profile_path = tmp_path / "profile.json"
     release_path = tmp_path / "release.json"
     envelope_path = tmp_path / "envelope.json"
     output_path = tmp_path / "first-outcome.json"
-    marker = tmp_path / "provider-boundary.txt"
+    marker = tmp_path / "fake-provider-invoked.txt"
     profile_path.write_text(profile.model_dump_json(), encoding="utf-8")
     save_release(release_path, release)
     envelope_path.write_text(envelope.model_dump_json(), encoding="utf-8")
@@ -1197,7 +1198,6 @@ def test_process_crash_after_provider_boundary_keeps_remote_claim_and_blocks_ree
         import os, sys
         from pathlib import Path
         from video_channel_manager.telegram_channel_profile import load_channel_profile
-        from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
         from video_channel_manager.telegram_multichannel_cli import _send_persisted_once
         from video_channel_manager.telegram_multichannel_release import load_release
         from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
@@ -1209,12 +1209,15 @@ def test_process_crash_after_provider_boundary_keeps_remote_claim_and_blocks_ree
         envelope = GenericDispatchEnvelope.model_validate_json(Path(sys.argv[4]).read_text(encoding="utf-8"))
         marker = Path(sys.argv[5])
         cli._require_state_origin = lambda _root: None
+        os.environ[profile.bot_token_env] = "offline-test-token"
 
-        def crash_after_provider_boundary(*_args, **_kwargs):
-            marker.write_text("provider_boundary_entered", encoding="utf-8")
+        def fake_provider_executes_then_crashes(*_args, **_kwargs):
+            marker.write_text("fake_provider_invoked", encoding="utf-8")
             os._exit(47)
 
-        cli._send_exact_payload = crash_after_provider_boundary
+        # Keep the real dispatch/claim path. Replace only the provider adapter
+        # reached by _send_exact_payload after durable remote claim consumption.
+        cli.send_photo_once = fake_provider_executes_then_crashes
         _send_persisted_once(profile, release, ledger_path, envelope, Path(sys.argv[6]))
         """
     )
@@ -1240,7 +1243,7 @@ def test_process_crash_after_provider_boundary_keeps_remote_claim_and_blocks_ree
         check=False,
     )
     assert child.returncode == 47, child.stderr
-    assert marker.read_text(encoding="utf-8") == "provider_boundary_entered"
+    assert marker.read_text(encoding="utf-8") == "fake_provider_invoked"
     assert not output_path.exists()
 
     fresh = tmp_path / "fresh-state"
@@ -1259,10 +1262,10 @@ def test_process_crash_after_provider_boundary_keeps_remote_claim_and_blocks_ree
     assert claim_path.with_suffix(".meta.json").is_file()
 
     def forbidden_second_provider_call(*_args, **_kwargs):
-        pytest.fail("a persisted remote claim must block a second provider call")
+        pytest.fail("a persisted remote claim must block a second fake-provider call")
 
     monkeypatch.setattr(
-        "video_channel_manager.telegram_multichannel_cli._send_exact_payload",
+        "video_channel_manager.telegram_multichannel_cli.send_photo_once",
         forbidden_second_provider_call,
     )
     with pytest.raises(ValueError, match="already claimed"):
