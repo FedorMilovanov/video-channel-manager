@@ -355,9 +355,8 @@ def _setup_workspace(
     )
     if activate_v8:
         (ws / publisher.V8_QUEUE_PATH).write_text(v8_queue.model_dump_json(indent=2) + "\n", encoding="utf-8")
-        (ws / publisher.V8_REVIEW_PATH).write_text(
-            json.dumps(v8_review_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        v8_review_bytes = (json.dumps(v8_review_doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        (ws / publisher.V8_REVIEW_PATH).write_bytes(v8_review_bytes)
         (ws / publisher.V8_ACTIVATION_PATH).write_text(json.dumps(v8_activation_doc, indent=2) + "\n", encoding="utf-8")
 
     bare = tmp_path / "remote.git"

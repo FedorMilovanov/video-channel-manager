@@ -527,7 +527,8 @@ def _load_exact_preaccepted_source(
     root: Path, sha: str, *, track: _BatchTrackSpec = _V7_BATCH_TRACK
 ) -> BatchReleaseContext:
     """Rebind the upstream acceptance to the clean, tracked scheduled checkout."""
-    _require_canonical_batch_track(track)
+    if track != _V9_INTENT_TRACK:
+        _require_canonical_batch_track(track)
     root = root.resolve()
     if (
         Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root
@@ -536,12 +537,19 @@ def _load_exact_preaccepted_source(
     ):
         raise ValueError("preaccepted batch requires clean exact source checkout")
     tracked = (track.activation_path, track.queue_path, track.review_path)
-    if track == _V8_BATCH_TRACK:
+    if track in (_V8_BATCH_TRACK, _V9_INTENT_TRACK):
         tracked = tracked + (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH, V8_CANDIDATE_PATH)
+    if track == _V9_INTENT_TRACK:
+        tracked = tracked + (V8_ACTIVATION_PATH, V8_QUEUE_PATH, V8_REVIEW_PATH, V9_CANDIDATE_PATH)
     for path in tracked:
         if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
             raise ValueError("preaccepted batch requires tracked exact source inputs")
-    active = load_v8_release_context(root) if track == _V8_BATCH_TRACK else load_batch_release_context(root)
+    if track == _V9_INTENT_TRACK:
+        active = inspect_v9_release_context(root)
+    elif track == _V8_BATCH_TRACK:
+        active = load_v8_release_context(root)
+    else:
+        active = load_batch_release_context(root)
     if active is None or active.activation_version != 2:
         raise ValueError("preaccepted batch requires an exact version 2 activation")
     return active
@@ -2133,6 +2141,7 @@ def _send_committed_batch(
     root_queue: QuoteV6NativeQueue | None = None,
     root_ledger: TelegramLedger | None = None,
     root_ledger_bytes: bytes | None = None,
+    v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> dict[str, Any]:
     """Dispatch one committed scheduled batch item under the shared writer lock.
 
@@ -2141,8 +2150,26 @@ def _send_committed_batch(
     package: it rechecks release admission, calendar and quality immediately
     before the single provider call. Any post-claim failure requires reconciliation.
     """
-    _require_canonical_batch_track(track)
-    if track == _V8_BATCH_TRACK:
+    if track != _V9_INTENT_TRACK:
+        _require_canonical_batch_track(track)
+        if v9_ancestors is not None:
+            raise ValueError("v9 ancestors are only valid for the v9 send path")
+    if track == _V9_INTENT_TRACK:
+        if v9_ancestors is None or len(v9_ancestors) != 3:
+            raise ValueError("v9 batch dispatch requires exact v6, v7 and v8 ancestors")
+        v6, v7, v8 = v9_ancestors
+        if (
+            not isinstance(v6[0], QuoteV6NativeQueue)
+            or not isinstance(v6[1], TelegramLedger)
+            or not isinstance(v7[0], QuoteBatchQueue)
+            or not isinstance(v7[1], QuoteBatchLedger)
+            or not isinstance(v8[0], QuoteBatchQueue)
+            or not isinstance(v8[1], QuoteBatchLedger)
+            or v6 != (root_queue, root_ledger, root_ledger_bytes)
+            or v8 != (predecessor_queue, predecessor_ledger, predecessor_ledger_bytes)
+        ):
+            raise ValueError("v9 batch dispatch requires correctly typed exact ancestors")
+    elif track == _V8_BATCH_TRACK:
         if (
             root_queue is None
             or root_ledger is None
@@ -2211,16 +2238,50 @@ def _send_committed_batch(
             )
             if (root.resolve() / STATE_PATH / STATE_LEDGER).read_bytes() != root_ledger_bytes:
                 raise ValueError("v8 batch dispatch root v6 ledger differs from protected state")
-        selection = preview_planned_batch_next(
-            calendar,
-            queue,
-            snapshot,
-            predecessor_queue=predecessor_queue,
-            predecessor_ledger=predecessor_ledger,
-            predecessor_ledger_bytes=predecessor_ledger_bytes,
-            now=now,
-            additional_ledgers=(root_ledger,) if root_ledger is not None else (),
-        )
+        if track == _V9_INTENT_TRACK:
+            assert v9_ancestors is not None
+            v6, v7, v8 = v9_ancestors
+            verify_v9_chain_no_replay(
+                queue,
+                snapshot,
+                v6_queue=v6[0],
+                v6_ledger=v6[1],
+                raw_v6=v6[2],
+                v7_queue=v7[0],
+                v7_ledger=v7[1],
+                raw_v7=v7[2],
+                v8_queue=v8[0],
+                v8_ledger=v8[1],
+                raw_v8=v8[2],
+            )
+            state_root = root.resolve() / STATE_PATH
+            for path, (_, _, raw) in zip(
+                (STATE_LEDGER, BATCH_STATE_LEDGER, V8_STATE_LEDGER), v9_ancestors, strict=True
+            ):
+                if (state_root / path).resolve() != state_root / path or (state_root / path).read_bytes() != raw:
+                    raise ValueError("v9 batch dispatch differs from exact protected ancestors")
+            selection = preview_chained_batch_next(
+                calendar,
+                queue,
+                snapshot,
+                ancestors=v9_ancestors,
+                required_verified_publications=(
+                    *V8_REQUIRED_PREDECESSOR_PUBLICATIONS,
+                    *(entry.publication_id for entry in v8[0].posts),
+                ),
+                now=now,
+            )
+        else:
+            selection = preview_planned_batch_next(
+                calendar,
+                queue,
+                snapshot,
+                predecessor_queue=predecessor_queue,
+                predecessor_ledger=predecessor_ledger,
+                predecessor_ledger_bytes=predecessor_ledger_bytes,
+                now=now,
+                additional_ledgers=(root_ledger,) if root_ledger is not None else (),
+            )
         if selection.publication_id != envelope.publication_id:
             raise ValueError(f"batch dispatch is not the planned strict-next item: {selection.reason}")
         require_quote_send_window(
@@ -2238,6 +2299,9 @@ def _send_committed_batch(
         canary_tracks: tuple[TelegramLedger | QuoteBatchLedger, ...] = (
             (root_ledger, predecessor_ledger, ledger) if root_ledger is not None else (predecessor_ledger, ledger)
         )
+        if track == _V9_INTENT_TRACK:
+            assert v9_ancestors is not None
+            canary_tracks = (*(ancestor[1] for ancestor in v9_ancestors), ledger)
         if not any(
             entry.state == "published"
             and entry.provider_effect == "verified"
@@ -2295,7 +2359,10 @@ def _send_committed_batch(
         own_quote_batch_ledger_filename=track.ledger_filename,
     )
     require_resolved_charnock_reissues(root.resolve() / STATE_PATH)
-    _consume_batch_intent(root, queue, ledger, envelope, track=track)
+    if track == _V9_INTENT_TRACK:
+        _consume_batch_intent(root, queue, ledger, envelope, track=track, v9_ancestors=v9_ancestors)
+    else:
+        _consume_batch_intent(root, queue, ledger, envelope, track=track)
     check_preaccepted_binding()
     check_admission()
     check_quality()
@@ -2329,6 +2396,9 @@ def _send_committed_batch(
     except Exception:
         # No retry: a timeout or other exception can hide a successful send.
         message = None
+    outcome_kwargs: dict[str, Any] = {}
+    if track == _V9_INTENT_TRACK:
+        outcome_kwargs["v9_ancestors"] = v9_ancestors
     return _persist_batch_provider_outcome(
         root,
         queue,
@@ -2342,6 +2412,7 @@ def _send_committed_batch(
         track=track,
         root_ledger=root_ledger,
         root_ledger_bytes=root_ledger_bytes,
+        **outcome_kwargs,
     )
 
 
