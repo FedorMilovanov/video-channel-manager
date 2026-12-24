@@ -448,7 +448,7 @@ def test_verified_message_cannot_satisfy_two_publications(tmp_path):
 
 def test_save_ledger_uses_unique_temp_files_under_concurrent_writes(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
-    from video_channel_manager.telegram_multichannel_state import load_ledger, save_ledger
+    from video_channel_manager.telegram_multichannel_state import load_ledger
 
     _, _, release = _authorized_release()
     ledger = initialize_ledger(release)
