@@ -51,8 +51,8 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
 
     Windows can reject concurrent os.replace calls targeting the same existing
     file with WinError 5, even when every writer has a unique temporary file.
-    The stable sibling guard is intentionally never unlinked: removing a
-    locked file could let another process lock a different inode.
+    The stable guard in the system temp directory is intentionally never
+    unlinked: removing a locked file could let another process lock a new inode.
     """
 
     key = os.path.normcase(str(path.resolve()))
