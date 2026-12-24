@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -488,4 +489,111 @@ def test_save_ledger_retries_only_transient_windows_replace_denial(tmp_path, mon
 
     assert attempts == 3
     assert state.load_ledger(path, release) == ledger
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_save_ledger_rejects_distinct_stale_snapshot_without_losing_committed_update(
+    tmp_path,
+):
+    from video_channel_manager.telegram_multichannel_state import (
+        load_ledger_snapshot,
+        save_ledger,
+    )
+
+    profile, binding, release = _authorized_release()
+    path = tmp_path / "ledger.json"
+    save_ledger(path, initialize_ledger(release))
+
+    first, revision_a = load_ledger_snapshot(path, release)
+    stale, revision_b = load_ledger_snapshot(path, release)
+    assert revision_a == revision_b
+
+    _publish_first_manual_canary(profile, binding, release, first)
+    stale_entry = stale.entries[release.items[1].publication_id]
+    stale_entry.state = "skipped"
+    stale_entry.provider_effect = "impossible"
+    stale_entry.last_error = "synthetic competing writer transition"
+
+    save_ledger(path, first, expected_revision=revision_a)
+    committed, committed_revision = load_ledger_snapshot(path, release)
+    assert committed.entries[release.items[0].publication_id].state == "published"
+
+    with pytest.raises(ValueError, match="stale Telegram ledger snapshot"):
+        save_ledger(path, stale, expected_revision=revision_b)
+
+    after_rejection, after_revision = load_ledger_snapshot(path, release)
+    assert after_revision == committed_revision
+    assert after_rejection == committed
+    assert after_rejection.entries[release.items[0].publication_id].state == "published"
+    assert after_rejection.entries[release.items[1].publication_id].state == "pending"
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def _competing_ledger_process_writer(
+    release_path: str,
+    ledger_path: str,
+    publication_id: str,
+    barrier: Any,
+    results: Any,
+) -> None:
+    from video_channel_manager.telegram_multichannel_release import load_release
+    from video_channel_manager.telegram_multichannel_state import load_ledger_snapshot, save_ledger
+
+    release = load_release(Path(release_path))
+    ledger, revision = load_ledger_snapshot(Path(ledger_path), release)
+    entry = ledger.entries[publication_id]
+    entry.state = "skipped"
+    entry.provider_effect = "impossible"
+    entry.last_error = f"synthetic competing process transition: {publication_id}"
+    barrier.wait(timeout=20)
+    try:
+        save_ledger(Path(ledger_path), ledger, expected_revision=revision)
+    except ValueError as exc:
+        results.put(("stale", str(exc)))
+    else:
+        results.put(("saved", publication_id))
+
+
+def test_save_ledger_rejects_stale_competing_process_snapshot(tmp_path):
+    from multiprocessing import get_context
+    from video_channel_manager.telegram_multichannel_release import load_release
+    from video_channel_manager.telegram_multichannel_state import load_ledger_snapshot, save_ledger
+
+    _, _, release = _authorized_release()
+    release_path = tmp_path / "release.json"
+    release_path.write_text(release.model_dump_json(indent=2), encoding="utf-8")
+    ledger_path = tmp_path / "ledger.json"
+    save_ledger(ledger_path, initialize_ledger(release))
+
+    context = get_context("spawn")
+    barrier = context.Barrier(2)
+    results = context.Queue()
+    publication_ids = [item.publication_id for item in release.items[:2]]
+    processes = [
+        context.Process(
+            target=_competing_ledger_process_writer,
+            args=(str(release_path), str(ledger_path), publication_id, barrier, results),
+        )
+        for publication_id in publication_ids
+    ]
+    for process in processes:
+        process.start()
+    for process in processes:
+        process.join(timeout=30)
+    for process in processes:
+        if process.is_alive():
+            process.terminate()
+            process.join()
+            pytest.fail("competing ledger writer process did not finish")
+        assert process.exitcode == 0
+
+    outcomes = [results.get(timeout=5) for _ in processes]
+    assert sorted(status for status, _ in outcomes) == ["saved", "stale"]
+    stale_errors = [detail for status, detail in outcomes if status == "stale"]
+    assert len(stale_errors) == 1
+    assert "stale Telegram ledger snapshot" in stale_errors[0]
+
+    committed, _ = load_ledger_snapshot(ledger_path, load_release(release_path))
+    skipped = [publication_id for publication_id, entry in committed.entries.items() if entry.state == "skipped"]
+    assert len(skipped) == 1
     assert list(tmp_path.glob("*.tmp")) == []

@@ -36,6 +36,7 @@ from video_channel_manager.telegram_multichannel_state import (
     initialize_ledger,
     load_audio_history_baseline,
     load_ledger,
+    load_ledger_snapshot,
     prepare_next,
     require_audio_channel_admission,
     save_ledger,
@@ -697,7 +698,7 @@ def _recover_remote_audio_outcome(
     verify_persisted_intent(release, before, envelope)
     expected = before.model_copy(deep=True)
     apply_provider_outcome(expected, envelope, outcome)
-    local = load_ledger(ledger_path, release)
+    local, local_revision = load_ledger_snapshot(ledger_path, release)
     if local not in (before, expected):
         raise ValueError("audio recovery ledger differs from exact outcome transition")
 
@@ -723,7 +724,7 @@ def _recover_remote_audio_outcome(
             f":(exclude){result_rel}",
         ):
             raise ValueError("audio recovery checkout contains unrelated changes")
-        save_ledger(ledger_path, expected)
+        save_ledger(ledger_path, expected, expected_revision=local_revision)
         _persist_remote_audio_state(root, profile, "outcome recovery", result, ledger_path)
     return outcome
 
@@ -791,7 +792,7 @@ def _send_persisted_once(
     _require_runtime_profile(profile, release)
     _require_release_target(release, envelope.target)
     ledger_path = ledger_path.resolve()
-    ledger = load_ledger(ledger_path, release)
+    ledger, ledger_revision = load_ledger_snapshot(ledger_path, release)
     verify_persisted_intent(release, ledger, envelope)
     item = verify_dispatch_against_release(release, envelope)
     if isinstance(item.payload, GenericAudioPayload):
@@ -839,7 +840,7 @@ def _send_persisted_once(
         # The immutable result and its ledger transition become visible together.
         # If commit/push fails, retain the local result and the remote claim.
         apply_provider_outcome(ledger, envelope, outcome)
-        save_ledger(ledger_path, ledger)
+        save_ledger(ledger_path, ledger, expected_revision=ledger_revision)
         _persist_remote_audio_state(state_root, profile, "outcome", result_path, ledger_path)
     _write_atomic_outcome(outcome_path, outcome)
     return outcome
@@ -892,7 +893,7 @@ def main() -> int:
         require_execution_not_held(release)
         if not release.release_authorized:
             raise ValueError("stale-publication skipping requires an authorized immutable release")
-        ledger = load_ledger(args.ledger, release)
+        ledger, ledger_revision = load_ledger_snapshot(args.ledger, release)
         max_lag_minutes = _configured_max_publication_lag_minutes()
         if max_lag_minutes is None:
             skipped = skip_expired_pending(release, ledger)
@@ -903,7 +904,7 @@ def main() -> int:
                 max_lag_minutes=max_lag_minutes,
             )
         if skipped:
-            save_ledger(args.ledger, ledger)
+            save_ledger(args.ledger, ledger, expected_revision=ledger_revision)
         print(
             json.dumps(
                 {
@@ -952,7 +953,7 @@ def main() -> int:
         release = load_release(args.release)
         require_execution_not_held(release)
         profile = load_channel_profile(args.profile)
-        ledger = load_ledger(args.ledger, release)
+        ledger, ledger_revision = load_ledger_snapshot(args.ledger, release)
         recovered = _recover_expired_before_exact_manual_prepare(
             release,
             ledger,
@@ -1014,7 +1015,7 @@ def main() -> int:
         if prepared.envelope is None:
             print(json.dumps({"prepared": False, "reason": prepared.reason}, ensure_ascii=False))
             return 3
-        save_ledger(args.ledger, ledger)
+        save_ledger(args.ledger, ledger, expected_revision=ledger_revision)
         if audio_state_root is not None:
             intent_path = _audio_intent_path(args.ledger, prepared.envelope)
             _write_model(intent_path, prepared.envelope)
@@ -1117,7 +1118,7 @@ def main() -> int:
 
     if args.command in {"apply-outcome", "recover-outcome"}:
         release = load_release(args.release)
-        ledger = load_ledger(args.ledger, release)
+        ledger, ledger_revision = load_ledger_snapshot(args.ledger, release)
         envelope = _load_model(args.envelope, GenericDispatchEnvelope)
         item = verify_dispatch_against_release(release, envelope)
         if isinstance(item.payload, GenericAudioPayload):
@@ -1147,7 +1148,7 @@ def main() -> int:
             if claim.exists() and outcome != _load_local_outcome(args.ledger, envelope):
                 raise ValueError("exported Telegram outcome differs from canonical local outcome")
         entry = apply_provider_outcome(ledger, envelope, outcome)
-        save_ledger(args.ledger, ledger)
+        save_ledger(args.ledger, ledger, expected_revision=ledger_revision)
         print(
             json.dumps(
                 {
