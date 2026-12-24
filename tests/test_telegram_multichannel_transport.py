@@ -591,6 +591,10 @@ def test_mutation_response_requires_consistent_absence_evidence(status, body, ef
     ("body", "headers"),
     [
         (
+            {"ok": False, "error_code": 429},
+            {},
+        ),
+        (
             {"ok": False, "error_code": 429, "parameters": {"retry_after": 75, "migrate_to_chat_id": -100}},
             {},
         ),
