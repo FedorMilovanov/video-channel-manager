@@ -112,6 +112,21 @@ def test_old_incomplete_lock_is_never_auto_reclaimed(tmp_path: Path) -> None:
     assert lock_path.read_text(encoding="utf-8") == ""
 
 
+def test_duplicate_lock_metadata_is_not_auto_reclaimed(tmp_path: Path) -> None:
+    lock_path = tmp_path / "duplicate.lock"
+    lock_path.write_text(
+        json.dumps({"pid": 99999999, "hostname": socket.gethostname(), "nonce": "old"})
+        .replace('"pid": 99999999', '"pid": 99999999, "pid": 1'),
+        encoding="utf-8",
+    )
+
+    assert _existing_lock_is_stale(lock_path) is False
+    with pytest.raises(YouTubeWriteError, match="already active"):
+        with local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
+            pytest.fail("duplicate lock metadata requires manual inspection")
+    assert '"pid": 99999999, "pid": 1' in lock_path.read_text(encoding="utf-8")
+
+
 def test_release_does_not_remove_replacement_lock(tmp_path: Path) -> None:
     lock_path = tmp_path / "youtube.lock"
 
