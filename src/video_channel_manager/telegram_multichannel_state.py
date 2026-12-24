@@ -456,9 +456,7 @@ def load_ledger(path: Path, release: GenericReleaseQueue) -> GenericPublicationL
     return _parse_ledger_bytes(raw, path, release)
 
 
-def load_ledger_snapshot(
-    path: Path, release: GenericReleaseQueue
-) -> tuple[GenericPublicationLedger, str]:
+def load_ledger_snapshot(path: Path, release: GenericReleaseQueue) -> tuple[GenericPublicationLedger, str]:
     """Read a ledger and its exact byte revision under the per-ledger lock."""
     if not path.is_file():
         raise ValueError(f"Telegram generic ledger is missing: {path}; state must never be auto-initialized")
@@ -470,9 +468,7 @@ def load_ledger_snapshot(
         return _parse_ledger_bytes(raw, path, release), hashlib.sha256(raw).hexdigest()
 
 
-def save_ledger(
-    path: Path, ledger: GenericPublicationLedger, *, expected_revision: str | None = None
-) -> None:
+def save_ledger(path: Path, ledger: GenericPublicationLedger, *, expected_revision: str | None = None) -> None:
     """Atomically persist a ledger; optionally reject a stale read/modify/write snapshot."""
     validated = GenericPublicationLedger.model_validate(ledger.model_dump(mode="json"))
     path.parent.mkdir(parents=True, exist_ok=True)
