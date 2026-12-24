@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "lordchrist-quiz-s05-hosea11-exodus-typology",
+  "provider_payload_sha256": "sha256:2a191d0302e4dc23bd6c284e6297854bc0964f7b797b3fcb0f95723c76942853",
+  "intent_id": "protected-git-v1-1fa0df1680ba608c18bfaefd5cc6e347",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "lordchrist-quiz-s05-hosea11-exodus-typology",
+    "provider_payload_sha256": "sha256:2a191d0302e4dc23bd6c284e6297854bc0964f7b797b3fcb0f95723c76942853",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "message_id": 1671,
+    "message_url": "https://t.me/lordchrist/1671",
+    "verified_at_utc": "2026-12-24T12:28:18.161311Z",
+    "provider_effect": "verified"
+  }
+}
