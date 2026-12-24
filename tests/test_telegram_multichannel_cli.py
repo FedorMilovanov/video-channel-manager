@@ -1218,6 +1218,9 @@ def test_process_crash_after_provider_boundary_keeps_remote_claim_and_blocks_ree
         _send_persisted_once(profile, release, ledger_path, envelope, Path(sys.argv[6]))
         """
     )
+    env = os.environ.copy()
+    source = str(Path(__file__).resolve().parents[1] / "src")
+    env["PYTHONPATH"] = source + os.pathsep + env.get("PYTHONPATH", "")
     child = subprocess.run(
         [
             sys.executable,
@@ -1230,7 +1233,7 @@ def test_process_crash_after_provider_boundary_keeps_remote_claim_and_blocks_ree
             str(marker),
             str(output_path),
         ],
-        env=_child_env(),
+        env=env,
         capture_output=True,
         text=True,
         timeout=20,
