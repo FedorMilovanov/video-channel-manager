@@ -558,6 +558,38 @@ def test_mutation_response_requires_consistent_absence_evidence(status, body, ef
         assert error.value.retry_after_seconds == 75
 
 
+@pytest.mark.parametrize(
+    ("body", "headers"),
+    [
+        (
+            {"ok": False, "error_code": 429, "parameters": {"retry_after": 75, "migrate_to_chat_id": -100}},
+            {},
+        ),
+        (
+            {"ok": False, "error_code": 429, "parameters": {"retry_after": 75}},
+            {"Retry-After": "120"},
+        ),
+    ],
+)
+def test_mutation_429_with_ambiguous_retry_delay_is_not_retryable(body, headers) -> None:
+    profile = _profile()
+    requests = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        return httpx.Response(429, json=body, headers=headers, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(TelegramApiError) as error:
+            send_poll_once(profile, _target(profile), _payload(profile), token="offline-test", client=client, now=NOW)
+
+    assert requests == 1
+    assert error.value.provider_effect == "confirmed_absent"
+    assert error.value.retryable is False
+    assert error.value.retry_after_seconds is None
+
+
 @pytest.mark.parametrize("value", [True, False, 42.9, "42", 0, -1, None])
 def test_message_identity_never_coerces_provider_values(value):
     from video_channel_manager.telegram_multichannel_transport import _message_id
