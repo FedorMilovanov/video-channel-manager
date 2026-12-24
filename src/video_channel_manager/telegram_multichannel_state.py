@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import os
 import re
@@ -59,7 +60,10 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
         thread_lock = _LEDGER_THREAD_LOCKS.setdefault(key, threading.Lock())
 
     with thread_lock:
-        guard_path = path.with_name(f".{path.name}.replace.lock")
+        guard_root = Path(tempfile.gettempdir()) / "video-channel-manager" / "ledger-replace-locks"
+        guard_root.mkdir(parents=True, exist_ok=True)
+        guard_name = hashlib.sha256(os.fsencode(key)).hexdigest() + ".lock"
+        guard_path = guard_root / guard_name
         fd = os.open(guard_path, os.O_CREAT | os.O_RDWR, 0o600)
         locked = False
         try:
