@@ -528,6 +528,7 @@ def test_save_ledger_rejects_distinct_stale_snapshot_without_losing_committed_up
     assert after_rejection.entries[release.items[1].publication_id].state == "pending"
     assert list(tmp_path.glob("*.tmp")) == []
 
+
 def _competing_ledger_process_writer(
     release_path: str,
     ledger_path: str,
