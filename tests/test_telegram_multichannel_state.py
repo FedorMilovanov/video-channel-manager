@@ -599,6 +599,7 @@ def test_save_ledger_rejects_stale_competing_process_snapshot(tmp_path):
     assert len(skipped) == 1
     assert list(tmp_path.glob("*.tmp")) == []
 
+
 def _competing_ledger_initializer(
     release_path: str,
     ledger_path: str,
