@@ -138,7 +138,7 @@ def _api_call(
         if mutation:
             if error_code == 429:
                 effect: ProviderEffect = "confirmed_absent"
-                retryable = unambiguous and throttle
+                retryable = unambiguous
             elif error_code >= 500:
                 effect = "may_exist"
                 retryable = False
