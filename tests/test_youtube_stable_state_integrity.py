@@ -278,7 +278,6 @@ def test_journal_temp_cleanup_does_not_overlap_a_longer_journal_name(tmp_path: P
     assert orphan_for_second.read_text(encoding="utf-8") == "other journal's abandoned temp"
 
 
-
 def test_stable_key_lock_tolerates_lock_release_during_metadata_precheck(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
