@@ -489,3 +489,37 @@ def test_save_ledger_retries_only_transient_windows_replace_denial(tmp_path, mon
     assert attempts == 3
     assert state.load_ledger(path, release) == ledger
     assert list(tmp_path.glob("*.tmp")) == []
+
+def test_save_ledger_rejects_distinct_stale_snapshot_without_losing_committed_update(tmp_path):
+    from video_channel_manager.telegram_multichannel_state import (
+        load_ledger_snapshot,
+        save_ledger,
+    )
+
+    profile, binding, release = _authorized_release()
+    path = tmp_path / "ledger.json"
+    save_ledger(path, initialize_ledger(release))
+
+    first, revision_a = load_ledger_snapshot(path, release)
+    stale, revision_b = load_ledger_snapshot(path, release)
+    assert revision_a == revision_b
+
+    _publish_first_manual_canary(profile, binding, release, first)
+    stale_entry = stale.entries[release.items[1].publication_id]
+    stale_entry.state = "skipped"
+    stale_entry.provider_effect = "impossible"
+    stale_entry.last_error = "synthetic competing writer transition"
+
+    save_ledger(path, first, expected_revision=revision_a)
+    committed, committed_revision = load_ledger_snapshot(path, release)
+    assert committed.entries[release.items[0].publication_id].state == "published"
+
+    with pytest.raises(ValueError, match="stale Telegram ledger snapshot"):
+        save_ledger(path, stale, expected_revision=revision_b)
+
+    after_rejection, after_revision = load_ledger_snapshot(path, release)
+    assert after_revision == committed_revision
+    assert after_rejection == committed
+    assert after_rejection.entries[release.items[0].publication_id].state == "published"
+    assert after_rejection.entries[release.items[1].publication_id].state == "pending"
+    assert list(tmp_path.glob("*.tmp")) == []
