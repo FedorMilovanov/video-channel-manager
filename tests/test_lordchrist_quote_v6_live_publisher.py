@@ -774,20 +774,21 @@ def _skip_terminal(publisher, root, pid=FIRST_ID):
 
 
 @pytest.mark.parametrize(
-    "code,extras",
+    "code,extras,expected_retryable",
     [
-        # 429 is retryable, so it stays `pending` and never becomes a terminal blocker.
-        (429, {}),
-        (429, {"parameters": {"retry_after": 7}}),
+        # A 429 without explicit delay evidence is not retryable.
+        (429, {}, False),
+        # Only a valid provider retry_after makes this rejection retryable.
+        (429, {"parameters": {"retry_after": 7}}, True),
         # A 4xx carrying an unparseable retry_after is not an unambiguous rejection.
-        (400, {"parameters": {"retry_after": "invalid"}}),
+        (400, {"parameters": {"retry_after": "invalid"}}, False),
     ],
 )
-def test_resolver_rejects_transient_or_unclassified_response(monkeypatch, tmp_path, code, extras):
+def test_resolver_rejects_transient_or_unclassified_response(monkeypatch, tmp_path, code, extras, expected_retryable):
     publisher, queue, path, outcome = _record_v6_rejection(monkeypatch, tmp_path, code, **extras)
     before = path.read_bytes()
     rejection = json.loads(outcome.read_bytes())["rejection"]
-    assert rejection["retryable"] is (code == 429)
+    assert rejection["retryable"] is expected_retryable
     with pytest.raises(ValueError, match="non-retryable"):
         _skip_terminal(publisher, tmp_path)
     with pytest.raises(ValueError, match="pending publication"):
