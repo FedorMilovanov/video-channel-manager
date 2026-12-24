@@ -36,7 +36,9 @@ def simulated_inputs(tmp_path: Path) -> dict:
         queue_digest=v8_queue.digest,
         entries=entries,
     )
-    candidate = json.loads((ROOT / "content/telegram/lordchrist/quote-batch-v9-candidate.json").read_text())
+    candidate = json.loads(
+        (ROOT / "content/telegram/lordchrist/quote-batch-v9-candidate.json").read_text(encoding="utf-8")
+    )
     # This binding is synthetic because the test V6/V7 snapshots are synthetic.
     candidate["predecessor_queue_digest"] = v8_queue.digest
     return {
@@ -492,7 +494,7 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
     assert result["state"] == expected_state
     assert result["provider_effect"] == ("verified" if response_kind == "verified" else "may_exist")
     outcome_path = state / publisher.V9_DISPATCH_DIR / "777-1/outcome.json"
-    assert json.loads(outcome_path.read_text())["state"] == expected_state
+    assert json.loads(outcome_path.read_text(encoding="utf-8"))["state"] == expected_state
     committed = git(state, "rev-parse", "HEAD")
     assert git(state, "rev-list", "--parents", "-n", "1", committed).split() == [committed, claim_head]
     for name, path in (
@@ -653,3 +655,160 @@ def test_v9_scheduled_intent_preview_includes_all_history_and_never_sends(
             publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
     assert ledger.model_dump_json() == before
     assert [item[1].model_dump_json() for item in ancestors] == originals
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "verified",
+        "timeout",
+        "cross_track_hold",
+        "ancestor_drift_after_claim",
+        "quality_after_claim",
+        "admission_after_claim",
+    ],
+)
+def test_v9_send_primitive_is_one_claimed_attempt_with_fresh_complete_gates(
+    simulated_inputs: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """Only synthetic local Git and a fake provider are used; live routing stays disabled."""
+    from contextlib import nullcontext
+
+    from test_lordchrist_quote_v8_publisher import _make_target_proof
+
+    from scripts import lordchrist_quote_v6_publisher as publisher
+
+    calendar, queue, before, ancestors, _ = _v9_budget_fixture(simulated_inputs, v7_today="none")
+    now = datetime(2026, 12, 24, 17, 15, tzinfo=UTC)
+    review = json.dumps({"release_id": queue.release_id, "calendar": calendar.model_dump(mode="json")}).encode()
+    monkeypatch.setattr(publisher, "require_successor_item_admission", lambda *_a, **_kw: None)
+    monkeypatch.setattr(publisher, "utc_now", lambda: now)
+    envelope, prepared = publisher.prepare_v9_scheduled_intent_preview(
+        queue,
+        before,
+        calendar,
+        ancestors=ancestors,
+        item={"fixture": True},
+        review_path="fixture.json",
+        review_bytes=review,
+        github_get=lambda *_: pytest.fail("network forbidden"),
+        github_token="fixture",
+        target=_make_target_proof(now),
+        now=now,
+        scheduled_slot="evening",
+        run_id="777",
+        run_attempt="1",
+        github_sha="b" * 40,
+        github_workflow_sha="b" * 40,
+    )
+    root = tmp_path / "ws"
+    state = root / publisher.STATE_PATH
+    git = publisher._state_git
+    (state / publisher.V8_STATE_LEDGER).write_bytes(ancestors[2][2])
+    (state / publisher.V9_STATE_LEDGER).write_text(before.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    git(state, "add", "-A")
+    git(state, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "synthetic v9 pending")
+    git(state, "push", "origin", "state/lordchrist-telegram")
+    monkeypatch.setattr(
+        publisher,
+        "_require_state_origin",
+        lambda path: (
+            None
+            if git(path, "remote", "get-url", "origin") == str(tmp_path / "remote.git")
+            else pytest.fail("wrong origin")
+        ),
+    )
+    publisher._persist_batch_intent(
+        root,
+        queue,
+        before,
+        prepared,
+        envelope,
+        predecessor_ledger_bytes=ancestors[2][2],
+        track=publisher._V9_INTENT_TRACK,
+        v9_ancestors=ancestors,
+    )
+    for key, value in {
+        "GITHUB_EVENT_NAME": "schedule",
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_RUN_ID": "777",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_SHA": "b" * 40,
+        "GITHUB_WORKFLOW_SHA": "b" * 40,
+        "GITHUB_REPOSITORY": "FedorMilovanov/video-channel-manager",
+        "LORDCHRIST_TELEGRAM_BOT_TOKEN": "fixture",
+        "BATCH_TRIGGER_SCHEDULE": next(iter(publisher.CANONICAL_BATCH_SCHEDULE_CRONS)),
+    }.items():
+        monkeypatch.setenv(key, value)
+    gates, provider_calls = [], []
+
+    def admission(*_args, **_kwargs):
+        gates.append("admission")
+        if case == "admission_after_claim" and gates.count("admission") == 2:
+            raise ValueError("synthetic admission hold")
+
+    def quality(**_kwargs):
+        gates.append("quality")
+        if case == "quality_after_claim" and gates.count("quality") == 2:
+            raise ValueError("synthetic quality hold")
+
+    def cross_track(*_args, **kwargs):
+        claimed = kwargs.get("require_quote_batch_claim", False)
+        gates.append("cross-after" if claimed else "cross-before")
+        if case == "cross_track_hold":
+            raise ValueError("synthetic cross-track hold")
+        if case == "ancestor_drift_after_claim" and claimed:
+            path = state / publisher.BATCH_STATE_LEDGER
+            path.write_bytes(path.read_bytes() + b" ")
+
+    def fake_provider(*_args, **_kwargs):
+        provider_calls.append("send")
+        if case == "timeout":
+            raise TimeoutError("synthetic timeout")
+        _, plain, entities = publisher.make_rendered_batch(queue.posts[0])
+        return {
+            "chat": {"id": publisher.EXPECTED_CHAT_ID, "username": "lordchrist", "type": "channel"},
+            "message_id": 999999,
+            "text": plain,
+            "entities": [e.model_dump(mode="json") for e in entities],
+        }
+
+    monkeypatch.setattr(publisher, "require_successor_item_admission", admission)
+    monkeypatch.setattr(publisher, "require_successful_quality_run", quality)
+    monkeypatch.setattr(publisher, "guard_cross_track", cross_track)
+    monkeypatch.setattr(publisher, "require_resolved_charnock_reissues", lambda *_: gates.append("charnock"))
+    monkeypatch.setattr(publisher, "_telegram_send_client", lambda: nullcontext(object()))
+    monkeypatch.setattr(publisher, "_api_call", fake_provider)
+    args = dict(
+        calendar=calendar,
+        predecessor_queue=ancestors[2][0],
+        predecessor_ledger=ancestors[2][1],
+        predecessor_ledger_bytes=ancestors[2][2],
+        item={"fixture": True},
+        review_path="fixture.json",
+        review_bytes=review,
+        github_get=lambda *_: pytest.fail("network forbidden"),
+        github_token="fixture",
+        track=publisher._V9_INTENT_TRACK,
+        root_queue=ancestors[0][0],
+        root_ledger=ancestors[0][1],
+        root_ledger_bytes=ancestors[0][2],
+        v9_ancestors=ancestors,
+    )
+    claim = state / publisher.V9_DISPATCH_DIR / "777-1/claim.json"
+    if case in {"cross_track_hold", "ancestor_drift_after_claim", "quality_after_claim", "admission_after_claim"}:
+        with pytest.raises(ValueError, match=r"synthetic|exact protected ancestors"):
+            publisher._send_committed_batch(root, queue, prepared, envelope, **args)
+        assert provider_calls == []
+        assert claim.exists() is (case != "cross_track_hold")
+        assert not claim.with_name("outcome.json").exists()
+    else:
+        result = publisher._send_committed_batch(root, queue, prepared, envelope, **args)
+        assert provider_calls == ["send"] and claim.is_file()
+        assert result["state"] == ("published" if case == "verified" else "unknown")
+        assert result["provider_effect"] == ("verified" if case == "verified" else "may_exist")
+        assert gates.count("admission") == gates.count("quality") == 2
+        assert gates.count("cross-before") == gates.count("cross-after") == 1
+        with pytest.raises(ValueError):
+            publisher._send_committed_batch(root, queue, prepared, envelope, **args)
+        assert provider_calls == ["send"]

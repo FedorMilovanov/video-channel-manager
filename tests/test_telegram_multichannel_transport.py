@@ -250,6 +250,35 @@ def test_send_poll_once_read_timeout_is_one_ambiguous_attempt() -> None:
     assert exc_info.value.retryable is False
 
 
+@pytest.mark.parametrize(
+    ("error_type", "effect", "retryable"),
+    [
+        (httpx.ConnectTimeout, "not_dispatched", True),
+        (httpx.PoolTimeout, "not_dispatched", True),
+        (httpx.WriteTimeout, "may_exist", False),
+        (httpx.RemoteProtocolError, "may_exist", False),
+    ],
+)
+def test_mutation_transport_timeout_classification_is_single_attempt(error_type, effect, retryable) -> None:
+    profile = _profile()
+    requests = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        raise error_type("synthetic transport failure", request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(TelegramApiError) as error:
+            send_poll_once(profile, _target(profile), _payload(profile), token="offline-test", client=client, now=NOW)
+
+    assert requests == 1
+    assert error.value.provider_effect == effect
+    assert error.value.retryable is retryable
+    if effect == "may_exist":
+        assert error.value.retry_after_seconds is None
+
+
 def test_send_message_once_verifies_exact_formatting_and_source_link_entities() -> None:
     profile = _profile()
     target = _target(profile)
@@ -556,6 +585,42 @@ def test_mutation_response_requires_consistent_absence_evidence(status, body, ef
     assert len(requests) == 1
     if retryable:
         assert error.value.retry_after_seconds == 75
+
+
+@pytest.mark.parametrize(
+    ("body", "headers"),
+    [
+        (
+            {"ok": False, "error_code": 429},
+            {},
+        ),
+        (
+            {"ok": False, "error_code": 429, "parameters": {"retry_after": 75, "migrate_to_chat_id": -100}},
+            {},
+        ),
+        (
+            {"ok": False, "error_code": 429, "parameters": {"retry_after": 75}},
+            {"Retry-After": "120"},
+        ),
+    ],
+)
+def test_mutation_429_with_ambiguous_retry_delay_is_not_retryable(body, headers) -> None:
+    profile = _profile()
+    requests = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        return httpx.Response(429, json=body, headers=headers, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(TelegramApiError) as error:
+            send_poll_once(profile, _target(profile), _payload(profile), token="offline-test", client=client, now=NOW)
+
+    assert requests == 1
+    assert error.value.provider_effect == "confirmed_absent"
+    assert error.value.retryable is False
+    assert error.value.retry_after_seconds is None
 
 
 @pytest.mark.parametrize("value", [True, False, 42.9, "42", 0, -1, None])

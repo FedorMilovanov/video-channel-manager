@@ -22,6 +22,14 @@ SERIES04_SUCCESSOR_CANDIDATE_DIGEST = "sha256:294352fae2d7e263ed36a2c15d533780fa
 # A separate exact owner decision is required to pin the authorized release
 # digest. The unsigned candidate alone cannot grant execution authority.
 SERIES04_SUCCESSOR_AUTHORIZED_DIGEST: str | None = None
+# Exact authorized digests of future-series v2 successors. The owner's
+# 2026-12-22 scheduling-regime directive re-dated only untouched pending
+# Series 05 slots (published slot 1 stays byte-identical) and applied the
+# reviewed card-5 V2 wording; the pinned runtime below is that release.
+# Nothing else may reuse owner publish-first through a v2 envelope.
+AUTHORIZED_FUTURE_V2_DIGESTS: dict[str, str] = {
+    "lordchrist-quiz-series-05": "sha256:c0b22bfb2bd1fd12fb980874a30acc2fa20ddd0b4f64a01ce585b20a3a640638",
+}
 _ALL_SERIES = RETIRED_SERIES_IDS | EDITORIAL_HOLD_SERIES_IDS
 _HISTORICAL_ITEM_PREFIXES = ("lordchrist-quiz-s01-", "lordchrist-quiz-s02-", "lordchrist-quiz-s03-")
 
@@ -65,12 +73,36 @@ def _load_authorized_series04_successor() -> GenericReleaseQueue | None:
 _ORIGINAL_LOAD_AUTHORIZED_ROLLOUT_RELEASE = _load_authorized_rollout_release
 
 
+def _load_authorized_future_v2_release(release_id: str) -> GenericReleaseQueue | None:
+    """Load the exact digest-pinned future-series v2 successor, if any."""
+    import re
+
+    from video_channel_manager.lordchrist_quiz import load_quiz_release, series_v2_runtime_path
+
+    match = re.fullmatch(r"(lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9]))-v2", release_id)
+    if match is None:
+        return None
+    pinned = AUTHORIZED_FUTURE_V2_DIGESTS.get(match.group(1))
+    if pinned is None:
+        return None
+    try:
+        release = load_quiz_release(series_v2_runtime_path(match.group(1)))
+    except ValueError:
+        return None
+    if not release.release_authorized or release.release_id != release_id or release.digest != pinned:
+        return None
+    return release
+
+
 def _is_authorized_quiz_series_release(release: GenericReleaseQueue) -> bool:
     from video_channel_manager.lordchrist_quiz import load_quiz_release, series_runtime_path
 
     if release.release_id == SERIES04_SUCCESSOR_ID:
         successor = _load_authorized_series04_successor()
         return successor is not None and release.model_dump(mode="json") == successor.model_dump(mode="json")
+    pinned_v2 = _load_authorized_future_v2_release(release.release_id)
+    if pinned_v2 is not None:
+        return release.model_dump(mode="json") == pinned_v2.model_dump(mode="json")
     for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
         if release.release_id != f"{series_id}-v1" or not release.release_authorized:
             continue
@@ -111,6 +143,16 @@ def _is_authorized_quiz_payload(*, channel_username: str, chat_id: int | None, p
         )
     ):
         return True
+    for series_id in AUTHORIZED_FUTURE_V2_DIGESTS:
+        committed_v2 = _load_authorized_future_v2_release(f"{series_id}-v2")
+        if committed_v2 is None:
+            continue
+        if committed_v2.channel_username.casefold() != channel_username.casefold():
+            continue
+        if chat_id is not None and committed_v2.chat_id != chat_id:
+            continue
+        if any(item.payload.model_dump(mode="json") == payload_json for item in committed_v2.items):
+            return True
     for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
         committed = _load_authorized_rollout_release(series_id)
         if committed is None:

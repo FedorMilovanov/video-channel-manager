@@ -1,19 +1,19 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import socket
-import time
+import tempfile
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from collections.abc import Iterator
 
 from video_channel_manager.platforms.youtube.writer import YouTubeWriteError
 
-_INVALID_LOCK_GRACE_SECONDS = 30.0
 _WINDOWS_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _WINDOWS_STILL_ACTIVE = 259
 _WINDOWS_ERROR_INVALID_PARAMETER = 87
@@ -73,44 +73,49 @@ def _pid_is_running(pid: int) -> bool:
     except PermissionError:
         return True
     except OSError:
-        return False
+        # An unexpected kernel error is not proof that the owner has exited.
+        return True
     return True
 
 
-def _lock_age_seconds(path: Path) -> float:
-    try:
-        return max(0.0, time.time() - path.stat().st_mtime)
-    except OSError:
-        return 0.0
-
-
 def _read_lock_payload(path: Path) -> dict[str, object] | None:
+    def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        payload: dict[str, object] = {}
+        for key, value in pairs:
+            if key in payload:
+                raise ValueError(f"duplicate lock metadata key {key!r}")
+            payload[key] = value
+        return payload
+
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        payload = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=reject_duplicate_keys,
+        )
+    except (OSError, UnicodeError, ValueError):
         return None
     return payload if isinstance(payload, dict) else None
 
 
-def _existing_lock_is_stale(
-    path: Path,
-    *,
-    invalid_grace_seconds: float = _INVALID_LOCK_GRACE_SECONDS,
-) -> bool:
+def _existing_lock_is_stale(path: Path) -> bool:
+    """Only reclaim a lock when its complete local owner identity is provably dead."""
     payload = _read_lock_payload(path)
     if payload is None:
-        return _lock_age_seconds(path) >= max(0.0, invalid_grace_seconds)
+        return False
 
     hostname = str(payload.get("hostname") or "").strip()
-    if hostname and hostname != socket.gethostname():
+    if not hostname or hostname != socket.gethostname():
         return False
+
     raw_pid = payload.get("pid")
-    if not isinstance(raw_pid, int | str):
-        return _lock_age_seconds(path) >= max(0.0, invalid_grace_seconds)
+    if isinstance(raw_pid, bool) or not isinstance(raw_pid, int | str):
+        return False
     try:
         pid = int(raw_pid)
-    except ValueError:
-        return _lock_age_seconds(path) >= max(0.0, invalid_grace_seconds)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
     return not _pid_is_running(pid)
 
 
@@ -233,6 +238,55 @@ def _remove_stale_lock(path: Path, *, _guard_held: bool = False) -> bool:
             _close_guard(guard_fd)
 
 
+def _lock_temp_prefix(path: Path) -> str:
+    """Give each exact lock path a non-overlapping temporary-file namespace."""
+    digest = hashlib.sha256(os.fsencode(str(path.resolve()))).hexdigest()
+    return f".vcm-youtube-lock-{digest}."
+
+
+def _cleanup_abandoned_lock_temps(path: Path) -> None:
+    """Remove only this lock's unpublished temp files while its OS guard is held."""
+    for temporary in path.parent.glob(f"{_lock_temp_prefix(path)}*.tmp"):
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError as exc:
+            raise YouTubeWriteError(f"Cannot remove abandoned YouTube lock temp {temporary}: {exc}") from exc
+
+
+def _write_lock_file_atomically(path: Path, payload: dict[str, Any]) -> None:
+    """Write complete metadata privately, then atomically publish the lock name."""
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=_lock_temp_prefix(path),
+        suffix=".tmp",
+        dir=path.parent,
+    )
+    temporary = Path(temporary_name)
+    try:
+        encoded = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+        written = 0
+        while written < len(encoded):
+            count = os.write(descriptor, encoded[written:])
+            if count <= 0:
+                raise OSError("os.write returned no progress while writing YouTube lock metadata")
+            written += count
+        os.fsync(descriptor)
+        os.close(descriptor)
+        descriptor = -1
+        # The final lock path is visible only after its complete metadata is
+        # durable. A crash before this link leaves an orphan temp, not a stale
+        # sentinel that can permanently block the next writer.
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            raise
+        except OSError as exc:
+            raise YouTubeWriteError(f"Cannot atomically publish YouTube lock {path}: {exc}") from exc
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        temporary.unlink(missing_ok=True)
+
+
 def _release_owned_lock(path: Path, nonce: str) -> None:
     payload = _read_lock_payload(path)
     if payload is None or str(payload.get("nonce") or "") != nonce:
@@ -259,13 +313,23 @@ def local_youtube_write_lock(path: Path, *, account: str, channel_id: str) -> It
         raise YouTubeWriteError(
             f"Another local YouTube write process is already active for this channel. Lock: {path}. Details: {details}"
         )
-    descriptor: int | None = None
     nonce = uuid.uuid4().hex
 
     try:
+        # The OS guard excludes every compliant writer while abandoned temp
+        # files are cleaned and the complete lock record is atomically linked.
+        _cleanup_abandoned_lock_temps(path)
         for attempt in range(2):
+            payload = {
+                "pid": os.getpid(),
+                "hostname": socket.gethostname(),
+                "nonce": nonce,
+                "account": account,
+                "channel_id": channel_id,
+                "started_at": datetime.now(UTC).isoformat(),
+            }
             try:
-                descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                _write_lock_file_atomically(path, payload)
             except FileExistsError as exc:
                 if attempt == 0 and _remove_stale_lock(path, _guard_held=True):
                     continue
@@ -277,41 +341,14 @@ def local_youtube_write_lock(path: Path, *, account: str, channel_id: str) -> It
                     "Another local YouTube write process is already active for this channel. "
                     f"Lock: {path}. Details: {details}"
                 ) from exc
-            else:
-                payload = {
-                    "pid": os.getpid(),
-                    "hostname": socket.gethostname(),
-                    "nonce": nonce,
-                    "account": account,
-                    "channel_id": channel_id,
-                    "started_at": datetime.now(UTC).isoformat(),
-                }
-                encoded = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
-                try:
-                    written = 0
-                    while written < len(encoded):
-                        count = os.write(descriptor, encoded[written:])
-                        if count <= 0:
-                            raise OSError("os.write returned no progress while writing YouTube lock metadata")
-                        written += count
-                    os.fsync(descriptor)
-                except BaseException:
-                    os.close(descriptor)
-                    descriptor = None
-                    _release_owned_lock(path, nonce)
-                    raise
-                break
-
-        if descriptor is None:
+            break
+        else:
             raise YouTubeWriteError(f"Cannot acquire local YouTube write lock: {path}")
 
         try:
             yield
         finally:
-            try:
-                os.close(descriptor)
-            finally:
-                _release_owned_lock(path, nonce)
+            _release_owned_lock(path, nonce)
     finally:
         _close_guard(guard_fd)
 

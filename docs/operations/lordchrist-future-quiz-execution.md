@@ -1,5 +1,16 @@
 # Future LordChrist quiz execution: engineering boundary
 
+**Owner scheduling regime (2026-12-22):** one QUIZ daily at 15:00 MSK
+through 2027-01-07 inclusive (Christmas intensive), then one every 2-3 days
+chosen from ready stock, holidays and editorial readiness — never stretched
+artificially. Future series (05+) may mix 1-, 2- and 3-day steps; frozen
+Series 01–04 keep their 48h rhythm. The active Series 05 release is the
+digest-pinned `lordchrist-quiz-series-05-v2` successor (pending slots re-dated
+`2026-12-23..2026-12-31`, card 5 V2 wording, published slot 1 untouched);
+the sealed v1 files remain byte-frozen. Full calendars, digests, continuation
+steps and blockers live in
+[`lordchrist-quiz-regime-2026-12-22.md`](lordchrist-quiz-regime-2026-12-22.md).
+
 `video_channel_manager.lordchrist_quiz_preflight` is provider-inert and does
 not authorize a publication. Registration is routed through the existing
 Series 04 control-plane workflow under its existing shared writer lock.

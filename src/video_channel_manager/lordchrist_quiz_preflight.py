@@ -51,6 +51,7 @@ def preflight_future_quiz(
     activation_path: Path,
     state_checkout: Path,
     now: datetime,
+    recover_stale_predecessors: bool = False,
 ) -> QuizPreflight:
     """Validate exact activation, review, history and strict-next before intent.
 
@@ -58,6 +59,10 @@ def preflight_future_quiz(
     a value to trust merely because it came from the dispatch request. The
     caller must verify it and protect the state checkout as described above.
     Success does not bypass the transport HOLD or authorize a provider write.
+
+    ``recover_stale_predecessors`` only previews the explicit manual
+    exact-slot recovery semantics (deadline-expired predecessors may be
+    skipped); this function stays read-only and never mutates the ledger.
     """
     if confirm != f"PUBLISH-SLOT:@lordchrist:{series_id}:{publication_id}":
         raise ValueError("quiz dispatch does not match the exact slot")
@@ -78,7 +83,14 @@ def preflight_future_quiz(
         for entry in ledger.entries.values()
     ):
         raise ValueError("quiz state has an unresolved provider effect")
-    due = next_publication_freshness(release, ledger, now=now, max_lag_minutes=360)
+    due = next_publication_freshness(
+        release,
+        ledger,
+        now=now,
+        max_lag_minutes=360,
+        expected_publication_id=publication_id if recover_stale_predecessors else None,
+        recover_stale_predecessors=recover_stale_predecessors,
+    )
     if not due.eligible or due.publication_id != publication_id:
         raise ValueError(f"quiz exact slot is not fresh strict-next: {due.reason}")
     return QuizPreflight(series_id, release_digest, publication_id, source_main_sha)

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import socket
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,7 +15,7 @@ from pathlib import Path
 Git = Callable[..., str]
 REMOTE_CLAIM_INTENT_PREFIX = "protected-git-v1-"
 CLAIM_LEASE_SCHEMA = "video-channel-manager.telegram-dispatch-claim-lease"
-CLAIM_LEASE_VERSION = 1
+CLAIM_LEASE_VERSION = 2
 
 
 def claim_lease_path(claim: Path) -> Path:
@@ -31,6 +32,7 @@ def claim_lease_document(envelope_json: str) -> dict[str, object]:
         "schema_version": CLAIM_LEASE_VERSION,
         "envelope_sha256": "sha256:" + hashlib.sha256(envelope_json.encode("utf-8")).hexdigest(),
         "pid": os.getpid(),
+        "hostname": socket.gethostname(),
         "started_at_utc": datetime.now(UTC).isoformat(),
         "nonce": secrets.token_hex(16),
     }
@@ -44,8 +46,10 @@ def describe_claim(
 ) -> dict[str, object]:
     """Read-only diagnosis of a claim/lease pair. Never mutates protected state.
 
-    A claim without a recorded, provably dead claimant is reported as an open
-    question; this function never decides that a send may be retried.
+    A claimant PID is resolved only when the claim and the complete lease are
+    bound to the exact envelope and the lease identifies this same host. Legacy
+    leases without host identity remain unresolved; remote PIDs are never probed
+    on the local machine. This function never authorizes replay.
     """
 
     lease_path = claim_lease_path(claim)
@@ -68,19 +72,52 @@ def describe_claim(
         except (OSError, json.JSONDecodeError):
             raw = None
         if isinstance(raw, dict):
+            lease = raw
             candidate = raw.get("pid")
             if type(candidate) is int and candidate > 0:
                 pid = candidate
-            lease = raw
-    lease_matches = bool(
-        lease is not None
-        and lease.get("schema_name") == CLAIM_LEASE_SCHEMA
-        and lease.get("schema_version") == CLAIM_LEASE_VERSION
-        and lease.get("envelope_sha256") == digest
-    )
+
+    lease_matches = False
+    holder_hostname: str | None = None
+    lease_version: int | None = None
+    if lease is not None:
+        raw_version = lease.get("schema_version")
+        if type(raw_version) is int:
+            lease_version = raw_version
+        legacy_fields = {
+            "schema_name",
+            "schema_version",
+            "envelope_sha256",
+            "pid",
+            "started_at_utc",
+            "nonce",
+        }
+        current_fields = legacy_fields | {"hostname"}
+        expected_fields = (
+            legacy_fields if lease_version == 1 else current_fields if lease_version == CLAIM_LEASE_VERSION else set()
+        )
+        hostname_value = lease.get("hostname")
+        pid_value = lease.get("pid")
+        started_at_value = lease.get("started_at_utc")
+        nonce_value = lease.get("nonce")
+        schema_valid = (
+            set(lease) == expected_fields
+            and lease.get("schema_name") == CLAIM_LEASE_SCHEMA
+            and type(lease.get("schema_version")) is int
+            and type(pid_value) is int
+            and pid_value > 0
+            and isinstance(started_at_value, str)
+            and isinstance(nonce_value, str)
+            and re.fullmatch(r"[0-9a-f]{32}", nonce_value) is not None
+            and (lease_version == 1 or (isinstance(hostname_value, str) and bool(hostname_value.strip())))
+        )
+        lease_matches = bool(schema_valid and lease.get("envelope_sha256") == digest)
+        if lease_version == CLAIM_LEASE_VERSION and isinstance(hostname_value, str):
+            holder_hostname = hostname_value.strip() or None
 
     pid_alive: bool | None = None
-    if resolve_pid and pid is not None:
+    same_host = bool(holder_hostname and holder_hostname.casefold() == socket.gethostname().casefold())
+    if resolve_pid and pid is not None and claim_matches and lease_matches and same_host:
         from video_channel_manager.platforms.vk.lock import _pid_is_running
 
         pid_alive = _pid_is_running(pid)
@@ -89,9 +126,17 @@ def describe_claim(
         verdict = "outcome_recorded"
     elif not claim_present:
         verdict = "no_claim"
-    elif pid is None:
+    elif not claim_matches:
+        verdict = "claim_mismatch"
+    elif lease is None:
         verdict = "claim_without_lease"
-    elif pid_alive is None:
+    elif not lease_matches:
+        verdict = "lease_untrusted"
+    elif holder_hostname is None:
+        verdict = "holder_host_unresolved"
+    elif not same_host:
+        verdict = "holder_remote_host"
+    elif pid is None or pid_alive is None:
         verdict = "claim_holder_unresolved"
     elif pid_alive:
         verdict = "live_claim"
@@ -104,8 +149,10 @@ def describe_claim(
         "outcome_present": outcome_present,
         "lease_present": lease is not None,
         "lease_matches_envelope": lease_matches,
+        "lease_schema_version": lease_version,
         "claim_pid": pid,
         "claim_pid_alive": pid_alive,
+        "holder_hostname": holder_hostname,
         "started_at_utc": (lease or {}).get("started_at_utc") if isinstance(lease, dict) else None,
         "verdict": verdict,
         "resend_permitted": False,
@@ -145,7 +192,7 @@ def verify_committed_dispatch_claim(root: Path, claim: Path, envelope_json: str,
         lease_document = json.loads(git(root, "show", f"{head}:{lease_relative}"), object_pairs_hook=unique_json_object)
     except (json.JSONDecodeError, ValueError) as exc:
         raise ValueError("committed dispatch claim lease is invalid JSON") from exc
-    required_fields = {
+    legacy_fields = {
         "schema_name",
         "schema_version",
         "envelope_sha256",
@@ -153,19 +200,26 @@ def verify_committed_dispatch_claim(root: Path, claim: Path, envelope_json: str,
         "started_at_utc",
         "nonce",
     }
+    current_fields = legacy_fields | {"hostname"}
+    version = lease_document.get("schema_version") if isinstance(lease_document, dict) else None
+    required_fields = legacy_fields if version == 1 else current_fields if version == CLAIM_LEASE_VERSION else set()
     if not isinstance(lease_document, dict) or set(lease_document) != required_fields:
         raise ValueError("committed dispatch claim lease has an invalid schema")
     digest = "sha256:" + hashlib.sha256(envelope_json.encode("utf-8")).hexdigest()
     if (
         lease_document["schema_name"] != CLAIM_LEASE_SCHEMA
         or type(lease_document["schema_version"]) is not int
-        or lease_document["schema_version"] != CLAIM_LEASE_VERSION
+        or lease_document["schema_version"] not in {1, CLAIM_LEASE_VERSION}
         or lease_document["envelope_sha256"] != digest
         or type(lease_document["pid"]) is not int
         or lease_document["pid"] <= 0
         or not isinstance(lease_document["nonce"], str)
         or not re.fullmatch(r"[0-9a-f]{32}", lease_document["nonce"])
         or not isinstance(lease_document["started_at_utc"], str)
+        or (
+            version == CLAIM_LEASE_VERSION
+            and (not isinstance(lease_document.get("hostname"), str) or not lease_document["hostname"].strip())
+        )
     ):
         raise ValueError("committed dispatch claim lease does not match its exact envelope")
     try:
@@ -285,7 +339,7 @@ def dispatch_state_paths(
             return root / "quiz/lordchrist-quiz-series-04-ledger.json", root / "quiz-series-dispatches" / run
         # Resolve future series to their own protected ledger, but never grant
         # authority: editorial HOLD and the verified release/intent remain in force.
-        series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v1", release_id)
+        series = re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])-v[12]", release_id)
         if (
             series
             and re.fullmatch(r"lordchrist-quiz-[a-z0-9][a-z0-9-]{3,80}", publication_id)

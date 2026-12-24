@@ -57,7 +57,7 @@ def _assert_series_quality_and_balance(
     expected_series_id: str,
     expected_prefix: str,
     expected_start: datetime,
-    expected_step: timedelta,
+    expected_steps: tuple[timedelta, ...],
     expected_historical_only: int,
     expected_mixed_source: int,
 ) -> GenericReleaseQueue:
@@ -74,8 +74,12 @@ def _assert_series_quality_and_balance(
         assert any(answer_indices[i] != answer_indices[i % period] for i in range(len(answer_indices)))
 
     assert series.items[0].scheduled_at == expected_start
-    for prev, curr in zip(series.items[:-1], series.items[1:], strict=True):
-        assert curr.scheduled_at - prev.scheduled_at == expected_step
+    actual_steps = tuple(
+        curr.scheduled_at - prev.scheduled_at for prev, curr in zip(series.items[:-1], series.items[1:], strict=True)
+    )
+    assert actual_steps == expected_steps
+    # Owner regime bounds: never same-day, never longer than three days.
+    assert all(timedelta(days=1) <= step <= timedelta(days=3) for step in actual_steps)
 
     historical_only = [item for item in series.items if item.historical_references and not item.scripture_references]
     mixed_source = [item for item in series.items if item.historical_references and item.scripture_references]
@@ -105,14 +109,25 @@ def _assert_series_quality_and_balance(
         )
 
     if expected_series_id == "lordchrist-quiz-series-05":
+        # Both sealed v1 and the active regime v2 release files exist; the
+        # activation binds the v2 digest executed under the 2026-12-22 regime.
         assert quiz.series_runtime_path(expected_series_id).is_file()
+        assert quiz.series_v2_runtime_path(expected_series_id).is_file()
         assert (QUIZ_DIR / f"{expected_series_id}-editorial-signoff.json").is_file()
+        assert (QUIZ_DIR / f"{expected_series_id}-v2-editorial-signoff.json").is_file()
         validated = quiz.validate_series(
             expected_series_id, require_release_authorized=True, require_execution_authorized=True
         )
         assert validated["release_authorized"] is True
+        validated_v2 = quiz.validate_series(
+            expected_series_id,
+            require_release_authorized=True,
+            require_execution_authorized=True,
+            release_version=2,
+        )
+        assert validated_v2["release_authorized"] is True
         activation = json.loads((QUIZ_DIR / "active-series.json").read_text(encoding="utf-8"))
-        runtime = quiz.load_quiz_release(quiz.series_runtime_path(expected_series_id))
+        runtime = quiz.load_quiz_release(quiz.series_v2_runtime_path(expected_series_id))
         assert activation == {
             "schema_name": "video-channel-manager.lordchrist-quiz-activation",
             "schema_version": 1,
@@ -127,7 +142,9 @@ def _assert_series_quality_and_balance(
 
 
 def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_history() -> None:
-    series05 = quiz.load_quiz_series(SERIES_05_PATH)
+    # The active Series 05 calendar is the digest-pinned v2 successor; v1 is
+    # the sealed historical record with identical ids/questions.
+    series05 = quiz.load_quiz_series(quiz.series_v2_spec_path("lordchrist-quiz-series-05"))
     series06 = quiz.load_quiz_series(SERIES_06_PATH)
     series07 = quiz.load_quiz_series(SERIES_07_PATH)
 
@@ -136,7 +153,7 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         expected_series_id="lordchrist-quiz-series-05",
         expected_prefix="lordchrist-quiz-s05-",
         expected_start=datetime(2026, 12, 22, 15, 0, tzinfo=MSK),
-        expected_step=timedelta(days=2),
+        expected_steps=(timedelta(days=1),) * 9,
         expected_historical_only=3,
         expected_mixed_source=1,
     )
@@ -144,8 +161,9 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series06,
         expected_series_id="lordchrist-quiz-series-06",
         expected_prefix="lordchrist-quiz-s06-",
-        expected_start=datetime(2027, 1, 10, 15, 0, tzinfo=MSK),
-        expected_step=timedelta(days=1),
+        expected_start=datetime(2027, 1, 1, 15, 0, tzinfo=MSK),
+        # Christmas intensive daily through 2027-01-07, then the 2-3 day regime.
+        expected_steps=(timedelta(days=1),) * 6 + (timedelta(days=2),) * 3,
         expected_historical_only=4,
         expected_mixed_source=1,
     )
@@ -153,15 +171,15 @@ def test_series05_to_series07_christmas_payloads_build_cleanly_and_never_repeat_
         series07,
         expected_series_id="lordchrist-quiz-series-07",
         expected_prefix="lordchrist-quiz-s07-",
-        expected_start=datetime(2027, 1, 20, 15, 0, tzinfo=MSK),
-        expected_step=timedelta(days=1),
+        expected_start=datetime(2027, 1, 15, 15, 0, tzinfo=MSK),
+        expected_steps=(timedelta(days=2),) * 9,
         expected_historical_only=2,
         expected_mixed_source=0,
     )
-    # Seasonal order: all 30 Christmas/Epiphany items complete in Jan before February.
+    # Owner regime: daily through 2027-01-07, then 2-3 day gaps to the S07 finale.
     assert series06.items[0].scheduled_at - series05.items[-1].scheduled_at == timedelta(days=1)
-    assert series07.items[0].scheduled_at - series06.items[-1].scheduled_at == timedelta(days=1)
-    assert series07.items[-1].scheduled_at.month == 1
+    assert series07.items[0].scheduled_at - series06.items[-1].scheduled_at == timedelta(days=2)
+    assert series07.items[-1].scheduled_at == datetime(2027, 2, 2, 15, 0, tzinfo=MSK)
 
     # Charnock V4 recovery slots run 12:05-13:59 Europe/Moscow; keep all quiz dispatch windows disjoint.
     charnock_path = (
@@ -353,19 +371,41 @@ def test_series07_isaiah9_distinguishes_brenton_main_text_from_alexandrinus_note
     assert isaiah.options[isaiah.correct_option_index] == "Отец будущего века"
 
 
-def test_future_series_cadence_allows_uniform_one_or_two_days_and_rejects_mixed() -> None:
+def test_future_series_cadence_allows_owner_regime_steps_and_rejects_out_of_range() -> None:
+    """Owner regime (2026-12-22): future series step freely by 1-3 days.
+
+    Daily Christmas-intensiv slots and 2-3 day post-holiday slots may mix
+    inside one series; zero-day (same-day) and 4-day+ gaps stay forbidden, so
+    the lane never bursts past one quiz per day and never stretches beyond the
+    approved interval. Frozen Series 01-04 keep the exact 48h rhythm.
+    """
     raw = json.loads(SERIES_06_PATH.read_text(encoding="utf-8"))
+    base = datetime.fromisoformat(raw["items"][0]["scheduled_at"])
 
-    bad_initial = json.loads(json.dumps(raw))
-    bad_initial["items"][1]["scheduled_at"] = (
-        datetime.fromisoformat(raw["items"][0]["scheduled_at"]) + timedelta(days=3)
-    ).isoformat()
-    with pytest.raises(ValueError, match="uniformly one or two days apart"):
-        quiz.LordchristQuizSeriesSpec.model_validate(bad_initial)
+    def with_steps(steps: list[int]) -> dict:
+        clone = json.loads(json.dumps(raw))
+        current = base
+        for item, step in zip(clone["items"], [0, *steps], strict=True):
+            current = current + timedelta(days=step)
+            item["scheduled_at"] = current.isoformat()
+        return clone
 
-    bad_mixed = json.loads(json.dumps(raw))
-    bad_mixed["items"][2]["scheduled_at"] = (
-        datetime.fromisoformat(raw["items"][1]["scheduled_at"]) + timedelta(days=2)
+    # Any mix of 1/2/3-day steps validates for a future series.
+    quiz.LordchristQuizSeriesSpec.model_validate(with_steps([3, 1, 2, 3, 1, 2, 3, 1, 2]))
+    quiz.LordchristQuizSeriesSpec.model_validate(with_steps([1] * 9))
+
+    same_day = with_steps([1, 1, 0, 1, 1, 1, 1, 1, 1])
+    with pytest.raises(ValueError, match="one to three days apart"):
+        quiz.LordchristQuizSeriesSpec.model_validate(same_day)
+
+    too_sparse = with_steps([1, 1, 4, 1, 1, 1, 1, 1, 1])
+    with pytest.raises(ValueError, match="one to three days apart"):
+        quiz.LordchristQuizSeriesSpec.model_validate(too_sparse)
+
+    # Frozen historical cadence: mixed steps stay forbidden for Series 01-04.
+    s04 = json.loads(quiz.series_spec_path("lordchrist-quiz-series-04").read_text(encoding="utf-8"))
+    s04["items"][1]["scheduled_at"] = (
+        datetime.fromisoformat(s04["items"][0]["scheduled_at"]) + timedelta(days=1)
     ).isoformat()
-    with pytest.raises(ValueError, match="uniformly one or two days apart"):
-        quiz.LordchristQuizSeriesSpec.model_validate(bad_mixed)
+    with pytest.raises(ValueError, match="exactly two days apart"):
+        quiz.LordchristQuizSeriesSpec.model_validate(s04)

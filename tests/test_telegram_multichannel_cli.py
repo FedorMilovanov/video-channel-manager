@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
+import textwrap
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -18,9 +21,16 @@ from video_channel_manager.telegram_multichannel_cli import (
     main,
     parser,
 )
+from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome, apply_provider_outcome
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue, save_release
-from video_channel_manager.telegram_multichannel_state import initialize_ledger, load_ledger, prepare_next, save_ledger
+from video_channel_manager.telegram_multichannel_state import (
+    GenericDispatchEnvelope,
+    initialize_ledger,
+    load_ledger,
+    prepare_next,
+    save_ledger,
+)
 from video_channel_manager.telegram_multichannel_transport import GenericTargetProof
 from video_channel_manager.telegram_target_binding import load_target_binding
 
@@ -1016,7 +1026,9 @@ def test_remote_consumption_survives_provider_crash_in_a_fresh_copy(monkeypatch,
     assert calls == [1]
 
     fresh = tmp_path / "fresh-state"
-    cli._state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    _state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
     fresh_ledger = fresh / ledger_path.relative_to(root)
     assert load_ledger(fresh_ledger, release) == ledger
     monkeypatch.chdir(second)
@@ -1158,3 +1170,111 @@ def test_inspect_claim_diagnoses_an_interrupted_send_without_resend(
     # Diagnosis must not become authority to replay the intent.
     with pytest.raises(ValueError, match="already claimed"):
         _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")
+
+
+def test_process_crash_after_fake_provider_execution_keeps_remote_claim_and_blocks_reentry(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    profile, release, ledger, envelope = _prepared_runtime(media_kind="photo")
+    root, origin, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
+    profile_path = tmp_path / "profile.json"
+    release_path = tmp_path / "release.json"
+    envelope_path = tmp_path / "envelope.json"
+    output_path = tmp_path / "first-outcome.json"
+    marker = tmp_path / "fake-provider-invoked.txt"
+    profile_path.write_text(profile.model_dump_json(), encoding="utf-8")
+    save_release(release_path, release)
+    envelope_path.write_text(envelope.model_dump_json(), encoding="utf-8")
+    _ledger_rel, evidence_rel = dispatch_state_paths(
+        profile.project_key,
+        profile.state_branch,
+        envelope.release_id,
+        envelope.publication_id,
+        envelope.workflow_run_id,
+        envelope.workflow_run_attempt,
+    )
+
+    script = textwrap.dedent(
+        """
+        import os, sys
+        from pathlib import Path
+        from video_channel_manager.telegram_channel_profile import load_channel_profile
+        from video_channel_manager.telegram_multichannel_cli import _send_persisted_once
+        from video_channel_manager.telegram_multichannel_release import load_release
+        from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+        import video_channel_manager.telegram_multichannel_cli as cli
+
+        profile = load_channel_profile(Path(sys.argv[1]))
+        release = load_release(Path(sys.argv[2]))
+        ledger_path = Path(sys.argv[3])
+        envelope = GenericDispatchEnvelope.model_validate_json(Path(sys.argv[4]).read_text(encoding="utf-8"))
+        marker = Path(sys.argv[5])
+        cli._require_state_origin = lambda _root: None
+        os.environ[profile.bot_token_env] = "offline-test-token"
+
+        def fake_provider_executes_then_crashes(*_args, **_kwargs):
+            marker.write_text("fake_provider_invoked", encoding="utf-8")
+            os._exit(47)
+
+        # Keep the real dispatch/claim path. Replace only the provider adapter
+        # reached by _send_exact_payload after durable remote claim consumption.
+        cli.send_photo_once = fake_provider_executes_then_crashes
+        _send_persisted_once(profile, release, ledger_path, envelope, Path(sys.argv[6]))
+        """
+    )
+    env = os.environ.copy()
+    source = str(Path(__file__).resolve().parents[1] / "src")
+    env["PYTHONPATH"] = source + os.pathsep + env.get("PYTHONPATH", "")
+    child = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            script,
+            str(profile_path),
+            str(release_path),
+            str(ledger_path),
+            str(envelope_path),
+            str(marker),
+            str(output_path),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    assert child.returncode == 47, child.stderr
+    assert marker.read_text(encoding="utf-8") == "fake_provider_invoked"
+    assert not output_path.exists()
+
+    fresh = tmp_path / "fresh-state"
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    _state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
+    fresh_ledger_path = fresh / ledger_path.relative_to(root)
+    fresh_ledger = load_ledger(fresh_ledger_path, release)
+    fresh_envelope_path = fresh / evidence_rel / "dispatch.json"
+    fresh_envelope = GenericDispatchEnvelope.model_validate_json(fresh_envelope_path.read_text(encoding="utf-8"))
+    entry = fresh_ledger.entries[envelope.publication_id]
+    assert entry.state == "dispatching"
+    assert entry.provider_effect == "may_exist"
+    claim_path = fresh / evidence_rel / "claim.json"
+    assert claim_path.is_file()
+    assert claim_path.with_suffix(".meta.json").is_file()
+
+    def forbidden_second_provider_call(*_args, **_kwargs):
+        pytest.fail("a persisted remote claim must block a second fake-provider call")
+
+    monkeypatch.setattr(
+        "video_channel_manager.telegram_multichannel_cli.send_photo_once",
+        forbidden_second_provider_call,
+    )
+    with pytest.raises(ValueError, match="already claimed"):
+        _send_persisted_once(
+            profile,
+            release,
+            fresh_ledger_path,
+            fresh_envelope,
+            tmp_path / "second-outcome.json",
+        )
+    assert not (tmp_path / "second-outcome.json").exists()
