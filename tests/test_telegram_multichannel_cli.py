@@ -1170,7 +1170,6 @@ def test_inspect_claim_diagnoses_an_interrupted_send_without_resend(
         _send_persisted_once(profile, release, ledger_path, envelope, tmp_path / "second-outcome.json")
 
 
-
 def test_process_crash_after_fake_provider_execution_keeps_remote_claim_and_blocks_reentry(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
