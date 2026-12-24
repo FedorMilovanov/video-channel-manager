@@ -129,10 +129,16 @@ def _api_call(
         parameters = body.get("parameters")
         retry_after = valid_retry_after(parameters.get("retry_after")) if isinstance(parameters, dict) else None
 
+        # A 429 may authorize a later retry only when its delay evidence is
+        # unambiguous. Conflicting headers or extra provider parameters must
+        # not be silently ignored in favor of a shorter body delay.
+        throttle = error_code == 429 and parameters == {"retry_after": retry_after} and retry_after is not None
+        unambiguous = mutation and "retry-after" not in response.headers and ("parameters" not in body or throttle)
+
         if mutation:
             if error_code == 429:
                 effect: ProviderEffect = "confirmed_absent"
-                retryable = True
+                retryable = unambiguous and throttle
             elif error_code >= 500:
                 effect = "may_exist"
                 retryable = False
@@ -142,16 +148,11 @@ def _api_call(
         else:
             effect = "not_dispatched"
             retryable = error_code == 429 or error_code >= 500
-
-        # A qualified 429 can inform timing, never isolation. Other parameters
-        # or a second delay source are not evidence for either operation.
-        throttle = error_code == 429 and parameters == {"retry_after": retry_after} and retry_after is not None
-        unambiguous = mutation and "retry-after" not in response.headers and ("parameters" not in body or throttle)
         raise TelegramApiError(
             f"Telegram rejected request: {description}",
             provider_effect=effect,
             retryable=retryable,
-            retry_after_seconds=retry_after,
+            retry_after_seconds=retry_after if retryable else None,
             rejection_code=error_code if unambiguous else None,
         )
 
