@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
@@ -70,15 +70,13 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
             if os.name == "nt":
                 import msvcrt
 
-                lock_file = getattr(msvcrt, "locking")
-                lock_nonblocking = getattr(msvcrt, "LK_NBLCK")
-                unlock = getattr(msvcrt, "LK_UNLCK")
+                msvcrt_api = cast(Any, msvcrt)
                 if os.fstat(fd).st_size == 0:
                     os.write(fd, bytes([0]))
                 while not locked:
                     os.lseek(fd, 0, os.SEEK_SET)
                     try:
-                        lock_file(fd, lock_nonblocking, 1)
+                        msvcrt_api.locking(fd, msvcrt_api.LK_NBLCK, 1)
                     except OSError as exc:
                         if exc.errno not in (errno.EACCES, errno.EDEADLK):
                             raise
@@ -96,10 +94,9 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
                 if os.name == "nt":
                     import msvcrt
 
-                    unlock = getattr(msvcrt, "LK_UNLCK")
-                    lock_file = getattr(msvcrt, "locking")
+                    msvcrt_api = cast(Any, msvcrt)
                     os.lseek(fd, 0, os.SEEK_SET)
-                    lock_file(fd, unlock, 1)
+                    msvcrt_api.locking(fd, msvcrt_api.LK_UNLCK, 1)
                 else:
                     import fcntl
 
