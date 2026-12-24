@@ -115,3 +115,40 @@ def test_v9_review_byte_drift_and_missing_v8_fail_closed(release_files: Path) ->
     (release_files / publisher.V8_ACTIVATION_PATH).unlink()
     with pytest.raises(ValueError, match="requires intact v8"):
         publisher.inspect_v9_release_context(release_files)
+
+
+def test_v9_preaccepted_binding_requires_clean_exact_tracked_source(release_files: Path) -> None:
+    """This binds fixture release bytes only; it does not grant dispatch authority."""
+    git = publisher._state_git
+    git(release_files, "init")
+    git(release_files, "config", "user.name", "fixture")
+    git(release_files, "config", "user.email", "fixture@example.test")
+    paths = (
+        publisher.BATCH_ACTIVATION_PATH,
+        publisher.BATCH_QUEUE_PATH,
+        publisher.BATCH_REVIEW_PATH,
+        publisher.V8_CANDIDATE_PATH,
+        publisher.V8_ACTIVATION_PATH,
+        publisher.V8_QUEUE_PATH,
+        publisher.V8_REVIEW_PATH,
+        publisher.V9_CANDIDATE_PATH,
+        publisher.V9_ACTIVATION_PATH,
+        publisher.V9_QUEUE_PATH,
+        publisher.V9_REVIEW_PATH,
+    )
+    git(release_files, "add", "--", *(path.as_posix() for path in paths))
+    git(release_files, "commit", "--no-gpg-sign", "-m", "synthetic v9 release")
+    sha = git(release_files, "rev-parse", "HEAD")
+    context = publisher._load_exact_preaccepted_source(release_files, sha, track=publisher._V9_INTENT_TRACK)
+    assert context.queue.release_id == publisher.V9_RELEASE_ID and context.activation_version == 2
+    with pytest.raises(ValueError, match="clean exact source"):
+        publisher._load_exact_preaccepted_source(release_files, "0" * 40, track=publisher._V9_INTENT_TRACK)
+    path = release_files / publisher.V8_CANDIDATE_PATH
+    original = path.read_bytes()
+    path.write_bytes(original + b" ")
+    with pytest.raises(ValueError, match="clean exact source"):
+        publisher._load_exact_preaccepted_source(release_files, sha, track=publisher._V9_INTENT_TRACK)
+    path.write_bytes(original)
+    git(release_files, "update-index", "--skip-worktree", publisher.V9_CANDIDATE_PATH.as_posix())
+    with pytest.raises(ValueError, match="tracked exact source"):
+        publisher._load_exact_preaccepted_source(release_files, sha, track=publisher._V9_INTENT_TRACK)
