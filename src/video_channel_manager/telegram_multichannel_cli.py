@@ -860,7 +860,7 @@ def main() -> int:
         if args.output.exists():
             raise ValueError(f"refusing to overwrite existing Telegram ledger: {args.output}")
         ledger = initialize_ledger(release)
-        save_ledger(args.output, ledger)
+        save_ledger(args.output, ledger, require_absent=True)
         print(
             json.dumps(
                 {
