@@ -79,9 +79,20 @@ def _pid_is_running(pid: int) -> bool:
 
 
 def _read_lock_payload(path: Path) -> dict[str, object] | None:
+    def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        payload: dict[str, object] = {}
+        for key, value in pairs:
+            if key in payload:
+                raise ValueError(f"duplicate lock metadata key {key!r}")
+            payload[key] = value
+        return payload
+
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError):
+        payload = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=reject_duplicate_keys,
+        )
+    except (OSError, UnicodeError, ValueError):
         return None
     return payload if isinstance(payload, dict) else None
 
