@@ -36,7 +36,9 @@ def simulated_inputs(tmp_path: Path) -> dict:
         queue_digest=v8_queue.digest,
         entries=entries,
     )
-    candidate = json.loads((ROOT / "content/telegram/lordchrist/quote-batch-v9-candidate.json").read_text(encoding="utf-8"))
+    candidate = json.loads(
+        (ROOT / "content/telegram/lordchrist/quote-batch-v9-candidate.json").read_text(encoding="utf-8")
+    )
     # This binding is synthetic because the test V6/V7 snapshots are synthetic.
     candidate["predecessor_queue_digest"] = v8_queue.digest
     return {
