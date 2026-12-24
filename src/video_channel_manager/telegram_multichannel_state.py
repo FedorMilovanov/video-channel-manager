@@ -436,19 +436,44 @@ def initialize_ledger(release: GenericReleaseQueue) -> GenericPublicationLedger:
     )
 
 
-def load_ledger(path: Path, release: GenericReleaseQueue) -> GenericPublicationLedger:
-    if not path.is_file():
-        raise ValueError(f"Telegram generic ledger is missing: {path}; state must never be auto-initialized")
+def _parse_ledger_bytes(raw: bytes, path: Path, release: GenericReleaseQueue) -> GenericPublicationLedger:
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+        payload = json.loads(raw, object_pairs_hook=unique_json_object)
         ledger = GenericPublicationLedger.model_validate(payload)
-    except (OSError, json.JSONDecodeError, ValidationError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, ValidationError) as exc:
         raise ValueError(f"invalid Telegram generic ledger {path}: {exc}") from exc
     verify_ledger_against_release(ledger, release)
     return ledger
 
 
-def save_ledger(path: Path, ledger: GenericPublicationLedger) -> None:
+def load_ledger(path: Path, release: GenericReleaseQueue) -> GenericPublicationLedger:
+    if not path.is_file():
+        raise ValueError(f"Telegram generic ledger is missing: {path}; state must never be auto-initialized")
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise ValueError(f"invalid Telegram generic ledger {path}: {exc}") from exc
+    return _parse_ledger_bytes(raw, path, release)
+
+
+def load_ledger_snapshot(
+    path: Path, release: GenericReleaseQueue
+) -> tuple[GenericPublicationLedger, str]:
+    """Read a ledger and its exact byte revision under the per-ledger lock."""
+    if not path.is_file():
+        raise ValueError(f"Telegram generic ledger is missing: {path}; state must never be auto-initialized")
+    with _ledger_replace_lock(path):
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            raise ValueError(f"invalid Telegram generic ledger {path}: {exc}") from exc
+        return _parse_ledger_bytes(raw, path, release), hashlib.sha256(raw).hexdigest()
+
+
+def save_ledger(
+    path: Path, ledger: GenericPublicationLedger, *, expected_revision: str | None = None
+) -> None:
+    """Atomically persist a ledger; optionally reject a stale read/modify/write snapshot."""
     validated = GenericPublicationLedger.model_validate(ledger.model_dump(mode="json"))
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path: Path | None = None
@@ -456,7 +481,7 @@ def save_ledger(path: Path, ledger: GenericPublicationLedger) -> None:
         with tempfile.NamedTemporaryFile(
             mode="w",
             encoding="utf-8",
-            newline="\n",
+            newline="\\n",
             dir=path.parent,
             prefix=f".{path.name}.",
             suffix=".tmp",
@@ -464,10 +489,17 @@ def save_ledger(path: Path, ledger: GenericPublicationLedger) -> None:
         ) as handle:
             tmp_path = Path(handle.name)
             handle.write(validated.model_dump_json(indent=2))
-            handle.write("\n")
+            handle.write("\\n")
             handle.flush()
             os.fsync(handle.fileno())
         with _ledger_replace_lock(path):
+            if expected_revision is not None:
+                try:
+                    current_revision = hashlib.sha256(path.read_bytes()).hexdigest()
+                except OSError as exc:
+                    raise ValueError(f"cannot verify current Telegram ledger revision {path}: {exc}") from exc
+                if current_revision != expected_revision:
+                    raise ValueError("stale Telegram ledger snapshot; reload and reconcile before saving")
             for attempt in range(5):
                 try:
                     os.replace(tmp_path, path)
