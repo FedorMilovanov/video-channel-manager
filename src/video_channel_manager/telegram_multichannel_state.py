@@ -67,7 +67,7 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
                 import msvcrt
 
                 if os.fstat(fd).st_size == 0:
-                    os.write(fd, b"\\0")
+                    os.write(fd, bytes([0]))
                 while not locked:
                     os.lseek(fd, 0, os.SEEK_SET)
                     try:
