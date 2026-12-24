@@ -86,7 +86,8 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
             else:
                 import fcntl
 
-                fcntl.flock(fd, fcntl.LOCK_EX)
+                fcntl_api = cast(Any, fcntl)
+                fcntl_api.flock(fd, fcntl_api.LOCK_EX)
                 locked = True
             yield
         finally:
@@ -100,7 +101,8 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
                 else:
                     import fcntl
 
-                    fcntl.flock(fd, fcntl.LOCK_UN)
+                    fcntl_api = cast(Any, fcntl)
+                    fcntl_api.flock(fd, fcntl_api.LOCK_UN)
             os.close(fd)
 
 
