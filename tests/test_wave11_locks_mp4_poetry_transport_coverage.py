@@ -56,7 +56,8 @@ def test_youtube_write_lock_windows_pid_stale_quarantine_and_write_error(
     assert yt_lock._windows_pid_is_running(10, kernel32=FakeKernel32(open_ret=1, exit_ok=True, exit_val=0)) is False
     assert yt_lock._windows_pid_is_running(10, kernel32=FakeKernel32(open_ret=1, exit_ok=True, exit_val=259)) is True
 
-    # _pid_is_running POSIX branches
+    # Exercise the POSIX os.kill branch explicitly on Windows too.
+    monkeypatch.setattr(yt_lock.os, "name", "posix")
     assert yt_lock._pid_is_running(0) is False
     assert yt_lock._pid_is_running(os.getpid()) is True
     monkeypatch.setattr(os, "kill", lambda *_a: (_ for _ in ()).throw(PermissionError()))
