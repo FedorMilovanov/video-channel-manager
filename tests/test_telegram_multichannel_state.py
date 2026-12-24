@@ -589,6 +589,9 @@ def test_save_ledger_rejects_stale_competing_process_snapshot(tmp_path):
 
     outcomes = [results.get(timeout=5) for _ in processes]
     assert sorted(status for status, _ in outcomes) == ["saved", "stale"]
+    stale_errors = [detail for status, detail in outcomes if status == "stale"]
+    assert len(stale_errors) == 1
+    assert "stale Telegram ledger snapshot" in stale_errors[0]
 
     committed, _ = load_ledger_snapshot(ledger_path, load_release(release_path))
     skipped = [publication_id for publication_id, entry in committed.entries.items() if entry.state == "skipped"]
