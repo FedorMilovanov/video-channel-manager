@@ -477,7 +477,7 @@ def save_ledger(path: Path, ledger: GenericPublicationLedger, *, expected_revisi
         with tempfile.NamedTemporaryFile(
             mode="w",
             encoding="utf-8",
-            newline="\\n",
+            newline="\n",
             dir=path.parent,
             prefix=f".{path.name}.",
             suffix=".tmp",
@@ -485,7 +485,7 @@ def save_ledger(path: Path, ledger: GenericPublicationLedger, *, expected_revisi
         ) as handle:
             tmp_path = Path(handle.name)
             handle.write(validated.model_dump_json(indent=2))
-            handle.write("\\n")
+            handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
         with _ledger_replace_lock(path):
