@@ -70,12 +70,15 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
             if os.name == "nt":
                 import msvcrt
 
+                lock_file = getattr(msvcrt, "locking")
+                lock_nonblocking = getattr(msvcrt, "LK_NBLCK")
+                unlock = getattr(msvcrt, "LK_UNLCK")
                 if os.fstat(fd).st_size == 0:
                     os.write(fd, bytes([0]))
                 while not locked:
                     os.lseek(fd, 0, os.SEEK_SET)
                     try:
-                        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                        lock_file(fd, lock_nonblocking, 1)
                     except OSError as exc:
                         if exc.errno not in (errno.EACCES, errno.EDEADLK):
                             raise
@@ -93,8 +96,10 @@ def _ledger_replace_lock(path: Path) -> Iterator[None]:
                 if os.name == "nt":
                     import msvcrt
 
+                    unlock = getattr(msvcrt, "LK_UNLCK")
+                    lock_file = getattr(msvcrt, "locking")
                     os.lseek(fd, 0, os.SEEK_SET)
-                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                    lock_file(fd, unlock, 1)
                 else:
                     import fcntl
 
