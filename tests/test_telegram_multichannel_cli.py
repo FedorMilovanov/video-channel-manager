@@ -1248,7 +1248,9 @@ def test_process_crash_after_fake_provider_execution_keeps_remote_claim_and_bloc
     assert not output_path.exists()
 
     fresh = tmp_path / "fresh-state"
-    cli._state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    _state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
     fresh_ledger_path = fresh / ledger_path.relative_to(root)
     fresh_ledger = load_ledger(fresh_ledger_path, release)
     fresh_envelope_path = fresh / evidence_rel / "dispatch.json"
