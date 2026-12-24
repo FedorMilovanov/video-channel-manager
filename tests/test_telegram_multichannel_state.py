@@ -458,3 +458,35 @@ def test_save_ledger_uses_unique_temp_files_under_concurrent_writes(tmp_path):
 
     assert load_ledger(path, release) == ledger
     assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_save_ledger_retries_only_transient_windows_replace_denial(tmp_path, monkeypatch):
+    import os
+
+    if os.name != "nt":
+        pytest.skip("Windows replacement sharing behavior only")
+
+    import video_channel_manager.telegram_multichannel_state as state
+
+    _, _, release = _authorized_release()
+    ledger = initialize_ledger(release)
+    path = tmp_path / "ledger.json"
+    real_replace = state.os.replace
+    attempts = 0
+
+    def fail_twice_then_replace(source, destination):
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            error = PermissionError("transient Windows replacement denial")
+            error.winerror = 5
+            raise error
+        real_replace(source, destination)
+
+    monkeypatch.setattr(state.os, "replace", fail_twice_then_replace)
+    state.save_ledger(path, ledger)
+
+    assert attempts == 3
+    assert state.load_ledger(path, release) == ledger
+    assert list(tmp_path.glob("*.tmp")) == []
+
