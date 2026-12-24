@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import socket
-import time
 import tempfile
 import uuid
 from contextlib import contextmanager
@@ -15,7 +14,6 @@ from collections.abc import Iterator
 
 from video_channel_manager.platforms.youtube.writer import YouTubeWriteError
 
-_INVALID_LOCK_GRACE_SECONDS = 30.0
 _WINDOWS_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _WINDOWS_STILL_ACTIVE = 259
 _WINDOWS_ERROR_INVALID_PARAMETER = 87
@@ -75,44 +73,38 @@ def _pid_is_running(pid: int) -> bool:
     except PermissionError:
         return True
     except OSError:
-        return False
+        # An unexpected kernel error is not proof that the owner has exited.
+        return True
     return True
-
-
-def _lock_age_seconds(path: Path) -> float:
-    try:
-        return max(0.0, time.time() - path.stat().st_mtime)
-    except OSError:
-        return 0.0
 
 
 def _read_lock_payload(path: Path) -> dict[str, object] | None:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError):
         return None
     return payload if isinstance(payload, dict) else None
 
 
-def _existing_lock_is_stale(
-    path: Path,
-    *,
-    invalid_grace_seconds: float = _INVALID_LOCK_GRACE_SECONDS,
-) -> bool:
+def _existing_lock_is_stale(path: Path) -> bool:
+    """Only reclaim a lock when its complete local owner identity is provably dead."""
     payload = _read_lock_payload(path)
     if payload is None:
-        return _lock_age_seconds(path) >= max(0.0, invalid_grace_seconds)
+        return False
 
     hostname = str(payload.get("hostname") or "").strip()
-    if hostname and hostname != socket.gethostname():
+    if not hostname or hostname != socket.gethostname():
         return False
+
     raw_pid = payload.get("pid")
-    if not isinstance(raw_pid, int | str):
-        return _lock_age_seconds(path) >= max(0.0, invalid_grace_seconds)
+    if isinstance(raw_pid, bool) or not isinstance(raw_pid, int | str):
+        return False
     try:
         pid = int(raw_pid)
-    except ValueError:
-        return _lock_age_seconds(path) >= max(0.0, invalid_grace_seconds)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
     return not _pid_is_running(pid)
 
 
