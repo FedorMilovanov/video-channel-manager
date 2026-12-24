@@ -279,7 +279,9 @@ def test_journal_temp_cleanup_does_not_overlap_a_longer_journal_name(tmp_path: P
 
 
 
-def test_stable_key_lock_tolerates_lock_release_during_metadata_precheck(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_stable_key_lock_tolerates_lock_release_during_metadata_precheck(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import video_channel_manager.youtube_stable_state as state
 
     journal = tmp_path / "stable.json"
