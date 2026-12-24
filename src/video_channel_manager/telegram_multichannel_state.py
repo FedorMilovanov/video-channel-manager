@@ -460,7 +460,15 @@ def save_ledger(path: Path, ledger: GenericPublicationLedger) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         with _ledger_replace_lock(path):
-            os.replace(tmp_path, path)
+            for attempt in range(5):
+                try:
+                    os.replace(tmp_path, path)
+                except PermissionError as exc:
+                    if os.name != "nt" or getattr(exc, "winerror", None) != 5 or attempt == 4:
+                        raise
+                    time.sleep(0.01 * (attempt + 1))
+                else:
+                    break
         tmp_path = None
     finally:
         if tmp_path is not None:
