@@ -541,7 +541,91 @@ def test_lease_for_another_envelope_is_not_trusted(repository):
     report = describe_claim(claim, ENVELOPE, resolve_pid=True)
 
     assert report["lease_matches_envelope"] is False
-    assert report["verdict"] == "live_claim"
+    assert report["claim_pid_alive"] is None
+    assert report["verdict"] == "lease_untrusted"
+
+
+def test_describe_claim_never_resolves_pid_from_a_mismatched_lease(repository, monkeypatch):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    lease = _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+    document = json.loads(lease.read_text(encoding="utf-8"))
+    document["envelope_sha256"] = "sha256:" + "0" * 64
+    lease.write_text(json.dumps(document), encoding="utf-8")
+
+    def forbidden_pid_probe(_pid):
+        raise AssertionError("untrusted lease PID must never be resolved")
+
+    monkeypatch.setattr("video_channel_manager.platforms.vk.lock._pid_is_running", forbidden_pid_probe)
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["lease_matches_envelope"] is False
+    assert report["claim_pid_alive"] is None
+    assert report["verdict"] == "lease_untrusted"
+    assert report["resend_permitted"] is False
+
+
+def test_describe_claim_never_resolves_a_remote_host_pid(repository, monkeypatch):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    lease = _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+    document = json.loads(lease.read_text(encoding="utf-8"))
+    document["hostname"] = "different-runner.invalid"
+    lease.write_text(json.dumps(document), encoding="utf-8")
+
+    def forbidden_pid_probe(_pid):
+        raise AssertionError("remote host PID must never be resolved locally")
+
+    monkeypatch.setattr("video_channel_manager.platforms.vk.lock._pid_is_running", forbidden_pid_probe)
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["lease_matches_envelope"] is True
+    assert report["holder_hostname"] == "different-runner.invalid"
+    assert report["claim_pid_alive"] is None
+    assert report["verdict"] == "holder_remote_host"
+    assert report["resend_permitted"] is False
+
+
+def test_legacy_lease_without_hostname_remains_unresolved(repository):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text(ENVELOPE + "\n", encoding="utf-8")
+    lease = _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+    document = json.loads(lease.read_text(encoding="utf-8"))
+    document["schema_version"] = 1
+    document.pop("hostname")
+    lease.write_text(json.dumps(document), encoding="utf-8")
+
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["lease_matches_envelope"] is True
+    assert report["claim_pid_alive"] is None
+    assert report["verdict"] == "holder_host_unresolved"
+    assert report["resend_permitted"] is False
+
+
+def test_describe_claim_does_not_resolve_pid_when_claim_content_differs(repository, monkeypatch):
+    root = repository("first")
+    claim = root / CLAIM
+    claim.parent.mkdir(parents=True, exist_ok=True)
+    claim.write_text('{"intent_id":"tampered"}\n', encoding="utf-8")
+    _write_lease(claim, ENVELOPE, pid=_reaped_child_pid())
+
+    def forbidden_pid_probe(_pid):
+        raise AssertionError("mismatched claim PID must never be resolved")
+
+    monkeypatch.setattr("video_channel_manager.platforms.vk.lock._pid_is_running", forbidden_pid_probe)
+    report = describe_claim(claim, ENVELOPE, resolve_pid=True)
+
+    assert report["claim_matches_envelope"] is False
+    assert report["claim_pid_alive"] is None
+    assert report["verdict"] == "claim_mismatch"
+    assert report["resend_permitted"] is False
 
 
 def test_orphan_lease_blocks_a_new_claim(repository):
