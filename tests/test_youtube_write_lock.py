@@ -115,8 +115,9 @@ def test_old_incomplete_lock_is_never_auto_reclaimed(tmp_path: Path) -> None:
 def test_duplicate_lock_metadata_is_not_auto_reclaimed(tmp_path: Path) -> None:
     lock_path = tmp_path / "duplicate.lock"
     lock_path.write_text(
-        json.dumps({"pid": 99999999, "hostname": socket.gethostname(), "nonce": "old"})
-        .replace('"pid": 99999999', '"pid": 99999999, "pid": 1'),
+        json.dumps({"pid": 99999999, "hostname": socket.gethostname(), "nonce": "old"}).replace(
+            '"pid": 99999999', '"pid": 99999999, "pid": 1'
+        ),
         encoding="utf-8",
     )
 
