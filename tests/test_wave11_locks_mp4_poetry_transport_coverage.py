@@ -5,6 +5,7 @@ import socket
 import struct
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -57,12 +58,13 @@ def test_youtube_write_lock_windows_pid_stale_quarantine_and_write_error(
     assert yt_lock._windows_pid_is_running(10, kernel32=FakeKernel32(open_ret=1, exit_ok=True, exit_val=259)) is True
 
     # Exercise the POSIX os.kill branch explicitly on Windows too.
-    monkeypatch.setattr(yt_lock.os, "name", "posix")
+    posix_os = SimpleNamespace(name="posix", kill=os.kill)
+    monkeypatch.setattr(yt_lock, "os", posix_os)
     assert yt_lock._pid_is_running(0) is False
     assert yt_lock._pid_is_running(os.getpid()) is True
-    monkeypatch.setattr(os, "kill", lambda *_a: (_ for _ in ()).throw(PermissionError()))
+    monkeypatch.setattr(posix_os, "kill", lambda *_a: (_ for _ in ()).throw(PermissionError()))
     assert yt_lock._pid_is_running(999999) is True
-    monkeypatch.setattr(os, "kill", lambda *_a: (_ for _ in ()).throw(ProcessLookupError()))
+    monkeypatch.setattr(posix_os, "kill", lambda *_a: (_ for _ in ()).throw(ProcessLookupError()))
     assert yt_lock._pid_is_running(999999) is False
 
     # _existing_lock_is_stale & local_youtube_write_lock
