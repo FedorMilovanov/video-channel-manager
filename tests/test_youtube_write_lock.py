@@ -7,6 +7,7 @@ import subprocess
 import sys
 import textwrap
 import time
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -67,16 +68,11 @@ def test_windows_pid_probe_fails_closed_when_query_is_denied() -> None:
 
 
 def test_pid_dispatch_never_calls_os_kill_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.name", "nt")
-    monkeypatch.setattr(
-        "video_channel_manager.platforms.youtube.write_lock._windows_pid_is_running",
-        lambda pid: pid == 42,
-    )
-
     def destructive_probe(pid: int, signal: int) -> None:
         raise AssertionError(f"os.kill({pid}, {signal}) must not be used on Windows")
 
-    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.kill", destructive_probe)
+    monkeypatch.setattr(write_lock, "os", SimpleNamespace(name="nt", kill=destructive_probe))
+    monkeypatch.setattr(write_lock, "_windows_pid_is_running", lambda pid: pid == 42)
 
     assert _pid_is_running(42) is True
 
@@ -100,16 +96,20 @@ def test_fresh_incomplete_lock_is_not_deleted(tmp_path: Path) -> None:
     lock_path = tmp_path / "youtube.lock"
     lock_path.write_text("", encoding="utf-8")
 
-    assert _existing_lock_is_stale(lock_path, invalid_grace_seconds=30.0) is False
+    assert _existing_lock_is_stale(lock_path) is False
 
 
-def test_old_incomplete_lock_is_stale(tmp_path: Path) -> None:
+def test_old_incomplete_lock_is_never_auto_reclaimed(tmp_path: Path) -> None:
     lock_path = tmp_path / "youtube.lock"
     lock_path.write_text("", encoding="utf-8")
     old = time.time() - 120
     os.utime(lock_path, (old, old))
 
-    assert _existing_lock_is_stale(lock_path, invalid_grace_seconds=30.0) is True
+    assert _existing_lock_is_stale(lock_path) is False
+    with pytest.raises(YouTubeWriteError, match="already active"):
+        with local_youtube_write_lock(lock_path, account="acc", channel_id="chan"):
+            pytest.fail("an incomplete lock requires manual inspection")
+    assert lock_path.read_text(encoding="utf-8") == ""
 
 
 def test_release_does_not_remove_replacement_lock(tmp_path: Path) -> None:
@@ -149,7 +149,7 @@ def test_stale_dead_pid_recovery_and_edge_cases(tmp_path: Path, monkeypatch: pyt
     # Dead local PID is quarantined and replaced cleanly on next lock acquisition.
     lock_path = tmp_path / "dead.lock"
     lock_path.write_text(
-        json.dumps({"pid": 99999999, "hostname": "", "nonce": "old-nonce"}),
+        json.dumps({"pid": 99999999, "hostname": socket.gethostname(), "nonce": "old-nonce"}),
         encoding="utf-8",
     )
     monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock._pid_is_running", lambda _pid: False)
@@ -167,26 +167,32 @@ def test_stale_dead_pid_recovery_and_edge_cases(tmp_path: Path, monkeypatch: pyt
 
     # Non-integer / missing pid falls back to age check.
     bad_pid_lock = tmp_path / "badpid.lock"
-    bad_pid_lock.write_text(json.dumps({"pid": "not-an-int"}), encoding="utf-8")
-    assert _existing_lock_is_stale(bad_pid_lock, invalid_grace_seconds=0.0) is True
+    bad_pid_lock.write_text(json.dumps({"pid": "not-an-int", "hostname": socket.gethostname()}), encoding="utf-8")
+    assert _existing_lock_is_stale(bad_pid_lock) is False
     bad_type_lock = tmp_path / "badtype.lock"
-    bad_type_lock.write_text(json.dumps({"pid": []}), encoding="utf-8")
-    assert _existing_lock_is_stale(bad_type_lock, invalid_grace_seconds=0.0) is True
+    bad_type_lock.write_text(json.dumps({"pid": [], "hostname": socket.gethostname()}), encoding="utf-8")
+    assert _existing_lock_is_stale(bad_type_lock) is False
 
-    # Exercise POSIX os.kill branches explicitly even when the suite runs on Windows.
-    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.name", "posix")
-    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock._pid_is_running", _pid_is_running)
+    # Exercise POSIX os.kill branches without mutating the process-wide os.name.
+    os_proxy = SimpleNamespace(name="posix", kill=None)
+    monkeypatch.setattr(write_lock, "os", os_proxy)
 
     def raise_lookup(_pid: int, _sig: int) -> None:
         raise ProcessLookupError
 
-    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.kill", raise_lookup)
+    os_proxy.kill = raise_lookup
     assert _pid_is_running(12345) is False
 
     def raise_perm(_pid: int, _sig: int) -> None:
         raise PermissionError
 
-    monkeypatch.setattr("video_channel_manager.platforms.youtube.write_lock.os.kill", raise_perm)
+    os_proxy.kill = raise_perm
+    assert _pid_is_running(12345) is True
+
+    def raise_unknown(_pid: int, _sig: int) -> None:
+        raise OSError("process state cannot be determined")
+
+    os_proxy.kill = raise_unknown
     assert _pid_is_running(12345) is True
 
 
