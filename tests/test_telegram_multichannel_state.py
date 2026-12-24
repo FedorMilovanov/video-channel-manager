@@ -659,3 +659,45 @@ def test_create_only_ledger_initialization_is_serialized_across_processes(tmp_pa
     committed = load_ledger(ledger_path, load_release(release_path))
     assert committed == initialize_ledger(release)
     assert list(tmp_path.glob("*.tmp")) == []
+
+
+@pytest.mark.parametrize("existing_kind", ["file", "directory", "symlink", "dangling_symlink"])
+def test_save_ledger_create_only_rejects_existing_path_kinds(tmp_path, existing_kind):
+    _, _, release = _authorized_release()
+    ledger = initialize_ledger(release)
+    ledger_path = tmp_path / "ledger.json"
+    target_path = tmp_path / "target.json"
+    sentinel = b"existing-ledger-must-remain-untouched"
+
+    if existing_kind == "file":
+        ledger_path.write_bytes(sentinel)
+    elif existing_kind == "directory":
+        ledger_path.mkdir()
+    elif existing_kind == "symlink":
+        target_path.write_bytes(sentinel)
+        try:
+            ledger_path.symlink_to(target_path)
+        except OSError as exc:
+            pytest.skip(f"symlink creation is unavailable on this platform: {exc}")
+    else:
+        try:
+            ledger_path.symlink_to(target_path)
+        except OSError as exc:
+            pytest.skip(f"symlink creation is unavailable on this platform: {exc}")
+
+    with pytest.raises(ValueError, match="refusing to overwrite existing Telegram ledger"):
+        save_ledger(ledger_path, ledger, require_absent=True)
+
+    if existing_kind == "file":
+        assert ledger_path.read_bytes() == sentinel
+    elif existing_kind == "directory":
+        assert ledger_path.is_dir()
+        assert list(ledger_path.iterdir()) == []
+    elif existing_kind == "symlink":
+        assert ledger_path.is_symlink()
+        assert target_path.read_bytes() == sentinel
+    else:
+        assert ledger_path.is_symlink()
+        assert not target_path.exists()
+        assert ledger_path.resolve() == target_path
+    assert list(tmp_path.glob(".ledger.json.*.tmp")) == []
