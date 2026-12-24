@@ -66,6 +66,8 @@ def test_youtube_write_lock_windows_pid_stale_quarantine_and_write_error(
     assert yt_lock._pid_is_running(999999) is True
     monkeypatch.setattr(posix_os, "kill", lambda *_a: (_ for _ in ()).throw(ProcessLookupError()))
     assert yt_lock._pid_is_running(999999) is False
+    # Restore the real OS module before exercising filesystem/lock operations.
+    monkeypatch.setattr(yt_lock, "os", os)
 
     # _existing_lock_is_stale & local_youtube_write_lock
     with pytest.raises(ValueError, match="cannot be blank"):
