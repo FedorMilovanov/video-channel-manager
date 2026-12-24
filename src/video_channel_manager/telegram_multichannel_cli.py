@@ -604,7 +604,7 @@ def _register_audio_release(
         load_ledger(path, release)
         return path, False
     save_release(release_path, release)
-    save_ledger(path, initialize_ledger(release))
+    save_ledger(path, initialize_ledger(release), require_absent=True)
     _persist_remote_audio_state(root, profile, "registration", release_path, path)
     return path, True
 
