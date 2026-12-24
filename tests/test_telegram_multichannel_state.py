@@ -489,4 +489,3 @@ def test_save_ledger_retries_only_transient_windows_replace_denial(tmp_path, mon
     assert attempts == 3
     assert state.load_ledger(path, release) == ledger
     assert list(tmp_path.glob("*.tmp")) == []
-
