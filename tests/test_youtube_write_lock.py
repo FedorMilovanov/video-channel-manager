@@ -7,8 +7,8 @@ import subprocess
 import sys
 import textwrap
 import time
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -180,7 +180,7 @@ def test_stale_dead_pid_recovery_and_edge_cases(tmp_path: Path, monkeypatch: pyt
     )
     assert _existing_lock_is_stale(remote_lock) is False
 
-    # Non-integer / missing pid falls back to age check.
+    # Malformed PID metadata is ambiguous and fails closed.
     bad_pid_lock = tmp_path / "badpid.lock"
     bad_pid_lock.write_text(json.dumps({"pid": "not-an-int", "hostname": socket.gethostname()}), encoding="utf-8")
     assert _existing_lock_is_stale(bad_pid_lock) is False
