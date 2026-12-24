@@ -1026,7 +1026,9 @@ def test_remote_consumption_survives_provider_crash_in_a_fresh_copy(monkeypatch,
     assert calls == [1]
 
     fresh = tmp_path / "fresh-state"
-    cli._state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    _state_git(tmp_path, "clone", "--branch", profile.state_branch, str(origin), str(fresh))
     fresh_ledger = fresh / ledger_path.relative_to(root)
     assert load_ledger(fresh_ledger, release) == ledger
     monkeypatch.chdir(second)
