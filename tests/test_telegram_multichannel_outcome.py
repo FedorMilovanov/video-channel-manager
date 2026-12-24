@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -16,8 +16,10 @@ from video_channel_manager.telegram_multichannel_state import (
     GenericPublicationLedger,
     initialize_ledger,
     prepare_next,
+    strict_next_item,
 )
 from video_channel_manager.telegram_multichannel_transport import GenericSendReceipt, GenericTargetProof
+from video_channel_manager.telegram_publication_freshness import skip_expired_pending_by_freshness
 from video_channel_manager.telegram_target_binding import TelegramTargetBinding, load_target_binding
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -289,3 +291,41 @@ def test_untyped_retry_evidence_never_resolves_live_intent(key, value):
     with pytest.raises(ValidationError):
         GenericProviderOutcome.model_validate(raw)
     assert ledger.model_dump_json() == before
+
+
+def test_retryable_no_effect_evidence_never_reenters_strict_queue_or_expiry() -> None:
+    _, _, release, ledger, envelope = _runtime()
+    observed = envelope.prepared_at_utc + timedelta(seconds=1)
+    outcome = GenericProviderOutcome(
+        schema_name="video-channel-manager.telegram-generic-provider-outcome",
+        schema_version=1,
+        publication_id=envelope.publication_id,
+        provider_payload_sha256=envelope.provider_payload_sha256,
+        intent_id=envelope.intent_id,
+        provider_effect="confirmed_absent",
+        retryable=True,
+        error="provider returned an explicit no-effect throttle",
+        retry_after_seconds=120,
+        retry_observed_at_utc=observed,
+    )
+
+    entry = apply_provider_outcome(ledger, envelope, outcome)
+    assert entry.state == "pending"
+    assert entry.provider_effect == "confirmed_absent"
+    assert entry.retry_evidence is not None
+    assert entry.retry_evidence.intent_id == envelope.intent_id
+    assert entry.retry_evidence.retry_after_seconds == 120
+
+    item, reason = strict_next_item(release, ledger)
+    assert item is None
+    assert "prior attempt requires reconciliation" in reason
+
+    expired_now = release.items[0].scheduled_at + timedelta(minutes=3)
+    skipped = skip_expired_pending_by_freshness(
+        release,
+        ledger,
+        now=expired_now,
+        max_lag_minutes=1,
+    )
+    assert skipped == ()
+    assert ledger.entries[envelope.publication_id].retry_evidence == entry.retry_evidence

@@ -2,6 +2,6 @@
   "schema_name": "video-channel-manager.lordchrist-quiz-activation",
   "schema_version": 1,
   "series_id": "lordchrist-quiz-series-05",
-  "release_digest": "sha256:106a5e3d50e31edb811e51528ceef126c7cde46daa09c94280f06dc4886b3bcb",
+  "release_digest": "sha256:c0b22bfb2bd1fd12fb980874a30acc2fa20ddd0b4f64a01ce585b20a3a640638",
   "automatic_execution": true
 }

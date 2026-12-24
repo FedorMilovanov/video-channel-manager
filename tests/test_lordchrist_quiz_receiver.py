@@ -380,6 +380,161 @@ def test_receiver_protected_git_mock_no_replay(
             verify_protected_future_claim(state_checkout=fresh, release=release, dispatch=persisted)
 
 
+def test_receiver_manual_recover_skips_only_expired_then_dispatches_exact_slot(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
+) -> None:
+    """The manual opt-in skips deadline-expired predecessors and nothing else."""
+    from video_channel_manager import telegram_publication_freshness as freshness
+
+    activation, raw_release, raw_ledger = future_data
+    release = GenericReleaseQueue.model_validate(raw_release)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    # items are dated 2026-12-23 + 2 days each: items 0 and 1 are past their
+    # freshness deadlines, item 2 (2026-12-27 10:00) is the exact fresh slot.
+    now = datetime(2026, 12, 27, 10, 5, tzinfo=UTC)
+    remote = tmp_path / "origin.git"
+    remote.mkdir()
+    _git(remote, "init", "--bare")
+    source = tmp_path / "source"
+    source.mkdir()
+    _git(source, "init")
+    _git(source, "config", "user.name", "Test")
+    _git(source, "config", "user.email", "test@example.invalid")
+    _git(source, "checkout", "-b", "main")
+    qdir = source / "content/telegram/lordchrist/quiz"
+    qdir.mkdir(parents=True)
+    (qdir / "active-series.json").write_text(json.dumps(activation))
+    for name in (
+        f"{activation['series_id']}.json",
+        f"{activation['series_id']}-runtime.json",
+        f"{activation['series_id']}-editorial-signoff.json",
+        "profile.json",
+        "binding.json",
+    ):
+        (qdir / name).write_text("{}\n")
+    archived = qdir / "archived-old-queues"
+    archived.mkdir()
+    (archived / "lordchrist-quiz-book-without-gods-name.json").write_text("{}\n")
+    _git(source, "add", ".")
+    _git(source, "commit", "-m", "main")
+    _git(source, "remote", "add", "origin", str(remote))
+    _git(source, "push", "origin", "main")
+    sha = _git(source, "rev-parse", "HEAD")
+    seed = tmp_path / "seed"
+    seed.mkdir()
+    _git(seed, "init")
+    _git(seed, "config", "user.name", "Test")
+    _git(seed, "config", "user.email", "test@example.invalid")
+    _git(seed, "checkout", "-b", "state/lordchrist-telegram")
+    for old in ["lordchrist-quiz-city-of-palms"] + [f"lordchrist-quiz-series-{i:02d}" for i in range(1, 5)]:
+        path = seed / quiz.series_ledger_relative_path(old)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n")
+    ledger_rel = quiz.series_ledger_relative_path(activation["series_id"])
+    (seed / ledger_rel).write_text(json.dumps(raw_ledger))
+    _git(seed, "add", ".")
+    _git(seed, "commit", "-m", "state")
+    _git(seed, "remote", "add", "origin", str(remote))
+    _git(seed, "push", "origin", "state/lordchrist-telegram")
+    root = tmp_path / "state"
+    _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(root))
+    monkeypatch.chdir(source)
+    monkeypatch.setattr(quiz, "QUIZ_DIR", qdir)
+    monkeypatch.setattr(quiz, "ARCHIVED_QUIZ_DIR", archived)
+    monkeypatch.setattr(quiz, "PROFILE_PATH", qdir / "profile.json")
+    monkeypatch.setattr(quiz, "BINDING_PATH", qdir / "binding.json")
+    monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, release))
+    reviews: list[str] = []
+    monkeypatch.setattr(quiz, "validate_series", lambda *a, **kw: reviews.append("review"))
+    monkeypatch.setattr(quiz, "check_future_quiz_history", lambda *a: None)
+    monkeypatch.setattr(receiver, "_require_state_origin", lambda _: None)
+    monkeypatch.setattr(cli, "_require_state_origin", lambda _: None)
+    monkeypatch.setattr(receiver, "_now", lambda: now)
+    monkeypatch.setattr(receiver, "load_channel_profile", lambda _: profile)
+    monkeypatch.setattr(receiver, "require_execution_not_held", lambda _: None)
+    monkeypatch.setattr(state, "require_execution_not_held", lambda _: None)
+    monkeypatch.setattr(cli, "require_execution_not_held", lambda _: None)
+    monkeypatch.setattr(freshness, "require_execution_not_held", lambda _: None)
+    assert release.bot_id is not None and release.chat_id is not None and release.bot_username is not None
+    target = GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        bot_id=release.bot_id,
+        bot_username=release.bot_username,
+        chat_id=release.chat_id,
+        chat_username="lordchrist",
+        chat_title="Fixture",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now,
+    )
+    monkeypatch.setattr(receiver, "_preflight_release_target", lambda *a: target)
+    item = release.items[2]
+
+    def fake_send(profile_arg: Any, release_arg: Any, ledger_arg: Any, envelope: Any) -> GenericProviderOutcome:
+        assert envelope.publication_id == item.publication_id
+        receipt = GenericSendReceipt(
+            schema_name="video-channel-manager.telegram-generic-send-receipt",
+            schema_version=1,
+            project_key=profile.project_key,
+            publication_id=item.publication_id,
+            provider_payload_sha256=item.payload.provider_payload_sha256,
+            chat_id=target.chat_id,
+            chat_username=target.chat_username,
+            message_id=1001,
+            message_url="https://t.me/lordchrist/1001",
+            verified_at_utc=now,
+        )
+        return GenericProviderOutcome(
+            schema_name="video-channel-manager.telegram-generic-provider-outcome",
+            schema_version=1,
+            publication_id=item.publication_id,
+            provider_payload_sha256=item.payload.provider_payload_sha256,
+            intent_id=envelope.intent_id,
+            provider_effect="verified",
+            receipt=receipt,
+            error=None,
+        )
+
+    monkeypatch.setattr(cli, "_send_exact_payload", fake_send)
+    args = dict(
+        series_id=activation["series_id"],
+        publication_id=item.publication_id,
+        release_digest=release.digest,
+        source_main_sha=sha,
+        confirm=f"PUBLISH-SLOT:@lordchrist:{activation['series_id']}:{item.publication_id}",
+        state_checkout=root,
+        run_attempt="1",
+        workflow_sha=sha,
+        outcome_path=tmp_path / "outcome.json",
+    )
+    # Without the explicit opt-in the expired strict head blocks the fresh slot
+    # and no durable state is touched.
+    with pytest.raises(ValueError, match="not fresh strict-next"):
+        receiver.dispatch_future_quiz(run_id="776", **args)
+    assert not (root / "content/telegram/lordchrist/quiz-series-dispatches/776-1").exists()
+    # With the opt-in only the deadline-expired predecessors become skipped, in
+    # the same durable commit as the exact fresh slot's intent.
+    outcome = receiver.dispatch_future_quiz(run_id="777", recover_stale_predecessors=True, **args)
+    assert outcome.provider_effect == "verified"
+    fresh = tmp_path / "fresh"
+    _git(tmp_path, "clone", "--branch", "state/lordchrist-telegram", str(remote), str(fresh))
+    entries = state.load_ledger(fresh / ledger_rel, release).entries
+    for expired in (release.items[0].publication_id, release.items[1].publication_id):
+        assert entries[expired].state == "skipped"
+        assert "freshness deadline expired" in (entries[expired].last_error or "")
+    assert entries[item.publication_id].state == "published"
+    assert entries[release.items[3].publication_id].state == "pending"
+    assert (fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/claim.json").is_file()
+    assert (fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/outcome.json").is_file()
+
+
 @pytest.mark.parametrize("effect,status", [("verified", 0), ("may_exist", 4)])
 def test_receiver_cli_reports_only_bound_outcome(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], effect: str, status: int
@@ -415,9 +570,11 @@ def test_receiver_cli_reports_only_bound_outcome(
         "b" * 40,
         "--outcome",
         "/tmp/outcome.json",
+        "--recover-stale-predecessors",
     ]
     assert receiver.main(args) == status
     assert calls[0]["series_id"] == "lordchrist-quiz-series-05"
+    assert calls[0]["recover_stale_predecessors"] is True
     assert json.loads(capsys.readouterr().out)["provider_effect"] == effect
 
 

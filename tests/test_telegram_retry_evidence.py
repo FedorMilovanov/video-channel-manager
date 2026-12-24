@@ -71,8 +71,12 @@ def scheduled_failure(monkeypatch, tmp_path, *, connection=False, header=False):
     assert calls == [1]
     outcome = (tmp_path / ".runtime/lordchrist-v6-outcome.json").read_bytes()
     rejection = json.loads(outcome)["rejection"]
-    assert rejection["observed_at_utc"] == (START + timedelta(seconds=1)).isoformat()
-    assert rejection["payload_sha256"] == envelope.payload_sha256
+    if not header:
+        assert rejection["observed_at_utc"] == (START + timedelta(seconds=1)).isoformat()
+        assert rejection["payload_sha256"] == envelope.payload_sha256
+    else:
+        # Contradictory delay evidence must not produce retry evidence at all.
+        assert rejection == {"code": None, "retryable": False, "retry_after_seconds": None}
     (directory / "outcome.json").write_bytes(outcome)
     p._state_git(state, "add", ".")
     p._state_git(state, "commit", "-m", "Durable simulated rejection")

@@ -3552,9 +3552,9 @@ def resolve_blocked_item(
     }
     rejection = outcome.get("rejection")
     code = rejection.get("code") if isinstance(rejection, dict) else None
-    # Any non-429 client rejection lands in `failed`: transport classifies every 4xx
-    # other than 429 as confirmed_absent and non-retryable (429 is retryable and stays
-    # pending, >=500 becomes may_exist/unknown). Pinning this to 400 left an operator
+    # A non-retryable client rejection lands in `failed`: transport classifies every 4xx
+    # other than a 429 with valid explicit retry_after evidence as confirmed_absent and
+    # non-retryable (qualified 429 stays pending; >=500 becomes may_exist/unknown). Pinning this to 400 left an operator
     # with a `403 bot was blocked` entry permanently unresolvable, which is the wedge
     # this command exists to clear. The code stays a positive int and must be a
     # 4xx, so a provider/network ambiguity can never be skipped as if it were absent.

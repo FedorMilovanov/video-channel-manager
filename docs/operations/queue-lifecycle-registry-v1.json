@@ -1,7 +1,7 @@
 {
   "schema_name": "video-channel-manager.queue-lifecycle-registry",
   "schema_version": 1,
-  "as_of_date": "2026-12-13",
+  "as_of_date": "2026-12-22",
   "queues": [
     {
       "queue_id": "lordchrist-telegraph-v1",
@@ -66,6 +66,54 @@
       "lifecycle": "active",
       "recovery": "none",
       "digest_binding": "ledger.release_digest",
+      "owner": "FedorMilovanov"
+    },
+    {
+      "queue_id": "lordchrist-quiz-s05",
+      "channel": "@lordchrist",
+      "platform": "telegram",
+      "executor": ".github/workflows/lordchrist-quiz-series-04-poster.yml",
+      "state_ref": "state/lordchrist-telegram",
+      "ledger_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-series-05-ledger.json",
+      "lifecycle": "active",
+      "recovery": "none",
+      "digest_binding": "ledger.release_digest",
+      "owner": "FedorMilovanov"
+    },
+    {
+      "queue_id": "lordchrist-quiz-s06",
+      "channel": "@lordchrist",
+      "platform": "telegram",
+      "executor": ".github/workflows/lordchrist-quiz-series-04-poster.yml",
+      "state_ref": "state/lordchrist-telegram",
+      "ledger_path": null,
+      "lifecycle": "blocked",
+      "recovery": "none",
+      "digest_binding": "ledger.release_digest",
+      "owner": "FedorMilovanov"
+    },
+    {
+      "queue_id": "lordchrist-quiz-s07",
+      "channel": "@lordchrist",
+      "platform": "telegram",
+      "executor": ".github/workflows/lordchrist-quiz-series-04-poster.yml",
+      "state_ref": "state/lordchrist-telegram",
+      "ledger_path": null,
+      "lifecycle": "blocked",
+      "recovery": "none",
+      "digest_binding": "ledger.release_digest",
+      "owner": "FedorMilovanov"
+    },
+    {
+      "queue_id": "lordchrist-quiz-s04-recovery",
+      "channel": "@lordchrist",
+      "platform": "telegram",
+      "executor": ".github/workflows/lordchrist-quiz-series-04-poster.yml",
+      "state_ref": "state/lordchrist-telegram",
+      "ledger_path": null,
+      "lifecycle": "blocked",
+      "recovery": "new_release",
+      "digest_binding": "candidate_digest",
       "owner": "FedorMilovanov"
     },
     {

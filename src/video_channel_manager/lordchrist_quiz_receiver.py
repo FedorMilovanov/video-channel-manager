@@ -30,7 +30,10 @@ from video_channel_manager.telegram_multichannel_cli import (
 )
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome, apply_provider_outcome
 from video_channel_manager.telegram_multichannel_state import load_ledger, prepare_next, save_ledger
-from video_channel_manager.telegram_publication_freshness import next_publication_freshness
+from video_channel_manager.telegram_publication_freshness import (
+    next_publication_freshness,
+    skip_expired_pending_by_freshness,
+)
 
 
 def _now() -> datetime:
@@ -74,12 +77,18 @@ def dispatch_future_quiz(
     run_attempt: str,
     workflow_sha: str,
     outcome_path: Path,
+    recover_stale_predecessors: bool = False,
 ) -> GenericProviderOutcome:
     """Send at most once after exact preflight and durable protected intent.
 
     Call only under the shared workflow lock. Any failure after the intent is
     committed is recovery-only, not permission to retry. No remote editorial
     review is fetched after intent persistence. HOLD remains in force.
+
+    ``recover_stale_predecessors`` is an explicit manual opt-in: only
+    deadline-expired strict-next predecessors are marked skipped, and that
+    mutation persists solely together with a successfully prepared exact
+    intent for the requested publication.
     """
     runtime = Path.cwd().resolve()
     if Path(_state_git(runtime, "rev-parse", "--show-toplevel")).resolve() != runtime:
@@ -103,6 +112,7 @@ def dispatch_future_quiz(
         activation_path=quiz.QUIZ_DIR / "active-series.json",
         state_checkout=root,
         now=_now(),
+        recover_stale_predecessors=recover_stale_predecessors,
     )
     v2_runtime_path = quiz.series_v2_runtime_path(series_id)
     if (
@@ -141,9 +151,18 @@ def dispatch_future_quiz(
         raise ValueError("quiz dispatch evidence already exists or is redirected")
     ledger = load_ledger(ledger_path, release)
     now = _now()
-    due = next_publication_freshness(release, ledger, now=now, max_lag_minutes=360)
+    due = next_publication_freshness(
+        release,
+        ledger,
+        now=now,
+        max_lag_minutes=360,
+        expected_publication_id=publication_id if recover_stale_predecessors else None,
+        recover_stale_predecessors=recover_stale_predecessors,
+    )
     if not due.eligible or due.publication_id != publication_id:
         raise ValueError("quiz slot is no longer fresh strict-next")
+    if recover_stale_predecessors:
+        skip_expired_pending_by_freshness(release, ledger, now=now, max_lag_minutes=360)
     prepared = prepare_next(
         profile,
         release,
@@ -209,6 +228,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.add_argument(f"--{flag}", required=True)
     parser.add_argument("--state-checkout", required=True, type=Path)
     parser.add_argument("--outcome", required=True, type=Path)
+    parser.add_argument("--recover-stale-predecessors", action="store_true")
     args = parser.parse_args(argv)
     outcome = dispatch_future_quiz(
         series_id=args.series_id,
@@ -221,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         run_attempt=args.run_attempt,
         workflow_sha=args.workflow_sha,
         outcome_path=args.outcome,
+        recover_stale_predecessors=args.recover_stale_predecessors,
     )
     print(
         json.dumps(

@@ -50,8 +50,8 @@
       "original_last_error": "publication freshness deadline expired at 2026-12-01T16:00:00+00:00 before dispatch",
       "recovery_publication_id": "lordchrist-quiz-recovery-s04-melchizedek-greater",
       "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-melchizedek-greater.json",
-      "candidate_digest": "sha256:b01a41f57ddfb9617fd002a3d965d5fd4a71fac905771df8437f3f4be6af53fc",
-      "proposed_scheduled_at": "2027-01-31T15:00:00+03:00",
+      "candidate_digest": "sha256:1a910b2a7b4c90a844d68066a7831fc6049c891c53ece887421fdb6b024d20af",
+      "proposed_scheduled_at": "2027-02-04T15:00:00+03:00",
       "scripture_references": [
         "Евр. 7:4–10"
       ],
@@ -66,8 +66,8 @@
       "original_last_error": "publication freshness deadline expired at 2026-12-11T16:00:00+00:00 before dispatch",
       "recovery_publication_id": "lordchrist-quiz-recovery-s04-one-sacrifice",
       "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-one-sacrifice.json",
-      "candidate_digest": "sha256:fa0adee70d2068aaaa4f768b27c43b716ac52fbcf5889f5d12bb489596565dc1",
-      "proposed_scheduled_at": "2027-02-02T15:00:00+03:00",
+      "candidate_digest": "sha256:e23f081670fdadf6012d9cd426dacb41f8e0dd6a0fc5dfd15664c4b2567ac913",
+      "proposed_scheduled_at": "2027-02-06T15:00:00+03:00",
       "scripture_references": [
         "Евр. 10:11–14"
       ],
@@ -82,8 +82,8 @@
       "original_last_error": "publication freshness deadline expired at 2026-12-15T16:00:00+00:00 before dispatch",
       "recovery_publication_id": "lordchrist-quiz-recovery-s04-adam-christ",
       "recovery_spec_path": "content/telegram/lordchrist/quiz/lordchrist-quiz-recovery-s04-adam-christ.json",
-      "candidate_digest": "sha256:e00a79de45a7fd03bd957b9538f5c6be114e10bd633e88406cd6d4479c8ab40a",
-      "proposed_scheduled_at": "2027-02-04T15:00:00+03:00",
+      "candidate_digest": "sha256:4db7deba0bd71f72205b6671d9ca64fb9db9d1f7a91159ee048ed8b965d35af2",
+      "proposed_scheduled_at": "2027-02-08T15:00:00+03:00",
       "scripture_references": [
         "Рим. 5:17–19"
       ],
@@ -113,7 +113,7 @@
       },
       {
         "id": "post_series07_registration",
-        "condition": "After Series 07 completes (2027-01-29), register future slot(s) once on state/lordchrist-telegram via register-future before 2027-01-31T15:00+03:00.",
+        "condition": "After Series 07 completes (2027-02-02), register future slot(s) once on state/lordchrist-telegram via register-future before 2027-02-04T15:00+03:00.",
         "owner": "arena/a0915097"
       }
     ]
