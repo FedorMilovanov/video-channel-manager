@@ -97,15 +97,18 @@ def describe_claim(
             legacy_fields if lease_version == 1 else current_fields if lease_version == CLAIM_LEASE_VERSION else set()
         )
         hostname_value = lease.get("hostname")
+        pid_value = lease.get("pid")
+        started_at_value = lease.get("started_at_utc")
+        nonce_value = lease.get("nonce")
         schema_valid = (
             set(lease) == expected_fields
             and lease.get("schema_name") == CLAIM_LEASE_SCHEMA
             and type(lease.get("schema_version")) is int
-            and type(lease.get("pid")) is int
-            and lease["pid"] > 0
-            and isinstance(lease.get("started_at_utc"), str)
-            and isinstance(lease.get("nonce"), str)
-            and re.fullmatch(r"[0-9a-f]{32}", lease["nonce"]) is not None
+            and type(pid_value) is int
+            and pid_value > 0
+            and isinstance(started_at_value, str)
+            and isinstance(nonce_value, str)
+            and re.fullmatch(r"[0-9a-f]{32}", nonce_value) is not None
             and (lease_version == 1 or (isinstance(hostname_value, str) and bool(hostname_value.strip())))
         )
         lease_matches = bool(schema_valid and lease.get("envelope_sha256") == digest)
