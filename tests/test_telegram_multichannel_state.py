@@ -622,7 +622,7 @@ def _competing_ledger_initializer(
 def test_create_only_ledger_initialization_is_serialized_across_processes(tmp_path):
     from multiprocessing import get_context
     from video_channel_manager.telegram_multichannel_release import load_release
-    from video_channel_manager.telegram_multichannel_state import load_ledger, save_ledger
+    from video_channel_manager.telegram_multichannel_state import load_ledger
 
     _, _, release = _authorized_release()
     release_path = tmp_path / "release.json"
