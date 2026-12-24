@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import errno
+import hashlib
 import json
 import os
 import re
 import secrets
 import tempfile
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -33,6 +39,67 @@ from video_channel_manager.telegram_multichannel_transport import GenericSendRec
 GenericStateName = Literal["pending", "dispatching", "published", "unknown", "failed", "skipped"]
 GenericProviderEffect = Literal["impossible", "not_dispatched", "confirmed_absent", "may_exist", "verified"]
 GenericDispatchMode = Literal["manual", "scheduled"]
+
+
+_LEDGER_THREAD_LOCKS: dict[str, threading.Lock] = {}
+_LEDGER_THREAD_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def _ledger_replace_lock(path: Path) -> Iterator[None]:
+    """Serialize replacement of one ledger across threads and processes.
+
+    Windows can reject concurrent os.replace calls targeting the same existing
+    file with WinError 5, even when every writer has a unique temporary file.
+    The stable guard in the system temp directory is intentionally never
+    unlinked: removing a locked file could let another process lock a new inode.
+    """
+
+    key = os.path.normcase(str(path.resolve()))
+    with _LEDGER_THREAD_LOCKS_GUARD:
+        thread_lock = _LEDGER_THREAD_LOCKS.setdefault(key, threading.Lock())
+
+    with thread_lock:
+        guard_root = Path(tempfile.gettempdir()) / "video-channel-manager" / "ledger-replace-locks"
+        guard_root.mkdir(parents=True, exist_ok=True)
+        guard_name = hashlib.sha256(os.fsencode(key)).hexdigest() + ".lock"
+        guard_path = guard_root / guard_name
+        fd = os.open(guard_path, os.O_CREAT | os.O_RDWR, 0o600)
+        locked = False
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                if os.fstat(fd).st_size == 0:
+                    os.write(fd, bytes([0]))
+                while not locked:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    try:
+                        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    except OSError as exc:
+                        if exc.errno not in (errno.EACCES, errno.EDEADLK):
+                            raise
+                        time.sleep(0.01)
+                    else:
+                        locked = True
+            else:
+                import fcntl
+
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                locked = True
+            yield
+        finally:
+            if locked:
+                if os.name == "nt":
+                    import msvcrt
+
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
 
 
 class GenericLedgerEntry(BaseModel):
@@ -396,7 +463,15 @@ def save_ledger(path: Path, ledger: GenericPublicationLedger) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
+        for attempt in range(5):
+                    try:
+                        os.replace(tmp_path, path)
+                    except PermissionError as exc:
+                        if os.name != "nt" or getattr(exc, "winerror", None) != 5 or attempt == 4:
+                            raise
+                        time.sleep(0.01 * (attempt + 1))
+                    else:
+                        break
         tmp_path = None
     finally:
         if tmp_path is not None:
