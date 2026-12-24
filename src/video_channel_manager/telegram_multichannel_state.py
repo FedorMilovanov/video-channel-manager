@@ -468,8 +468,14 @@ def load_ledger_snapshot(path: Path, release: GenericReleaseQueue) -> tuple[Gene
         return _parse_ledger_bytes(raw, path, release), hashlib.sha256(raw).hexdigest()
 
 
-def save_ledger(path: Path, ledger: GenericPublicationLedger, *, expected_revision: str | None = None) -> None:
-    """Atomically persist a ledger; optionally reject a stale read/modify/write snapshot."""
+def save_ledger(
+    path: Path,
+    ledger: GenericPublicationLedger,
+    *,
+    expected_revision: str | None = None,
+    require_absent: bool = False,
+) -> None:
+    """Atomically persist a ledger with optional stale-revision or create-only guards."""
     validated = GenericPublicationLedger.model_validate(ledger.model_dump(mode="json"))
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path: Path | None = None
@@ -489,6 +495,8 @@ def save_ledger(path: Path, ledger: GenericPublicationLedger, *, expected_revisi
             handle.flush()
             os.fsync(handle.fileno())
         with _ledger_replace_lock(path):
+            if require_absent and (path.exists() or path.is_symlink()):
+                raise ValueError(f"refusing to overwrite existing Telegram ledger: {path}")
             if expected_revision is not None:
                 try:
                     current_revision = hashlib.sha256(path.read_bytes()).hexdigest()
