@@ -1254,9 +1254,7 @@ def test_process_crash_after_fake_provider_execution_keeps_remote_claim_and_bloc
     fresh_ledger_path = fresh / ledger_path.relative_to(root)
     fresh_ledger = load_ledger(fresh_ledger_path, release)
     fresh_envelope_path = fresh / evidence_rel / "dispatch.json"
-    fresh_envelope = GenericDispatchEnvelope.model_validate_json(
-        fresh_envelope_path.read_text(encoding="utf-8")
-    )
+    fresh_envelope = GenericDispatchEnvelope.model_validate_json(fresh_envelope_path.read_text(encoding="utf-8"))
     entry = fresh_ledger.entries[envelope.publication_id]
     assert entry.state == "dispatching"
     assert entry.provider_effect == "may_exist"
