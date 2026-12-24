@@ -597,3 +597,63 @@ def test_save_ledger_rejects_stale_competing_process_snapshot(tmp_path):
     skipped = [publication_id for publication_id, entry in committed.entries.items() if entry.state == "skipped"]
     assert len(skipped) == 1
     assert list(tmp_path.glob("*.tmp")) == []
+
+def _competing_ledger_initializer(
+    release_path: str,
+    ledger_path: str,
+    barrier: Any,
+    results: Any,
+) -> None:
+    from video_channel_manager.telegram_multichannel_release import load_release
+    from video_channel_manager.telegram_multichannel_state import initialize_ledger, save_ledger
+
+    release = load_release(Path(release_path))
+    ledger = initialize_ledger(release)
+    barrier.wait(timeout=20)
+    try:
+        save_ledger(Path(ledger_path), ledger, require_absent=True)
+    except ValueError as exc:
+        results.put(("rejected", str(exc)))
+    else:
+        results.put(("created", ledger.release_digest))
+
+
+def test_create_only_ledger_initialization_is_serialized_across_processes(tmp_path):
+    from multiprocessing import get_context
+    from video_channel_manager.telegram_multichannel_release import load_release
+    from video_channel_manager.telegram_multichannel_state import load_ledger, save_ledger
+
+    _, _, release = _authorized_release()
+    release_path = tmp_path / "release.json"
+    release_path.write_text(release.model_dump_json(indent=2), encoding="utf-8")
+    ledger_path = tmp_path / "ledger.json"
+
+    context = get_context("spawn")
+    barrier = context.Barrier(2)
+    results = context.Queue()
+    processes = [
+        context.Process(
+            target=_competing_ledger_initializer,
+            args=(str(release_path), str(ledger_path), barrier, results),
+        )
+        for _ in range(2)
+    ]
+    for process in processes:
+        process.start()
+    for process in processes:
+        process.join(timeout=30)
+    for process in processes:
+        if process.is_alive():
+            process.terminate()
+            process.join()
+            pytest.fail("competing ledger initializer did not finish")
+        assert process.exitcode == 0
+
+    outcomes = [results.get(timeout=5) for _ in processes]
+    assert sorted(status for status, _ in outcomes) == ["created", "rejected"]
+    rejection = next(detail for status, detail in outcomes if status == "rejected")
+    assert "refusing to overwrite existing Telegram ledger" in rejection
+
+    committed = load_ledger(ledger_path, load_release(release_path))
+    assert committed == initialize_ledger(release)
+    assert list(tmp_path.glob("*.tmp")) == []
