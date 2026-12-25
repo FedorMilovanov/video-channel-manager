@@ -129,6 +129,18 @@ def _api_call(
         parameters = body.get("parameters")
         retry_after = valid_retry_after(parameters.get("retry_after")) if isinstance(parameters, dict) else None
 
+        # Read-only (non-mutation) throttling also honors a provider Retry-After
+        # delivered only in the HTTP response header when the structured JSON body
+        # carries none. Mutation responses keep the stricter body-only rule (see
+        # `unambiguous`/`throttle` below) so a conflicting or forged header cannot
+        # silently shorten or extend an authoritative absence window. The header
+        # value is always a string, while valid_retry_after accepts ints only, so
+        # parse a non-negative whole-second delay before validating it.
+        if retry_after is None and not mutation and "retry-after" in response.headers:
+            _raw = response.headers.get("retry-after")
+            _parsed = int(_raw) if isinstance(_raw, str) and _raw.strip().isdigit() else None
+            retry_after = valid_retry_after(_parsed)
+
         # A 429 may authorize a later retry only when its delay evidence is
         # unambiguous. Conflicting headers or extra provider parameters must
         # not be silently ignored in favor of a shorter body delay.
