@@ -710,3 +710,13 @@ def test_future_recovery_accepts_scheduled_runs_and_rejects_untrusted_events() -
             source_run_attempt=ATTEMPT,
             now=NOW,
         )
+
+
+def test_future_scheduled_workflow_passes_dispatch_mode_to_receiver() -> None:
+    import yaml  # type: ignore[import-untyped]
+
+    workflow = yaml.safe_load(Path(".github/workflows/lordchrist-quiz-series-04-poster.yml").read_text())
+    steps = [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+    step = next(step for step in steps if step.get("name") == "Dispatch exact future quiz through the existing writer")
+    assert step["env"]["DISPATCH_MODE"] == "${{ steps.gate.outputs.dispatch_mode }}"
+    assert '--dispatch-mode "$DISPATCH_MODE"' in step["run"]
