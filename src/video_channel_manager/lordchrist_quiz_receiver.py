@@ -29,7 +29,7 @@ from video_channel_manager.telegram_multichannel_cli import (
     _write_model,
 )
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome, apply_provider_outcome
-from video_channel_manager.telegram_multichannel_state import load_ledger, prepare_next, save_ledger
+from video_channel_manager.telegram_multichannel_state import GenericDispatchMode, load_ledger, prepare_next, save_ledger
 from video_channel_manager.telegram_publication_freshness import (
     next_publication_freshness,
     skip_expired_pending_by_freshness,
@@ -77,6 +77,7 @@ def dispatch_future_quiz(
     run_attempt: str,
     workflow_sha: str,
     outcome_path: Path,
+    dispatch_mode: GenericDispatchMode = "manual",
     recover_stale_predecessors: bool = False,
 ) -> GenericProviderOutcome:
     """Send at most once after exact preflight and durable protected intent.
@@ -171,14 +172,16 @@ def dispatch_future_quiz(
         run_attempt=run_attempt,
         github_sha=current,
         github_workflow_sha=workflow_sha,
-        mode="manual",
+        mode=dispatch_mode,
         target=target,
-        expected_publication_id=publication_id,
+        expected_publication_id=publication_id if dispatch_mode == "manual" else None,
         now=now,
     )
     if prepared.envelope is None:
         raise ValueError(f"quiz intent was not prepared: {prepared.reason}")
     envelope = prepared.envelope
+    if envelope.publication_id != publication_id:
+        raise ValueError("prepared quiz slot differs from exact preflight publication_id")
     verify_preflight_intent_binding(proof, release, ledger, envelope)
     evidence.mkdir(parents=True, exist_ok=False)
     dispatch_path = evidence / "dispatch.json"
@@ -228,6 +231,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.add_argument(f"--{flag}", required=True)
     parser.add_argument("--state-checkout", required=True, type=Path)
     parser.add_argument("--outcome", required=True, type=Path)
+    parser.add_argument("--dispatch-mode", choices=("manual", "scheduled"), default="manual")
     parser.add_argument("--recover-stale-predecessors", action="store_true")
     args = parser.parse_args(argv)
     outcome = dispatch_future_quiz(
@@ -241,6 +245,7 @@ def main(argv: list[str] | None = None) -> int:
         run_attempt=args.run_attempt,
         workflow_sha=args.workflow_sha,
         outcome_path=args.outcome,
+        dispatch_mode=args.dispatch_mode,
         recover_stale_predecessors=args.recover_stale_predecessors,
     )
     print(
