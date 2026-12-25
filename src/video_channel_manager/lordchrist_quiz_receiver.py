@@ -29,7 +29,12 @@ from video_channel_manager.telegram_multichannel_cli import (
     _write_model,
 )
 from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome, apply_provider_outcome
-from video_channel_manager.telegram_multichannel_state import GenericDispatchMode, load_ledger, prepare_next, save_ledger
+from video_channel_manager.telegram_multichannel_state import (
+    GenericDispatchMode,
+    load_ledger,
+    prepare_next,
+    save_ledger,
+)
 from video_channel_manager.telegram_publication_freshness import (
     next_publication_freshness,
     skip_expired_pending_by_freshness,
