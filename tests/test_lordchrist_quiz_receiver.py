@@ -570,8 +570,9 @@ def test_receiver_manual_recover_skips_only_expired_then_dispatches_exact_slot(
 
 
 @pytest.mark.parametrize("effect,status", [("verified", 0), ("may_exist", 4)])
+@pytest.mark.parametrize("dispatch_mode", ["manual", "scheduled"])
 def test_receiver_cli_reports_only_bound_outcome(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], effect: str, status: int
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], effect: str, status: int, dispatch_mode: str
 ) -> None:
     from types import SimpleNamespace
 
@@ -604,11 +605,14 @@ def test_receiver_cli_reports_only_bound_outcome(
         "b" * 40,
         "--outcome",
         "/tmp/outcome.json",
+        "--dispatch-mode",
+        dispatch_mode,
         "--recover-stale-predecessors",
     ]
     assert receiver.main(args) == status
     assert calls[0]["series_id"] == "lordchrist-quiz-series-05"
     assert calls[0]["recover_stale_predecessors"] is True
+    assert calls[0]["dispatch_mode"] == dispatch_mode
     assert json.loads(capsys.readouterr().out)["provider_effect"] == effect
 
 
