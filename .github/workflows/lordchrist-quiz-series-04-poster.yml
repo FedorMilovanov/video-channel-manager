@@ -669,6 +669,7 @@ jobs:
           PUBLICATION_ID: ${{ steps.gate.outputs.publication_id }}
           CONFIRM: ${{ steps.gate.outputs.confirm }}
           RECOVER_STALE_PREDECESSORS: ${{ steps.gate.outputs.recover_stale_predecessors }}
+          DISPATCH_MODE: ${{ steps.gate.outputs.dispatch_mode }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         shell: bash
         run: |
@@ -684,7 +685,7 @@ jobs:
             --confirm "$CONFIRM" --state-checkout "$STATE_DIR" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
             --workflow-sha "$WORKFLOW_SHA" --outcome .runtime/lordchrist-quiz-future-outcome.json \
-            "${RECOVER_ARGS[@]}"
+            --dispatch-mode "$DISPATCH_MODE" "${RECOVER_ARGS[@]}"
 
       - name: Preserve exact future quiz outcome if available
         if: always() && steps.gate.outputs.operation == 'publish-future' && steps.future_send.outcome != 'skipped'
