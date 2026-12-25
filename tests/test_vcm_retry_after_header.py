@@ -8,6 +8,7 @@ no backoff. The mutation path deliberately keeps its stricter body-only rule and
 is covered by the existing
 `test_mutation_429_with_ambiguous_retry_delay_is_not_retryable`.
 """
+
 from __future__ import annotations
 
 import httpx
