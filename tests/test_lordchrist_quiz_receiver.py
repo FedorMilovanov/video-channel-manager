@@ -27,16 +27,18 @@ def _git(root: Path, *args: str) -> str:
 
 
 @pytest.mark.parametrize("effect", ["verified", "unknown", "crash-verified", "crash-unknown"])
+@pytest.mark.parametrize("dispatch_mode", ["manual", "scheduled"])
 def test_receiver_protected_git_mock_no_replay(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
     effect: str,
+    dispatch_mode: str,
 ) -> None:
     activation, raw_release, raw_ledger = future_data
     release = GenericReleaseQueue.model_validate(raw_release)
     profile = load_channel_profile(quiz.PROFILE_PATH)
-    now = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
+    now = datetime(2026, 12, 23 if dispatch_mode == "manual" else 25, 10, 5, tzinfo=UTC)
     remote = tmp_path / "origin.git"
     remote.mkdir()
     _git(remote, "init", "--bare")
@@ -114,7 +116,37 @@ def test_receiver_protected_git_mock_no_replay(
         checked_at_utc=now,
     )
     monkeypatch.setattr(receiver, "_preflight_release_target", lambda *a: target)
-    item = release.items[0]
+    if dispatch_mode == "scheduled":
+        first = release.items[0]
+        canary_at = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
+        ledger = state.load_ledger(root / ledger_rel, release)
+        ledger.entries[first.publication_id] = state.GenericLedgerEntry(
+            publication_id=first.publication_id,
+            provider_payload_sha256=first.payload.provider_payload_sha256,
+            state="published",
+            provider_effect="verified",
+            intent_id="manual-canary-fixture-0001",
+            dispatch_mode="manual",
+            workflow_run_id="776",
+            workflow_run_attempt="1",
+            github_sha=sha,
+            github_workflow_sha=sha,
+            attempted_at_utc=canary_at,
+            published_at_utc=canary_at,
+            message_id=998,
+            message_url="https://t.me/lordchrist/998",
+            actual_chat_id=target.chat_id,
+            actual_chat_username="lordchrist",
+            bot_id=target.bot_id,
+            bot_username=target.bot_username,
+        )
+        state.save_ledger(root / ledger_rel, ledger)
+        _git(root, "config", "user.name", "Test")
+        _git(root, "config", "user.email", "test@example.invalid")
+        _git(root, "add", ledger_rel)
+        _git(root, "commit", "-m", "fixture verified manual canary")
+        _git(root, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
+    item = release.items[0 if dispatch_mode == "manual" else 1]
     args = dict(
         series_id=activation["series_id"],
         publication_id=item.publication_id,
@@ -126,6 +158,7 @@ def test_receiver_protected_git_mock_no_replay(
         run_attempt="1",
         workflow_sha=sha,
         outcome_path=tmp_path / "outcome.json",
+        dispatch_mode=dispatch_mode,
     )
     with pytest.raises(EditorialExecutionHold):
         receiver.dispatch_future_quiz(**args)
@@ -195,6 +228,7 @@ def test_receiver_protected_git_mock_no_replay(
 
     dispatch_path = fresh / "content/telegram/lordchrist/quiz-series-dispatches/777-1/dispatch.json"
     persisted = GenericDispatchEnvelope.model_validate_json(dispatch_path.read_text())
+    assert persisted.dispatch_mode == dispatch_mode
     with pytest.raises(ValueError, match="exact series release"):
         verify_protected_future_claim(
             state_checkout=fresh,
@@ -259,7 +293,7 @@ def test_receiver_protected_git_mock_no_replay(
             error=None if recovered_receipt else "offline ambiguous effect",
         )
         archive = _zip_bytes(recovery.OUTCOME_FILENAME, archived_outcome.model_dump_json().encode())
-        run = _run(event="workflow_dispatch", head_sha=sha)
+        run = _run(event="schedule" if dispatch_mode == "scheduled" else "workflow_dispatch", head_sha=sha)
         run["id"] = 777
         jobs = {
             "total_count": 1,
