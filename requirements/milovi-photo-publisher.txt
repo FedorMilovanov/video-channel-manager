@@ -1,8 +1,0 @@
-# Exact Milovi live-photo materialization runtime for GitHub Actions.
-# Production uses Ubuntu 24.04 x86-64 + CPython 3.11. Keep this file minimal,
-# wheel-only and hash-locked; refresh the version and hash atomically.
---require-hashes
---only-binary=:all:
-
-Pillow==13.0.0 \
-    --hash=sha256:a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c

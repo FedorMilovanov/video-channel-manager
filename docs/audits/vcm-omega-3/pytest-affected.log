@@ -1,8 +1,0 @@
-$ /tmp/vcmvenv/bin/python -m pytest -o addopts="" -q tests/test_vk_flood_control.py tests/test_vk_lock.py tests/test_telegram_dispatch_claim.py tests/test_telegram_multichannel_cli.py tests/test_lordchrist_quote_batch.py tests/test_github_action_pins.py tests/test_workflow_path_closure.py
-........................................................................ [ 23%]
-........................................................................ [ 46%]
-........................................................................ [ 70%]
-........................................................................ [ 93%]
-...................                                                      [100%]
-307 passed in 35.14s
-exit=0
