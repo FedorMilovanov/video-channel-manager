@@ -8,7 +8,7 @@
   "channel_username": "@lordchrist",
   "cycle_id": "history-cycle-2027-01-christmas-v1",
   "canary_publication_id": "lordchrist-history-spurgeon-emmanuel-1854",
-  "canary_verified_at_utc": null,
+  "canary_verified_at_utc": "2026-12-26T20:44:21.033501+00:00",
   "successor_cycle_binding": null,
   "entries": {
     "lordchrist-history-spurgeon-emmanuel-1854": {
@@ -166,6 +166,6 @@
     }
   },
   "canary_transport_verified_at_utc": "2026-12-26T20:42:24.865493+00:00",
-  "canary_editorial_approved_at_utc": null,
-  "canary_editorial_approved_by": null
+  "canary_editorial_approved_at_utc": "2026-12-26T20:44:21.033501+00:00",
+  "canary_editorial_approved_by": "FedorMilovanov"
 }
