@@ -148,3 +148,51 @@ def test_christmas_cycle_verification_checked_on_bounds_sources() -> None:
     assert queue.verification.checked_on == checked_on
     assert all(source.checked_on <= checked_on for source in registry.sources)
     assert theology.checked_on <= checked_on
+
+
+PRODUCTION_RELEASE = (
+    ROOT / "content/telegram/lordchrist/historical-editorial/v1/production-release-2027-01-christmas-cycle.json"
+)
+
+
+def test_christmas_cycle_production_release_loads_as_exact_scheduled_canary_lane() -> None:
+    from video_channel_manager.telegram_historical_production import load_release
+
+    release, queue, _registry, _profile, aux = load_release(PRODUCTION_RELEASE, ROOT)
+    assert release["release_id"] == "lordchrist-history-cycle-2027-01-christmas-live-v1"
+    assert release["canary_publication_id"] == "lordchrist-history-spurgeon-emmanuel-1854"
+    assert aux["planned_dates"][0] == "2026-12-27"
+    assert aux["planned_dates"][1:] == (
+        "2027-01-18",
+        "2027-01-20",
+        "2027-01-23",
+        "2027-01-25",
+        "2027-01-27",
+        "2027-01-30",
+        "2027-02-01",
+        "2027-02-03",
+    )
+    assert aux["recurring_scheduled_dates_moscow"] == aux["planned_dates"][1:]
+    assert aux["recurring_publication_ids"] == tuple(post.publication_id for post in queue.posts[1:])
+    assert release["canary_not_before_moscow"] == "2026-12-27T19:00:00+03:00"
+    assert release["canary_not_after_moscow"] == "2027-01-17T18:30:00+03:00"
+    assert aux["verification"]["verification_id"].startswith("lordchrist-history-cycle-2027-01-christmas")
+    assert aux["verification"]["second_pass_reviewed_urls"] == 21
+
+
+def test_christmas_second_pass_covers_every_post_with_three_unique_anchors() -> None:
+    from video_channel_manager.telegram_historical_production_core import _validate_second_pass
+
+    payload = json.loads(
+        (
+            ROOT
+            / "content/telegram/lordchrist/historical-editorial/v1/verification/second-pass-christmas-2026-12-26.json"
+        ).read_text(encoding="utf-8")
+    )
+    _manifest, queue, _registry, _theology = _materialized()
+    ids = tuple(post.publication_id for post in queue.posts)
+    _validate_second_pass(payload, ids)
+    assert payload["second_pass_reviewed_urls"] == 21
+    assert payload["second_pass_unique_urls"] == 21
+    assert payload["post_coverage"]["lordchrist-history-watson-born-of-virgin-1692"] == 3
+    assert payload["post_coverage"]["lordchrist-history-booth-reign-grace-infinite"] == 3

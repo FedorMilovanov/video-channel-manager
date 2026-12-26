@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -225,6 +225,23 @@ def _validate_media_record(root: Path, record: dict[str, Any], *, source_commit:
         raise ValueError("archival historical transport URL must use raw.githubusercontent.com over HTTPS")
 
 
+def _expected_cadence_dates(start_value: str, count: int) -> tuple[str, ...]:
+    """Return the exact Monday/Wednesday/Saturday sequence beginning at a Monday start."""
+
+    try:
+        current = date.fromisoformat(start_value)
+    except ValueError as exc:
+        raise ValueError("archival historical cycle_start_date_moscow must be an ISO date") from exc
+    if current.isoweekday() != 1:
+        raise ValueError("archival historical cycle must start on Monday")
+    result: list[str] = []
+    while len(result) < count:
+        if current.isoweekday() in {1, 3, 6}:
+            result.append(current.isoformat())
+        current += timedelta(days=1)
+    return tuple(result)
+
+
 def load_archival_release(
     path: Path,
     root: Path,
@@ -265,7 +282,10 @@ def load_archival_release(
     recurring_dates = tuple(release.get("recurring_scheduled_dates_moscow") or ())
     if publication_ids != EXPECTED_PUBLICATION_IDS or recurring_ids != EXPECTED_PUBLICATION_IDS:
         raise ValueError("archival historical release must contain exactly the eight remaining v3 publications")
-    if planned_dates != EXPECTED_DATES or recurring_dates != EXPECTED_DATES:
+    expected_dates = _expected_cadence_dates(
+        str(release.get("cycle_start_date_moscow") or ""), len(EXPECTED_PUBLICATION_IDS)
+    )
+    if planned_dates != expected_dates or recurring_dates != expected_dates:
         raise ValueError("archival historical release dates differ from the reviewed Mon/Wed/Sat cadence")
     schedule = release.get("schedule")
     if not isinstance(schedule, dict) or (
@@ -368,9 +388,9 @@ def load_archival_release(
         registry,
         profile_path,
         {
-            "planned_dates": EXPECTED_DATES,
+            "planned_dates": expected_dates,
             "recurring_publication_ids": EXPECTED_PUBLICATION_IDS,
-            "recurring_scheduled_dates_moscow": EXPECTED_DATES,
+            "recurring_scheduled_dates_moscow": expected_dates,
             "target_binding_path": target_binding_path,
             "legacy_profile_path": legacy_profile_path,
             "external_canary_ledger_relative_path": canary["ledger_path"],

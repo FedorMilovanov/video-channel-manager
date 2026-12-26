@@ -74,7 +74,8 @@ def test_unified_writer_retires_expired_v2_schedule_and_routes_exact_v3_canary()
     assert "production-release-spurgeon-v3-media-canary.json" in workflow
     assert "publication-ledger-spurgeon-v3-media.json" in workflow
     assert '[[ "$expected_publication_id" == "lordchrist-history-spurgeon-down-grade-1887-v3" ]]' in workflow
-    assert "17 16 * * 1,3,6" not in workflow
+    assert workflow.count("17 16 * * 1,3,6") == 1  # archival successor lane; expired v2 schedule stays retired
+    assert "production-release-2026-12-cycle-02-v3-archival.json" in workflow
     assert "inputs.publication_id == 'lordchrist-history-spurgeon-down-grade-1887-v3'" in workflow
     assert '[[ "$EVENT_NAME" == "workflow_dispatch" ]]' in workflow
     assert '[[ "$CONFIRMATION" == "PUBLISH:$expected_publication_id" ]]' in workflow

@@ -1,0 +1,265 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-second-pass-verification",
+  "schema_version": 1,
+  "verification_id": "lordchrist-history-cycle-2027-01-christmas-v1-second-pass-20261226",
+  "owning_issue": 561,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "cycle_id": "history-cycle-2027-01-christmas-v1",
+  "checked_on": "2026-12-26",
+  "method": "independent_web_recheck_rebound_to_christmas_2027_catalog",
+  "second_pass_reviewed_urls": 21,
+  "second_pass_unique_urls": 21,
+  "provider_write_performed": false,
+  "post_coverage": {
+    "lordchrist-history-spurgeon-emmanuel-1854": 3,
+    "lordchrist-history-spurgeon-first-carol-1857": 3,
+    "lordchrist-history-watson-born-of-virgin-1692": 3,
+    "lordchrist-history-calvin-god-man-institutes": 4,
+    "lordchrist-history-booth-reign-grace-infinite": 3,
+    "lordchrist-history-dionysius-anno-domini": 3,
+    "lordchrist-history-augustine-march-to-december": 4,
+    "lordchrist-history-julian-calendar-shift": 3,
+    "lordchrist-history-december25-theories": 7
+  },
+  "impact_counts": {
+    "confirm": 21,
+    "deepen": 0,
+    "qualify": 0
+  },
+  "conclusions": {
+    "lordchrist-history-spurgeon-emmanuel-1854": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Проповедь датирована 24 декабря 1854 года (No. 2392); издание для чтения вышло 23 декабря 1894 года — даты произнесения и публикации не следует путать. Цитата приведена по нормализованному тексту с сайта Spurgeon Library",
+    "lordchrist-history-spurgeon-first-carol-1857": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Проповедь датирована 20 декабря 1857 года, New Park Street Pulpit, том 4, No. 168. Цитата — по нормализованному тексту Spurgeon Library, фрагмент сверен по хэшу 2026-12-26; это тот же цикл проповедей, что и A09 в цитатно",
+    "lordchrist-history-watson-born-of-virgin-1692": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Сравнение выполнено по оцифровке TCP издания 1692 года (пассus, p. 114) и позднейшим компилятивным перепечаткам. Фотографическая сверка страницы в рамках этого цикла не проводилась; для цитатного трека A03 пост остаётся ",
+    "lordchrist-history-calvin-god-man-institutes": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Параграф цитируется по латинскому критическому тексту 1559 года в транскрипции Barth/Niesel (Reformation.nl); аппарат издания снят, пунктуация и орфография сохранены. Перевод редакционный. Это тот же корпус, что лежит в ",
+    "lordchrist-history-booth-reign-grace-infinite": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Фрагмент цитируется по онлайн-транскрипции SermonIndex (нормализованный спан сверен по хэшу 2026-12-26); фотографическая сверка с историческим изданием в рамках цикла не проводилась. Текст отличается от фрагмента A52 цит",
+    "lordchrist-history-dionysius-anno-domini": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Реконструкция опирается на пасхальные таблицы Дионисия и последующую традицию их распространения (Беда и др.). Точный год, который сам Дионисий считал годом Рождества, в его таблицах выводится из его же пасхальной арифме",
+    "lordchrist-history-augustine-march-to-december": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Датировочные теории 25 декабря делятся на «историческую» (дата сохранена преданием) и «хронологическую» (вычислена от 25 марта). Ни одна не доказана как единственная причина; свидетели IV века фиксируют сам факт праздник",
+    "lordchrist-history-julian-calendar-shift": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Разница между юлианским и григорианским календарями: 10 дней в 1582 году, 13 дней с 1900 по 2099 год. Празднование Рождества по юлианскому календарю (25 декабря ст. ст.) соответствует 7 января по новому стилю; это различ",
+    "lordchrist-history-december25-theories": "CONFIRM_WITH_BOUNDARY: cited primary witnesses support the post as written; boundary retained: Все три теории (историческая память, вычисление от 25 марта, заимствование у Sol Invictus) частично задокументированы и ни одна не доказана как единственная причина. Твёрдо установлено: хронограф 354 года уже фиксирует 2"
+  },
+  "entries": [
+    {
+      "sequence": 1,
+      "url": "https://bhacademic.bhpublishinggroup.com/product/spurgeon-4/",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-emmanuel-1854",
+        "lordchrist-history-spurgeon-first-carol-1857"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 2,
+      "url": "https://calvin.reformation.nl/872-Institutes+of+the+Christian+Religion.+Institutio+christianae+religionis.+Institution+de+la+religion+chrestienne/2/12",
+      "publication_ids": [
+        "lordchrist-history-calvin-god-man-institutes"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 3,
+      "url": "https://ccel.org/ccel/watson/divinity.viii.vi.html",
+      "publication_ids": [
+        "lordchrist-history-watson-born-of-virgin-1692"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 4,
+      "url": "https://quod.lib.umich.edu/e/eebo/A65285.0001.001/1:37?rgn=div1;view=fulltext",
+      "publication_ids": [
+        "lordchrist-history-watson-born-of-virgin-1692"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 5,
+      "url": "https://sermonindex.net/books/writings-of-abraham-booth/15/",
+      "publication_ids": [
+        "lordchrist-history-booth-reign-grace-infinite"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 6,
+      "url": "https://sermonindex.net/books/writings-of-abraham-booth/16/",
+      "publication_ids": [
+        "lordchrist-history-booth-reign-grace-infinite"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 7,
+      "url": "https://www.augustinus.it/latino/trinita/index2.htm",
+      "publication_ids": [
+        "lordchrist-history-augustine-march-to-december"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 8,
+      "url": "https://www.britannica.com/science/Julian-calendar",
+      "publication_ids": [
+        "lordchrist-history-julian-calendar-shift",
+        "lordchrist-history-december25-theories"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 9,
+      "url": "https://www.cambridge.org/core/journals/scottish-journal-of-theology/article/abs/expounding-scripture-and-applying-it-to-our-use-calvins-sermons-on-ephesians/0F9F0F69488B0D607B863B974C8D54B5",
+      "publication_ids": [
+        "lordchrist-history-calvin-god-man-institutes"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 10,
+      "url": "https://www.ccel.org/ccel/watson/works/",
+      "publication_ids": [
+        "lordchrist-history-watson-born-of-virgin-1692"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 11,
+      "url": "https://www.dmgh.de/mgh/bd_9_1/page/n3/mode/1up",
+      "publication_ids": [
+        "lordchrist-history-dionysius-anno-domini",
+        "lordchrist-history-december25-theories"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 12,
+      "url": "https://www.documentacatholicaomnia.eu/20_30_0349-0407%20-%20Ioannes%20Chrysostomus.htm",
+      "publication_ids": [
+        "lordchrist-history-augustine-march-to-december",
+        "lordchrist-history-december25-theories"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 13,
+      "url": "https://www.livius.org/articles/person/chronograph-of-354/",
+      "publication_ids": [
+        "lordchrist-history-december25-theories"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 14,
+      "url": "https://www.newadvent.org/cathen/05001a.htm",
+      "publication_ids": [
+        "lordchrist-history-dionysius-anno-domini"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 15,
+      "url": "https://www.newadvent.org/fathers/1001.htm",
+      "publication_ids": [
+        "lordchrist-history-augustine-march-to-december",
+        "lordchrist-history-december25-theories"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 16,
+      "url": "https://www.newadvent.org/fathers/2401-2.htm",
+      "publication_ids": [
+        "lordchrist-history-december25-theories"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 17,
+      "url": "https://www.spurgeon.org/books/autobiography",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-emmanuel-1854",
+        "lordchrist-history-spurgeon-first-carol-1857",
+        "lordchrist-history-calvin-god-man-institutes",
+        "lordchrist-history-booth-reign-grace-infinite",
+        "lordchrist-history-dionysius-anno-domini",
+        "lordchrist-history-augustine-march-to-december",
+        "lordchrist-history-julian-calendar-shift",
+        "lordchrist-history-december25-theories"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 18,
+      "url": "https://www.spurgeon.org/sermons/the-birth-of-christ",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-emmanuel-1854"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 19,
+      "url": "https://www.spurgeon.org/sermons/the-first-christmas-carol",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-first-carol-1857"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 20,
+      "url": "https://www.unige.ch/theologie/calvin-sermons/sermons",
+      "publication_ids": [
+        "lordchrist-history-calvin-god-man-institutes"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 21,
+      "url": "https://www.vatican.va/news_services/press/documentazione/documents.htm",
+      "publication_ids": [
+        "lordchrist-history-julian-calendar-shift"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    }
+  ]
+}
