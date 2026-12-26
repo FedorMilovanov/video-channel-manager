@@ -353,7 +353,7 @@ def test_editorial_hold_fails_closed_when_signoff_is_missing_or_invalid(
         quiz.require_future_series_editorial_signoff(series)
 
 
-def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_decision(
+def test_owner_publish_first_binds_exact_owner_decision_per_series(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     series = quiz.load_quiz_series(quiz.series_spec_path(SERIES_04))
@@ -367,8 +367,9 @@ def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_de
     # The existing exact owner-authorized Series 04 release remains valid.
     quiz.require_future_series_editorial_signoff(series)
 
-    # A future series cannot reuse the quote-v6-specific #1148 decision or
-    # Series 04's own authorization, even if it copies the complete signoff.
+    # No series may reuse another series' authorization: copying the
+    # complete Series 04 signoff fails the exact provenance check for
+    # Series 05 and for Series 06 (whose own branch pins decision PR #1419).
     series05_id = "lordchrist-quiz-series-05"
     series05 = series.model_copy(update={"series_id": series05_id})
     copied_signoff = {**signoff, "series_id": series05_id}
@@ -384,7 +385,7 @@ def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_de
     (tmp_path / f"{series06_id}-editorial-signoff.json").write_text(
         json.dumps(copied_s06_signoff, ensure_ascii=False), encoding="utf-8"
     )
-    with pytest.raises(ValueError, match="restricted to"):
+    with pytest.raises(ValueError, match="missing exact policy and series authorization provenance"):
         quiz.require_future_series_editorial_signoff(series06)
 
     # Series 04 itself must carry the separate owner decision, not just #1148.

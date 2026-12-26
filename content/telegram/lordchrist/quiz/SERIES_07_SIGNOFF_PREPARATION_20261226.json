@@ -209,7 +209,7 @@
   ],
   "substantive_agent_verification_20261226": {
     "scope": "Каждая из 10 карточек перепроверена агентом по первичным свидетельствам (греческий текст LXX/NT; Chronograph 354; Августин De Trin. IV.5.9; Кассиан Coll. X.2 дословно; Златоуст, слово на Рождество; Иосиф Ant. 18.1; Brenton/LXX2012 Ис. 9:6; Oxford Handbook of Christmas, гл. 2). Это НЕ человеческий signoff: все проверки ниже остаются false.",
-    "result": "10/10 подтверждены, спецификация не менялась; коррекционная цифра digest в записке об Исаии устарела — пересчёт даёт c7054345….",
-    "authorization_blocker": "Код разрешает owner_publish_first только S04/S05; независимый маршрут требует APPROVED-ревью второго MEMBER/COLLABORATOR на смердженном PR (в репозитории единственный collaborator — владелец, он же автор PR). Остаётся: либо владелец записывает publish-first решение по S06/S07 (политика issuecomment 7907733184), после чего код расширяется пином merged-PR и строятся runtime; либо добавляется независимый ревьюер."
+    "result": "10/10 подтверждены, спецификация не менялась; коррекционная цифра digest в записке об Исаии устарела — пересчёт даёт c7054345…. Авторизация завершена follow-up PR после merge #1419.",
+    "authorization_blocker": "Снят 2026-12-26: владелец выбрал owner_publish_first; код расширен пином decision PR #1419 (merged 65e6b1c) и policy issuecomment 7907733184. Signoff и runtime для серии созданы и валидируются (validate_series --require-release-authorized = true; check-sequential-continuation: release_authorized true)."
   }
 }

@@ -1,0 +1,195 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-series-editorial-signoff",
+  "schema_version": 1,
+  "series_id": "lordchrist-quiz-series-07",
+  "approval_state": "owner_publish_first_post_publication_human_review",
+  "independent_human_pre_publication_review_claimed": false,
+  "owner_policy_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/issues/1009#issuecomment-7907733184",
+  "owner_policy_comment_id": 7907733184,
+  "owner_series_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1419",
+  "owner_series_decision_pr_number": 1419,
+  "owner_series_decision_merged_commit_sha": "65e6b1c440bd4352b55d814ba41b5432c96dd8ad",
+  "owner_series_authorization": "Owner-authorized publish-first rollout of lordchrist-quiz-series-07 on 2026-12-26 under owner policy issuecomment 7907733184 and decision PR #1419: 10 items 2027-01-15..2027-02-02 15:00 MSK after substantive re-verification; human review follows verified Telegram publication.",
+  "items": [
+    {
+      "publication_id": "lordchrist-quiz-s07-rachel-weeping-hope",
+      "source_sha256": "sha256:ceba5cefb6a228498ad8881202c99d56ce8704d9c7eb05b236c1f67ef3c7f757",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: Иер. 31:16–17 — не проклятие Ассирии, а утешение Рахили: «удержи голос твой от рыдания».",
+        "Неверно 2: о жертвах в Силоме в этих стихах речи нет; прямо обещано возвращение сыновей.",
+        "Неверно 4: призыва бежать в Египет в Иер. 31:16–17 нет; Бог обещает надежду и возврат из плена."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-cassian-egypt-epiphany",
+      "source_sha256": "sha256:580011cc0fe5596f5d6c4374eb845367ce411c6bbc2abc6407e5ce8cf17685ea",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "source_context_checked": true,
+      "distractor_rejections": [
+        "Неверно 2: Кассиан прямо пишет обратное: оба таинства праздновались в один день 6 января, а не только Рождество.",
+        "Неверно 3: на Западе, по Кассиану, праздники разделялись; соединённый день — египетская практика.",
+        "Неверно 4: переноса на весну и объединения с Пасхой у Кассиана нет; речь о дне Епифании 6 января."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-isaiah9-father-eternity",
+      "source_sha256": "sha256:70101477f5167c94dab48fa05bf985ccdef2957f637fd49d012130aa0fd5b30c",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: «Великий первосвященник Сиона» ни в тексте Брэнтона, ни в александрийской сноске не встречается.",
+        "Неверно 2: «Пастырь вифлеемских полей» в Ис. 9:6 отсутствует; это вымышленное именование.",
+        "Неверно 3: «Царь четырёх сторон света» в рукописях Ис. 9:6 не засвидетельствован."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-hebrews2-seed-abraham",
+      "source_sha256": "sha256:e8665697913bbe970afde974538725aa4e83584770302d60226f182dd03a68fb",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: падшие ангелы в Евр. 2:16 не противопоставляются; противопоставление — ангелам против семени Авраамова.",
+        "Неверно 3: левиты упомянуты в Евр. 7, но не в ст. 16; «семя Авраамово» шире колен и храмового служения.",
+        "Неверно 4: ограничение праведниками до Синая текстом не дано; автор говорит о потомках Авраама в целом."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-jesus-and-emmanuel-names",
+      "source_sha256": "sha256:48b9a9916e1b7ee929ca84733b53f25189962b910278f89c4189dbf91d5f99b3",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 2: Иисус указывает не на род Давида (это контекст), а на спасение от грехов; римского гражданства в имени нет.",
+        "Неверно 3: Еммануил не относится только к будущему веку: Матфей видит в нём смысл самого Рождества — «с нами Бог».",
+        "Неверно 4: перевода «вождь над Римом» не существует; имя Иисус — «Господь спасает», Еммануил — «с нами Бог»."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-chrysostom-antioch-386",
+      "source_sha256": "sha256:68cf6d0273548c0bc048f65953da3cf5b30c1f480c9ab64a8be8f429f303ca66",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "source_context_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: Златоуст прямо говорит, что праздник в Антиохии знали менее десяти лет, а не с апостольских времён.",
+        "Неверно 2: император Феодосий дату не устанавливал; она пришла в Антиохию с Запада незадолго до слова.",
+        "Неверно 4: Антиохия не «всегда праздновала отдельно»; напротив, дата была недавним заимствованием с Запада."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-simeon-servant-light",
+      "source_sha256": "sha256:adcd4030d6ef569d7fc5c056e41838ec2377640b58b511fcd9264affb4edd99e",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: медный змей (Чис. 21) связан с Ин. 3:14, а не с формулой «свет к просвещению язычников».",
+        "Неверно 2: радуга завета с Ноем (Быт. 9) к словам Симеона отношения не имеет.",
+        "Неверно 3: образец скинии (Исх. 25:40) цитируется в Евр. 8:5, но не в Лк. 2:30–32."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-galatians4-woman-and-law",
+      "source_sha256": "sha256:0af475dd3e5690be448be5e159f2554244923b21071bf06ad5f27ad98e4014fc",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: божественность Сына не «обретается постепенно»; «от жены» показывает подлинное вступление в человеческую природу.",
+        "Неверно 3: противопоставления детей Марии детям Авраама по вере в Гал. 4:4 нет; это тема следующего аллегорического отрывка.",
+        "Неверно 4: искупление подзаконных не ограничено Галилеей; «под законом» — состояние иудея до пришествия полноты времени."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-philippians2-kenosis-grammar",
+      "source_sha256": "sha256:eaf24e0ee8553ca61d98063e936cb45afbf52fea66845d8d79e8a34dac64c197",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: мудрость и всемогущество Павел не называет утраченными; кенозис раскрыт принятием образа раба.",
+        "Неверно 2: «оставления сущности на небе» в тексте нет; Христос «сделавшись подобным человекам» принял плоть.",
+        "Неверно 4: слава от людей до страданий не упоминается; последовательность гимна — образ раба, смирение, крест, затем превознесение."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-titus2-two-epiphanies",
+      "source_sha256": "sha256:a2c9829bef1b4270202740b3bbe41286b9263d877359e923bce7634cf877a337",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: тайного знания в сокровищницах в Тит. 2:11–13 нет; явилась благодать, учащая жить благочестиво.",
+        "Неверно 3: храмовых обрядов очищения первенцев здесь нет; ἐπιφάνεια относится к пришествиям Христа.",
+        "Неверно 4: перехода церкви из храма в полисы в этих стихах нет; общее понятие — явление благодати и явление славы."
+      ]
+    }
+  ]
+}

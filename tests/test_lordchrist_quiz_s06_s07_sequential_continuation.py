@@ -74,7 +74,7 @@ def _published_ledger(release: GenericReleaseQueue, *, msg_base: int) -> Generic
     )
 
 
-def test_s06_s07_sequential_continuation_preserves_hold_and_non_burst_dates(
+def test_s06_s07_sequential_continuation_authorized_and_non_burst_dates(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     report = q.check_sequential_continuation()
@@ -94,15 +94,19 @@ def test_s06_s07_sequential_continuation_preserves_hold_and_non_burst_dates(
     assert (s06["first_local_date"], s06["last_local_date"]) == ("2027-01-01", "2027-01-13")
     assert (s07["first_local_date"], s07["last_local_date"]) == ("2027-01-15", "2027-02-02")
 
+    # Owner publish-first extension pinned to decision PR #1419 (owner
+    # selection 2026-12-26): S06/S07 runtimes and signoffs exist and both
+    # series validate as release-authorized with exact candidate digests.
     assert s05["release_authorized"] is True
-    for held_summary in (s06, s07):
-        assert held_summary["runtime_present"] is False
-        assert held_summary["signoff_present"] is False
-        assert held_summary["release_authorized"] is False
+    assert s06["candidate_digest"] == "sha256:8d9f6b3d99d2355a44848513221b5dc6fb43603ebfebfefeac087be81aa428af"
+    assert s07["candidate_digest"] == "sha256:c7054345418821d2ed51ec3fb5f5808ca460e5981c68786937bd29616732129f"
+    for summary in (s06, s07):
+        assert summary["runtime_present"] is True
+        assert summary["signoff_present"] is True
+        assert summary["release_authorized"] is True
 
     for sid in ("lordchrist-quiz-series-06", "lordchrist-quiz-series-07"):
-        with pytest.raises(ValueError):
-            q.validate_series(sid, require_release_authorized=True)
+        assert q.validate_series(sid, require_release_authorized=True)["release_authorized"] is True
 
 
 def test_s06_s07_history_gate_enforces_strict_sequential_activation(

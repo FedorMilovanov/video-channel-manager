@@ -402,6 +402,113 @@ OWNER_SERIES05_V2_APPROVED_ITEMS = (
 )
 
 
+# Series 06/07 publish-first extension (owner selection 2026-12-26 in the
+# Arena session; policy basis is the same owner comment 7907733184 that
+# authorizes verified new series without repeated formal approvals). The
+# series decision pin is PR #1419, which merged the substantively
+# re-verified specs (including the S06#4 ambiguity fix); the exact item
+# hashes below bind the signoffs to those merged bytes and nothing else.
+OWNER_SERIES67_DECISION_URL = "https://github.com/FedorMilovanov/video-channel-manager/pull/1419"
+OWNER_SERIES67_DECISION_PR_NUMBER = 1419
+OWNER_SERIES67_DECISION_MERGED_COMMIT_SHA = "65e6b1c440bd4352b55d814ba41b5432c96dd8ad"
+OWNER_SERIES06_AUTHORIZATION = (
+    "Owner-authorized publish-first rollout of lordchrist-quiz-series-06 on 2026-12-26 "
+    "under owner policy issuecomment 7907733184 and decision PR #1419: 10 items "
+    "2027-01-01..2027-01-13 15:00 MSK after substantive re-verification (S06#4 ambiguity "
+    "fixed in PR #1419); human review follows verified Telegram publication."
+)
+OWNER_SERIES07_AUTHORIZATION = (
+    "Owner-authorized publish-first rollout of lordchrist-quiz-series-07 on 2026-12-26 "
+    "under owner policy issuecomment 7907733184 and decision PR #1419: 10 items "
+    "2027-01-15..2027-02-02 15:00 MSK after substantive re-verification; "
+    "human review follows verified Telegram publication."
+)
+OWNER_SERIES06_APPROVED_ITEMS = (
+    (
+        "lordchrist-quiz-s06-chronography-354",
+        "sha256:5f13a96b264f3b7a5cbe1e7c33ce31e285a714837c80d5cd8249b4366b329592",
+    ),
+    (
+        "lordchrist-quiz-s06-micah-david-shepherd",
+        "sha256:2957adc9eab30fad350dfa0d1ff1150ed64126f98f7675bb5b83f25ba9c122ff",
+    ),
+    (
+        "lordchrist-quiz-s06-augustine-march25-dec25",
+        "sha256:d523a6cc033b2b448a2f644402ac0824ede293b84faa65cc88d4d1ebcfe52a16",
+    ),
+    (
+        "lordchrist-quiz-s06-magi-paidion-brephos",
+        "sha256:a82eea4de3bcbafce930fbc44e2128d7b997bfd8dc1d6d8b94f6ba5ea5f4188a",
+    ),
+    (
+        "lordchrist-quiz-s06-katalyma-pandocheion",
+        "sha256:5771eeafd7713467df4eec5608e1a82c2a5f530799690e775ff692967201e346",
+    ),
+    (
+        "lordchrist-quiz-s06-dionysius-anno-domini",
+        "sha256:bb64230de0eb457641437a4fcea33bbcebcf85f9921099e264457341b7250d19",
+    ),
+    (
+        "lordchrist-quiz-s06-anna-84-years",
+        "sha256:1fe678d9901c379b79aab53192012c800c8f62cf9ef70ac44e8496506a0d3893",
+    ),
+    (
+        "lordchrist-quiz-s06-luke-acts-censuses",
+        "sha256:91445e1e9d1205cddfd8ee4c103424d9bf80015ca92996abe71476d63cb882d0",
+    ),
+    (
+        "lordchrist-quiz-s06-december-25-theories",
+        "sha256:0e2125d0e35022ac128a2a444787e59b54d2d5bfc4d64864c5f7f5b1aad71d12",
+    ),
+    (
+        "lordchrist-quiz-s06-matthew2-prophets-plural",
+        "sha256:4fdfd5e63a4e9860e1473d1a5bbcd9bb96ed94a67de4ad10d4cd6a1a02169bd5",
+    ),
+)
+OWNER_SERIES07_APPROVED_ITEMS = (
+    (
+        "lordchrist-quiz-s07-rachel-weeping-hope",
+        "sha256:ceba5cefb6a228498ad8881202c99d56ce8704d9c7eb05b236c1f67ef3c7f757",
+    ),
+    (
+        "lordchrist-quiz-s07-cassian-egypt-epiphany",
+        "sha256:580011cc0fe5596f5d6c4374eb845367ce411c6bbc2abc6407e5ce8cf17685ea",
+    ),
+    (
+        "lordchrist-quiz-s07-isaiah9-father-eternity",
+        "sha256:70101477f5167c94dab48fa05bf985ccdef2957f637fd49d012130aa0fd5b30c",
+    ),
+    (
+        "lordchrist-quiz-s07-hebrews2-seed-abraham",
+        "sha256:e8665697913bbe970afde974538725aa4e83584770302d60226f182dd03a68fb",
+    ),
+    (
+        "lordchrist-quiz-s07-jesus-and-emmanuel-names",
+        "sha256:48b9a9916e1b7ee929ca84733b53f25189962b910278f89c4189dbf91d5f99b3",
+    ),
+    (
+        "lordchrist-quiz-s07-chrysostom-antioch-386",
+        "sha256:68cf6d0273548c0bc048f65953da3cf5b30c1f480c9ab64a8be8f429f303ca66",
+    ),
+    (
+        "lordchrist-quiz-s07-simeon-servant-light",
+        "sha256:adcd4030d6ef569d7fc5c056e41838ec2377640b58b511fcd9264affb4edd99e",
+    ),
+    (
+        "lordchrist-quiz-s07-galatians4-woman-and-law",
+        "sha256:0af475dd3e5690be448be5e159f2554244923b21071bf06ad5f27ad98e4014fc",
+    ),
+    (
+        "lordchrist-quiz-s07-philippians2-kenosis-grammar",
+        "sha256:eaf24e0ee8553ca61d98063e936cb45afbf52fea66845d8d79e8a34dac64c197",
+    ),
+    (
+        "lordchrist-quiz-s07-titus2-two-epiphanies",
+        "sha256:a2c9829bef1b4270202740b3bbe41286b9263d877359e923bce7634cf877a337",
+    ),
+)
+
+
 def require_future_series_editorial_signoff(
     series: LordchristQuizSeriesSpec,
     *,
@@ -457,22 +564,25 @@ def require_future_series_editorial_signoff(
         "post_vote_explanation_checked",
     )
     if approval_state == "owner_publish_first_post_publication_human_review":
-        # Owner publish-first stays bound to Series 04/05 v1 and to the
+        # Owner publish-first stays bound to Series 04/05 v1, to the
         # separately digest-pinned Series 05 v2 successor that carries the
-        # owner's 2026-12-22 scheduling regime; no other series or version
-        # may reuse it.
+        # owner's 2026-12-22 scheduling regime, and to Series 06/07 v1
+        # pinned to decision PR #1419 (owner selection 2026-12-26); no
+        # other series or version may reuse it.
         owner_branch_allowed = (
             release_version == 1
             and series.series_id
             in {
                 "lordchrist-quiz-series-04",
                 "lordchrist-quiz-series-05",
+                "lordchrist-quiz-series-06",
+                "lordchrist-quiz-series-07",
             }
         ) or (release_version == 2 and series.series_id == "lordchrist-quiz-series-05")
         if not owner_branch_allowed:
             raise ValueError(
-                "owner publish-first authorization is restricted to owner-authorized Series 04 and Series 05 "
-                "(including the pinned Series 05 v2 successor); future series require independent human review"
+                "owner publish-first authorization is restricted to owner-authorized Series 04, 05 (including "
+                "the pinned Series 05 v2 successor), 06 and 07; other future series require independent human review"
             )
         if series.series_id == "lordchrist-quiz-series-04":
             if (
@@ -491,6 +601,30 @@ def require_future_series_editorial_signoff(
                 )
             expected_items: tuple[tuple[str, str], ...] = OWNER_SERIES04_APPROVED_ITEMS
             decision_ref = "PR #1164"
+        elif series.series_id in {"lordchrist-quiz-series-06", "lordchrist-quiz-series-07"}:
+            expected_authorization = (
+                OWNER_SERIES06_AUTHORIZATION
+                if series.series_id == "lordchrist-quiz-series-06"
+                else OWNER_SERIES07_AUTHORIZATION
+            )
+            if (
+                signoff.get("owner_policy_decision_url") != OWNER_SERIES05_POLICY_URL
+                or signoff.get("owner_policy_comment_id") != OWNER_SERIES05_POLICY_COMMENT_ID
+                or signoff.get("owner_series_decision_url") != OWNER_SERIES67_DECISION_URL
+                or signoff.get("owner_series_decision_pr_number") != OWNER_SERIES67_DECISION_PR_NUMBER
+                or signoff.get("owner_series_decision_merged_commit_sha") != OWNER_SERIES67_DECISION_MERGED_COMMIT_SHA
+                or signoff.get("owner_series_authorization") != expected_authorization
+                or signoff.get("independent_human_pre_publication_review_claimed") is not False
+            ):
+                raise ValueError(
+                    "owner publish-first quiz signoff is missing exact policy and series authorization provenance"
+                )
+            expected_items = (
+                OWNER_SERIES06_APPROVED_ITEMS
+                if series.series_id == "lordchrist-quiz-series-06"
+                else OWNER_SERIES07_APPROVED_ITEMS
+            )
+            decision_ref = "PR #1419"
         else:
             expected_authorization = (
                 OWNER_SERIES05_V2_AUTHORIZATION if release_version == 2 else OWNER_SERIES05_AUTHORIZATION
@@ -538,7 +672,12 @@ def require_future_series_editorial_signoff(
                 )
         authorized_items = tuple((review["publication_id"], review["source_sha256"]) for review in reviews)
         if authorized_items != expected_items:
-            series_label = "Series 04" if series.series_id == "lordchrist-quiz-series-04" else "Series 05"
+            series_label = {
+                "lordchrist-quiz-series-04": "Series 04",
+                "lordchrist-quiz-series-05": "Series 05",
+                "lordchrist-quiz-series-06": "Series 06",
+                "lordchrist-quiz-series-07": "Series 07",
+            }[series.series_id]
             raise ValueError(
                 f"owner publish-first signoff differs from the exact {series_label} item set authorized by {decision_ref}"
             )
