@@ -1,0 +1,161 @@
+{
+  "sequence": 8,
+  "publication_id": "lordchrist-history-julian-calendar-shift",
+  "topic_kind": "historical_fact",
+  "title": "Юлианский сдвиг: почему одно и то же Рождество — 25 декабря и 7 января",
+  "lead": "Православные христиане празднуют Рождество 25 декабря — и в этом же году большинство мира отмечает его 7 января. Никакого парадокса здесь нет: речь об одной дате в двух календарях. Юлианский календарь отстаёт от григорианского на 13 дней, потому что его год чуть длиннее солнечного. Когда папа Григорий XIII в 1582 году удалил десять дней, он не сдвинул Рождество — он сдвинул гражданскую сетку, в которой дата записывается.",
+  "sections": [
+    {
+      "section_id": "julian-drift",
+      "heading": "Дрейф юлианского года",
+      "paragraphs": [
+        "Юлианский календарь, введённый при Юлии Цезаре, считает в году 365¼ дней — на одиннадцать минут с небольшим длиннее тропического года. За шестнадцать веков лишние минуты собрали десять дней разницы.",
+        "К 1582 году весеннее равноденствие, бывшее при Никейском соборе (325) 21 марта, «уехало» на 10 марта. Григорий XIII исправил счёт, вернув равноденствие на место и удалив десять дней из октября.",
+        "Именно поэтому спор о том, «когда Рождество», часто упирается в разные календари, а не в разные события: одна и та же церковная дата — 25 декабря — в юлианской сетке и 7 января в григорианской. Праздник не удваивается и не сдвигается; сдвигается только подпись дня в гражданском календаре. Кто это понимает, тот перестаёт удивляться двум рождественским датам."
+      ]
+    },
+    {
+      "section_id": "gregorian-correction",
+      "heading": "Григорианская правка и её след",
+      "paragraphs": [
+        "Реформа удалила дни один раз, но разница продолжила расти: в XX веке она достигла 13 дней и к 2100 году станет 14. Поэтому юлианское 25 декабря сегодня — это 7 января по григорианскому календарю.",
+        "Важно: праздник не переезжал. Церковный день Рождества остался 25 декабря по юлианскому счёту; изменилась лишь гражданская подпись того же дня недели. Две церкви празднуют в один день — просто называют его по-разному."
+      ]
+    },
+    {
+      "section_id": "two-calendars",
+      "heading": "Одна дата — две подписи",
+      "paragraphs": [
+        "Когда в декабре по телевизору говорят о «католическом Рождестве», а в январе — о православном, зритель видит две даты. Исторически же праздник один, а календари — два: астрономически исправленный и юлианский.",
+        "Этот разнобой — хороший урок истории: даты не падают с неба, их хранят календари. И хранители календарей — люди и институты, чьи решения о времени имеют богослужебные последствия."
+      ]
+    }
+  ],
+  "evidence_boundary": "Разница между юлианским и григорианским календарями: 10 дней в 1582 году, 13 дней с 1900 по 2099 год. Празднование Рождества по юлианскому календарю (25 декабря ст. ст.) соответствует 7 января по новому стилю; это различие подписей одного церковного дня.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-julian-ten",
+      "claim_text": "Григорианская реформа 1582 года удалила десять дней юлианского календаря, чтобы вернуть весеннее равноденствие на его никейскую дату — поэтому в юлианском счёте тот же день Рождества приходится на другую гражданскую дату.",
+      "claim_kind": "numeric",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-julian-calendar",
+        "src-gregory-reform-1582"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-julian-drift",
+      "claim_text": "Юлианский год длиннее солнечного на ~11 минут; за века накопилась разница в 10 дней к 1582 году, к XX веку — в 13 дней.",
+      "claim_kind": "numeric",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-julian-calendar",
+        "src-gregory-reform-1582"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-julian-christmas",
+      "claim_text": "Поэтому православное Рождество 25 декабря по юлианскому календарю сегодня совершается 7 января по гражданскому (григорианскому) счёту; сама дата праздника не «сдвигалась», сдвигалась гражданская сетка.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-julian-calendar",
+        "src-gregory-reform-1582"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-julian-eval",
+      "claim_text": "Редакционная оценка: календарный сдвиг напоминает, что дата праздника живёт в церковном времени; гражданский календарь — лишь сетка, которую Церковь не обязана путать с самим праздником.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-julian-christmas"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-julian-drift"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-julian-ten"
+    ],
+    "sections": [
+      {
+        "section_id": "julian-drift",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-julian-drift"
+          ],
+          [
+            "claim-xmas-julian-drift"
+          ],
+          [
+            "claim-xmas-julian-christmas"
+          ]
+        ]
+      },
+      {
+        "section_id": "gregorian-correction",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-julian-ten"
+          ],
+          [
+            "claim-xmas-julian-christmas"
+          ]
+        ]
+      },
+      {
+        "section_id": "two-calendars",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-julian-christmas"
+          ],
+          [
+            "claim-xmas-julian-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "История календарей (юлианского и григорианского) и её влияние на гражданскую дату одного церковного праздника.",
+    "participant_position": "Церкви, хранящие юлианский календарь, совершают Рождество 25 декабря по юлианскому счёту, что ныне соответствует 7 января по григорианскому.",
+    "editorial_evaluation": "Дата праздника не есть предмет веры, а форма выражения предания; важно само воспоминание события: «Слово стало плотию» (Ин 1:14). Споры о подписях не должны затмевать праздник.",
+    "scripture_refs": [
+      "Ин 1:14",
+      "Лк 2:7",
+      "Гал 4:4"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 16,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

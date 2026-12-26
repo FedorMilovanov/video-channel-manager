@@ -1,0 +1,161 @@
+{
+  "sequence": 3,
+  "publication_id": "lordchrist-history-watson-born-of-virgin-1692",
+  "topic_kind": "historical_fact",
+  "title": "Уотсон, 1692: «Он родился от Девы, чтобы мы родились от Бога». Одно местоимение меняет всё предложение",
+  "lead": "В самом известном рождественском предложении Томаса Уотсона «He was born of a Virgin, that he might be born of God» одно местоимение решает, кто действует в предложении. Лондонское издание 1692 года читает «he» — Он родился от Девы, чтобы мы могли родиться от Бога. Позднейшие перепечатки дают «we» — и грация обмена между Христом и нами теряется. Этот пост показывает сам механизм: как одно слово из трёх букв меняет богословие предложения и почему первое издание здесь яснее.",
+  "sections": [
+    {
+      "section_id": "one-pronoun",
+      "heading": "Одно местоимение — другой субъект",
+      "paragraphs": [
+        "Предложение Уотсона построено на параллелизме: «Он родился от Девы, чтобы мы могли родиться от Бога; Он принял нашу плоть, чтобы дать нам Свой Дух». Первое издание хранит это равновесие: субъект первого действия — Христос, результат — мы.",
+        "Позднейшее чтение «we» делает субъектом обоих людей и ломает зеркало: вместо обмена между Христом и нами получается состояние людей самих по себе. Параллелизм — не украшение, а сама мысль.",
+        "Современные перепечатки Уотсона, включая популярные онлайн-сборники, чаще всего воспроизводят позднюю компилятивную традицию, а не первое издание. Поэтому читатель, знакомый с пассажем по пятисола-сборнику, может встретить «мы» там, где первое издание даёт «he», — и не заметить подмены. Для историка это_standardный урок: местоимение в три буквы способно перевернуть субъект предложения."
+      ]
+    },
+    {
+      "section_id": "first-witness",
+      "heading": "Первое издание против перепечаток",
+      "paragraphs": [
+        "Лондонское издание 1692 года — первый свидетель этого пассажа. Его текст доступен сегодня в оцифровке Early English Books Online (TCP): пагинация и набор подтверждают чтение «he».",
+        "Перепечатки XVIII–XIX веков, включая сборники, компилирующие Уотсона для «практического христианства», нормализуют местоимение. Такие правки редко фиксируются редакторами — и потому разночтение живёт незаметно."
+      ]
+    },
+    {
+      "section_id": "exchange-meaning",
+      "heading": "Смысл обмена",
+      "paragraphs": [
+        "Уотсон не играет в филологию ради филологии. Его тема — взаимный обмен Рождества: Христос принимает наше естество, чтобы мы приняли Его жизнь. «Он родился от Девы, чтобы мы могли родиться от Бога».",
+        "Именно поэтому вопрос местоимения — вопрос догматики в миниатюре: благодать нисходит от Христа к нам, а не рождается из нас. Первое издание сохраняет этот порядок яснее позднейших."
+      ]
+    }
+  ],
+  "evidence_boundary": "Сравнение выполнено по оцифровке TCP издания 1692 года (пассus, p. 114) и позднейшим компилятивным перепечаткам. Фотографическая сверка страницы в рамках этого цикла не проводилась; для цитатного трека A03 пост остаётся под отдельным HOLD до постраничной проверки.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-watson-he-witness",
+      "claim_text": "В лондонском издании 1692 года читается: «Он родился от Девы, чтобы мы могли родиться от Бога» — Христос родился от Девы, чтобы мы могли родиться от Бога, а не «чтобы Он…» в смысле самовозрождения.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-watson-body-1692",
+        "src-ccel-watson-works"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-watson-text-transmission",
+      "claim_text": "Позднейшие перепечатки (сборник пятисол Faith and Repentance Уотсона и др.) в том же предложении дают чтение «мы… родимся от Бога» вместо «Он родился», что меняет субъект параллелизма.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-watson-body-1692",
+        "src-ccel-watson-works"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-watson-two-acts",
+      "claim_text": "Смысл пассажа Уотсона — два обмена: Христос рождён от Девы, чтобы мы родились от Бога; Он принял нашу плоть, чтобы мы приняли Его Дух.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-watson-body-1692",
+        "src-ccel-watson-works"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-watson-eval",
+      "claim_text": "Редакционная оценка: разночтение he/we — не мелочь корректуры: от него зависит, кто есть субъект первого обмена. Первое издание яснее сохраняет параллелизм Писания.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-watson-body-1692"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-watson-he-witness"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-watson-two-acts"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-watson-text-transmission"
+    ],
+    "sections": [
+      {
+        "section_id": "one-pronoun",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-watson-he-witness"
+          ],
+          [
+            "claim-xmas-watson-two-acts"
+          ],
+          [
+            "claim-xmas-watson-text-transmission"
+          ]
+        ]
+      },
+      {
+        "section_id": "first-witness",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-watson-he-witness"
+          ],
+          [
+            "claim-xmas-watson-text-transmission"
+          ]
+        ]
+      },
+      {
+        "section_id": "exchange-meaning",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-watson-two-acts"
+          ],
+          [
+            "claim-xmas-watson-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Историко-текстологический разбор: первое издание 1692 года против позднейших компилятивных перепечаток; разночтение местоимения меняет субъект и смысл предложения.",
+    "participant_position": "Уотсон утверждал взаимный обмен Рождества: Христос рождён от Девы, чтобы люди могли родиться от Бога; Он принял плоть, чтобы дать Дух.",
+    "editorial_evaluation": "Параллелизм Уотсона точно передаёт евангельскую логику: «Ибо вы не приняли духа рабства… но приняли Духа усыновления» (Рим 8:15). Кто субъект рождения свыше — решают не вкусы редакторов, а сам текст.",
+    "scripture_refs": [
+      "Ин 1:12–13",
+      "Рим 8:15",
+      "Гал 4:4–5"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 5,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

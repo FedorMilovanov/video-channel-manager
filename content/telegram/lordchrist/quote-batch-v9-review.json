@@ -2,7 +2,7 @@
   "schema_name": "video-channel-manager.lordchrist-quote-batch-review-candidate",
   "schema_version": 1,
   "release_id": "lordchrist-quote-v9-christmas-2026",
-  "queue_digest": "sha256:f158ec282ddd4206dda5210391a955a097f3f706310fc087bbdecbd5c1cae999",
+  "queue_digest": "sha256:74efeb933fcff23d8504bda97f5128a43cdee10274467e06c544d7cb3eb2a89d",
   "candidate_state": "owner_authorized_preaccepted",
   "release_authorized": true,
   "provider_writes_authorized": true,
@@ -10,8 +10,13 @@
     "schema_name": "video-channel-manager.lordchrist-quote-batch-calendar",
     "schema_version": 1,
     "release_id": "lordchrist-quote-v9-christmas-2026",
-    "queue_digest": "sha256:f158ec282ddd4206dda5210391a955a097f3f706310fc087bbdecbd5c1cae999",
+    "queue_digest": "sha256:74efeb933fcff23d8504bda97f5128a43cdee10274467e06c544d7cb3eb2a89d",
     "slots": [
+      {
+        "scheduled_on": "2026-12-28",
+        "slot": "morning",
+        "publication_id": "lordchrist-christmas-a25"
+      },
       {
         "scheduled_on": "2026-12-28",
         "slot": "evening",
@@ -21,11 +26,6 @@
         "scheduled_on": "2026-12-29",
         "slot": "morning",
         "publication_id": "lordchrist-christmas-a09"
-      },
-      {
-        "scheduled_on": "2026-12-29",
-        "slot": "midday",
-        "publication_id": "lordchrist-christmas-a25"
       },
       {
         "scheduled_on": "2026-12-29",
@@ -45,6 +45,41 @@
     ]
   },
   "items": [
+    {
+      "research_id": "A25",
+      "runtime_publication_id": "lordchrist-christmas-a25",
+      "author": "Томас Бостон",
+      "work": "Христос, Сын Божий, дарованный грешникам",
+      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
+      "source_locator": "Whole Works X p.191, point (2), suited to weakness of receivers; online transcription",
+      "source_span": "As he who gifts a sword, sends it in a scabbard, and not naked, lest it should harm the receiver; so God giving his Son to sinners, gave him wrapped up in the vail of human flesh.",
+      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
+      "russian_translation": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.",
+      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
+      "html_preview": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
+      "html_preview_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
+      "format": "А",
+      "editorial_note": "Monergism, Christ the Son of God Gifted to Sinners: continuous sword/scabbard comparison verified; preceding sentence confirms human nature is glorified, not discarded. Rights & manual history open.",
+      "edition_and_rights_note": "UK/RU/US PD by author lifespan (life+294); public historic work; own Russian draft. Final formal rights signoff stays with owner/reviewer.",
+      "original_collation": "verified_before_intake",
+      "russian_translation_review": "verified_before_intake",
+      "contiguous_source_span_verified": true,
+      "editorial_verdict": "PASS_MEANING",
+      "formal_rights_clearance": true,
+      "admitted": true,
+      "provider_writes_authorized": true,
+      "independent_review": null,
+      "intake_acceptance": {
+        "schema_name": "lordchrist.quote-preaccepted-v1",
+        "release_id": "lordchrist-quote-v9-christmas-2026",
+        "accepted_by": "Owner (FedorMilovanov), explicit authorization to publish the Christmas and extended-65 quotes and report of the critical non-publication bug, 2026-12-26 (Arena session)",
+        "accepted_at_utc": "2026-12-26T14:48:07Z",
+        "source_evidence": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3; collation provenance: additional-source-observations.json (Whole Works X p.191)",
+        "translation_evidence": "Exact translation_sha256 and html_preview_sha256 retained from staged v9 candidate; body text re-derived from html_text and hash-verified.",
+        "meaning_evidence": "Editorial verdict PASS_MEANING in staged v9 candidate provenance (https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983); editorial_note: Monergism, Christ the Son of God Gifted to Sinners: continuous sword/scabbard comparison verified; preceding sentence confirms human nature is glorified, not discarded. Rights & manual history open.",
+        "rights_evidence": "Historical-original PD basis supported: UK/RU/US PD by author lifespan (life+294); public historic work; own Russian draft. Final formal rights signoff stays with owner/reviewer. Owner directed publication of Christmas/extended-65 on 2026-12-26."
+      }
+    },
     {
       "research_id": "A17",
       "runtime_publication_id": "lordchrist-christmas-a17",
@@ -113,41 +148,6 @@
         "translation_evidence": "Exact translation_sha256 and html_preview_sha256 retained from staged v9 candidate; body text re-derived from html_text and hash-verified.",
         "meaning_evidence": "Editorial verdict PASS_MEANING in staged v9 candidate provenance (https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983); editorial_note: Spurgeon Library sermon #168 (20.12.1857, I.2): two consecutive sentences verified; newborn King/manger context clear. Do not treat metaphor as historical treaty or universalism. Rights & manual history open.",
         "rights_evidence": "Historical-original PD basis supported: UK/RU/US PD by author lifespan (life+134); pre-1929 sermon; own Russian draft. Final formal rights signoff stays with owner/reviewer. Owner directed publication of Christmas/extended-65 on 2026-12-26."
-      }
-    },
-    {
-      "research_id": "A25",
-      "runtime_publication_id": "lordchrist-christmas-a25",
-      "author": "Томас Бостон",
-      "work": "Христос, Сын Божий, дарованный грешникам",
-      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
-      "source_locator": "Whole Works X p.191, point (2), suited to weakness of receivers; online transcription",
-      "source_span": "As he who gifts a sword, sends it in a scabbard, and not naked, lest it should harm the receiver; so God giving his Son to sinners, gave him wrapped up in the vail of human flesh.",
-      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
-      "russian_translation": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.",
-      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
-      "html_preview": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
-      "html_preview_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
-      "format": "А",
-      "editorial_note": "Monergism, Christ the Son of God Gifted to Sinners: continuous sword/scabbard comparison verified; preceding sentence confirms human nature is glorified, not discarded. Rights & manual history open.",
-      "edition_and_rights_note": "UK/RU/US PD by author lifespan (life+294); public historic work; own Russian draft. Final formal rights signoff stays with owner/reviewer.",
-      "original_collation": "verified_before_intake",
-      "russian_translation_review": "verified_before_intake",
-      "contiguous_source_span_verified": true,
-      "editorial_verdict": "PASS_MEANING",
-      "formal_rights_clearance": true,
-      "admitted": true,
-      "provider_writes_authorized": true,
-      "independent_review": null,
-      "intake_acceptance": {
-        "schema_name": "lordchrist.quote-preaccepted-v1",
-        "release_id": "lordchrist-quote-v9-christmas-2026",
-        "accepted_by": "Owner (FedorMilovanov), explicit authorization to publish the Christmas and extended-65 quotes and report of the critical non-publication bug, 2026-12-26 (Arena session)",
-        "accepted_at_utc": "2026-12-26T14:48:07Z",
-        "source_evidence": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3; collation provenance: additional-source-observations.json (Whole Works X p.191)",
-        "translation_evidence": "Exact translation_sha256 and html_preview_sha256 retained from staged v9 candidate; body text re-derived from html_text and hash-verified.",
-        "meaning_evidence": "Editorial verdict PASS_MEANING in staged v9 candidate provenance (https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7909816983); editorial_note: Monergism, Christ the Son of God Gifted to Sinners: continuous sword/scabbard comparison verified; preceding sentence confirms human nature is glorified, not discarded. Rights & manual history open.",
-        "rights_evidence": "Historical-original PD basis supported: UK/RU/US PD by author lifespan (life+294); public historic work; own Russian draft. Final formal rights signoff stays with owner/reviewer. Owner directed publication of Christmas/extended-65 on 2026-12-26."
       }
     },
     {

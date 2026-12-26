@@ -41,13 +41,22 @@ def simulated_inputs(tmp_path: Path) -> dict:
     )
     # This binding is synthetic because the test V6/V7 snapshots are synthetic.
     candidate["predecessor_queue_digest"] = v8_queue.digest
-    # The live candidate calendar was shifted +4 days at activation (first slot
-    # 2026-12-28 evening). These synthetic-chain tests pin their clocks to the
-    # original 2026-12-24 first evening, so remap the fixture copy back by 4 days.
-    from datetime import date, timedelta
-
-    for slot in candidate["calendar_slots"]:
-        slot["scheduled_on"] = (date.fromisoformat(slot["scheduled_on"]) - timedelta(days=4)).isoformat()
+    # The live candidate calendar was shifted +4 days at activation and A25 was
+    # later moved to the first morning slot (re-verification 2026-12-26). These
+    # synthetic-chain tests pin their clocks to the original 2026-12-24 first
+    # evening, so remap the fixture copy onto the original staged pattern.
+    staged_pattern = [
+        ("2026-12-24", "evening"),
+        ("2026-12-25", "morning"),
+        ("2026-12-25", "midday"),
+        ("2026-12-25", "evening"),
+        ("2026-12-26", "morning"),
+        ("2026-12-26", "evening"),
+    ]
+    assert len(candidate["calendar_slots"]) == len(staged_pattern)
+    for slot, (scheduled_on, slot_name) in zip(candidate["calendar_slots"], staged_pattern, strict=True):
+        slot["scheduled_on"] = scheduled_on
+        slot["slot"] = slot_name
     return {
         "candidate": candidate,
         "v6_queue": v6_queue,
@@ -295,7 +304,7 @@ def test_v9_chained_budget_includes_older_v7_receipts(simulated_inputs: dict, v7
         else:
             assert "scheduled quote slot evening is already verified" in selection.reason
     else:
-        assert selection.publication_id == "lordchrist-christmas-a17"
+        assert selection.publication_id == "lordchrist-christmas-a25"
         assert selection.advisory_only is True
 
 
@@ -626,7 +635,7 @@ def test_v9_scheduled_intent_preview_includes_all_history_and_never_sends(
         assert admissions == []
     else:
         envelope, prepared = publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
-        assert envelope.publication_id == "lordchrist-christmas-a17"
+        assert envelope.publication_id == "lordchrist-christmas-a25"
         assert prepared.entries[envelope.publication_id].state == "dispatching"
         assert prepared.entries[envelope.publication_id].provider_effect == "may_exist"
         assert admissions[0][1]["expected_post"] == queue.posts[0]

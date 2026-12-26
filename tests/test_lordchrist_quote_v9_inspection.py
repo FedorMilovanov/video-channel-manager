@@ -74,7 +74,7 @@ def test_absent_v9_is_inactive(tmp_path: Path) -> None:
 def test_v9_fixture_inspects_and_becomes_live_writer_target(release_files: Path) -> None:
     inspected = publisher.inspect_v9_release_context(release_files)
     assert inspected is not None
-    assert [post.research_id for post in inspected.queue.posts] == ["A17", "A09", "A25", "A52", "A13", "A50"]
+    assert [post.research_id for post in inspected.queue.posts] == ["A25", "A17", "A09", "A52", "A13", "A50"]
     target = publisher._load_active_batch_target(release_files)
     assert target is not None
     assert target[0] == publisher._V9_INTENT_TRACK

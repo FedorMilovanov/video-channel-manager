@@ -11,9 +11,9 @@
 | 2026-12-23 | 10:00 | A02 | Watson — love in flesh | V8 активна; требуется receipt |
 | 2026-12-23 | 20:00 | A56 | Spurgeon — not for our righteousness | V8 активна; требуется receipt |
 | 2026-12-24 | 10:00 | A23 | Manton — love incarnate | V8 активна; требуется receipt |
+| 2026-12-28 | 10:00 | A25 | Boston — sword in scabbard | V9 кандидат |
 | 2026-12-28 | 20:00 | A17 | Spurgeon — majesty and mercy | V9 кандидат |
 | 2026-12-29 | 10:00 | A09 | Spurgeon — peace banner | V9 кандидат |
-| 2026-12-29 | 15:00 | A25 | Boston — sword in scabbard | V9 кандидат |
 | 2026-12-29 | 20:00 | A52 | Booth — no mere man could redeem | V9 кандидат |
 | 2026-12-30 | 10:00 | A13 | Bunyan — righteousness in Christ (NEW W10) | V9 кандидат |
 | 2026-12-30 | 20:00 | A50 | Spurgeon — sons, not servants | V9 кандидат |

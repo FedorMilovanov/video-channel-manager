@@ -153,7 +153,14 @@ def test_history_check_cli_is_read_only_and_grants_no_authority(
     historical_state: tuple[Path, object], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     state, successor = historical_state
-    monkeypatch.setattr(q, "_load_series_bundle", lambda _: (None, successor))
+
+    def fake_bundle(series_id: str, release_version: int = 1):
+        spec = q.load_quiz_series(q.series_spec_path(series_id))
+        if series_id == "lordchrist-quiz-series-05":
+            return spec, successor
+        return spec, q.load_quiz_release(q.series_runtime_path(series_id))
+
+    monkeypatch.setattr(q, "_load_series_bundle", fake_bundle)
     before = {path: path.read_bytes() for path in state.rglob("*.json")}
     q.main(["check-series-history", "--series-id", "lordchrist-quiz-series-05", "--state-checkout", str(state)])
     assert "does not authorize publication" in capsys.readouterr().out

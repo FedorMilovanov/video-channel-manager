@@ -8,13 +8,26 @@
   "predecessor_release_id": "lordchrist-quote-v8-christmas-2026",
   "predecessor_queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
   "predecessor_ledger_sha256": null,
-  "calendar_note": "ACTIVATED 2026-12-26: calendar shifted +4 days from the staged 24-26 Dec proposal because v8 finished 2026-12-24 and the v9 writer track was not yet live; dates are 28 Dec evening, 29 Dec morning/midday/evening, 30 Dec morning/evening MSK. Predecessor is the verified terminal v8 protected ledger. A21 remains deferred (non-standalone leading 'Это').",
+  "calendar_note": "ACTIVATED 2026-12-26: calendar shifted +4 days from the staged 24-26 Dec proposal because v8 finished 2026-12-24 and the v9 writer track was not yet live. REVERIFICATION 2026-12-26: A25 moved out of the 29 Dec midday slot because Quiz Series 05 v2 runs daily at 15:00 MSK (midday quote window 15:00-16:00 collided); queue reordered before any v9 ledger initialization. Dates: 28 Dec morning/evening, 29 Dec morning/evening, 30 Dec morning/evening MSK. Predecessor is the verified terminal v8 protected ledger.",
   "boundary_check_note": "partial_start_requires_adjacent_calendar_and_verified_morning_receipt",
   "posts": [
     {
+      "publication_id": "lordchrist-christmas-a25",
+      "research_id": "A25",
+      "sequence": 1,
+      "author": "Томас Бостон",
+      "work": "Христос, Сын Божий, дарованный грешникам",
+      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
+      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
+      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
+      "html_text": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
+      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
+      "format_code": "А"
+    },
+    {
       "publication_id": "lordchrist-christmas-a17",
       "research_id": "A17",
-      "sequence": 1,
+      "sequence": 2,
       "author": "Чарльз Сперджен",
       "work": "Бог с нами",
       "source_url": "https://www.spurgeon.org/wp-content/uploads/2020/03/62_God_With_Us.pdf",
@@ -27,7 +40,7 @@
     {
       "publication_id": "lordchrist-christmas-a09",
       "research_id": "A09",
-      "sequence": 2,
+      "sequence": 3,
       "author": "Чарльз Сперджен",
       "work": "Первая рождественская песнь",
       "source_url": "https://www.spurgeon.org/sermons/the-first-christmas-carol",
@@ -35,19 +48,6 @@
       "translation_sha256": "sha256:2e4039df09e6c399f03acc5272803d1a3bc4fab23aa68f2a2bd6f97d11d7c96c",
       "html_text": "Но теперь, когда явился новорождённый Царь, пелены, в которые Он был повит, были белым знаменем мира. <b>Эти ясли были местом, где был заключён договор, по которому должна была прекратиться война между совестью человека и им самим, между его совестью и его Богом.</b>\n\n<i>— Чарльз Сперджен, «Первая рождественская песнь».</i>\n\n#Сперджен #Рождество #МирСБогом",
       "preview_html_sha256": "sha256:5df2668b2681a4e0a42b148d0db553ec07054a85a0bdd87a9bea6559837d5a9b",
-      "format_code": "А"
-    },
-    {
-      "publication_id": "lordchrist-christmas-a25",
-      "research_id": "A25",
-      "sequence": 3,
-      "author": "Томас Бостон",
-      "work": "Христос, Сын Божий, дарованный грешникам",
-      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
-      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
-      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
-      "html_text": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
-      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
       "format_code": "А"
     },
     {
@@ -93,6 +93,11 @@
   "calendar_slots": [
     {
       "scheduled_on": "2026-12-28",
+      "slot": "morning",
+      "publication_id": "lordchrist-christmas-a25"
+    },
+    {
+      "scheduled_on": "2026-12-28",
       "slot": "evening",
       "publication_id": "lordchrist-christmas-a17"
     },
@@ -100,11 +105,6 @@
       "scheduled_on": "2026-12-29",
       "slot": "morning",
       "publication_id": "lordchrist-christmas-a09"
-    },
-    {
-      "scheduled_on": "2026-12-29",
-      "slot": "midday",
-      "publication_id": "lordchrist-christmas-a25"
     },
     {
       "scheduled_on": "2026-12-29",

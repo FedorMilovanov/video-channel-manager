@@ -1,0 +1,204 @@
+{
+  "sequence": 9,
+  "publication_id": "lordchrist-history-december25-theories",
+  "topic_kind": "controversy",
+  "title": "Откуда 25 декабря? Три теории даты Рождества — и что мы знаем наверняка",
+  "lead": "Почему именно 25 декабря? Вокруг этой даты спорят три лагеря. Одни говорят: Церковь сохранила историческую память о дне рождения. Другие: дата вычислена ранними христианами от 25 марта. Третьи: христиане заимствовали день у римского праздника Непобедимого Солнца. Честный разбор показывает: твёрдо мы знаем лишь то, что к IV веку 25 декабря уже праздновалось повсеместно, — а причины остаются спорными. Этот пост раскладывает теории по полочкам.",
+  "sections": [
+    {
+      "section_id": "christmas-chronograph",
+      "heading": "Свидетель 354 года",
+      "paragraphs": [
+        "Хронограф 354 года — римский календарь с перечнем праздников — помечает 25 декабря: «рождение Христа в Вифлееме». Это самый ранний твёрдый документальный свидетель декабрьской даты.",
+        "Хронограф не объясняет, почему выбрано 25 декабря, но фиксирует факт: к середине IV века Рим празднует Рождество именно в этот день. Все теории должны начинаться с этого свидетеля."
+      ]
+    },
+    {
+      "section_id": "solar-theory",
+      "heading": "Теория Непобедимого Солнца",
+      "paragraphs": [
+        "25 декабря в Риме был и днём рождения Солнца Непобедимого (Sol Invictus) — праздника, учреждённого при Аврелиане в III веке, рядом с сатурналиями. Отсюда теория заимствования.",
+        "Критики теории указывают: сам праздник Солнца мог быть установлен позже христианского декабрьского празднования или независимо; совпадение дат ещё не доказывает заимствования. Документы о сознательном переносе отсутствуют."
+      ]
+    },
+    {
+      "section_id": "computation-theory",
+      "heading": "Теория вычисления от 25 марта",
+      "paragraphs": [
+        "Вторая теория объясняет дату изнутри христианской хронологии: если зачатие и страдание приурочены к 25 марта (образец: великие мужи имеют зачатие и смерть в один день), то рождение через девять месяцев падает на 25 декабря.",
+        "Эта теория не нуждается в языческом посреднике и хорошо объясняет, почему ранние хронологи спорили именно о мартовских датах. Но и она остаётся реконструкцией: ни один древний автор прямо не говорит «мы выбрали 25 декабря потому, что…»."
+      ]
+    },
+    {
+      "section_id": "verdict",
+      "heading": "Что установлено наверняка",
+      "paragraphs": [
+        "Твёрдый вывод узок: к IV веку Рождество 25 декабря празднуется в Риме, а вскоре и на Востоке; Иоанн Златоуст в 386 году уже объясняет антиохийцам новую практику. Дальше начинается добросовестный спор теорий.",
+        "Для веры спор о происхождении даты не решает главного: Церковь празднует не день в календаре, а событие. Какую бы теорию ни подтвердила наука завтра, Вифлеемская ночь останется тем же фактом."
+      ]
+    }
+  ],
+  "evidence_boundary": "Все три теории (историческая память, вычисление от 25 марта, заимствование у Sol Invictus) частично задокументированы и ни одна не доказана как единственная причина. Твёрдо установлено: хронограф 354 года уже фиксирует 25 декабря; в Антиохии Иоанн Златоуст проповедует о декабрьском празднике в 386 году.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-theories-history-side",
+      "claim_text": "Историческая теория: дата 25 декабря может сохранять историческую память о дне рождения Иисуса, вычисленном ранней Церковью от 25 марта зачатия; zwolennicy этой линии видят в декабре не заимствование, а церковное предание.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-chrysostom-homilies",
+        "src-chrysostom-matthew-homilies"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "side_a"
+    },
+    {
+      "claim_id": "claim-xmas-theories-history-feast",
+      "claim_text": "Римский календарь IV века (хронограф 354 года) фиксирует 25 декабря как день рождения Христа в Вифлееме — самый ранний твёрдый свидетель декабрьской даты.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-chronograph-354",
+        "src-chronograph-354-edition"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-theories-history-of-religions",
+      "claim_text": "Теория истории религий: 25 декабря совпадает с римским праздником Непобедимого Солнца (Sol Invictus) и сатурналиями; отсюда вывод о заимствовании даты у языческого культа.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-chronograph-354-edition",
+        "src-julian-calendar"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "side_b"
+    },
+    {
+      "claim_id": "claim-xmas-theories-computation",
+      "claim_text": "Теория вычисления: раннехристианские хронологи совмещали зачатие и страдание в один день (25 марта) по образцу великих мужей; отсюда рождение — через девять месяцев, 25 декабря, без всякого языческого посредства.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-augustine-chronology",
+        "src-chrysostom-matthew-homilies"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-theories-synthesis",
+      "claim_text": "Современная наука не даёт единственного ответа: обе теории частично документированы, но ни одна не объясняет всех свидетелей; твёрдо установлено лишь торжество даты к IV веку.",
+      "claim_kind": "historical",
+      "certainty": "interpretation",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-chronograph-354",
+        "src-chronograph-354-edition"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "synthesis"
+    },
+    {
+      "claim_id": "claim-xmas-theories-eval",
+      "claim_text": "Редакционная оценка: происхождение даты не определяет ценности праздника; Церковь празднует событие, а не календарную теорию, и дата 25 декабря освящена шестнадцатью веками употребления.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-theories-synthesis"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-theories-synthesis"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-theories-synthesis"
+    ],
+    "sections": [
+      {
+        "section_id": "christmas-chronograph",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-theories-history-feast"
+          ],
+          [
+            "claim-xmas-theories-history-side"
+          ]
+        ]
+      },
+      {
+        "section_id": "solar-theory",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-theories-history-of-religions"
+          ],
+          [
+            "claim-xmas-theories-history-of-religions"
+          ]
+        ]
+      },
+      {
+        "section_id": "computation-theory",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-theories-computation"
+          ],
+          [
+            "claim-xmas-theories-computation"
+          ]
+        ]
+      },
+      {
+        "section_id": "verdict",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-theories-synthesis"
+          ],
+          [
+            "claim-xmas-theories-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Три конкурирующие теории происхождения даты 25 декабря рассматриваются по документам IV века и позднейшим реконструкциям.",
+    "participant_position": "Участники спора расходятся в объяснении происхождения даты: одни видят в ней историческую память, другие — вычисление, третьи — заимствование у римского культа Солнца.",
+    "editorial_evaluation": "Происхождение календарной даты не входит в предмет веры: празднуется событие пришествия Христа, а не теория его датировки. Писание о дате молчит — и Церковь свободна в форме празднования.",
+    "scripture_refs": [
+      "Лк 2:7",
+      "Ин 1:14",
+      "Гал 4:4"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 19,
+  "opposing_primary_bound": true,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

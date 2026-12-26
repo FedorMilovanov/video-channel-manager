@@ -26,7 +26,9 @@ def test_inventory_covers_corpus_once_and_does_not_authorize_provider() -> None:
         "v10_candidate": 2,
         "proposed_unbound": 49,
     }
-    assert next(entry for entry in entries if entry["id"] == "A03")["blocked_source_variant"]
+    # A03 variant resolved 2026-12-26: CCEL/Banner "we" reading admitted as verified
+    # intake (1692 TCP "he" treated as a press error); see quote-batch-v13-intake.json.
+    assert next(entry for entry in entries if entry["id"] == "A03")["blocked_source_variant"] is False
     slots = [(entry["date"], entry["slot"]) for entry in entries if "date" in entry]
     assert len(slots) == len(set(slots))
     assert all(entry["slot"] in {"morning", "evening"} for entry in entries if entry["state"] == "proposed_unbound")
@@ -68,6 +70,10 @@ def test_planned_material_is_hash_bound_without_implying_approval() -> None:
             assert entry["candidate_evidence_path"].endswith("a21-a65-unverified-drafts-intake.json")
             assert by_id[rid]["provider_writes_authorized"] is False
             text = by_id[rid]["html_preview"]
+        elif entry["candidate_kind"] == "verified_intake_snapshot":
+            assert entry["candidate_evidence_path"].endswith("quote-batch-v13-intake.json")
+            intake = _load(TELEGRAM / "quote-batch-v13-intake.json")
+            text = next(item for item in intake["items"] if item["research_id"] == rid)["html_text"]
         else:
             assert entry["candidate_kind"] == "prepared_html_snapshot"
             assert entry["candidate_evidence_path"].endswith("a01-a65-posts-working-20261221.md")

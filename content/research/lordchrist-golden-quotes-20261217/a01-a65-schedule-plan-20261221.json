@@ -90,8 +90,8 @@
       "id": "A25",
       "description": "Boston — sword in scabbard",
       "state": "v9_candidate",
-      "date": "2026-12-29",
-      "slot": "midday",
+      "date": "2026-12-28",
+      "slot": "morning",
       "publication_id": "lordchrist-christmas-a25"
     },
     {
@@ -273,9 +273,9 @@
       "date": "2027-01-07",
       "slot": "morning",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:090031b8354634db81555ce47917f9c86d677526bceb07f096060ff02d8323e9"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:514220d7d169eb77fc0cc17bbe6b24d70fe4b66864dbaea38164a5fc3e08ded8"
     },
     {
       "id": "A24",
@@ -284,9 +284,9 @@
       "date": "2027-01-07",
       "slot": "evening",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:4e1e7141184292aa18180adbfc79b2a6389ed4dfb3399c5d14f05ed41b80dc64"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:dc96d25f80aa7ce402fc861c63aaac3aaaf07f9f145f724a68f65c86cb8cf23e"
     },
     {
       "id": "A22",
@@ -317,9 +317,9 @@
       "date": "2027-01-09",
       "slot": "morning",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:dbc79a5f881bde878c18e0f5470f41d8b8b0dae16527f3bd731cdc34090e66aa"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:bc7bf6689eabaa872bb8d65d68b9802051813624e5d32e968a24375bf6b232bc"
     },
     {
       "id": "A28",
@@ -328,9 +328,9 @@
       "date": "2027-01-09",
       "slot": "evening",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:cd1ec4695633913473bbb35cf5b923df4846e7cecb0496e9d591c93b1edfcfa5"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:bf78807e960e5eab1d4b5855205dbaab0d47cf67ec3e0ef1d8d028d02752f866"
     },
     {
       "id": "A31",
@@ -339,9 +339,9 @@
       "date": "2027-01-10",
       "slot": "morning",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:dd796c3b02e49fe8345603d9f7e3dfded67311180fe91d80e7c9e1fa2c778511"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:7c582599e36245f2d2ce62624cdf648418ba4e6a15d7f3804c70f2eab74f6a20"
     },
     {
       "id": "A30",
@@ -350,9 +350,9 @@
       "date": "2027-01-10",
       "slot": "evening",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:1b3ebd043904a79b0f1bb17ddd73e36b5dfed546c656d8cfa916d7baab1def19"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:df9d3bf6d8538d730e5615f29f0a2f5d478c1316c4f08f4acc5156f478568eec"
     },
     {
       "id": "A32",
@@ -361,9 +361,9 @@
       "date": "2027-01-11",
       "slot": "morning",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:d1ec0c30ac5ba162959d3150a2a3ce532dec913a185cb757d744adc238130103"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:bb53ad41ed4783b8afd44b680be3f9bd0717ad1893f59f1ab45255e5622eaf36"
     },
     {
       "id": "A34",
@@ -372,9 +372,9 @@
       "date": "2027-01-11",
       "slot": "evening",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:1d3c382330a888b1227b379acae35dc5f8f758bec635178ab43e47bacba1e20a"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:6f2b5a42f7047ea381bcdebaf63ced04b31d4cc7a9453313a0359cc6cedb3670"
     },
     {
       "id": "A36",
@@ -416,9 +416,9 @@
       "date": "2027-01-13",
       "slot": "evening",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:c9d956b0cbf2c0bb983d2dad32bc4bca3f4f76e7ccc0cff7b37dec09aa4ab330"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:995a91cda438fc683f4ae19cf2cb85bbdb9639e44f3c4829e34ed5b753995f87"
     },
     {
       "id": "A39",
@@ -581,9 +581,9 @@
       "date": "2027-01-21",
       "slot": "morning",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:12166a9cba819e7928d91686e34810aef6458a097716f1cd8737221331495925"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:1a187eb2bc605861c8938aa2901027a633c664e6ee42f1155e339e018ac62b62"
     },
     {
       "id": "A54",
@@ -603,9 +603,9 @@
       "date": "2027-01-22",
       "slot": "morning",
       "blocked_source_variant": false,
-      "candidate_kind": "research_draft_preview",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a21-a65-unverified-drafts-intake.json",
-      "candidate_html_sha256": "sha256:fa762903049ea051e63f47960b0ffadfc948d62c9836bd7dda60cd0833790ec2"
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
+      "candidate_html_sha256": "sha256:df6bac79af024d50fd62046e29cc3b881f6f2b9d9fd1b81815eaa49263252610"
     },
     {
       "id": "A55",
@@ -668,9 +668,9 @@
       "state": "proposed_unbound",
       "date": "2027-01-25",
       "slot": "morning",
-      "blocked_source_variant": true,
-      "candidate_kind": "prepared_html_snapshot",
-      "candidate_evidence_path": "content/research/lordchrist-golden-quotes-20261217/a01-a65-posts-working-20261221.md",
+      "blocked_source_variant": false,
+      "candidate_kind": "verified_intake_snapshot",
+      "candidate_evidence_path": "content/telegram/lordchrist/quote-batch-v13-intake.json",
       "candidate_html_sha256": "sha256:77ded0fdf04be9d01799f0a84d7ee56b533e815fd5415ba5938bd43a623b6b52"
     }
   ]

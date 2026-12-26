@@ -1,0 +1,104 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-source-shard",
+  "schema_version": 1,
+  "shard_id": "history-sources-christmas-2026",
+  "checked_on": "2026-12-26",
+  "sources": [
+    {
+      "source_id": "src-spurgeon-emmanuel-1854",
+      "title": "The Birth of Christ (Emmanuel), Sermon No. 2392, preached 24 December 1854",
+      "publisher": "The Spurgeon Library",
+      "url": "https://www.spurgeon.org/sermons/the-birth-of-christ",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "primary_document",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "spurgeon",
+        "incarnation",
+        "christmas"
+      ],
+      "independence_group": "spurgeon-emmanuel-1854-primary"
+    },
+    {
+      "source_id": "src-spurgeon-first-carol-1857",
+      "title": "The First Christmas Carol, Sermon No. 168, preached 20 December 1857",
+      "publisher": "The Spurgeon Library",
+      "url": "https://www.spurgeon.org/sermons/the-first-christmas-carol",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "primary_document",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "spurgeon",
+        "angels-song",
+        "christmas"
+      ],
+      "independence_group": "spurgeon-first-carol-1857-primary"
+    },
+    {
+      "source_id": "src-calvin-institutes-1559",
+      "title": "Institutio christianae religionis (1559), II.12.2 — Latin text",
+      "publisher": "Reformation.nl (Barth/Niesel critical text transcription)",
+      "url": "https://calvin.reformation.nl/872-Institutes+of+the+Christian+Religion.+Institutio+christianae+religionis.+Institution+de+la+religion+chrestienne/2/12",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "critical_edition",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "calvin",
+        "institutes",
+        "incarnation"
+      ],
+      "independence_group": "calvin-institutes-1559-latin"
+    },
+    {
+      "source_id": "src-booth-reign-grace",
+      "title": "Abraham Booth, The Reign of Grace (chapter XI)",
+      "publisher": "SermonIndex",
+      "url": "https://sermonindex.net/books/writings-of-abraham-booth/15/",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "primary_document",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "booth",
+        "atonement",
+        "incarnation"
+      ],
+      "independence_group": "booth-reign-grace-primary"
+    },
+    {
+      "source_id": "src-chrysostom-homilies",
+      "title": "John Chrysostom, Homilies on Matthew (25 December mentioned in Homily II context)",
+      "publisher": "New Advent (CCEL Fathers of the Church)",
+      "url": "https://www.newadvent.org/fathers/2401-2.htm",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "chrysostom",
+        "christmas-date",
+        "antioch"
+      ],
+      "independence_group": "chrysostom-homilies-collection"
+    },
+    {
+      "source_id": "src-augustine-chronology",
+      "title": "Augustine of Hippo, chronological writings and sermons on the Nativity date",
+      "publisher": "New Advent (CCEL Fathers of the Church)",
+      "url": "https://www.newadvent.org/fathers/1001.htm",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "augustine",
+        "christmas-date",
+        "chronology"
+      ],
+      "independence_group": "augustine-ccel-collection"
+    }
+  ]
+}

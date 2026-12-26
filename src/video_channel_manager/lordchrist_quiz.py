@@ -180,16 +180,22 @@ class LordchristQuizSeriesSpec(BaseModel):
         # owner cadence regime (2026-12-22): daily during the Christmas
         # intensive, then one item every 2-3 days — steps of 1-3 days are
         # allowed in any mix, but items stay strictly ordered (max one per day).
-        allowed_steps = (
-            (timedelta(days=2),) if series_number <= 4 else (timedelta(days=1), timedelta(days=2), timedelta(days=3))
-        )
         steps = [
             current.scheduled_at - previous.scheduled_at
             for previous, current in zip(self.items, self.items[1:], strict=False)
         ]
-        if any(step not in allowed_steps for step in steps):
-            if series_number <= 4:
+        if series_number <= 4:
+            # Series 01-04 keep the frozen 48h rhythm. The single exception is
+            # a v2 successor spec (Series 03 HOLD lift, owner directive
+            # 2026-12-26) whose terminal published prefix stays sealed in the
+            # past while untouched pending slots are re-dated to the future:
+            # exactly one step may exceed two days (the successor gap); every
+            # other step stays exactly two days and strictly ordered.
+            two_days = timedelta(days=2)
+            exceptional = [step for step in steps if step != two_days]
+            if len(exceptional) > 1 or (exceptional and exceptional[0] <= two_days):
                 raise ValueError("quiz series items must be scheduled exactly two days apart")
+        elif any(step not in (timedelta(days=1), timedelta(days=2), timedelta(days=3)) for step in steps):
             raise ValueError("future quiz series items must be scheduled one to three days apart")
         return self
 
@@ -923,13 +929,18 @@ def activate_series04_trainer_successor(state_checkout: Path, *, confirm: str) -
     return migrated
 
 
-_FUTURE_SERIES_ID_RE = re.compile(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])")
+_FUTURE_SERIES_ID_RE = re.compile(r"lordchrist-quiz-series-(0[3-9]|[1-9][0-9])")
 
 
-def select_future_series_runtime(series_id: str, state_checkout: Path) -> Path:
-    """Select the immutable v1 or v2 release for a future series by its durable ledger."""
+def _select_future_series_runtime_path(series_id: str, state_checkout: Path) -> Path:
+    """Select a future-series runtime by durable ledger identity, without execution authorization.
+
+    History verification uses this identity-only selection: a superseded release
+    (for example Series 03 v1 after its digest-pinned v2 successor) remains
+    valid history even though it may no longer execute.
+    """
     if _FUTURE_SERIES_ID_RE.fullmatch(series_id) is None:
-        raise ValueError("future quiz runtime selection requires Series 05–99")
+        raise ValueError("future quiz runtime selection requires Series 03–99")
     ledger_path = state_checkout / series_ledger_relative_path(series_id)
     if ledger_path.is_symlink() or not ledger_path.is_file():
         raise ValueError("exact protected future quiz ledger required")
@@ -940,9 +951,14 @@ def select_future_series_runtime(series_id: str, state_checkout: Path) -> Path:
         path = series_v2_runtime_path(series_id)
     else:
         raise ValueError("unexpected future quiz ledger release identity")
-    release = load_quiz_release(path)
-    require_execution_not_held(release)
-    verify_ledger_against_release(ledger, release)
+    verify_ledger_against_release(ledger, load_quiz_release(path))
+    return path
+
+
+def select_future_series_runtime(series_id: str, state_checkout: Path) -> Path:
+    """Select the immutable v1 or v2 release for a future series by its durable ledger."""
+    path = _select_future_series_runtime_path(series_id, state_checkout)
+    require_execution_not_held(load_quiz_release(path))
     return path
 
 
@@ -961,7 +977,7 @@ def preview_future_series_v2_cutover(
     Read-only: never authorizes execution or persists state.
     """
     if _FUTURE_SERIES_ID_RE.fullmatch(series_id) is None or v2_series.series_id != series_id:
-        raise ValueError("future quiz v2 cutover requires matching Series 05–99 identity")
+        raise ValueError("future quiz v2 cutover requires matching Series 03–99 identity")
     snapshot_digest = "sha256:" + hashlib.sha256(ledger_snapshot).hexdigest()
     if snapshot_digest != expected_ledger_sha256:
         raise ValueError("future quiz v2 ledger snapshot changed; rebuild the preview")
@@ -1056,7 +1072,7 @@ def activate_future_series_v2_cutover(
 ) -> GenericPublicationLedger:
     """Apply a separately authorized future v2 release to the isolated writer checkout."""
     if _FUTURE_SERIES_ID_RE.fullmatch(series_id) is None:
-        raise ValueError("future quiz v2 activation requires Series 05–99")
+        raise ValueError("future quiz v2 activation requires Series 03–99")
     match = re.fullmatch(
         rf"ACTIVATE-QUIZ-V2:@lordchrist:{re.escape(series_id)}:(sha256:[0-9a-f]{{64}}):(sha256:[0-9a-f]{{64}})",
         confirm,
@@ -1249,7 +1265,9 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
         elif old_id == "lordchrist-quiz-series-04":
             old_release = load_quiz_release(select_series04_runtime(state_checkout))
         elif _FUTURE_SERIES_ID_RE.fullmatch(old_id) is not None:
-            old_release = load_quiz_release(select_future_series_runtime(old_id, state_checkout))
+            # History verification is identity-only: superseded historical
+            # releases stay valid history without granting execution authority.
+            old_release = load_quiz_release(_select_future_series_runtime_path(old_id, state_checkout))
         else:
             old_release = load_quiz_release(series_runtime_path(old_id))
         valid_release_ids = {f"{old_id}-v1"}

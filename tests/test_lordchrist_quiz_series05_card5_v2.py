@@ -349,11 +349,11 @@ def test_activate_future_v2_cutover_and_cli_round_trip(
 
     monkeypatch.setattr(quiz, "QUIZ_DIR", quiz_copy)
 
-    with pytest.raises(ValueError, match="Series 05–99"):
-        quiz.select_future_series_runtime("lordchrist-quiz-series-04", state_root)
+    with pytest.raises(ValueError, match="Series 03–99"):
+        quiz.select_future_series_runtime("lordchrist-quiz-series-02", state_root)
     with pytest.raises(ValueError, match="ledger required"):
         quiz.select_future_series_runtime("lordchrist-quiz-series-06", state_root)
-    with pytest.raises(ValueError, match="Series 05–99"):
+    with pytest.raises(ValueError, match="confirmation required"):
         quiz.activate_future_series_v2_cutover("lordchrist-quiz-series-04", state_root, confirm="x")
     with pytest.raises(ValueError, match="confirmation required"):
         quiz.activate_future_series_v2_cutover("lordchrist-quiz-series-05", state_root, confirm="bad")
@@ -513,7 +513,7 @@ def test_activate_future_v2_cutover_and_cli_round_trip(
             v2_series=v2_spec,
             as_of=datetime(2026, 12, 28, 16, 0, tzinfo=UTC),
         )
-    with pytest.raises(ValueError, match="matching Series 05–99"):
+    with pytest.raises(ValueError, match="matching Series 03–99"):
         quiz.preview_future_series_v2_cutover(
             "lordchrist-quiz-series-04",
             raw_ledger,

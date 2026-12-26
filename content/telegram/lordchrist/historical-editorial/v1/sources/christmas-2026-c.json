@@ -1,0 +1,72 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-source-shard",
+  "schema_version": 1,
+  "shard_id": "history-sources-christmas-2026-c",
+  "checked_on": "2026-12-26",
+  "sources": [
+    {
+      "source_id": "src-augustine-de-trinitate",
+      "title": "Augustine of Hippo, De Trinitate (critical text)",
+      "publisher": "Corpus Christianorum / Augustinus.it critical edition",
+      "url": "https://www.augustinus.it/latino/trinita/index2.htm",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "critical_edition",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "augustine",
+        "chronology",
+        "trinity"
+      ],
+      "independence_group": "augustine-critical-edition-ccsl"
+    },
+    {
+      "source_id": "src-chrysostom-matthew-homilies",
+      "title": "John Chrysostom, Homilies on Matthew (PG 57 critical text access)",
+      "publisher": "Patrologia Graeca via Documenta Catholica",
+      "url": "https://www.documentacatholicaomnia.eu/20_30_0349-0407%20-%20Ioannes%20Chrysostomus.htm",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "critical_edition",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "chrysostom",
+        "matthew",
+        "antioch"
+      ],
+      "independence_group": "chrysostom-pg57-critical"
+    },
+    {
+      "source_id": "src-chronograph-354-edition",
+      "title": "Chronograph of 354 (critical edition, Mommsen)",
+      "publisher": "Monumenta Germaniae Historica — Auctores Antiquissimi",
+      "url": "https://www.dmgh.de/mgh/bd_9_1/page/n3/mode/1up",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "critical_edition",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "chronograph",
+        "354",
+        "calendar"
+      ],
+      "independence_group": "chronograph-mgh-edition"
+    },
+    {
+      "source_id": "src-gregory-reform-1582",
+      "title": "Inter gravissimas (Gregory XIII calendar reform bull, 1582)",
+      "publisher": "Documenta Catholica / Vatican text",
+      "url": "https://www.vatican.va/news_services/press/documentazione/documents.htm",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "primary_document",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "gregorian-reform",
+        "1582",
+        "calendar"
+      ],
+      "independence_group": "inter-gravissimas-1582"
+    }
+  ]
+}

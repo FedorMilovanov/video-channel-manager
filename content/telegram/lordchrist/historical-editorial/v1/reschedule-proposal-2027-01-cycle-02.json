@@ -1,0 +1,57 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-production-release-proposal",
+  "schema_version": 1,
+  "proposal_id": "lordchrist-history-cycle-2026-09-14-v2-reschedule-2027-01-proposal",
+  "status": "proposal_provider_inert_not_authorized",
+  "provider_writes_authorized": false,
+  "prepared_at_utc": "2026-12-26",
+  "prepared_by": "arena-agent-reverification-wave-20261226",
+  "source_release_path": "content/telegram/lordchrist/historical-editorial/v1/production-release-2026-09-cycle-02.json",
+  "source_release_id": "lordchrist-history-cycle-2026-09-14-human-v2-live-v1",
+  "cycle_id": "history-cycle-2026-09-14-v2",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "reason": [
+    "The v2 canary (lordchrist-history-spurgeon-down-grade-1887-v2) was published verified on 2026-09-07 (Telegram message 1515).",
+    "Recurring publication required the separate editorial approval of the exact verified canary via the lordchrist-historical-editorial-approval workflow (APPROVE-HISTORY:<message_id>); that approval was never submitted.",
+    "All eight remaining slots (2026-09-16..2026-10-03) therefore passed unused. The cycle contract forbids silent backfill (backfill_policy=none), so the missed slots must not be replayed at their old dates.",
+    "This proposal re-dates only the eight still-pending posts to future Mon/Wed/Sat 19:17 MSK slots. It changes no post content, no claims, no sources and no ledger history."
+  ],
+  "already_published_excluded": [
+    {
+      "publication_id": "lordchrist-history-spurgeon-down-grade-1887-v2",
+      "state": "published_verified",
+      "message_id": 1515,
+      "published_at_utc": "2026-09-07T21:05:22.573861+00:00"
+    }
+  ],
+  "rescheduled_posts": [
+    {"sequence": 2, "publication_id": "lordchrist-history-bunyan-bedford-prison-v2", "proposed_date_moscow": "2027-01-04"},
+    {"sequence": 3, "publication_id": "lordchrist-history-judson-burmese-bible-v2", "proposed_date_moscow": "2027-01-06"},
+    {"sequence": 4, "publication_id": "lordchrist-history-spurgeon-cholera-1854-v2", "proposed_date_moscow": "2027-01-09"},
+    {"sequence": 5, "publication_id": "lordchrist-history-carey-enquiry-missions-v2", "proposed_date_moscow": "2027-01-11"},
+    {"sequence": 6, "publication_id": "lordchrist-history-fuller-gospel-worthy-v2", "proposed_date_moscow": "2027-01-13"},
+    {"sequence": 7, "publication_id": "lordchrist-history-tyndale-new-testament-1526-v2", "proposed_date_moscow": "2027-01-16"},
+    {"sequence": 8, "publication_id": "lordchrist-history-stam-china-december-1934-v2", "proposed_date_moscow": "2027-01-18"},
+    {"sequence": 9, "publication_id": "lordchrist-history-sattler-schleitheim-1527-v2", "proposed_date_moscow": "2027-01-20"}
+  ],
+  "schedule": {
+    "timezone": "Europe/Moscow",
+    "local_time": "19:17",
+    "iso_weekdays": [1, 3, 6],
+    "collision_notes": [
+      "19:17 MSK precedes the 20:00-21:00 quote evening window and follows the 15:00 Quiz slot; no same-minute collisions with quote batches v11/v12 (10:00/20:00) or Quiz Series 06/07 (15:00).",
+      "2027-01-04 and 2027-01-06 share dates with quote v12 proposals (morning/evening) but at distinct times."
+    ]
+  },
+  "activation_steps_for_owner": [
+    "Confirm the exact verified canary message 1515 through the lordchrist-historical-editorial-approval workflow (APPROVE-HISTORY:1515) if that approval is still the required gate for recurring publication.",
+    "Create a new production release file (new release_id) binding the proposed dates, with an explicit owner authorization basis; do not edit the sealed 2026-09 release.",
+    "Keep provider_writes_authorized=false in this proposal until that owner release decision is recorded in the PR."
+  ],
+  "invariants_preserved": [
+    "No post content, claim, source binding or theology review changes.",
+    "No ledger rewrites; published canary untouched; pending entries stay pending/impossible until an authorized release dispatches them.",
+    "No other lane (quotes, Quiz, Charnock) is modified by this proposal."
+  ]
+}

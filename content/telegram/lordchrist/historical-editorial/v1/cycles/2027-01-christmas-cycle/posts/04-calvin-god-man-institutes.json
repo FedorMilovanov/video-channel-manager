@@ -1,0 +1,178 @@
+{
+  "sequence": 4,
+  "publication_id": "lordchrist-history-calvin-god-man-institutes",
+  "topic_kind": "historical_fact",
+  "title": "Кальвин, «Наставление» II.12.2: почему Искупитель должен быть истинным Богом и истинным человеком",
+  "lead": "Жан Кальвин в «Наставлении в христианской вере» (II.12.2) задаёт самый строгий вопрос Рождества: зачем Искупителю быть одновременно истинным Богом и истинным человеком? Его ответ — серия риторических вопросов: чьё дело — поглотить смерть? Кто мог бы, если не сама жизнь? Чьё дело — победить грех? Кто мог бы, если не сама справедливость? Кальвин показывает: воплощение — не декорация, а догматическая необходимость искупления.",
+  "sections": [
+    {
+      "section_id": "why-both",
+      "heading": "Зачем оба естества?",
+      "paragraphs": [
+        "Кальвин начинает с пользы: «весьма полезно было по этой причине, чтобы будущий Искупитель был истинным Богом и человеком». Польза здесь — не удобство, а необходимость дела.",
+        "Три задачи определяют требования к Искупителю: поглотить смерть, победить грех, сокрушить власти мира и воздуха. Ни один чистый человек не справится с первой; ни одно абстрактное божество — со второй в человеческой природе.",
+        "Кальвин, таким образом, рассматривает воплощение не как биографическую деталь, а как богословскую необходимость: без истинного Бога некому поглотить смерть и победить власти; без истинного человека некому пострадать вместо людей. Рождество у Кальвина — начало ответа на три вопроса, каждый из которых не имеет другого ответа, кроме Богочеловека."
+      ]
+    },
+    {
+      "section_id": "three-questions",
+      "heading": "Три вопроса Кальвина",
+      "paragraphs": [
+        "«Кто мог поглотить смерть, если не сама жизнь?» — смерть поглощается только жизнью, а жизнь в полном смысле принадлежит Богу. «Кто мог победить грех, если не сама справедливость?» — и власть над миром и воздухом требует того, кто выше мира и воздуха.",
+        "Риторические вопросы Кальвина — это не украшение. Каждый из них — силлогизм: задача требует природы; природы соединяются в одной Личности Христа; следовательно, Искупитель — Богочеловек."
+      ]
+    },
+    {
+      "section_id": "god-himself",
+      "heading": "Сам Бог сделал Сына Искупителем",
+      "paragraphs": [
+        "Финал параграфа важнее начала: «Сам милосерднейший Бог в Лице Единородного соделал Его нашим Искупителем, возжелав нас искупленными». Посредник — не третье существо между Богом и людьми, а Сам Бог, пришедший в человеческой природе.",
+        "Кальвин тем самым закрывает сразу две дороги: ни ангел-посредник не нужен, ни человек, достигший Бога усилием, не требуется. Рождество — действие самого Бога ради искупления."
+      ]
+    }
+  ],
+  "evidence_boundary": "Параграф цитируется по латинскому критическому тексту 1559 года в транскрипции Barth/Niesel (Reformation.nl); аппарат издания снят, пунктуация и орфография сохранены. Перевод редакционный. Это тот же корпус, что лежит в основе исследовательского фрагмента A21, но цитата — непрерывный параграф II.12.2.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-calvin-why-god-man",
+      "claim_text": "Кальвин (Institutio II.12.2) аргументирует: для искупления нужно было, чтобы Искупитель был истинным Богом и истинным человеком — кто мог поглотить смерть, если не сама жизнь?",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-calvin-institutes-1559",
+        "src-unige-sermons"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-calvin-quote",
+      "claim_text": "Кальвин пишет по-латински: «quis hoc poterat nisi vita?» — кто мог это, если не сама жизнь?; «quis hoc poterat nisi ipsa iustitia?» — кто мог это, если не сама справедливость?",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-calvin-institutes-1559"
+      ],
+      "direct_quote": true,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none",
+      "locator": "Institutio II.12.2, Latin 1559 (Barth/Niesel) — normalized span verified",
+      "quoted_fragment_source_id": "src-calvin-institutes-1559",
+      "quoted_fragment": "Adhaec apprime utile fuit hac etiam de causa verum esse Deum et hominem qui redemptor noster futurus esset. Eius erat mortem absorbere: quis hoc poterat nisi vita? Eius erat peccatum vincere: quis hoc poterat nisi ipsa iustitia? Eius erat mundi et aeris potestates profligare: quis hoc poterat nisi virtus et mundo et aere superior? Porro penes quem vita est, aut iustitia, aut caeli imperium et potestas, nisi penes solum Deum? Sese ergo clementissimus Deus in persona unigeniti Redemptorem nostrum fecit, dum nos redemptos voluit.",
+      "quoted_fragment_sha256": "sha256:104aa631cff2f3eae6396b4dc754166e1c6828907f07859e51096cdfc5deed2f"
+    },
+    {
+      "claim_id": "claim-xmas-calvin-necessity",
+      "claim_text": "По Кальвину, Бог Сам сделал Сына Искупителем людей, не нуждаясь в постороннем посреднике: «Sese ergo clementissimus Deus in persona unigeniti Redemptorem nostrum fecit» — милосерднейший Бог Сам соделал Единородного нашим Искупителем.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-calvin-institutes-1559",
+        "src-unige-sermons"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-calvin-three-tasks",
+      "claim_text": "Три задачи Кальвина: поглотить смерть, победить грех и сокрушить власти мира и воздуха — каждая требует соединения жизни, справедливости и власти в одной Личности.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-calvin-institutes-1559",
+        "src-cambridge-ephesians"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-calvin-eval",
+      "claim_text": "Редакционная оценка: аргумент Кальвина показывает, что воплощение — не биографическая деталь, а догматическая необходимость искупления; без истинного Бога и истинного человека дело не совершается.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-calvin-why-god-man"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-calvin-three-tasks"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-calvin-necessity"
+    ],
+    "sections": [
+      {
+        "section_id": "why-both",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-calvin-why-god-man"
+          ],
+          [
+            "claim-xmas-calvin-three-tasks"
+          ],
+          [
+            "claim-xmas-calvin-why-god-man"
+          ]
+        ]
+      },
+      {
+        "section_id": "three-questions",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-calvin-quote"
+          ],
+          [
+            "claim-xmas-calvin-three-tasks"
+          ]
+        ]
+      },
+      {
+        "section_id": "god-himself",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-calvin-necessity"
+          ],
+          [
+            "claim-xmas-calvin-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Догматический аргумент Кальвина в II.12.2 рассматривается как исторический текст Реформации с его латинской аргументацией и библейскими основаниями.",
+    "participant_position": "Кальвин утверждал: Искупитель должен быть истинным Богом и истинным человеком, ибо поглотить смерть может лишь жизнь, победить грех — лишь справедливость.",
+    "editorial_evaluation": "Аргумент Кальвина созвучен Писанию: «Но когда пришла полнота времени, Бог послал Сына Своего» (Гал 4:4); «дабы искупить подзаконных» — задача требует именно Богочеловека.",
+    "scripture_refs": [
+      "Гал 4:4–5",
+      "Ин 1:14",
+      "Евр 2:14–17"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 7,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

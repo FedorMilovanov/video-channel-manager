@@ -10,9 +10,22 @@
   "provider_writes_authorized": false,
   "posts": [
     {
+      "publication_id": "lordchrist-christmas-a25",
+      "research_id": "A25",
+      "sequence": 1,
+      "author": "Томас Бостон",
+      "work": "Христос, Сын Божий, дарованный грешникам",
+      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
+      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
+      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
+      "html_text": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
+      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
+      "format_code": "А"
+    },
+    {
       "publication_id": "lordchrist-christmas-a17",
       "research_id": "A17",
-      "sequence": 1,
+      "sequence": 2,
       "author": "Чарльз Сперджен",
       "work": "Бог с нами",
       "source_url": "https://www.spurgeon.org/wp-content/uploads/2020/03/62_God_With_Us.pdf",
@@ -25,7 +38,7 @@
     {
       "publication_id": "lordchrist-christmas-a09",
       "research_id": "A09",
-      "sequence": 2,
+      "sequence": 3,
       "author": "Чарльз Сперджен",
       "work": "Первая рождественская песнь",
       "source_url": "https://www.spurgeon.org/sermons/the-first-christmas-carol",
@@ -33,19 +46,6 @@
       "translation_sha256": "sha256:2e4039df09e6c399f03acc5272803d1a3bc4fab23aa68f2a2bd6f97d11d7c96c",
       "html_text": "Но теперь, когда явился новорождённый Царь, пелены, в которые Он был повит, были белым знаменем мира. <b>Эти ясли были местом, где был заключён договор, по которому должна была прекратиться война между совестью человека и им самим, между его совестью и его Богом.</b>\n\n<i>— Чарльз Сперджен, «Первая рождественская песнь».</i>\n\n#Сперджен #Рождество #МирСБогом",
       "preview_html_sha256": "sha256:5df2668b2681a4e0a42b148d0db553ec07054a85a0bdd87a9bea6559837d5a9b",
-      "format_code": "А"
-    },
-    {
-      "publication_id": "lordchrist-christmas-a25",
-      "research_id": "A25",
-      "sequence": 3,
-      "author": "Томас Бостон",
-      "work": "Христос, Сын Божий, дарованный грешникам",
-      "source_url": "https://www.monergism.com/christ-son-god-gifted-sinners?page=3",
-      "source_span_sha256": "sha256:d95367248d32783d3c0ab0af0f22f6ac7451d3c3096f6db969a37c1fb8162925",
-      "translation_sha256": "sha256:e6c256f379af93f9a4927e589e01eb603bb86e0c468576f2d23e1f67a7442b1d",
-      "html_text": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, <b>так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.</b>\n\n<i>— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».</i>\n\n#ТомасБостон #Воплощение #ДарБожий",
-      "preview_html_sha256": "sha256:d9ff60dd1416204088aedba3e89757697ed921c5e5aa08c6ade11006b8e60f5d",
       "format_code": "А"
     },
     {
