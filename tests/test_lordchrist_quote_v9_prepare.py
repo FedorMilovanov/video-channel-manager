@@ -41,6 +41,13 @@ def simulated_inputs(tmp_path: Path) -> dict:
     )
     # This binding is synthetic because the test V6/V7 snapshots are synthetic.
     candidate["predecessor_queue_digest"] = v8_queue.digest
+    # The live candidate calendar was shifted +4 days at activation (first slot
+    # 2026-12-28 evening). These synthetic-chain tests pin their clocks to the
+    # original 2026-12-24 first evening, so remap the fixture copy back by 4 days.
+    from datetime import date, timedelta
+
+    for slot in candidate["calendar_slots"]:
+        slot["scheduled_on"] = (date.fromisoformat(slot["scheduled_on"]) - timedelta(days=4)).isoformat()
     return {
         "candidate": candidate,
         "v6_queue": v6_queue,
@@ -505,9 +512,10 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
         assert (state / path).read_bytes() == simulated_inputs[f"{name}_bytes"]
     with pytest.raises(ValueError, match="already exists"):
         publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
-    # Live send path remains unsupported; a claim is never send authorization.
-    with pytest.raises(ValueError, match="unsupported quote batch track binding"):
-        publisher._require_canonical_batch_track(publisher._V9_INTENT_TRACK)
+    # The v9 track is canonical for the live writer since v9 activation; a
+    # claim alone still never grants send authorization (see send-primitive tests).
+    assert publisher._require_canonical_batch_track(publisher._V9_INTENT_TRACK) == publisher._V9_INTENT_TRACK
+    assert publisher._require_canonical_batch_track(publisher._V10_INTENT_TRACK) == publisher._V10_INTENT_TRACK
 
 
 def test_v9_advisory_outcome_checks_all_ancestors_and_reused_message_ids(simulated_inputs: dict) -> None:

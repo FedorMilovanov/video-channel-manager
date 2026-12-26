@@ -89,6 +89,9 @@ class _RepoBackedClient:
             return {"ref": "refs/heads/main", "object": {"sha": MAIN_SHA, "type": "commit"}}
         if path.startswith(f"contents/{cd.QUOTE_V8_ACTIVATION_PATH}?"):
             raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
+        if path.startswith(f"contents/{cd.QUOTE_V9_ACTIVATION_PATH}?"):
+            # These fixtures exercise the v7/v8 lanes; hide the live v9 activation.
+            raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
         if path.startswith(f"contents/{cd.QUOTE_ACTIVATION_PATH}?"):
             if self.quote_activation is None:
                 raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]

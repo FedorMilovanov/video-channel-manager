@@ -1973,6 +1973,10 @@ def _offline_scheduled_batch_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyP
     envelope, prepared = publisher.prepare_batch_intent_preview(queue, ledger, **args)
     fixture = _offline_batch_intent_fixture(tmp_path, monkeypatch, (queue, envelope, prepared, args))
     (tmp_path / "content").symlink_to(ROOT / "content", target_is_directory=True)
+    # The symlinked content tree now contains the live v9 activation; these
+    # synthetic v7-chain fixtures must keep selecting the v7 track explicitly.
+    monkeypatch.setattr(publisher, "load_v9_release_context", lambda _root: None)
+    monkeypatch.setattr(publisher, "load_v10_release_context", lambda _root: None)
     for key, value in {
         "GITHUB_EVENT_NAME": "schedule",
         "GITHUB_REF": "refs/heads/main",
@@ -3413,6 +3417,8 @@ def test_scheduled_batch_entrypoint_rejects_foreign_trigger_before_preflight(
     monkeypatch.setattr(publisher, "_state_git", source_git)
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "load_v8_release_context", lambda _root: None)
+    monkeypatch.setattr(publisher, "load_v9_release_context", lambda _root: None)
+    monkeypatch.setattr(publisher, "load_v10_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: pytest.fail("unexpected state read"))
     monkeypatch.setattr(publisher, "target_from_provider", lambda: pytest.fail("unexpected provider read"))
     result = publisher.run_scheduled_batch(
@@ -3465,6 +3471,8 @@ def test_canonical_batch_schedule_crons_match_workflow_and_accept_delayed_cron(
     monkeypatch.setattr(publisher, "_state_git", source_git)
     monkeypatch.setattr(publisher, "load_batch_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "load_v8_release_context", lambda _root: None)
+    monkeypatch.setattr(publisher, "load_v9_release_context", lambda _root: None)
+    monkeypatch.setattr(publisher, "load_v10_release_context", lambda _root: None)
     monkeypatch.setattr(publisher, "preview_batch_schedule", lambda *_a, **_kw: {"status": "inactive", "reason": "ok"})
     result = publisher.run_scheduled_batch(
         tmp_path, github_get=lambda *_a: pytest.fail("unexpected GitHub read"), github_token="offline"

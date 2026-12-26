@@ -1,4 +1,4 @@
-"""V9 release-byte inspection is deliberately disconnected from the live writer."""
+"""V9 release-byte inspection feeds the live writer once exact v9 inputs are active."""
 
 from __future__ import annotations
 
@@ -71,14 +71,15 @@ def test_absent_v9_is_inactive(tmp_path: Path) -> None:
     assert publisher.inspect_v9_release_context(tmp_path) is None
 
 
-def test_v9_fixture_inspects_without_becoming_live_writer_target(release_files: Path) -> None:
+def test_v9_fixture_inspects_and_becomes_live_writer_target(release_files: Path) -> None:
     inspected = publisher.inspect_v9_release_context(release_files)
     assert inspected is not None
     assert [post.research_id for post in inspected.queue.posts] == ["A17", "A09", "A25", "A52", "A13", "A50"]
     target = publisher._load_active_batch_target(release_files)
     assert target is not None
-    assert target[0] == publisher._V8_BATCH_TRACK
-    assert target[1].queue.release_id == "lordchrist-quote-v8-christmas-2026"
+    assert target[0] == publisher._V9_INTENT_TRACK
+    assert target[1].queue.release_id == "lordchrist-quote-v9-christmas-2026"
+    assert target[2] is not None and target[2].queue.release_id == "lordchrist-quote-v8-christmas-2026"
 
 
 @pytest.mark.parametrize("field", ["release_authorized", "provider_writes_authorized"])
@@ -94,11 +95,12 @@ def test_v9_staging_cannot_self_authorize(release_files: Path, field: str) -> No
 def test_v9_requires_exact_candidate_slots_and_v8_binding(release_files: Path) -> None:
     path = release_files / publisher.V9_CANDIDATE_PATH
     candidate = json.loads(path.read_text(encoding="utf-8"))
+    original_date = candidate["calendar_slots"][0]["scheduled_on"]
     candidate["calendar_slots"][0]["scheduled_on"] = "2026-12-23"
     _write(path, candidate)
     with pytest.raises(ValueError, match="differs from staged candidate or v8"):
         publisher.inspect_v9_release_context(release_files)
-    candidate["calendar_slots"][0]["scheduled_on"] = "2026-12-24"
+    candidate["calendar_slots"][0]["scheduled_on"] = original_date
     candidate["predecessor_queue_digest"] = sha256_prefixed("not-the-v8-queue")
     _write(path, candidate)
     with pytest.raises(ValueError, match="differs from staged candidate or v8"):
