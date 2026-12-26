@@ -43,6 +43,10 @@ env:
   LORDCHRIST_TELEGRAM_BOT_ID: ${{ vars.LORDCHRIST_TELEGRAM_BOT_ID }}
   LORDCHRIST_TELEGRAM_BOT_USERNAME: ${{ vars.LORDCHRIST_TELEGRAM_BOT_USERNAME }}
   LORDCHRIST_POSTING_ENABLED: ${{ vars.LORDCHRIST_POSTING_ENABLED }}
+  PREDECESSOR_LEDGER_RELATIVE_PATH: content/telegram/lordchrist/publication-ledger.json
+  PREDECESSOR_LEDGER_PATH: .state/lordchrist/content/telegram/lordchrist/publication-ledger.json
+  LORDCHRIST_PREDECESSOR_QUEUE_PATH: content/telegram/lordchrist/archived-old-queues/verified-30-posts.json
+  LORDCHRIST_PREDECESSOR_LEDGER_PATH: .state/lordchrist/content/telegram/lordchrist/publication-ledger.json
 
 jobs:
 
