@@ -256,7 +256,12 @@ jobs:
           git -C "$STATE_DIR" commit -m "Record Lordchrist historical intent for run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           push_exact_state "$parent_sha" "$local_sha" || exit 3
-          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          remote_sha=""
+          for _attempt in 1 2 3 4 5 6; do
+            remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+            [[ "$remote_sha" == "$local_sha" ]] && break
+            sleep 5
+          done
           [[ "$remote_sha" == "$local_sha" ]] || {
             echo "Remote historical intent commit differs from local exact commit." >&2
             exit 3
@@ -357,7 +362,12 @@ jobs:
           git -C "$STATE_DIR" commit -m "Record Lordchrist historical Telegram result for run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           push_exact_state "$parent_sha" "$local_sha" || exit 4
-          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          remote_sha=""
+          for _attempt in 1 2 3 4 5 6; do
+            remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+            [[ "$remote_sha" == "$local_sha" ]] && break
+            sleep 5
+          done
           [[ "$remote_sha" == "$local_sha" ]] || {
             echo "Remote historical result commit verification failed." >&2
             exit 4
