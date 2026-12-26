@@ -123,6 +123,12 @@ def test_historical_christmas_workflow_is_the_scheduled_christmas_lane() -> None
     assert env["HISTORICAL_LEDGER_RELATIVE_PATH"].endswith("publication-ledger-christmas-2027.json")
     job = jobs["historical-christmas"]
     assert job["env"]["HISTORICAL_INTENT_PATH"].endswith("christmas-intent.json")
+    # The guard resolves the shared predecessor queue/ledger from these env vars;
+    # without them the exact-main-CI run fails at the guard step (run 51991927808).
+    assert workflow["env"]["LORDCHRIST_PREDECESSOR_QUEUE_PATH"].endswith("archived-old-queues/verified-30-posts.json")
+    assert workflow["env"]["LORDCHRIST_PREDECESSOR_LEDGER_PATH"].endswith(
+        "content/telegram/lordchrist/publication-ledger.json"
+    )
 
 
 def test_cron_fire_time_matches_the_declared_moscow_slot_time() -> None:
