@@ -136,8 +136,12 @@ def _assert_series_quality_and_balance(
             "automatic_execution": True,
         }
     else:
-        assert not quiz.series_runtime_path(expected_series_id).exists()
-        assert not (QUIZ_DIR / f"{expected_series_id}-editorial-signoff.json").exists()
+        # Series 06/07: owner publish-first runtimes + signoffs pinned to
+        # decision PR #1419 (owner selection 2026-12-26).
+        assert quiz.series_runtime_path(expected_series_id).is_file()
+        assert (QUIZ_DIR / f"{expected_series_id}-editorial-signoff.json").is_file()
+        validated = quiz.validate_series(expected_series_id, require_release_authorized=True)
+        assert validated["release_authorized"] is True
     return candidate
 
 

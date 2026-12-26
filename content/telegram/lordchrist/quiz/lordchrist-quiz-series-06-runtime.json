@@ -1,0 +1,421 @@
+{
+  "schema_name": "video-channel-manager.telegram-release-queue",
+  "schema_version": 1,
+  "release_id": "lordchrist-quiz-series-06-v1",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+  "timezone": "Europe/Moscow",
+  "daily_verified_limit": 1,
+  "target_binding_sha256": "sha256:4d4bd46405080512aaf31b4ee4bbeeca22eb1703642b585efc656b8f95e15bcd",
+  "chat_id": -1001295216957,
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "release_authorized": true,
+  "reviewed_candidate_sha256": "sha256:8d9f6b3d99d2355a44848513221b5dc6fb43603ebfebfefeac087be81aa428af",
+  "reviewed_publication_id": null,
+  "reviewed_by": "FedorMilovanov",
+  "reviewed_at": "2026-12-26T17:35:00Z",
+  "items": [
+    {
+      "sequence": 1,
+      "publication_id": "lordchrist-quiz-s06-chronography-354",
+      "scheduled_at": "2027-01-01T15:00:00+03:00",
+      "source_sha256": "sha256:5f13a96b264f3b7a5cbe1e7c33ce31e285a714837c80d5cd8249b4366b329592",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-chronography-354",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:0b2d0552fe0e1acc7c90b45c97aabb4c8a5a8f2fbf9e31c637f7b833186b413f",
+        "question": "В гражданском календаре и церковном списке Хронографа 354 года (одном из надёжных ранних римских свидетельств о 25 декабря) стоят две записи. Как они соотносятся?",
+        "options": [
+          "Обе записи говорят о Христе, но одна называет Рим, а другая — Вифлеем",
+          "В гражданском календаре — N. Invicti, в списке мучеников — рождение Христа",
+          "В гражданском календаре назван Христос, в списке мучеников — Непобедимый",
+          "В обеих частях названо Крещение 6 января, а 25 декабря добавлено позже"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "Под одной обложкой 354 г. в Fasti Philocali стоит N. Invicti, а в Depositio martyrum (слой ок. 336 г.) — рождение Христа.\nChronogr. 354, Dep. mart. Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 148,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2,
+      "publication_id": "lordchrist-quiz-s06-micah-david-shepherd",
+      "scheduled_at": "2027-01-02T15:00:00+03:00",
+      "source_sha256": "sha256:2957adc9eab30fad350dfa0d1ff1150ed64126f98f7675bb5b83f25ba9c122ff",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-micah-david-shepherd",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:56170e550b660f82f000be4c4a998f61c397802da834fb1d735cc6d1571d12a9",
+        "question": "Пастырская тема есть и в Мих. 5:4, но с каким ветхозаветным повествованием наиболее близко совпадает греческая формула заключения Мф. 2:6 («упасёт народ Мой, Израиля»)?",
+        "options": [
+          "С признанием Давида царём всеми коленами Израиля (2 Цар. 5:2)",
+          "С благословением Иуды о примирителе народов (Быт. 49:10)",
+          "С поручением Моисею поставить Иисуса Навина (Чис. 27:17)",
+          "С обетованием Иезекииля о едином Пастыре (Иез. 34:23)"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          0
+        ],
+        "explanation": "Заключение Мф. 2:6 почти дословно совпадает с 2 Цар. 5:2 LXX (ср. 1 Пар. 11:2) о Давиде, соединяя пророчество Михея с царским заветом.\nМих. 5:2, 4; 2 Цар. 5:2; Мф. 2:6 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 168,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 3,
+      "publication_id": "lordchrist-quiz-s06-augustine-march25-dec25",
+      "scheduled_at": "2027-01-03T15:00:00+03:00",
+      "source_sha256": "sha256:d523a6cc033b2b448a2f644402ac0824ede293b84faa65cc88d4d1ebcfe52a16",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-augustine-march25-dec25",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:e3681e0095403a0a43ac992af7c8965f6e6eaa150aee41abeadf1dc8d99e3e60",
+        "question": "Августин отмечает предание о рождении Христа 25 декабря. Какие два события он при этом относит к одному календарному дню — 25 марта?",
+        "options": [
+          "Сотворение Адама и воскресение Христа",
+          "Благовещение и Крещение Христа",
+          "Зачатие и распятие Христа",
+          "Зачатие и воскресение Христа"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "Августин относил зачатие и страдания Христа к 25 марта, а рождение — к 25 декабря. Это свидетельство предания, не доказательство происхождения праздника.\nАвгустин, О Троице IV.5.9 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 180,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 4,
+      "publication_id": "lordchrist-quiz-s06-magi-paidion-brephos",
+      "scheduled_at": "2027-01-04T15:00:00+03:00",
+      "source_sha256": "sha256:a82eea4de3bcbafce930fbc44e2128d7b997bfd8dc1d6d8b94f6ba5ea5f4188a",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-magi-paidion-brephos",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:80deb44eb22023193a45b8ac830cfd35e214ed44acc044f51f77e39e1256721c",
+        "question": "Почему одно лишь греческое слово παιδίον («дитя») в Мф. 2:11 не позволяет уверенно исключить возраст новорождённого при приходе волхвов?",
+        "options": [
+          "В Лк. 1:41 тем же словом παιδίον назван ещё не рождённый младенец",
+          "Матфей в Мф. 2:11 называет Христа словом βρέφος, а не παιδίον",
+          "Матфей применяет слово παιδίον лишь в вопросах Ирода, а не в доме",
+          "Сам Лука зовёт Младенца в яслях βρέφος и сразу в Лк. 2:17 — παιδίον"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          3
+        ],
+        "explanation": "В Лк. 2:16 пастухи видят Младенца (βρέφος), а уже в 2:17 Он назван παιδίον: лексика Мф. 2:11 сама по себе возраст не фиксирует.\nМф. 2:11; Лк. 2:16–17 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 150,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 5,
+      "publication_id": "lordchrist-quiz-s06-katalyma-pandocheion",
+      "scheduled_at": "2027-01-05T15:00:00+03:00",
+      "source_sha256": "sha256:5771eeafd7713467df4eec5608e1a82c2a5f530799690e775ff692967201e346",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-katalyma-pandocheion",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:d8d770872d236b9848f0825a42a5de191916146c24a40fd71b1864ef0e3174b4",
+        "question": "В Лк. 2:7 сказано, что не нашлось места в «κατάλυμα». Как употребление этого слова у Луки отличает его от коммерческого постоялого двора?",
+        "options": [
+          "В Лк. 10:34 именно κατάλυμα назван двор, где путнику дали два динария",
+          "В Лк. 22:11 κατάλυμα — гостевая комната дома, а платный двор — πανδοχεῖον",
+          "В Лк. 2:7 и 22:11 словом κατάλυμα назван приют, а горницей служит ξενία",
+          "Оба термина у Луки обозначают постоялый двор, различаясь лишь ценой"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "В Лк. 10:34 платный двор — πανδοχεῖον, в Лк. 22:11 κατάλυμα — гостевая комната (при горнице ἀνάγαιον); тип дома в Вифлееме не уточнён.\nЛк. 2:7; 10:34; 22:11 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 157,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 6,
+      "publication_id": "lordchrist-quiz-s06-dionysius-anno-domini",
+      "scheduled_at": "2027-01-06T15:00:00+03:00",
+      "source_sha256": "sha256:bb64230de0eb457641437a4fcea33bbcebcf85f9921099e264457341b7250d19",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-dionysius-anno-domini",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:b5b94e889c470a5531ecba510fde1c5e7a1681e3895360b86169382e8b34d6be",
+        "question": "Составляя в 525 году пасхальные таблицы, монах Дионисий Малый предложил считать годы «от воплощения Господа» (Anno Domini). Какой счёт он заменил?",
+        "options": [
+          "Римский счёт лет «от основания Города» (Ab urbe condita)",
+          "Датировку писем исключительно по именам двух консулов года",
+          "Византийскую эру «от сотворения мира», принятую в Константинополе",
+          "Александрийскую «эру Диоклетиана», хранившую имя гонителя христиан"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          3
+        ],
+        "explanation": "В таблицах Кирилла годы велись по эре Диоклетиана; Дионисий отказался хранить имя гонителя и начал счёт от Христа.\nDionys. Exig. Ep. ad Petron. Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 144,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 7,
+      "publication_id": "lordchrist-quiz-s06-anna-84-years",
+      "scheduled_at": "2027-01-07T15:00:00+03:00",
+      "source_sha256": "sha256:1fe678d9901c379b79aab53192012c800c8f62cf9ef70ac44e8496506a0d3893",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-anna-84-years",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:20a91079327910e8aee82e6af2c68d0c174ca9c4dc3faffa2775baf1517b893e",
+        "question": "О пророчице Анне сказано: семь лет с мужем, затем «вдова лет восьмидесяти четырех» (Лк. 2:37). В чём главная синтаксическая развилка греческого текста?",
+        "options": [
+          "Получила ли Анна дар пророчества в храме сразу или ещё до замужества",
+          "Относятся ли слова «постом и молитвою» к Анне или ко всем вдовам при храме",
+          "Означает ли число 84 весь возраст Анны к Сретению или только срок вдовства",
+          "Прожила ли она 84 года вместе с мужем или ещё до их семилетнего брака"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "В Лк. 2:37 число 84 можно отнести к возрасту Анны или к сроку её вдовства. Синодальный текст не уточняет это однозначно.\nЛк. 2:36–37 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 133,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 8,
+      "publication_id": "lordchrist-quiz-s06-luke-acts-censuses",
+      "scheduled_at": "2027-01-09T15:00:00+03:00",
+      "source_sha256": "sha256:91445e1e9d1205cddfd8ee4c103424d9bf80015ca92996abe71476d63cb882d0",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-luke-acts-censuses",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:8a93833c46b31bc0d0b1f09aab9fe774cff13784f935522366144e2b4260e29a",
+        "question": "Как упоминание переписи в Деян. 5:37 используют при обсуждении даты рождественской переписи в Лк. 2:2?",
+        "options": [
+          "Указывают, что с переписью 6 г. н.э. Лука в Деян. 5:37 связал мятеж Иуды Галилеянина",
+          "Ссылаются на то, что в Деян. 5:37 эта перепись прямо названа «второй» после вифлеемской",
+          "Доказывают по Деян. 5:37, что при Ироде Великом переписи вообще не проводились",
+          "Находят в Деян. 5:37 прямое упоминание двух наместничеств Квириния в Сирии"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          0
+        ],
+        "explanation": "Лука знал о переписи 6 г. н.э. (Деян. 5:37; Jos. Ant. 18.1) и выделял перепись при Рождестве (Лк. 2:2); согласование дат обсуждается.\nЛк. 2:1–2; Деян. 5:37; Jos. Ant. 18.1 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 172,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 9,
+      "publication_id": "lordchrist-quiz-s06-december-25-theories",
+      "scheduled_at": "2027-01-11T15:00:00+03:00",
+      "source_sha256": "sha256:0e2125d0e35022ac128a2a444787e59b54d2d5bfc4d64864c5f7f5b1aad71d12",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-december-25-theories",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:f176a34622e949a7b9830b1cdcce85c28c15ae349cd3baf4ae16de8edd89b5e0",
+        "question": "В историографии обсуждаются две основные гипотезы о генезисе даты 25 декабря: «вычислительная» и «историко-религиозная». Как они её объясняют?",
+        "options": [
+          "Первая выводит дату из кумранского календаря, вторая — из Сатурналий",
+          "Обе возводят 25 декабря к налоговым спискам переписи при Августе",
+          "Первая отсчитывает 9 месяцев от 25 марта, вторая — полемику с Sol Invictus",
+          "Вторая опирается на Ипполита III в., первая — на указ папы Либерия"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "Расчётная гипотеза ведёт счёт от 25 марта (+9 мес.); другая связывает дату с культом Sol Invictus. Спор в науке остаётся открытым.\nOxf. Handb. Christmas, ch. 2 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 160,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 10,
+      "publication_id": "lordchrist-quiz-s06-matthew2-prophets-plural",
+      "scheduled_at": "2027-01-13T15:00:00+03:00",
+      "source_sha256": "sha256:4fdfd5e63a4e9860e1473d1a5bbcd9bb96ed94a67de4ad10d4cd6a1a02169bd5",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s06-matthew2-prophets-plural",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:c54ea92fc072332ca33174584697b6644b4ac115b7e8628fdd577c36359c7cd3",
+        "question": "В гл. 1–2 от Матфея цитаты из Писания вводятся формулой «через пророка». Чем вводная формула в Мф. 2:23 («Назореем наречется») отличается от остальных?",
+        "options": [
+          "Евангелист впервые прямо называет конкретное имя — пророка Исаию",
+          "Слово «пророки» стоит во множественном числе — без одной точной книги",
+          "Цитата приводится от лица ангела Господня, а не самого евангелиста",
+          "Вместо ссылки на пророков указаны лишь книги историков и Псалтирь"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "В Мф. 2:23 сказано «через пророков» во множественном числе. Связь с «отраслью» Ис. 11:1 — одно из возможных объяснений.\nМф. 2:23; Ис. 11:1 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 139,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    }
+  ]
+}
