@@ -92,6 +92,13 @@ class _RepoBackedClient:
         if path.startswith(f"contents/{cd.QUOTE_V9_ACTIVATION_PATH}?"):
             # These fixtures exercise the v7/v8 lanes; hide the live v9 activation.
             raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
+        for _chained_activation_path in (
+            cd.QUOTE_V10_ACTIVATION_PATH,
+            cd.QUOTE_V11_ACTIVATION_PATH,
+            cd.QUOTE_V12_ACTIVATION_PATH,
+        ):
+            if path.startswith(f"contents/{_chained_activation_path}?"):
+                raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
         if path.startswith(f"contents/{cd.QUOTE_ACTIVATION_PATH}?"):
             if self.quote_activation is None:
                 raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]

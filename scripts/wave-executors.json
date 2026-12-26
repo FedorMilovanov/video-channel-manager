@@ -832,7 +832,17 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": false,
-      "sha256": "a417522e36efe4aaba0a3a5f894bb1690f6a71921f5031b31985e8649f308045",
+      "sha256": "23155de73ebe7d8746471d367ad7cac4b8e484b937886e7bde3aec79ea55b449",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
+      "path": "scripts/lordchrist_quote_chain_materialize.py",
+      "private_imports": [],
+      "project_owner": "lord-god-strength",
+      "provider_write_capable": false,
+      "sha256": "121bc0fd8f1cfdd1e79a4d5a402662e8c7a20c9fdcc78129d5d356c5a438dcee",
       "status": "independent_tool"
     },
     {
@@ -875,7 +885,7 @@
       "private_imports": [],
       "project_owner": "lord-god-strength",
       "provider_write_capable": true,
-      "sha256": "caa62e343548b6ad6fe5ec53d27c8d88e76c0b093a42d756aa5e86a447f10b52",
+      "sha256": "14a8a4a7c5141af2018a5d7aebfa5530d9fcbd2e37106ae662578048e66c571b",
       "status": "independent_tool"
     },
     {

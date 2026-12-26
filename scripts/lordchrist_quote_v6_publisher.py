@@ -51,6 +51,10 @@ from video_channel_manager.lordchrist_cross_track_effect_guard import (
     QUOTE_BATCH_V9_LEDGER_FILENAME,
     QUOTE_BATCH_V10_DISPATCH_SUBDIR,
     QUOTE_BATCH_V10_LEDGER_FILENAME,
+    QUOTE_BATCH_V11_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V11_LEDGER_FILENAME,
+    QUOTE_BATCH_V12_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V12_LEDGER_FILENAME,
     require_no_cross_track_unresolved_effects,
 )
 from video_channel_manager.telegram_dispatch_claim import (
@@ -138,8 +142,10 @@ V8_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v8-activation
 V8_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v8-queue.json")
 V8_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v8-review.json")
 V8_REQUIRED_PREDECESSOR_PUBLICATIONS = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
-# V9/V10 are live chained tracks once their exact activation files are present;
-# the staged candidates themselves stay provider-inert.
+# V9-V12 are live chained tracks once their exact activation files are present;
+# the staged candidates/proposals themselves stay provider-inert. V11/V12 bind
+# to continuation proposals (posts carry dated slots inline) instead of
+# staged candidates with a separate calendar_slots list.
 V10_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-batch-v10-candidate.json")
 V10_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v10-activation.json")
 V10_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v10-queue.json")
@@ -148,6 +154,24 @@ V10_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V10_LEDGER_
 V10_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V10_DISPATCH_SUBDIR
 V10_RELEASE_ID = "lordchrist-quote-v10-christmas-2026"
 V10_EXPECTED_RESEARCH_IDS = ("A18", "A33")
+V11_PROPOSAL_PATH = Path("content/telegram/lordchrist/quote-batch-v11-proposal.json")
+V11_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v11-activation.json")
+V11_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v11-queue.json")
+V11_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v11-review.json")
+V11_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V11_LEDGER_FILENAME
+V11_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V11_DISPATCH_SUBDIR
+V11_RELEASE_ID = "lordchrist-quote-v11-christmas-2026"
+V11_PROPOSAL_RELEASE_ID = "lordchrist-quote-v11-proposal-2026"
+V11_EXPECTED_RESEARCH_IDS = ("A04", "A08", "A05", "A10", "A06", "A11")
+V12_PROPOSAL_PATH = Path("content/telegram/lordchrist/quote-batch-v12-proposal.json")
+V12_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v12-activation.json")
+V12_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v12-queue.json")
+V12_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v12-review.json")
+V12_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V12_LEDGER_FILENAME
+V12_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V12_DISPATCH_SUBDIR
+V12_RELEASE_ID = "lordchrist-quote-v12-christmas-2027"
+V12_PROPOSAL_RELEASE_ID = "lordchrist-quote-v12-proposal-2027"
+V12_EXPECTED_RESEARCH_IDS = ("A07", "A14", "A19", "A15", "A20", "A16")
 V9_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-batch-v9-candidate.json")
 V9_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v9-activation.json")
 V9_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v9-queue.json")
@@ -243,7 +267,7 @@ def _read_batch_release_file(root: Path, relative: Path, *, optional: bool = Fal
 class _BatchTrackSpec:
     """Canonical path pairing for one successor quote-batch release."""
 
-    name: Literal["v7", "v8", "v9", "v10"]
+    name: Literal["v7", "v8", "v9", "v10", "v11", "v12"]
     activation_path: Path
     queue_path: Path
     review_path: Path
@@ -295,14 +319,42 @@ _V10_INTENT_TRACK = _BatchTrackSpec(
     dispatch_dir=V10_DISPATCH_DIR,
     ledger_filename=QUOTE_BATCH_V10_LEDGER_FILENAME,
 )
-# Ordered protected-ledger paths for the v6 -> v7 -> v8 -> v9 -> v10 chain.
-_CHAIN_LEDGER_PATHS = (STATE_LEDGER, BATCH_STATE_LEDGER, V8_STATE_LEDGER, V9_STATE_LEDGER, V10_STATE_LEDGER)
-_CHAINED_TRACKS = (_V9_INTENT_TRACK, _V10_INTENT_TRACK)
+_V11_INTENT_TRACK = _BatchTrackSpec(
+    name="v11",
+    activation_path=V11_ACTIVATION_PATH,
+    queue_path=V11_QUEUE_PATH,
+    review_path=V11_REVIEW_PATH,
+    state_ledger_path=V11_STATE_LEDGER,
+    predecessor_ledger_path=V10_STATE_LEDGER,
+    dispatch_dir=V11_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_V11_LEDGER_FILENAME,
+)
+_V12_INTENT_TRACK = _BatchTrackSpec(
+    name="v12",
+    activation_path=V12_ACTIVATION_PATH,
+    queue_path=V12_QUEUE_PATH,
+    review_path=V12_REVIEW_PATH,
+    state_ledger_path=V12_STATE_LEDGER,
+    predecessor_ledger_path=V11_STATE_LEDGER,
+    dispatch_dir=V12_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_V12_LEDGER_FILENAME,
+)
+# Ordered protected-ledger paths for the v6 -> v7 -> ... -> v12 chain.
+_CHAIN_LEDGER_PATHS = (
+    STATE_LEDGER,
+    BATCH_STATE_LEDGER,
+    V8_STATE_LEDGER,
+    V9_STATE_LEDGER,
+    V10_STATE_LEDGER,
+    V11_STATE_LEDGER,
+    V12_STATE_LEDGER,
+)
+_CHAINED_TRACKS = (_V9_INTENT_TRACK, _V10_INTENT_TRACK, _V11_INTENT_TRACK, _V12_INTENT_TRACK)
 
 
 def _chain_ancestor_count(track: _BatchTrackSpec) -> int:
     """Number of ancestor snapshots (v6..immediate predecessor) for a chained track."""
-    return {"v9": 3, "v10": 4}[track.name]
+    return {"v9": 3, "v10": 4, "v11": 5, "v12": 6}[track.name]
 
 
 def _resolve_chain_ancestors(
@@ -333,10 +385,11 @@ def _validate_chain_ancestors(
     predecessor_ledger_bytes: bytes | None = None,
 ) -> Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]]:
     if ancestors is None or len(ancestors) != _chain_ancestor_count(track):
+        ancestor_names = ["v6", *(f"v{number}" for number in range(7, int(track.name[1:])))]
         expected = (
-            "exact v6, v7 and v8 ancestor snapshots"
-            if track.name == "v9"
-            else "exact v6, v7, v8 and v9 ancestor snapshots"
+            "exact " + ", ".join(ancestor_names[:-1]) + f" and {ancestor_names[-1]} ancestor snapshots"
+            if len(ancestor_names) > 2
+            else f"exact {ancestor_names[0]} and {ancestor_names[1]} ancestor snapshots"
         )
         raise ValueError(f"{track.name} chain requires {expected}")
     first_q, first_l, _ = ancestors[0]
@@ -351,7 +404,14 @@ def _validate_chain_ancestors(
 
 
 def _require_canonical_batch_track(track: _BatchTrackSpec) -> _BatchTrackSpec:
-    if track not in (_V7_BATCH_TRACK, _V8_BATCH_TRACK, _V9_INTENT_TRACK, _V10_INTENT_TRACK):
+    if track not in (
+        _V7_BATCH_TRACK,
+        _V8_BATCH_TRACK,
+        _V9_INTENT_TRACK,
+        _V10_INTENT_TRACK,
+        _V11_INTENT_TRACK,
+        _V12_INTENT_TRACK,
+    ):
         raise ValueError("unsupported quote batch track binding")
     return track
 
@@ -369,10 +429,10 @@ def _load_release_context_for_track(root: Path, track: _BatchTrackSpec) -> Batch
     raw_queue = _read_batch_release_file(root, track.queue_path)
     raw_review = _read_batch_release_file(root, track.review_path)
     assert raw_queue is not None and raw_review is not None
-    return _parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    return parse_batch_release_context(raw_activation, raw_queue, raw_review)
 
 
-def _parse_batch_release_context(raw_activation: bytes, raw_queue: bytes, raw_review: bytes) -> BatchReleaseContext:
+def parse_batch_release_context(raw_activation: bytes, raw_queue: bytes, raw_review: bytes) -> BatchReleaseContext:
     """Validate release bytes only; never selects a target or authorizes a write."""
     try:
         activation = QuoteBatchActivation.model_validate(
@@ -489,7 +549,7 @@ def inspect_v9_release_context(root: Path) -> BatchReleaseContext | None:
     raw_review = _read_batch_release_file(root, V9_REVIEW_PATH)
     raw_candidate = _read_batch_release_file(root, V9_CANDIDATE_PATH)
     assert raw_queue is not None and raw_review is not None and raw_candidate is not None
-    v9 = _parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    v9 = parse_batch_release_context(raw_activation, raw_queue, raw_review)
     v8 = load_v8_release_context(root)
     if v8 is None:
         raise ValueError("v9 batch inspection requires intact v8 predecessor inputs")
@@ -536,7 +596,7 @@ def inspect_v10_release_context(root: Path) -> BatchReleaseContext | None:
     raw_review = _read_batch_release_file(root, V10_REVIEW_PATH)
     raw_candidate = _read_batch_release_file(root, V10_CANDIDATE_PATH)
     assert raw_queue is not None and raw_review is not None and raw_candidate is not None
-    v10 = _parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    v10 = parse_batch_release_context(raw_activation, raw_queue, raw_review)
     v9 = load_v9_release_context(root)
     if v9 is None:
         raise ValueError("v10 batch inspection requires intact v9 predecessor inputs")
@@ -572,6 +632,177 @@ def inspect_v10_release_context(root: Path) -> BatchReleaseContext | None:
 def load_v10_release_context(root: Path) -> BatchReleaseContext | None:
     """Read optional live v10 activation bound to the staged candidate and active v9."""
     return inspect_v10_release_context(root)
+
+
+_PROPOSAL_QUEUE_POST_FIELDS = (
+    "publication_id",
+    "research_id",
+    "sequence",
+    "author",
+    "work",
+    "source_url",
+    "source_span_sha256",
+    "translation_sha256",
+    "html_text",
+    "preview_html_sha256",
+)
+
+
+def proposal_derived_queue_posts(root: Path, proposal: dict[str, Any]) -> list[dict[str, Any]]:
+    """Derive exact queue posts from a continuation proposal and its intake files.
+
+    Proposal posts carry dated slots inline and no format_code; the queue post
+    drops the scheduling/intake fields and binds format_code to the exact
+    verified intake entry named by the proposal post itself.
+    """
+    derived: list[dict[str, Any]] = []
+    intake_cache: dict[str, dict[str, Any]] = {}
+    for post in proposal["posts"]:
+        queue_post = {field: post[field] for field in _PROPOSAL_QUEUE_POST_FIELDS}
+        intake_path = str(post["intake_path"])
+        if intake_path not in intake_cache:
+            intake_cache[intake_path] = json.loads(
+                (root / intake_path).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object
+            )
+        intake_items = intake_cache[intake_path].get("items")
+        item = next(
+            (row for row in intake_items if isinstance(row, dict) and row.get("research_id") == post["research_id"]),
+            None,
+        )
+        if item is None:
+            raise ValueError("proposal post intake entry is missing")
+        if (
+            item.get("publication_id") != post["publication_id"]
+            or item.get("source_span_sha256") != post["source_span_sha256"]
+            or item.get("translation_sha256") != post["translation_sha256"]
+            or item.get("preview_html_sha256") != post["preview_html_sha256"]
+            or item.get("html_text") != post["html_text"]
+        ):
+            raise ValueError("proposal post differs from its exact intake entry")
+        queue_post["format_code"] = item["format_code"]
+        derived.append(queue_post)
+    return derived
+
+
+def proposal_derived_slots(proposal: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        {
+            "scheduled_on": post["scheduled_on"],
+            "slot": post["slot"],
+            "publication_id": post["publication_id"],
+        }
+        for post in proposal["posts"]
+    ]
+
+
+def _inspect_proposal_release_context(
+    root: Path,
+    *,
+    label: str,
+    activation_path: Path,
+    queue_path: Path,
+    review_path: Path,
+    proposal_path: Path,
+    proposal_release_id: str,
+    release_id: str,
+    expected_research_ids: tuple[str, ...],
+    predecessor: BatchReleaseContext,
+    predecessor_release_ids: tuple[str, ...],
+) -> BatchReleaseContext | None:
+    """Inspect a v11/v12 activation bound to its inert continuation proposal."""
+    raw_activation = _read_batch_release_file(root, activation_path, optional=True)
+    if raw_activation is None:
+        return None
+    raw_queue = _read_batch_release_file(root, queue_path)
+    raw_review = _read_batch_release_file(root, review_path)
+    raw_proposal = _read_batch_release_file(root, proposal_path)
+    assert raw_queue is not None and raw_review is not None and raw_proposal is not None
+    context = parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    try:
+        proposal = json.loads(raw_proposal, object_pairs_hook=unique_json_object)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid staged {label} proposal") from exc
+    if (
+        not isinstance(proposal, dict)
+        or proposal.get("schema_name") != "video-channel-manager.lordchrist-quote-continuation-proposal"
+        or type(proposal.get("schema_version")) is not int
+        or proposal.get("schema_version") != 1
+        or proposal.get("release_state") != "provider_inert_proposal_not_a_queue"
+        or proposal.get("release_authorized") is not False
+        or proposal.get("provider_writes_authorized") is not False
+        or proposal.get("predecessor_ledger_sha256") is not None
+        or proposal.get("release_id") != proposal_release_id
+    ):
+        raise ValueError(f"staged {label} proposal must remain provider-inert")
+    if (
+        context.queue.release_id != release_id
+        or proposal.get("predecessor_release_id") not in predecessor_release_ids
+        or proposal.get("predecessor_queue_digest") not in (None, predecessor.queue.digest)
+        or context.queue.predecessor_queue_digest != predecessor.queue.digest
+        or tuple(post.research_id for post in context.queue.posts) != expected_research_ids
+        or [post.model_dump(mode="json") for post in context.queue.posts]
+        != proposal_derived_queue_posts(root, proposal)
+        or [slot.model_dump(mode="json") for slot in context.calendar.slots] != proposal_derived_slots(proposal)
+    ):
+        raise ValueError(f"{label} batch activation differs from staged proposal or predecessor")
+    return context
+
+
+def inspect_v11_release_context(root: Path) -> BatchReleaseContext | None:
+    """Inspect V11 release bytes bound to the inert continuation proposal and intact V10."""
+    raw_activation = _read_batch_release_file(root, V11_ACTIVATION_PATH, optional=True)
+    if raw_activation is None:
+        return None
+    v10 = load_v10_release_context(root)
+    if v10 is None:
+        raise ValueError("v11 batch inspection requires intact v10 predecessor inputs")
+    return _inspect_proposal_release_context(
+        root,
+        label="v11",
+        activation_path=V11_ACTIVATION_PATH,
+        queue_path=V11_QUEUE_PATH,
+        review_path=V11_REVIEW_PATH,
+        proposal_path=V11_PROPOSAL_PATH,
+        proposal_release_id=V11_PROPOSAL_RELEASE_ID,
+        release_id=V11_RELEASE_ID,
+        expected_research_ids=V11_EXPECTED_RESEARCH_IDS,
+        predecessor=v10,
+        predecessor_release_ids=(V10_RELEASE_ID,),
+    )
+
+
+def load_v11_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read optional live v11 activation bound to the staged proposal and active v10."""
+    return inspect_v11_release_context(root)
+
+
+def inspect_v12_release_context(root: Path) -> BatchReleaseContext | None:
+    """Inspect V12 release bytes bound to the inert continuation proposal and intact V11."""
+    raw_activation = _read_batch_release_file(root, V12_ACTIVATION_PATH, optional=True)
+    if raw_activation is None:
+        return None
+    v11 = load_v11_release_context(root)
+    if v11 is None:
+        raise ValueError("v12 batch inspection requires intact v11 predecessor inputs")
+    return _inspect_proposal_release_context(
+        root,
+        label="v12",
+        activation_path=V12_ACTIVATION_PATH,
+        queue_path=V12_QUEUE_PATH,
+        review_path=V12_REVIEW_PATH,
+        proposal_path=V12_PROPOSAL_PATH,
+        proposal_release_id=V12_PROPOSAL_RELEASE_ID,
+        release_id=V12_RELEASE_ID,
+        expected_research_ids=V12_EXPECTED_RESEARCH_IDS,
+        predecessor=v11,
+        # The v12 proposal names its predecessor by the inert v11 proposal id.
+        predecessor_release_ids=(V11_RELEASE_ID, V11_PROPOSAL_RELEASE_ID),
+    )
+
+
+def load_v12_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read optional live v12 activation bound to the staged proposal and active v11."""
+    return inspect_v12_release_context(root)
 
 
 def _verify_v8_chain_or_raise(
@@ -644,6 +875,16 @@ def _load_active_batch_target(
     successor activation is present its loader requires every predecessor
     release input to be intact, so a successor can never bypass the chain.
     """
+    v12 = load_v12_release_context(root)
+    if v12 is not None:
+        v11 = load_v11_release_context(root)
+        assert v11 is not None
+        return _V12_INTENT_TRACK, v12, v11
+    v11 = load_v11_release_context(root)
+    if v11 is not None:
+        v10 = load_v10_release_context(root)
+        assert v10 is not None
+        return _V11_INTENT_TRACK, v11, v10
     v10 = load_v10_release_context(root)
     if v10 is not None:
         v9 = load_v9_release_context(root)
@@ -668,12 +909,27 @@ def _load_active_batch_target(
 def _tracked_release_inputs_for(track: _BatchTrackSpec) -> tuple[Path, ...]:
     """Exact tracked source inputs that must accompany a track's activation."""
     tracked = (track.activation_path, track.queue_path, track.review_path)
-    if track.name in ("v8", "v9", "v10"):
-        tracked = tracked + (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH, V8_CANDIDATE_PATH)
-    if track.name in ("v9", "v10"):
-        tracked = tracked + (V8_ACTIVATION_PATH, V8_QUEUE_PATH, V8_REVIEW_PATH, V9_CANDIDATE_PATH)
-    if track.name == "v10":
-        tracked = tracked + (V9_ACTIVATION_PATH, V9_QUEUE_PATH, V9_REVIEW_PATH, V10_CANDIDATE_PATH)
+    # Cumulative predecessor triples in chain order: every chained track also
+    # requires the exact activation triple of each predecessor track from v7
+    # up to its own candidate/proposal. Depth preserves the historical v7-v10
+    # input sets exactly and extends them to v11/v12.
+    predecessor_triples = (
+        (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH),
+        (V8_ACTIVATION_PATH, V8_QUEUE_PATH, V8_REVIEW_PATH),
+        (V9_ACTIVATION_PATH, V9_QUEUE_PATH, V9_REVIEW_PATH),
+        (V10_ACTIVATION_PATH, V10_QUEUE_PATH, V10_REVIEW_PATH),
+        (V11_ACTIVATION_PATH, V11_QUEUE_PATH, V11_REVIEW_PATH),
+    )
+    predecessor_candidates = (
+        V8_CANDIDATE_PATH,
+        V9_CANDIDATE_PATH,
+        V10_CANDIDATE_PATH,
+        V11_PROPOSAL_PATH,
+        V12_PROPOSAL_PATH,
+    )
+    depth = {"v7": 0, "v8": 1, "v9": 2, "v10": 3, "v11": 4, "v12": 5}[track.name]
+    for index in range(depth):
+        tracked += predecessor_triples[index] + (predecessor_candidates[index],)
     return tracked
 
 
@@ -681,8 +937,8 @@ def _load_chain_ancestors(
     root: Path, track: _BatchTrackSpec
 ) -> tuple[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes], ...]:
     """Load exact v6..immediate-predecessor snapshots from protected state for a chained track."""
-    if track.name not in ("v9", "v10"):
-        raise ValueError("chain ancestors are only defined for v9/v10 tracks")
+    if track not in _CHAINED_TRACKS:
+        raise ValueError("chain ancestors are only defined for chained v9+ tracks")
     state_root = root.resolve() / STATE_PATH
     raw_v6 = _read_batch_release_file(state_root, STATE_LEDGER)
     assert raw_v6 is not None
@@ -693,9 +949,10 @@ def _load_chain_ancestors(
     loaders = [
         (load_batch_release_context, BATCH_STATE_LEDGER),
         (load_v8_release_context, V8_STATE_LEDGER),
-    ]
-    if track.name == "v10":
-        loaders.append((load_v9_release_context, V9_STATE_LEDGER))
+        (load_v9_release_context, V9_STATE_LEDGER),
+        (load_v10_release_context, V10_STATE_LEDGER),
+        (load_v11_release_context, V11_STATE_LEDGER),
+    ][: _chain_ancestor_count(track) - 1]
     for loader, ledger_path in loaders:
         context = loader(root)
         if context is None:
@@ -722,7 +979,11 @@ def _load_exact_preaccepted_source(
     for path in _tracked_release_inputs_for(track):
         if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
             raise ValueError("preaccepted batch requires tracked exact source inputs")
-    if track == _V10_INTENT_TRACK:
+    if track == _V12_INTENT_TRACK:
+        active = inspect_v12_release_context(root)
+    elif track == _V11_INTENT_TRACK:
+        active = inspect_v11_release_context(root)
+    elif track == _V10_INTENT_TRACK:
         active = inspect_v10_release_context(root)
     elif track == _V9_INTENT_TRACK:
         active = inspect_v9_release_context(root)
@@ -1377,15 +1638,20 @@ def prepare_chained_scheduled_intent_preview(
     github_workflow_sha: str,
     activation_version: Literal[1, 2] = 1,
 ) -> tuple[DispatchEnvelope, QuoteBatchLedger]:
-    """Draft one scheduled chained (v9/v10) intent in memory; never persist or send.
+    """Draft one scheduled chained (v9..v12) intent in memory; never persist or send.
 
     This does not establish source or protected-state provenance, a channel lock,
     other channel tracks, live target/main/CI, or authority to send. The caller
     must revalidate all of those, including the complete history, under the lock.
     """
-    track = {V9_RELEASE_ID: _V9_INTENT_TRACK, V10_RELEASE_ID: _V10_INTENT_TRACK}.get(queue.release_id)
+    track = {
+        V9_RELEASE_ID: _V9_INTENT_TRACK,
+        V10_RELEASE_ID: _V10_INTENT_TRACK,
+        V11_RELEASE_ID: _V11_INTENT_TRACK,
+        V12_RELEASE_ID: _V12_INTENT_TRACK,
+    }.get(queue.release_id)
     if track is None:
-        raise ValueError("chained preview requires the exact v9 or v10 release")
+        raise ValueError("chained preview requires the exact v9..v12 release")
     label = track.name
     ancestors = _validate_chain_ancestors(track, ancestors)
     queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
@@ -1999,7 +2265,12 @@ def _prepare_batch_provider_outcome(
     A caller must prove the exact protected claim and durably commit this result.
     """
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
-    chained_track = {V9_RELEASE_ID: _V9_INTENT_TRACK, V10_RELEASE_ID: _V10_INTENT_TRACK}.get(queue.release_id)
+    chained_track = {
+        V9_RELEASE_ID: _V9_INTENT_TRACK,
+        V10_RELEASE_ID: _V10_INTENT_TRACK,
+        V11_RELEASE_ID: _V11_INTENT_TRACK,
+        V12_RELEASE_ID: _V12_INTENT_TRACK,
+    }.get(queue.release_id)
     chain = _resolve_chain_ancestors(chained_track or _V9_INTENT_TRACK, v9_ancestors, ancestors)
     if chained_track is not None:
         chain = _validate_chain_ancestors(chained_track, chain)
@@ -2126,7 +2397,12 @@ def _persist_batch_provider_outcome(
             raise ValueError(f"{track.name} batch outcome requires exact root v6 ledger and bytes")
     elif isinstance(predecessor_queue, QuoteBatchQueue) or root_ledger is not None or root_ledger_bytes is not None:
         raise ValueError("root v6 ledger arguments are only valid for chained quote batches")
-    _chained_release_id = {_V9_INTENT_TRACK: V9_RELEASE_ID, _V10_INTENT_TRACK: V10_RELEASE_ID}.get(track)
+    _chained_release_id = {
+        _V9_INTENT_TRACK: V9_RELEASE_ID,
+        _V10_INTENT_TRACK: V10_RELEASE_ID,
+        _V11_INTENT_TRACK: V11_RELEASE_ID,
+        _V12_INTENT_TRACK: V12_RELEASE_ID,
+    }.get(track)
     if _chained_release_id is not None and queue.release_id != _chained_release_id:
         raise ValueError(f"{track.name} outcome track requires exact {track.name} release")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)

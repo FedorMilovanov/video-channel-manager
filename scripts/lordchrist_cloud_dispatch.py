@@ -68,6 +68,26 @@ QUOTE_V9_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v9-queue.json"
 QUOTE_V9_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v9-review.json"
 QUOTE_V9_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v9-publication-ledger.json"
 QUOTE_V9_RELEASE_ID = "lordchrist-quote-v9-christmas-2026"
+QUOTE_V10_CANDIDATE_PATH = "content/telegram/lordchrist/quote-batch-v10-candidate.json"
+QUOTE_V10_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-v10-activation.json"
+QUOTE_V10_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v10-queue.json"
+QUOTE_V10_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v10-review.json"
+QUOTE_V10_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v10-publication-ledger.json"
+QUOTE_V10_RELEASE_ID = "lordchrist-quote-v10-christmas-2026"
+QUOTE_V11_PROPOSAL_PATH = "content/telegram/lordchrist/quote-batch-v11-proposal.json"
+QUOTE_V11_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-v11-activation.json"
+QUOTE_V11_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v11-queue.json"
+QUOTE_V11_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v11-review.json"
+QUOTE_V11_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v11-publication-ledger.json"
+QUOTE_V11_RELEASE_ID = "lordchrist-quote-v11-christmas-2026"
+QUOTE_V11_PROPOSAL_RELEASE_ID = "lordchrist-quote-v11-proposal-2026"
+QUOTE_V12_PROPOSAL_PATH = "content/telegram/lordchrist/quote-batch-v12-proposal.json"
+QUOTE_V12_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-v12-activation.json"
+QUOTE_V12_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v12-queue.json"
+QUOTE_V12_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v12-review.json"
+QUOTE_V12_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v12-publication-ledger.json"
+QUOTE_V12_RELEASE_ID = "lordchrist-quote-v12-christmas-2027"
+QUOTE_V12_PROPOSAL_RELEASE_ID = "lordchrist-quote-v12-proposal-2027"
 QUOTE_ACTIVATION_SCHEMA = "video-channel-manager.lordchrist-quote-batch-activation"
 MAX_DAILY_QUOTES = 3
 _VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
@@ -1070,7 +1090,7 @@ def _load_v9_quote_track(
     ):
         return _v9_evidence_unknown("v9_queue_repeats_v8_predecessor_content")
     v8_intent_ids = {
-        entry.intent_id
+        entry["intent_id"]
         for entry in v8_history_entries
         if isinstance(entry, dict) and isinstance(entry.get("intent_id"), str)
     }
@@ -1101,8 +1121,11 @@ def _load_v9_quote_track(
         or candidate_payload.get("release_authorized") is not False
         or candidate_payload.get("provider_writes_authorized") is not False
         or candidate_payload.get("predecessor_ledger_sha256") is not None
-        or candidate_payload.get("project_key") != v9_queue.project_key
-        or candidate_payload.get("channel_username") != v9_queue.channel_username
+        # Staged candidates do not carry project/channel; the queue model
+        # already pins both literals, so constraining absent fields would
+        # make the real v9 track permanently unevaluable.
+        or candidate_payload.get("project_key", v9_queue.project_key) != v9_queue.project_key
+        or candidate_payload.get("channel_username", v9_queue.channel_username) != v9_queue.channel_username
         or v9_queue.release_id != QUOTE_V9_RELEASE_ID
         or v9_queue.release_id != candidate_payload.get("release_id")
         or candidate_payload.get("predecessor_release_id") != v8_queue.release_id
@@ -1121,6 +1144,317 @@ def _load_v9_quote_track(
     return v9_queue_payload, v9_review_payload, v9_ledger_payload, [*v7_history_entries, *v8_history_entries]
 
 
+_CHAINED_QUOTE_TRACKS: dict[str, dict[str, Any]] = {
+    "v10": {
+        "release_id": QUOTE_V10_RELEASE_ID,
+        "activation_path": QUOTE_V10_ACTIVATION_PATH,
+        "queue_path": QUOTE_V10_QUEUE_PATH,
+        "review_path": QUOTE_V10_REVIEW_PATH,
+        "ledger_path": QUOTE_V10_LEDGER_PATH,
+        "candidate_path": QUOTE_V10_CANDIDATE_PATH,
+        "predecessor": "v9",
+        "predecessor_activation_path": QUOTE_V9_ACTIVATION_PATH,
+        "predecessor_ledger_path": QUOTE_V9_LEDGER_PATH,
+        "expected_research_ids": ("A18", "A33"),
+    },
+    "v11": {
+        "release_id": QUOTE_V11_RELEASE_ID,
+        "activation_path": QUOTE_V11_ACTIVATION_PATH,
+        "queue_path": QUOTE_V11_QUEUE_PATH,
+        "review_path": QUOTE_V11_REVIEW_PATH,
+        "ledger_path": QUOTE_V11_LEDGER_PATH,
+        "proposal_path": QUOTE_V11_PROPOSAL_PATH,
+        "proposal_release_id": QUOTE_V11_PROPOSAL_RELEASE_ID,
+        "predecessor": "v10",
+        "predecessor_activation_path": QUOTE_V10_ACTIVATION_PATH,
+        "predecessor_ledger_path": QUOTE_V10_LEDGER_PATH,
+        "predecessor_release_ids": (QUOTE_V10_RELEASE_ID,),
+        "expected_research_ids": ("A04", "A08", "A05", "A10", "A06", "A11"),
+    },
+    "v12": {
+        "release_id": QUOTE_V12_RELEASE_ID,
+        "activation_path": QUOTE_V12_ACTIVATION_PATH,
+        "queue_path": QUOTE_V12_QUEUE_PATH,
+        "review_path": QUOTE_V12_REVIEW_PATH,
+        "ledger_path": QUOTE_V12_LEDGER_PATH,
+        "proposal_path": QUOTE_V12_PROPOSAL_PATH,
+        "proposal_release_id": QUOTE_V12_PROPOSAL_RELEASE_ID,
+        "predecessor": "v11",
+        "predecessor_activation_path": QUOTE_V11_ACTIVATION_PATH,
+        "predecessor_ledger_path": QUOTE_V11_LEDGER_PATH,
+        # The v12 proposal names its predecessor by the inert v11 proposal id.
+        "predecessor_release_ids": (QUOTE_V11_RELEASE_ID, QUOTE_V11_PROPOSAL_RELEASE_ID),
+        "expected_research_ids": ("A07", "A14", "A19", "A15", "A20", "A16"),
+    },
+}
+
+
+def _chained_evidence_unknown(reason: str) -> DispatchDecision:
+    return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
+
+
+def _proposal_derived_queue_posts(
+    client: GitHubClient, proposal: dict[str, Any], *, main_sha: str
+) -> list[dict[str, Any]] | None:
+    """Mirror the publisher derivation: proposal fields plus intake format_code."""
+    fields = (
+        "publication_id",
+        "research_id",
+        "sequence",
+        "author",
+        "work",
+        "source_url",
+        "source_span_sha256",
+        "translation_sha256",
+        "html_text",
+        "preview_html_sha256",
+    )
+    intake_cache: dict[str, dict[str, Any]] = {}
+    derived: list[dict[str, Any]] = []
+    for post in proposal.get("posts", []):
+        if not isinstance(post, dict):
+            return None
+        intake_path = post.get("intake_path")
+        if not isinstance(intake_path, str):
+            return None
+        if intake_path not in intake_cache:
+            intake_cache[intake_path] = _read_repo_json(client, intake_path, ref=main_sha)
+        item = next(
+            (
+                row
+                for row in intake_cache[intake_path].get("items", [])
+                if isinstance(row, dict) and row.get("research_id") == post.get("research_id")
+            ),
+            None,
+        )
+        if (
+            item is None
+            or item.get("publication_id") != post.get("publication_id")
+            or item.get("source_span_sha256") != post.get("source_span_sha256")
+            or item.get("translation_sha256") != post.get("translation_sha256")
+            or item.get("preview_html_sha256") != post.get("preview_html_sha256")
+            or item.get("html_text") != post.get("html_text")
+        ):
+            return None
+        queue_post = {field: post.get(field) for field in fields}
+        queue_post["format_code"] = item.get("format_code")
+        derived.append(queue_post)
+    return derived
+
+
+def _load_chained_quote_track(
+    client: GitHubClient,
+    *,
+    main_sha: str,
+    now_utc: datetime,
+    activation_payload: dict[str, Any],
+    track: str,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, Any]]] | DispatchDecision:
+    """Mirror the publisher chained-track inspection for v10/v11/v12 (read-only)."""
+    config = _CHAINED_QUOTE_TRACKS[track]
+    predecessor_name = config["predecessor"]
+    pred_activation = _read_optional_repo_json(client, config["predecessor_activation_path"], ref=main_sha)
+    if pred_activation is None:
+        return _chained_evidence_unknown(f"{track}_requires_active_{predecessor_name}_activation")
+    if predecessor_name == "v9":
+        pred_inputs = _load_v9_quote_track(
+            client, main_sha=main_sha, now_utc=now_utc, activation_payload=pred_activation
+        )
+    else:
+        pred_inputs = _load_chained_quote_track(
+            client, main_sha=main_sha, now_utc=now_utc, activation_payload=pred_activation, track=predecessor_name
+        )
+    if isinstance(pred_inputs, DispatchDecision):
+        return pred_inputs
+    pred_queue_payload, _pred_review_payload, pred_ledger_payload, pred_history = pred_inputs
+    _pred_ledger_checked, pred_ledger_raw = _read_repo_json_with_raw(
+        client, config["predecessor_ledger_path"], ref=STATE_BRANCH
+    )
+    raw_pred_posts = pred_queue_payload.get("posts")
+    known_pred_ids = (
+        {
+            post["publication_id"]
+            for post in raw_pred_posts
+            if isinstance(post, dict) and isinstance(post.get("publication_id"), str)
+        }
+        if isinstance(raw_pred_posts, list)
+        else set()
+    )
+    pred_entries, pred_entries_error = _preflight_quote_ledger_entries(
+        pred_ledger_payload.get("entries"),
+        now_utc=now_utc,
+        predecessor_track=True,
+        known_publication_ids=known_pred_ids,
+    )
+    if pred_entries_error is not None:
+        return pred_entries_error
+    if pred_entries is None:
+        return _chained_evidence_unknown(f"invalid_{predecessor_name}_ledger_entries")
+    raw_pred_entries = pred_ledger_payload.get("entries")
+    if isinstance(raw_pred_posts, list) and isinstance(raw_pred_entries, dict):
+        for post in raw_pred_posts:
+            if not isinstance(post, dict):
+                continue
+            publication_id = post.get("publication_id")
+            if not isinstance(publication_id, str):
+                continue
+            entry = raw_pred_entries.get(publication_id)
+            if not isinstance(entry, dict):
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"{track}_predecessor_missing:{publication_id}",
+                    publication_id=publication_id,
+                )
+            state = str(entry.get("state", ""))
+            effect = str(entry.get("provider_effect", ""))
+            message_id = entry.get("message_id")
+            if (
+                state != "published"
+                or effect != "verified"
+                or message_id is None
+                or (type(message_id) is int and message_id <= 0)
+                or entry.get("published_at_utc") is None
+            ):
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"{track}_predecessor_not_verified:{publication_id}:{state}:{effect}",
+                    publication_id=publication_id,
+                )
+    pred_digest = pred_ledger_payload.get("queue_digest")
+    if not isinstance(pred_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", pred_digest) is None:
+        return _chained_evidence_unknown(f"{track}_predecessor_queue_digest_invalid")
+    queue_payload = _read_repo_json(client, config["queue_path"], ref=main_sha)
+    if queue_payload.get("predecessor_queue_digest") != pred_digest:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason=f"{track}_predecessor_queue_digest_mismatch",
+        )
+    review_payload, review_raw = _read_repo_json_with_raw(client, config["review_path"], ref=main_sha)
+    ledger_payload = _read_optional_repo_json(client, config["ledger_path"], ref=STATE_BRANCH)
+    if ledger_payload is None:
+        return DispatchDecision(lane="quote-batch", action="blocked", reason=f"{track}_ledger_not_initialized")
+    if (
+        not _has_exact_v1_schema_version(queue_payload)
+        or not _has_exact_v1_schema_version(review_payload.get("calendar"))
+        or not _has_exact_v1_schema_version(ledger_payload)
+        or queue_payload.get("provider_writes_authorized", False) is not False
+    ):
+        return _chained_evidence_unknown(f"invalid_{track}_release_contract_schema")
+    track_entries, track_entries_error = _preflight_quote_ledger_entries(ledger_payload.get("entries"), now_utc=now_utc)
+    if track_entries_error is not None:
+        return track_entries_error
+    if track_entries is None:
+        return _chained_evidence_unknown(f"invalid_{track}_ledger_entries")
+    if ledger_payload.get("predecessor_queue_digest") != pred_digest:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason=f"{track}_ledger_predecessor_digest_mismatch",
+        )
+    try:
+        pred_queue = QuoteBatchQueue.model_validate(pred_queue_payload)
+        activation = QuoteBatchActivation.model_validate(activation_payload)
+        queue = QuoteBatchQueue.model_validate(queue_payload)
+        calendar = QuoteBatchCalendar.model_validate(review_payload.get("calendar"))
+        ledger = QuoteBatchLedger.model_validate(ledger_payload)
+    except (TypeError, ValueError):
+        return _chained_evidence_unknown(f"invalid_{track}_release_contract_schema")
+    try:
+        validate_batch_calendar(calendar, queue)
+        require_reviewed_calendar_binding(calendar, queue, review_raw)
+    except (TypeError, ValueError):
+        return _chained_evidence_unknown(f"invalid_{track}_review_calendar_binding")
+    if (
+        {post.publication_id for post in queue.posts} & {post.publication_id for post in pred_queue.posts}
+        or {post.research_id for post in queue.posts} & {post.research_id for post in pred_queue.posts}
+        or {post.source_span_sha256 for post in queue.posts} & {post.source_span_sha256 for post in pred_queue.posts}
+        or {post.translation_sha256 for post in queue.posts} & {post.translation_sha256 for post in pred_queue.posts}
+    ):
+        return _chained_evidence_unknown(f"{track}_queue_repeats_{predecessor_name}_predecessor_content")
+    history_intent_ids = {
+        entry["intent_id"]
+        for entry in (*pred_history, *pred_entries)
+        if isinstance(entry, dict) and isinstance(entry.get("intent_id"), str)
+    }
+    track_intent_ids = {entry.intent_id for entry in ledger.entries.values() if entry.intent_id is not None}
+    if track_intent_ids & history_intent_ids:
+        return _chained_evidence_unknown(f"{track}_ledger_repeats_{predecessor_name}_predecessor_intent")
+    if (
+        activation.release_id != queue.release_id
+        or activation.queue_digest != queue.digest
+        or activation.review_sha256 != sha256_prefixed(review_raw)
+        or not _review_items_match(queue, review_payload, activation, review_raw=review_raw, now_utc=now_utc)
+        or not _quote_batch_ledger_matches(queue, ledger)
+    ):
+        return _chained_evidence_unknown(f"invalid_{track}_activation_or_ledger_binding")
+    if tuple(post.research_id for post in queue.posts) != config["expected_research_ids"]:
+        return _chained_evidence_unknown(f"invalid_{track}_queue_research_ids")
+    if "candidate_path" in config:
+        candidate_payload = _read_repo_json(client, config["candidate_path"], ref=main_sha)
+        staged_ok = (
+            candidate_payload.get("schema_name") == "video-channel-manager.lordchrist-quote-batch-staged-candidate"
+            and type(candidate_payload.get("schema_version")) is int
+            and candidate_payload.get("schema_version") == 1
+            and candidate_payload.get("release_state") == "provider_inert_candidate"
+            and candidate_payload.get("release_authorized") is False
+            and candidate_payload.get("provider_writes_authorized") is False
+            and candidate_payload.get("predecessor_ledger_sha256") is None
+            # Staged candidates omit project/channel; queue model pins both.
+            and candidate_payload.get("project_key", queue.project_key) == queue.project_key
+            and candidate_payload.get("channel_username", queue.channel_username) == queue.channel_username
+            and queue.release_id == config["release_id"]
+            and queue.release_id == candidate_payload.get("release_id")
+            and candidate_payload.get("predecessor_release_id") == pred_queue.release_id
+            and candidate_payload.get("predecessor_queue_digest") == pred_queue.digest
+            and queue.predecessor_queue_digest == pred_queue.digest
+            and queue.predecessor_ledger_sha256 == sha256_prefixed(pred_ledger_raw)
+            and _exact_json_value_match(
+                [post.model_dump(mode="json") for post in queue.posts], candidate_payload.get("posts")
+            )
+            and _exact_json_value_match(
+                [slot.model_dump(mode="json") for slot in calendar.slots], candidate_payload.get("calendar_slots")
+            )
+        )
+        if not staged_ok:
+            return _chained_evidence_unknown(f"{track}_queue_differs_from_inert_candidate_or_predecessor")
+    else:
+        proposal_payload = _read_repo_json(client, config["proposal_path"], ref=main_sha)
+        derived_posts = _proposal_derived_queue_posts(client, proposal_payload, main_sha=main_sha)
+        derived_slots = [
+            {
+                "scheduled_on": post.get("scheduled_on"),
+                "slot": post.get("slot"),
+                "publication_id": post.get("publication_id"),
+            }
+            for post in proposal_payload.get("posts", [])
+            if isinstance(post, dict)
+        ]
+        staged_ok = (
+            proposal_payload.get("schema_name") == "video-channel-manager.lordchrist-quote-continuation-proposal"
+            and type(proposal_payload.get("schema_version")) is int
+            and proposal_payload.get("schema_version") == 1
+            and proposal_payload.get("release_state") == "provider_inert_proposal_not_a_queue"
+            and proposal_payload.get("release_authorized") is False
+            and proposal_payload.get("provider_writes_authorized") is False
+            and proposal_payload.get("predecessor_ledger_sha256") is None
+            and proposal_payload.get("release_id") == config["proposal_release_id"]
+            and proposal_payload.get("predecessor_release_id") in config["predecessor_release_ids"]
+            and proposal_payload.get("predecessor_queue_digest") in (None, pred_queue.digest)
+            and queue.release_id == config["release_id"]
+            and queue.predecessor_queue_digest == pred_queue.digest
+            and queue.predecessor_ledger_sha256 == sha256_prefixed(pred_ledger_raw)
+            and derived_posts is not None
+            and _exact_json_value_match([post.model_dump(mode="json") for post in queue.posts], derived_posts)
+            and _exact_json_value_match([slot.model_dump(mode="json") for slot in calendar.slots], derived_slots)
+        )
+        if not staged_ok:
+            return _chained_evidence_unknown(f"{track}_queue_differs_from_inert_proposal_or_predecessor")
+    return queue_payload, review_payload, ledger_payload, [*pred_history, *pred_entries]
+
+
 def _evaluate_quote_batch(
     client: GitHubClient,
     *,
@@ -1131,10 +1465,39 @@ def _evaluate_quote_batch(
     slot = resolve_quote_slot(now_utc)
     if slot is None:
         return DispatchDecision(lane="quote-batch", action="noop", reason="outside_open_quote_slot")
+    chained_track: str | None = None
+    chained_activation: dict[str, Any] | None = None
+    for candidate_track in ("v12", "v11", "v10"):
+        candidate_activation = _read_optional_repo_json(
+            client, _CHAINED_QUOTE_TRACKS[candidate_track]["activation_path"], ref=main_sha
+        )
+        if candidate_activation is not None:
+            chained_track, chained_activation = candidate_track, candidate_activation
+            break
     v9_activation = _read_optional_repo_json(client, QUOTE_V9_ACTIVATION_PATH, ref=main_sha)
     v8_activation = _read_optional_repo_json(client, QUOTE_V8_ACTIVATION_PATH, ref=main_sha)
     history_entries: list[dict[str, Any]] = []
-    if v9_activation is not None:
+    if chained_activation is not None:
+        assert chained_track is not None
+        if chained_activation.get("schema_name") != QUOTE_ACTIVATION_SCHEMA:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason=f"invalid_{chained_track}_activation_schema",
+            )
+        if chained_activation.get("automatic_execution") is not True:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason=f"{chained_track}_automatic_execution_disabled",
+            )
+        chained_inputs = _load_chained_quote_track(
+            client, main_sha=main_sha, now_utc=now_utc, activation_payload=chained_activation, track=chained_track
+        )
+        if isinstance(chained_inputs, DispatchDecision):
+            return chained_inputs
+        queue, review, ledger, history_entries = chained_inputs
+    elif v9_activation is not None:
         if v9_activation.get("schema_name") != QUOTE_ACTIVATION_SCHEMA:
             return DispatchDecision(
                 lane="quote-batch",
@@ -1217,7 +1580,7 @@ def _evaluate_quote_batch(
     boundary_reason = quote_calendar_boundary_block_reason(calendar_slots)
     if boundary_reason is not None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason=boundary_reason)
-    if v9_activation is None and v8_activation is None:
+    if chained_activation is None and v9_activation is None and v8_activation is None:
         _, ledger_error = _preflight_quote_ledger_entries(
             entries,
             now_utc=now_utc,
