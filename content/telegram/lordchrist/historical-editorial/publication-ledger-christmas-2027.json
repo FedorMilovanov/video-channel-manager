@@ -15,17 +15,17 @@
       "publication_id": "lordchrist-history-spurgeon-emmanuel-1854",
       "sequence": 1,
       "scheduled_date_moscow": "2026-12-26",
-      "state": "intent",
-      "provider_effect": "impossible",
+      "state": "published",
+      "provider_effect": "verified",
       "dispatch_mode": "manual_canary",
       "workflow_run_id": "52004886750",
       "workflow_run_attempt": "1",
       "github_sha": "5c56778cb2755685d4235e3e7214cdb00ac5f3c6",
       "document_sha256": "sha256:7f033991873dd6154d57477a22f60bf8aed67f61ec947e167c3e7deba7bdada2",
       "intent_created_at_utc": "2026-12-26T20:42:20.332212+00:00",
-      "published_at_utc": null,
-      "message_id": null,
-      "message_url": null,
+      "published_at_utc": "2026-12-26T20:42:24.865493+00:00",
+      "message_id": 1674,
+      "message_url": "https://t.me/lordchrist/1674",
       "error": null
     },
     "lordchrist-history-spurgeon-first-carol-1857": {
@@ -165,7 +165,7 @@
       "error": null
     }
   },
-  "canary_transport_verified_at_utc": null,
+  "canary_transport_verified_at_utc": "2026-12-26T20:42:24.865493+00:00",
   "canary_editorial_approved_at_utc": null,
   "canary_editorial_approved_by": null
 }
