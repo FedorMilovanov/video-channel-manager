@@ -39,6 +39,8 @@ QUOTE_BATCH_V11_LEDGER_FILENAME = "quote-batch-v11-publication-ledger.json"
 QUOTE_BATCH_V11_DISPATCH_SUBDIR = "quote-batch-v11"
 QUOTE_BATCH_V12_LEDGER_FILENAME = "quote-batch-v12-publication-ledger.json"
 QUOTE_BATCH_V12_DISPATCH_SUBDIR = "quote-batch-v12"
+QUOTE_BATCH_V13_LEDGER_FILENAME = "quote-batch-v13-publication-ledger.json"
+QUOTE_BATCH_V13_DISPATCH_SUBDIR = "quote-batch-v13"
 _ALLOWED_QUOTE_BATCH_TRACKS: dict[str, str] = {
     QUOTE_BATCH_LEDGER_FILENAME: QUOTE_BATCH_DISPATCH_SUBDIR,
     QUOTE_BATCH_V8_LEDGER_FILENAME: QUOTE_BATCH_V8_DISPATCH_SUBDIR,
@@ -46,6 +48,7 @@ _ALLOWED_QUOTE_BATCH_TRACKS: dict[str, str] = {
     QUOTE_BATCH_V10_LEDGER_FILENAME: QUOTE_BATCH_V10_DISPATCH_SUBDIR,
     QUOTE_BATCH_V11_LEDGER_FILENAME: QUOTE_BATCH_V11_DISPATCH_SUBDIR,
     QUOTE_BATCH_V12_LEDGER_FILENAME: QUOTE_BATCH_V12_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V13_LEDGER_FILENAME: QUOTE_BATCH_V13_DISPATCH_SUBDIR,
 }
 DEPTH_PUBLICATION_PREFIX = "lordchrist-successor-depth-v2-"
 DEPTH_HISTORY_COUNT = 14
@@ -451,6 +454,8 @@ def require_no_cross_track_unresolved_effects(
         raise ValueError("v11 batch effect witness requires its exact intent")
     if own_quote_batch_ledger_filename == QUOTE_BATCH_V12_LEDGER_FILENAME and own_quote_batch_intent is None:
         raise ValueError("v12 batch effect witness requires its exact intent")
+    if own_quote_batch_ledger_filename == QUOTE_BATCH_V13_LEDGER_FILENAME and own_quote_batch_intent is None:
+        raise ValueError("v13 batch effect witness requires its exact intent")
     if own_quote_batch_ledger_filename not in _ALLOWED_QUOTE_BATCH_TRACKS:
         raise ValueError(f"unsupported quote batch effect witness ledger: {own_quote_batch_ledger_filename}")
     # After the quote handoff the active --queue path is a generated successor

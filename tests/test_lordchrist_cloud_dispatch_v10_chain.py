@@ -87,3 +87,22 @@ def test_v11_requires_active_v10_predecessor() -> None:
     decision = _evaluate({cd.QUOTE_V11_ACTIVATION_PATH: _activation(release_id=cd.QUOTE_V11_RELEASE_ID)})
     assert decision.action == "evidence_unknown"
     assert decision.reason == "v11_requires_active_v10_activation"
+
+
+def test_v13_activation_wins_over_v12_and_fails_closed_on_schema() -> None:
+    decision = _evaluate(
+        {
+            cd.QUOTE_V12_ACTIVATION_PATH: _activation(release_id=cd.QUOTE_V12_RELEASE_ID),
+            cd.QUOTE_V13_ACTIVATION_PATH: _activation(
+                schema_name="video-channel-manager.other", release_id=cd.QUOTE_V13_RELEASE_ID
+            ),
+        }
+    )
+    assert decision.action == "evidence_unknown"
+    assert decision.reason == "invalid_v13_activation_schema"
+
+
+def test_v13_requires_active_v12_predecessor() -> None:
+    decision = _evaluate({cd.QUOTE_V13_ACTIVATION_PATH: _activation(release_id=cd.QUOTE_V13_RELEASE_ID)})
+    assert decision.action == "evidence_unknown"
+    assert decision.reason == "v13_requires_active_v12_activation"

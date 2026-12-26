@@ -10,7 +10,46 @@ ROOT = Path(__file__).resolve().parents[1]
 CHANNEL = ROOT / "content/telegram/lordchrist"
 RESEARCH = ROOT / "content/research/lordchrist-golden-quotes-20261217"
 
-EXPECTED_IDS = ["A21", "A24", "A27", "A28", "A31", "A30", "A32", "A34", "A38", "A64", "A65", "A03"]
+EXPECTED_IDS = [
+    "A21",
+    "A24",
+    "A22",
+    "A26",
+    "A27",
+    "A28",
+    "A31",
+    "A30",
+    "A32",
+    "A34",
+    "A36",
+    "A35",
+    "A37",
+    "A38",
+    "A39",
+    "A40",
+    "A42",
+    "A41",
+    "A43",
+    "A45",
+    "A44",
+    "A46",
+    "A53",
+    "A48",
+    "A60",
+    "A49",
+    "A62",
+    "A51",
+    "A64",
+    "A54",
+    "A65",
+    "A55",
+    "A57",
+    "A59",
+    "A61",
+    "A63",
+    "A03",
+]
+VERIFIED_INTAKE_STATUSES = {"PROVIDER_INERT_VERIFIED_INTAKE", "PROVIDER_INERT_TEXT_WITNESS_VERIFIED"}
 
 
 def load(path: Path) -> dict:
@@ -47,7 +86,7 @@ def test_v13_post_bytes_match_original_intakes_and_format() -> None:
         path = ROOT / post["intake_path"]
         assert path.parent == CHANNEL
         original = next(item for item in load(path)["items"] if item["research_id"] == post["research_id"])
-        assert original["status"] == post["intake_status"] == "PROVIDER_INERT_VERIFIED_INTAKE"
+        assert original["status"] == post["intake_status"] and original["status"] in VERIFIED_INTAKE_STATUSES
         assert original["provider_writes_authorized"] is False
         for key in (
             "publication_id",

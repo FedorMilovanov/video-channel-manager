@@ -1,6 +1,6 @@
-# LordChrist quote chain activation runbook (v10 → v11 → v12)
+# LordChrist quote chain activation runbook (v10 → v11 → v12 → v13)
 
-The chained quote batches v10, v11 and v12 become live only when their exact
+The chained quote batches v10, v11, v12 and v13 become live only when their exact
 activation triples (`quote-batch-vNNN-queue.json`, `-review.json`,
 `-activation.json`) are committed to `main`. A successor queue binds the
 SHA-256 of its predecessor's **terminal** protected ledger bytes, so an
@@ -66,7 +66,7 @@ is expected, not a bug.
   `intake_acceptance` cites the owner MAX SOLO directive of 2026-12-26
   covering quotes V9–V13.
 - The cloud-dispatch read-only mirror (`scripts/lordchrist_cloud_dispatch.py`)
-  evaluates the same chain (v10–v12); it never sends and never gates the
+  evaluates the same chain (v10–v13); it never sends and never gates the
   publisher, but its dry-run workflow should report the chained track.
 
 ## If a window is missed
