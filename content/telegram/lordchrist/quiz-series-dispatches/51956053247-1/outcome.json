@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "lordchrist-quiz-s05-julian-2100-to-2101",
+  "provider_payload_sha256": "sha256:724503203975bcc1733c411e918487965e30a48e909a5906f923fd053e7c5741",
+  "intent_id": "protected-git-v1-181d36315cb0d45461f70d362962e539",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "lordchrist-quiz-s05-julian-2100-to-2101",
+    "provider_payload_sha256": "sha256:724503203975bcc1733c411e918487965e30a48e909a5906f923fd053e7c5741",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "message_id": 1673,
+    "message_url": "https://t.me/lordchrist/1673",
+    "verified_at_utc": "2026-12-26T13:43:47.500897Z",
+    "provider_effect": "verified"
+  }
+}
