@@ -1,0 +1,201 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-series-signoff-preparation",
+  "schema_version": 1,
+  "preparation_only": true,
+  "series_id": "lordchrist-quiz-series-06",
+  "approval_state": "pending_independent_human_review",
+  "candidate_digest": "sha256:bcf9a0f68f532728c9d8bedfeb8cae2b4a6c199cc1fe023befbcdcbbd13047f9",
+  "generated_at_utc": "2026-12-26",
+  "instructions": [
+    "This skeleton is NOT an editorial signoff and grants no execution authority.",
+    "An independent human reviewer (not the preparer) must review each item in a GitHub PR review.",
+    "Fill reviewed_by/review_url (must contain #pullrequestreview-) and set every check to true only after actual review.",
+    "Then create lordchrist-quiz-series-06-editorial-signoff.json with approval_state independent_human_approved and status approved per item (canonical signoff path; see require_future_series_editorial_signoff for exact required fields).",
+    "Then build runtime: python -m video_channel_manager.lordchrist_quiz build-series-runtime --series-id lordchrist-quiz-series-06 --reviewed-by <reviewer> --reviewed-at <ISO-8601>.",
+    "Publish-first owner branch is contractually restricted to Series 04/05 and cannot be reused for Series 06/07.",
+    "Continuation after signoff: register-future + active-series update by the dated deadlines (S06 by 2027-01-01 15:00 MSK, S07 by 2027-01-15 15:00 MSK; see docs/operations/lordchrist-quiz-regime-2026-12-22.md)."
+  ],
+  "items": [
+    {
+      "publication_id": "lordchrist-quiz-s06-chronography-354",
+      "source_sha256": "sha256:5f13a96b264f3b7a5cbe1e7c33ce31e285a714837c80d5cd8249b4366b329592",
+      "scheduled_at": "2027-01-01T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false,
+        "source_context_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-micah-david-shepherd",
+      "source_sha256": "sha256:2957adc9eab30fad350dfa0d1ff1150ed64126f98f7675bb5b83f25ba9c122ff",
+      "scheduled_at": "2027-01-02T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-augustine-march25-dec25",
+      "source_sha256": "sha256:d523a6cc033b2b448a2f644402ac0824ede293b84faa65cc88d4d1ebcfe52a16",
+      "scheduled_at": "2027-01-03T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false,
+        "source_context_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-magi-paidion-brephos",
+      "source_sha256": "sha256:5963fad8136ee8042547b920f9c6292c36ed592ce35afb0e60b7ae52eaf3730a",
+      "scheduled_at": "2027-01-04T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-katalyma-pandocheion",
+      "source_sha256": "sha256:5771eeafd7713467df4eec5608e1a82c2a5f530799690e775ff692967201e346",
+      "scheduled_at": "2027-01-05T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-dionysius-anno-domini",
+      "source_sha256": "sha256:bb64230de0eb457641437a4fcea33bbcebcf85f9921099e264457341b7250d19",
+      "scheduled_at": "2027-01-06T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false,
+        "source_context_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-anna-84-years",
+      "source_sha256": "sha256:1fe678d9901c379b79aab53192012c800c8f62cf9ef70ac44e8496506a0d3893",
+      "scheduled_at": "2027-01-07T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-luke-acts-censuses",
+      "source_sha256": "sha256:91445e1e9d1205cddfd8ee4c103424d9bf80015ca92996abe71476d63cb882d0",
+      "scheduled_at": "2027-01-09T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false,
+        "source_context_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-december-25-theories",
+      "source_sha256": "sha256:0e2125d0e35022ac128a2a444787e59b54d2d5bfc4d64864c5f7f5b1aad71d12",
+      "scheduled_at": "2027-01-11T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false,
+        "source_context_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-matthew2-prophets-plural",
+      "source_sha256": "sha256:4fdfd5e63a4e9860e1473d1a5bbcd9bb96ed94a67de4ad10d4cd6a1a02169bd5",
+      "scheduled_at": "2027-01-13T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    }
+  ]
+}

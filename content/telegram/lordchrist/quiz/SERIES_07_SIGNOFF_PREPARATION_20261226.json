@@ -1,0 +1,200 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-series-signoff-preparation",
+  "schema_version": 1,
+  "preparation_only": true,
+  "series_id": "lordchrist-quiz-series-07",
+  "approval_state": "pending_independent_human_review",
+  "candidate_digest": "sha256:c7054345418821d2ed51ec3fb5f5808ca460e5981c68786937bd29616732129f",
+  "generated_at_utc": "2026-12-26",
+  "instructions": [
+    "This skeleton is NOT an editorial signoff and grants no execution authority.",
+    "An independent human reviewer (not the preparer) must review each item in a GitHub PR review.",
+    "Fill reviewed_by/review_url (must contain #pullrequestreview-) and set every check to true only after actual review.",
+    "Then create lordchrist-quiz-series-07-editorial-signoff.json with approval_state independent_human_approved and status approved per item (canonical signoff path; see require_future_series_editorial_signoff for exact required fields).",
+    "Then build runtime: python -m video_channel_manager.lordchrist_quiz build-series-runtime --series-id lordchrist-quiz-series-07 --reviewed-by <reviewer> --reviewed-at <ISO-8601>.",
+    "Publish-first owner branch is contractually restricted to Series 04/05 and cannot be reused for Series 06/07.",
+    "Continuation after signoff: register-future + active-series update by the dated deadlines (S06 by 2027-01-01 15:00 MSK, S07 by 2027-01-15 15:00 MSK; see docs/operations/lordchrist-quiz-regime-2026-12-22.md)."
+  ],
+  "items": [
+    {
+      "publication_id": "lordchrist-quiz-s07-rachel-weeping-hope",
+      "source_sha256": "sha256:ceba5cefb6a228498ad8881202c99d56ce8704d9c7eb05b236c1f67ef3c7f757",
+      "scheduled_at": "2027-01-15T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-cassian-egypt-epiphany",
+      "source_sha256": "sha256:580011cc0fe5596f5d6c4374eb845367ce411c6bbc2abc6407e5ce8cf17685ea",
+      "scheduled_at": "2027-01-17T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false,
+        "source_context_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-isaiah9-father-eternity",
+      "source_sha256": "sha256:70101477f5167c94dab48fa05bf985ccdef2957f637fd49d012130aa0fd5b30c",
+      "scheduled_at": "2027-01-19T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-hebrews2-seed-abraham",
+      "source_sha256": "sha256:e8665697913bbe970afde974538725aa4e83584770302d60226f182dd03a68fb",
+      "scheduled_at": "2027-01-21T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-jesus-and-emmanuel-names",
+      "source_sha256": "sha256:48b9a9916e1b7ee929ca84733b53f25189962b910278f89c4189dbf91d5f99b3",
+      "scheduled_at": "2027-01-23T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-chrysostom-antioch-386",
+      "source_sha256": "sha256:68cf6d0273548c0bc048f65953da3cf5b30c1f480c9ab64a8be8f429f303ca66",
+      "scheduled_at": "2027-01-25T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false,
+        "source_context_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-simeon-servant-light",
+      "source_sha256": "sha256:adcd4030d6ef569d7fc5c056e41838ec2377640b58b511fcd9264affb4edd99e",
+      "scheduled_at": "2027-01-27T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-galatians4-woman-and-law",
+      "source_sha256": "sha256:0af475dd3e5690be448be5e159f2554244923b21071bf06ad5f27ad98e4014fc",
+      "scheduled_at": "2027-01-29T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-philippians2-kenosis-grammar",
+      "source_sha256": "sha256:eaf24e0ee8553ca61d98063e936cb45afbf52fea66845d8d79e8a34dac64c197",
+      "scheduled_at": "2027-01-31T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    },
+    {
+      "publication_id": "lordchrist-quiz-s07-titus2-two-epiphanies",
+      "source_sha256": "sha256:a2c9829bef1b4270202740b3bbe41286b9263d877359e923bce7634cf877a337",
+      "scheduled_at": "2027-02-02T15:00:00+03:00",
+      "status": "pending_independent_review",
+      "reviewer_type": null,
+      "reviewed_by": null,
+      "review_url": null,
+      "prepared_by": "arena-agent-reverification-wave-20261226",
+      "checks": {
+        "scripture_context_checked": false,
+        "russian_reader_checked": false,
+        "single_correct_answer_checked": false,
+        "three_distractors_checked": false,
+        "post_vote_explanation_checked": false
+      },
+      "distractor_rejections": []
+    }
+  ]
+}
