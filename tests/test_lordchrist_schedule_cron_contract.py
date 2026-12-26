@@ -129,6 +129,12 @@ def test_historical_christmas_workflow_is_the_scheduled_christmas_lane() -> None
     assert workflow["env"]["LORDCHRIST_PREDECESSOR_LEDGER_PATH"].endswith(
         "content/telegram/lordchrist/publication-ledger.json"
     )
+    # The Christmas ledger is untracked on its first run; the persist step must
+    # detect the prepare delta via porcelain, not `git diff --quiet` (run 51994816057).
+    persist_runs = [
+        step["run"] for step in job["steps"] if step.get("name") == "Persist historical intent before sendRichMessage"
+    ]
+    assert persist_runs and 'status --porcelain -- "$HISTORICAL_LEDGER_RELATIVE_PATH"' in persist_runs[0]
 
 
 def test_cron_fire_time_matches_the_declared_moscow_slot_time() -> None:
