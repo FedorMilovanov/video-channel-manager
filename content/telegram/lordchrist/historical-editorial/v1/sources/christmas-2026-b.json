@@ -1,0 +1,88 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-source-shard",
+  "schema_version": 1,
+  "shard_id": "history-sources-christmas-2026-b",
+  "checked_on": "2026-12-26",
+  "sources": [
+    {
+      "source_id": "src-watson-body-1692",
+      "title": "Thomas Watson, A Body of Practical Divinity (London, 1692)",
+      "publisher": "Early English Books Online / Text Creation Partnership",
+      "url": "https://quod.lib.umich.edu/e/eebo/A65285.0001.001/1:37?rgn=div1;view=fulltext",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "primary_document",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "watson",
+        "incarnation",
+        "christmas"
+      ],
+      "independence_group": "watson-body-1692-primary"
+    },
+    {
+      "source_id": "src-ccel-watson-works",
+      "title": "Thomas Watson, The Works (CCEL collection)",
+      "publisher": "Christian Classics Ethereal Library",
+      "url": "https://www.ccel.org/ccel/watson/works/",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "watson",
+        "practical-divinity",
+        "reprints"
+      ],
+      "independence_group": "watson-ccel-collection"
+    },
+    {
+      "source_id": "src-dionysius-computus",
+      "title": "Dionysius Exiguus, Easter tables and the start of the anno Domini era",
+      "publisher": "Catholic Encyclopedia reference",
+      "url": "https://www.newadvent.org/cathen/05001a.htm",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "dionysius",
+        "anno-domini",
+        "easter-tables"
+      ],
+      "independence_group": "dionysius-computus-tradition"
+    },
+    {
+      "source_id": "src-julian-calendar",
+      "title": "Julian and Gregorian calendars — history of the calendar reform",
+      "publisher": "Encyclopaedia Britannica",
+      "url": "https://www.britannica.com/science/Julian-calendar",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "calendar",
+        "julian",
+        "gregorian"
+      ],
+      "independence_group": "calendar-reform-history"
+    },
+    {
+      "source_id": "src-chronograph-354",
+      "title": "Chronograph of 354 (Codex-calendar with Christmas entry)",
+      "publisher": "New Advent / patristic references",
+      "url": "https://www.livius.org/articles/person/chronograph-of-354/",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-26",
+      "topic_tags": [
+        "chronograph",
+        "christmas-date",
+        "354"
+      ],
+      "independence_group": "chronograph-354-witness"
+    }
+  ]
+}

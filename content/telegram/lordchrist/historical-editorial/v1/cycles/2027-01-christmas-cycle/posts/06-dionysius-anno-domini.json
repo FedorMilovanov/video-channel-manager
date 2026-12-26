@@ -1,0 +1,161 @@
+{
+  "sequence": 6,
+  "publication_id": "lordchrist-history-dionysius-anno-domini",
+  "topic_kind": "historical_fact",
+  "title": "Дионисий Малый и anno Domini: монах, который перенумеровал мир от Рождества",
+  "lead": "Самые обычные цифры в наших датах — «2026 год» — были изобретены монахом. Около 525 года Дионисий Малый, вычисляя пасхальные таблицы, отказался продолжать летосчисление от гонителя Диоклетиана и начал новую эру — от Рождества Христова. Так родилось anno Domini, «год Господа». Даты Дионисия местами ошибаются против истории, но сам жест — перенумеровать мир от Вифлеема — говорит больше, чем точность.",
+  "sections": [
+    {
+      "section_id": "easter-table",
+      "heading": "Пасхальные таблицы и новый выход",
+      "paragraphs": [
+        "Дионисий занимался прежде всего пасхалиями — таблицами дат Пасхи. Продолжая таблицы Кирилла Александрийского, он столкнулся с началом эры Диоклетиана, гонителя христиан на заре IV века.",
+        "Монах счёл неприемлемым вести счёт лет от императора, проливавшего кровь Церкви. Вместо этого он выбрал рождение Христа как исходную точку новой эры — и это была богословская, а не техническая правка.",
+        "У этой замены был и педагогический смысл: монах, чьими трудами жил весь латинский Запад, считал память гонителя неподобающим началом христианского времени. Эра Диоклетиана в его таблицах просто исчезает — годы гонителя перестают считаться. Вместо них — годы от Рождества. Так календарь стал проповедью: история мира делится не на царствования, а на то, что было до Христа и после Его пришествия."
+      ]
+    },
+    {
+      "section_id": "anno-domini",
+      "heading": "anno Domini — «год Господа»",
+      "paragraphs": [
+        "Новая система называлась anno Domini Iesu Christi — годы от воплощения Господня. Дионисий полагал, что точно вычислил год Рождества; современная наука видит здесь ошибку в несколько лет.",
+        "Ошибка не отменяет значения: исторический Иисус родился до смерти Ирода (4 г. до н. э.), но Дионисий этого не знал — или знал иначе, чем мы считаем теперь. Его эра тем не менее прижилась и стала мировым стандартом."
+      ]
+    },
+    {
+      "section_id": "christ-centered-time",
+      "heading": "Время, перенумерованное от Христа",
+      "paragraphs": [
+        "Сам факт успеха Дионисия показателен: христианский мир принял летосчисление, в котором вся история делится на «до Христа» и «от Христа». Это не нейтральность календаря, а исповедание в цифрах.",
+        "Сегодня мы пишем «2026» машинально. Но за этой привычкой стоит решение монаха VI века: память гонителя не должна открывать христианский календарь — его должно открывать Рождество."
+      ]
+    }
+  ],
+  "evidence_boundary": "Реконструкция опирается на пасхальные таблицы Дионисия и последующую традицию их распространения (Беда и др.). Точный год, который сам Дионисий считал годом Рождества, в его таблицах выводится из его же пасхальной арифметики; современная датировка рождения Христа (до 4 г. до н. э.) даётся как принятая историческая оценка.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-dionysius-system",
+      "claim_text": "Дионисий Малый (ок. 525 г.) предложил систему лет от Рождества: anno Domini — «год Господа», отсчитывая от воплощения, а не от Диоклетиана.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-dionysius-computus",
+        "src-chronograph-354-edition"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-dionysius-intent",
+      "claim_text": "Мотив Дионисия — пасхальный: таблица Пасхи продолжена без памяти гонителя Диоклетиана; эра Диоклетиана заменена эрой Христова рождения.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-dionysius-computus",
+        "src-chronograph-354-edition"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-dionysius-miscalc",
+      "claim_text": "Система Дионисия содержит ошибку в несколько лет против исторической даты рождения Христа (Ирод умер в 4 г. до н. э.), но это и есть доказуемый факт: эра считалась от принятой им даты.",
+      "claim_kind": "numeric",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-dionysius-computus",
+        "src-chronograph-354-edition"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-dionysius-eval",
+      "claim_text": "Редакционная оценка: anno Domini — не нейтральный календарь, а исповедание вычислено монахом сотни лет спустя; даже ошибка Дионисия свидетельствует, что Церковь считала Рождество началом новой летописи.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-dionysius-system"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-dionysius-intent"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-dionysius-miscalc"
+    ],
+    "sections": [
+      {
+        "section_id": "easter-table",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-dionysius-intent"
+          ],
+          [
+            "claim-xmas-dionysius-system"
+          ],
+          [
+            "claim-xmas-dionysius-intent"
+          ]
+        ]
+      },
+      {
+        "section_id": "anno-domini",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-dionysius-system"
+          ],
+          [
+            "claim-xmas-dionysius-miscalc"
+          ]
+        ]
+      },
+      {
+        "section_id": "christ-centered-time",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-dionysius-miscalc"
+          ],
+          [
+            "claim-xmas-dionysius-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Создание системы anno Domini Дионисием Малым (ок. 525) рассматривается как историко-календарный факт с его пасхальной мотивировкой.",
+    "participant_position": "Дионисий стремился продолжить пасхальные таблицы, заменив эру гонителя Диоклетиана эрой Рождества Христова.",
+    "editorial_evaluation": "Церковь вправе видеть в anno Domini исповедание: летопись мира ведётся от Христа. Писание говорит: «когда пришла полнота времени, Бог послал Сына Своего» (Гал 4:4) — полнота времени имеет дату.",
+    "scripture_refs": [
+      "Гал 4:4",
+      "Дан 9:24–27",
+      "Лк 2:1"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 12,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

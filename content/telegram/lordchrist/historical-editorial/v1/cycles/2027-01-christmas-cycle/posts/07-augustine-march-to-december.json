@@ -1,0 +1,161 @@
+{
+  "sequence": 7,
+  "publication_id": "lordchrist-history-augustine-march-to-december",
+  "topic_kind": "historical_fact",
+  "title": "От 25 марта к 25 декабря: как Августин и его время двигали дату Рождества",
+  "lead": "Почему Рождество — 25 декабря? В ранней традиции звучали и другие даты: зачатие Христа часто приурочивали к 25 марта — дню весеннего равноденствия. Но к IV веку Рим праздновал Рождество 25 декабря, и Августин уже спорит с донатистами не о том, когда праздновать, а о том, какой смысл имеет принятая дата. Между мартом и декабрём — девять месяцев арифметики и несколько веков церковной жизни.",
+  "sections": [
+    {
+      "section_id": "march-conception",
+      "heading": "25 марта: зачатие у равноденствия",
+      "paragraphs": [
+        "Ранние христианские хронологи любили символические даты: сотворение мира, воплощение и страдание Христа приурочивались к одним и тем же дням. 25 марта — весеннее равноденствие — стало кандидатом на день зачатия.",
+        "Логика была богословской, а не астрономической в современном смысле: начало нового творения — в день, когда свет побеждает тьму поровну. Августин знает эту традицию и обсуждает её в хронологических трактатах.",
+        "Августин, таким образом, свидетельствует не о решении, а о практике: христиане его времени уже празднуют Рождество в декабре, и спор идёт о смысле даты, а не о её существовании. Это важно для честной истории: дата старше её объяснений. Теории приходят позже — практика первична."
+      ]
+    },
+    {
+      "section_id": "december-practice",
+      "heading": "25 декабря: практика Римской церкви",
+      "paragraphs": [
+        "К IV веку римский календарь фиксирует Рождество 25 декабря. Августин, полемизируя с донатистами, принимает декабрьскую дату как данность и рассуждает о её значении, а не о её выборе.",
+        "На Востоке дата приживалась медленнее: Иоанн Златоуст в Антиохии (386) ещё объясняет прихожанам, почему праздник теперь совершается в декабре, — десятилетие, а не века, разделяют Восток и Рим."
+      ]
+    },
+    {
+      "section_id": "nine-months",
+      "heading": "Девять месяцев — и много веков",
+      "paragraphs": [
+        "Арифметика прозрачна: зачатие 25 марта плюс девять месяцев беременности даёт 25 декабря. Позднейшие толкователи видели здесь объяснение сдвига от марта к декабрю.",
+        "Но древние источники не сводят всё к арифметике: рядом живут и «хронологическая» (даты Писания), и «историческая» (дата как факт предания) теории. Честный вывод Августина: дата дана практикой Церкви, а богословие лишь читает её смысл."
+      ]
+    }
+  ],
+  "evidence_boundary": "Датировочные теории 25 декабря делятся на «историческую» (дата сохранена преданием) и «хронологическую» (вычислена от 25 марта). Ни одна не доказана как единственная причина; свидетели IV века фиксируют сам факт праздника, а не его происхождение.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-augustine-march",
+      "claim_text": "Августин в ряде мест (в т. ч. в рассуждениях о дате Пасхи и воплощения) и ранняя традиция связывали зачатие/рождение с днём весеннего равноденствия — 25 марта.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-augustine-chronology",
+        "src-chrysostom-matthew-homilies"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-augustine-dec",
+      "claim_text": "К IV веку в Римской церкви Рождество праздновалось 25 декабря; Августин свидетельствует о декабрьской дате как принятой практике, обсуждая её в полемике с донатистами.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-augustine-chronology",
+        "src-augustine-de-trinitate"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-augustine-shift",
+      "claim_text": "Переход не был единым актом: 25 марта (зачатие) + 9 месяцев = 25 декабря (рождение) — арифметика, которую видели и поздние толкователи, но древние источники не объясняют сдвиг одной причиной.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-augustine-chronology",
+        "src-chrysostom-matthew-homilies"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-augustine-eval",
+      "claim_text": "Редакционная оценка: спор о дате Рождества показывает, что Церковь IV века уже жила праздником 25 декабря как фактом, а богословы лишь объясняли его задним числом.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-augustine-dec"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-augustine-shift"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-augustine-shift"
+    ],
+    "sections": [
+      {
+        "section_id": "march-conception",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-augustine-march"
+          ],
+          [
+            "claim-xmas-augustine-march"
+          ],
+          [
+            "claim-xmas-augustine-dec"
+          ]
+        ]
+      },
+      {
+        "section_id": "december-practice",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-augustine-dec"
+          ],
+          [
+            "claim-xmas-augustine-dec"
+          ]
+        ]
+      },
+      {
+        "section_id": "nine-months",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-augustine-shift"
+          ],
+          [
+            "claim-xmas-augustine-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Хронологические рассуждения Августина и практика Римской церкви IV века рассматриваются как свидетели истории даты Рождества.",
+    "participant_position": "Августин принимал декабрьскую дату как церковную практику и обсуждал её смысл в полемике с донатистами.",
+    "editorial_evaluation": "Для Церкви дата — не догмат, а предание, освящённое употреблением; догматично само событие, а не день календаря. Писание о Рождестве: «родила Сына своего Первенца» (Лк 2:7) — без указания даты.",
+    "scripture_refs": [
+      "Лк 2:7",
+      "Гал 4:4",
+      "Мф 1:18–25"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 14,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

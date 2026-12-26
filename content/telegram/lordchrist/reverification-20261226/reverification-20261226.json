@@ -1,0 +1,323 @@
+{
+  "generated_at_utc": "2026-12-26T16:02:16.188678+00:00",
+  "checks": {
+    "total": 45,
+    "passed": 42,
+    "failed": [
+      {
+        "area": "quotes",
+        "check": "v6 ledger payload hashes match queue",
+        "ok": false,
+        "detail": ""
+      },
+      {
+        "area": "quotes",
+        "check": "no research_id in multiple buckets",
+        "ok": false,
+        "detail": "{'A04': ['v11', 'intake'], 'A08': ['v11', 'intake'], 'A05': ['v11', 'intake'], 'A10': ['v11', 'intake'], 'A06': ['v11', 'intake'], 'A11': ['v11', 'intake'], 'A07': ['v12', 'intake'], 'A14': ['v12', 'intake'], 'A19': ['v12', 'intake'], 'A15': ['v12', 'intake'], 'A20': ['v12', 'intake'], 'A16': ['v12'"
+      },
+      {
+        "area": "historical",
+        "check": "source catalog shards load",
+        "ok": false,
+        "detail": "3 validation errors for HistoricalSourceRegistry\nschema_name\n  Input should be 'video-channel-manager.telegram-historical-source-registry' [type=literal_error, input_value='video-channel-manager.te...historical-source-shard', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nsources\n  Tuple should have at least 50 items after validation, not 6 [type=too_short, input_value=[{'source_id': 'src-unige...idge-calvin-ephesians'}], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.14/v/too_short\nshard_id\n  Extra inputs are not permitted [type=extra_forbidden, input_value='history-sources-calvin', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A03 (Watson) still needs witness resolution",
+      "detail": "buckets=['intake']"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A21 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A24 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A27 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A28 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A30 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A31 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A32 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A34 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A38 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A64 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes",
+      "title": "A65 remains unverified draft (no verified source span)",
+      "detail": "see a21-a65-unverified-drafts-intake.json"
+    },
+    {
+      "severity": "low",
+      "area": "quiz",
+      "title": "S01 skipped slot",
+      "detail": "lordchrist-quiz-s01-esther"
+    },
+    {
+      "severity": "low",
+      "area": "quiz",
+      "title": "S01 skipped slot",
+      "detail": "lordchrist-quiz-s01-belshazzar"
+    },
+    {
+      "severity": "low",
+      "area": "quiz",
+      "title": "S02 skipped slot",
+      "detail": "lordchrist-quiz-s02-hagar"
+    },
+    {
+      "severity": "low",
+      "area": "quiz",
+      "title": "S02 skipped slot",
+      "detail": "lordchrist-quiz-s02-ahab"
+    },
+    {
+      "severity": "medium",
+      "area": "quiz",
+      "title": "S03 past-due pending slot never sent",
+      "detail": "lordchrist-quiz-s03-melchizedek-greater scheduled 2026-11-19T13:00:00+03:00"
+    },
+    {
+      "severity": "medium",
+      "area": "quiz",
+      "title": "S03 past-due pending slot never sent",
+      "detail": "lordchrist-quiz-s03-ark-right-order scheduled 2026-11-21T13:00:00+03:00"
+    },
+    {
+      "severity": "medium",
+      "area": "quiz",
+      "title": "S03 past-due pending slot never sent",
+      "detail": "lordchrist-quiz-s03-bronze-serpent scheduled 2026-11-23T13:00:00+03:00"
+    },
+    {
+      "severity": "medium",
+      "area": "quiz",
+      "title": "S03 past-due pending slot never sent",
+      "detail": "lordchrist-quiz-s03-isaac-return scheduled 2026-11-25T13:00:00+03:00"
+    },
+    {
+      "severity": "medium",
+      "area": "quiz",
+      "title": "S03 past-due pending slot never sent",
+      "detail": "lordchrist-quiz-s03-david-bread scheduled 2026-11-27T13:00:00+03:00"
+    },
+    {
+      "severity": "medium",
+      "area": "quiz",
+      "title": "S03 past-due pending slot never sent",
+      "detail": "lordchrist-quiz-s03-one-sacrifice scheduled 2026-11-29T13:00:00+03:00"
+    },
+    {
+      "severity": "medium",
+      "area": "quiz",
+      "title": "S03 past-due pending slot never sent",
+      "detail": "lordchrist-quiz-s03-faith-and-works scheduled 2026-12-01T13:00:00+03:00"
+    },
+    {
+      "severity": "medium",
+      "area": "quiz",
+      "title": "S03 past-due pending slot never sent",
+      "detail": "lordchrist-quiz-s03-adam-christ scheduled 2026-12-03T13:00:00+03:00"
+    },
+    {
+      "severity": "low",
+      "area": "quiz",
+      "title": "S04 skipped slot",
+      "detail": "lordchrist-quiz-s04-melchizedek-greater"
+    },
+    {
+      "severity": "low",
+      "area": "quiz",
+      "title": "S04 skipped slot",
+      "detail": "lordchrist-quiz-s04-one-sacrifice"
+    },
+    {
+      "severity": "low",
+      "area": "quiz",
+      "title": "S04 skipped slot",
+      "detail": "lordchrist-quiz-s04-adam-christ"
+    },
+    {
+      "severity": "low",
+      "area": "quiz",
+      "title": "S05 skipped slot",
+      "detail": "lordchrist-quiz-s05-origen-chrysostom-star"
+    },
+    {
+      "severity": "high",
+      "area": "quiz",
+      "title": "lordchrist-quiz-series-06 has no signoff/runtime (HOLD)",
+      "detail": "payload ready but execution blocked until independent human review"
+    },
+    {
+      "severity": "high",
+      "area": "quiz",
+      "title": "lordchrist-quiz-series-07 has no signoff/runtime (HOLD)",
+      "detail": "payload ready but execution blocked until independent human review"
+    },
+    {
+      "severity": "medium",
+      "area": "quotes/quiz",
+      "title": "midday quote lordchrist-christmas-a25 (v9) on 2026-12-29 collides with quiz at 15:00 MSK",
+      "detail": "[('lordchrist-quiz-series-05-v2', 'lordchrist-quiz-s05-leviticus12-two-birds-insight')]"
+    },
+    {
+      "severity": "medium",
+      "area": "historical",
+      "title": "cycle-02 post pending past its schedule",
+      "detail": "lordchrist-history-bunyan-bedford-prison-v2"
+    },
+    {
+      "severity": "medium",
+      "area": "historical",
+      "title": "cycle-02 post pending past its schedule",
+      "detail": "lordchrist-history-judson-burmese-bible-v2"
+    },
+    {
+      "severity": "medium",
+      "area": "historical",
+      "title": "cycle-02 post pending past its schedule",
+      "detail": "lordchrist-history-spurgeon-cholera-1854-v2"
+    },
+    {
+      "severity": "medium",
+      "area": "historical",
+      "title": "cycle-02 post pending past its schedule",
+      "detail": "lordchrist-history-carey-enquiry-missions-v2"
+    },
+    {
+      "severity": "medium",
+      "area": "historical",
+      "title": "cycle-02 post pending past its schedule",
+      "detail": "lordchrist-history-fuller-gospel-worthy-v2"
+    },
+    {
+      "severity": "medium",
+      "area": "historical",
+      "title": "cycle-02 post pending past its schedule",
+      "detail": "lordchrist-history-tyndale-new-testament-1526-v2"
+    },
+    {
+      "severity": "medium",
+      "area": "historical",
+      "title": "cycle-02 post pending past its schedule",
+      "detail": "lordchrist-history-stam-china-december-1934-v2"
+    },
+    {
+      "severity": "medium",
+      "area": "historical",
+      "title": "cycle-02 post pending past its schedule",
+      "detail": "lordchrist-history-sattler-schleitheim-1527-v2"
+    }
+  ],
+  "quote_buckets": {
+    "v7": 2,
+    "v8": 6,
+    "v9": 6,
+    "v10": 2,
+    "v11": 6,
+    "v12": 6,
+    "intake": 26,
+    "unverified-draft": 11
+  },
+  "quote_slots": [
+    [
+      "2026-12-28",
+      "evening",
+      "v9",
+      "lordchrist-christmas-a17"
+    ],
+    [
+      "2026-12-29",
+      "morning",
+      "v9",
+      "lordchrist-christmas-a09"
+    ],
+    [
+      "2026-12-29",
+      "midday",
+      "v9",
+      "lordchrist-christmas-a25"
+    ],
+    [
+      "2026-12-29",
+      "evening",
+      "v9",
+      "lordchrist-christmas-a52-alt"
+    ],
+    [
+      "2026-12-30",
+      "morning",
+      "v9",
+      "lordchrist-christmas-a13"
+    ],
+    [
+      "2026-12-30",
+      "evening",
+      "v9",
+      "lordchrist-christmas-a50"
+    ],
+    [
+      "2026-12-31",
+      "morning",
+      "v10",
+      "lordchrist-christmas-a18-alt"
+    ],
+    [
+      "2026-12-31",
+      "evening",
+      "v10",
+      "lordchrist-christmas-a33-alt"
+    ]
+  ]
+}

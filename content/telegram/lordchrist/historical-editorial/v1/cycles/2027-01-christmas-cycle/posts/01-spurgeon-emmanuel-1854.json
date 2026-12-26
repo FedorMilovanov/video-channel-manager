@@ -1,0 +1,160 @@
+{
+  "sequence": 1,
+  "publication_id": "lordchrist-history-spurgeon-emmanuel-1854",
+  "topic_kind": "biography",
+  "title": "24 декабря 1854 года молодой Сперджен проповедовал «Эммануил»: Творец крошечного атома",
+  "lead": "24 декабря 1854 года двадцатилетний Чарльз Сперджен в лондонской New Park Street Chapel проповедовал о Рождестве и встал перед слушателями с одним именем — «Эммануил», «Бог с нами». Он не начал с вифлеемских звёзд и пастухов. Он начал с парадокса: величественный Творец мира ходил по этой земле; Ставший обитателем крошечного атома Тот, Кто создал десять тысяч светил. Эта проповедь — одно из самых ранних свидетельств того, как Сперджен соединял сырую библейскую веру с воображением проповедника.",
+  "sections": [
+    {
+      "section_id": "sermon-day",
+      "heading": "День проповеди: Лондон, канун Рождества",
+      "paragraphs": [
+        "24 декабря 1854 года Лондон жил предрождественскими хлопотами, а в New Park Street Chapel молодой пастор говорил о приходе Христа. Проповедь была посвящена имени Эммануил и его значению для каждого слушателя.",
+        "Сперджену было всего двадцать лет. Он уже был известен как необычайно одарённый проповедник, но именно рождественская проповедь показывает его богословие в зародыше: Христос — не воспоминание о прошлом, а живущий Господь, Который «имеет это имя теперь на небесах»."
+      ]
+    },
+    {
+      "section_id": "name-word",
+      "heading": "«Бог с нами»: логика имени",
+      "paragraphs": [
+        "Сперджен раскрывает имя шаг за шагом: Бог с нами через Своё воплощение; Иисус носил это имя на земле; Он имеет его сейчас на небесах. Имя не теряет силы со временем — оно пребывает.",
+        "Здесь нет сентиментальной рождественской декорации. Есть догматика: вечный Сын во времени, Творец — в твари, небесный — странник по земле. И именно поэтому имя становится утешением: Бог не просто посетил мир однажды, Он пребывает с народом Своим и ныне."
+      ]
+    },
+    {
+      "section_id": "preacher-voice",
+      "heading": "Голос проповедника",
+      "paragraphs": [
+        "Сперджен любил изображать величие Божие через космические масштабы: десять тысяч светил, каждое могущественнее земли, Творец — обитатель «крошечного атома». Этот контраст — его фирменный приём: чем больше Бог, тем удивительнее, что Он пришёл к нам.",
+        "Для современников такая проповедь звучала дерзко и свежо. Для нас сегодня она напоминает: Рождество — не уютная сказка, а вторжение Вечного в наш мир по любви."
+      ]
+    }
+  ],
+  "evidence_boundary": "Проповедь датирована 24 декабря 1854 года (No. 2392); издание для чтения вышло 23 декабря 1894 года — даты произнесения и публикации не следует путать. Цитата приведена по нормализованному тексту с сайта Spurgeon Library; постраничная сверка с печатным изданием в рамках этого цикла не выполнялась.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-spurgeon-emmanuel-name",
+      "claim_text": "24 декабря 1854 года в New Park Street Chapel Сперджен проповедовал о событии Рождества и раскрыл имя «Эммануил» как «Бог с нами» во всех его смыслах — через воплощение и пребывание Христа на земле и на небесах.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-emmanuel-1854",
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-spurgeon-emmanuel-quote",
+      "claim_text": "Величественный Творец мира ходил по этой земле; Тот, Кто создал десять тысяч светил, каждое могущественнее и обширнее земли, стал обитателем этого крошечного атома. Тот, Кто был от вечности до вечности, пришёл в этот временный мир.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-spurgeon-emmanuel-1854"
+      ],
+      "direct_quote": true,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none",
+      "locator": "§III, after hymn — normalized span verified 2026-12-26",
+      "quoted_fragment_source_id": "src-spurgeon-emmanuel-1854",
+      "quoted_fragment": "This is his name, “God with us,”— God with us, by his incarnation, for the august Creator of the world did walk upon this globe; he who made ten thousand orbs, each of them more mighty and more vast than this earth, became the inhabitant of this tiny atom. He, who was from everlasting to everlasting, came to this world of time, and stood upon the narrow neck of land betwixt the two unbounded seas. “God with us:” he has not lost that name, Jesus had that name on earth, and he has it now in heaven. He is now “God with us.”",
+      "quoted_fragment_sha256": "sha256:0e6b55a664fa47057cdaae9682a13577cf2fb969992791c77e54ea60c8818941"
+    },
+    {
+      "claim_id": "claim-xmas-spurgeon-emmanuel-self",
+      "claim_text": "В проповеди Сперджен утверждал, что имя «Бог с нами» Христос имел на земле и имеет теперь на небесах: это имя не утеряно, а пребывает с Ним навсегда.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-spurgeon-emmanuel-1854",
+        "src-bh-spurgeon-biography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-spurgeon-emmanuel-eval",
+      "claim_text": "Редакционная оценка: имя Эммануил — не сезонный титул, а постоянное исповедание о воплощённом Сыне, Который не покидает Свой народ ни на земле, ни на небе.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-spurgeon-emmanuel-name"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-spurgeon-emmanuel-name"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-spurgeon-emmanuel-name"
+    ],
+    "sections": [
+      {
+        "section_id": "sermon-day",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-spurgeon-emmanuel-name"
+          ],
+          [
+            "claim-xmas-spurgeon-emmanuel-self"
+          ]
+        ]
+      },
+      {
+        "section_id": "name-word",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-spurgeon-emmanuel-quote"
+          ],
+          [
+            "claim-xmas-spurgeon-emmanuel-self"
+          ]
+        ]
+      },
+      {
+        "section_id": "preacher-voice",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-spurgeon-emmanuel-self"
+          ],
+          [
+            "claim-xmas-spurgeon-emmanuel-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Рождественская проповедь Сперджена 1854 года рассматривается как исторический документ: дата, место и богословская структура проповеди зафиксированы изданием и биографическими источниками.",
+    "participant_position": "Сперджен исповедовал, что имя Эммануил принадлежит Христу постоянно — на земле во дни Его плоти и ныне на небесах.",
+    "editorial_evaluation": "Церковь вправе встречать Рождество не как ностальгию, а как исповедание: Бог с нами — и это имя не временно. Писание подтверждает: «Се, Дева во чреве приимет и родит Сына, и нарекут имя Ему: Еммануил» (Мф 1:23); «Ибо явилась благодать Божия, спасительная для всех человеков» (Тит 2:11).",
+    "scripture_refs": [
+      "Мф 1:23",
+      "Ин 1:14",
+      "Тит 2:11"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 0,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}
