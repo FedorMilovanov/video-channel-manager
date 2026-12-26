@@ -238,7 +238,9 @@ jobs:
             return 3
           }
 
-          git -C "$STATE_DIR" diff --quiet -- "$HISTORICAL_LEDGER_RELATIVE_PATH" && {
+          # A brand-new ledger is untracked, so plain `git diff --quiet` would
+          # miss the delta that prepare just created (live run 51994816057).
+          [[ -n "$(git -C "$STATE_DIR" status --porcelain -- "$HISTORICAL_LEDGER_RELATIVE_PATH")" ]] || {
             echo "Historical prepare did not create a durable intent delta." >&2
             exit 3
           }
