@@ -50,7 +50,7 @@
   "editorial_approval_required": true,
   "canary_out_of_band": true,
   "canary_publication_id": "lordchrist-history-spurgeon-emmanuel-1854",
-  "canary_not_before_moscow": "2026-12-27T19:00:00+03:00",
+  "canary_not_before_moscow": "2026-12-26T19:00:00+03:00",
   "canary_not_after_moscow": "2027-01-17T18:30:00+03:00",
   "recurring_publication_ids": [
     "lordchrist-history-spurgeon-first-carol-1857",

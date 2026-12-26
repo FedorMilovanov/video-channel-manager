@@ -161,7 +161,7 @@ def test_christmas_cycle_production_release_loads_as_exact_scheduled_canary_lane
     release, queue, _registry, _profile, aux = load_release(PRODUCTION_RELEASE, ROOT)
     assert release["release_id"] == "lordchrist-history-cycle-2027-01-christmas-live-v1"
     assert release["canary_publication_id"] == "lordchrist-history-spurgeon-emmanuel-1854"
-    assert aux["planned_dates"][0] == "2026-12-27"
+    assert aux["planned_dates"][0] == "2026-12-26"
     assert aux["planned_dates"][1:] == (
         "2027-01-18",
         "2027-01-20",
@@ -174,7 +174,7 @@ def test_christmas_cycle_production_release_loads_as_exact_scheduled_canary_lane
     )
     assert aux["recurring_scheduled_dates_moscow"] == aux["planned_dates"][1:]
     assert aux["recurring_publication_ids"] == tuple(post.publication_id for post in queue.posts[1:])
-    assert release["canary_not_before_moscow"] == "2026-12-27T19:00:00+03:00"
+    assert release["canary_not_before_moscow"] == "2026-12-26T19:00:00+03:00"
     assert release["canary_not_after_moscow"] == "2027-01-17T18:30:00+03:00"
     assert aux["verification"]["verification_id"].startswith("lordchrist-history-cycle-2027-01-christmas")
     assert aux["verification"]["second_pass_reviewed_urls"] == 21
