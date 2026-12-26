@@ -322,9 +322,7 @@ def _verify_chain_no_replay(
     ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]],
 ) -> QuoteChainNoReplayProof:
     """Generic transitive no-replay proof; every non-root ancestor must be fully verified."""
-    required = tuple(
-        post.publication_id for _q, _l, _b in ancestors[1:] for post in _q.posts
-    )
+    required = tuple(post.publication_id for _q, _l, _b in ancestors[1:] for post in _q.posts)
     return verify_quote_chain_no_replay(queue, ledger, ancestors=ancestors, require_verified_publications=required)
 
 
@@ -335,7 +333,11 @@ def _validate_chain_ancestors(
     predecessor_ledger_bytes: bytes | None = None,
 ) -> Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]]:
     if ancestors is None or len(ancestors) != _chain_ancestor_count(track):
-        expected = "exact v6, v7 and v8 ancestor snapshots" if track.name == "v9" else "exact v6, v7, v8 and v9 ancestor snapshots"
+        expected = (
+            "exact v6, v7 and v8 ancestor snapshots"
+            if track.name == "v9"
+            else "exact v6, v7, v8 and v9 ancestor snapshots"
+        )
         raise ValueError(f"{track.name} chain requires {expected}")
     first_q, first_l, _ = ancestors[0]
     if not isinstance(first_q, QuoteV6NativeQueue) or not isinstance(first_l, TelegramLedger):

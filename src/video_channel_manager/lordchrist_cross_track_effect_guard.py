@@ -500,7 +500,10 @@ def require_no_cross_track_unresolved_effects(
         raise ValueError("quote batch v9 ledger has unexpected release identity")
     quote_batch_v10_path = legacy_ledger_path.parent / QUOTE_BATCH_V10_LEDGER_FILENAME
     quote_batch_v10_ledger = load_optional_quote_batch_ledger(quote_batch_v10_path, profile=profile)
-    if quote_batch_v10_ledger is not None and quote_batch_v10_ledger.release_id != "lordchrist-quote-v10-christmas-2026":
+    if (
+        quote_batch_v10_ledger is not None
+        and quote_batch_v10_ledger.release_id != "lordchrist-quote-v10-christmas-2026"
+    ):
         raise ValueError("quote batch v10 ledger has unexpected release identity")
     own_quote_batch_id: str | None = None
     own_quote_batch_v8_id: str | None = None
