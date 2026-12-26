@@ -6,7 +6,7 @@
   "release_authorized": false,
   "provider_writes_authorized": false,
   "predecessor_release_id": "lordchrist-quote-v9-christmas-2026",
-  "predecessor_queue_digest": "sha256:f158ec282ddd4206dda5210391a955a097f3f706310fc087bbdecbd5c1cae999",
+  "predecessor_queue_digest": "sha256:74efeb933fcff23d8504bda97f5128a43cdee10274467e06c544d7cb3eb2a89d",
   "predecessor_ledger_sha256": null,
   "calendar_note": "PROPOSED reserve continuation after v9 completes on the shifted calendar (31 Dec morning/evening MSK); do NOT activate until v9 finishes with verified terminal protected ledger SHA-256 bound into the v10 queue. 0 collisions with shifted v9 (28.12 evening -> 30.12 evening MSK), QUIZ Series 05 (even days 15:00 MSK), and Charnock V4 (Tue/Fri 12:05-13:59 MSK).",
   "posts": [
