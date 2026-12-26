@@ -164,8 +164,8 @@ def test_s06_s07_history_gate_enforces_strict_sequential_activation(
     s06_rel_path.write_text(s06_rel.model_dump_json(indent=2) + "\n", encoding="utf-8")
     monkeypatch.setattr(
         q,
-        "select_future_series_runtime",
-        lambda sid, _root: q.series_runtime_path(sid) if sid == "lordchrist-quiz-series-05" else s06_rel_path,
+        "_select_future_series_runtime_path",
+        lambda sid, _root: s06_rel_path if sid == "lordchrist-quiz-series-06" else q.series_runtime_path(sid),
     )
     s06_ledger_path = tmp_path / q.series_ledger_relative_path("lordchrist-quiz-series-06")
     save_ledger(s06_ledger_path, _pending_ledger(s06_rel))

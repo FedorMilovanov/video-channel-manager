@@ -109,7 +109,7 @@ def test_series04_spec_editorial_quality_and_balanced_answer_keys() -> None:
     assert "Дела могут заменить веру" not in joined_options
 
 
-def test_series04_runtime_and_signoff_pass_execution_gate_while_series03_stays_held() -> None:
+def test_series04_runtime_and_signoff_pass_execution_gate_while_series03_v2_is_authorized() -> None:
     validated = quiz.validate_series(
         SERIES_04,
         require_release_authorized=True,
@@ -119,9 +119,13 @@ def test_series04_runtime_and_signoff_pass_execution_gate_while_series03_stays_h
     assert validated["release_authorized"] is True
     assert validated["items"] == 8
 
-    # Series 03 remains sealed on permanent editorial HOLD.
-    with pytest.raises(ValueError, match="editorial hold after owner rejection"):
-        quiz.validate_series(SERIES_03, require_execution_authorized=True)
+    # Owner directive 2026-12-26 lifted the Series 03 editorial HOLD: the sealed
+    # v1 history stays valid and execution proceeds through the digest-pinned
+    # v2 successor that re-dates the eight still-pending slots.
+    assert quiz.validate_series(SERIES_03, require_execution_authorized=True)["release_authorized"] is True
+    successor = quiz.validate_series(SERIES_03, require_execution_authorized=True, release_version=2)
+    assert successor["release_id"] == "lordchrist-quiz-series-03-v2"
+    assert successor["release_authorized"] is True
 
 
 def test_series04_can_initialize_prepare_and_dispatch_only_exact_authorized_payloads(

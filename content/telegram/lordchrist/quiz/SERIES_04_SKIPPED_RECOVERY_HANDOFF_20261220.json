@@ -91,7 +91,7 @@
       "trainer_cta": true
     }
   ],
-  "execution_status": "PROPOSED_SEPARATE_RECOVERY_HOLD",
+  "execution_status": "SUPERSEDED_BY_SERIES03_V2_20261226",
   "release_authorized": false,
   "release_intake_checklist": {
     "intake_ready_specs": true,
@@ -121,6 +121,7 @@
   "notes": [
     "These 3 skipped Series 04 items (provider_effect=impossible) are kept strictly separate from lordchrist-quiz-series-05.",
     "Original Series 04 v1 ledger and runtime remain immutable; recovery specs use distinct non-legacy publication_ids so default trainer CTA applies and legacy prefixes stay quarantined.",
-    "No runtime, signoff, or execution authority is created here; operator/human review and execution routing are required before any send."
+    "No runtime, signoff, or execution authority is created here; operator/human review and execution routing are required before any send.",
+    "2026-12-26 owner directive: the Series 03 editorial HOLD was lifted and its eight untouched pending slots (including distinct cards on Heb 7, Heb 10, and Rom 5) execute through the digest-pinned Series 03 v2 successor on 2027-02-04..02-18. These standalone recovery singles are therefore superseded for that window; their specs and candidate digests remain sealed intake records, not execution authority."
   ]
 }

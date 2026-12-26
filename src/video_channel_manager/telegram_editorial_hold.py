@@ -15,8 +15,14 @@ if TYPE_CHECKING:
 
 RETIRED_SERIES_IDS = frozenset({"lordchrist-quiz-series-01", "lordchrist-quiz-series-02"})
 RETIRED_ONE_OFF_IDS = frozenset({"lordchrist-quiz-city-of-palms", "lordchrist-quiz-book-without-gods-name"})
-EDITORIAL_HOLD_SERIES_IDS = frozenset({"lordchrist-quiz-series-03"})
-AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset({"lordchrist-quiz-series-04", "lordchrist-quiz-series-05"})
+# Series 03 editorial HOLD lifted by owner directive 2026-12-26: the two
+# published v1 slots stay sealed history; the eight untouched pending slots
+# execute only through the digest-pinned v2 successor below (re-dated to the
+# 2027-02-04..02-18 regime cadence), never through the sealed v1 calendar.
+EDITORIAL_HOLD_SERIES_IDS: frozenset[str] = frozenset()
+AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset(
+    {"lordchrist-quiz-series-03", "lordchrist-quiz-series-04", "lordchrist-quiz-series-05"}
+)
 SERIES04_SUCCESSOR_ID = "lordchrist-quiz-series-04-v2"
 SERIES04_SUCCESSOR_CANDIDATE_DIGEST = "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
 # A separate exact owner decision is required to pin the authorized release
@@ -28,10 +34,11 @@ SERIES04_SUCCESSOR_AUTHORIZED_DIGEST: str | None = None
 # reviewed card-5 V2 wording; the pinned runtime below is that release.
 # Nothing else may reuse owner publish-first through a v2 envelope.
 AUTHORIZED_FUTURE_V2_DIGESTS: dict[str, str] = {
+    "lordchrist-quiz-series-03": "sha256:58c0eefeb5c6f6c5904c05a8a3bb1e5572049c2a6fa9f1ea19545ed3e6501735",
     "lordchrist-quiz-series-05": "sha256:c0b22bfb2bd1fd12fb980874a30acc2fa20ddd0b4f64a01ce585b20a3a640638",
 }
 _ALL_SERIES = RETIRED_SERIES_IDS | EDITORIAL_HOLD_SERIES_IDS
-_HISTORICAL_ITEM_PREFIXES = ("lordchrist-quiz-s01-", "lordchrist-quiz-s02-", "lordchrist-quiz-s03-")
+_HISTORICAL_ITEM_PREFIXES = ("lordchrist-quiz-s01-", "lordchrist-quiz-s02-")
 
 
 class EditorialExecutionHold(ValueError):
@@ -79,7 +86,7 @@ def _load_authorized_future_v2_release(release_id: str) -> GenericReleaseQueue |
 
     from video_channel_manager.lordchrist_quiz import load_quiz_release, series_v2_runtime_path
 
-    match = re.fullmatch(r"(lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9]))-v2", release_id)
+    match = re.fullmatch(r"(lordchrist-quiz-series-(?:0[3-9]|[1-9][0-9]))-v2", release_id)
     if match is None:
         return None
     pinned = AUTHORIZED_FUTURE_V2_DIGESTS.get(match.group(1))
