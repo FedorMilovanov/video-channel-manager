@@ -32,7 +32,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Иер. 31:16–17 сразу после плача Рахили: «есть надежда… сыновья возвратятся». Ключ 2."
     },
     {
       "publication_id": "lordchrist-quiz-s07-cassian-egypt-epiphany",
@@ -50,7 +51,8 @@
         "post_vote_explanation_checked": false,
         "source_context_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Сверено дословно 2026-12-26 (Cassian, Coll. X.2): в Египте 6 января праздновали и Крещение, и Рождество в один день, «не раздельно, как в западных провинциях». Ключ 0."
     },
     {
       "publication_id": "lordchrist-quiz-s07-isaiah9-father-eternity",
@@ -68,7 +70,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Сверено 2026-12-26 по LXX2012/Brenton: основной текст — «Messenger of great counsel»; сноска § «Alex. … Father of the age to come». Ключ 3; digest спецификации c7054345… подтверждён пересчётом, цифра 63292df3… в коррекционной записке устарела."
     },
     {
       "publication_id": "lordchrist-quiz-s07-hebrews2-seed-abraham",
@@ -86,7 +89,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Евр. 2:16: «ибо Он приступил не к ангелам, но приступил к семени Авраамову». Ключ 1."
     },
     {
       "publication_id": "lordchrist-quiz-s07-jesus-and-emmanuel-names",
@@ -104,7 +108,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Мф. 1:21 спасение от грехов; 1:23 «с нами Бог». Ключ 0."
     },
     {
       "publication_id": "lordchrist-quiz-s07-chrysostom-antioch-386",
@@ -122,7 +127,8 @@
         "post_vote_explanation_checked": false,
         "source_context_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Златоуст, слово на Рождество в Антиохии: дата известна там «ещё нет десяти лет», пришла с Запада. Ключ 2."
     },
     {
       "publication_id": "lordchrist-quiz-s07-simeon-servant-light",
@@ -140,7 +146,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Лк. 2:32 «свет к просвещению язычников» = Ис. 42:6; 49:6 о Рабе Господнем. Ключ 3."
     },
     {
       "publication_id": "lordchrist-quiz-s07-galatians4-woman-and-law",
@@ -158,7 +165,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Гал. 4:4–5: «родился от жены, подчинился закону… чтобы искупить подзаконных». Ключ 1."
     },
     {
       "publication_id": "lordchrist-quiz-s07-philippians2-kenosis-grammar",
@@ -176,7 +184,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Флп. 2:7 способ кенозиса — причастия «приняв образ раба, сделавшись подобным человекам», не утрата божественности. Ключ 2."
     },
     {
       "publication_id": "lordchrist-quiz-s07-titus2-two-epiphanies",
@@ -194,7 +203,13 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Тит. 2:11 ἐπεφάνη ἡ χάρις; 2:13 τὴν ἐπιφάνειαν τῆς δόξης — один корень на оба пришествия. Ключ 1."
     }
-  ]
+  ],
+  "substantive_agent_verification_20261226": {
+    "scope": "Каждая из 10 карточек перепроверена агентом по первичным свидетельствам (греческий текст LXX/NT; Chronograph 354; Августин De Trin. IV.5.9; Кассиан Coll. X.2 дословно; Златоуст, слово на Рождество; Иосиф Ant. 18.1; Brenton/LXX2012 Ис. 9:6; Oxford Handbook of Christmas, гл. 2). Это НЕ человеческий signoff: все проверки ниже остаются false.",
+    "result": "10/10 подтверждены, спецификация не менялась; коррекционная цифра digest в записке об Исаии устарела — пересчёт даёт c7054345….",
+    "authorization_blocker": "Код разрешает owner_publish_first только S04/S05; независимый маршрут требует APPROVED-ревью второго MEMBER/COLLABORATOR на смердженном PR (в репозитории единственный collaborator — владелец, он же автор PR). Остаётся: либо владелец записывает publish-first решение по S06/S07 (политика issuecomment 7907733184), после чего код расширяется пином merged-PR и строятся runtime; либо добавляется независимый ревьюер."
+  }
 }

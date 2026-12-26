@@ -4,7 +4,7 @@
   "preparation_only": true,
   "series_id": "lordchrist-quiz-series-06",
   "approval_state": "pending_independent_human_review",
-  "candidate_digest": "sha256:bcf9a0f68f532728c9d8bedfeb8cae2b4a6c199cc1fe023befbcdcbbd13047f9",
+  "candidate_digest": "sha256:8d9f6b3d99d2355a44848513221b5dc6fb43603ebfebfefeac087be81aa428af",
   "generated_at_utc": "2026-12-26",
   "instructions": [
     "This skeleton is NOT an editorial signoff and grants no execution authority.",
@@ -32,7 +32,8 @@
         "post_vote_explanation_checked": false,
         "source_context_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Chronograph 354: Fasti civiles — 25 XII «N. Invicti»; Depositio martyrum — «natus Christus in Betleem Iudeae». Ключ 1 единственно верен."
     },
     {
       "publication_id": "lordchrist-quiz-s06-micah-david-shepherd",
@@ -50,7 +51,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Мф. 2:6 LXX дословно повторяет 2 Цар. 5:2 («пасти народ Мой, Израиля») о Давиде; прочие опции — иные мотивы. Ключ 0."
     },
     {
       "publication_id": "lordchrist-quiz-s06-augustine-march25-dec25",
@@ -68,11 +70,12 @@
         "post_vote_explanation_checked": false,
         "source_context_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Августин, De Trin. IV.5.9: зачатие и страдание Христа — 25 марта, рождение — 25 декабря. Ключ 2; объяснение честно оговаривает, что это предание, не доказательство."
     },
     {
       "publication_id": "lordchrist-quiz-s06-magi-paidion-brephos",
-      "source_sha256": "sha256:5963fad8136ee8042547b920f9c6292c36ed592ce35afb0e60b7ae52eaf3730a",
+      "source_sha256": "sha256:a82eea4de3bcbafce930fbc44e2128d7b997bfd8dc1d6d8b94f6ba5ea5f4188a",
       "scheduled_at": "2027-01-04T15:00:00+03:00",
       "status": "pending_independent_review",
       "reviewer_type": null,
@@ -86,7 +89,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "ИСПРАВЛЕНО 2026-12-26: прежняя опция [1] (Лк. 2:43 παιδίон о 12-летнем) была истинной предпосылкой и давала второй защищаемый ответ. Заменена на ложную посылку «Матфей называет βρέφος». Опция [0] также ложна: Лк. 1:41 — βρέφος, не παιδίон. Ключ 3: Лк. 2:16 βρέφος → 2:17 παιδίον."
     },
     {
       "publication_id": "lordchrist-quiz-s06-katalyma-pandocheion",
@@ -104,7 +108,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Лк. 22:11 κατάλυμα — гостевая комната; Лк. 10:34 πανδοχεῖον — платный постоялый двор. Ключ 1."
     },
     {
       "publication_id": "lordchrist-quiz-s06-dionysius-anno-domini",
@@ -122,7 +127,8 @@
         "post_vote_explanation_checked": false,
         "source_context_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Дионисий Малый (525) в пасхальных таблицах заменил эру Диоклетиана (таблицы Кирилла) счётом от воплощения. Ключ 3."
     },
     {
       "publication_id": "lordchrist-quiz-s06-anna-84-years",
@@ -140,7 +146,8 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Лк. 2:37 греч. допускает оба чтения (возраст 84 / срок вдовства 84); вопрос спрашивает именно о синтаксической развилке, ключ 2 единственен."
     },
     {
       "publication_id": "lordchrist-quiz-s06-luke-acts-censuses",
@@ -159,7 +166,8 @@
         "post_vote_explanation_checked": false,
         "source_context_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Деян. 5:37 + Jos. Ant. 18.1: перепись 6 г. и мятеж Иуды Галилеянина; Лк. 2:2 выделяет отдельную перепись. Ключ 0."
     },
     {
       "publication_id": "lordchrist-quiz-s06-december-25-theories",
@@ -177,7 +185,8 @@
         "post_vote_explanation_checked": false,
         "source_context_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Две стандартные гипотезы (вычислительная от 25 марта; полемика с Sol Invictus); опция [3] переставляет основания местами. Ключ 2; объяснение сохраняет открытость спора."
     },
     {
       "publication_id": "lordchrist-quiz-s06-matthew2-prophets-plural",
@@ -195,7 +204,13 @@
         "three_distractors_checked": false,
         "post_vote_explanation_checked": false
       },
-      "distractor_rejections": []
+      "distractor_rejections": [],
+      "agent_verification_note": "Мф. 2:23 «через пророков» (мн. ч.) в отличие от единственного у остальных цитат гл. 1–2. Ключ 1."
     }
-  ]
+  ],
+  "substantive_agent_verification_20261226": {
+    "scope": "Каждая из 10 карточек перепроверена агентом по первичным свидетельствам (греческий текст LXX/NT; Chronograph 354; Августин De Trin. IV.5.9; Кассиан Coll. X.2 дословно; Златоуст, слово на Рождество; Иосиф Ant. 18.1; Brenton/LXX2012 Ис. 9:6; Oxford Handbook of Christmas, гл. 2). Это НЕ человеческий signoff: все проверки ниже остаются false.",
+    "result": "9/10 без изменений; 1 дефект исправлен в спецификации (см. примечание к пункту).",
+    "authorization_blocker": "Код разрешает owner_publish_first только S04/S05; независимый маршрут требует APPROVED-ревью второго MEMBER/COLLABORATOR на смердженном PR (в репозитории единственный collaborator — владелец, он же автор PR). Остаётся: либо владелец записывает publish-first решение по S06/S07 (политика issuecomment 7907733184), после чего код расширяется пином merged-PR и строятся runtime; либо добавляется независимый ревьюер."
+  }
 }
