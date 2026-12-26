@@ -6,9 +6,9 @@
   "release_authorized": false,
   "provider_writes_authorized": false,
   "predecessor_release_id": "lordchrist-quote-v9-christmas-2026",
-  "predecessor_queue_digest": null,
+  "predecessor_queue_digest": "sha256:f158ec282ddd4206dda5210391a955a097f3f706310fc087bbdecbd5c1cae999",
   "predecessor_ledger_sha256": null,
-  "calendar_note": "PROPOSED (NOT APPROVED / NOT ACTIVE) 2-card reserve continuation after v9 completes (do NOT activate until v9 finishes with verified terminal protected ledger SHA-256). 0 collisions with v9 (24.12 20:00 -> 26.12 20:00 MSK), QUIZ Series 05 (even days 15:00 MSK), and Charnock V4 (Tue/Fri 12:05-13:59 MSK).",
+  "calendar_note": "PROPOSED reserve continuation after v9 completes on the shifted calendar (31 Dec morning/evening MSK); do NOT activate until v9 finishes with verified terminal protected ledger SHA-256 bound into the v10 queue. 0 collisions with shifted v9 (28.12 evening -> 30.12 evening MSK), QUIZ Series 05 (even days 15:00 MSK), and Charnock V4 (Tue/Fri 12:05-13:59 MSK).",
   "posts": [
     {
       "publication_id": "lordchrist-christmas-a18-alt",
@@ -39,12 +39,12 @@
   ],
   "calendar_slots": [
     {
-      "scheduled_on": "2026-12-27",
+      "scheduled_on": "2026-12-31",
       "slot": "morning",
       "publication_id": "lordchrist-christmas-a18-alt"
     },
     {
-      "scheduled_on": "2026-12-27",
+      "scheduled_on": "2026-12-31",
       "slot": "evening",
       "publication_id": "lordchrist-christmas-a33-alt"
     }

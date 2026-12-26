@@ -62,6 +62,12 @@ QUOTE_V8_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v8-queue.json"
 QUOTE_V8_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v8-review.json"
 QUOTE_V8_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v8-publication-ledger.json"
 QUOTE_V8_REQUIRED_PREDECESSORS = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
+QUOTE_V9_CANDIDATE_PATH = "content/telegram/lordchrist/quote-batch-v9-candidate.json"
+QUOTE_V9_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-v9-activation.json"
+QUOTE_V9_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v9-queue.json"
+QUOTE_V9_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v9-review.json"
+QUOTE_V9_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v9-publication-ledger.json"
+QUOTE_V9_RELEASE_ID = "lordchrist-quote-v9-christmas-2026"
 QUOTE_ACTIVATION_SCHEMA = "video-channel-manager.lordchrist-quote-batch-activation"
 MAX_DAILY_QUOTES = 3
 _VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
@@ -928,6 +934,193 @@ def _load_v8_quote_track(
     return v8_queue_payload, v8_review_payload, v8_ledger_payload, history_entries
 
 
+def _v9_evidence_unknown(reason: str) -> DispatchDecision:
+    return DispatchDecision(lane="quote-batch", action="evidence_unknown", reason=reason)
+
+
+def _load_v9_quote_track(
+    client: GitHubClient,
+    *,
+    main_sha: str,
+    now_utc: datetime,
+    activation_payload: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, Any]]] | DispatchDecision:
+    v8_activation_payload = _read_optional_repo_json(client, QUOTE_V8_ACTIVATION_PATH, ref=main_sha)
+    if v8_activation_payload is None:
+        return _v9_evidence_unknown("v9_requires_active_v8_activation")
+    v8_inputs = _load_v8_quote_track(
+        client,
+        main_sha=main_sha,
+        now_utc=now_utc,
+        activation_payload=v8_activation_payload,
+    )
+    if isinstance(v8_inputs, DispatchDecision):
+        return v8_inputs
+    v8_queue_payload, _v8_review_payload, v8_ledger_payload, v7_history_entries = v8_inputs
+    _v8_ledger_checked, v8_ledger_raw = _read_repo_json_with_raw(client, QUOTE_V8_LEDGER_PATH, ref=STATE_BRANCH)
+    raw_v8_posts = v8_queue_payload.get("posts")
+    known_v8_publication_ids = (
+        {
+            post["publication_id"]
+            for post in raw_v8_posts
+            if isinstance(post, dict) and isinstance(post.get("publication_id"), str)
+        }
+        if isinstance(raw_v8_posts, list)
+        else set()
+    )
+    v8_history_entries, v8_history_error = _preflight_quote_ledger_entries(
+        v8_ledger_payload.get("entries"),
+        now_utc=now_utc,
+        predecessor_track=True,
+        known_publication_ids=known_v8_publication_ids,
+    )
+    if v8_history_error is not None:
+        return v8_history_error
+    if v8_history_entries is None:
+        return _v9_evidence_unknown("invalid_v8_ledger_entries")
+    raw_v8_entries = v8_ledger_payload.get("entries")
+    if isinstance(raw_v8_posts, list) and isinstance(raw_v8_entries, dict):
+        for post in raw_v8_posts:
+            if not isinstance(post, dict):
+                continue
+            publication_id = post.get("publication_id")
+            if not isinstance(publication_id, str):
+                continue
+            entry = raw_v8_entries.get(publication_id)
+            if not isinstance(entry, dict):
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"v9_predecessor_missing:{publication_id}",
+                    publication_id=publication_id,
+                )
+            state = str(entry.get("state", ""))
+            effect = str(entry.get("provider_effect", ""))
+            message_id = entry.get("message_id")
+            if (
+                state != "published"
+                or effect != "verified"
+                or message_id is None
+                or (type(message_id) is int and message_id <= 0)
+                or entry.get("published_at_utc") is None
+            ):
+                return DispatchDecision(
+                    lane="quote-batch",
+                    action="blocked",
+                    reason=f"v9_predecessor_not_verified:{publication_id}:{state}:{effect}",
+                    publication_id=publication_id,
+                )
+    v8_digest = v8_ledger_payload.get("queue_digest")
+    if not isinstance(v8_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", v8_digest) is None:
+        return _v9_evidence_unknown("v9_predecessor_queue_digest_invalid")
+    v9_queue_payload = _read_repo_json(client, QUOTE_V9_QUEUE_PATH, ref=main_sha)
+    if v9_queue_payload.get("predecessor_queue_digest") != v8_digest:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="v9_predecessor_queue_digest_mismatch",
+        )
+    v9_review_payload, v9_review_raw = _read_repo_json_with_raw(client, QUOTE_V9_REVIEW_PATH, ref=main_sha)
+    candidate_payload = _read_repo_json(client, QUOTE_V9_CANDIDATE_PATH, ref=main_sha)
+    v9_ledger_payload = _read_optional_repo_json(client, QUOTE_V9_LEDGER_PATH, ref=STATE_BRANCH)
+    if v9_ledger_payload is None:
+        return DispatchDecision(lane="quote-batch", action="blocked", reason="v9_ledger_not_initialized")
+    if (
+        not _has_exact_v1_schema_version(v9_queue_payload)
+        or not _has_exact_v1_schema_version(v9_review_payload.get("calendar"))
+        or not _has_exact_v1_schema_version(v9_ledger_payload)
+        or v9_queue_payload.get("provider_writes_authorized", False) is not False
+    ):
+        return _v9_evidence_unknown("invalid_v9_release_contract_schema")
+    v9_entries, v9_entries_error = _preflight_quote_ledger_entries(
+        v9_ledger_payload.get("entries"),
+        now_utc=now_utc,
+    )
+    if v9_entries_error is not None:
+        return v9_entries_error
+    if v9_entries is None:
+        return _v9_evidence_unknown("invalid_v9_ledger_entries")
+    if v9_ledger_payload.get("predecessor_queue_digest") != v8_digest:
+        return DispatchDecision(
+            lane="quote-batch",
+            action="blocked",
+            reason="v9_ledger_predecessor_digest_mismatch",
+        )
+
+    try:
+        v8_queue = QuoteBatchQueue.model_validate(v8_queue_payload)
+        v9_activation = QuoteBatchActivation.model_validate(activation_payload)
+        v9_queue = QuoteBatchQueue.model_validate(v9_queue_payload)
+        v9_calendar = QuoteBatchCalendar.model_validate(v9_review_payload.get("calendar"))
+        v9_ledger = QuoteBatchLedger.model_validate(v9_ledger_payload)
+    except (TypeError, ValueError):
+        return _v9_evidence_unknown("invalid_v9_release_contract_schema")
+
+    try:
+        validate_batch_calendar(v9_calendar, v9_queue)
+        require_reviewed_calendar_binding(v9_calendar, v9_queue, v9_review_raw)
+    except (TypeError, ValueError):
+        return _v9_evidence_unknown("invalid_v9_review_calendar_binding")
+
+    if (
+        {post.publication_id for post in v9_queue.posts} & {post.publication_id for post in v8_queue.posts}
+        or {post.research_id for post in v9_queue.posts} & {post.research_id for post in v8_queue.posts}
+        or {post.source_span_sha256 for post in v9_queue.posts} & {post.source_span_sha256 for post in v8_queue.posts}
+        or {post.translation_sha256 for post in v9_queue.posts} & {post.translation_sha256 for post in v8_queue.posts}
+    ):
+        return _v9_evidence_unknown("v9_queue_repeats_v8_predecessor_content")
+    v8_intent_ids = {
+        entry.intent_id
+        for entry in v8_history_entries
+        if isinstance(entry, dict) and isinstance(entry.get("intent_id"), str)
+    }
+    v9_intent_ids = {entry.intent_id for entry in v9_ledger.entries.values() if entry.intent_id is not None}
+    if v8_intent_ids & v9_intent_ids:
+        return _v9_evidence_unknown("v9_ledger_repeats_v8_predecessor_intent")
+
+    if (
+        v9_activation.release_id != v9_queue.release_id
+        or v9_activation.queue_digest != v9_queue.digest
+        or v9_activation.review_sha256 != sha256_prefixed(v9_review_raw)
+        or not _review_items_match(
+            v9_queue,
+            v9_review_payload,
+            v9_activation,
+            review_raw=v9_review_raw,
+            now_utc=now_utc,
+        )
+        or not _quote_batch_ledger_matches(v9_queue, v9_ledger)
+    ):
+        return _v9_evidence_unknown("invalid_v9_activation_or_ledger_binding")
+
+    if (
+        candidate_payload.get("schema_name") != "video-channel-manager.lordchrist-quote-batch-staged-candidate"
+        or type(candidate_payload.get("schema_version")) is not int
+        or candidate_payload.get("schema_version") != 1
+        or candidate_payload.get("release_state") != "provider_inert_candidate"
+        or candidate_payload.get("release_authorized") is not False
+        or candidate_payload.get("provider_writes_authorized") is not False
+        or candidate_payload.get("predecessor_ledger_sha256") is not None
+        or candidate_payload.get("project_key") != v9_queue.project_key
+        or candidate_payload.get("channel_username") != v9_queue.channel_username
+        or v9_queue.release_id != QUOTE_V9_RELEASE_ID
+        or v9_queue.release_id != candidate_payload.get("release_id")
+        or candidate_payload.get("predecessor_release_id") != v8_queue.release_id
+        or candidate_payload.get("predecessor_queue_digest") != v8_queue.digest
+        or v9_queue.predecessor_queue_digest != v8_queue.digest
+        or v9_queue.predecessor_ledger_sha256 != sha256_prefixed(v8_ledger_raw)
+        or not _exact_json_value_match(
+            [post.model_dump(mode="json") for post in v9_queue.posts], candidate_payload.get("posts")
+        )
+        or not _exact_json_value_match(
+            [slot.model_dump(mode="json") for slot in v9_calendar.slots], candidate_payload.get("calendar_slots")
+        )
+    ):
+        return _v9_evidence_unknown("v9_queue_differs_from_inert_candidate_or_predecessor")
+
+    return v9_queue_payload, v9_review_payload, v9_ledger_payload, [*v7_history_entries, *v8_history_entries]
+
+
 def _evaluate_quote_batch(
     client: GitHubClient,
     *,
@@ -938,9 +1131,32 @@ def _evaluate_quote_batch(
     slot = resolve_quote_slot(now_utc)
     if slot is None:
         return DispatchDecision(lane="quote-batch", action="noop", reason="outside_open_quote_slot")
+    v9_activation = _read_optional_repo_json(client, QUOTE_V9_ACTIVATION_PATH, ref=main_sha)
     v8_activation = _read_optional_repo_json(client, QUOTE_V8_ACTIVATION_PATH, ref=main_sha)
     history_entries: list[dict[str, Any]] = []
-    if v8_activation is not None:
+    if v9_activation is not None:
+        if v9_activation.get("schema_name") != QUOTE_ACTIVATION_SCHEMA:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="evidence_unknown",
+                reason="invalid_v9_activation_schema",
+            )
+        if v9_activation.get("automatic_execution") is not True:
+            return DispatchDecision(
+                lane="quote-batch",
+                action="blocked",
+                reason="v9_automatic_execution_disabled",
+            )
+        v9_inputs = _load_v9_quote_track(
+            client,
+            main_sha=main_sha,
+            now_utc=now_utc,
+            activation_payload=v9_activation,
+        )
+        if isinstance(v9_inputs, DispatchDecision):
+            return v9_inputs
+        queue, review, ledger, history_entries = v9_inputs
+    elif v8_activation is not None:
         if v8_activation.get("schema_name") != QUOTE_ACTIVATION_SCHEMA:
             return DispatchDecision(
                 lane="quote-batch",
@@ -1001,7 +1217,7 @@ def _evaluate_quote_batch(
     boundary_reason = quote_calendar_boundary_block_reason(calendar_slots)
     if boundary_reason is not None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason=boundary_reason)
-    if v8_activation is None:
+    if v9_activation is None and v8_activation is None:
         _, ledger_error = _preflight_quote_ledger_entries(
             entries,
             now_utc=now_utc,

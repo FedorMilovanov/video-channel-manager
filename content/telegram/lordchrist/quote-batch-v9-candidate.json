@@ -8,7 +8,7 @@
   "predecessor_release_id": "lordchrist-quote-v8-christmas-2026",
   "predecessor_queue_digest": "sha256:1e9f7e0c807e1f62c88293260aba3f112c75d17db2b86e2305878ec48ecc1769",
   "predecessor_ledger_sha256": null,
-  "calendar_note": "PROPOSED (NOT APPROVED / NOT ACTIVE) 6-card continuation after v8 actually finishes (do NOT activate based on calendar date alone — requires verified terminal v8 protected ledger SHA-256). A21 deferred to deferred_items due to non-standalone leading 'Это'. 0 collisions with QUIZ Series 05 (22/24/26/... 15:00 MSK) and Charnock V4 (Tue/Fri 12:05-13:59 MSK).",
+  "calendar_note": "ACTIVATED 2026-12-26: calendar shifted +4 days from the staged 24-26 Dec proposal because v8 finished 2026-12-24 and the v9 writer track was not yet live; dates are 28 Dec evening, 29 Dec morning/midday/evening, 30 Dec morning/evening MSK. Predecessor is the verified terminal v8 protected ledger. A21 remains deferred (non-standalone leading 'Это').",
   "boundary_check_note": "partial_start_requires_adjacent_calendar_and_verified_morning_receipt",
   "posts": [
     {
@@ -92,32 +92,32 @@
   ],
   "calendar_slots": [
     {
-      "scheduled_on": "2026-12-24",
+      "scheduled_on": "2026-12-28",
       "slot": "evening",
       "publication_id": "lordchrist-christmas-a17"
     },
     {
-      "scheduled_on": "2026-12-25",
+      "scheduled_on": "2026-12-29",
       "slot": "morning",
       "publication_id": "lordchrist-christmas-a09"
     },
     {
-      "scheduled_on": "2026-12-25",
+      "scheduled_on": "2026-12-29",
       "slot": "midday",
       "publication_id": "lordchrist-christmas-a25"
     },
     {
-      "scheduled_on": "2026-12-25",
+      "scheduled_on": "2026-12-29",
       "slot": "evening",
       "publication_id": "lordchrist-christmas-a52-alt"
     },
     {
-      "scheduled_on": "2026-12-26",
+      "scheduled_on": "2026-12-30",
       "slot": "morning",
       "publication_id": "lordchrist-christmas-a13"
     },
     {
-      "scheduled_on": "2026-12-26",
+      "scheduled_on": "2026-12-30",
       "slot": "evening",
       "publication_id": "lordchrist-christmas-a50"
     }

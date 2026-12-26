@@ -115,6 +115,8 @@ class FakeGitHubClient:
             return {"ref": "refs/heads/main", "object": {"sha": self.main_sha, "type": "commit"}}
         if path.startswith(f"contents/{cd.QUOTE_V8_ACTIVATION_PATH}?"):
             raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
+        if path.startswith(f"contents/{cd.QUOTE_V9_ACTIVATION_PATH}?"):
+            raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
         if path.startswith(f"contents/{cd.QUOTE_ACTIVATION_PATH}?"):
             raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]
         if path.startswith(f"contents/{cd.QUOTE_QUEUE_PATH}?"):
