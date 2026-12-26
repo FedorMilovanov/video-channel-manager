@@ -1,0 +1,101 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-production-release",
+  "schema_version": 1,
+  "release_id": "lordchrist-history-cycle-2027-01-christmas-live-v1",
+  "owning_issue": 561,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "chat_id": -1001295216957,
+  "chat_username": "lordchrist",
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "state_branch": "state/lordchrist-telegram",
+  "cycle_id": "history-cycle-2027-01-christmas-v1",
+  "cycle_start_date_moscow": "2027-01-18",
+  "publication_ids": [
+    "lordchrist-history-spurgeon-emmanuel-1854",
+    "lordchrist-history-spurgeon-first-carol-1857",
+    "lordchrist-history-watson-born-of-virgin-1692",
+    "lordchrist-history-calvin-god-man-institutes",
+    "lordchrist-history-booth-reign-grace-infinite",
+    "lordchrist-history-dionysius-anno-domini",
+    "lordchrist-history-augustine-march-to-december",
+    "lordchrist-history-julian-calendar-shift",
+    "lordchrist-history-december25-theories"
+  ],
+  "scheduled_dates_moscow": [
+    "2027-01-18",
+    "2027-01-20",
+    "2027-01-23",
+    "2027-01-25",
+    "2027-01-27",
+    "2027-01-30",
+    "2027-02-01",
+    "2027-02-03",
+    "2027-02-06"
+  ],
+  "schedule": {
+    "timezone": "Europe/Moscow",
+    "local_time": "19:17",
+    "iso_weekdays": [
+      1,
+      3,
+      6
+    ],
+    "freshness_minutes": 120
+  },
+  "provider_writes_authorized": true,
+  "authorization_basis": "Owner instruction 2026-12-26: release the reviewed historical research articles immediately and tightly; this Christmas cycle follows the cycle-02 archival successor in the same 19:17 Europe/Moscow Mon/Wed/Sat lane. The first post is an out-of-band manual canary; recurring publication remains inert until its exact verified message receives separate editorial approval (APPROVE-HISTORY workflow).",
+  "activation_policy": "verified_canary_then_exact_schedule",
+  "editorial_approval_required": true,
+  "canary_out_of_band": true,
+  "canary_publication_id": "lordchrist-history-spurgeon-emmanuel-1854",
+  "canary_not_before_moscow": "2026-12-27T19:00:00+03:00",
+  "canary_not_after_moscow": "2027-01-17T18:30:00+03:00",
+  "recurring_publication_ids": [
+    "lordchrist-history-spurgeon-first-carol-1857",
+    "lordchrist-history-watson-born-of-virgin-1692",
+    "lordchrist-history-calvin-god-man-institutes",
+    "lordchrist-history-booth-reign-grace-infinite",
+    "lordchrist-history-dionysius-anno-domini",
+    "lordchrist-history-augustine-march-to-december",
+    "lordchrist-history-julian-calendar-shift",
+    "lordchrist-history-december25-theories"
+  ],
+  "recurring_scheduled_dates_moscow": [
+    "2027-01-18",
+    "2027-01-20",
+    "2027-01-23",
+    "2027-01-25",
+    "2027-01-27",
+    "2027-01-30",
+    "2027-02-01",
+    "2027-02-03"
+  ],
+  "max_provider_attempts_per_publication": 1,
+  "blind_mutation_retries": 0,
+  "max_combined_verified_per_day_moscow": 2,
+  "backfill_policy": "none",
+  "media_policy": "text_only_until_exact_transport_bytes_are_bound",
+  "replenishment_guard_remaining": 1,
+  "manifest": {
+    "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/manifest.json",
+    "git_blob_sha": "190c99ee80ed6e7c350eea453943a2837e0f736a"
+  },
+  "second_pass_verification": {
+    "path": "content/telegram/lordchrist/historical-editorial/v1/verification/second-pass-christmas-2026-12-26.json",
+    "git_blob_sha": "bc156608c940ae0546540cfeb7b2368c12d4b3ea"
+  },
+  "profile": {
+    "path": "content/telegram/channels/lordchrist-rich.json",
+    "git_blob_sha": "d9aa04313825c11906e18a043267068feccb3c95"
+  },
+  "legacy_profile": {
+    "path": "content/telegram/channels/lordchrist.json",
+    "git_blob_sha": "33ac149116a7d1c6862a1b8e2b8d39f09925f72d"
+  },
+  "target_binding": {
+    "path": "content/telegram/channels/lordchrist-rich-target-binding.json",
+    "git_blob_sha": "26efd9956ae634416f288e323e23f7bd2de32a3d"
+  }
+}

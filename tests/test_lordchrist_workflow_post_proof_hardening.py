@@ -17,6 +17,7 @@ SHORTS4_WORKFLOW = WORKFLOWS_DIR / "lordchrist-shorts4-publisher.yml"
 CHARNOCK_CORRECTION_WORKFLOW = WORKFLOWS_DIR / "lordchrist-charnock-corrections.yml"
 CHARNOCK_SCHEDULE_WORKFLOW = WORKFLOWS_DIR / "lordchrist-charnock-scheduled-reissue.yml"
 CHARNOCK_EDITORIAL_WORKFLOW = WORKFLOWS_DIR / "lordchrist-charnock-editorial-correction.yml"
+HISTORICAL_CHRISTMAS_WORKFLOW = WORKFLOWS_DIR / "lordchrist-historical-christmas-poster.yml"
 EXPECTED_LOCK_PARTICIPANTS = {
     WORKFLOW,
     RECOVERY_WORKFLOW,
@@ -28,6 +29,7 @@ EXPECTED_LOCK_PARTICIPANTS = {
     CHARNOCK_CORRECTION_WORKFLOW,
     CHARNOCK_SCHEDULE_WORKFLOW,
     CHARNOCK_EDITORIAL_WORKFLOW,
+    HISTORICAL_CHRISTMAS_WORKFLOW,
 }
 
 
@@ -84,7 +86,7 @@ def test_lordchrist_scheduler_queues_pending_runs_without_cancelling_active_run(
 def test_lordchrist_scheduler_retires_expired_windows_and_pins_runner() -> None:
     text = workflow_text()
     assert 'cron: "0 7 * * *"' not in text  # retired old quote-v4
-    assert 'cron: "17 16 * * 1,3,6"' not in text  # expired historical cycle
+    assert text.count('cron: "17 16 * * 1,3,6"') == 1  # archival successor lane (owner-approved 2026-12-26)
     assert 'cron: "0 18 * * 2,5,0"' not in text  # retired old quote-v4
     assert 'cron: "17 21 * * *"' not in text
     # These expressions are already the UTC form of the Moscow windows
@@ -102,9 +104,9 @@ def test_lordchrist_provider_paths_require_exact_current_main_ci_before_mutation
     assert "Require current-main exact-SHA repository CI proof" in text
     assert "Re-prove current-main CI immediately before Telegram mutation" in text
     assert "Require exact current-main CI before historical state intent" in text
-    assert text.count("telegram_github_quality_gate") == 3
-    assert text.count("--workflow ci.yml") == 3
-    assert text.count('--sha "$GITHUB_SHA"') == 3
+    assert text.count("telegram_github_quality_gate") == 4
+    assert text.count("--workflow ci.yml") == 4
+    assert text.count('--sha "$GITHUB_SHA"') == 4
 
     initial_quality = text.index("Require current-main exact-SHA repository CI proof")
     preflight = text.index("Read-only bot and channel preflight")

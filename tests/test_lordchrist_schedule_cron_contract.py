@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "lordchrist-telegram-poster.yml"
 SCHEDULE = ROOT / "content" / "telegram" / "lordchrist" / "production-schedule.json"
@@ -41,25 +43,37 @@ def _eligible_day(cron: str) -> datetime:
     return day
 
 
-def test_expired_historical_cycle_is_manual_only_until_a_new_release() -> None:
+def test_expired_historical_v2_cycle_is_superseded_by_scheduled_archival_successor() -> None:
     workflow = _workflow()
-    release_path = (
-        ROOT
-        / "content"
-        / "telegram"
-        / "lordchrist"
-        / "historical-editorial"
-        / "v1"
-        / "production-release-2026-09-cycle-02.json"
-    )
-    release = json.loads(release_path.read_text(encoding="utf-8"))
+    base = ROOT / "content" / "telegram" / "lordchrist" / "historical-editorial" / "v1"
+    release = json.loads((base / "production-release-2026-09-cycle-02.json").read_text(encoding="utf-8"))
+    successor = json.loads((base / "production-release-2026-12-cycle-02-v3-archival.json").read_text(encoding="utf-8"))
 
-    assert _workflow_crons() == []
+    # The only cron in this workflow is the owner-approved archival successor
+    # lane: Mon/Wed/Sat 19:17 Europe/Moscow = 16:17 UTC.
+    assert _workflow_crons() == ["17 16 * * 1,3,6"]
     assert "workflow_dispatch:" in workflow
-    assert "- cron:" not in workflow
     assert release["backfill_policy"] == "none"
     assert max(release["scheduled_dates_moscow"]) == "2026-10-03"
     assert release["schedule"]["freshness_minutes"] == 120
+    assert successor["provider_writes_authorized"] is True
+    assert successor["cycle_start_date_moscow"] == "2026-12-28"
+    assert successor["scheduled_dates_moscow"] == [
+        "2026-12-28",
+        "2026-12-30",
+        "2027-01-02",
+        "2027-01-04",
+        "2027-01-06",
+        "2027-01-09",
+        "2027-01-11",
+        "2027-01-13",
+    ]
+    assert successor["schedule"] == {
+        "timezone": "Europe/Moscow",
+        "local_time": "19:17",
+        "iso_weekdays": [1, 3, 6],
+        "freshness_minutes": 120,
+    }
 
 
 def _job_condition(job: str) -> str:
@@ -76,7 +90,7 @@ def test_historical_rich_job_is_manual_only_for_the_exact_canary() -> None:
     historical = _job_condition("historical-rich")
     publish_next = _job_condition("publish-next")
 
-    assert _workflow_crons() == []
+    assert _workflow_crons() == ["17 16 * * 1,3,6"]
     assert "github.event_name == 'workflow_dispatch'" in historical
     assert "github.event_name == 'schedule'" not in historical
     assert "inputs.action == 'publish'" in historical
@@ -84,6 +98,31 @@ def test_historical_rich_job_is_manual_only_for_the_exact_canary() -> None:
     assert "startsWith(" not in historical
     assert re.search(r"(?m)^\s+false &&\s*$", publish_next)
     assert "workflow_dispatch:" in workflow
+
+
+def test_historical_archival_job_is_the_only_scheduled_historical_lane() -> None:
+    workflow = _workflow()
+    archival = _job_condition("historical-archival")
+
+    assert "github.event_name == 'schedule'" in archival
+    assert "inputs.action == 'publish'" in archival
+    assert "production-release-2026-12-cycle-02-v3-archival.json" in workflow
+    assert "publication-ledger.json" in workflow
+    assert workflow.count("group: lordchrist-telegram-publisher") == 1
+
+
+def test_historical_christmas_workflow_is_the_scheduled_christmas_lane() -> None:
+    workflow_path = ROOT / ".github/workflows/lordchrist-historical-christmas-poster.yml"
+    workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
+    triggers = workflow[True]
+    assert triggers["schedule"] == [{"cron": "17 16 * * 1,3,6"}]
+    jobs = workflow["jobs"]
+    assert list(jobs) == ["historical-christmas"]
+    env = jobs["historical-christmas"]["env"]
+    assert env["HISTORICAL_RELEASE_PATH"].endswith("production-release-2027-01-christmas-cycle.json")
+    assert env["HISTORICAL_LEDGER_RELATIVE_PATH"].endswith("publication-ledger-christmas-2027.json")
+    job = jobs["historical-christmas"]
+    assert job["env"]["HISTORICAL_INTENT_PATH"].endswith("christmas-intent.json")
 
 
 def test_cron_fire_time_matches_the_declared_moscow_slot_time() -> None:

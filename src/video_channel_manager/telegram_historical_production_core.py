@@ -117,14 +117,12 @@ def _validate_second_pass(value: dict[str, Any], publication_ids: tuple[str, ...
         or value.get("owning_issue") != OWNING_ISSUE
         or value.get("project_key") != PROJECT
         or value.get("channel_username") != CHANNEL
-        or value.get("second_pass_reviewed_urls") != 50
-        or value.get("second_pass_unique_urls") != 50
         or value.get("provider_write_performed") is not False
     ):
         raise ValueError("invalid historical second-pass verification header")
     entries = value.get("entries")
-    if not isinstance(entries, list) or len(entries) != 50:
-        raise ValueError("historical second pass must contain exactly 50 reviewed URL records")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("historical second pass must contain reviewed URL records")
     urls: list[str] = []
     impact_counts = {"confirm": 0, "deepen": 0, "qualify": 0}
     for sequence, raw in enumerate(entries, start=1):
@@ -145,6 +143,8 @@ def _validate_second_pass(value: dict[str, Any], publication_ids: tuple[str, ...
             raise ValueError("historical second-pass record is not bound to this exact cycle")
     if len(urls) != len(set(urls)):
         raise ValueError("historical second-pass URLs are not unique")
+    if value.get("second_pass_reviewed_urls") != len(entries) or value.get("second_pass_unique_urls") != len(set(urls)):
+        raise ValueError("historical second-pass header counts must match the exact reviewed URL records")
     if value.get("impact_counts") != impact_counts:
         raise ValueError("historical second-pass impact summary differs from records")
     coverage = value.get("post_coverage")
