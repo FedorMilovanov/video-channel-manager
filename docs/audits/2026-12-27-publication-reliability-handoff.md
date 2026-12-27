@@ -54,11 +54,28 @@ Coordination evidence was posted to #1452:
 - https://github.com/FedorMilovanov/video-channel-manager/pull/1452#issuecomment-8133600828
 - https://github.com/FedorMilovanov/video-channel-manager/pull/1452#issuecomment-8133607995
 
+## Scheduler/cloud/cross-track baseline
+
+- A real detached clean-main worktree at `46cef0d…` passed **270 tests** across
+  `test_lordchrist_cloud_dispatch.py`, `test_lordchrist_cloud_dispatch_safety.py`,
+  `test_lordchrist_cloud_dispatch_dry_run_workflow.py`,
+  `test_lordchrist_cloud_dispatch_v10_chain.py`, and `test_lordchrist_slot_watch.py`.
+- Existing workflow schedules, exact-slot admission, dispatch journals, active-run guards,
+  and unresolved cross-track effects were inspected read-only. No new scheduler was created.
+- PowerShell is not installed in the isolated Linux environment; Windows fallback remains
+  hosted-CI evidence rather than a local execution claim.
+
 ## Coverage follow-up
 
 - Current main register floor for `src/video_channel_manager/platforms/vk/clips_ui_inventory.py`: **94.25%**.
 - Clean-main focused `tests/test_vk_clips_ui_inventory.py`: **7 passed**, module coverage **94.771%**; the historical 94.12% deficit did not reproduce in that focused run.
-- A focused report is not a valid full ratchet run. The current main CI run `52188733897` was still queued at the last observation and must be checked before closing the CI question.
+- A full real-worktree clean-main run at `46cef0d…` completed with **8352 passed, 6 skipped,
+  27 subtests passed**. Its full coverage report contains all **361 registered modules**.
+- Full `scripts/coverage_ratchet.py` check exited **0**: total **90.7475%** against the
+  registered **90.0%** floor; `clips_ui_inventory.py` measured **94.7712%** against **94.25%**.
+  This is a valid local full-ratchet result, not a substitute for exact-head hosted CI.
+- Hosted main CI run `52188733897` was still completing/queued at the last observation; its
+  final result must be checked before using it as hosted evidence.
 
 ## Next concrete step
 
