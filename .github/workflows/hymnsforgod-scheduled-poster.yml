@@ -587,7 +587,21 @@ jobs:
           set -e
           echo "prepare exit: $prepare_status"
           [[ "$prepare_status" == "0" ]] || {
-            echo "::error title=hymnsforgod-prepare::prepare refused (exit $prepare_status); reason printed above"
+            echo "::error title=hymnsforgod-prepare::prepare refused (exit $prepare_status); capturing rejection evidence below"
+            mkdir -p .runtime
+            mv "$ENVELOPE_PATH" .runtime/prepare-envelope.json 2>/dev/null || true
+            set +e
+            python -m video_channel_manager.telegram_multichannel_cli prepare \
+              --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
+              --binding "$BINDING_PATH" --mode manual --publication-id "$PUBLICATION_ID" \
+              --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+              --github-sha "$GITHUB_SHA" --github-workflow-sha "$GITHUB_WORKFLOW_SHA" \
+              --envelope-output .runtime/prepare-diagnostic.json > .runtime/prepare-diagnostic.stdout 2> .runtime/prepare-diagnostic.stderr
+            echo "prepare-diagnostic exit: $?"
+            cat .runtime/prepare-diagnostic.stdout .runtime/prepare-diagnostic.stderr
+            grep -o '"reason": *"[^"]*"' .runtime/prepare-diagnostic.stdout | head -1 | while IFS= read -r line; do
+              echo "::error title=hymnsforgod-prepare-reason::$line"
+            done
             exit "$prepare_status"
           }
 
