@@ -1,0 +1,161 @@
+{
+  "sequence": 6,
+  "publication_id": "lordchrist-history-spurgeon-cholera-1854",
+  "topic_kind": "historical_fact",
+  "title": "Осень 1854 года: Сперджен в Лондоне, где свирепствует холера",
+  "lead": "Вспышка на Брод-стрит в августе–сентябре 1854 года застигла молодого пастора Нью-Парк-стрит Чарльза Сперджена в первый год его лондонского служения. Он отменил поездки по стране, остался в городе и ходил по домам больных — пока Джон Сноу составлял карту смертей в тех же приходах.",
+  "sections": [
+    {
+      "section_id": "outbreak",
+      "heading": "Эпидемия в квартале церкви",
+      "paragraphs": [
+        "Библиотека Сперджена описывает осень 1854 года так: только что призванный пастор Нью-Парк-стрит оказался пастором общины посреди крупной вспышки холеры в квартале Брод-стрит через реку. Сперджен сам объяснял: «Во время этой эпидемии холеры, хотя у меня было много обязательств в деревне, я отменил их, чтобы остаться в Лондоне и посещать больных и умирающих».",
+        "Вспышка на Брод-стрит произошла в августе и сентябре 1854 года, а её последствия ощущались ещё неделями и месяцами. Квартал, где собиралась церковь, не был оцеплен, и община могла продолжать собираться — вопрос стоял не о запрете, а о долге присутствия."
+      ]
+    },
+    {
+      "section_id": "ministry",
+      "heading": "Собрания и посещения",
+      "paragraphs": [
+        "Книги собраний церкви показывают непрерывную жизнь общины осенью 1854 года: среди пасторских забот Сперджен и диаконы принимали новых членов, искали отпавших, совершали Вечерю Господню. Проповедей тех дней не сохранилось — возможно, болезнь заставила изменить практику стенографирования, а пастор был слишком занят, чтобы редактировать тексты.",
+        "При этом пастор был доступен всю неделю: «Семья за семьёй звали меня к постели поражённых, и почти каждый день я должен был посещать могилу». Он посещал людей «всех званий и религий», и те, кто боялся входить в дома, с удивлением встречали его у постелей."
+      ]
+    },
+    {
+      "section_id": "investigation",
+      "heading": "Карта Сноу и отчёт комитета",
+      "paragraphs": [
+        "В те же месяцы Джон Сноу составлял «План удостоверённых смертей от холеры» в приходах Сент-Джеймс (Вестминстер) и Сент-Анна (Сохо) летом и осенью 1854 года. План вошёл в отчёт о вспышке, представленный приходскому собранию Комитетом по расследованию холеры в июле 1855 года.",
+        "Отчёт на 175 страниц подробно разбирает вспышки в центральном Лондоне 1832, 1848–1849, 1851, 1852, 1853 и особенно 1854 годов, много внимания уделяя общественной колонке на Брод-стрит, погоде, населению, жилью, санитарии и водоснабжению Сохо. Пасторские посещения и медицинская карта описывают один квартал с двух сторон."
+      ]
+    }
+  ],
+  "evidence_boundary": "Хроника служения Сперджена в 1854 году приведена по материалам Spurgeon Library со ссылками на его автобиографию; вспышка на Брод-стрит и отчёт комитета — по записям Wellcome Collection.",
+  "claims": [
+    {
+      "claim_id": "claim-cs-spurgeon-cholera-remain",
+      "claim_text": "Вспышка холеры на Брод-стрит произошла в августе–сентябре 1854 года; Сперджен отменил обязательства вне Лондона, чтобы остаться и посещать больных и умирающих.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-cholera",
+        "src-john-snow-cholera-plan-v3"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-spurgeon-cholera-congregation",
+      "claim_text": "Община Нью-Парк-стрит продолжала собираться осенью 1854 года: книги собраний фиксируют приём членов, Вечерю и пасторскую работу; проповедей тех дней не сохранилось.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-cholera",
+        "src-london-cholera-inquiry-1855-v3"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-snow-broad-street",
+      "claim_text": "Джон Сноу составил план смертей от холеры в приходах Сент-Джеймс и Сент-Анна летом и осенью 1854 года; отчёт комитета представлен приходу в июле 1855 года.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-john-snow-cholera-plan-v3",
+        "src-london-cholera-inquiry-1855-v3"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-spurgeon-cholera-duty-eval",
+      "claim_text": "Решение остаться в городе и посещать больных Сперджен сам называл долгом в час болезни и смерти; это его собственная оценка, переданная его автобиографией.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-cholera",
+        "src-john-snow-cholera-plan-v3"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs-spurgeon-cholera-remain"
+    ],
+    "lead_claim_ids": [
+      "claim-cs-spurgeon-cholera-remain",
+      "claim-cs-spurgeon-cholera-congregation"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs-spurgeon-cholera-remain"
+    ],
+    "sections": [
+      {
+        "section_id": "outbreak",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-spurgeon-cholera-remain"
+          ],
+          [
+            "claim-cs-spurgeon-cholera-remain",
+            "claim-cs-spurgeon-cholera-duty-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "ministry",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-spurgeon-cholera-congregation"
+          ],
+          [
+            "claim-cs-spurgeon-cholera-congregation",
+            "claim-cs-spurgeon-cholera-remain"
+          ]
+        ]
+      },
+      {
+        "section_id": "investigation",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-snow-broad-street"
+          ],
+          [
+            "claim-cs-snow-broad-street",
+            "claim-cs-spurgeon-cholera-congregation"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Вспышка августа–сентября 1854 года, посещения Сперджена и карта Сноу описаны по материалам Spurgeon Library и записям Wellcome Collection.",
+    "participant_position": "Сперджен исповедовал, что в час болезни и смерти пастор обязан быть на месте, посещать больных и проповедовать Евангелие без страха.",
+    "editorial_evaluation": "«Был болен, и вы посетили Меня» (Мф 25:36). Лондон 1854 года учит Церковь: присутствие у постели — часть свидетельства, а не только собраний.",
+    "scripture_refs": [
+      "Мф 25:36",
+      "Ин 10:11"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 12,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

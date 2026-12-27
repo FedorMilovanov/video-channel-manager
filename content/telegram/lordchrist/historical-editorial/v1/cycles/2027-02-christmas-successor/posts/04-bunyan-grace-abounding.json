@@ -1,0 +1,161 @@
+{
+  "sequence": 4,
+  "publication_id": "lordchrist-history-bunyan-grace-abounding",
+  "topic_kind": "biography",
+  "title": "«Благодать, изобилующая главному грешнику»: автобиография Беньяна",
+  "lead": "«Grace Abounding to the Chief of Sinners» — богословская автобиография Джона Беньяна (1628–1688), написанная в конце XVII века: путь от ранних страхов и мятежа против Бога — через борьбу с виной — к вере. Книга, которую тюремный список 1672 года не мог запретить.",
+  "sections": [
+    {
+      "section_id": "book",
+      "heading": "Книга и её издание",
+      "paragraphs": [
+        "Проект «Гутенберг» публикует «Grace Abounding» как богословскую автобиографию конца XVII века, где Беньян подробно описывает детские страхи, борьбу с грехом и виной и благодать, приведшую его к вере во Христа. Текст транскрибирован с издания Религиозного трактатного общества 1905 года — то есть современный читатель встречает Беньяна через викторианскую редакцию.",
+        "CELM напоминает цену такой передачи: автографы литературных рукописей Беньяна не сохранились, и его тексты дошли через посмертные издания. Автобиография совести — жанр, где автор говорит первым лицом, — парадоксальным образом зависит от рук чужих редакторов."
+      ]
+    },
+    {
+      "section_id": "prison",
+      "heading": "Тюрьма за спиной текста",
+      "paragraphs": [
+        "Годом раньше, чем книга стала знаменитой, архив Бедфордшира записал узника: календарь заключённых окружной тюрьмы 1672 года (HSA1672/W/20) перечисляет «John Bunnyon» среди содержащихся по writ of significavit рядом с Данном и Хейнсами. Автобиография написана человеком, чьё имя клерк писал с ошибкой в тюремном списке.",
+        "Кембриджская глава о Бедфордской тюрьме ставит эту жизнь в институциональную рамку: Беньян родился в Элстоу в ноябре 1628 года, служил в армии около 1644 года, а в 1653 году присоединился к независимой церкви Гиффорда в Бедфорде. Автобиография — голос изнутри этой рамки, а не снаружи."
+      ]
+    },
+    {
+      "section_id": "arc",
+      "heading": "Дуга совести",
+      "paragraphs": [
+        "Дуга книги, как её видит современный читатель по гутенберговскому тексту, идёт от детского мятежа и навязчивых страхов погибели — через взрослые искушения и сомнения — к принятию благодати. Беньян не смягчает ни первую, ни вторую половину пути: искренность описания отчаяния и есть доказательство изобилия благодати в названии.",
+        "Поэтому «Grace Abounding» читают как литературу совести: не житие святого без тени, а протокол борьбы, где каждая цитата Писания взвешивается против страха. Тюремный список 1672 года даёт этому протоколу внешнюю дату и внешнюю цену."
+      ]
+    }
+  ],
+  "evidence_boundary": "Идентичность и содержание книги приведены по странице Project Gutenberg (текст с издания 1905 года); тюремный список 1672 года — по архиву Бедфордшира; биографическая рамка — по кембриджской главе о Бедфордской тюрьме.",
+  "claims": [
+    {
+      "claim_id": "claim-cs-bunyan-grace-identity",
+      "claim_text": "«Grace Abounding to the Chief of Sinners» — богословская автобиография Джона Беньяна (1628–1688) конца XVII века; гутенберговский текст транскрибирован с издания Религиозного трактатного общества 1905 года.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-bunyan-relation-imprisonment-v3",
+        "src-bunyan-folger-celm"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-bunyan-grace-prison",
+      "claim_text": "Календарь заключённых Бедфордской окружной тюрьмы 1672 года (HSA1672/W/20) перечисляет «John Bunnyon» среди содержащихся по writ of significavit.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-bunyan-bedfordshire-hsa1672",
+        "src-bunyan-cambridge-prison"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-bunyan-grace-arc",
+      "claim_text": "Книга описывает путь от детских страхов и мятежа против Бога через борьбу с виной к вере и благодати как центральному событию жизни автора.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-bunyan-relation-imprisonment-v3",
+        "src-bunyan-folger-celm"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-bunyan-grace-eval",
+      "claim_text": "«Grace Abounding» читается как литература совести — протокол борьбы с виной, где каждая цитата Писания взвешивается против страха; эта характеристика принадлежит современному чтению книги.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-bunyan-relation-imprisonment-v3",
+        "src-bunyan-cambridge-prison"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs-bunyan-grace-identity"
+    ],
+    "lead_claim_ids": [
+      "claim-cs-bunyan-grace-identity",
+      "claim-cs-bunyan-grace-arc"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs-bunyan-grace-identity"
+    ],
+    "sections": [
+      {
+        "section_id": "book",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-bunyan-grace-identity"
+          ],
+          [
+            "claim-cs-bunyan-grace-identity",
+            "claim-cs-bunyan-grace-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "prison",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-bunyan-grace-prison"
+          ],
+          [
+            "claim-cs-bunyan-grace-prison",
+            "claim-cs-bunyan-grace-identity"
+          ]
+        ]
+      },
+      {
+        "section_id": "arc",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-bunyan-grace-arc"
+          ],
+          [
+            "claim-cs-bunyan-grace-arc",
+            "claim-cs-bunyan-grace-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Издание и содержание «Grace Abounding», тюремный список 1672 года и биографическая рамка Кембриджа описаны по указанным в клеймах источникам.",
+    "participant_position": "Беньян исповедовал, что благодать изобилует именно главному грешнику, а Писание нужно взвешивать против каждого страха совести.",
+    "editorial_evaluation": "«Где умножился грех, там преизбыточествует благодать» (Рим 5:20). Автобиография Беньяна учит читать собственную совесть не как приговор, а как место, где благодать доказывает своё имя.",
+    "scripture_refs": [
+      "Рим 5:20",
+      "1 Тим 1:15"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 7,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

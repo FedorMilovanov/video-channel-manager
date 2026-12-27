@@ -1,0 +1,161 @@
+{
+  "sequence": 8,
+  "publication_id": "lordchrist-history-macarthur-expository-preaching",
+  "topic_kind": "historical_fact",
+  "title": "Джон Макартур и экспозиционная проповедь: смысл текста — точно как замышлял Бог",
+  "lead": "Философия проповеди Джона Макартура, по его собственным формулировкам, неделима от убеждения в богодухновенности Писания: единственный логичный ответ на него — проповедовать экспозиционно, так, чтобы смысл отрывка был представлен «целиком и точно так, как его замышлял Бог».",
+  "sections": [
+    {
+      "section_id": "definition",
+      "heading": "Определение",
+      "paragraphs": [
+        "Центр экспозиционной проповеди имени Макартура определяет его метод двумя фразами: экспозиционная проповедь есть «провозглашение истины Божией, опосредованной проповедником», а смысл библейского отрывка должен звучать «целиком и точно так, как он был замышлен Богом». Форма проповеди подчиняется форме текста — это и есть технический смысл слова «экспозиционная».",
+        "Страница центра собирает и исторические определения: Кальвин называл проповедь публичным изъяснением Писания посланным от Бога человеком, в котором Бог присутствует в суде и благодати; Пэкер писал, что подлинная проповедь и есть экспозиционная. Макартур ставит себя в эту линию сознательно — от Кальвина через Пэкера к собственной практике."
+      ]
+    },
+    {
+      "section_id": "lineage",
+      "heading": "Пять поколений пасторов",
+      "paragraphs": [
+        "В передаче «Свидетельство жизни» (9 февраля 2004 года) Макартур рассказывает о происхождении: его дед Гарри Макартур был пастором, обратившись в двадцать с небольшим и оставив работу в Канадской железной дороге; отец проповедовал почти семьдесят лет. Пять поколений пасторов в трёх странах — так семья Макартуров описывает собственную преемственность.",
+        "Стили, по его словам, различались: дед был скорее текстовым проповедником — текст, истории и стихотворение; отец стал экспозитором, и Джон перенял отцовский образец. Линия «текстуальность → экспозиция» в семье совпадает с линией, которую центр проводит от Кальвина к Макартуру."
+      ]
+    },
+    {
+      "section_id": "seven",
+      "heading": "Семь «будь» проповедника",
+      "paragraphs": [
+        "В наборе проповедника Макартура семь наставлений перед кафедрой: будь подготовлен, будь интересен, будь библейским, будь молитвенным, будь воодушевлённым, будь авторитетным и будь актуальным. Подготовка здесь не техника, а нравственное требование: «Никогда не входи на кафедру неподготовленным» — наставление отца, передаваемое сыну дословно.",
+        "Молитвенность описана как практика недели: молитва о проповеди с начала подготовки, в субботу вечером — о воскресном утре, в воскресенье — со старейшинами и перед вечером ещё раз. Экспозиция у Макартура — не отсутствие приложения, а доверие Духу, Который приложит текст к каждому слушателю лучше, чем проповедник."
+      ]
+    }
+  ],
+  "evidence_boundary": "Определение и исторические формулы приведены по странице MacArthur Center; сведения о семье и свидетельство — по передаче Grace to You от 9 февраля 2004 года; семь наставлений — по инструментарию центра.",
+  "claims": [
+    {
+      "claim_id": "claim-cs-macarthur-definition",
+      "claim_text": "Макартур определяет экспозиционную проповедь как провозглашение истины Божией, при котором смысл отрывка представлен целиком и точно так, как его замышлял Бог.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-macarthur-expository",
+        "src-macarthur-seven-bes"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-macarthur-lineage",
+      "claim_text": "Макартур — пастор в пятом поколении: дед Гарри был текстовым проповедником, отец — экспозитором, и Джон перенял отцовский образец проповеди.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-gty-life",
+        "src-macarthur-expository"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-macarthur-seven-bes",
+      "claim_text": "Семь наставлений проповедника у Макартура: быть подготовленным, интересным, библейским, молитвенным, воодушевлённым, авторитетным и актуальным.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-macarthur-seven-bes",
+        "src-gty-life"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-macarthur-eval",
+      "claim_text": "Центр экспозиционной проповеди представляет Макартура как образец движения; эта характеристика принадлежит самому центру и приводится с атрибуцией.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-macarthur-expository",
+        "src-gty-life"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs-macarthur-definition"
+    ],
+    "lead_claim_ids": [
+      "claim-cs-macarthur-definition",
+      "claim-cs-macarthur-lineage"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs-macarthur-definition"
+    ],
+    "sections": [
+      {
+        "section_id": "definition",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-macarthur-definition"
+          ],
+          [
+            "claim-cs-macarthur-definition",
+            "claim-cs-macarthur-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "lineage",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-macarthur-lineage"
+          ],
+          [
+            "claim-cs-macarthur-lineage",
+            "claim-cs-macarthur-seven-bes"
+          ]
+        ]
+      },
+      {
+        "section_id": "seven",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-macarthur-seven-bes"
+          ],
+          [
+            "claim-cs-macarthur-seven-bes",
+            "claim-cs-macarthur-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Определения экспозиционной проповеди, семейная преемственность пяти поколений и семь наставлений описаны по материалам MacArthur Center и Grace to You (2004).",
+    "participant_position": "Макартур исповедовал, что единственным логичным ответом на богодухновенное Писание является экспозиционная проповедь.",
+    "editorial_evaluation": "«Проповедуй слово, настой во время и не во время, обличай, запрещай, увещевай» (2 Тим 4:2). Традиция экспозиции напоминает кафедре: верность тексту — не стиль, а послушание.",
+    "scripture_refs": [
+      "2 Тим 4:2",
+      "2 Тим 3:16"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 16,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

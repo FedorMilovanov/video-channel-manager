@@ -1,0 +1,162 @@
+{
+  "sequence": 5,
+  "publication_id": "lordchrist-history-fuller-taylor-1786",
+  "topic_kind": "historical_fact",
+  "title": "Дэн Тейлор отвечает Фуллеру (1786): девять писем в подтверждение",
+  "lead": "В 1786 году Дэн Тейлор (1738–1816) издал «Наблюдения» над памфлетом Эндрю Фуллера 1785 года — девять писем другу, которые не оспаривают, а подтверждают «ведущую идею» Фуллера: вера во Христа есть обязанность всех, кто слышит Евангелие.",
+  "sections": [
+    {
+      "section_id": "letters",
+      "heading": "Девять писем другу",
+      "paragraphs": [
+        "Библиографическая запись Wellcome сохраняет полное название книги Тейлора: «Observations on the Rev. Andrew Fuller's late pamphlet... In Nine Letters, to a Friend» — девять писем другу, изданных в Лондоне в 1786 году и продававшихся у Бакленда на Патерностер-Роу. Жанр писем другу позволял вести богословский спор в тоне частной беседы.",
+        "Цель книги заявлена в заглавии без обиняков: «дальше подтвердить его ведущую идею, а именно что вера во Христа есть обязанность всех людей, которые слышат звук Евангелия». Тейлор выступает не оппонентом Фуллера, а его союзником, взявшимся усилить аргумент."
+      ]
+    },
+    {
+      "section_id": "argument",
+      "heading": "Основание всеобщих призывов",
+      "paragraphs": [
+        "Аргумент Тейлора строится на двух основаниях: всеобщие призывы и приглашения Евангелия основаны на всеобщности любви Божией к грешному человеку и на смерти Иисуса Христа как умилостивления за грехи всего мира. Обязанность верить выводится не из сил человека, а из широты дара.",
+        "Такая конструкция характерна для баптистского богословия 1780-х: универсальность призвания защищается универсальностью любви и искупительной смерти, а не универсальной способностью слушателя. Полемика идёт внутри одной традиции — о том, как именно обосновать призыв."
+      ]
+    },
+    {
+      "section_id": "setting",
+      "heading": "Памфлет 1785 года",
+      "paragraphs": [
+        "Предметом «Наблюдений» был свежий трактат Фуллера «Евангелие Христа, достойное всякого принятия», напечатанный в Нортгемптоне в 1785 году у Т. Дайси с продажей в Лондоне, Бристоле и Шеффилде. Год между памфлетом и ответом показывает скорость баптистской печатной культуры: доктрина обсуждалась в печати почти сразу.",
+        "Союз двух памфлетов — Фуллера 1785-го и Тейлора 1786-го — фиксирует момент, когда «обязанность верить» стала не частной мыслью пастора, а защищаемым общим местом движения, которое через шесть лет учредило миссионерское общество."
+      ]
+    }
+  ],
+  "evidence_boundary": "Название, автор, выходные данные и аргумент «Наблюдений» приведены по библиографической записи Wellcome Collection (ECCO); импринт трактата Фуллера 1785 года — по записи Folger.",
+  "claims": [
+    {
+      "claim_id": "claim-cs-taylor-nine-letters",
+      "claim_text": "В 1786 году Дэн Тейлор (1738–1816) издал в Лондоне «Observations» над памфлетом Фуллера — девять писем другу, целью которых было дальше подтвердить его ведущую идею.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-taylor-wellcome-1786-v3",
+        "src-fuller-folger-catalog"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-taylor-argument",
+      "claim_text": "Тейлор утверждал, что вера во Христа есть обязанность всех, кто слышит Евангелие, и что всеобщие призывы Евангелия основаны на всеобщности любви Божией и смерти Христа как умилостивлении за грехи всего мира.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-taylor-wellcome-1786-v3",
+        "src-fuller-taylor-observations-1786-v3",
+        "src-fuller-folger-catalog"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-fuller-1785-imprint",
+      "claim_text": "Трактат Фуллера «Евангелие Христа, достойное всякого принятия» напечатан в 1785 году в Нортгемптоне (Т. Дайси) с продажей в Лондоне, Бристоле и Шеффилде.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-folger-catalog",
+        "src-fuller-taylor-wellcome-1786-v3"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-taylor-eval",
+      "claim_text": "Союз памфлетов Фуллера и Тейлора показывает, что обязанность веры защищалась внутри баптистского движения как общее место; эта характеристика принадлежит современному чтению пары текстов 1785–1786 годов.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-fuller-taylor-wellcome-1786-v3",
+        "src-fuller-folger-catalog"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs-taylor-nine-letters"
+    ],
+    "lead_claim_ids": [
+      "claim-cs-taylor-nine-letters",
+      "claim-cs-taylor-argument"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs-taylor-argument"
+    ],
+    "sections": [
+      {
+        "section_id": "letters",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-taylor-nine-letters"
+          ],
+          [
+            "claim-cs-taylor-nine-letters",
+            "claim-cs-taylor-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "argument",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-taylor-argument"
+          ],
+          [
+            "claim-cs-taylor-argument",
+            "claim-cs-fuller-1785-imprint"
+          ]
+        ]
+      },
+      {
+        "section_id": "setting",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-fuller-1785-imprint"
+          ],
+          [
+            "claim-cs-fuller-1785-imprint",
+            "claim-cs-taylor-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Девять писем Тейлора 1786 года и трактат Фуллера 1785 года описаны по библиографическим записям Wellcome и Folger (ECCO).",
+    "participant_position": "Тейлор и Фуллер исповедовали, что всеобщие призывы Евангелия основаны на всеобщности любви Божией и искупительной смерти Христа.",
+    "editorial_evaluation": "«Придите ко Мне все труждающиеся» (Мф 11:28). Спор 1785–1786 годов напоминает Церкви: обязанность верить не умаляет благодати, а следует из широты любви Божией.",
+    "scripture_refs": [
+      "Мф 11:28",
+      "Ин 3:16"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 9,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}
