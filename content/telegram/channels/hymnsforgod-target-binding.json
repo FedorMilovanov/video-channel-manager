@@ -1,0 +1,15 @@
+{
+  "schema_name": "video-channel-manager.telegram-target-binding",
+  "schema_version": 1,
+  "project_key": "lord-god-strength",
+  "channel_username": "@hymnsforgod",
+  "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+  "chat_id": -1001272107432,
+  "chat_username": "hymnsforgod",
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "can_post_messages": true,
+  "discovered_at_utc": "2026-12-27T15:15:00.772942Z",
+  "discovery_method": "getMe + getChat(public/numeric exact pair) + getChatMember(bot id)",
+  "provider_write_performed": false
+}

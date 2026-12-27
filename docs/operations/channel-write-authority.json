@@ -89,6 +89,20 @@
       "chat_id": -1003527567039,
       "bot_id": 8716602202,
       "bot_username": "preaching_mp3_bot"
+    },
+    {
+      "profile": "content/telegram/channels/hymnsforgod.json",
+      "project_key": "lord-god-strength",
+      "channel_username": "@hymnsforgod",
+      "state_ref": "state/lordchrist-telegram",
+      "concurrency_group": "lordchrist-telegram-publisher",
+      "provider_writes_authorized": false,
+      "profile_digest": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+      "profile_file_sha256": "sha256:9a11e88b2c74e5dc61307617d82247290b6b313ebe910d4793dcdf6233ea5196",
+      "target_binding": "content/telegram/channels/hymnsforgod-target-binding.json",
+      "chat_id": -1001272107432,
+      "bot_id": 8716602202,
+      "bot_username": "preaching_mp3_bot"
     }
   ]
 }

@@ -6,9 +6,10 @@ in Russian.
 
 ## Stage 1 — authored, awaiting exact target binding (landed with this change)
 
-- Staging profile: `content/telegram/hymnsforgod/channel-profile.json`
-  (provider writes switched off; the live write-authority flag for every bound
-  channel is owned solely by `docs/operations/channel-write-authority.json`).
+- Channel profile: `content/telegram/channels/hymnsforgod.json` (promoted
+  byte-identically from its staging path on 2026-12-27; digest
+  `sha256:5463b82b…`). The live write-authority flag for every bound channel is
+  owned solely by `docs/operations/channel-write-authority.json`.
 - Authored cycle: `content/telegram/hymnsforgod/cycle-2027-01-christmas/`
   (manifest + six posts): «Тихая ночь» (1818), «Придите, верные» (Adeste Fideles),
   «Слушайте! Ангелы вещают» (Hark! The Herald Angels Sing, 1739),
@@ -49,7 +50,7 @@ at the staging path above.
 
    ```bash
    gh workflow run hymnsforgod-generic-target-discovery.yml --ref main \
-     -f profile_path=content/telegram/hymnsforgod/channel-profile.json \
+     -f profile_path=content/telegram/channels/hymnsforgod.json \
      -f expected_bot_id=<numeric bot id> \
      -f expected_bot_username=<bot username without @>
    ```
