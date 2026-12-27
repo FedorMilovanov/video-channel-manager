@@ -6,7 +6,7 @@
   "channel_username": "@hymnsforgod",
   "channel_title": "Гимны и Песни Хвалы",
   "state_branch": "state/lordchrist-telegram",
-  "status": "authored_pending_target_binding",
+  "status": "authorized_release_pending_materialization",
   "format": "history + literal_translation + word_notes (ru)",
   "posts": [
     {
@@ -50,5 +50,13 @@
       "status": "authored_pending_target_binding",
       "research_credit": "Еммануил (research plan + draft, branch arena/dd6f4c5a-video-channel-manager); edited and fact-checked for this lane"
     }
-  ]
+  ],
+  "release": {
+    "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json",
+    "digest": "sha256:c11a0e5c36c54bbf59dd985e54259e57dd4066ef759a7b38a8943f9caa46c445",
+    "candidate_digest": "sha256:bd03bf7d774fb3f1d6ab9913297d8fb077679288daa6004c22b2db47134d9ff6",
+    "poster_workflow": ".github/workflows/hymnsforgod-scheduled-poster.yml",
+    "first_publication_id": "hymnsforgod-silent-night-1818",
+    "note": "Authorized by the agent under MAX SOLO; first send is the manual canary, then scheduled lane."
+  }
 }

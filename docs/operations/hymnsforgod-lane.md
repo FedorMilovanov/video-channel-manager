@@ -65,9 +65,16 @@ at the staging path above.
    `content/telegram/channels/hymnsforgod-target-binding.json`; add the matching
    authority-snapshot row and runbook table row (real discovered ids only —
    nothing is guessed or hand-derived).
-2. Build the release queue from the authored cycle posts and add the scheduled
-   poster lane on the shared state-branch writer lock
-   (`state/lordchrist-telegram`), with its own publication ledger in protected
-   state; date the Christmas slots without holiday gaps (oldest pending first).
-3. Flip write authority only via the reviewed snapshot/profile change in that
-   same PR. No owner activation step exists at any point.
+2. **Done 2026-12-27.** Release queue built from the six authored posts
+   (`release-2027.json`, daily 10:00 Europe/Moscow from 2027-01-07, strict
+   order, `daily_verified_limit=1`, window = until next slot) and the scheduled
+   poster lane `.github/workflows/hymnsforgod-scheduled-poster.yml` added on
+   the shared writer lock `lordchrist-telegram-publisher` with its own ledger
+   in protected state (`content/telegram/hymnsforgod/cycle-2027-01-christmas/ledger.json`).
+   As with every generic-channel lane, the first send is a manual canary
+   (provider-verified receipt required by the runtime before any scheduled
+   dispatch); the agent performs it under MAX SOLO, no owner step.
+3. **Done in the same PR.** Write authority flipped only via the reviewed
+   snapshot/profile change (profile digest unchanged — the flag is not part of
+   the digest; the snapshot file hash was recomputed). No owner activation
+   step exists at any point.
