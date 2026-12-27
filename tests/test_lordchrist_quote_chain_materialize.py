@@ -52,12 +52,18 @@ def test_proposal_derivation_rejects_tampered_post() -> None:
 def test_chain_wiring_covers_v11_v12() -> None:
     assert publisher._chain_ancestor_count(publisher._V11_INTENT_TRACK) == 5
     assert publisher._chain_ancestor_count(publisher._V12_INTENT_TRACK) == 6
+    assert publisher._chain_ancestor_count(publisher._V13_INTENT_TRACK) == 7
     assert publisher._V11_INTENT_TRACK in publisher._CHAINED_TRACKS
     assert publisher._V12_INTENT_TRACK in publisher._CHAINED_TRACKS
+    assert publisher._V13_INTENT_TRACK in publisher._CHAINED_TRACKS
     v12_inputs = publisher._tracked_release_inputs_for(publisher._V12_INTENT_TRACK)
     assert publisher.V11_PROPOSAL_PATH in v12_inputs
     assert publisher.V11_ACTIVATION_PATH in v12_inputs
     assert publisher.V10_CANDIDATE_PATH in v12_inputs
+    v13_inputs = publisher._tracked_release_inputs_for(publisher._V13_INTENT_TRACK)
+    assert publisher.V12_PROPOSAL_PATH in v13_inputs
+    assert publisher.V12_ACTIVATION_PATH in v13_inputs
+    assert publisher.V13_PROPOSAL_PATH in v13_inputs
     v11_inputs = publisher._tracked_release_inputs_for(publisher._V11_INTENT_TRACK)
     assert publisher.V11_PROPOSAL_PATH in v11_inputs
     assert publisher.V12_PROPOSAL_PATH not in v11_inputs
@@ -96,6 +102,98 @@ def _pending_v9_ledger_bytes() -> bytes:
         },
     )
     return (json.dumps(ledger.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n").encode()
+
+
+def _terminal_v9_ledger_bytes() -> bytes:
+    v9 = publisher.load_v9_release_context(ROOT)
+    assert v9 is not None
+    ledger = QuoteBatchLedger(
+        schema_name="video-channel-manager.telegram-quote-batch-ledger",
+        schema_version=1,
+        release_id=v9.queue.release_id,
+        predecessor_queue_digest=v9.queue.predecessor_queue_digest,
+        predecessor_ledger_sha256=v9.queue.predecessor_ledger_sha256,
+        queue_digest=v9.queue.digest,
+        entries={
+            post.publication_id: LedgerEntry(
+                publication_id=post.publication_id,
+                payload_sha256=post.payload_sha256,
+                state="skipped",
+                provider_effect="impossible",
+            )
+            for post in v9.queue.posts
+        },
+    )
+    return (json.dumps(ledger.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n").encode()
+
+
+def _copy_source(root: Path, relative: str) -> None:
+    target = root / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes((ROOT / relative).read_bytes())
+
+
+def test_successor_preparation_and_state_triple_fallback(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    channel = "content/telegram/lordchrist"
+    for relative in (
+        f"{channel}/quote-batch-activation.json",
+        f"{channel}/quote-batch-queue.json",
+        f"{channel}/quote-batch-review.json",
+        f"{channel}/quote-batch-v8-activation.json",
+        f"{channel}/quote-batch-v8-queue.json",
+        f"{channel}/quote-batch-v8-review.json",
+        f"{channel}/quote-batch-v8-candidate.json",
+        f"{channel}/quote-batch-v9-activation.json",
+        f"{channel}/quote-batch-v9-queue.json",
+        f"{channel}/quote-batch-v9-review.json",
+        f"{channel}/quote-batch-v9-candidate.json",
+        f"{channel}/quote-batch-v10-candidate.json",
+        "content/research/lordchrist-golden-quotes-20261217/christmas-first-edition-review/a18-continuous-alternative.json",
+        "content/research/lordchrist-golden-quotes-20261217/christmas-first-edition-review/a33-continuous-alternative.json",
+    ):
+        _copy_source(root, relative)
+    state_root = root / publisher.STATE_PATH
+    ledger_rel = publisher.V9_STATE_LEDGER.as_posix()
+    state_ledger = state_root / ledger_rel
+    state_ledger.parent.mkdir(parents=True, exist_ok=True)
+    state_ledger.write_bytes(_pending_v9_ledger_bytes())
+    assert publisher.successor_preparation(root) is None
+    terminal = _terminal_v9_ledger_bytes()
+    state_ledger.write_bytes(terminal)
+    preparation = publisher.successor_preparation(root)
+    assert preparation is not None
+    assert preparation["track"] == "v10"
+    assert preparation["predecessor_skipped_count"] == 6
+    assert preparation["predecessor_ledger_path"] == ledger_rel
+    result = materialize(root, "v10", predecessor_ledger_bytes=terminal, accepted_at="2026-12-30T18:00:00Z")
+    for relative, data in result["files"].items():
+        target = state_root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    loaded = publisher.load_v10_release_context(root)
+    assert loaded is not None
+    assert loaded.queue.digest == result["queue_digest"]
+    target = publisher._load_active_batch_target(root)
+    assert target is not None and target[0] is publisher._V10_INTENT_TRACK
+    assert publisher.successor_preparation(root) is None
+    state_queue = state_root / publisher.V10_QUEUE_PATH
+    tampered = json.loads(state_queue.read_text(), object_pairs_hook=unique_json_object)
+    tampered["posts"][0]["html_text"] = "tampered"
+    state_queue.write_text(json.dumps(tampered, ensure_ascii=False, indent=2) + "\n")
+    with pytest.raises(ValueError):
+        publisher.load_v10_release_context(root)
+
+
+def test_quote_workflow_prepares_successor_in_writer_lock() -> None:
+    text = (ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text(encoding="utf-8")
+    assert "publisher.successor_preparation(root)" in text
+    assert "writer_kind=prepare-successor" in text
+    assert "successor_track: ${{ steps.admission.outputs.successor_track }}" in text
+    assert "Materialize terminal successor activation into protected state (no send)" in text
+    assert "python -m scripts.lordchrist_quote_chain_materialize" in text
+    assert text.count("needs.scheduled-admission.outputs.writer_kind != 'prepare-successor'") >= 2
+    assert "group: lordchrist-telegram-publisher" in text
 
 
 def test_materialize_v10_refuses_nonterminal_predecessor() -> None:

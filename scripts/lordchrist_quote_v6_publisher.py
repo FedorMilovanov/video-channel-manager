@@ -412,6 +412,50 @@ _CHAIN_LEDGER_PATHS = (
 _CHAINED_TRACKS = (_V9_INTENT_TRACK, _V10_INTENT_TRACK, _V11_INTENT_TRACK, _V12_INTENT_TRACK, _V13_INTENT_TRACK)
 
 
+def _triple_root(root: Path, activation_path: Path) -> Path | None:
+    """Return the checkout holding a track's activation triple, if any.
+
+    The main checkout wins. When the triple is absent there, the protected
+    state checkout is consulted: the scheduled writer materializes successor
+    triples into protected state (the only branch it may push) after proving
+    the predecessor terminal, and the inspectors re-derive those bytes from
+    the main-tracked proposal/candidate plus exact intakes before trusting
+    them, so derivation provenance is preserved either way.
+    """
+    if (root / activation_path).is_file():
+        return root
+    state_root = root / STATE_PATH
+    if (state_root / activation_path).is_file():
+        return state_root
+    return None
+
+
+def _require_exact_tracked_inputs(root: Path, track: _BatchTrackSpec) -> None:
+    """Require every release input tracked in an exact checkout.
+
+    Inputs live on the main checkout, except a writer-prepared successor
+    triple which is tracked in the protected-state checkout instead. A path
+    present in neither checkout, or untracked in the checkout holding it,
+    fails closed.
+    """
+    root = root.resolve()
+    state_root = root / STATE_PATH
+    state_used = False
+    for path in _tracked_release_inputs_for(track):
+        relative = path.as_posix()
+        if (root / path).is_file():
+            if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
+                raise ValueError(f"batch release input is not tracked in exact source: {relative}")
+        elif (state_root / path).is_file():
+            state_used = True
+            if _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}":
+                raise ValueError(f"batch release input is not tracked in protected state: {relative}")
+        else:
+            raise ValueError(f"batch release input is missing: {relative}")
+    if state_used and _state_git(state_root, "status", "--porcelain=v1", "--untracked-files=no"):
+        raise ValueError("protected state checkout must be clean for tracked release inputs")
+
+
 def _chain_ancestor_count(track: _BatchTrackSpec) -> int:
     """Number of ancestor snapshots (v6..immediate predecessor) for a chained track."""
     return {"v9": 3, "v10": 4, "v11": 5, "v12": 6, "v13": 7}[track.name]
@@ -650,11 +694,12 @@ def load_v9_release_context(root: Path) -> BatchReleaseContext | None:
 
 def inspect_v10_release_context(root: Path) -> BatchReleaseContext | None:
     """Inspect V10 release bytes bound to the inert staged candidate and intact V9."""
-    raw_activation = _read_batch_release_file(root, V10_ACTIVATION_PATH, optional=True)
-    if raw_activation is None:
+    triple_root = _triple_root(root, V10_ACTIVATION_PATH)
+    if triple_root is None:
         return None
-    raw_queue = _read_batch_release_file(root, V10_QUEUE_PATH)
-    raw_review = _read_batch_release_file(root, V10_REVIEW_PATH)
+    raw_activation = _read_batch_release_file(triple_root, V10_ACTIVATION_PATH, optional=True)
+    raw_queue = _read_batch_release_file(triple_root, V10_QUEUE_PATH)
+    raw_review = _read_batch_release_file(triple_root, V10_REVIEW_PATH)
     raw_candidate = _read_batch_release_file(root, V10_CANDIDATE_PATH)
     assert raw_queue is not None and raw_review is not None and raw_candidate is not None
     v10 = parse_batch_release_context(raw_activation, raw_queue, raw_review)
@@ -769,13 +814,19 @@ def _inspect_proposal_release_context(
     expected_research_ids: tuple[str, ...],
     predecessor: BatchReleaseContext,
     predecessor_release_ids: tuple[str, ...],
+    triple_root: Path,
 ) -> BatchReleaseContext | None:
-    """Inspect a v11/v12/v13 activation bound to its inert continuation proposal."""
-    raw_activation = _read_batch_release_file(root, activation_path, optional=True)
+    """Inspect a v11/v12/v13 activation bound to its inert continuation proposal.
+
+    The activation triple is read from ``triple_root`` (main checkout, or the
+    protected-state checkout for a writer-prepared successor); the proposal
+    and intake derivation roots always come from the main checkout ``root``.
+    """
+    raw_activation = _read_batch_release_file(triple_root, activation_path, optional=True)
     if raw_activation is None:
         return None
-    raw_queue = _read_batch_release_file(root, queue_path)
-    raw_review = _read_batch_release_file(root, review_path)
+    raw_queue = _read_batch_release_file(triple_root, queue_path)
+    raw_review = _read_batch_release_file(triple_root, review_path)
     raw_proposal = _read_batch_release_file(root, proposal_path)
     assert raw_queue is not None and raw_review is not None and raw_proposal is not None
     context = parse_batch_release_context(raw_activation, raw_queue, raw_review)
@@ -811,8 +862,8 @@ def _inspect_proposal_release_context(
 
 def inspect_v11_release_context(root: Path) -> BatchReleaseContext | None:
     """Inspect V11 release bytes bound to the inert continuation proposal and intact V10."""
-    raw_activation = _read_batch_release_file(root, V11_ACTIVATION_PATH, optional=True)
-    if raw_activation is None:
+    triple_root = _triple_root(root, V11_ACTIVATION_PATH)
+    if triple_root is None:
         return None
     v10 = load_v10_release_context(root)
     if v10 is None:
@@ -829,6 +880,7 @@ def inspect_v11_release_context(root: Path) -> BatchReleaseContext | None:
         expected_research_ids=V11_EXPECTED_RESEARCH_IDS,
         predecessor=v10,
         predecessor_release_ids=(V10_RELEASE_ID,),
+        triple_root=triple_root,
     )
 
 
@@ -839,8 +891,8 @@ def load_v11_release_context(root: Path) -> BatchReleaseContext | None:
 
 def inspect_v12_release_context(root: Path) -> BatchReleaseContext | None:
     """Inspect V12 release bytes bound to the inert continuation proposal and intact V11."""
-    raw_activation = _read_batch_release_file(root, V12_ACTIVATION_PATH, optional=True)
-    if raw_activation is None:
+    triple_root = _triple_root(root, V12_ACTIVATION_PATH)
+    if triple_root is None:
         return None
     v11 = load_v11_release_context(root)
     if v11 is None:
@@ -858,6 +910,7 @@ def inspect_v12_release_context(root: Path) -> BatchReleaseContext | None:
         predecessor=v11,
         # The v12 proposal names its predecessor by the inert v11 proposal id.
         predecessor_release_ids=(V11_RELEASE_ID, V11_PROPOSAL_RELEASE_ID),
+        triple_root=triple_root,
     )
 
 
@@ -868,8 +921,8 @@ def load_v12_release_context(root: Path) -> BatchReleaseContext | None:
 
 def inspect_v13_release_context(root: Path) -> BatchReleaseContext | None:
     """Inspect V13 release bytes bound to the inert continuation proposal and intact V12."""
-    raw_activation = _read_batch_release_file(root, V13_ACTIVATION_PATH, optional=True)
-    if raw_activation is None:
+    triple_root = _triple_root(root, V13_ACTIVATION_PATH)
+    if triple_root is None:
         return None
     v12 = load_v12_release_context(root)
     if v12 is None:
@@ -887,6 +940,7 @@ def inspect_v13_release_context(root: Path) -> BatchReleaseContext | None:
         predecessor=v12,
         # The v13 proposal names its predecessor by the inert v12 proposal id.
         predecessor_release_ids=(V12_RELEASE_ID, V12_PROPOSAL_RELEASE_ID),
+        triple_root=triple_root,
     )
 
 
@@ -1001,6 +1055,47 @@ def _load_active_batch_target(
     return _V7_BATCH_TRACK, v7, None
 
 
+_CHAIN_ORDER = (_V9_INTENT_TRACK, _V10_INTENT_TRACK, _V11_INTENT_TRACK, _V12_INTENT_TRACK, _V13_INTENT_TRACK)
+
+
+def successor_preparation(root: Path) -> dict[str, Any] | None:
+    """Read-only hint: the chained successor whose predecessor ledger is terminal.
+
+    Returns None unless the active track is a chained v9..v12, its immediate
+    successor activation is absent from both checkouts, and the predecessor
+    ledger in protected state proves terminal against the intact predecessor
+    release. The scheduled writer revalidates under the shared lock before
+    materializing; this hint never authorizes a write by itself, and a
+    non-terminal or malformed predecessor simply yields None here (the batch
+    preview then reports the blocking state loudly).
+    """
+    root = root.resolve()
+    target = _load_active_batch_target(root)
+    if target is None:
+        return None
+    track, context, _v7_context = target
+    if track not in _CHAIN_ORDER or track is _CHAIN_ORDER[-1]:
+        return None
+    successor = _CHAIN_ORDER[_CHAIN_ORDER.index(track) + 1]
+    if _triple_root(root, successor.activation_path) is not None:
+        return None
+    raw_ledger = _read_batch_release_file(root / STATE_PATH, track.state_ledger_path, optional=True)
+    if raw_ledger is None:
+        return None
+    try:
+        ledger = QuoteBatchLedger.model_validate(json.loads(raw_ledger, object_pairs_hook=unique_json_object))
+        proof = verify_predecessor_terminal(context.queue, ledger, raw_ledger_bytes=raw_ledger)
+    except (TypeError, ValueError):
+        return None
+    return {
+        "track": successor.name,
+        "predecessor_release_id": context.queue.release_id,
+        "predecessor_ledger_path": track.state_ledger_path.as_posix(),
+        "predecessor_published_count": proof.published_count,
+        "predecessor_skipped_count": proof.skipped_count,
+    }
+
+
 def _tracked_release_inputs_for(track: _BatchTrackSpec) -> tuple[Path, ...]:
     """Exact tracked source inputs that must accompany a track's activation."""
     tracked = (track.activation_path, track.queue_path, track.review_path)
@@ -1074,9 +1169,7 @@ def _load_exact_preaccepted_source(
         or _state_git(root, "status", "--porcelain=v1", "--untracked-files=no")
     ):
         raise ValueError("preaccepted batch requires clean exact source checkout")
-    for path in _tracked_release_inputs_for(track):
-        if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
-            raise ValueError("preaccepted batch requires tracked exact source inputs")
+    _require_exact_tracked_inputs(root, track)
     if track == _V13_INTENT_TRACK:
         active = inspect_v13_release_context(root)
     elif track == _V12_INTENT_TRACK:
@@ -3254,10 +3347,7 @@ def run_scheduled_batch(
     target = _load_active_batch_target(root)
     if target is not None:
         track, context, v7_context = target
-        for path in _tracked_release_inputs_for(track):
-            relative = path.as_posix()
-            if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
-                raise ValueError("batch release inputs must be tracked in exact scheduled source")
+        _require_exact_tracked_inputs(root, track)
     now = utc_now()
     current_slot = resolve_quote_slot(now)
     if current_slot is None:

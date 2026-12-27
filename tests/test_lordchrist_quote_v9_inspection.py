@@ -152,5 +152,5 @@ def test_v9_preaccepted_binding_requires_clean_exact_tracked_source(release_file
         publisher._load_exact_preaccepted_source(release_files, sha, track=publisher._V9_INTENT_TRACK)
     path.write_bytes(original)
     git(release_files, "update-index", "--skip-worktree", publisher.V9_CANDIDATE_PATH.as_posix())
-    with pytest.raises(ValueError, match="tracked exact source"):
+    with pytest.raises(ValueError, match="not tracked in exact source"):
         publisher._load_exact_preaccepted_source(release_files, sha, track=publisher._V9_INTENT_TRACK)
