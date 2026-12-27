@@ -54,6 +54,20 @@ Coordination evidence was posted to #1452:
 - https://github.com/FedorMilovanov/video-channel-manager/pull/1452#issuecomment-8133600828
 - https://github.com/FedorMilovanov/video-channel-manager/pull/1452#issuecomment-8133607995
 
+## S05/S06/S07 release and ledger evidence
+
+- Clean-main `validate_series(..., require_release_authorized=True,
+  require_execution_authorized=False)` passed for S05 v1/v2, S06 v1, and S07 v1:
+  10 items each. S06 runs 2027-01-01 through 2027-01-13 and S07 runs
+  2027-01-15 through 2027-02-02 at 15:00 MSK.
+- In protected ref `31b20f0…`, the S05 v2 ledger matches the current-main S05 v2
+  runtime through `verify_ledger_against_release`: **5 published/verified,
+  1 skipped/impossible, 4 pending/impossible**. No S06 or S07 ledger path exists
+  in that protected snapshot. This is ledger evidence, not complete live channel
+  history or fresh publication authorization.
+- S05 still has pending entries. Do not infer that all predecessors are terminal;
+  the synthetic chain fixture is not a substitute for actual state reconciliation.
+
 ## Scheduler/cloud/cross-track baseline
 
 - A real detached clean-main worktree at `46cef0d…` passed **270 tests** across
