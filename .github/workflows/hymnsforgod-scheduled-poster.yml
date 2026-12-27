@@ -348,11 +348,18 @@ jobs:
           set +e
           python -m video_channel_manager.telegram_multichannel_cli send-once \
             --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
-            --envelope "$ENVELOPE_PATH" --outcome-output "$OUTCOME_PATH"
+            --envelope "$ENVELOPE_PATH" --outcome-output "$OUTCOME_PATH" > .runtime/send.stdout 2> .runtime/send.stderr
           status=$?
           set -e
+          cat .runtime/send.stdout .runtime/send.stderr
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
-          [[ "$status" == "0" ]] || exit "$status"
+          [[ "$status" == "0" ]] || {
+            echo "::error title=hymnsforgod-send::send-once exit $status (see outcome artifacts if present)"
+            grep -Eo '"provider_effect": *"[^"]*"' .runtime/send.stdout | head -1 | while IFS= read -r line; do
+              echo "::error title=hymnsforgod-send-effect::$line"
+            done
+            exit "$status"
+          }
           exit 0
 
       - name: Archive provider outcome before state transition
@@ -670,11 +677,18 @@ jobs:
           set +e
           python -m video_channel_manager.telegram_multichannel_cli send-once \
             --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
-            --envelope "$ENVELOPE_PATH" --outcome-output "$OUTCOME_PATH"
+            --envelope "$ENVELOPE_PATH" --outcome-output "$OUTCOME_PATH" > .runtime/send.stdout 2> .runtime/send.stderr
           status=$?
           set -e
+          cat .runtime/send.stdout .runtime/send.stderr
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
-          [[ "$status" == "0" ]] || exit "$status"
+          [[ "$status" == "0" ]] || {
+            echo "::error title=hymnsforgod-send::send-once exit $status (see outcome artifacts if present)"
+            grep -Eo '"provider_effect": *"[^"]*"' .runtime/send.stdout | head -1 | while IFS= read -r line; do
+              echo "::error title=hymnsforgod-send-effect::$line"
+            done
+            exit "$status"
+          }
           exit 0
 
       - name: Archive provider outcome before state transition
