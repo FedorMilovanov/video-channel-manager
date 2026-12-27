@@ -1,0 +1,161 @@
+{
+  "sequence": 4,
+  "publication_id": "lordchrist-history-fuller-second-edition-1801",
+  "topic_kind": "biography",
+  "title": "1801 год: Фуллер переиздаёт главный трактат — с исправлениями и приложением",
+  "lead": "Пятнадцать лет спустя после первого издания Фуллер переиздал «Евангелие Христа, достойное всякого принятия» — с исправлениями, дополнениями и приложением о необходимости святого расположения для веры во Христа. Предисловие второго издания — редкий случай, когда автор публично показывает, как самые убеждения менялись у него на глазах.",
+  "sections": [
+    {
+      "section_id": "edition",
+      "heading": "Второе издание 1801 года",
+      "paragraphs": [
+        "Титульный лист второго издания (1801) объявляет: «с исправлениями и дополнениями, к которым добавлено приложение о необходимости святого расположения для веры во Христа». Реклама издания объясняет, что автор не думал перепечатывать книгу, пока его настойчиво не попросили об этом из весьма уважаемых кругов.",
+        "Исправления и дополнения, составляющие значительную часть издания, сделаны после пятнадцати лет: «было бы непростительно прожить всё это время, не получив дополнительного света от того, что он видел и слышал по этому предмету». Автор обещает исправить всё, что может, не скрывая и опущений, вызванных не неодобрением мысли, а более насущными вопросами."
+      ]
+    },
+    {
+      "section_id": "preface",
+      "heading": "Предисловие о сомнении",
+      "paragraphs": [
+        "Предисловие рассказывает генеалогию книги: страницы написаны в 1781 году без намерения публиковать, а сомнения в прежних взглядах возникли из размышления над местами Писания, в частности над концом второго псалма, где цари против Господа прямо повелеваются «поцеловать Сына». Проповедь Иоанна Крестителя, Христа и апостолов необращённым грешникам не позволяла иного смысла покаяния и веры.",
+        "Чтение жизней Эллиота и Брейнерда — проповедников американских индейцев — довершило движение: их работа казалась «ясной перед ними» без тех трудностей, которыми автор чувствовал себя обременённым. Сомнения занимали его почти четыре года, пока замечание уважаемого служителя о том, что неверие есть «постановка под вопрос истины сказанного Богом», не направило мысль к вере как убеждению в истине."
+      ]
+    },
+    {
+      "section_id": "appendix",
+      "heading": "Приложение против Сэндемана",
+      "paragraphs": [
+        "Сноска второго издания добавляет различие: Фуллер теперь читал сочинения Сэндемана и Маклина и согласен с ними, что вера в Евангелие есть спасающая вера, но спорит о самом понятии веры — она не исключает сердечной любви и зависимости от Христа одного. Приложение в конце издания разбирает это различие с прочими вопросами.",
+        "Он также читал «Исследование о свободе воли» президента Эдвардса и другие сочинения о различии естественной и нравственной неспособности, найдя в нём полное соответствие Писанию. Неспособность человека верить, убеждается Фуллер, проистекает из отвращения сердца: «они не хотят прийти ко Христу, чтобы иметь жизнь»."
+      ]
+    }
+  ],
+  "evidence_boundary": "Титульный лист, реклама второго издания, предисловие и приложение приведены по тексту издания 1801 года на Baptist History Homepage; первое издание 1785 года — по записям Folger и Wellcome.",
+  "claims": [
+    {
+      "claim_id": "claim-as2-fuller-second-edition-1801",
+      "claim_text": "Второе издание трактата Фуллера вышло в 1801 году с исправлениями и дополнениями и приложением о необходимости святого расположения для веры во Христа — после пятнадцати лет.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-gospel-worthy-1801-v3",
+        "src-fuller-folger-catalog"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-fuller-preface-doubts",
+      "claim_text": "Предисловие Фуллера рассказывает, что страницы написаны в 1781 году без намерения публиковать, а сомнения прежних взглядов возникли при размышлении над Псалмом 2 и проповедью покаяния.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-gospel-worthy-1801-v3",
+        "src-fuller-wellcome-1785"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-fuller-appendix-sandeman",
+      "claim_text": "Фуллер спорит с Сэндеманом и Маклином о понятии веры: соглашаясь, что вера в Евангелие есть спасающая вера, он утверждает, что вера не исключает сердечной любви и зависимости от Христа.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-gospel-worthy-1801-v3",
+        "src-fuller-folger-catalog"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-fuller-revision-eval",
+      "claim_text": "Второе издание показывает автора, публично исправляющего собственные взгляды по мере «дополнительного света»; такая оценка принадлежит предисловию самого Фуллера.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-fuller-gospel-worthy-1801-v3",
+        "src-fuller-wellcome-1785"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as2-fuller-second-edition-1801"
+    ],
+    "lead_claim_ids": [
+      "claim-as2-fuller-second-edition-1801",
+      "claim-as2-fuller-preface-doubts"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as2-fuller-second-edition-1801"
+    ],
+    "sections": [
+      {
+        "section_id": "edition",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-fuller-second-edition-1801"
+          ],
+          [
+            "claim-as2-fuller-second-edition-1801",
+            "claim-as2-fuller-revision-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "preface",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-fuller-preface-doubts"
+          ],
+          [
+            "claim-as2-fuller-preface-doubts",
+            "claim-as2-fuller-appendix-sandeman"
+          ]
+        ]
+      },
+      {
+        "section_id": "appendix",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-fuller-appendix-sandeman"
+          ],
+          [
+            "claim-as2-fuller-appendix-sandeman",
+            "claim-as2-fuller-revision-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Второе издание 1801 года, его предисловие и приложение описаны по тексту Baptist History Homepage и библиографическим записям первого издания.",
+    "participant_position": "Фуллер исповедовал, что вера есть убеждение в истине сказанного Богом, соединённое с любовью и зависимостью от Христа, а неспособность человека верить — от отвращения сердца.",
+    "editorial_evaluation": "«Испытывайте самих себя, в вере ли вы» (2 Кор 13:5). Предисловие 1801 года учит редкой добродетели: богослов, исправляющий себя печатно, дорожит истиной выше репутации.",
+    "scripture_refs": [
+      "2 Кор 13:5",
+      "Ин 7:17"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 7,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

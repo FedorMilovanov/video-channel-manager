@@ -12,7 +12,15 @@ import json
 import stat
 from pathlib import Path
 
-from video_channel_manager.lordchrist_cross_track_effect_guard import unresolved_provider_effect_ids
+from video_channel_manager.lordchrist_cross_track_effect_guard import (
+    QUOTE_BATCH_V11_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V11_LEDGER_FILENAME,
+    QUOTE_BATCH_V12_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V13_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V12_LEDGER_FILENAME,
+    QUOTE_BATCH_V13_LEDGER_FILENAME,
+    unresolved_provider_effect_ids,
+)
 from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger
 from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_multichannel_cli import _require_state_origin, _state_git
@@ -23,6 +31,14 @@ _V8_LEDGER = Path("content/telegram/lordchrist/quote-batch-v8-publication-ledger
 _V8_EVIDENCE = Path("content/telegram/lordchrist/dispatches/quote-batch-v8")
 _V9_LEDGER = Path("content/telegram/lordchrist/quote-batch-v9-publication-ledger.json")
 _V9_EVIDENCE = Path("content/telegram/lordchrist/dispatches/quote-batch-v9")
+_V10_LEDGER = Path("content/telegram/lordchrist/quote-batch-v10-publication-ledger.json")
+_V10_EVIDENCE = Path("content/telegram/lordchrist/dispatches/quote-batch-v10")
+_V11_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V11_LEDGER_FILENAME
+_V11_EVIDENCE = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V11_DISPATCH_SUBDIR
+_V12_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V12_LEDGER_FILENAME
+_V12_EVIDENCE = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V12_DISPATCH_SUBDIR
+_V13_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V13_LEDGER_FILENAME
+_V13_EVIDENCE = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V13_DISPATCH_SUBDIR
 _REF = "refs/heads/state/lordchrist-telegram"
 
 
@@ -39,7 +55,15 @@ def require_clear_quote_batch_for_charnock(state_root: Path) -> None:
     head = _state_git(root, "rev-parse", "HEAD")
     if _state_git(root, "ls-remote", "--exit-code", "origin", _REF).split() != [head, _REF]:
         raise ValueError("Charnock quote guard requires exact current remote state")
-    for rel_ledger, rel_evidence in ((_LEDGER, _EVIDENCE), (_V8_LEDGER, _V8_EVIDENCE), (_V9_LEDGER, _V9_EVIDENCE)):
+    for rel_ledger, rel_evidence in (
+        (_LEDGER, _EVIDENCE),
+        (_V8_LEDGER, _V8_EVIDENCE),
+        (_V9_LEDGER, _V9_EVIDENCE),
+        (_V10_LEDGER, _V10_EVIDENCE),
+        (_V11_LEDGER, _V11_EVIDENCE),
+        (_V12_LEDGER, _V12_EVIDENCE),
+        (_V13_LEDGER, _V13_EVIDENCE),
+    ):
         ledger_path = root / rel_ledger
         evidence_path = root / rel_evidence
         if ledger_path.resolve() != ledger_path or evidence_path.resolve() != evidence_path:
@@ -64,6 +88,14 @@ def require_clear_quote_batch_for_charnock(state_root: Path) -> None:
                 raise ValueError("invalid protected quote batch ledger") from exc
             if rel_ledger == _V9_LEDGER and ledger.release_id != "lordchrist-quote-v9-christmas-2026":
                 raise ValueError("invalid protected quote batch v9 release identity")
+            if rel_ledger == _V10_LEDGER and ledger.release_id != "lordchrist-quote-v10-christmas-2026":
+                raise ValueError("invalid protected quote batch v10 release identity")
+            if rel_ledger == _V11_LEDGER and ledger.release_id != "lordchrist-quote-v11-christmas-2026":
+                raise ValueError("invalid protected quote batch v11 release identity")
+            if rel_ledger == _V12_LEDGER and ledger.release_id != "lordchrist-quote-v12-christmas-2027":
+                raise ValueError("invalid protected quote batch v12 release identity")
+            if rel_ledger == _V13_LEDGER and ledger.release_id != "lordchrist-quote-v13-christmas-2027":
+                raise ValueError("invalid protected quote batch v13 release identity")
             blocked = unresolved_provider_effect_ids(ledger.entries.values())
             if blocked:
                 raise ValueError("unresolved quote batch effect blocks Charnock: " + ",".join(blocked))

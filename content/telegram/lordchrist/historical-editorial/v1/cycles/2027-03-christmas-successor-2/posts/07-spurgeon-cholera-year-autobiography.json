@@ -1,0 +1,161 @@
+{
+  "sequence": 7,
+  "publication_id": "lordchrist-history-spurgeon-cholera-year-autobiography",
+  "topic_kind": "biography",
+  "title": "1854 год в собственной записи: «Cholera Year in London» Сперджена",
+  "lead": "Глава XXXIII своей «Автобиографии» Сперджен открывает годом, когда едва прожив в Лондоне двенадцать месяцев, он ходил по домам умирающих от холеры. На обратном пути с похорон он остановился у стиха Псалма 90 в окне сапожника на Грейт-Довер-роуд.",
+  "sections": [
+    {
+      "section_id": "chapter",
+      "heading": "Год, когда едва прожил в Лондоне",
+      "paragraphs": [
+        "Собственный рассказ Сперджена точен в датах: «In the year 1854, when I had scarcely been in London twelve months, the neighbourhood in which I laboured was visited by Asiatic cholera». Семья за семьёй звала его к постели поражённых, и почти каждый день приходилось идти на могилу.",
+        "Он сам описывает цену: сначала отдавался посещениям с юношеским пылом, потом «устал телом и ослаб сердцем»; друзья падали один за другим, а немного больше работы и слёз — «уложили бы меня среди остальных». Автобиография не прячет предела сил пастора в год эпидемии."
+      ]
+    },
+    {
+      "section_id": "window",
+      "heading": "Стих в окне сапожника",
+      "paragraphs": [
+        "На обратном пути с похорон Сперджен прочитал бумагу, наклеенную в окне сапожника на Грейт-Довер-роуд, — не объявление, а написанные крупной рукой слова: «Because thou hast made the Lord, which is my refuge... there shall no evil befall thee, neither shall any plague come nigh thy dwelling» (Пс 90:9–10). Эффект был немедленным: «faith appropriated the passage as her own».",
+        "Дальше — тот же город и тот же год: объявления о холере на углах улиц, бесплатные лекарства от приходских властей, дома от Грейт-Довер-роуд к Вирджиния-Террас. Стих из окна стал для Сперджена якорем на весь год посещений умирающих."
+      ]
+    },
+    {
+      "section_id": "ford",
+      "heading": "Свидетель-торговец",
+      "paragraphs": [
+        "Памфлет «The Best Refuge in Times of Trouble» приводит голос самого сапожника — У. Форда: он достал объявление, вписал в центр стих Псалма и повесил лист в окно своей лавки. «Hundreds read it», — пишет Форд, — и добавляет: среди читателей был и мистер Сперджен.",
+        "Два голоса — пастора и торговца — сходятся в одной детали: лист читали сотни, и никто не отпускал насмешки. Автобиография Сперджена здесь необычно документальна: она цитирует свидетеля против собственной памяти."
+      ]
+    }
+  ],
+  "evidence_boundary": "Рассказ о 1854 годе, стихе Псалма 90 в окне и свидетельстве У. Форда приведён по главе XXXIII «Автобиографии» Сперджена (издание Spurgeon Library, 2020); городской контекст эпидемии — по отчёту о холере в Сент-Джеймс (1855).",
+  "claims": [
+    {
+      "claim_id": "claim-cs2-cholera-year-chapter",
+      "claim_text": "В главе XXXIII «Автобиографии» Сперджен рассказывает: в 1854 году, едва прожив в Лондоне двенадцать месяцев, он посещал умирающих от азиатской холеры день за днём.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-cholera-autobiography-v3",
+        "src-john-snow-cholera-plan-v3"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-psalm91-window",
+      "claim_text": "На обратном пути с похорон Сперджен прочитал стих Псалма 90:9–10, наклеенный в окне сапожника на Грейт-Довер-роуд, и продолжил посещения без страха.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-cholera-autobiography-v3",
+        "src-spurgeon-cholera"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-ford-corroboration",
+      "claim_text": "Торговец У. Форд в памфлете подтвердил, что сам поместил стих в окно своей лавки и что лист читали сотни прохожих, включая Сперджена.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-cholera-autobiography-v3",
+        "src-spurgeon-cholera"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-autobiography-genre-eval",
+      "claim_text": "Автобиография смешивает голос Сперджена и голос свидетеля Форда; пост отделяет их, чтобы память пастора не подменяла документ.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-cholera-autobiography-v3",
+        "src-john-snow-cholera-plan-v3"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs2-cholera-year-chapter"
+    ],
+    "lead_claim_ids": [
+      "claim-cs2-cholera-year-chapter",
+      "claim-cs2-psalm91-window"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs2-cholera-year-chapter"
+    ],
+    "sections": [
+      {
+        "section_id": "chapter",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-cholera-year-chapter"
+          ],
+          [
+            "claim-cs2-cholera-year-chapter",
+            "claim-cs2-autobiography-genre-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "window",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-psalm91-window"
+          ],
+          [
+            "claim-cs2-psalm91-window",
+            "claim-cs2-ford-corroboration"
+          ]
+        ]
+      },
+      {
+        "section_id": "ford",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-ford-corroboration"
+          ],
+          [
+            "claim-cs2-ford-corroboration",
+            "claim-cs2-autobiography-genre-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Рассказ о годе холеры 1854 года, стих в окне и свидетельство Форда описаны по главе XXXIII «Автобиографии» Сперджена.",
+    "participant_position": "Сперджен исповедовал, что среди мора христианин не теряет присутствия духа, а получает мотив к деятельному усердию ради душ.",
+    "editorial_evaluation": "«Живущий под кровом Всевышнего... не убоится» (Пс 90:1,7). Стих в окне сапожника учит Церковь: слово, выставленное на улице в год мора, становится исповеданием города.",
+    "scripture_refs": [
+      "Пс 90:1",
+      "Пс 90:7"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 14,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

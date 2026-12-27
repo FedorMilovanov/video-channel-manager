@@ -42,6 +42,7 @@ V1_RUNTIME_FILE_SHA256 = "sha256:4cd98562cdafc863a0df4dadf2ecac0d59f7d8a4374ca3f
 V1_SIGNOFF_FILE_SHA256 = "sha256:62e0ad32ba26a862410c1611b15c32b12363425d4783c6211db8e3d473a37bdd"
 V1_RELEASE_DIGEST = "sha256:106a5e3d50e31edb811e51528ceef126c7cde46daa09c94280f06dc4886b3bcb"
 V2_RELEASE_DIGEST = "sha256:c0b22bfb2bd1fd12fb980874a30acc2fa20ddd0b4f64a01ce585b20a3a640638"
+S03_V2_RELEASE_DIGEST = "sha256:58c0eefeb5c6f6c5904c05a8a3bb1e5572049c2a6fa9f1ea19545ed3e6501735"
 
 
 def _sha256_file(path: Path) -> str:
@@ -153,7 +154,10 @@ def test_v2_signoff_pins_runtime_activation_and_hold_are_coherent() -> None:
     assert activation["release_digest"] == V2_RELEASE_DIGEST
     assert activation["automatic_execution"] is True
 
-    assert AUTHORIZED_FUTURE_V2_DIGESTS == {"lordchrist-quiz-series-05": V2_RELEASE_DIGEST}
+    assert AUTHORIZED_FUTURE_V2_DIGESTS == {
+        "lordchrist-quiz-series-03": S03_V2_RELEASE_DIGEST,
+        "lordchrist-quiz-series-05": V2_RELEASE_DIGEST,
+    }
     require_execution_not_held(v2_runtime)
     # v1 keeps its own authorization path.
     require_execution_not_held(_v1_runtime())
@@ -289,21 +293,28 @@ def test_hold_v2_pin_fails_closed_for_unpinned_or_broken_successors(
         require_execution_not_held(v2_release)
 
 
-def test_recovery_slots_follow_series07_with_two_day_cadence() -> None:
-    recovery_dates = []
-    for pid in (
-        "lordchrist-quiz-recovery-s04-melchizedek-greater",
-        "lordchrist-quiz-recovery-s04-one-sacrifice",
-        "lordchrist-quiz-recovery-s04-adam-christ",
-    ):
-        spec = quiz.load_quiz_spec(quiz.QUIZ_DIR / f"{pid}.json")
-        assert spec.scheduled_at.astimezone(MSK).hour == 15
-        recovery_dates.append(spec.scheduled_at.astimezone(MSK).date())
-    assert recovery_dates == [date(2027, 2, 4), date(2027, 2, 6), date(2027, 2, 8)]
-    assert recovery_dates[1] - recovery_dates[0] == timedelta(days=2)
-    assert recovery_dates[2] - recovery_dates[1] == timedelta(days=2)
+def test_series03_v2_pending_slots_follow_series07_with_two_day_cadence() -> None:
+    """Owner directive 2026-12-26 lifted the Series 03 editorial HOLD.
+
+    The eight untouched pending slots execute through the digest-pinned v2
+    successor from 2027-02-04. The standalone S04 recovery singles cover the
+    same three passages (Heb 7, Heb 10, Rom 5) with distinct cards already
+    present in Series 03, so they are superseded for that window and remain
+    sealed intake records rather than a second publication of the same texts.
+    """
+    v1 = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-03"))
+    v2 = quiz.load_quiz_series(quiz.series_v2_spec_path("lordchrist-quiz-series-03"))
+    assert v2.items[:2] == v1.items[:2]  # sealed published prefix is byte-identical
+    assert [item.question for item in v2.items[2:]] == [item.question for item in v1.items[2:]]
+    pending_dates = []
+    for item in v2.items[2:]:
+        assert item.scheduled_at.astimezone(MSK).hour == 15
+        pending_dates.append(item.scheduled_at.astimezone(MSK).date())
+    assert pending_dates == [date(2027, 2, 4) + timedelta(days=2 * i) for i in range(8)]
+    assert all(b - a == timedelta(days=2) for a, b in zip(pending_dates, pending_dates[1:], strict=False))
 
     handoff = json.loads((QUIZ_DIR / "SERIES_04_SKIPPED_RECOVERY_HANDOFF_20261220.json").read_text(encoding="utf-8"))
+    assert handoff["execution_status"] == "SUPERSEDED_BY_SERIES03_V2_20261226"
     profile = load_channel_profile(quiz.PROFILE_PATH)
     binding = load_target_binding(quiz.BINDING_PATH, profile)
     for entry in handoff["skipped_items_recovery_candidates"]:
@@ -314,16 +325,13 @@ def test_recovery_slots_follow_series07_with_two_day_cadence() -> None:
 
 
 def test_full_regime_chain_is_daily_through_jan7_then_two_to_three_days() -> None:
-    """S05 v2 → S06 → S07 → S04 recovery spell the owner's regime end to end."""
+    """S05 v2 → S06 → S07 → Series 03 v2 spell the owner's regime end to end."""
     s05 = _v2()
     s06 = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-06"))
     s07 = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-07"))
-    recovery = [
-        quiz.load_quiz_spec(QUIZ_DIR / f"lordchrist-quiz-recovery-s04-{name}.json")
-        for name in ("melchizedek-greater", "one-sacrifice", "adam-christ")
-    ]
+    s03_v2 = quiz.load_quiz_series(quiz.series_v2_spec_path("lordchrist-quiz-series-03"))
 
-    items = [*s05.items, *s06.items, *s07.items, *recovery]
+    items = [*s05.items, *s06.items, *s07.items, *s03_v2.items[2:]]
     days = [item.scheduled_at.astimezone(MSK).date() for item in items]
     assert len(set(days)) == len(days), "never two quizzes on one Moscow day"
 
@@ -334,12 +342,12 @@ def test_full_regime_chain_is_daily_through_jan7_then_two_to_three_days() -> Non
     ]
     assert [d for d in days if d <= intensive_end] == expected_intensive
 
-    # After 07.01 every gap is 2-3 days, through the last recovery slot.
+    # After 07.01 every gap is 2-3 days, through the last Series 03 v2 slot.
     after = [d for d in days if d > intensive_end]
     gaps = [b - a for a, b in zip([intensive_end, *after[:-1]], after, strict=True)]
     assert gaps, "regime must continue after the intensive"
     assert all(timedelta(days=2) <= gap <= timedelta(days=3) for gap in gaps)
-    assert after[-1] == date(2027, 2, 8)
+    assert after[-1] == date(2027, 2, 18)
 
     # The read-only sequential continuation contract agrees with the chain.
     report = quiz.check_sequential_continuation()

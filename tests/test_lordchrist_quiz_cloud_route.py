@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -340,3 +341,72 @@ def test_future_quiz_supports_v2_runtime_when_ledger_activated(tmp_path: Path, m
     bad_client = V2Client((activation, release.model_dump(mode="json"), bad_ledger))
     bad_report = cd.evaluate_and_dispatch(bad_client, now_utc=now, state_dir=tmp_path, execute=False)
     assert _lane(bad_report, "quiz")["reason"] == "future_series_release_mismatch"
+
+
+def test_future_quiz_state_successor_pointer_selected_after_terminal(
+    tmp_path: Path, future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]
+) -> None:
+    activation, runtime, ledger = future_data
+    terminal_ledger = copy.deepcopy(ledger)
+    for entry in terminal_ledger["entries"].values():
+        entry["state"] = "skipped"
+        entry["provider_effect"] = "impossible"
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    original = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-04"))
+    items06 = tuple(
+        item.model_copy(
+            update={
+                "publication_id": f"lordchrist-quiz-s06-test-{i}",
+                "scheduled_at": datetime(2026, 12, 23, 10, tzinfo=UTC) + timedelta(days=2 * i),
+            }
+        )
+        for i, item in enumerate(original.items)
+    )
+    series06 = original.model_copy(update={"series_id": "lordchrist-quiz-series-06", "items": items06})
+    candidate06 = quiz.build_series_candidate(profile, series06, binding)
+    release06 = authorize_release_candidate(
+        candidate06,
+        profile=profile,
+        binding=binding,
+        expected_candidate_sha256=candidate06.candidate_digest(),
+        reviewed_by="test only",
+        reviewed_at=datetime(2026, 12, 20, tzinfo=UTC),
+    )
+    runtime06 = release06.model_dump(mode="json")
+    ledger06 = GenericPublicationLedger(
+        schema_name="video-channel-manager.telegram-generic-publication-ledger",
+        schema_version=1,
+        release_digest=release06.digest,
+        release_id=release06.release_id,
+        project_key=release06.project_key,
+        channel_username=release06.channel_username,
+        profile_sha256=release06.profile_sha256,
+        entries={
+            item.publication_id: GenericLedgerEntry(
+                publication_id=item.publication_id, provider_payload_sha256=item.payload.provider_payload_sha256
+            )
+            for item in release06.items
+        },
+    ).model_dump(mode="json")
+    activation06 = {**activation, "series_id": "lordchrist-quiz-series-06", "release_digest": release06.digest}
+
+    class SuccessorQuizClient(QuizClient):
+        def get_json(self, path: str) -> Any:
+            if path.startswith(f"contents/{cd.QUIZ_ACTIVATION_PATH}?"):
+                if f"ref={cd.STATE_BRANCH}" in path:
+                    return _b64_content(activation06)
+                return _b64_content(self.activation)
+            if path.startswith(f"contents/{cd.QUIZ_DIRECTORY}/lordchrist-quiz-series-06-runtime.json?"):
+                return _b64_content(runtime06)
+            if path.startswith(f"contents/{cd.QUIZ_DIRECTORY}/lordchrist-quiz-series-06-ledger.json?"):
+                return _b64_content(ledger06)
+            return super().get_json(path)
+
+    client = SuccessorQuizClient((activation, runtime, terminal_ledger))
+    now = datetime(2026, 12, 23, 10, 5, tzinfo=UTC)
+    sent = cd.evaluate_and_dispatch(client, now_utc=now, state_dir=tmp_path, execute=True)
+    assert cd._report_exit_code(sent, expected_mode="dispatch") == 0
+    assert _lane(sent, "quiz")["publication_id"] == "lordchrist-quiz-s06-test-0"
+    assert client.dispatches[0][1]["series_id"] == "lordchrist-quiz-series-06"
+    assert client.dispatches[0][1]["release_digest"] == release06.digest

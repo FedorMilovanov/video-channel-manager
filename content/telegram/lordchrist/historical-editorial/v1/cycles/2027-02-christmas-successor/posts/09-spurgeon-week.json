@@ -1,0 +1,175 @@
+{
+  "sequence": 9,
+  "publication_id": "lordchrist-history-spurgeon-week",
+  "topic_kind": "historical_fact",
+  "title": "Неделя Сперджена: от стенограммы в понедельник до кафедры в воскресенье",
+  "lead": "По автобиографии Сперджена библиотека приводит его недельный распорядок: в понедельник он правил стенограмму воскресной проповеди и отправлял её в печать, в среду отдыхал с семьёй, а в субботу с десяти вечера до полуночи делил воскресный текст. Проповедь в 43–45 минут вырастала из этой недели.",
+  "sections": [
+    {
+      "section_id": "pipeline",
+      "heading": "Конвейер проповеди",
+      "paragraphs": [
+        "Понедельник у Сперджена начинался с правки стенограммы вчерашней проповеди, после обеда вторая редакция уходила печатнику, а вечером — молитвенное служение и собеседования о членстве. Во вторник — вторая редакция к одиннадцати, письма, книги и статьи, пасторская работа и общества. За неделю он проповедовал от четырёх до десяти раз, читал шесть содержательных книг и около 150 написал за жизнь.",
+        "Библиотека ставит рядом масштаб: крупнейшая протестантская община мира, все шесть тысяч членов которой он знал по именам, богословский колледж, сиротский приют и шестьдесят шесть благотворительных организаций. Распорядок недели — не украшение биографии, а объяснение, как такой объём вообще помещался в одни сутки."
+      ]
+    },
+    {
+      "section_id": "sabbath",
+      "heading": "Среда и суббота",
+      "paragraphs": [
+        "Среда в распорядке названа «очень нужной субботой посреди недели»: время с Сюзанной, Чарльзом и Томасом, сад и чтение. Отдых запланирован так же тщательно, как работа, — молитвенная жизнь пастора не отменяется серединой недели, а защищена ею.",
+        "Суббота вечером с десяти до полуночи Сперджен готовил воскресную проповедь: выбирал текст, просил жену прочитать его вслух, мысленно делил проповедь на естественные части и набрасывал деления на поллиста фиолетовыми чернилами. Воскресная проповедь начиналась в субботу после полуночи — задолго до кареты в Табернакль."
+      ]
+    },
+    {
+      "section_id": "sunday",
+      "heading": "Воскресенье и «Straightway»",
+      "paragraphs": [
+        "Воскресенье описано по минутам: ранний подъём, карета пятнадцать–двадцать минут, прибытие за полчаса, пение без органа по собственному сборнику гимнов, чтение текста с экспромтной экспозицией контекста и проповедь в 43–45 минут — «не дольше». После службы — комнаты для ищущих, приветствие посетителей и дорога домой в Вествуд.",
+        "Проповедь «Straightway» (Мф 4:20) от 15 января 1882 года, вошедшая в 45-й том Metropolitan Tabernacle Pulpit, показывает этот метод изнутри: слово «тотчас» становится девизом каждого ученика и каждого ищущего. В ней же Сперджен вспоминает женевский медальный девиз Кальвина «Prompt and sincere in the work of the Lord» — «быстрый и искренний в деле Господнем»."
+      ]
+    }
+  ],
+  "evidence_boundary": "Распорядок недели приведён по пересказу автобиографии в Spurgeon Library; проповедь «Straightway» датирована 15 января 1882 года по изданию Metropolitan Tabernacle Pulpit, том 45.",
+  "claims": [
+    {
+      "claim_id": "claim-cs-spurgeon-week-rhythm",
+      "claim_text": "По автобиографии Сперджена, в понедельник он правил стенограмму воскресной проповеди и отправлял её в печать, во вторник завершал вторую редакцию; за неделю он проповедовал от четырёх до десяти раз.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-schedule",
+        "src-spurgeon-straightway"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-spurgeon-week-wednesday",
+      "claim_text": "Среда в недельном распорядке Сперджена была «субботой посреди недели» — временем с семьёй, садом и чтением.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-schedule",
+        "src-spurgeon-straightway"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-spurgeon-week-saturday",
+      "claim_text": "В субботу с 22:00 до полуночи Сперджен готовил воскресную проповедь: выбирал текст, жена читала его вслух, и он набрасывал деления на поллиста.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-schedule",
+        "src-spurgeon-straightway"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-spurgeon-straightway-1882",
+      "claim_text": "Проповедь «Straightway» по Матфея 4:20 произнесена 15 января 1882 года и вошла в 45-й том Metropolitan Tabernacle Pulpit.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-straightway",
+        "src-spurgeon-schedule"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-spurgeon-week-eval",
+      "claim_text": "Сперджен желал, чтобы о нём нельзя было сказать, что он растратил час своего или чужого времени; эта самооценка принадлежит его автобиографическим словам, переданным библиотекой.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-schedule",
+        "src-spurgeon-straightway"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs-spurgeon-week-rhythm"
+    ],
+    "lead_claim_ids": [
+      "claim-cs-spurgeon-week-rhythm",
+      "claim-cs-spurgeon-straightway-1882"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs-spurgeon-straightway-1882"
+    ],
+    "sections": [
+      {
+        "section_id": "pipeline",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-spurgeon-week-rhythm"
+          ],
+          [
+            "claim-cs-spurgeon-week-rhythm",
+            "claim-cs-spurgeon-week-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "sabbath",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-spurgeon-week-wednesday"
+          ],
+          [
+            "claim-cs-spurgeon-week-saturday",
+            "claim-cs-spurgeon-week-wednesday"
+          ]
+        ]
+      },
+      {
+        "section_id": "sunday",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-spurgeon-straightway-1882"
+          ],
+          [
+            "claim-cs-spurgeon-straightway-1882",
+            "claim-cs-spurgeon-week-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Недельный распорядок по автобиографии и проповедь 15 января 1882 года описаны по материалам Spurgeon Library и изданию Metropolitan Tabernacle Pulpit, том 45.",
+    "participant_position": "Сперджен исповедовал, что время пастора — домостроительство, в котором отдых среды и подготовка субботы служат воскресной кафедре.",
+    "editorial_evaluation": "«Научи нас так счислять дни наши, чтобы приобрести сердце мудрое» (Пс 89:12). Неделя Сперджена учит: служение Слову любит порядок, потому что ценит время.",
+    "scripture_refs": [
+      "Пс 89:12",
+      "Кол 4:5"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 19,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

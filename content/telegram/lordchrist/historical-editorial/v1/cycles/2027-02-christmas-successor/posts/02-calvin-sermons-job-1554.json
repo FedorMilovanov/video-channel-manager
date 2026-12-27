@@ -1,0 +1,175 @@
+{
+  "sequence": 2,
+  "publication_id": "lordchrist-history-calvin-sermons-job-1554",
+  "topic_kind": "historical_fact",
+  "title": "Кальвин и Иов: 159 проповедей вместо комментария",
+  "lead": "Кальвин никогда не писал комментария на книгу Иова. Его толкование Иова — 159 проповедей, произнесённых по будням с февраля 1554 по март 1555 года и записанных секретарём по поручению общества беженцев. Так женевская кафедра стала главным комментарием реформатора.",
+  "sections": [
+    {
+      "section_id": "corpus",
+      "heading": "Сто пятьдесят девять проповедей",
+      "paragraphs": [
+        "Сьюзен Шрайнер в сборнике «Кальвин и Библия» фиксирует исходный факт: комментария на Иова Кальвин не написал, а его истолкование этой книги содержится только в 159 проповедях «Sermons sur le livre de Job». Проповедь, а не комментарий, оказалась для Кальвина формой толкования Иова — и именно поэтому этот корпус изучают как богословие, а не как риторику.",
+        "Трёхъязычный корпус «Наставлений» — латинское издание 1559 года, французское 1560 года и перевод Бевериджа 1845 года — показывает обратный случай: систематический труд Кальвин собирал годами и переводил сам. Иов же достался слушателям устно, по будням, стих за стихом, и дошёл до нас стенографией секретаря."
+      ]
+    },
+    {
+      "section_id": "pattern",
+      "heading": "Будничные проповеди по Ветхому Завету",
+      "paragraphs": [
+        "Проповедническая практика Кальвина в Женеве имела строгий рисунок: по оценке Шрайнер, с 1549 по 1563 год он проповедовал два раза в воскресенье и будничную проповедь каждый день через неделю; утренняя воскресная — по новозаветной книге, будничная — по ветхозаветной, всегда по всей книге от начала до конца, стих за стихом. Иов был темой будничных проповедей с 26 февраля 1554 по 15 или 16 марта 1555 года.",
+        "Кальвин проповедовал по-французски и импровизируя — без заранее написанного текста. Поэтому корпус и существует: комитет «la compagnie des étrangers», общество собратьев-изгнанников, помогавшее беженцам в Женеве, нанял французского беженца Рагинье секретарём Кальвина, и его стенограммы стали текстами."
+      ]
+    },
+    {
+      "section_id": "scale",
+      "heading": "Масштаб кафедры",
+      "paragraphs": [
+        "Родольф Петер оценил общее число женевских проповедей Кальвина более чем в четыре тысячи. Оценка принадлежит Петеру и приводится как его подсчёт: она измеряет не гений, а рабочую нагрузку кафедры, где книга за книгой читалась вслух городу беженцев.",
+        "Современная наука читает проповеди об Иове как богословие Кальвина в самой его рабочей форме. Трёхъязычные «Наставления» показывают систему, а 159 будничных проповедей показывают, как система звучала, когда Иов в зале слушал стих за стихом."
+      ]
+    }
+  ],
+  "evidence_boundary": "Число 159 проповедей, даты 26 февраля 1554 — 15/16 марта 1555 года, роль Рагинье и оценка Петера приведены по главе Шрайнер (Cambridge, 2006); трёхязычная история «Наставлений» — по корпусу изданий 1559/1560/1845 годов.",
+  "claims": [
+    {
+      "claim_id": "claim-cs-calvin-job-sermons",
+      "claim_text": "Кальвин не писал комментария на Иова; его толкование книги содержится в 159 проповедях «Sermons sur le livre de Job».",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-job",
+        "src-calvin-institutes-1559"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-calvin-job-dates",
+      "claim_text": "Будничные проповеди по Иову произнесены с 26 февраля 1554 по 15 или 16 марта 1555 года; Кальвин всегда проповедовал книгу целиком, стих за стихом.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-job",
+        "src-calvin-institutes-1559"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-calvin-job-secretary",
+      "claim_text": "Проповеди Кальвин произносил по-французски импровизируя; их сохранил секретарь Рагинье, нанятый комитетом «la compagnie des étrangers».",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-job",
+        "src-calvin-institutes-1559"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-calvin-preaching-count",
+      "claim_text": "Родольф Петер оценил число женевских проповедей Кальвина более чем в четыре тысячи; цифра принадлежит Петеру и приводится как его оценка.",
+      "claim_kind": "numeric",
+      "certainty": "estimate",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-job",
+        "src-calvin-institutes-1559"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-calvin-job-eval",
+      "claim_text": "Современная наука читает 159 проповедей об Иове как форму толкования Кальвина; эта оценка принадлежит исследованию Шрайнер (2006), а не самому Кальвину.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-cambridge-job",
+        "src-calvin-institutes-1559"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs-calvin-job-sermons"
+    ],
+    "lead_claim_ids": [
+      "claim-cs-calvin-job-sermons",
+      "claim-cs-calvin-job-dates"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs-calvin-job-sermons"
+    ],
+    "sections": [
+      {
+        "section_id": "corpus",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-calvin-job-sermons"
+          ],
+          [
+            "claim-cs-calvin-job-sermons",
+            "claim-cs-calvin-job-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "pattern",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-calvin-job-dates"
+          ],
+          [
+            "claim-cs-calvin-job-secretary",
+            "claim-cs-calvin-job-dates"
+          ]
+        ]
+      },
+      {
+        "section_id": "scale",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-calvin-preaching-count"
+          ],
+          [
+            "claim-cs-calvin-job-eval",
+            "claim-cs-calvin-preaching-count"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "159 проповедей об Иове, будничные даты 1554–1555 годов и стенографист Рагинье описаны по главе Шрайнер в сборнике «Кальвин и Библия» (Cambridge University Press, 2006).",
+    "participant_position": "Кальвин исповедовал, что проповедь есть публичное изъяснение Писания посланным от Бога человеком, в котором Сам Бог присутствует в суде и благодати.",
+    "editorial_evaluation": "«Проповедуй слово, настой во время и не во время» (2 Тим 4:2). Женевские будни Кальвина напоминают Церкви: толкование Писания рождается не только в кабинете, но и в регулярной кафедре.",
+    "scripture_refs": [
+      "2 Тим 4:2",
+      "Деян 20:27"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 2,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

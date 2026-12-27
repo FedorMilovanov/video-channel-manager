@@ -14,6 +14,7 @@ from video_channel_manager.lordchrist_quiz_preflight import (
     _SHA,
     preflight_future_quiz,
     require_tracked_future_source,
+    resolve_activation_path,
     verify_preflight_intent_binding,
     verify_quiz_state_checkout,
 )
@@ -105,8 +106,9 @@ def dispatch_future_quiz(
     current = _state_git(runtime, "rev-parse", "HEAD")
     if not _SHA.fullmatch(current) or source_main_sha != current or _remote_state_head(runtime, "main") != current:
         raise ValueError("quiz receiver runtime is not exact current main")
-    require_tracked_future_source(runtime, series_id, quiz.QUIZ_DIR / "active-series.json")
     root = state_checkout.absolute()
+    resolved_activation = resolve_activation_path(runtime=runtime, state_checkout=root)
+    require_tracked_future_source(runtime, series_id, resolved_activation, root)
     base = verify_quiz_state_checkout(root, series_id)
     proof = preflight_future_quiz(
         series_id=series_id,
@@ -115,7 +117,7 @@ def dispatch_future_quiz(
         source_main_sha=source_main_sha,
         verified_main_sha=current,
         confirm=confirm,
-        activation_path=quiz.QUIZ_DIR / "active-series.json",
+        activation_path=resolved_activation,
         state_checkout=root,
         now=_now(),
         recover_stale_predecessors=recover_stale_predecessors,

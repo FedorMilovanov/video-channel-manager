@@ -11,6 +11,7 @@ from video_channel_manager import telegram_historical_production_core as product
 from video_channel_manager.telegram_historical_archival_release import (
     EXPECTED_DATES,
     EXPECTED_PUBLICATION_IDS,
+    _expected_cadence_dates,
     sync_external_canary,
 )
 from video_channel_manager.telegram_historical_production import (
@@ -24,6 +25,19 @@ from video_channel_manager.telegram_historical_production import (
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_PATH = (
     ROOT / "content/telegram/lordchrist/historical-editorial/v1/production-release-2026-09-cycle-02-v3-archival.json"
+)
+DECEMBER_RELEASE_PATH = (
+    ROOT / "content/telegram/lordchrist/historical-editorial/v1/production-release-2026-12-cycle-02-v3-archival.json"
+)
+DECEMBER_DATES = (
+    "2026-12-28",
+    "2026-12-30",
+    "2027-01-02",
+    "2027-01-04",
+    "2027-01-06",
+    "2027-01-09",
+    "2027-01-11",
+    "2027-01-13",
 )
 LEGACY_RELEASE_PATH = (
     ROOT / "content/telegram/lordchrist/historical-editorial/v1/production-release-2026-09-cycle-02.json"
@@ -257,6 +271,56 @@ def test_v2_state_migrates_only_when_all_recurring_rows_are_provider_inert(tmp_p
         load_ledger(ledger_path, release, queue, planned_dates)
 
 
+def test_december_archival_successor_release_loads_with_future_cadence() -> None:
+    release, queue, _registry, _profile_path, aux = load_release(DECEMBER_RELEASE_PATH, ROOT)
+
+    assert release["release_id"] == "lordchrist-history-cycle-2026-12-v3-archival-live-v1"
+    assert release["cycle_id"] == "history-cycle-2026-12-v3-archival"
+    assert release["cycle_start_date_moscow"] == "2026-12-28"
+    assert tuple(release["scheduled_dates_moscow"]) == DECEMBER_DATES
+    assert tuple(release["recurring_scheduled_dates_moscow"]) == DECEMBER_DATES
+    assert tuple(aux["planned_dates"]) == DECEMBER_DATES
+    assert tuple(post.publication_id for post in queue.posts) == EXPECTED_PUBLICATION_IDS
+
+
+def test_v2_state_migrates_into_december_successor_with_redated_pending_rows(tmp_path: Path) -> None:
+    release, queue, _registry, _profile_path, aux = load_release(DECEMBER_RELEASE_PATH, ROOT)
+    planned_dates = tuple(aux["planned_dates"])
+    ledger_path = tmp_path / "publication-ledger.json"
+    ledger_path.write_text(json.dumps(_legacy_v2_ledger(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    migrated = load_ledger(ledger_path, release, queue, planned_dates)
+    assert migrated["release_id"] == release["release_id"]
+    assert tuple(row["scheduled_date_moscow"] for row in migrated["entries"].values()) == DECEMBER_DATES
+    assert tuple(migrated["entries"]) == EXPECTED_PUBLICATION_IDS
+    assert all(row["state"] == "pending" for row in migrated["entries"].values())
+    assert migrated["canary_verified_at_utc"] is None
+
+    ledger, active = sync_external_canary(migrated, release, _canary_witness(approved=True))
+    assert active is True
+    decision = decide_scheduled(
+        ROOT,
+        release,
+        ledger,
+        EXPECTED_PUBLICATION_IDS,
+        DECEMBER_DATES,
+        now=datetime(2026, 12, 28, 19, 20, tzinfo=MOSCOW),
+    )
+    assert decision.active is True
+    assert decision.publication_id == EXPECTED_PUBLICATION_IDS[0]
+
+    quiet = decide_scheduled(
+        ROOT,
+        release,
+        ledger,
+        EXPECTED_PUBLICATION_IDS,
+        DECEMBER_DATES,
+        now=datetime(2026, 12, 29, 19, 20, tzinfo=MOSCOW),
+    )
+    assert quiet.active is False
+    assert quiet.reason == "no_historical_slot_today"
+
+
 def test_external_canary_message_1516_does_not_arm_schedule_before_editorial_approval() -> None:
     release, queue, _registry, _profile_path, aux = _loaded()
     ledger = new_ledger(release, queue, tuple(aux["planned_dates"]))
@@ -452,3 +516,20 @@ def test_archival_transport_media_verification_and_canary_edge_guards(
     bad_json.write_text("{bad", encoding="utf-8")
     with pytest.raises(ValueError, match="invalid archival historical release JSON"):
         load_archival_release(bad_json, ROOT)
+
+
+def test_expected_cadence_dates_derives_monday_wednesday_saturday_sequence() -> None:
+    assert _expected_cadence_dates("2026-12-28", 8) == (
+        "2026-12-28",
+        "2026-12-30",
+        "2027-01-02",
+        "2027-01-04",
+        "2027-01-06",
+        "2027-01-09",
+        "2027-01-11",
+        "2027-01-13",
+    )
+    with pytest.raises(ValueError, match="must be an ISO date"):
+        _expected_cadence_dates("28-12-2026", 8)
+    with pytest.raises(ValueError, match="must start on Monday"):
+        _expected_cadence_dates("2026-12-29", 8)

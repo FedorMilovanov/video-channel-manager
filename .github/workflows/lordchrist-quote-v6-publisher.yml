@@ -75,6 +75,7 @@ jobs:
     outputs:
       requires_writer: ${{ steps.admission.outputs.requires_writer }}
       writer_kind: ${{ steps.admission.outputs.writer_kind }}
+      successor_track: ${{ steps.admission.outputs.successor_track }}
     env:
       PYTHONPATH: src:.
     steps:
@@ -120,6 +121,14 @@ jobs:
 
           root = Path(".")
           now = publisher.utc_now()
+          preparation = publisher.successor_preparation(root)
+          if preparation is not None:
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                  print("requires_writer=true", file=out)
+                  print("writer_kind=prepare-successor", file=out)
+                  print(f"successor_track={preparation['track']}", file=out)
+              print(f"Batch successor preparation (advisory only): {preparation}")
+              sys.exit(0)
           batch = publisher.preview_batch_schedule(
               root, now=now, github_get=publisher._get_json, github_token=os.environ.get("GITHUB_TOKEN", "")
           )
@@ -255,6 +264,58 @@ jobs:
           set -euo pipefail
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 0
 
+      - name: Materialize terminal successor activation into protected state (no send)
+        if: github.event_name == 'schedule' && needs.scheduled-admission.outputs.writer_kind == 'prepare-successor'
+        env:
+          SUCCESSOR_TRACK: ${{ needs.scheduled-admission.outputs.successor_track }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SUCCESSOR_TRACK" =~ ^v(10|11|12|13)$ ]] || exit 2
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ -z "$(git status --porcelain=v1 --untracked-files=no)" ]]
+          [[ -z "$(git -C "$STATE_DIR" status --porcelain=v1 --untracked-files=no)" ]]
+          ledger_path="$(python - <<'PY'
+          import os
+          from pathlib import Path
+          from scripts import lordchrist_quote_v6_publisher as publisher
+          prep = publisher.successor_preparation(Path("."))
+          if prep is None or prep["track"] != os.environ["SUCCESSOR_TRACK"]:
+              raise SystemExit(f"successor preparation no longer applies under lock: {prep!r}")
+          print(prep["predecessor_ledger_path"])
+          PY
+          )"
+          summary_json="$(python -m scripts.lordchrist_quote_chain_materialize --track "$SUCCESSOR_TRACK" --predecessor-ledger "$STATE_DIR/$ledger_path" --write)"
+          printf '%s\n' "$summary_json"
+          triple_paths=(
+            "content/telegram/lordchrist/quote-batch-${SUCCESSOR_TRACK}-activation.json"
+            "content/telegram/lordchrist/quote-batch-${SUCCESSOR_TRACK}-queue.json"
+            "content/telegram/lordchrist/quote-batch-${SUCCESSOR_TRACK}-review.json"
+          )
+          for file in "${triple_paths[@]}"; do
+            [[ -f "$file" ]] || exit 3
+            mkdir -p "$STATE_DIR/$(dirname "$file")"
+            cp -- "$file" "$STATE_DIR/$file"
+          done
+          parent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$parent_sha" ]]
+          git -C "$STATE_DIR" config user.name "lordchrist-publisher[bot]"
+          git -C "$STATE_DIR" config user.email "lordchrist-publisher@users.noreply.github.com"
+          git -C "$STATE_DIR" add -- "${triple_paths[@]}"
+          [[ "$(git -C "$STATE_DIR" diff --cached --name-only | sort)" == "$(printf '%s\n' "${triple_paths[@]}" | sort)" ]] || exit 3
+          git -C "$STATE_DIR" commit -m "Materialize quote $SUCCESSOR_TRACK activation after predecessor terminal [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          git -C "$STATE_DIR" fetch --no-tags origin "+refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
+          for file in "${triple_paths[@]}"; do
+            git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$file" > .runtime-prepared.json
+            cmp -s ".runtime-prepared.json" "$file" || exit 3
+          done
+          rm -f .runtime-prepared.json
+          echo "::notice title=lordchrist-quote-successor-prepared::$SUCCESSOR_TRACK activation materialized into protected state; next scheduled run publishes"
+
       - name: Recheck and run one scheduled reviewed batch card
         if: github.event_name == 'schedule' && needs.scheduled-admission.outputs.writer_kind == 'batch'
         env:
@@ -297,7 +358,7 @@ jobs:
           python -m scripts.lordchrist_quote_v6_publisher initialize-batch --confirm "$BATCH_CONFIRM"
 
       - name: Determine exact v6 invocation
-        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch'
+        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && needs.scheduled-admission.outputs.writer_kind != 'prepare-successor' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch'
         id: invocation
         shell: bash
         env:
@@ -407,7 +468,7 @@ jobs:
 
       - name: Preflight exact Telegram bot and prepare one quote (no provider write)
         id: prepare
-        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
+        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && needs.scheduled-admission.outputs.writer_kind != 'prepare-successor' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
         shell: bash
         env:
           EXPECTED_V6_PUBLICATION_ID: ${{ inputs.publication_id }}

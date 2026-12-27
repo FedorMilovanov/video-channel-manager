@@ -1,0 +1,163 @@
+{
+  "sequence": 8,
+  "publication_id": "lordchrist-history-macarthur-fitting-end-mark",
+  "topic_kind": "historical_fact",
+  "title": "2011 год: Макартур завершает 43-летнее изучение Марка последней проповедью",
+  "lead": "Проповедь «The Fitting End to Mark's Gospel» (5 июня 2011 года) закрыла сорок три года изучения Евангелия от Марка в церкви Грейс: последнюю часть — стихи 9–20 шестнадцатой главы — Макартур посвятил самому тексту, его истории и точности перевода.",
+  "sections": [
+    {
+      "section_id": "sermon",
+      "heading": "Финал Марка",
+      "paragraphs": [
+        "Проповедь 41-85 «The Fitting End to Mark's Gospel» по Марку 16:9–20 произнесена 5 июня 2011 года. Макартур называет её «most providential way to end our 43-year study»: после сорока трёх лет «absolute unshakable confidence in the veracity of Scripture» теперь можно говорить о науке текста.",
+        "Раздел в скобках переводов — от «now» в стихе 9 до «followed» в стихе 20 — Макартур разбирает как возможность «go behind the text»: узнать историю древних рукописей, на которых стоят все современные переводы. Текстовый вопрос становится уроком доверия переводу."
+      ]
+    },
+    {
+      "section_id": "arrival",
+      "heading": "Дождливое воскресенье 1969 года",
+      "paragraphs": [
+        "Проповедь открывается автобиографией: «February of 1969 on a rainy Sunday, when I showed up at Grace church in my late twenties». В уме были две вещи — учить Писание стих за стихом и готовить людей; оба желания, по его словам, принесены к плоду сверх меры.",
+        "Официальная история церкви Грейс подтверждает дату призвания: Джон Макартур стал пастором в феврале 1969 года, придя из помощника пастора в церкви отца в Бербанке. Сорок три года изучения Марка начинаются в тот дождливый февраль."
+      ]
+    },
+    {
+      "section_id": "basis",
+      "heading": "Почему стих за стихом",
+      "paragraphs": [
+        "Основание метода Макартур называет прямо: «If I didn't believe that we had an accurate translation... why would I endeavor to explain it verse by verse?» Убеждение в точности перевода — фундамент, без которого объяснение стих за стихом теряет смысл.",
+        "GTY формулирует тот же вопрос своим читателям жёстко: почему он обязан проповедовать по книгам Библии стих за стихом — «unlike other notable preachers such as C. H. Spurgeon». Ответ Макартура — не вкус, а доктрина богодухновенности и сохранности текста."
+      ]
+    }
+  ],
+  "evidence_boundary": "Дата и содержание проповеди 41-85, дождливое воскресенье февраля 1969 года и основание метода приведены по тексту проповеди GTY; дата призвания — по официальной истории Grace Community Church; вопрос о методе — по записи GTY Q&A83.",
+  "claims": [
+    {
+      "claim_id": "claim-cs2-fitting-end-sermon-2011",
+      "claim_text": "Проповедь «The Fitting End to Mark's Gospel» (41-85) произнесена 5 июня 2011 года и закрыла 43-летнее изучение Евангелия от Марка.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-gty-fitting-end",
+        "src-gcc-history"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-macarthur-1969-arrival",
+      "claim_text": "Макартур вспоминает дождливое воскресенье февраля 1969 года, когда пришёл в церковь Грейс с двумя желаниями: учить Писание стих за стихом и готовить людей.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-gty-fitting-end",
+        "src-gty-qa83",
+        "src-gcc-history"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-mark-ending-text-issue",
+      "claim_text": "Финальный раздел Марка (16:9–20) в скобках переводов Макартур разбирает как повод говорить об истории текста и точности перевода.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-gty-fitting-end",
+        "src-gty-qa83",
+        "src-gcc-history"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-verse-by-verse-basis-eval",
+      "claim_text": "Опорой проповеди «стих за стихом» служит убеждение в точности перевода, а не метод ради метода; тезис принадлежит самой проповеди.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-gty-fitting-end",
+        "src-gty-qa83"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs2-fitting-end-sermon-2011"
+    ],
+    "lead_claim_ids": [
+      "claim-cs2-fitting-end-sermon-2011",
+      "claim-cs2-macarthur-1969-arrival"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs2-fitting-end-sermon-2011"
+    ],
+    "sections": [
+      {
+        "section_id": "sermon",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-fitting-end-sermon-2011"
+          ],
+          [
+            "claim-cs2-fitting-end-sermon-2011",
+            "claim-cs2-mark-ending-text-issue"
+          ]
+        ]
+      },
+      {
+        "section_id": "arrival",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-macarthur-1969-arrival"
+          ],
+          [
+            "claim-cs2-macarthur-1969-arrival",
+            "claim-cs2-fitting-end-sermon-2011"
+          ]
+        ]
+      },
+      {
+        "section_id": "basis",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-mark-ending-text-issue"
+          ],
+          [
+            "claim-cs2-verse-by-verse-basis-eval",
+            "claim-cs2-mark-ending-text-issue"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Проповедь 2011 года, воспоминание о феврале 1969 года и основание метода описаны по тексту GTY и официальной истории церкви.",
+    "participant_position": "Макартур исповедовал, что Писание в точном переводе заслуживает объяснения стих за стихом, слово за словом.",
+    "editorial_evaluation": "«Слово Божие живо и действенно» (Евр 4:12). Сорок три года по одной книге Библии напоминают Церкви: глубина приходит не от новизны текстов, а от верности избранному.",
+    "scripture_refs": [
+      "Евр 4:12",
+      "2 Тим 3:16"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 16,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

@@ -1,0 +1,161 @@
+{
+  "sequence": 1,
+  "publication_id": "lordchrist-history-spurgeon-downgrade-1887",
+  "topic_kind": "historical_fact",
+  "title": "1887 год: Сперджен объявляет «Down-Grade» — спор о понижении веры",
+  "lead": "В августе 1887 года Чарльз Сперджен в характерной резкой манере атаковал богословский либерализм: «Искупление высмеяно, вдохновение Писания осмеяно, Дух Святой понижен до влияния, наказание за грех превращено в фикцию, а воскресение — в миф». Исследование Рэндалла называет этот спор самым серьёзным внутри Свободных церквей XIX века.",
+  "sections": [
+    {
+      "section_id": "trumpet",
+      "heading": "Труба 1887 года",
+      "paragraphs": [
+        "Иан Рэндалл в исследовании для Studies in Church History (2007) цитирует заявление Сперджена от августа 1887 года: «The Atonement is scouted, the inspiration of Scripture derided, the Holy Spirit degraded into an influence, the punishment of sin turned into a fiction, and the resurrection into a myth». Слово «down-grade» — понижение — дало спору имя: вера, по диагнозу Сперджена, понижается по ступеням.",
+        "Сперджен (1834–1892), начав служение в деревенской баптистской часовне в Кембриджшире, стал национальным голосом викторианской Англии через служение в Лондоне. Огромные толпы потребовали здания Метрополитен-Табернакль у Слон и Замка, вмещавшего более пяти тысяч человек."
+      ]
+    },
+    {
+      "section_id": "significance",
+      "heading": "Самый серьёзный спор Свободных церквей",
+      "paragraphs": [
+        "Рэндалл замечает, что спор о понижении привлекал меньше внимания, чем дебаты вокруг «Essays and Reviews» (1860) и «Lux Mundi» (1889), — возможно, потому что последние касались англиканства, а не Свободных церквей. Но поскольку Свободные церкви посещало столько же людей, сколько англиканские, вопросы спора — самого серьёзного внутрицерковного спора XIX века — имеют немалую значимость.",
+        "Дэвид Беббингтон, по Рэндаллу, «по общему согласию» называл Сперджена «величайшим англоязычным проповедником века». Оценка принадлежит Беббингтону и приводится с атрибуцией: она измеряет вес голоса, вставшего против понижения, а не доказывает его богословия."
+      ]
+    },
+    {
+      "section_id": "baseline",
+      "heading": "Базис полемики",
+      "paragraphs": [
+        "Богословская опора Сперджена в споре была старой: ещё 1 августа 1858 года в «Sovereign Grace and Man's Responsibility» (Рим 10:20–21) он строил систему на двух параллельных истинах — суверенной благодати и ответственности человека. «Система истины — не одна прямая линия, а две», — говорил он задолго до 1887 года.",
+        "Именно поэтому спор 1887 года читается не как вспышка темперамента, а как применение давнего фундамента: вдохновение, искупление, Дух, наказание и воскресение защищались тем же проповедником, который десятилетиями строил на них кафедру Метрополитен-Табернакль."
+      ]
+    }
+  ],
+  "evidence_boundary": "Цитата августа 1887 года, вместимость Табернакля и оценка Беббингтона приведены по статье Рэндалла (Studies in Church History, 2007); богословский базис — по проповеди Сперджена от 1 августа 1858 года.",
+  "claims": [
+    {
+      "claim_id": "claim-as2-downgrade-1887-trumpet",
+      "claim_text": "В августе 1887 года Сперджен писал, что искупление высмеяно, вдохновение Писания осмеяно, Дух Святой понижен до влияния, наказание за грех превращено в фикцию, а воскресение — в миф.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-spurgeon-downgrade",
+        "src-spurgeon-sovereign-grace"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-spurgeon-greatest-preacher",
+      "claim_text": "Метрополитен-Табернакль у Слон и Замка вмещал более пяти тысяч человек; Дэвид Беббингтон называл Сперджена величайшим англоязычным проповедником века.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-spurgeon-downgrade",
+        "src-spurgeon-straightway"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-downgrade-significance",
+      "claim_text": "Рэндалл называет спор о понижении самым серьёзным внутрицерковным спором XIX века среди Свободных церквей и сопоставляет его с дебатами «Essays and Reviews» (1860) и «Lux Mundi» (1889).",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-spurgeon-downgrade",
+        "src-spurgeon-sovereign-grace"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-sovereign-grace-baseline-eval",
+      "claim_text": "Полемика 1887 года опиралась на давний фундамент Сперджена — две параллельные истины суверенной благодати и ответственности из проповеди 1858 года; это чтение баланса принадлежит современному анализу.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-sovereign-grace",
+        "src-cambridge-spurgeon-downgrade"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as2-downgrade-1887-trumpet"
+    ],
+    "lead_claim_ids": [
+      "claim-as2-downgrade-1887-trumpet",
+      "claim-as2-downgrade-significance"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as2-downgrade-1887-trumpet"
+    ],
+    "sections": [
+      {
+        "section_id": "trumpet",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-downgrade-1887-trumpet"
+          ],
+          [
+            "claim-as2-spurgeon-greatest-preacher",
+            "claim-as2-downgrade-1887-trumpet"
+          ]
+        ]
+      },
+      {
+        "section_id": "significance",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-downgrade-significance"
+          ],
+          [
+            "claim-as2-spurgeon-greatest-preacher",
+            "claim-as2-downgrade-significance"
+          ]
+        ]
+      },
+      {
+        "section_id": "baseline",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-sovereign-grace-baseline-eval"
+          ],
+          [
+            "claim-as2-sovereign-grace-baseline-eval",
+            "claim-as2-downgrade-1887-trumpet"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Заявление августа 1887 года, вместимость Табернакля и оценка спора приведены по статье Рэндалла (2007); проповедь 1858 года — по изданию Metropolitan Tabernacle Pulpit.",
+    "participant_position": "Сперджен исповедовал, что искупление, вдохновение Писания, Дух Святой, наказание за грех и воскресение не подлежат понижению.",
+    "editorial_evaluation": "«Слово Божие не связано» (2 Тим 2:9); «свидетельствуй о истине» (Ин 18:37). Спор о понижении напоминает Церкви: догматическая точность — не жёсткость, а хранение высокой цены вещей.",
+    "scripture_refs": [
+      "2 Тим 2:9",
+      "Ин 18:37"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 0,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

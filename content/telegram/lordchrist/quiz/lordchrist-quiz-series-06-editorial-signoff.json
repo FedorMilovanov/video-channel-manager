@@ -1,0 +1,196 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quiz-series-editorial-signoff",
+  "schema_version": 1,
+  "series_id": "lordchrist-quiz-series-06",
+  "approval_state": "owner_publish_first_post_publication_human_review",
+  "independent_human_pre_publication_review_claimed": false,
+  "owner_policy_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/issues/1009#issuecomment-7907733184",
+  "owner_policy_comment_id": 7907733184,
+  "owner_series_decision_url": "https://github.com/FedorMilovanov/video-channel-manager/pull/1419",
+  "owner_series_decision_pr_number": 1419,
+  "owner_series_decision_merged_commit_sha": "65e6b1c440bd4352b55d814ba41b5432c96dd8ad",
+  "owner_series_authorization": "Owner-authorized publish-first rollout of lordchrist-quiz-series-06 on 2026-12-26 under owner policy issuecomment 7907733184 and decision PR #1419: 10 items 2027-01-01..2027-01-13 15:00 MSK after substantive re-verification (S06#4 ambiguity fixed in PR #1419); human review follows verified Telegram publication.",
+  "items": [
+    {
+      "publication_id": "lordchrist-quiz-s06-chronography-354",
+      "source_sha256": "sha256:5f13a96b264f3b7a5cbe1e7c33ce31e285a714837c80d5cd8249b4366b329592",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "source_context_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: в гражданском календаре стоит не Христос, а «N. Invicti» (Sol Invictus); Вифлеем назван только в Depositio martyrum.",
+        "Неверно 3: список мучеников говорит именно о рождении Христа, а не о Непобедимом; имена перепутаны местами.",
+        "Неверно 4: обе записи датированы 25 декабря; крещение 6 января в Хронографе 354 г. здесь не названо."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-micah-david-shepherd",
+      "source_sha256": "sha256:2957adc9eab30fad350dfa0d1ff1150ed64126f98f7675bb5b83f25ba9c122ff",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 2: Быт. 49:10 говорит о скипетре и примирителе народов, а не формулой «упасёт народ Мой, Израиля».",
+        "Неверно 3: Чис. 27:17 — поручение Моисея Иисусу Навину «выводить и вводить» общество, а не давидический завет.",
+        "Неверно 4: Иез. 34:23 обещает единого Пастыря-Давида, но дословного совпадения формулы Мф. 2:6 там нет."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-augustine-march25-dec25",
+      "source_sha256": "sha256:d523a6cc033b2b448a2f644402ac0824ede293b84faa65cc88d4d1ebcfe52a16",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "source_context_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: с воскресением Августин 25 марта не связывает; сотворение Адама в De Trin. IV.5.9 не упоминается в этой паре.",
+        "Неверно 2: Благовещение Августин относит именно к зачатию, но второй датой называет страдание, а не Крещение.",
+        "Неверно 4: воскресения 25 марта у Августина нет; пара — зачатие и распятие."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-magi-paidion-brephos",
+      "source_sha256": "sha256:a82eea4de3bcbafce930fbc44e2128d7b997bfd8dc1d6d8b94f6ba5ea5f4188a",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: Лк. 1:41 и 1:44 Иоанн назван словом βρέφος, а не παιδίον; посылка опции фактически ложна.",
+        "Неверно 2: Матфей в Мф. 2:11 называет Христа именно παιδίον («увидели Младенца с Мариею»); βρέφος — слово Луки.",
+        "Неверно 3: παιδίον в Мф. 2 употреблено и в повествовании о доме (2:11), а не только в вопросах Ирода."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-katalyma-pandocheion",
+      "source_sha256": "sha256:5771eeafd7713467df4eec5608e1a82c2a5f530799690e775ff692967201e346",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: в Лк. 10:34 платный двор назван πανδοχεῖον; два динария даны хозяину πανδοχεύς, а не κατάλυμα.",
+        "Неверно 3: ξενία у Луки означает гостеприимство/приём (Рим. 16:23 и др.), а κατάλυμα в Лк. 22:11 — именно гостевая комната.",
+        "Неверно 4: термины различаются не ценой: κατάλυμα — жильё/комната для ночлега, πανδοχεῖον — коммерческий постоялый двор."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-dionysius-anno-domini",
+      "source_sha256": "sha256:bb64230de0eb457641437a4fcea33bbcebcf85f9921099e264457341b7250d19",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "source_context_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: счёт «от основания Города» таблицами Кирилла не вёлся; Дионисий заменил именно эру Диоклетиана.",
+        "Неверно 2: датировка по консулам — общеримская практика, но пасхальные таблицы шли по александрийской эре Диоклетиана.",
+        "Неверно 3: византийская эра от сотворения мира введена позже (VII в.) и Дионисию в 525 г. неизвестна."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-anna-84-years",
+      "source_sha256": "sha256:1fe678d9901c379b79aab53192012c800c8f62cf9ef70ac44e8496506a0d3893",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: вопрос о даре пророчества синтаксисом Лк. 2:37 не затрагивается; развилка касается числа 84.",
+        "Неверно 2: «постом и молитвою» примыкает к служению самой Анны в следующих словах, а не ко всем вдовам храма.",
+        "Неверно 4: семь лет с мужем уже названы отдельно в 2:36; число 84 либо возраст целиком, либо срок вдовства после семи лет."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-luke-acts-censuses",
+      "source_sha256": "sha256:91445e1e9d1205cddfd8ee4c103424d9bf80015ca92996abe71476d63cb882d0",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "source_context_checked": true,
+      "distractor_rejections": [
+        "Неверно 2: в Деян. 5:37 перепись не названа «второй» после вифлеемской; Лука лишь связывает с ней мятеж Иуды.",
+        "Неверно 3: из Деян. 5:37 не следует отсутствие переписей при Ироде; Лука о переписи 6 г. просто знает и выделяет её отдельно.",
+        "Неверно 4: прямого упоминания двух наместничеств Квириния в Деян. 5:37 нет; речь об одной переписи 6 г. н.э."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-december-25-theories",
+      "source_sha256": "sha256:0e2125d0e35022ac128a2a444787e59b54d2d5bfc4d64864c5f7f5b1aad71d12",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "source_context_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: кумранского календаря и Сатурналий как двух гипотез в стандартной постановке нет.",
+        "Неверно 2: налоговые списки переписи Августа дату 25 декабря не объясняют ни в одной из двух гипотез.",
+        "Неверно 4: основания перепутаны: Ипполит (как свидетельство) связывается с вычислительной линией, указ Либерия — с позднейшей практикой, а не наоборот."
+      ]
+    },
+    {
+      "publication_id": "lordchrist-quiz-s06-matthew2-prophets-plural",
+      "source_sha256": "sha256:4fdfd5e63a4e9860e1473d1a5bbcd9bb96ed94a67de4ad10d4cd6a1a02169bd5",
+      "status": "approved_for_publish_first",
+      "reviewer_type": "owner_publish_first_delegated_audit",
+      "prepared_by": "Arena Agent substantive Bible/Synodal & historical audit (2026-12-26)",
+      "authorized_by": "FedorMilovanov",
+      "scripture_context_checked": true,
+      "russian_reader_checked": true,
+      "single_correct_answer_checked": true,
+      "three_distractors_checked": true,
+      "post_vote_explanation_checked": true,
+      "distractor_rejections": [
+        "Неверно 1: конкретного имени пророка Матфей в 2:23 не называет — именно поэтому формула во множественном числе.",
+        "Неверно 3: цитата вводится самим евангелистом формулой исполнения, а не от лица ангела.",
+        "Неверно 4: книг историков и Псалтири во вводной формуле нет; сказано лишь «через пророков»."
+      ]
+    }
+  ]
+}

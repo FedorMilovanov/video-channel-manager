@@ -1,0 +1,78 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-production-release",
+  "schema_version": 1,
+  "release_id": "lordchrist-history-cycle-2027-02-christmas-successor-v1",
+  "owning_issue": 561,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "chat_id": -1001295216957,
+  "chat_username": "lordchrist",
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "state_branch": "state/lordchrist-telegram",
+  "cycle_id": "history-cycle-2027-02-christmas-successor-v1",
+  "cycle_start_date_moscow": "2027-02-08",
+  "publication_ids": [
+    "lordchrist-history-charnock-biography-1680",
+    "lordchrist-history-calvin-sermons-job-1554",
+    "lordchrist-history-tyndale-prison-letter-1535",
+    "lordchrist-history-bunyan-grace-abounding",
+    "lordchrist-history-fuller-taylor-1786",
+    "lordchrist-history-spurgeon-cholera-1854",
+    "lordchrist-history-sattler-trial-1527",
+    "lordchrist-history-macarthur-expository-preaching",
+    "lordchrist-history-spurgeon-week"
+  ],
+  "scheduled_dates_moscow": [
+    "2027-02-08",
+    "2027-02-10",
+    "2027-02-13",
+    "2027-02-15",
+    "2027-02-17",
+    "2027-02-20",
+    "2027-02-22",
+    "2027-02-24",
+    "2027-02-27"
+  ],
+  "schedule": {
+    "timezone": "Europe/Moscow",
+    "local_time": "19:17",
+    "iso_weekdays": [
+      1,
+      3,
+      6
+    ],
+    "freshness_minutes": 120
+  },
+  "provider_writes_authorized": true,
+  "authorization_basis": "owner solo full-key directive 2026-12-27: agent-authored successor cycle bound to Christmas cycle 2027-01 before its final slot; topics drawn from RESEARCH catalog after 7 January; double-publication protection unchanged",
+  "activation_policy": "verified_canary_then_exact_schedule",
+  "editorial_approval_required": false,
+  "canary_publication_id": "lordchrist-history-charnock-biography-1680",
+  "max_provider_attempts_per_publication": 1,
+  "blind_mutation_retries": 0,
+  "max_combined_verified_per_day_moscow": 2,
+  "backfill_policy": "none",
+  "media_policy": "text_only_until_exact_transport_bytes_are_bound",
+  "replenishment_guard_remaining": 1,
+  "manifest": {
+    "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-02-christmas-successor/manifest.json",
+    "git_blob_sha": "0b510284f9c3b2e4c26765efe5806634df17a0ae"
+  },
+  "second_pass_verification": {
+    "path": "content/telegram/lordchrist/historical-editorial/v1/verification/second-pass-christmas-successor-2026-12-27.json",
+    "git_blob_sha": "c528800979e3d5c32d4da565790692f43b4c93e7"
+  },
+  "profile": {
+    "path": "content/telegram/channels/lordchrist-rich.json",
+    "git_blob_sha": "d9aa04313825c11906e18a043267068feccb3c95"
+  },
+  "legacy_profile": {
+    "path": "content/telegram/channels/lordchrist.json",
+    "git_blob_sha": "33ac149116a7d1c6862a1b8e2b8d39f09925f72d"
+  },
+  "target_binding": {
+    "path": "content/telegram/channels/lordchrist-rich-target-binding.json",
+    "git_blob_sha": "26efd9956ae634416f288e323e23f7bd2de32a3d"
+  }
+}

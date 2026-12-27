@@ -1,0 +1,281 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-second-pass-verification",
+  "schema_version": 1,
+  "verification_id": "lordchrist-history-cycle-2027-03-archival-successor-2-v1-second-pass-20261227",
+  "owning_issue": 561,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "cycle_id": "history-cycle-2027-03-archival-successor-2-v1",
+  "checked_on": "2026-12-27",
+  "method": "independent_web_recheck_rebound_to_successors_2027_catalog",
+  "second_pass_reviewed_urls": 24,
+  "second_pass_unique_urls": 24,
+  "provider_write_performed": false,
+  "impact_counts": {
+    "confirm": 16,
+    "deepen": 8,
+    "qualify": 0
+  },
+  "entries": [
+    {
+      "sequence": 1,
+      "url": "https://www.cambridge.org/core/journals/studies-in-church-history/article/abs/charles-haddon-spurgeon-the-pastors-college-and-the-downgrade-controversy/1B46F826F0398738D86729B0149A7951",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-downgrade-1887"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 2,
+      "url": "https://www.spurgeon.org/resource-library/sermons/sovereign-grace-and-mans-responsibility/",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-downgrade-1887"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 3,
+      "url": "https://www.spurgeon.org/resource-library/sermons/place-for-the-word/",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-downgrade-1887"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 4,
+      "url": "https://bedsarchives.bedford.gov.uk/ExploreYourArchive/Explore-the-World/Caribbean/TransportedtoBarbados.aspx",
+      "publication_ids": [
+        "lordchrist-history-bunyan-barbados-1667"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 5,
+      "url": "https://bedsarchivescat.bedford.gov.uk/Details/archive/110061210",
+      "publication_ids": [
+        "lordchrist-history-bunyan-barbados-1667"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 6,
+      "url": "https://www.cambridge.org/core/books/abs/bedford-prison-16601877/john-bunyan-16601688/A53CEF7BF3CA56D4B8D9182A13C1E3F3",
+      "publication_ids": [
+        "lordchrist-history-bunyan-barbados-1667"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 7,
+      "url": "https://missiology.org.uk/pdf/e-books/bms/bms-calendar.pdf",
+      "publication_ids": [
+        "lordchrist-history-bms-calendar-1942"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 8,
+      "url": "https://bmsworldmission.org/origins",
+      "publication_ids": [
+        "lordchrist-history-bms-calendar-1942"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 9,
+      "url": "https://archive.org/details/bim_eighteenth-century_an-enquiry-into-the-obli_carey-william_1792",
+      "publication_ids": [
+        "lordchrist-history-bms-calendar-1942"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 10,
+      "url": "https://baptisthistoryhomepage.com/fuller.gospel.worthy.1.html",
+      "publication_ids": [
+        "lordchrist-history-fuller-second-edition-1801"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 11,
+      "url": "https://catalog.folger.edu/record/855626",
+      "publication_ids": [
+        "lordchrist-history-fuller-second-edition-1801"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 12,
+      "url": "https://content.www.wellcomecollection.org/works/ev8wpye6",
+      "publication_ids": [
+        "lordchrist-history-fuller-second-edition-1801"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 13,
+      "url": "https://www.spurgeon.org/articles/the-new-park-street-pulpit-and-spurgeons-commitment-to-faithful-exposition",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-new-park-street-pulpit"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 14,
+      "url": "https://www.spurgeon.org/blog/how-spurgeon-scheduled-his-week",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-new-park-street-pulpit"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 15,
+      "url": "https://www.spurgeon.org/resource-library/sermons/straightway/",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-new-park-street-pulpit"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 16,
+      "url": "https://www.spurgeon.org/articles/principles-from-spurgeons-sermon-prep-process",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-sermon-prep"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 17,
+      "url": "https://www.spurgeon.org/blog/spurgeon-on-expositional-preaching",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-sermon-prep"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 18,
+      "url": "https://www.spurgeon.org/books/lectures-to-my-students",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-sermon-prep"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 19,
+      "url": "https://academic.oup.com/edited-volume/51640/chapter-abstract/422294083",
+      "publication_ids": [
+        "lordchrist-history-particular-baptists-reader"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 20,
+      "url": "https://academic.oup.com/book/4320/chapter-abstract/146235575",
+      "publication_ids": [
+        "lordchrist-history-particular-baptists-reader"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 21,
+      "url": "https://archive.org/stream/bim_eighteenth-century_an-enquiry-into-the-obli_carey-william_1792/bim_eighteenth-century_an-enquiry-into-the-obli_carey-william_1792_djvu.txt",
+      "publication_ids": [
+        "lordchrist-history-particular-baptists-reader"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 22,
+      "url": "https://www.gracechurch.org/about/history",
+      "publication_ids": [
+        "lordchrist-history-grace-community-church"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 23,
+      "url": "https://www.gty.org/sermons/80-33/john-macarthurs-life-testimony",
+      "publication_ids": [
+        "lordchrist-history-grace-community-church"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 24,
+      "url": "https://www.macarthurcenter.org/expository-preaching",
+      "publication_ids": [
+        "lordchrist-history-grace-community-church"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    }
+  ],
+  "post_coverage": {
+    "lordchrist-history-spurgeon-downgrade-1887": 3,
+    "lordchrist-history-bunyan-barbados-1667": 3,
+    "lordchrist-history-bms-calendar-1942": 3,
+    "lordchrist-history-fuller-second-edition-1801": 3,
+    "lordchrist-history-spurgeon-new-park-street-pulpit": 3,
+    "lordchrist-history-spurgeon-sermon-prep": 3,
+    "lordchrist-history-particular-baptists-reader": 3,
+    "lordchrist-history-grace-community-church": 3
+  },
+  "conclusions": {
+    "lordchrist-history-spurgeon-downgrade-1887": "CONFIRM_WITH_BOUNDARY: цитата августа 1887 года и оценка спора приведены по статье Рэндалла (2007); базис полемики — по проповеди 1 августа 1858 года.",
+    "lordchrist-history-bunyan-barbados-1667": "CONFIRM_WITH_BOUNDARY: приказ о транспорте 20 июля 1667 года и происхождение собрания описаны по архивным справкам Бедфордшира (HSA1667/W/58).",
+    "lordchrist-history-bms-calendar-1942": "CONFIRM_WITH_BOUNDARY: издание календаря 1942 года, Лал-Базар 1 января 1809 года и события 9 января 1793 года приведены по изданию Carey Press.",
+    "lordchrist-history-fuller-second-edition-1801": "CONFIRM_WITH_BOUNDARY: второе издание 1801 года, предисловие и приложение приведены по тексту Baptist History Homepage; первое издание — по записям Folger/Wellcome.",
+    "lordchrist-history-spurgeon-new-park-street-pulpit": "CONFIRM_WITH_BOUNDARY: недельные издания с 1855 года, 63 тома до 1917 года и переиздание приведены по статье Spurgeon Library (2024).",
+    "lordchrist-history-spurgeon-sermon-prep": "CONFIRM_WITH_BOUNDARY: субботний процесс подготовки, алмазная метафора и поллиста приведены по наставлениям Сперджена студентам (Spurgeon Library, 2024).",
+    "lordchrist-history-particular-baptists-reader": "CONFIRM_WITH_BOUNDARY: оглавления оксфордских томов подтверждают только идентичность глав; содержательные интерпретации глав в пост не выносятся — границы заявлены явно.",
+    "lordchrist-history-grace-community-church": "CONFIRM_WITH_BOUNDARY: даты 1956, 1969, 14 июля 2025 и 20 августа 2026 годов приведены по официальной истории Grace Community Church; интерпретация провидения атрибутирована общине."
+  }
+}

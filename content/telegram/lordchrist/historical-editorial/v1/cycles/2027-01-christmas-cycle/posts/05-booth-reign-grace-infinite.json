@@ -1,0 +1,164 @@
+{
+  "sequence": 5,
+  "publication_id": "lordchrist-history-booth-reign-grace-infinite",
+  "topic_kind": "historical_fact",
+  "title": "Абраам Бут и «Царство благодати»: почему жертва воплощённого Бога бесконечна",
+  "lead": "Абраам Бут в «Царстве благодати» ставит вопрос о ценности жертвы Христа честно и жёстко: если грех совершён против бесконечного Величия, он заслуживает бесконечного наказания — какова же жертва, способная ответить? Ответ Бута: жертва бесконечна не потому, что страдание измеряется часами, а потому, что принесена Личностью бесконечного достоинства — не простым человеком и не высшим ангелом, но воплотившимся Богом.",
+  "sections": [
+    {
+      "section_id": "infinite-debt",
+      "heading": "Бесконечный долг",
+      "paragraphs": [
+        "Бут начинает с меры греха: он совершён против бесконечного Величия, и потому заслужил бесконечного наказания. Это не риторика устрашения, а богословская арифметика: ценность обиды измеряется достоинством Обиженного.",
+        "Такой старт важен: если грех конечен «по ощущению», то и жертва может быть конечной «по размеру». Бут не даёт этой скидки. Дальше он спрашивает об ответе — и ответ не может быть меньше долга по природе.",
+        "Если грех бесконечен по достоинству Того, против Кого совершён, то и наказание не может быть конечным по мере. Но жертва Христа отвечает именно этой мерой — не количеством боли, а Личностью Страдальца. Бут тем самым снимает вопрос арифметики: цена жертвы определяется не секундами страдания, а бесконечным достоинством Того, Кто её принёс. Поэтому жертва не «больше» человеческих жертв на несколько порядков — она иной природы: принесена воплощённым Богом."
+      ]
+    },
+    {
+      "section_id": "infinite-sacrifice",
+      "heading": "Бесконечная жертва",
+      "paragraphs": [
+        "«Жертва Христа имеет бесконечную ценность, будучи принесена Личностью бесконечного достоинства». Ценность определяется не количеством страданий, а Личностью Страдальца — воплощённым Богом.",
+        "Бут подчёркивает именно Личность: это жертва «не простого человека, не высшего ангела», но Иисуса, Сияния славы Отчей и Главы всего творения. Ангел не подошёл бы по достоинству. Человек — по природе жертвы."
+      ]
+    },
+    {
+      "section_id": "incarnation-value",
+      "heading": "Рождество и ценность жертвы",
+      "paragraphs": [
+        "Для Бута Рождество не отделено от Голгофы: младенец Вифлеема — тот же Личный Бог, Который принесёт Себя в жертву. Именно воплощение делает жертву бесконечной по ценности.",
+        "Поэтому рождественское богословие Бута — не про умиление яслями, а про основание креста: Бог Сам становится человеком, чтобы Его человеческая жертва имела божественное достоинство."
+      ]
+    }
+  ],
+  "evidence_boundary": "Фрагмент цитируется по онлайн-транскрипции SermonIndex (нормализованный спан сверен по хэшу 2026-12-26); фотографическая сверка с историческим изданием в рамках цикла не проводилась. Текст отличается от фрагмента A52 цитатного трека.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-booth-infinite",
+      "claim_text": "Абраам Бут (The Reign of Grace, гл. XI) утверждает: грех против бесконечного Величия заслужил бесконечного наказания, а жертва Христа имеет бесконечную ценность, ибо принесена Личностью бесконечного достоинства.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-booth-reign-grace",
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-booth-quote",
+      "claim_text": "«Это была жертва не простого человека и не высшего ангела, но Иисуса — воплотившегося Бога, Сияния славы Отца и Главы всего творения» (перевод с англ.).",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-booth-reign-grace"
+      ],
+      "direct_quote": true,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none",
+      "locator": "Reign of Grace XI — normalized span verified 2026-12-26",
+      "quoted_fragment_source_id": "src-booth-reign-grace",
+      "quoted_fragment": "Sin, being committed against infinite Majesty, deserved infinite punishment; the sacrifice of Christ is of infinite worth, being offered by a person of infinite dignity. It was the sacrifice, not of a mere man, not of the highest angel, but of Jesus the incarnate God; of Him who is the brightness of the Father’s glory, and Head over all creation.",
+      "quoted_fragment_sha256": "sha256:228148315abfc79b5f5ee4dfec1bc970bb2799d95abc0aa2086f7de94701a9cc"
+    },
+    {
+      "claim_id": "claim-xmas-booth-incarnation",
+      "claim_text": "Для Бута воплощённое достоинство Христа — причина бесконечной ценности жертвы: не mere man и не angel, но Сам воплощённый Бог.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-booth-reign-grace",
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-booth-eval",
+      "claim_text": "Редакционная оценка: аргумент Бута показывает, почему Рождество имеет прямое отношение к искуплению: жертва ценна не контекстом, а Личностью Приносящего.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-booth-infinite"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-booth-incarnation"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-booth-infinite"
+    ],
+    "sections": [
+      {
+        "section_id": "infinite-debt",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-booth-infinite"
+          ],
+          [
+            "claim-xmas-booth-infinite"
+          ],
+          [
+            "claim-xmas-booth-infinite"
+          ]
+        ]
+      },
+      {
+        "section_id": "infinite-sacrifice",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-booth-quote"
+          ],
+          [
+            "claim-xmas-booth-incarnation"
+          ]
+        ]
+      },
+      {
+        "section_id": "incarnation-value",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-booth-incarnation"
+          ],
+          [
+            "claim-xmas-booth-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Богословское рассуждение Бута в «Царстве благодати» рассматривается как исторический памятник баптистской догматики XVIII века.",
+    "participant_position": "Бут утверждал, что бесконечность ценности жертвы Христа обусловлена Личностью Приносящего — воплощённым Богом.",
+    "editorial_evaluation": "Логика Бута опирается на Писание: Христос «через Духа Святого принёс Себя непорочного Богу» (Евр 9:14); достоинство Личности делает жертву достаточной.",
+    "scripture_refs": [
+      "Евр 9:14",
+      "Ис 53:10–11",
+      "1 Пет 1:18–19"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 9,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

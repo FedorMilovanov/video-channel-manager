@@ -1,0 +1,178 @@
+{
+  "sequence": 2,
+  "publication_id": "lordchrist-history-spurgeon-first-carol-1857",
+  "topic_kind": "biography",
+  "title": "20 декабря 1857 года Сперджен разобрал «первую рождественскую песнь»: слава, мир и благоволение",
+  "lead": "У Лукы ангелы пеют над Вифлеемом одну-единственную песнь. 20 декабря 1857 года Сперджен взял её как текст проповеди «Первая рождественская песнь» и построил всё на ней. Он спросил: на чём основана эта песнь? Ответ оказался строже рождественских открыток: ангелы пели не о яслях как таковых, а о спасении, которое Христос пришёл совершить, — и потому их песнь трёхкратна: слава Богу, мир человеку и знамение Божьего благоволения.",
+  "sections": [
+    {
+      "section_id": "first-song",
+      "heading": "Песнь, которой не было в нотах",
+      "paragraphs": [
+        "Евангельский рассказ краток: пастухи в поле, внезапно явившийся ангел Господень и «многочисленное воинство небесное, хвалящее Бога». Сперджен называет это «первой рождественской песнью» — песнью неба над яслями.",
+        "Он сразу ставит основание: «Ангелы пели об Иисусе, родившемся в яслях. Мы должны видеть в этом основание их песни». Основание — не атмосфера праздника, а великое дело, ради которого Сын пришёл в мир.",
+        "Мы должны видеть в этом основание их песни. Они пели о Христе и о спасении, которое Он пришёл совершить в этом мире. Ангельская песнь — не эмоциональная реакция на ясли, а богословское возвещение: слава Богу прежде всего, мир человеку — как дар искупления, и благоволение Божие к роду человеческому как итог. Именно соединение этих трёх нот делает песнь «первой рождественской» вовсе не по календарю, а по содержанию: она первая потому, что в ней уже сказано всё Евангелие."
+      ]
+    },
+    {
+      "section_id": "gospel-song",
+      "heading": "Песня о спасении",
+      "paragraphs": [
+        "«Они пели о Христе и о спасении, которое Он пришёл совершить в этом мире». Для Сперджена рождественская радость неотделима от креста: ясли указывают вперёд — к служению, страданию и победе Христа.",
+        "Эта мысль держит проповедь от сентиментальности: слава Вифлеемской ночи — та самая слава, что просияет в воскрешении. Поэтому песнь не устаревает каждый декабрь, а звучит как евангельское возвещение миру."
+      ]
+    },
+    {
+      "section_id": "three-notes",
+      "heading": "Три ноты ангельской песни",
+      "paragraphs": [
+        "Сперджен выделяет три ноты: во-первых, спасение приносит славу Богу; во-вторых, оно приносит мир человеку; в-третьих, оно служит знамением Божьего благоволения к человеческому роду. Порядок важен: сначала — Бог, потом — человек.",
+        "Проповедник не смягчает парадокса: мир даётся тем, кто его не искал праведностью, а принял как дар в Сыне. Ангельская песнь — это учебник рождественского богословия в миниатюре."
+      ]
+    }
+  ],
+  "evidence_boundary": "Проповедь датирована 20 декабря 1857 года, New Park Street Pulpit, том 4, No. 168. Цитата — по нормализованному тексту Spurgeon Library, фрагмент сверен по хэшу 2026-12-26; это тот же цикл проповедей, что и A09 в цитатном треке, но фрагмент иной.",
+  "claims": [
+    {
+      "claim_id": "claim-xmas-spurgeon-carol-sermon",
+      "claim_text": "20 декабря 1857 года Сперджен проповедовал проповедь «Первая рождественская песнь» (No. 168) о пении ангелов при рождении Иисуса в яслях.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-first-carol-1857",
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-spurgeon-carol-quote",
+      "claim_text": "Ангелы пели об Иисусе, родившемся в яслях; их песнь основана на спасении, совершённом Христом: слава Богу, мир человеку и благоволение к роду человеческому.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-spurgeon-first-carol-1857"
+      ],
+      "direct_quote": true,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none",
+      "locator": "§I intro — normalized span verified 2026-12-26",
+      "quoted_fragment_source_id": "src-spurgeon-first-carol-1857",
+      "quoted_fragment": "The angels were singing about Jesus who was born in the manger. We must look upon their song as being built upon this foundation. They sang of Christ, and the salvation which he came into this world to work out. And what they said of this salvation was this: they said, first, that it gave glory to God; secondly, that it gave peace to man; and, thirdly, that it was a token of God’s good will towards the human race.",
+      "quoted_fragment_sha256": "sha256:d5cb8463a4cc96acfb7b02002e4ade007855ef775842151b3ffd87e93168f2b7"
+    },
+    {
+      "claim_id": "claim-xmas-spurgeon-carol-foundation",
+      "claim_text": "По Сперджену, песнь ангелов построена на основании: они пели о Христе и о спасении, которое Он пришёл совершить в мире.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-spurgeon-first-carol-1857",
+        "src-bh-spurgeon-biography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-spurgeon-carol-threefold",
+      "claim_text": "Содержание ангельской песни Сперджен сводит к трём нотам: слава Богу, мир человеку и знамение Божьего благоволения к человеческому роду.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "participant_position",
+      "source_ids": [
+        "src-spurgeon-first-carol-1857",
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-xmas-spurgeon-carol-eval",
+      "claim_text": "Редакционная оценка: первая рождественская песнь — не умиление над Младенцем, а евангельская прокламация: слава даётся Богу прежде всего, и мир человеку следует из спасения, а не предшествует ему.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-autobiography"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-xmas-spurgeon-carol-sermon"
+    ],
+    "lead_claim_ids": [
+      "claim-xmas-spurgeon-carol-foundation"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-xmas-spurgeon-carol-sermon"
+    ],
+    "sections": [
+      {
+        "section_id": "first-song",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-spurgeon-carol-sermon"
+          ],
+          [
+            "claim-xmas-spurgeon-carol-quote"
+          ],
+          [
+            "claim-xmas-spurgeon-carol-foundation"
+          ]
+        ]
+      },
+      {
+        "section_id": "gospel-song",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-spurgeon-carol-foundation"
+          ],
+          [
+            "claim-xmas-spurgeon-carol-foundation"
+          ]
+        ]
+      },
+      {
+        "section_id": "three-notes",
+        "paragraph_claim_ids": [
+          [
+            "claim-xmas-spurgeon-carol-threefold"
+          ],
+          [
+            "claim-xmas-spurgeon-carol-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Рождественская проповедь Сперджена 1857 года рассматривается в её историческом контексте: викторианский Лондон,_londonское проповедническое служение, текстуальная опора на песнь ангелов.",
+    "participant_position": "Сперджен утверждал, что песнь ангелов основывается на спасении во Христе и потому трёхкратна: слава Богу, мир человеку, благоволение к человечеству.",
+    "editorial_evaluation": "Лука задаёт порядок и в евангельской песне: «Слава в вышних Богу, и на земли мир, в человецех благоволение» (Лк 2:14). Современное празднование Рождества стоит или падает с этим порядком: без спасения остаётся только сентиментальность.",
+    "scripture_refs": [
+      "Лк 2:8–14",
+      "Ин 1:14",
+      "Тит 2:11"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 2,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

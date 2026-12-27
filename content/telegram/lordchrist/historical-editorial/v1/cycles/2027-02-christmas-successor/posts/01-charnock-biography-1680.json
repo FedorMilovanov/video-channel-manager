@@ -1,0 +1,190 @@
+{
+  "sequence": 1,
+  "publication_id": "lordchrist-history-charnock-biography-1680",
+  "topic_kind": "biography",
+  "title": "Стивен Чарнок (1628–1680): сизар из Кембриджа, изгнанник 1662 года",
+  "lead": "Стивен Чарнок поступил в Эммануэль-колледж Кембриджа сизаром в разгар гражданской войны, был изгнан после Акта о единообразии 1662 года и умер в июле 1680-го, оставив проповеди, которые его редакторы издали уже после его смерти. Его жизнь проходит через три Англии: воюющую, реставрированную и сгоревшую.",
+  "sections": [
+    {
+      "section_id": "cambridge",
+      "heading": "Кембридж в год войны",
+      "paragraphs": [
+        "По записи в Венне и введению Маккоша к Собранию сочинений, Чарнок был принят сизаром в Эммануэль-колледж 8 июля 1642 года, учился у Уильяма Сэнкрофта, получил степень бакалавра в 1645–1646 годах и магистра в 1649 году. Сизар — бедный студент, отрабатывавший обучение службой, — и его путь начался в колледже, основанном пуританскими традициями.",
+        "Год поступления совпал с началом Британских гражданских войн (1642–1651) — спора Короны и парламента о том, как управлять Англией, Шотландией и Ирландией, с религиозным и социальным измерениями. Национальный армейский музей напоминает, что война началась с отказа Карла I войти в Халл и поднятия королевского штандарта в Ноттингеме 22 августа 1642 года — за считаные недели до того, как Чарнок стал сизаром."
+      ]
+    },
+    {
+      "section_id": "ejection",
+      "heading": "Изгнание 1662 года",
+      "paragraphs": [
+        "После Реставрации парламент в мае 1662 года принял новый Акт о единообразии (14 Карла II, гл. 4), разрешивший пересмотренный, по существу тот же, молитвенник 1559 года и установивший форму посвящения епископов, пресвитеров и диаконов. Акт отсёк несогласных: Чарнок, подписавший в декабре 1661 года свидетельство в поддержку изгоняемых коллег, оказался в числе выброшенных из англиканских кафедр 24 августа 1662 года — в день, вошедший в историю как Великое изгнание.",
+        "Лондон, где Чарнок проповедовал и учил, в сентябре 1666 года пережил Великий пожар. Офорт Вацлава Холлара «Виды Лондона до и после Великого пожара» (1666) — два листа, сросшиеся в одну панораму, — сохранил город таким, каким его видел изгнанный проповедник: до катастрофы и после неё на одной доске."
+      ]
+    },
+    {
+      "section_id": "legacy",
+      "heading": "Посмертная книга",
+      "paragraphs": [
+        "Чарнок умер в июле 1680 года. День его смерти — 27-е или 28-е число — источники передают по-разному, и редакторское предисловие Адамса и Виала 1680 года вместе с Вудом (1691) надёжно датируют только месяц и год; точность дня остаётся предметом расходящихся традиций, что честно отмечено в границах этого поста.",
+        "Работы его издали друзья: «О промысле» (1680) под редакцией Адамса и Виала и «О существовании и свойствах Божиих» (1682), чьё издание зафиксировано каталогом Фолджера. Так изгнанный проповедник, не получивший кафедры при жизни, стал читать всю Англию после смерти — через тех, кто сохранил его рукописи."
+      ]
+    }
+  ],
+  "evidence_boundary": "Даты кембриджского периода приведены по Венну и введению Маккоша; контекст войны — по Национальному армейскому музею; акт 1662 года — по Парламентскому архиву; день смерти в июле 1680 года не утверждается из-за расхождения традиций.",
+  "claims": [
+    {
+      "claim_id": "claim-cs-charnock-cambridge",
+      "claim_text": "Стивен Чарнок поступил сизаром в Эммануэль-колледж Кембриджа 8 июля 1642 года, учился у Уильяма Сэнкрофта, получил бакалавра в 1645–1646 годах и магистра в 1649 году.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-venn-alumni",
+        "src-charnock-mccosh-introduction"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-charnock-wars",
+      "claim_text": "Британские гражданские войны 1642–1651 годов были спорами Короны и парламента об управлении тремя королевствами с религиозными и социальными измерениями.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-nam-civil-wars",
+        "src-charnock-venn-alumni"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-charnock-ejected",
+      "claim_text": "Акт о единообразии (14 Карла II, гл. 4) принят парламентом в мае 1662 года и отсёк несогласных священнослужителей от кафедр; Чарнок оказался среди изгнанных 1662 года.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-uniformity-act-1662",
+        "src-charnock-adams-veal-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-charnock-fire",
+      "claim_text": "Офорт Вацлава Холлара «Виды Лондона до и после Великого пожара» датирован 1666 годом и соединяет два листа в одну панораму города до катастрофы и после неё.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-hollar-met",
+        "src-charnock-nam-civil-wars",
+        "src-charnock-adams-veal-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-charnock-death",
+      "claim_text": "Чарнок умер в июле 1680 года; точный день смерти (27 или 28 июля) источники передают по-разному и остаётся спорным.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-adams-veal-1680",
+        "src-charnock-wood-athenae-1691"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs-charnock-legacy-eval",
+      "claim_text": "Редакторы Адамс и Виал и биограф Вуд сохранили Чарнока прежде всего как учителя святости; этот образ принадлежит их посмертной редакции, а не нейтральному архиву.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-charnock-adams-veal-1680",
+        "src-charnock-wood-athenae-1691"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs-charnock-cambridge"
+    ],
+    "lead_claim_ids": [
+      "claim-cs-charnock-cambridge",
+      "claim-cs-charnock-death"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs-charnock-death"
+    ],
+    "sections": [
+      {
+        "section_id": "cambridge",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-charnock-cambridge"
+          ],
+          [
+            "claim-cs-charnock-wars",
+            "claim-cs-charnock-cambridge"
+          ]
+        ]
+      },
+      {
+        "section_id": "ejection",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-charnock-ejected"
+          ],
+          [
+            "claim-cs-charnock-fire",
+            "claim-cs-charnock-ejected"
+          ]
+        ]
+      },
+      {
+        "section_id": "legacy",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs-charnock-death"
+          ],
+          [
+            "claim-cs-charnock-legacy-eval",
+            "claim-cs-charnock-death"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Приём в Кембридж 8 июля 1642 года, Акт о единообразии мая 1662 года, Великий пожар 1666 года и смерть в июле 1680 года описаны по архивным и первичным источникам, указанным в клеймах.",
+    "participant_position": "По свидетельству Адамса и Виала и Вуда, Чарнок учил, что святость рождается из созерцания долгопрпения Божия, и этой теме посвятил последнее проповедание.",
+    "editorial_evaluation": "«Блаженны изгнанные за правду» (Мф 5:10). Жизнь Чарнока напоминает: верность совести в 1662 году стоила кафедры, но не голоса — редакторы друзей донесли его до читателей.",
+    "scripture_refs": [
+      "Мф 5:10",
+      "2 Тим 2:9"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 0,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

@@ -1,0 +1,82 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-source-catalog",
+  "schema_version": 1,
+  "catalog_id": "history-source-catalog-lordchrist-christmas-2027",
+  "checked_on": "2026-12-26",
+  "total_sources": 68,
+  "registry_sha256": "sha256:2cfc7e97f0673cd7a5c1e0ff336ebbebcfe1e6d663497ed5d775e18f291da898",
+  "shards": [
+    {
+      "shard_id": "history-sources-calvin",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/calvin.json",
+      "sha256": "sha256:bbd419389b1ebc862baf8862ea251ac1ed7c6a439674d61ccfc7402e825e0023",
+      "source_count": 6
+    },
+    {
+      "shard_id": "history-sources-spurgeon-core",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/spurgeon-core.json",
+      "sha256": "sha256:2daecba7d11df236d206457f7e202a6a4bce8c0c8de5ea3ffc0e46b715b9b125",
+      "source_count": 9
+    },
+    {
+      "shard_id": "history-sources-macarthur",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/macarthur.json",
+      "sha256": "sha256:6a79d0210197c2f4549ee3182ffd1f69c0b7f28e5e7f891ae85ae60a238c2593",
+      "source_count": 9
+    },
+    {
+      "shard_id": "history-sources-spurgeon-history",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/spurgeon-history.json",
+      "sha256": "sha256:9ff80d2d4883aeed41b732948f10ef7bb4996cb2257a4dce31af77bde338ff06",
+      "source_count": 4
+    },
+    {
+      "shard_id": "history-sources-bunyan",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/bunyan.json",
+      "sha256": "sha256:563f3b0ac180b07e11085c68966d650509aa7aea4eaf0d730aaf675d844f04bb",
+      "source_count": 5
+    },
+    {
+      "shard_id": "history-sources-judson-human-v2",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/judson-human-v2.json",
+      "sha256": "sha256:145c78299e6530c2b4223e8f24a94e5f1d6b856e7bd4350a809481a3d71d9ca7",
+      "source_count": 5
+    },
+    {
+      "shard_id": "history-sources-baptist-mission",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/baptist-mission.json",
+      "sha256": "sha256:0882daa5d36a5255904727d05a63cb910fbeee99bee4797dc333d0c207ff42ff",
+      "source_count": 8
+    },
+    {
+      "shard_id": "history-sources-tyndale",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/tyndale.json",
+      "sha256": "sha256:9f4697446b29c52132f2ca276adff1f2e997c009881f35b069974d2f026f4fee",
+      "source_count": 3
+    },
+    {
+      "shard_id": "history-sources-stam-sattler",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/stam-sattler.json",
+      "sha256": "sha256:053238d27140428dbb05d4b96599a0ae68dc7e213cc8a887fd3fb1e9a647ec36",
+      "source_count": 4
+    },
+    {
+      "shard_id": "history-sources-christmas-2026",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/christmas-2026.json",
+      "sha256": "sha256:3225f57ff1859884230efdf2225422dcec2396bbef166ca5ecb8f19d85406901",
+      "source_count": 6
+    },
+    {
+      "shard_id": "history-sources-christmas-2026-b",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/christmas-2026-b.json",
+      "sha256": "sha256:c1feda07f5915225d3922fb0e848f6fda3e3a8f3990b9b7391fa81c0a4433f51",
+      "source_count": 5
+    },
+    {
+      "shard_id": "history-sources-christmas-2026-c",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/sources/christmas-2026-c.json",
+      "sha256": "sha256:e414a02bc32ac857d5c54cc2d76df2e05f0a8b18c8da44d6132d59208500109a",
+      "source_count": 4
+    }
+  ]
+}

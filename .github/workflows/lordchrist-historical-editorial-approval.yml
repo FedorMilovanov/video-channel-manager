@@ -11,6 +11,21 @@ on:
         description: Type APPROVE-HISTORY:<message_id>
         required: true
         type: string
+      release_path:
+        description: Exact historical production release to approve against
+        required: false
+        type: string
+        default: content/telegram/lordchrist/historical-editorial/v1/production-release-2026-09-cycle-02.json
+      ledger_relative_path:
+        description: Exact durable ledger path on the state branch
+        required: false
+        type: string
+        default: content/telegram/lordchrist/historical-editorial/publication-ledger.json
+      canary_publication_id:
+        description: Exact canary publication bound in that ledger
+        required: false
+        type: string
+        default: lordchrist-history-spurgeon-down-grade-1887-v2
 
 permissions:
   actions: read
@@ -25,9 +40,10 @@ env:
   PYTHONPATH: src
   STATE_BRANCH: state/lordchrist-telegram
   STATE_DIR: .state/lordchrist
-  HISTORICAL_RELEASE_PATH: content/telegram/lordchrist/historical-editorial/v1/production-release-2026-09-cycle-02.json
-  HISTORICAL_LEDGER_RELATIVE_PATH: content/telegram/lordchrist/historical-editorial/publication-ledger.json
-  HISTORICAL_LEDGER_PATH: .state/lordchrist/content/telegram/lordchrist/historical-editorial/publication-ledger.json
+  HISTORICAL_RELEASE_PATH: ${{ inputs.release_path }}
+  HISTORICAL_LEDGER_RELATIVE_PATH: ${{ inputs.ledger_relative_path }}
+  HISTORICAL_LEDGER_PATH: .state/lordchrist/${{ inputs.ledger_relative_path }}
+  HISTORICAL_CANARY_ID: ${{ inputs.canary_publication_id }}
 
 jobs:
   approve-canary:
@@ -147,13 +163,13 @@ jobs:
           python -m video_channel_manager.telegram_historical_production status \
             --release "$HISTORICAL_RELEASE_PATH" \
             --ledger .state-approved-ledger.json > /dev/null
-          MESSAGE_ID="$MESSAGE_ID" python - <<'PY'
+          MESSAGE_ID="$MESSAGE_ID" HISTORICAL_CANARY_ID="$HISTORICAL_CANARY_ID" python - <<'PY'
           import json
           import os
           from pathlib import Path
 
           value = json.loads(Path(".state-approved-ledger.json").read_text(encoding="utf-8"))
-          canary = value["entries"]["lordchrist-history-spurgeon-down-grade-1887-v2"]
+          canary = value["entries"][os.environ["HISTORICAL_CANARY_ID"]]
           if canary.get("message_id") != int(os.environ["MESSAGE_ID"]):
               raise SystemExit("Canary message ID changed during editorial approval readback.")
           if not value.get("canary_transport_verified_at_utc"):

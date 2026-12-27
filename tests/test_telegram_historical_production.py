@@ -289,7 +289,7 @@ def test_historical_lane_is_routed_through_existing_single_writer_workflow() -> 
     assert "group: lordchrist-telegram-publisher" in workflow
     assert workflow.count("group: lordchrist-telegram-publisher") == 1
     assert '- cron: "0 7 * * *"' not in workflow  # retired old quote-v4
-    assert '- cron: "17 16 * * 1,3,6"' not in workflow  # expired historical cycle
+    assert workflow.count('- cron: "17 16 * * 1,3,6"') == 1  # archival successor lane (owner-approved 2026-12-26)
     assert '- cron: "0 18 * * 2,5,0"' not in workflow  # retired old quote-v4
     assert "historical-rich:" in workflow
     assert "telegram_historical_production prepare" in workflow
@@ -818,7 +818,9 @@ def test_historical_production_editorial_gate_and_release_validation_guards(tmp_
     core._validate_second_pass(base_sp, pubs)
     for sp_patch, msg in (
         ({"schema_version": 99}, "invalid historical second-pass verification header"),
-        ({"entries": []}, "exactly 50 reviewed URL records"),
+        ({"entries": []}, "must contain reviewed URL records"),
+        ({"second_pass_reviewed_urls": 49}, "header counts must match"),
+        ({"second_pass_unique_urls": 49}, "header counts must match"),
         ({"impact_counts": {"confirm": 0, "deepen": 0, "qualify": 0}}, "impact summary differs"),
         ({"post_coverage": {}}, "coverage differs"),
         ({"conclusions": {}}, "conclusions differ"),

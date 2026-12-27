@@ -96,10 +96,12 @@ def test_series03_runtime_exact_sha_profile_and_bot_target_binding() -> None:
         x.model_dump(mode="json") == y.model_dump(mode="json")
         for x, y in zip(actual.items, expected.items, strict=True)
     )
-    # The immutable v1 approval remains true as history, but active execution permission is withdrawn.
+    # The immutable v1 approval remains true as history. The editorial HOLD was
+    # lifted by owner directive 2026-12-26, so the sealed v1 release validates
+    # for execution again at the code level; its November calendar is history
+    # and pending execution goes through the digest-pinned v2 successor only.
     assert validate_series(SERIES, require_release_authorized=True)["release_authorized"] is True
-    with pytest.raises(ValueError, match="editorial hold after owner rejection"):
-        validate_series(SERIES, require_execution_authorized=True)
+    assert validate_series(SERIES, require_execution_authorized=True)["release_id"] == "lordchrist-quiz-series-03-v1"
 
 
 def test_old_quiz_workflows_are_absent_from_all_executable_paths() -> None:
@@ -281,3 +283,64 @@ def test_synthetic_quiz_first_slot_is_gated_by_manual_canary_and_time() -> None:
         for publication_id, item in series_ledger.entries.items()
         if publication_id != "lordchrist-quiz-fixture-atonement-goat"
     )
+
+
+def test_series03_v2_successor_runtime_is_pinned_and_revalidates() -> None:
+    """Owner directive 2026-12-26: pending slots execute only via pinned v2."""
+    from video_channel_manager.lordchrist_quiz import load_quiz_release, series_v2_runtime_path
+    from video_channel_manager.telegram_editorial_hold import AUTHORIZED_FUTURE_V2_DIGESTS
+
+    runtime = load_quiz_release(series_v2_runtime_path(SERIES))
+    assert runtime.release_id == "lordchrist-quiz-series-03-v2"
+    assert runtime.release_authorized is True
+    assert AUTHORIZED_FUTURE_V2_DIGESTS[SERIES] == runtime.digest
+    assert runtime.reviewed_candidate_sha256 == runtime.candidate_digest()
+    assert validate_series(SERIES, require_execution_authorized=True, release_version=2)["release_authorized"] is True
+    v2 = load_quiz_series(series_v2_runtime_path(SERIES).with_name("lordchrist-quiz-series-03-v2.json"))
+    assert v2.items[:2] == load_quiz_series(series_spec_path(SERIES)).items[:2]
+
+
+def test_series03_successor_gap_rule_allows_one_rebased_step_only() -> None:
+    """Series 01-04 specs: exactly-2-day steps, plus one successor gap > 2 days."""
+    import json as _json
+
+    from pydantic import ValidationError
+
+    from video_channel_manager.lordchrist_quiz import LordchristQuizSeriesSpec
+
+    base = _json.loads(series_spec_path(SERIES).read_text(encoding="utf-8"))
+    # One short step (last item one day early) is not a successor gap.
+    short = _json.loads(_json.dumps(base))
+    short["items"][-1]["scheduled_at"] = "2026-12-02T13:00:00+03:00"
+    with pytest.raises(ValidationError, match="exactly two days apart"):
+        LordchristQuizSeriesSpec.model_validate(short)
+    # Two exceptional steps are rejected even if the first is a long gap.
+    two_gaps = _json.loads(_json.dumps(base))
+    two_gaps["items"][3]["scheduled_at"] = "2027-02-04T15:00:00+03:00"
+    for item, day in zip(two_gaps["items"][4:], (6, 10, 12, 14, 16, 18), strict=True):
+        item["scheduled_at"] = f"2027-02-{day:02d}T15:00:00+03:00"
+    with pytest.raises(ValidationError, match="exactly two days apart"):
+        LordchristQuizSeriesSpec.model_validate(two_gaps)
+
+
+def test_build_series_candidate_rejects_unknown_release_version() -> None:
+    from video_channel_manager import lordchrist_quiz as quiz
+
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    spec = load_quiz_series(series_spec_path(SERIES))
+    with pytest.raises(ValueError, match="release_version must be 1 or 2"):
+        build_series_candidate(profile, spec, binding, release_version=3)
+
+
+def test_future_selection_rejects_ledger_with_unexpected_release_identity(tmp_path: Path) -> None:
+    from video_channel_manager import lordchrist_quiz as quiz
+    from video_channel_manager.telegram_multichannel_state import initialize_ledger, save_ledger
+
+    release = quiz.load_quiz_release(quiz.series_v2_runtime_path(SERIES))
+    ledger = initialize_ledger(release).model_copy(update={"release_id": f"{SERIES}-v9"})
+    ledger_path = tmp_path / quiz.series_ledger_relative_path(SERIES)
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    save_ledger(ledger_path, ledger)
+    with pytest.raises(ValueError, match="unexpected future quiz ledger release identity"):
+        quiz.select_future_series_runtime(SERIES, tmp_path)

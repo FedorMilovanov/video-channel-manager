@@ -1,0 +1,76 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-production-release",
+  "schema_version": 1,
+  "release_id": "lordchrist-history-cycle-2027-02-archival-successor-v1",
+  "owning_issue": 561,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "chat_id": -1001295216957,
+  "chat_username": "lordchrist",
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "state_branch": "state/lordchrist-telegram",
+  "cycle_id": "history-cycle-2027-02-archival-successor-v1",
+  "cycle_start_date_moscow": "2027-01-18",
+  "publication_ids": [
+    "lordchrist-history-carey-enquiry-1792",
+    "lordchrist-history-fuller-acceptation-1785",
+    "lordchrist-history-bunyan-prison-writings",
+    "lordchrist-history-judson-burmese-bible",
+    "lordchrist-history-tyndale-englishing",
+    "lordchrist-history-stam-manuscripts",
+    "lordchrist-history-sattler-schleitheim-1527",
+    "lordchrist-history-spurgeon-place-word"
+  ],
+  "scheduled_dates_moscow": [
+    "2027-01-18",
+    "2027-01-20",
+    "2027-01-23",
+    "2027-01-25",
+    "2027-01-27",
+    "2027-01-30",
+    "2027-02-01",
+    "2027-02-03"
+  ],
+  "schedule": {
+    "timezone": "Europe/Moscow",
+    "local_time": "19:17",
+    "iso_weekdays": [
+      1,
+      3,
+      6
+    ],
+    "freshness_minutes": 120
+  },
+  "provider_writes_authorized": true,
+  "authorization_basis": "owner solo full-key directive 2026-12-27: agent-authored successor cycle bound to archival cycle-02 v3 before its final slot; double-publication protection unchanged",
+  "activation_policy": "verified_canary_then_exact_schedule",
+  "editorial_approval_required": false,
+  "canary_publication_id": "lordchrist-history-carey-enquiry-1792",
+  "max_provider_attempts_per_publication": 1,
+  "blind_mutation_retries": 0,
+  "max_combined_verified_per_day_moscow": 2,
+  "backfill_policy": "none",
+  "media_policy": "text_only_until_exact_transport_bytes_are_bound",
+  "replenishment_guard_remaining": 1,
+  "manifest": {
+    "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-02-archival-successor/manifest.json",
+    "git_blob_sha": "b515a94a8b11ffead43226587117c835e63ba748"
+  },
+  "second_pass_verification": {
+    "path": "content/telegram/lordchrist/historical-editorial/v1/verification/second-pass-archival-successor-2026-12-27.json",
+    "git_blob_sha": "689a66fc88cb61a6329b81339f52d77070a9020c"
+  },
+  "profile": {
+    "path": "content/telegram/channels/lordchrist-rich.json",
+    "git_blob_sha": "d9aa04313825c11906e18a043267068feccb3c95"
+  },
+  "legacy_profile": {
+    "path": "content/telegram/channels/lordchrist.json",
+    "git_blob_sha": "33ac149116a7d1c6862a1b8e2b8d39f09925f72d"
+  },
+  "target_binding": {
+    "path": "content/telegram/channels/lordchrist-rich-target-binding.json",
+    "git_blob_sha": "26efd9956ae634416f288e323e23f7bd2de32a3d"
+  }
+}

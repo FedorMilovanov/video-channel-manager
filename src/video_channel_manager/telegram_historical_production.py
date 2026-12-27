@@ -270,6 +270,9 @@ def _safe_archival_ledger_migration(
     release is activated only by the separate v3 canary ledger for message
     1516. Migration is allowed solely while all eight old recurring rows remain
     pending/impossible and therefore have no provider effect to preserve.
+    Old rows are validated against the legacy September cadence, so a
+    future-dated archival successor release re-dates the still-untouched
+    pending rows instead of replaying their expired slots.
     """
 
     if not _archival.is_archival_release_payload(release):
@@ -313,7 +316,7 @@ def _safe_archival_ledger_migration(
         if not isinstance(row, dict) or (
             row.get("publication_id") != publication_id
             or row.get("sequence") != index + 2
-            or row.get("scheduled_date_moscow") != planned_dates[index]
+            or row.get("scheduled_date_moscow") != _archival.EXPECTED_DATES[index]
             or row.get("state") != "pending"
             or row.get("provider_effect") != "impossible"
             or row.get("dispatch_mode") is not None

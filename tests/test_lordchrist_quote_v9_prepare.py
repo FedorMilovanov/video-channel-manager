@@ -41,6 +41,22 @@ def simulated_inputs(tmp_path: Path) -> dict:
     )
     # This binding is synthetic because the test V6/V7 snapshots are synthetic.
     candidate["predecessor_queue_digest"] = v8_queue.digest
+    # The live candidate calendar was shifted +4 days at activation and A25 was
+    # later moved to the first morning slot (re-verification 2026-12-26). These
+    # synthetic-chain tests pin their clocks to the original 2026-12-24 first
+    # evening, so remap the fixture copy onto the original staged pattern.
+    staged_pattern = [
+        ("2026-12-24", "evening"),
+        ("2026-12-25", "morning"),
+        ("2026-12-25", "midday"),
+        ("2026-12-25", "evening"),
+        ("2026-12-26", "morning"),
+        ("2026-12-26", "evening"),
+    ]
+    assert len(candidate["calendar_slots"]) == len(staged_pattern)
+    for slot, (scheduled_on, slot_name) in zip(candidate["calendar_slots"], staged_pattern, strict=True):
+        slot["scheduled_on"] = scheduled_on
+        slot["slot"] = slot_name
     return {
         "candidate": candidate,
         "v6_queue": v6_queue,
@@ -288,7 +304,7 @@ def test_v9_chained_budget_includes_older_v7_receipts(simulated_inputs: dict, v7
         else:
             assert "scheduled quote slot evening is already verified" in selection.reason
     else:
-        assert selection.publication_id == "lordchrist-christmas-a17"
+        assert selection.publication_id == "lordchrist-christmas-a25"
         assert selection.advisory_only is True
 
 
@@ -505,9 +521,10 @@ def test_v9_intent_persistence_and_claim_only_on_exact_ancestor_snapshots(
         assert (state / path).read_bytes() == simulated_inputs[f"{name}_bytes"]
     with pytest.raises(ValueError, match="already exists"):
         publisher._persist_batch_provider_outcome(ws, queue, prepared, envelope, **outcome_args)
-    # Live send path remains unsupported; a claim is never send authorization.
-    with pytest.raises(ValueError, match="unsupported quote batch track binding"):
-        publisher._require_canonical_batch_track(publisher._V9_INTENT_TRACK)
+    # The v9 track is canonical for the live writer since v9 activation; a
+    # claim alone still never grants send authorization (see send-primitive tests).
+    assert publisher._require_canonical_batch_track(publisher._V9_INTENT_TRACK) == publisher._V9_INTENT_TRACK
+    assert publisher._require_canonical_batch_track(publisher._V10_INTENT_TRACK) == publisher._V10_INTENT_TRACK
 
 
 def test_v9_advisory_outcome_checks_all_ancestors_and_reused_message_ids(simulated_inputs: dict) -> None:
@@ -618,7 +635,7 @@ def test_v9_scheduled_intent_preview_includes_all_history_and_never_sends(
         assert admissions == []
     else:
         envelope, prepared = publisher.prepare_v9_scheduled_intent_preview(queue, ledger, calendar, **args)
-        assert envelope.publication_id == "lordchrist-christmas-a17"
+        assert envelope.publication_id == "lordchrist-christmas-a25"
         assert prepared.entries[envelope.publication_id].state == "dispatching"
         assert prepared.entries[envelope.publication_id].provider_effect == "may_exist"
         assert admissions[0][1]["expected_post"] == queue.posts[0]

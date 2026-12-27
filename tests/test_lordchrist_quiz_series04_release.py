@@ -109,7 +109,7 @@ def test_series04_spec_editorial_quality_and_balanced_answer_keys() -> None:
     assert "Дела могут заменить веру" not in joined_options
 
 
-def test_series04_runtime_and_signoff_pass_execution_gate_while_series03_stays_held() -> None:
+def test_series04_runtime_and_signoff_pass_execution_gate_while_series03_v2_is_authorized() -> None:
     validated = quiz.validate_series(
         SERIES_04,
         require_release_authorized=True,
@@ -119,9 +119,13 @@ def test_series04_runtime_and_signoff_pass_execution_gate_while_series03_stays_h
     assert validated["release_authorized"] is True
     assert validated["items"] == 8
 
-    # Series 03 remains sealed on permanent editorial HOLD.
-    with pytest.raises(ValueError, match="editorial hold after owner rejection"):
-        quiz.validate_series(SERIES_03, require_execution_authorized=True)
+    # Owner directive 2026-12-26 lifted the Series 03 editorial HOLD: the sealed
+    # v1 history stays valid and execution proceeds through the digest-pinned
+    # v2 successor that re-dates the eight still-pending slots.
+    assert quiz.validate_series(SERIES_03, require_execution_authorized=True)["release_authorized"] is True
+    successor = quiz.validate_series(SERIES_03, require_execution_authorized=True, release_version=2)
+    assert successor["release_id"] == "lordchrist-quiz-series-03-v2"
+    assert successor["release_authorized"] is True
 
 
 def test_series04_can_initialize_prepare_and_dispatch_only_exact_authorized_payloads(
@@ -349,7 +353,7 @@ def test_editorial_hold_fails_closed_when_signoff_is_missing_or_invalid(
         quiz.require_future_series_editorial_signoff(series)
 
 
-def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_decision(
+def test_owner_publish_first_binds_exact_owner_decision_per_series(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     series = quiz.load_quiz_series(quiz.series_spec_path(SERIES_04))
@@ -363,8 +367,9 @@ def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_de
     # The existing exact owner-authorized Series 04 release remains valid.
     quiz.require_future_series_editorial_signoff(series)
 
-    # A future series cannot reuse the quote-v6-specific #1148 decision or
-    # Series 04's own authorization, even if it copies the complete signoff.
+    # No series may reuse another series' authorization: copying the
+    # complete Series 04 signoff fails the exact provenance check for
+    # Series 05 and for Series 06 (whose own branch pins decision PR #1419).
     series05_id = "lordchrist-quiz-series-05"
     series05 = series.model_copy(update={"series_id": series05_id})
     copied_signoff = {**signoff, "series_id": series05_id}
@@ -380,7 +385,7 @@ def test_owner_publish_first_exception_is_series04_only_and_binds_exact_owner_de
     (tmp_path / f"{series06_id}-editorial-signoff.json").write_text(
         json.dumps(copied_s06_signoff, ensure_ascii=False), encoding="utf-8"
     )
-    with pytest.raises(ValueError, match="restricted to"):
+    with pytest.raises(ValueError, match="missing exact policy and series authorization provenance"):
         quiz.require_future_series_editorial_signoff(series06)
 
     # Series 04 itself must carry the separate owner decision, not just #1148.

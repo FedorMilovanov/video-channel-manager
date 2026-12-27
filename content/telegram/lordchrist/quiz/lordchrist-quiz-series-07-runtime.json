@@ -1,0 +1,421 @@
+{
+  "schema_name": "video-channel-manager.telegram-release-queue",
+  "schema_version": 1,
+  "release_id": "lordchrist-quiz-series-07-v1",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+  "timezone": "Europe/Moscow",
+  "daily_verified_limit": 1,
+  "target_binding_sha256": "sha256:4d4bd46405080512aaf31b4ee4bbeeca22eb1703642b585efc656b8f95e15bcd",
+  "chat_id": -1001295216957,
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "release_authorized": true,
+  "reviewed_candidate_sha256": "sha256:c7054345418821d2ed51ec3fb5f5808ca460e5981c68786937bd29616732129f",
+  "reviewed_publication_id": null,
+  "reviewed_by": "FedorMilovanov",
+  "reviewed_at": "2026-12-26T17:35:00Z",
+  "items": [
+    {
+      "sequence": 1,
+      "publication_id": "lordchrist-quiz-s07-rachel-weeping-hope",
+      "scheduled_at": "2027-01-15T15:00:00+03:00",
+      "source_sha256": "sha256:ceba5cefb6a228498ad8881202c99d56ce8704d9c7eb05b236c1f67ef3c7f757",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-rachel-weeping-hope",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:9f00b44fac02e589bea4d36b1f0c97ac39032a739723febb0648f9c5d03e96ba",
+        "question": "В Мф. 2:18 при избиении младенцев цитируется скорбь Рахили о детях из Иер. 31:15. Что следует в книге Иеремии буквально в двух следующих стихах (31:16–17)?",
+        "options": [
+          "Проклятие ассирийскому царю за разорение земель колена Ефрема",
+          "Обличение Израиля за отказ приносить жертвы в храме Силома",
+          "Утешение от Господа и прямое обещание, что сыновья возвратятся",
+          "Призыв к бегству оставшихся в земле Израилевой семей в Египет"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "Матфей цитирует горечь Иер. 31:15, а сразу в Иер. 31:16–17 Бог велит удержать рыдание: есть надежда, дети возвратятся из плена.\nИер. 31:15–17; Мф. 2:18 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 152,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2,
+      "publication_id": "lordchrist-quiz-s07-cassian-egypt-epiphany",
+      "scheduled_at": "2027-01-17T15:00:00+03:00",
+      "source_sha256": "sha256:580011cc0fe5596f5d6c4374eb845367ce411c6bbc2abc6407e5ce8cf17685ea",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-cassian-egypt-epiphany",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:be186559e203ed5a5e331680483c12719624b0a494bc32f2fc23cc252e87b408",
+        "question": "В «Собеседованиях» (X.2) Иоанн Кассиан описывает древний египетский обычай вокруг 6 января (Епифании). Чем он отличался от западной практики?",
+        "options": [
+          "В Египте в один день 6 января праздновали и Крещение, и Рождество",
+          "В Египте 6 января отмечали лишь Рождество, отвергая праздник Крещения",
+          "На Западе Рождество и Крещение соединяли 6 января, а в Египте разделяли",
+          "В Египте этот праздник переносили на весну, объединяя с днём Пасхи"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          0
+        ],
+        "explanation": "По Кассиану (Собес. X.2), в Египте ещё ок. 420 г. оба таинства — Рождество и Крещение — праздновали вместе 6 января.\nКассиан, Собес. X.2 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 137,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 3,
+      "publication_id": "lordchrist-quiz-s07-isaiah9-father-eternity",
+      "scheduled_at": "2027-01-19T15:00:00+03:00",
+      "source_sha256": "sha256:70101477f5167c94dab48fa05bf985ccdef2957f637fd49d012130aa0fd5b30c",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-isaiah9-father-eternity",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:b357cbbf3ec6e7ef6a85769aef07f043c72289040ef8f64fbf68cf622b8e9c0c",
+        "question": "В греческом тексте Ис. 9:6 по изданию Брэнтона основной текст называет Младенца «Посланником великого совета». Какое дополнительное именование из Александрийского кодекса дано в примечании?",
+        "options": [
+          "Великий первосвященник Сиона",
+          "Пастырь вифлеемских полей",
+          "Царь четырёх сторон света",
+          "Отец будущего века"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          3
+        ],
+        "explanation": "У Брэнтона в тексте — «Посланник великого совета», а «Отец будущего века» дано в примечании по Александрийскому кодексу; это не общее чтение LXX.\nИс. 9:6–7 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 156,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 4,
+      "publication_id": "lordchrist-quiz-s07-hebrews2-seed-abraham",
+      "scheduled_at": "2027-01-21T15:00:00+03:00",
+      "source_sha256": "sha256:e8665697913bbe970afde974538725aa4e83584770302d60226f182dd03a68fb",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-hebrews2-seed-abraham",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:81dde5ff0b20dc2717a9d9909310bb2838d433b269a59f0caf69c8b840cea81b",
+        "question": "В Евр. 2:14–17 говорится о плоти и крови и избавлении от страха смерти. Кого в стихе 16 автор противопоставляет ангелам?",
+        "options": [
+          "Падших ангелов, потерявших своё первоначальное достоинство",
+          "Семя Авраамово",
+          "Исключительно царей из колена Левия для храмового служения",
+          "Только праведников Ветхого Завета до дарования закона на Синае"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "В стихе 16 ангелам противопоставлено семя Авраамово. Синодальное «восприемлет» другие переводы передают как «помогает».\nЕвр. 2:14–17 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 133,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 5,
+      "publication_id": "lordchrist-quiz-s07-jesus-and-emmanuel-names",
+      "scheduled_at": "2027-01-23T15:00:00+03:00",
+      "source_sha256": "sha256:48b9a9916e1b7ee929ca84733b53f25189962b910278f89c4189dbf91d5f99b3",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-jesus-and-emmanuel-names",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:012a77e989ac03d1f3f5771f446835e5e9704d89a8b1df0346e29f4af81cb3da",
+        "question": "В первой главе Матфей связывает два имени: «Иисус» (Мф. 1:21) и «Еммануил» (Мф. 1:23; Ис. 7:14). Как они взаимно раскрывают тайну Рождества?",
+        "options": [
+          "«Иисус» — дело спасения от грехов, «Еммануил» — присутствие Бога с нами",
+          "«Иисус» указывает на род Давида, а «Еммануил» — на римское гражданство",
+          "Первое имя относится к первому пришествию, а второе — лишь к будущему веку",
+          "Оба имени переводились как «вождь над Римом» и были политическим титулом"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          0
+        ],
+        "explanation": "Имя «Иисус» указывает на спасение народа от грехов (а не от Рима), а «Еммануил» раскрывает, кто спасает: «с нами Бог».\nМф. 1:21–23; Ис. 7:14 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 141,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 6,
+      "publication_id": "lordchrist-quiz-s07-chrysostom-antioch-386",
+      "scheduled_at": "2027-01-25T15:00:00+03:00",
+      "source_sha256": "sha256:68cf6d0273548c0bc048f65953da3cf5b30c1f480c9ab64a8be8f429f303ca66",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-chrysostom-antioch-386",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:21956519a420476f56980309f3730a35bdf4a3d0ceac20665949bb7242e47094",
+        "question": "В слове на Рождество в Антиохии (386/387 г.) Иоанн Златоуст убеждает сомневающихся в дате 25 декабря. Что он прямо сообщает о давности этого праздника там?",
+        "options": [
+          "Что праздник в Антиохии непрерывно совершали с апостольских времён",
+          "Что эту дату впервые установил император Феодосий за два месяца до слова",
+          "Что эта дата стала известна им в Антиохии менее десяти лет назад с Запада",
+          "Что Антиохия всегда праздновала Рождество отдельно от всего остального мира"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "Златоуст говорит об Антиохии: «ещё нет и десяти лет», как дата стала им известна, придя с Запада.\nЗлатоуст, На Рожд. 1 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 119,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 7,
+      "publication_id": "lordchrist-quiz-s07-simeon-servant-light",
+      "scheduled_at": "2027-01-27T15:00:00+03:00",
+      "source_sha256": "sha256:adcd4030d6ef569d7fc5c056e41838ec2377640b58b511fcd9264affb4edd99e",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-simeon-servant-light",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:24af3537809dccfd779dbadabc99501212965c4dcba7ace52e8ac3632b8bc48b",
+        "question": "Называя Младенца «светом к просвещению язычников и славою народа Твоего Израиля» (Лк. 2:32), к какому циклу Ветхого Завета отсылает праведный Симеон?",
+        "options": [
+          "К повествованию о медном змее в пустыне (Чис. 21:8–9)",
+          "К завету с Ноем о радуге в облаке после потопа (Быт. 9:13)",
+          "К повелению Моисею устроить скинию по образцу (Исх. 25:40)",
+          "К песням о Рабе Господнем в книге Исаии (Ис. 42:6; 49:6)"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          3
+        ],
+        "explanation": "Формула Лк. 2:30–32 прямо перекликается с Ис. 42:6 и 49:6 («сделаю Тебя светом народов»): спасение обнимает Израиль и язычников.\nЛк. 2:30–32; Ис. 49:6 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 151,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 8,
+      "publication_id": "lordchrist-quiz-s07-galatians4-woman-and-law",
+      "scheduled_at": "2027-01-29T15:00:00+03:00",
+      "source_sha256": "sha256:0af475dd3e5690be448be5e159f2554244923b21071bf06ad5f27ad98e4014fc",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-galatians4-woman-and-law",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:a78eee22c54f806e4a255c79bddc993482ed0320afc9dd536a7d699f2f6780eb",
+        "question": "В Гал. 4:4 Павел называет два обстоятельства пришествия Сына: «родился от жены, подчинился закону». Зачем в этом стихе соединены оба признака?",
+        "options": [
+          "Чтобы показать, что Сын обретал Свою божественность постепенно через закон",
+          "Чтобы явить подлинную человеческую природу и искупить подзаконных",
+          "Чтобы противопоставить земных детей Марии детям Авраама по вере",
+          "Чтобы ограничить действие искупления одними лишь жителями Галилеи"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "«От жены» — подлинная человечность Сына Божия, «под законом» — Его солидарность с подзаконными ради нашего усыновления (Гал. 4:5).\nГал. 4:4–5 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 142,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 9,
+      "publication_id": "lordchrist-quiz-s07-philippians2-kenosis-grammar",
+      "scheduled_at": "2027-01-31T15:00:00+03:00",
+      "source_sha256": "sha256:eaf24e0ee8553ca61d98063e936cb45afbf52fea66845d8d79e8a34dac64c197",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-philippians2-kenosis-grammar",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:ba502f22a217d88f4dced77853b000a8717ae1628645248bbd6e89203cc1317d",
+        "question": "Павел пишет, что Христос, будучи в образе Божием, «уничижил Себя Самого» (греч. ἑαυτὸν ἐκένωσεν, Флп. 2:7). Какими словами в том же стихе раскрывается, КАК Он это сделал?",
+        "options": [
+          "Отказавшись от вечной мудрости и всемогущества на время земной жизни",
+          "Оставив Свою божественную сущность на небе до дня Вознесения",
+          "Приняв образ раба и сделавшись подобным человекам в Воплощении",
+          "Получив славу от людей ещё прежде страданий и крестной смерти"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          2
+        ],
+        "explanation": "Павел объясняет кенозис в Флп. 2:7 не утратой божественности, а причастиями «приняв образ раба, сделавшись подобным человекам».\nФлп. 2:6–8 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 139,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 10,
+      "publication_id": "lordchrist-quiz-s07-titus2-two-epiphanies",
+      "scheduled_at": "2027-02-02T15:00:00+03:00",
+      "source_sha256": "sha256:a2c9829bef1b4270202740b3bbe41286b9263d877359e923bce7634cf877a337",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-poll-payload",
+        "schema_version": 6,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "publication_id": "lordchrist-quiz-s07-titus2-two-epiphanies",
+        "profile_sha256": "sha256:0de6ac7a664b4a7bfad6815f543357a2c78809b776f1c6a054cf2aaf9ef01ba6",
+        "provider_payload_sha256": "sha256:aea0cd9a0909c38d3484fca9c5428d7f763c3078b695156b963c4135d56dbe70",
+        "question": "В Тит. 2:11–13 Павел связывает жизнь христианина между двумя событиями. Какое одно и то же греческое понятие (эпифания) объединяет стих 11 и стих 13?",
+        "options": [
+          "Упоминание тайного знания, скрытого до конца времён в сокровищницах",
+          "«Явление» спасающей благодати в первом пришествии и «явление» славы во втором",
+          "Два обряда храмового очищения, предписанные законом для первенцев",
+          "Переход церкви из иудейского храма в собрания греческих полисов"
+        ],
+        "poll_type": "quiz",
+        "correct_option_ids": [
+          1
+        ],
+        "explanation": "Павел скрепляет Тит. 2:11–13 корнем ἐπιφαίνω/ἐπιφάνεια: явившаяся благодать учит нас жить праведно в ожидании явления славы Христа.\nТит. 2:11–13 Проверь себя ещё!",
+        "description": null,
+        "is_anonymous": true,
+        "allows_multiple_answers": false,
+        "allows_revoting": false,
+        "members_only": false,
+        "explanation_entities": [
+          {
+            "type": "text_link",
+            "offset": 145,
+            "length": 17,
+            "url": "https://t.me/milovanovaibot?startapp=v1_tg_quiz__home"
+          }
+        ]
+      }
+    }
+  ]
+}

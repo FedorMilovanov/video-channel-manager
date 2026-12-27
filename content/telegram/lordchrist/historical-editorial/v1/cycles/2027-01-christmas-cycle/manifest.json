@@ -1,0 +1,94 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-editorial-bundle",
+  "schema_version": 1,
+  "cycle_id": "history-cycle-2027-01-christmas-v1",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "series_id": "series-history-2027-01-christmas-cycle",
+  "purpose": "evidence_backed_historical_edification",
+  "state": "provider_inert",
+  "verification": {
+    "reviewed_urls": 68,
+    "checked_on": "2026-12-26",
+    "method": "a_bplus_primary_archive_scholarly_crosscheck",
+    "production_threshold": "A_or_B_plus_only",
+    "editorial_language": "ru",
+    "anti_ranking": true
+  },
+  "schedule": {
+    "state": "staged",
+    "provider_writes_authorized": false,
+    "activation_policy": "manual_after_verified_historical_rich_canary",
+    "timezone": "Europe/Moscow",
+    "local_time": "19:17",
+    "iso_weekdays": [
+      1,
+      3,
+      6
+    ],
+    "posts_per_week": 3,
+    "max_verified_per_day": 2,
+    "backfill_policy": "none"
+  },
+  "source_catalog_path": "content/telegram/lordchrist/historical-editorial/v1/source-catalog-christmas-2027.json",
+  "source_catalog_sha256": "sha256:48dbe6758849d31ccda141c477bd90bc95b524e812f91c01a242dbec1b60b971",
+  "source_registry_sha256": "sha256:2cfc7e97f0673cd7a5c1e0ff336ebbebcfe1e6d663497ed5d775e18f291da898",
+  "theology_profile_path": "content/telegram/lordchrist/historical-editorial/v1/theology-profile.json",
+  "theology_profile_sha256": "sha256:b0334e70490332853c991e4cbcad4eb9dcdf5f50279df84e95b71cecaeba1a32",
+  "posts": [
+    {
+      "sequence": 1,
+      "publication_id": "lordchrist-history-spurgeon-emmanuel-1854",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/01-spurgeon-emmanuel-1854.json",
+      "sha256": "sha256:6054f5ec2020849ef94d4b5e706e8da0d56570341c62ce4646c04d457c84b29c"
+    },
+    {
+      "sequence": 2,
+      "publication_id": "lordchrist-history-spurgeon-first-carol-1857",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/02-spurgeon-first-carol-1857.json",
+      "sha256": "sha256:4974200b09a5a7a122f5884221c827e603d356ab3d948a96d75342262cfc9ab1"
+    },
+    {
+      "sequence": 3,
+      "publication_id": "lordchrist-history-watson-born-of-virgin-1692",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/03-watson-born-of-virgin-1692.json",
+      "sha256": "sha256:ed7a3beaa58cd5093c42b2c4c10d4307068113494c0805d089b6660a4ccf7f58"
+    },
+    {
+      "sequence": 4,
+      "publication_id": "lordchrist-history-calvin-god-man-institutes",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/04-calvin-god-man-institutes.json",
+      "sha256": "sha256:3e1024289087133ab0b1e054b95dfdf3a334658df6789b36509ac824db5e025a"
+    },
+    {
+      "sequence": 5,
+      "publication_id": "lordchrist-history-booth-reign-grace-infinite",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/05-booth-reign-grace-infinite.json",
+      "sha256": "sha256:52bb1ba79b6a96a5dbdb5a5bebcd6d08f08330654190d3b082134d9a481a8c9c"
+    },
+    {
+      "sequence": 6,
+      "publication_id": "lordchrist-history-dionysius-anno-domini",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/06-dionysius-anno-domini.json",
+      "sha256": "sha256:90249c92f90d6bca6f342d124553910aa2d8610dcbb890a62b3052131b55f9c9"
+    },
+    {
+      "sequence": 7,
+      "publication_id": "lordchrist-history-augustine-march-to-december",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/07-augustine-march-to-december.json",
+      "sha256": "sha256:bfd5adf84f0c90bb7855523d8994ea0a79535683008555b18cd1b0975d756377"
+    },
+    {
+      "sequence": 8,
+      "publication_id": "lordchrist-history-julian-calendar-shift",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/08-julian-calendar-shift.json",
+      "sha256": "sha256:f0a1fb4607cd7a63840b1295aae7f712b7d837497db9c870a47416703c570ac4"
+    },
+    {
+      "sequence": 9,
+      "publication_id": "lordchrist-history-december25-theories",
+      "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-01-christmas-cycle/posts/09-december25-theories.json",
+      "sha256": "sha256:bc04f9d0599d5a04a72e90662808d4b785e1a977e032b0b57c0d23e280d375f1"
+    }
+  ]
+}

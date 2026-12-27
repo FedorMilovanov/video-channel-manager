@@ -1,0 +1,161 @@
+{
+  "sequence": 1,
+  "publication_id": "lordchrist-history-carey-enquiry-1792",
+  "topic_kind": "mission_history",
+  "title": "1792 год: Кэри публикует «Исследование» и рождается миссионерское общество",
+  "lead": "В 1792 году сапожник и пастор из Нортгемптоншира Уильям Кэри издал памфлет, который историки миссии читают как программный документ: обзор стран мира, соединённый с аргументом, что христиане обязаны употреблять средства к обращению язычников. В том же году его единомышленники учредили общество, отправившее Кэри в Индию.",
+  "sections": [
+    {
+      "section_id": "pamphlet",
+      "heading": "Памфлет сапожника-пастора",
+      "paragraphs": [
+        "Кэри работал сапожником и служил пастором в Нортгемптоншире. В 1792 году он опубликовал «An Enquiry into the Obligations of Christians to Use Means for the Conversion of the Heathen» — исследование обязанностей христиан употреблять средства к обращению язычников, — где обозрел страны и народы мира и призвал христиан к миссионерской работе.",
+        "Памфлет строился как географический обзор известных тогда стран и религий: Кэри последовательно показывал положение народов без Евангелия и делал вывод, что христиане обязаны не ограничиваться молитвой, а употреблять доступные им средства. Именно соединение обзора мира с практическим призывом сделало книгу событием, а не частной брошюрой."
+      ]
+    },
+    {
+      "section_id": "society",
+      "heading": "Общество 2 октября 1792 года",
+      "paragraphs": [
+        "2 октября 1792 года группа служителей в Нортгемптоншире основала «Общество баптистов для распространения Евангелия среди язычников» — организацию, вскоре получившую известность как Баптистское миссионерское общество (BMS). Историки общества прямо связывают его рождение с памфлетом Кэри и кругом его единомышленников.",
+        "Уже в следующем, 1793 году, общество отправило Кэри и врача Джона Томаса в Индию. BMS подчёркивает, что они стали первыми английскими нонконформистами, отправившимися в Индию с единственной миссионерской целью, — и это задало образец организованной миссии, быстро распространившийся по протестантскому миру."
+      ]
+    },
+    {
+      "section_id": "assessment",
+      "heading": "Оценка традиции и её границы",
+      "paragraphs": [
+        "Историография BMS называет Кэри «отцом современного миссионерства». Эта характеристика принадлежит самому обществу и сложившейся вокруг него традиции: она выражает оценку роли Кэри его последователями, а не бесспорный вердикт всех историков миссии XIX–XXI веков.",
+        "Документальное ядро истории твёрже похвальной формулы: памфлет 1792 года, основание общества в октябре того же года и отправка миссионеров в Индию в 1793-м засвидетельствованы текстами и институциональной историей. Именно эта тройная последовательность — книга, собрание, отправление — и делает 1792 год переломным независимо от титула «отца»."
+      ]
+    }
+  ],
+  "evidence_boundary": "Памфлет описан по его полному тексту в Carey Center Уильяма Кэри и по институциональной истории BMS; детали утверждения о приоритете Кэри среди английских нонконформистов принадлежат историографии общества и приведены с атрибуцией.",
+  "claims": [
+    {
+      "claim_id": "claim-as-carey-published",
+      "claim_text": "В 1792 году сапожник и пастор Уильям Кэри опубликовал памфлет «Исследование обязанностей христиан в употреблении средств к обращению язычников» — обзор стран и народов мира и призыв христиан к миссии.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-carey-enquiry-1792",
+        "src-bms-origins"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-carey-survey",
+      "claim_text": "Памфлет Кэри строился как обзор стран и народов мира с выводом об обязанности христиан употреблять средства к обращению нехристиан.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-carey-enquiry-1792",
+        "src-bms-origins"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-society-founded",
+      "claim_text": "2 октября 1792 года нортгемптонширские служители учредили общество баптистов для распространения Евангелия среди язычников; в 1793 году оно отправило Кэри и врача Джона Томаса в Индию.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-carey-enquiry-1792",
+        "src-bms-origins",
+        "src-carey-center-bms"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-carey-father-eval",
+      "claim_text": "Историография BMS называет Кэри отцом современного миссионерства; эта оценка принадлежит традиции самого общества, а не бесспорному консенсусу историков.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-bms-origins"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as-carey-published"
+    ],
+    "lead_claim_ids": [
+      "claim-as-carey-published",
+      "claim-as-carey-survey"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as-carey-published"
+    ],
+    "sections": [
+      {
+        "section_id": "pamphlet",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-carey-published"
+          ],
+          [
+            "claim-as-carey-survey"
+          ]
+        ]
+      },
+      {
+        "section_id": "society",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-society-founded"
+          ],
+          [
+            "claim-as-society-founded",
+            "claim-as-carey-published"
+          ]
+        ]
+      },
+      {
+        "section_id": "assessment",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-carey-father-eval"
+          ],
+          [
+            "claim-as-carey-father-eval",
+            "claim-as-society-founded"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Публикация памфлета 1792 года, основание общества 2 октября 1792 года и отправка Кэри и Томаса в Индию в 1793 году зафиксированы текстом самого памфлета и институциональной историей BMS.",
+    "participant_position": "Кэри утверждал, что христиане обязаны употреблять средства к обращению язычников, а не ограничиваться молитвой о тех, кто без Евангелия.",
+    "editorial_evaluation": "Церковь и сегодня призвана соединять молитву с употреблением средств: «Как веровать в Того, о Ком не слышали?» (Рим 10:14); «Идите по всему миру и проповедуйте Евангелие» (Мк 16:15). Партикулярное баптистское общество 1792 года показывает, как убеждение превращается в организацию.",
+    "scripture_refs": [
+      "Рим 10:14",
+      "Мк 16:15",
+      "Мф 28:19"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 0,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

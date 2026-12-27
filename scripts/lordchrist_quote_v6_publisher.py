@@ -49,6 +49,14 @@ from video_channel_manager.lordchrist_cross_track_effect_guard import (
     QUOTE_BATCH_V8_LEDGER_FILENAME,
     QUOTE_BATCH_V9_DISPATCH_SUBDIR,
     QUOTE_BATCH_V9_LEDGER_FILENAME,
+    QUOTE_BATCH_V10_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V10_LEDGER_FILENAME,
+    QUOTE_BATCH_V11_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V11_LEDGER_FILENAME,
+    QUOTE_BATCH_V12_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V12_LEDGER_FILENAME,
+    QUOTE_BATCH_V13_DISPATCH_SUBDIR,
+    QUOTE_BATCH_V13_LEDGER_FILENAME,
     require_no_cross_track_unresolved_effects,
 )
 from video_channel_manager.telegram_dispatch_claim import (
@@ -136,7 +144,83 @@ V8_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v8-activation
 V8_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v8-queue.json")
 V8_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v8-review.json")
 V8_REQUIRED_PREDECESSOR_PUBLICATIONS = ("lordchrist-christmas-a01", "lordchrist-christmas-a47")
-# V9 inputs are read-only until a separate reviewed writer route exists.
+# V9-V13 are live chained tracks once their exact activation files are present;
+# the staged candidates/proposals themselves stay provider-inert. V11/V12 bind
+# to continuation proposals (posts carry dated slots inline) instead of
+# staged candidates with a separate calendar_slots list.
+V10_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-batch-v10-candidate.json")
+V10_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v10-activation.json")
+V10_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v10-queue.json")
+V10_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v10-review.json")
+V10_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V10_LEDGER_FILENAME
+V10_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V10_DISPATCH_SUBDIR
+V10_RELEASE_ID = "lordchrist-quote-v10-christmas-2026"
+V10_EXPECTED_RESEARCH_IDS = ("A18", "A33")
+V11_PROPOSAL_PATH = Path("content/telegram/lordchrist/quote-batch-v11-proposal.json")
+V11_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v11-activation.json")
+V11_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v11-queue.json")
+V11_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v11-review.json")
+V11_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V11_LEDGER_FILENAME
+V11_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V11_DISPATCH_SUBDIR
+V11_RELEASE_ID = "lordchrist-quote-v11-christmas-2026"
+V11_PROPOSAL_RELEASE_ID = "lordchrist-quote-v11-proposal-2026"
+V11_EXPECTED_RESEARCH_IDS = ("A04", "A08", "A05", "A10", "A06", "A11")
+V12_PROPOSAL_PATH = Path("content/telegram/lordchrist/quote-batch-v12-proposal.json")
+V12_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v12-activation.json")
+V12_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v12-queue.json")
+V12_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v12-review.json")
+V12_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V12_LEDGER_FILENAME
+V12_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V12_DISPATCH_SUBDIR
+V12_RELEASE_ID = "lordchrist-quote-v12-christmas-2027"
+V12_PROPOSAL_RELEASE_ID = "lordchrist-quote-v12-proposal-2027"
+V12_EXPECTED_RESEARCH_IDS = ("A07", "A14", "A19", "A15", "A20", "A16")
+V13_PROPOSAL_PATH = Path("content/telegram/lordchrist/quote-batch-v13-proposal.json")
+V13_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v13-activation.json")
+V13_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v13-queue.json")
+V13_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v13-review.json")
+V13_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V13_LEDGER_FILENAME
+V13_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V13_DISPATCH_SUBDIR
+V13_RELEASE_ID = "lordchrist-quote-v13-christmas-2027"
+V13_PROPOSAL_RELEASE_ID = "lordchrist-quote-v13-proposal-2027"
+V13_EXPECTED_RESEARCH_IDS = (
+    "A21",
+    "A24",
+    "A22",
+    "A26",
+    "A27",
+    "A28",
+    "A31",
+    "A30",
+    "A32",
+    "A34",
+    "A36",
+    "A35",
+    "A37",
+    "A38",
+    "A39",
+    "A40",
+    "A42",
+    "A41",
+    "A43",
+    "A45",
+    "A44",
+    "A46",
+    "A53",
+    "A48",
+    "A60",
+    "A49",
+    "A62",
+    "A51",
+    "A64",
+    "A54",
+    "A65",
+    "A55",
+    "A57",
+    "A59",
+    "A61",
+    "A63",
+    "A03",
+)
 V9_CANDIDATE_PATH = Path("content/telegram/lordchrist/quote-batch-v9-candidate.json")
 V9_ACTIVATION_PATH = Path("content/telegram/lordchrist/quote-batch-v9-activation.json")
 V9_QUEUE_PATH = Path("content/telegram/lordchrist/quote-batch-v9-queue.json")
@@ -144,7 +228,7 @@ V9_REVIEW_PATH = Path("content/telegram/lordchrist/quote-batch-v9-review.json")
 V9_STATE_LEDGER = Path("content/telegram/lordchrist") / QUOTE_BATCH_V9_LEDGER_FILENAME
 V9_DISPATCH_DIR = Path("content/telegram/lordchrist/dispatches") / QUOTE_BATCH_V9_DISPATCH_SUBDIR
 V9_RELEASE_ID = "lordchrist-quote-v9-christmas-2026"
-V9_EXPECTED_RESEARCH_IDS = ("A17", "A09", "A25", "A52", "A13", "A50")
+V9_EXPECTED_RESEARCH_IDS = ("A25", "A17", "A09", "A52", "A13", "A50")
 V8_RELEASE_ID = "lordchrist-quote-v8-christmas-2026"
 V8_EXPECTED_RESEARCH_IDS = ("A12", "A58", "A29", "A02", "A56", "A23")
 LEGACY_QUEUE = Path("content/telegram/lordchrist/verified-30-posts.json")
@@ -232,7 +316,7 @@ def _read_batch_release_file(root: Path, relative: Path, *, optional: bool = Fal
 class _BatchTrackSpec:
     """Canonical path pairing for one successor quote-batch release."""
 
-    name: Literal["v7", "v8", "v9"]
+    name: Literal["v7", "v8", "v9", "v10", "v11", "v12", "v13"]
     activation_path: Path
     queue_path: Path
     review_path: Path
@@ -274,10 +358,165 @@ _V9_INTENT_TRACK = _BatchTrackSpec(
     dispatch_dir=V9_DISPATCH_DIR,
     ledger_filename=QUOTE_BATCH_V9_LEDGER_FILENAME,
 )
+_V10_INTENT_TRACK = _BatchTrackSpec(
+    name="v10",
+    activation_path=V10_ACTIVATION_PATH,
+    queue_path=V10_QUEUE_PATH,
+    review_path=V10_REVIEW_PATH,
+    state_ledger_path=V10_STATE_LEDGER,
+    predecessor_ledger_path=V9_STATE_LEDGER,
+    dispatch_dir=V10_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_V10_LEDGER_FILENAME,
+)
+_V11_INTENT_TRACK = _BatchTrackSpec(
+    name="v11",
+    activation_path=V11_ACTIVATION_PATH,
+    queue_path=V11_QUEUE_PATH,
+    review_path=V11_REVIEW_PATH,
+    state_ledger_path=V11_STATE_LEDGER,
+    predecessor_ledger_path=V10_STATE_LEDGER,
+    dispatch_dir=V11_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_V11_LEDGER_FILENAME,
+)
+_V12_INTENT_TRACK = _BatchTrackSpec(
+    name="v12",
+    activation_path=V12_ACTIVATION_PATH,
+    queue_path=V12_QUEUE_PATH,
+    review_path=V12_REVIEW_PATH,
+    state_ledger_path=V12_STATE_LEDGER,
+    predecessor_ledger_path=V11_STATE_LEDGER,
+    dispatch_dir=V12_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_V12_LEDGER_FILENAME,
+)
+_V13_INTENT_TRACK = _BatchTrackSpec(
+    name="v13",
+    activation_path=V13_ACTIVATION_PATH,
+    queue_path=V13_QUEUE_PATH,
+    review_path=V13_REVIEW_PATH,
+    state_ledger_path=V13_STATE_LEDGER,
+    predecessor_ledger_path=V12_STATE_LEDGER,
+    dispatch_dir=V13_DISPATCH_DIR,
+    ledger_filename=QUOTE_BATCH_V13_LEDGER_FILENAME,
+)
+# Ordered protected-ledger paths for the v6 -> v7 -> ... -> v13 chain.
+_CHAIN_LEDGER_PATHS = (
+    STATE_LEDGER,
+    BATCH_STATE_LEDGER,
+    V8_STATE_LEDGER,
+    V9_STATE_LEDGER,
+    V10_STATE_LEDGER,
+    V11_STATE_LEDGER,
+    V12_STATE_LEDGER,
+    V13_STATE_LEDGER,
+)
+_CHAINED_TRACKS = (_V9_INTENT_TRACK, _V10_INTENT_TRACK, _V11_INTENT_TRACK, _V12_INTENT_TRACK, _V13_INTENT_TRACK)
+
+
+def _triple_root(root: Path, activation_path: Path) -> Path | None:
+    """Return the checkout holding a track's activation triple, if any.
+
+    The main checkout wins. When the triple is absent there, the protected
+    state checkout is consulted: the scheduled writer materializes successor
+    triples into protected state (the only branch it may push) after proving
+    the predecessor terminal, and the inspectors re-derive those bytes from
+    the main-tracked proposal/candidate plus exact intakes before trusting
+    them, so derivation provenance is preserved either way.
+    """
+    if (root / activation_path).is_file():
+        return root
+    state_root = root / STATE_PATH
+    if (state_root / activation_path).is_file():
+        return state_root
+    return None
+
+
+def _require_exact_tracked_inputs(root: Path, track: _BatchTrackSpec) -> None:
+    """Require every release input tracked in an exact checkout.
+
+    Inputs live on the main checkout, except a writer-prepared successor
+    triple which is tracked in the protected-state checkout instead. A path
+    present in neither checkout, or untracked in the checkout holding it,
+    fails closed.
+    """
+    root = root.resolve()
+    state_root = root / STATE_PATH
+    state_used = False
+    for path in _tracked_release_inputs_for(track):
+        relative = path.as_posix()
+        if (root / path).is_file():
+            if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
+                raise ValueError(f"batch release input is not tracked in exact source: {relative}")
+        elif (state_root / path).is_file():
+            state_used = True
+            if _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}":
+                raise ValueError(f"batch release input is not tracked in protected state: {relative}")
+        else:
+            raise ValueError(f"batch release input is missing: {relative}")
+    if state_used and _state_git(state_root, "status", "--porcelain=v1", "--untracked-files=no"):
+        raise ValueError("protected state checkout must be clean for tracked release inputs")
+
+
+def _chain_ancestor_count(track: _BatchTrackSpec) -> int:
+    """Number of ancestor snapshots (v6..immediate predecessor) for a chained track."""
+    return {"v9": 3, "v10": 4, "v11": 5, "v12": 6, "v13": 7}[track.name]
+
+
+def _resolve_chain_ancestors(
+    track: _BatchTrackSpec,
+    v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
+) -> Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None:
+    """Accept the generic ``ancestors`` name plus the legacy ``v9_ancestors`` alias."""
+    if ancestors is not None and v9_ancestors is not None and ancestors != v9_ancestors:
+        raise ValueError("conflicting chain ancestor snapshots")
+    return ancestors if ancestors is not None else v9_ancestors
+
+
+def _verify_chain_no_replay(
+    queue: QuoteBatchQueue,
+    ledger: QuoteBatchLedger,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]],
+) -> QuoteChainNoReplayProof:
+    """Generic transitive no-replay proof; every non-root ancestor must be fully verified."""
+    required = tuple(post.publication_id for _q, _l, _b in ancestors[1:] for post in _q.posts)
+    return verify_quote_chain_no_replay(queue, ledger, ancestors=ancestors, require_verified_publications=required)
+
+
+def _validate_chain_ancestors(
+    track: _BatchTrackSpec,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None,
+    *,
+    predecessor_ledger_bytes: bytes | None = None,
+) -> Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]]:
+    if ancestors is None or len(ancestors) != _chain_ancestor_count(track):
+        ancestor_names = ["v6", *(f"v{number}" for number in range(7, int(track.name[1:])))]
+        expected = (
+            "exact " + ", ".join(ancestor_names[:-1]) + f" and {ancestor_names[-1]} ancestor snapshots"
+            if len(ancestor_names) > 2
+            else f"exact {ancestor_names[0]} and {ancestor_names[1]} ancestor snapshots"
+        )
+        raise ValueError(f"{track.name} chain requires {expected}")
+    first_q, first_l, _ = ancestors[0]
+    if not isinstance(first_q, QuoteV6NativeQueue) or not isinstance(first_l, TelegramLedger):
+        raise ValueError(f"{track.name} chain requires correctly typed exact ancestor snapshots")
+    for anc_q, anc_l, _anc_b in ancestors[1:]:
+        if not isinstance(anc_q, QuoteBatchQueue) or not isinstance(anc_l, QuoteBatchLedger):
+            raise ValueError(f"{track.name} chain requires correctly typed exact ancestor snapshots")
+    if predecessor_ledger_bytes is not None and ancestors[-1][2] != predecessor_ledger_bytes:
+        raise ValueError(f"{track.name} chain predecessor bytes differ from exact ancestor snapshot")
+    return ancestors
 
 
 def _require_canonical_batch_track(track: _BatchTrackSpec) -> _BatchTrackSpec:
-    if track not in (_V7_BATCH_TRACK, _V8_BATCH_TRACK):
+    if track not in (
+        _V7_BATCH_TRACK,
+        _V8_BATCH_TRACK,
+        _V9_INTENT_TRACK,
+        _V10_INTENT_TRACK,
+        _V11_INTENT_TRACK,
+        _V12_INTENT_TRACK,
+        _V13_INTENT_TRACK,
+    ):
         raise ValueError("unsupported quote batch track binding")
     return track
 
@@ -295,10 +534,10 @@ def _load_release_context_for_track(root: Path, track: _BatchTrackSpec) -> Batch
     raw_queue = _read_batch_release_file(root, track.queue_path)
     raw_review = _read_batch_release_file(root, track.review_path)
     assert raw_queue is not None and raw_review is not None
-    return _parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    return parse_batch_release_context(raw_activation, raw_queue, raw_review)
 
 
-def _parse_batch_release_context(raw_activation: bytes, raw_queue: bytes, raw_review: bytes) -> BatchReleaseContext:
+def parse_batch_release_context(raw_activation: bytes, raw_queue: bytes, raw_review: bytes) -> BatchReleaseContext:
     """Validate release bytes only; never selects a target or authorizes a write."""
     try:
         activation = QuoteBatchActivation.model_validate(
@@ -402,11 +641,11 @@ def load_v8_release_context(root: Path) -> BatchReleaseContext | None:
 
 
 def inspect_v9_release_context(root: Path) -> BatchReleaseContext | None:
-    """Inspect proposed V9 release bytes; this is not state proof or writer selection.
+    """Inspect V9 release bytes bound to the inert staged candidate and intact V8.
 
-    The live publisher deliberately does not call this read-only helper. In
-    particular, no activation may bypass the verified V8 terminal state, live
-    calendar checks, cross-track barriers, or the existing single-writer lock.
+    This is not state proof: live selection additionally requires the verified
+    terminal V8 protected ledger, live calendar checks, cross-track barriers,
+    and the existing single-writer lock (enforced by the scheduled writer).
     """
     raw_activation = _read_batch_release_file(root, V9_ACTIVATION_PATH, optional=True)
     if raw_activation is None:
@@ -415,7 +654,7 @@ def inspect_v9_release_context(root: Path) -> BatchReleaseContext | None:
     raw_review = _read_batch_release_file(root, V9_REVIEW_PATH)
     raw_candidate = _read_batch_release_file(root, V9_CANDIDATE_PATH)
     assert raw_queue is not None and raw_review is not None and raw_candidate is not None
-    v9 = _parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    v9 = parse_batch_release_context(raw_activation, raw_queue, raw_review)
     v8 = load_v8_release_context(root)
     if v8 is None:
         raise ValueError("v9 batch inspection requires intact v8 predecessor inputs")
@@ -446,6 +685,268 @@ def inspect_v9_release_context(root: Path) -> BatchReleaseContext | None:
     ):
         raise ValueError("v9 batch inspection differs from staged candidate or v8")
     return v9
+
+
+def load_v9_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read optional live v9 activation bound to the staged candidate and active v8."""
+    return inspect_v9_release_context(root)
+
+
+def inspect_v10_release_context(root: Path) -> BatchReleaseContext | None:
+    """Inspect V10 release bytes bound to the inert staged candidate and intact V9."""
+    triple_root = _triple_root(root, V10_ACTIVATION_PATH)
+    if triple_root is None:
+        return None
+    raw_activation = _read_batch_release_file(triple_root, V10_ACTIVATION_PATH, optional=True)
+    raw_queue = _read_batch_release_file(triple_root, V10_QUEUE_PATH)
+    raw_review = _read_batch_release_file(triple_root, V10_REVIEW_PATH)
+    raw_candidate = _read_batch_release_file(root, V10_CANDIDATE_PATH)
+    assert raw_queue is not None and raw_review is not None and raw_candidate is not None
+    v10 = parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    v9 = load_v9_release_context(root)
+    if v9 is None:
+        raise ValueError("v10 batch inspection requires intact v9 predecessor inputs")
+    try:
+        candidate = json.loads(raw_candidate, object_pairs_hook=unique_json_object)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid staged v10 candidate") from exc
+    if (
+        not isinstance(candidate, dict)
+        or candidate.get("schema_name") != "video-channel-manager.lordchrist-quote-batch-staged-candidate"
+        or type(candidate.get("schema_version")) is not int
+        or candidate.get("schema_version") != 1
+        or candidate.get("release_state") != "provider_inert_candidate"
+        or candidate.get("release_authorized") is not False
+        or candidate.get("provider_writes_authorized") is not False
+        or candidate.get("predecessor_ledger_sha256") is not None
+    ):
+        raise ValueError("staged v10 candidate must remain provider-inert")
+    if (
+        v10.queue.release_id != V10_RELEASE_ID
+        or v10.queue.release_id != candidate.get("release_id")
+        or candidate.get("predecessor_release_id") != v9.queue.release_id
+        or candidate.get("predecessor_queue_digest") != v9.queue.digest
+        or v10.queue.predecessor_queue_digest != v9.queue.digest
+        or tuple(post.research_id for post in v10.queue.posts) != V10_EXPECTED_RESEARCH_IDS
+        or [post.model_dump(mode="json") for post in v10.queue.posts] != candidate.get("posts")
+        or [slot.model_dump(mode="json") for slot in v10.calendar.slots] != candidate.get("calendar_slots")
+    ):
+        raise ValueError("v10 batch inspection differs from staged candidate or v9")
+    return v10
+
+
+def load_v10_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read optional live v10 activation bound to the staged candidate and active v9."""
+    return inspect_v10_release_context(root)
+
+
+_PROPOSAL_QUEUE_POST_FIELDS = (
+    "publication_id",
+    "research_id",
+    "sequence",
+    "author",
+    "work",
+    "source_url",
+    "source_span_sha256",
+    "translation_sha256",
+    "html_text",
+    "preview_html_sha256",
+)
+
+
+def proposal_derived_queue_posts(root: Path, proposal: dict[str, Any]) -> list[dict[str, Any]]:
+    """Derive exact queue posts from a continuation proposal and its intake files.
+
+    Proposal posts carry dated slots inline and no format_code; the queue post
+    drops the scheduling/intake fields and binds format_code to the exact
+    verified intake entry named by the proposal post itself.
+    """
+    derived: list[dict[str, Any]] = []
+    intake_cache: dict[str, dict[str, Any]] = {}
+    for post in proposal["posts"]:
+        queue_post = {field: post[field] for field in _PROPOSAL_QUEUE_POST_FIELDS}
+        intake_path = str(post["intake_path"])
+        if intake_path not in intake_cache:
+            intake_cache[intake_path] = json.loads(
+                (root / intake_path).read_text(encoding="utf-8"), object_pairs_hook=unique_json_object
+            )
+        intake_items = intake_cache[intake_path].get("items")
+        item = next(
+            (row for row in intake_items if isinstance(row, dict) and row.get("research_id") == post["research_id"]),
+            None,
+        )
+        if item is None:
+            raise ValueError("proposal post intake entry is missing")
+        if (
+            item.get("publication_id") != post["publication_id"]
+            or item.get("source_span_sha256") != post["source_span_sha256"]
+            or item.get("translation_sha256") != post["translation_sha256"]
+            or item.get("preview_html_sha256") != post["preview_html_sha256"]
+            or item.get("html_text") != post["html_text"]
+        ):
+            raise ValueError("proposal post differs from its exact intake entry")
+        queue_post["format_code"] = item["format_code"]
+        derived.append(queue_post)
+    return derived
+
+
+def proposal_derived_slots(proposal: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        {
+            "scheduled_on": post["scheduled_on"],
+            "slot": post["slot"],
+            "publication_id": post["publication_id"],
+        }
+        for post in proposal["posts"]
+    ]
+
+
+def _inspect_proposal_release_context(
+    root: Path,
+    *,
+    label: str,
+    activation_path: Path,
+    queue_path: Path,
+    review_path: Path,
+    proposal_path: Path,
+    proposal_release_id: str,
+    release_id: str,
+    expected_research_ids: tuple[str, ...],
+    predecessor: BatchReleaseContext,
+    predecessor_release_ids: tuple[str, ...],
+    triple_root: Path,
+) -> BatchReleaseContext | None:
+    """Inspect a v11/v12/v13 activation bound to its inert continuation proposal.
+
+    The activation triple is read from ``triple_root`` (main checkout, or the
+    protected-state checkout for a writer-prepared successor); the proposal
+    and intake derivation roots always come from the main checkout ``root``.
+    """
+    raw_activation = _read_batch_release_file(triple_root, activation_path, optional=True)
+    if raw_activation is None:
+        return None
+    raw_queue = _read_batch_release_file(triple_root, queue_path)
+    raw_review = _read_batch_release_file(triple_root, review_path)
+    raw_proposal = _read_batch_release_file(root, proposal_path)
+    assert raw_queue is not None and raw_review is not None and raw_proposal is not None
+    context = parse_batch_release_context(raw_activation, raw_queue, raw_review)
+    try:
+        proposal = json.loads(raw_proposal, object_pairs_hook=unique_json_object)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"invalid staged {label} proposal") from exc
+    if (
+        not isinstance(proposal, dict)
+        or proposal.get("schema_name") != "video-channel-manager.lordchrist-quote-continuation-proposal"
+        or type(proposal.get("schema_version")) is not int
+        or proposal.get("schema_version") != 1
+        or proposal.get("release_state") != "provider_inert_proposal_not_a_queue"
+        or proposal.get("release_authorized") is not False
+        or proposal.get("provider_writes_authorized") is not False
+        or proposal.get("predecessor_ledger_sha256") is not None
+        or proposal.get("release_id") != proposal_release_id
+    ):
+        raise ValueError(f"staged {label} proposal must remain provider-inert")
+    if (
+        context.queue.release_id != release_id
+        or proposal.get("predecessor_release_id") not in predecessor_release_ids
+        or proposal.get("predecessor_queue_digest") not in (None, predecessor.queue.digest)
+        or context.queue.predecessor_queue_digest != predecessor.queue.digest
+        or tuple(post.research_id for post in context.queue.posts) != expected_research_ids
+        or [post.model_dump(mode="json") for post in context.queue.posts]
+        != proposal_derived_queue_posts(root, proposal)
+        or [slot.model_dump(mode="json") for slot in context.calendar.slots] != proposal_derived_slots(proposal)
+    ):
+        raise ValueError(f"{label} batch activation differs from staged proposal or predecessor")
+    return context
+
+
+def inspect_v11_release_context(root: Path) -> BatchReleaseContext | None:
+    """Inspect V11 release bytes bound to the inert continuation proposal and intact V10."""
+    triple_root = _triple_root(root, V11_ACTIVATION_PATH)
+    if triple_root is None:
+        return None
+    v10 = load_v10_release_context(root)
+    if v10 is None:
+        raise ValueError("v11 batch inspection requires intact v10 predecessor inputs")
+    return _inspect_proposal_release_context(
+        root,
+        label="v11",
+        activation_path=V11_ACTIVATION_PATH,
+        queue_path=V11_QUEUE_PATH,
+        review_path=V11_REVIEW_PATH,
+        proposal_path=V11_PROPOSAL_PATH,
+        proposal_release_id=V11_PROPOSAL_RELEASE_ID,
+        release_id=V11_RELEASE_ID,
+        expected_research_ids=V11_EXPECTED_RESEARCH_IDS,
+        predecessor=v10,
+        predecessor_release_ids=(V10_RELEASE_ID,),
+        triple_root=triple_root,
+    )
+
+
+def load_v11_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read optional live v11 activation bound to the staged proposal and active v10."""
+    return inspect_v11_release_context(root)
+
+
+def inspect_v12_release_context(root: Path) -> BatchReleaseContext | None:
+    """Inspect V12 release bytes bound to the inert continuation proposal and intact V11."""
+    triple_root = _triple_root(root, V12_ACTIVATION_PATH)
+    if triple_root is None:
+        return None
+    v11 = load_v11_release_context(root)
+    if v11 is None:
+        raise ValueError("v12 batch inspection requires intact v11 predecessor inputs")
+    return _inspect_proposal_release_context(
+        root,
+        label="v12",
+        activation_path=V12_ACTIVATION_PATH,
+        queue_path=V12_QUEUE_PATH,
+        review_path=V12_REVIEW_PATH,
+        proposal_path=V12_PROPOSAL_PATH,
+        proposal_release_id=V12_PROPOSAL_RELEASE_ID,
+        release_id=V12_RELEASE_ID,
+        expected_research_ids=V12_EXPECTED_RESEARCH_IDS,
+        predecessor=v11,
+        # The v12 proposal names its predecessor by the inert v11 proposal id.
+        predecessor_release_ids=(V11_RELEASE_ID, V11_PROPOSAL_RELEASE_ID),
+        triple_root=triple_root,
+    )
+
+
+def load_v12_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read optional live v12 activation bound to the staged proposal and active v11."""
+    return inspect_v12_release_context(root)
+
+
+def inspect_v13_release_context(root: Path) -> BatchReleaseContext | None:
+    """Inspect V13 release bytes bound to the inert continuation proposal and intact V12."""
+    triple_root = _triple_root(root, V13_ACTIVATION_PATH)
+    if triple_root is None:
+        return None
+    v12 = load_v12_release_context(root)
+    if v12 is None:
+        raise ValueError("v13 batch inspection requires intact v12 predecessor inputs")
+    return _inspect_proposal_release_context(
+        root,
+        label="v13",
+        activation_path=V13_ACTIVATION_PATH,
+        queue_path=V13_QUEUE_PATH,
+        review_path=V13_REVIEW_PATH,
+        proposal_path=V13_PROPOSAL_PATH,
+        proposal_release_id=V13_PROPOSAL_RELEASE_ID,
+        release_id=V13_RELEASE_ID,
+        expected_research_ids=V13_EXPECTED_RESEARCH_IDS,
+        predecessor=v12,
+        # The v13 proposal names its predecessor by the inert v12 proposal id.
+        predecessor_release_ids=(V12_RELEASE_ID, V12_PROPOSAL_RELEASE_ID),
+        triple_root=triple_root,
+    )
+
+
+def load_v13_release_context(root: Path) -> BatchReleaseContext | None:
+    """Read optional live v13 activation bound to the staged proposal and active v12."""
+    return inspect_v13_release_context(root)
 
 
 def _verify_v8_chain_or_raise(
@@ -512,6 +1013,37 @@ def verify_v9_chain_no_replay(
 def _load_active_batch_target(
     root: Path,
 ) -> tuple[_BatchTrackSpec, BatchReleaseContext, BatchReleaseContext | None] | None:
+    """Return the highest activated track; third element is its immediate predecessor context.
+
+    Missing activation for a successor keeps the predecessor unchanged. Once a
+    successor activation is present its loader requires every predecessor
+    release input to be intact, so a successor can never bypass the chain.
+    """
+    v13 = load_v13_release_context(root)
+    if v13 is not None:
+        v12 = load_v12_release_context(root)
+        assert v12 is not None
+        return _V13_INTENT_TRACK, v13, v12
+    v12 = load_v12_release_context(root)
+    if v12 is not None:
+        v11 = load_v11_release_context(root)
+        assert v11 is not None
+        return _V12_INTENT_TRACK, v12, v11
+    v11 = load_v11_release_context(root)
+    if v11 is not None:
+        v10 = load_v10_release_context(root)
+        assert v10 is not None
+        return _V11_INTENT_TRACK, v11, v10
+    v10 = load_v10_release_context(root)
+    if v10 is not None:
+        v9 = load_v9_release_context(root)
+        assert v9 is not None
+        return _V10_INTENT_TRACK, v10, v9
+    v9 = load_v9_release_context(root)
+    if v9 is not None:
+        v8 = load_v8_release_context(root)
+        assert v8 is not None
+        return _V9_INTENT_TRACK, v9, v8
     v8 = load_v8_release_context(root)
     if v8 is not None:
         v7 = load_batch_release_context(root)
@@ -523,12 +1055,113 @@ def _load_active_batch_target(
     return _V7_BATCH_TRACK, v7, None
 
 
+_CHAIN_ORDER = (_V9_INTENT_TRACK, _V10_INTENT_TRACK, _V11_INTENT_TRACK, _V12_INTENT_TRACK, _V13_INTENT_TRACK)
+
+
+def successor_preparation(root: Path) -> dict[str, Any] | None:
+    """Read-only hint: the chained successor whose predecessor ledger is terminal.
+
+    Returns None unless the active track is a chained v9..v12, its immediate
+    successor activation is absent from both checkouts, and the predecessor
+    ledger in protected state proves terminal against the intact predecessor
+    release. The scheduled writer revalidates under the shared lock before
+    materializing; this hint never authorizes a write by itself, and a
+    non-terminal or malformed predecessor simply yields None here (the batch
+    preview then reports the blocking state loudly).
+    """
+    root = root.resolve()
+    target = _load_active_batch_target(root)
+    if target is None:
+        return None
+    track, context, _v7_context = target
+    if track not in _CHAIN_ORDER or track is _CHAIN_ORDER[-1]:
+        return None
+    successor = _CHAIN_ORDER[_CHAIN_ORDER.index(track) + 1]
+    if _triple_root(root, successor.activation_path) is not None:
+        return None
+    raw_ledger = _read_batch_release_file(root / STATE_PATH, track.state_ledger_path, optional=True)
+    if raw_ledger is None:
+        return None
+    try:
+        ledger = QuoteBatchLedger.model_validate(json.loads(raw_ledger, object_pairs_hook=unique_json_object))
+        proof = verify_predecessor_terminal(context.queue, ledger, raw_ledger_bytes=raw_ledger)
+    except (TypeError, ValueError):
+        return None
+    return {
+        "track": successor.name,
+        "predecessor_release_id": context.queue.release_id,
+        "predecessor_ledger_path": track.state_ledger_path.as_posix(),
+        "predecessor_published_count": proof.published_count,
+        "predecessor_skipped_count": proof.skipped_count,
+    }
+
+
+def _tracked_release_inputs_for(track: _BatchTrackSpec) -> tuple[Path, ...]:
+    """Exact tracked source inputs that must accompany a track's activation."""
+    tracked = (track.activation_path, track.queue_path, track.review_path)
+    # Cumulative predecessor triples in chain order: every chained track also
+    # requires the exact activation triple of each predecessor track from v7
+    # up to its own candidate/proposal. Depth preserves the historical v7-v10
+    # input sets exactly and extends them to v11/v12/v13.
+    predecessor_triples = (
+        (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH),
+        (V8_ACTIVATION_PATH, V8_QUEUE_PATH, V8_REVIEW_PATH),
+        (V9_ACTIVATION_PATH, V9_QUEUE_PATH, V9_REVIEW_PATH),
+        (V10_ACTIVATION_PATH, V10_QUEUE_PATH, V10_REVIEW_PATH),
+        (V11_ACTIVATION_PATH, V11_QUEUE_PATH, V11_REVIEW_PATH),
+        (V12_ACTIVATION_PATH, V12_QUEUE_PATH, V12_REVIEW_PATH),
+    )
+    predecessor_candidates = (
+        V8_CANDIDATE_PATH,
+        V9_CANDIDATE_PATH,
+        V10_CANDIDATE_PATH,
+        V11_PROPOSAL_PATH,
+        V12_PROPOSAL_PATH,
+        V13_PROPOSAL_PATH,
+    )
+    depth = {"v7": 0, "v8": 1, "v9": 2, "v10": 3, "v11": 4, "v12": 5, "v13": 6}[track.name]
+    for index in range(depth):
+        tracked += predecessor_triples[index] + (predecessor_candidates[index],)
+    return tracked
+
+
+def _load_chain_ancestors(
+    root: Path, track: _BatchTrackSpec
+) -> tuple[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes], ...]:
+    """Load exact v6..immediate-predecessor snapshots from protected state for a chained track."""
+    if track not in _CHAINED_TRACKS:
+        raise ValueError("chain ancestors are only defined for chained v9+ tracks")
+    state_root = root.resolve() / STATE_PATH
+    raw_v6 = _read_batch_release_file(state_root, STATE_LEDGER)
+    assert raw_v6 is not None
+    v6_ledger = TelegramLedger.model_validate(json.loads(raw_v6, object_pairs_hook=unique_json_object))
+    ancestors: list[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] = [
+        (dispatch_release_and_queue(root), v6_ledger, raw_v6)
+    ]
+    loaders = [
+        (load_batch_release_context, BATCH_STATE_LEDGER),
+        (load_v8_release_context, V8_STATE_LEDGER),
+        (load_v9_release_context, V9_STATE_LEDGER),
+        (load_v10_release_context, V10_STATE_LEDGER),
+        (load_v11_release_context, V11_STATE_LEDGER),
+        (load_v12_release_context, V12_STATE_LEDGER),
+    ][: _chain_ancestor_count(track) - 1]
+    for loader, ledger_path in loaders:
+        context = loader(root)
+        if context is None:
+            raise ValueError(f"{track.name} chain requires intact predecessor release inputs")
+        raw = _read_batch_release_file(state_root, ledger_path)
+        assert raw is not None
+        ledger = QuoteBatchLedger.model_validate(json.loads(raw, object_pairs_hook=unique_json_object))
+        ancestors.append((context.queue, ledger, raw))
+    return tuple(ancestors)
+
+
 def _load_exact_preaccepted_source(
     root: Path, sha: str, *, track: _BatchTrackSpec = _V7_BATCH_TRACK
 ) -> BatchReleaseContext:
     """Rebind the upstream acceptance to the clean, tracked scheduled checkout."""
-    if track != _V9_INTENT_TRACK:
-        _require_canonical_batch_track(track)
+    _require_canonical_batch_track(track)
     root = root.resolve()
     if (
         Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root
@@ -536,15 +1169,16 @@ def _load_exact_preaccepted_source(
         or _state_git(root, "status", "--porcelain=v1", "--untracked-files=no")
     ):
         raise ValueError("preaccepted batch requires clean exact source checkout")
-    tracked = (track.activation_path, track.queue_path, track.review_path)
-    if track in (_V8_BATCH_TRACK, _V9_INTENT_TRACK):
-        tracked = tracked + (BATCH_ACTIVATION_PATH, BATCH_QUEUE_PATH, BATCH_REVIEW_PATH, V8_CANDIDATE_PATH)
-    if track == _V9_INTENT_TRACK:
-        tracked = tracked + (V8_ACTIVATION_PATH, V8_QUEUE_PATH, V8_REVIEW_PATH, V9_CANDIDATE_PATH)
-    for path in tracked:
-        if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
-            raise ValueError("preaccepted batch requires tracked exact source inputs")
-    if track == _V9_INTENT_TRACK:
+    _require_exact_tracked_inputs(root, track)
+    if track == _V13_INTENT_TRACK:
+        active = inspect_v13_release_context(root)
+    elif track == _V12_INTENT_TRACK:
+        active = inspect_v12_release_context(root)
+    elif track == _V11_INTENT_TRACK:
+        active = inspect_v11_release_context(root)
+    elif track == _V10_INTENT_TRACK:
+        active = inspect_v10_release_context(root)
+    elif track == _V9_INTENT_TRACK:
         active = inspect_v9_release_context(root)
     elif track == _V8_BATCH_TRACK:
         active = load_v8_release_context(root)
@@ -637,9 +1271,19 @@ def preview_batch_schedule(root: Path, *, now: datetime, github_get: Any, github
     v6_queue = dispatch_release_and_queue(root)
     guard_cross_track(root)
     require_resolved_charnock_reissues(state_root)
+    ancestors: tuple[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes], ...] | None = None
     try:
         v6_ledger = TelegramLedger.model_validate(json.loads(raw_v6, object_pairs_hook=unique_json_object))
-        if track == _V8_BATCH_TRACK:
+        if track in _CHAINED_TRACKS:
+            ancestors = _validate_chain_ancestors(track, _load_chain_ancestors(root, track))
+            predecessor_queue, predecessor, raw_predecessor = ancestors[-1]
+            raw_batch = _read_batch_release_file(state_root, track.state_ledger_path, optional=True)
+            ledger = (
+                _pending_batch_ledger(context.queue)
+                if raw_batch is None
+                else QuoteBatchLedger.model_validate(json.loads(raw_batch, object_pairs_hook=unique_json_object))
+            )
+        elif track == _V8_BATCH_TRACK:
             assert v7_context is not None
             raw_v7 = _read_batch_release_file(state_root, BATCH_STATE_LEDGER)
             raw_v8 = _read_batch_release_file(state_root, V8_STATE_LEDGER, optional=True)
@@ -668,28 +1312,43 @@ def preview_batch_schedule(root: Path, *, now: datetime, github_get: Any, github
             predecessor = v6_ledger
     except (TypeError, ValueError) as exc:
         raise ValueError("invalid protected quote ledger in batch schedule preview") from exc
-    if track == _V8_BATCH_TRACK:
-        assert v7_context is not None and isinstance(predecessor, QuoteBatchLedger)
-        _verify_v8_chain_or_raise(
+    if track in _CHAINED_TRACKS:
+        assert ancestors is not None
+        _verify_chain_no_replay(context.queue, ledger, ancestors)
+        required_verified = tuple(
+            post.publication_id for anc_queue, _anc_ledger, _anc_bytes in ancestors[1:] for post in anc_queue.posts
+        )
+        selection = preview_chained_batch_next(
+            context.calendar,
             context.queue,
             ledger,
-            v6_queue=v6_queue,
-            v6_ledger=v6_ledger,
-            raw_v6=raw_v6,
-            v7_queue=v7_context.queue,
-            v7_ledger=predecessor,
-            raw_v7=raw_predecessor,
+            ancestors=ancestors,
+            required_verified_publications=required_verified,
+            now=now,
         )
-    selection = preview_planned_batch_next(
-        context.calendar,
-        context.queue,
-        ledger,
-        predecessor_queue=predecessor_queue,
-        predecessor_ledger=predecessor,
-        predecessor_ledger_bytes=raw_predecessor,
-        now=now,
-        additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
-    )
+    else:
+        if track == _V8_BATCH_TRACK:
+            assert v7_context is not None and isinstance(predecessor, QuoteBatchLedger)
+            _verify_v8_chain_or_raise(
+                context.queue,
+                ledger,
+                v6_queue=v6_queue,
+                v6_ledger=v6_ledger,
+                raw_v6=raw_v6,
+                v7_queue=v7_context.queue,
+                v7_ledger=predecessor,
+                raw_v7=raw_predecessor,
+            )
+        selection = preview_planned_batch_next(
+            context.calendar,
+            context.queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor,
+            predecessor_ledger_bytes=raw_predecessor,
+            now=now,
+            additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
+        )
     if selection.publication_id is None:
         return {
             "status": "closed",
@@ -1152,7 +1811,7 @@ def prepare_batch_intent_preview(
     return prepared.envelope, preview_ledger
 
 
-def prepare_v9_scheduled_intent_preview(
+def prepare_chained_scheduled_intent_preview(
     queue: QuoteBatchQueue,
     ledger: QuoteBatchLedger,
     calendar: QuoteBatchCalendar,
@@ -1172,52 +1831,39 @@ def prepare_v9_scheduled_intent_preview(
     github_workflow_sha: str,
     activation_version: Literal[1, 2] = 1,
 ) -> tuple[DispatchEnvelope, QuoteBatchLedger]:
-    """Draft one scheduled V9 intent in memory; never select, persist or send live.
+    """Draft one scheduled chained (v9..v13) intent in memory; never persist or send.
 
     This does not establish source or protected-state provenance, a channel lock,
     other channel tracks, live target/main/CI, or authority to send. The caller
     must revalidate all of those, including the complete history, under the lock.
     """
-    if len(ancestors) != 3:
-        raise ValueError("v9 preview requires exact v6, v7 and v8 ancestors")
-    v6, v7, v8 = ancestors
-    if (
-        not isinstance(v6[0], QuoteV6NativeQueue)
-        or not isinstance(v6[1], TelegramLedger)
-        or not isinstance(v7[0], QuoteBatchQueue)
-        or not isinstance(v7[1], QuoteBatchLedger)
-        or not isinstance(v8[0], QuoteBatchQueue)
-        or not isinstance(v8[1], QuoteBatchLedger)
-    ):
-        raise ValueError("v9 preview requires correctly typed ancestors")
+    track = {
+        V9_RELEASE_ID: _V9_INTENT_TRACK,
+        V10_RELEASE_ID: _V10_INTENT_TRACK,
+        V11_RELEASE_ID: _V11_INTENT_TRACK,
+        V12_RELEASE_ID: _V12_INTENT_TRACK,
+        V13_RELEASE_ID: _V13_INTENT_TRACK,
+    }.get(queue.release_id)
+    if track is None:
+        raise ValueError("chained preview requires the exact v9..v13 release")
+    label = track.name
+    ancestors = _validate_chain_ancestors(track, ancestors)
     queue = QuoteBatchQueue.model_validate(queue.model_dump(mode="json"))
     ledger = QuoteBatchLedger.model_validate(ledger.model_dump(mode="json"))
-    verify_v9_chain_no_replay(
-        queue,
-        ledger,
-        v6_queue=v6[0],
-        v6_ledger=v6[1],
-        raw_v6=v6[2],
-        v7_queue=v7[0],
-        v7_ledger=v7[1],
-        raw_v7=v7[2],
-        v8_queue=v8[0],
-        v8_ledger=v8[1],
-        raw_v8=v8[2],
-    )
+    _verify_chain_no_replay(queue, ledger, ancestors)
     if any(not x.isascii() or not x.isdecimal() or x.startswith("0") for x in (run_id, run_attempt)):
-        raise ValueError("v9 preview requires exact positive numeric run provenance")
+        raise ValueError(f"{label} preview requires exact positive numeric run provenance")
     target = TargetProof.model_validate(target.model_dump(mode="json"))
     if (
         target.chat_id != EXPECTED_CHAT_ID
         or target.bot_id != EXPECTED_BOT_ID
         or target.bot_username.casefold() != EXPECTED_BOT_USERNAME
     ):
-        raise ValueError("v9 preview target differs from the exact production binding")
+        raise ValueError(f"{label} preview target differs from the exact production binding")
     require_reviewed_calendar_binding(calendar, queue, review_bytes)
     if resolve_quote_slot(now) != scheduled_slot:
-        raise ValueError("v9 preview slot does not match the current window")
-    required = (*V8_REQUIRED_PREDECESSOR_PUBLICATIONS, *(post.publication_id for post in v8[0].posts))
+        raise ValueError(f"{label} preview slot does not match the current window")
+    required = tuple(post.publication_id for anc_q, _anc_l, _anc_b in ancestors[1:] for post in anc_q.posts)
 
     def select() -> Any:
         return preview_chained_batch_next(
@@ -1226,7 +1872,7 @@ def prepare_v9_scheduled_intent_preview(
 
     selection = select()
     if selection.publication_id is None:
-        raise ValueError(f"v9 preview blocked: {selection.reason}")
+        raise ValueError(f"{label} preview blocked: {selection.reason}")
     post = next(post for post in queue.posts if post.publication_id == selection.publication_id)
     require_successor_item_admission(
         item,
@@ -1248,9 +1894,9 @@ def prepare_v9_scheduled_intent_preview(
     history = TelegramLedger(
         schema_name="video-channel-manager.telegram-publication-ledger",
         schema_version=3,
-        project_key=v6[1].project_key,
-        channel_username=v6[1].channel_username,
-        queue_digest=v6[1].queue_digest,
+        project_key=ancestors[0][1].project_key,
+        channel_username=ancestors[0][1].channel_username,
+        queue_digest=ancestors[0][1].queue_digest,
         entries=history_entries,
     )
     shadow = TelegramLedger(
@@ -1278,7 +1924,7 @@ def prepare_v9_scheduled_intent_preview(
             or publication_timezone != "Europe/Moscow"
             or now != selected_time
         ):
-            raise ValueError("v9 daily guard differs from exact validated preview")
+            raise ValueError(f"{label} daily guard differs from exact validated preview")
         refreshed = select()
         if refreshed.publication_id != selection.publication_id:
             return refreshed.reason
@@ -1302,7 +1948,7 @@ def prepare_v9_scheduled_intent_preview(
         remote_claim_required=True,
     )
     if prepared.envelope is None or prepared.envelope.publication_id != selection.publication_id:
-        raise ValueError(f"v9 state preparer refused exact selection: {prepared.reason}")
+        raise ValueError(f"{label} state preparer refused exact selection: {prepared.reason}")
     result = QuoteBatchLedger.model_validate(
         {
             **ledger.model_dump(mode="json"),
@@ -1311,6 +1957,11 @@ def prepare_v9_scheduled_intent_preview(
     )
     _validate_batch_intent(queue, result, prepared.envelope)
     return prepared.envelope, result
+
+
+def prepare_v9_scheduled_intent_preview(*args: Any, **kwargs: Any) -> tuple[DispatchEnvelope, QuoteBatchLedger]:
+    """Backward-compatible v9 entry point delegating to the generic chained preview."""
+    return prepare_chained_scheduled_intent_preview(*args, **kwargs)
 
 
 def make_rendered(post: QuoteV6NativePost) -> tuple[str, str, tuple]:
@@ -1591,6 +2242,7 @@ def _persist_batch_intent(
     track: _BatchTrackSpec = _V7_BATCH_TRACK,
     root_ledger_bytes: bytes | None = None,
     v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> str:
     """Persist a prepared intent with a non-force CAS; never call Telegram.
 
@@ -1599,41 +2251,20 @@ def _persist_batch_intent(
     checks under that lock, both before this call and again before sending.
     A push/readback failure is ambiguous and must be reconciled, not retried.
     """
-    if track != _V9_INTENT_TRACK:
+    chain = _resolve_chain_ancestors(track, v9_ancestors, ancestors)
+    if track not in _CHAINED_TRACKS:
         _require_canonical_batch_track(track)
-        if v9_ancestors is not None:
-            raise ValueError("v9 ancestor snapshots are only valid for the v9 intent path")
-    if track != _V8_BATCH_TRACK and root_ledger_bytes is not None:
+        if chain is not None:
+            raise ValueError("chain ancestor snapshots are only valid for the chained intent path")
+    if track != _V8_BATCH_TRACK and track not in _CHAINED_TRACKS and root_ledger_bytes is not None:
         raise ValueError("root v6 ledger bytes are only valid for chained quote batches")
     queue, prepared, envelope = _validate_batch_intent(queue, prepared, envelope)
     before = QuoteBatchLedger.model_validate(before.model_dump(mode="json"))
-    if track == _V9_INTENT_TRACK:
-        if v9_ancestors is None or len(v9_ancestors) != 3:
-            raise ValueError("v9 intent requires exact v6, v7 and v8 ancestor snapshots")
-        v6, v7, v8 = v9_ancestors
-        if (
-            not isinstance(v6[0], QuoteV6NativeQueue)
-            or not isinstance(v6[1], TelegramLedger)
-            or not isinstance(v7[0], QuoteBatchQueue)
-            or not isinstance(v7[1], QuoteBatchLedger)
-            or not isinstance(v8[0], QuoteBatchQueue)
-            or not isinstance(v8[1], QuoteBatchLedger)
-            or v8[2] != predecessor_ledger_bytes
-        ):
-            raise ValueError("v9 intent requires correctly typed exact ancestor snapshots")
-        verify_v9_chain_no_replay(
-            queue,
-            before,
-            v6_queue=v6[0],
-            v6_ledger=v6[1],
-            raw_v6=v6[2],
-            v7_queue=v7[0],
-            v7_ledger=v7[1],
-            raw_v7=v7[2],
-            v8_queue=v8[0],
-            v8_ledger=v8[1],
-            raw_v8=v8[2],
-        )
+    if track in _CHAINED_TRACKS:
+        chain = _validate_chain_ancestors(track, chain, predecessor_ledger_bytes=predecessor_ledger_bytes)
+        if root_ledger_bytes is not None and root_ledger_bytes != chain[0][2]:
+            raise ValueError(f"{track.name} intent root v6 ledger bytes differ from exact ancestor snapshot")
+        _verify_chain_no_replay(queue, before, chain)
     publication_id = envelope.publication_id
     if (
         before.model_dump(exclude={"entries"}) != prepared.model_dump(exclude={"entries"})
@@ -1663,8 +2294,9 @@ def _persist_batch_intent(
     checked_paths: tuple[Path, ...] = (track.predecessor_ledger_path, track.state_ledger_path)
     if track == _V8_BATCH_TRACK:
         checked_paths = (STATE_LEDGER, *checked_paths)
-    elif track == _V9_INTENT_TRACK:
-        checked_paths = (STATE_LEDGER, BATCH_STATE_LEDGER, *checked_paths)
+    elif track in _CHAINED_TRACKS:
+        assert chain is not None
+        checked_paths = (*_CHAIN_LEDGER_PATHS[: len(chain) - 1], *checked_paths)
     for path in checked_paths:
         if (state_root / path).resolve() != state_root / path or _state_git(
             state_root, "ls-files", "-v", "--", path.as_posix()
@@ -1681,11 +2313,13 @@ def _persist_batch_intent(
         or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes
         or (track == _V8_BATCH_TRACK and (state_root / STATE_LEDGER).read_bytes() != root_ledger_bytes)
         or (
-            track == _V9_INTENT_TRACK
+            track in _CHAINED_TRACKS
             and (
-                v9_ancestors is None
-                or (state_root / STATE_LEDGER).read_bytes() != v9_ancestors[0][2]
-                or (state_root / BATCH_STATE_LEDGER).read_bytes() != v9_ancestors[1][2]
+                chain is None
+                or any(
+                    (state_root / path).read_bytes() != ancestor[2]
+                    for path, ancestor in zip(_CHAIN_LEDGER_PATHS[: len(chain)], chain, strict=True)
+                )
             )
         )
     ):
@@ -1736,6 +2370,7 @@ def _consume_batch_intent(
     *,
     track: _BatchTrackSpec = _V7_BATCH_TRACK,
     v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> None:
     """Claim an exact committed batch intent; never contact the provider.
 
@@ -1744,37 +2379,15 @@ def _consume_batch_intent(
     channel effects, current-main CI and receipt persistence. It is not wired
     to a CLI or workflow and is not permission to send.
     """
-    if track != _V9_INTENT_TRACK:
+    chain = _resolve_chain_ancestors(track, v9_ancestors, ancestors)
+    if track not in _CHAINED_TRACKS:
         _require_canonical_batch_track(track)
-        if v9_ancestors is not None:
-            raise ValueError("v9 ancestor snapshots are only valid for the v9 claim path")
+        if chain is not None:
+            raise ValueError("chain ancestor snapshots are only valid for the chained claim path")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
-    if track == _V9_INTENT_TRACK:
-        if v9_ancestors is None or len(v9_ancestors) != 3:
-            raise ValueError("v9 claim requires exact v6, v7 and v8 ancestor snapshots")
-        v6, v7, v8 = v9_ancestors
-        if (
-            not isinstance(v6[0], QuoteV6NativeQueue)
-            or not isinstance(v6[1], TelegramLedger)
-            or not isinstance(v7[0], QuoteBatchQueue)
-            or not isinstance(v7[1], QuoteBatchLedger)
-            or not isinstance(v8[0], QuoteBatchQueue)
-            or not isinstance(v8[1], QuoteBatchLedger)
-        ):
-            raise ValueError("v9 claim requires correctly typed ancestor snapshots")
-        verify_v9_chain_no_replay(
-            queue,
-            ledger,
-            v6_queue=v6[0],
-            v6_ledger=v6[1],
-            raw_v6=v6[2],
-            v7_queue=v7[0],
-            v7_ledger=v7[1],
-            raw_v7=v7[2],
-            v8_queue=v8[0],
-            v8_ledger=v8[1],
-            raw_v8=v8[2],
-        )
+    if track in _CHAINED_TRACKS:
+        chain = _validate_chain_ancestors(track, chain)
+        _verify_chain_no_replay(queue, ledger, chain)
     run, attempt = envelope.workflow_run_id, envelope.workflow_run_attempt
 
     state_root = root.resolve() / STATE_PATH
@@ -1805,16 +2418,16 @@ def _consume_batch_intent(
     )
     if committed_ledger != ledger or committed_dispatch != envelope:
         raise ValueError("batch runtime differs from committed ledger or dispatch")
-    if track == _V9_INTENT_TRACK:
-        assert v9_ancestors is not None
-        for path, (_, _, raw) in zip((STATE_LEDGER, BATCH_STATE_LEDGER, V8_STATE_LEDGER), v9_ancestors, strict=True):
+    if track in _CHAINED_TRACKS:
+        assert chain is not None
+        for path, (_, _, raw) in zip(_CHAIN_LEDGER_PATHS[: len(chain)], chain, strict=True):
             relative = path.as_posix()
             if (
                 (state_root / path).resolve() != state_root / path
                 or _state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}"
                 or (state_root / path).read_bytes() != raw
             ):
-                raise ValueError("v9 claim differs from exact tracked ancestor ledgers")
+                raise ValueError(f"{track.name} claim differs from exact tracked ancestor ledgers")
     consume_dispatch_claim(
         state_root,
         "state/lordchrist-telegram",
@@ -1838,6 +2451,7 @@ def _prepare_batch_provider_outcome(
     root_ledger: TelegramLedger | None = None,
     root_ledger_bytes: bytes | None = None,
     v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> tuple[QuoteBatchLedger, dict[str, Any]]:
     """Validate a provider response into a local outcome; never send or persist it.
 
@@ -1845,37 +2459,25 @@ def _prepare_batch_provider_outcome(
     A caller must prove the exact protected claim and durably commit this result.
     """
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
-    if queue.release_id == V9_RELEASE_ID:
-        if v9_ancestors is None or len(v9_ancestors) != 3:
-            raise ValueError("v9 outcome requires exact v6, v7 and v8 ancestor snapshots")
-        v6, v7, v8 = v9_ancestors
+    chained_track = {
+        V9_RELEASE_ID: _V9_INTENT_TRACK,
+        V10_RELEASE_ID: _V10_INTENT_TRACK,
+        V11_RELEASE_ID: _V11_INTENT_TRACK,
+        V12_RELEASE_ID: _V12_INTENT_TRACK,
+        V13_RELEASE_ID: _V13_INTENT_TRACK,
+    }.get(queue.release_id)
+    chain = _resolve_chain_ancestors(chained_track or _V9_INTENT_TRACK, v9_ancestors, ancestors)
+    if chained_track is not None:
+        chain = _validate_chain_ancestors(chained_track, chain)
         if (
-            not isinstance(v6[0], QuoteV6NativeQueue)
-            or not isinstance(v6[1], TelegramLedger)
-            or not isinstance(v7[0], QuoteBatchQueue)
-            or not isinstance(v7[1], QuoteBatchLedger)
-            or not isinstance(v8[0], QuoteBatchQueue)
-            or not isinstance(v8[1], QuoteBatchLedger)
-            or v8 != (predecessor_queue, predecessor_ledger, predecessor_ledger_bytes)
-            or v6[1] != root_ledger
-            or v6[2] != root_ledger_bytes
+            chain[-1] != (predecessor_queue, predecessor_ledger, predecessor_ledger_bytes)
+            or chain[0][1] != root_ledger
+            or chain[0][2] != root_ledger_bytes
         ):
-            raise ValueError("v9 outcome requires correctly typed exact ancestor snapshots")
-        verify_v9_chain_no_replay(
-            queue,
-            ledger,
-            v6_queue=v6[0],
-            v6_ledger=v6[1],
-            raw_v6=v6[2],
-            v7_queue=v7[0],
-            v7_ledger=v7[1],
-            raw_v7=v7[2],
-            v8_queue=v8[0],
-            v8_ledger=v8[1],
-            raw_v8=v8[2],
-        )
-    elif v9_ancestors is not None:
-        raise ValueError("v9 ancestor snapshots are only valid for a v9 outcome")
+            raise ValueError(f"{chained_track.name} outcome requires correctly typed exact ancestor snapshots")
+        _verify_chain_no_replay(queue, ledger, chain)
+    elif chain is not None:
+        raise ValueError("chain ancestor snapshots are only valid for a chained outcome")
     if isinstance(predecessor_queue, QuoteBatchQueue):
         if root_ledger is None or root_ledger_bytes is None:
             raise ValueError("chained quote batch outcome requires exact root v6 ledger and bytes")
@@ -1907,8 +2509,8 @@ def _prepare_batch_provider_outcome(
     tracks: tuple[TelegramLedger | QuoteBatchLedger, ...] = (
         (ledger, predecessor_ledger, root_ledger) if root_ledger is not None else (ledger, predecessor_ledger)
     )
-    if v9_ancestors is not None:
-        tracks = (ledger, *(ancestor[1] for ancestor in v9_ancestors))
+    if chain is not None:
+        tracks = (ledger, *(ancestor[1] for ancestor in chain))
     known_ids = {
         entry.message_id for track in tracks for entry in track.entries.values() if entry.message_id is not None
     }
@@ -1973,23 +2575,32 @@ def _persist_batch_provider_outcome(
     root_ledger: TelegramLedger | None = None,
     root_ledger_bytes: bytes | None = None,
     v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> dict[str, Any]:
     """Persist one claimed outcome on the protected state ref; no provider call.
 
     A failure at any point requires reconciliation, never another send. This
     primitive alone is not an admission check or a complete live writer.
     """
-    if track != _V9_INTENT_TRACK:
+    chain = _resolve_chain_ancestors(track, v9_ancestors, ancestors)
+    if track not in _CHAINED_TRACKS:
         _require_canonical_batch_track(track)
-        if v9_ancestors is not None:
-            raise ValueError("v9 ancestor snapshots are only valid for the v9 outcome path")
-    if track in (_V8_BATCH_TRACK, _V9_INTENT_TRACK):
+        if chain is not None:
+            raise ValueError("chain ancestor snapshots are only valid for the chained outcome path")
+    if track == _V8_BATCH_TRACK or track in _CHAINED_TRACKS:
         if root_ledger is None or root_ledger_bytes is None or not isinstance(predecessor_queue, QuoteBatchQueue):
             raise ValueError(f"{track.name} batch outcome requires exact root v6 ledger and bytes")
     elif isinstance(predecessor_queue, QuoteBatchQueue) or root_ledger is not None or root_ledger_bytes is not None:
         raise ValueError("root v6 ledger arguments are only valid for chained quote batches")
-    if track == _V9_INTENT_TRACK and queue.release_id != V9_RELEASE_ID:
-        raise ValueError("v9 outcome track requires exact v9 release")
+    _chained_release_id = {
+        _V9_INTENT_TRACK: V9_RELEASE_ID,
+        _V10_INTENT_TRACK: V10_RELEASE_ID,
+        _V11_INTENT_TRACK: V11_RELEASE_ID,
+        _V12_INTENT_TRACK: V12_RELEASE_ID,
+        _V13_INTENT_TRACK: V13_RELEASE_ID,
+    }.get(track)
+    if _chained_release_id is not None and queue.release_id != _chained_release_id:
+        raise ValueError(f"{track.name} outcome track requires exact {track.name} release")
     queue, ledger, envelope = _validate_batch_intent(queue, ledger, envelope)
     updated, outcome = _prepare_batch_provider_outcome(
         queue,
@@ -2003,6 +2614,7 @@ def _persist_batch_provider_outcome(
         root_ledger=root_ledger,
         root_ledger_bytes=root_ledger_bytes,
         v9_ancestors=v9_ancestors,
+        ancestors=ancestors,
     )
     state_root = root.resolve() / STATE_PATH
     if state_root.resolve() != state_root:
@@ -2031,8 +2643,9 @@ def _persist_batch_provider_outcome(
     )
     if track == _V8_BATCH_TRACK:
         checked_outcome_paths = (STATE_LEDGER, *checked_outcome_paths)
-    elif track == _V9_INTENT_TRACK:
-        checked_outcome_paths = (STATE_LEDGER, BATCH_STATE_LEDGER, *checked_outcome_paths)
+    elif track in _CHAINED_TRACKS:
+        assert chain is not None
+        checked_outcome_paths = (*_CHAIN_LEDGER_PATHS[: len(chain) - 1], *checked_outcome_paths)
     for path in checked_outcome_paths:
         relative = path.as_posix()
         if (state_root / path).resolve() != state_root / path:
@@ -2067,12 +2680,18 @@ def _persist_batch_provider_outcome(
         committed_ledger != ledger
         or (state_root / track.predecessor_ledger_path).read_bytes() != predecessor_ledger_bytes
         or (
-            track in (_V8_BATCH_TRACK, _V9_INTENT_TRACK)
+            (track == _V8_BATCH_TRACK or track in _CHAINED_TRACKS)
             and (state_root / STATE_LEDGER).read_bytes() != root_ledger_bytes
         )
         or (
-            track == _V9_INTENT_TRACK
-            and (v9_ancestors is None or (state_root / BATCH_STATE_LEDGER).read_bytes() != v9_ancestors[1][2])
+            track in _CHAINED_TRACKS
+            and (
+                chain is None
+                or any(
+                    (state_root / path).read_bytes() != ancestor[2]
+                    for path, ancestor in zip(_CHAIN_LEDGER_PATHS[: len(chain) - 1], chain[:-1], strict=True)
+                )
+            )
         )
     ):
         raise ValueError("batch outcome differs from exact committed ledgers")
@@ -2142,6 +2761,7 @@ def _send_committed_batch(
     root_ledger: TelegramLedger | None = None,
     root_ledger_bytes: bytes | None = None,
     v9_ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]] | None = None,
 ) -> dict[str, Any]:
     """Dispatch one committed scheduled batch item under the shared writer lock.
 
@@ -2150,25 +2770,19 @@ def _send_committed_batch(
     package: it rechecks release admission, calendar and quality immediately
     before the single provider call. Any post-claim failure requires reconciliation.
     """
-    if track != _V9_INTENT_TRACK:
+    chain = _resolve_chain_ancestors(track, v9_ancestors, ancestors)
+    if track not in _CHAINED_TRACKS:
         _require_canonical_batch_track(track)
-        if v9_ancestors is not None:
-            raise ValueError("v9 ancestors are only valid for the v9 send path")
-    if track == _V9_INTENT_TRACK:
-        if v9_ancestors is None or len(v9_ancestors) != 3:
-            raise ValueError("v9 batch dispatch requires exact v6, v7 and v8 ancestors")
-        v6, v7, v8 = v9_ancestors
-        if (
-            not isinstance(v6[0], QuoteV6NativeQueue)
-            or not isinstance(v6[1], TelegramLedger)
-            or not isinstance(v7[0], QuoteBatchQueue)
-            or not isinstance(v7[1], QuoteBatchLedger)
-            or not isinstance(v8[0], QuoteBatchQueue)
-            or not isinstance(v8[1], QuoteBatchLedger)
-            or v6 != (root_queue, root_ledger, root_ledger_bytes)
-            or v8 != (predecessor_queue, predecessor_ledger, predecessor_ledger_bytes)
+        if chain is not None:
+            raise ValueError("chain ancestors are only valid for the chained send path")
+    if track in _CHAINED_TRACKS:
+        chain = _validate_chain_ancestors(track, chain)
+        if chain[0] != (root_queue, root_ledger, root_ledger_bytes) or chain[-1] != (
+            predecessor_queue,
+            predecessor_ledger,
+            predecessor_ledger_bytes,
         ):
-            raise ValueError("v9 batch dispatch requires correctly typed exact ancestors")
+            raise ValueError(f"{track.name} batch dispatch requires correctly typed exact ancestors")
     elif track == _V8_BATCH_TRACK:
         if (
             root_queue is None
@@ -2238,36 +2852,20 @@ def _send_committed_batch(
             )
             if (root.resolve() / STATE_PATH / STATE_LEDGER).read_bytes() != root_ledger_bytes:
                 raise ValueError("v8 batch dispatch root v6 ledger differs from protected state")
-        if track == _V9_INTENT_TRACK:
-            assert v9_ancestors is not None
-            v6, v7, v8 = v9_ancestors
-            verify_v9_chain_no_replay(
-                queue,
-                snapshot,
-                v6_queue=v6[0],
-                v6_ledger=v6[1],
-                raw_v6=v6[2],
-                v7_queue=v7[0],
-                v7_ledger=v7[1],
-                raw_v7=v7[2],
-                v8_queue=v8[0],
-                v8_ledger=v8[1],
-                raw_v8=v8[2],
-            )
+        if track in _CHAINED_TRACKS:
+            assert chain is not None
+            _verify_chain_no_replay(queue, snapshot, chain)
             state_root = root.resolve() / STATE_PATH
-            for path, (_, _, raw) in zip(
-                (STATE_LEDGER, BATCH_STATE_LEDGER, V8_STATE_LEDGER), v9_ancestors, strict=True
-            ):
+            for path, (_, _, raw) in zip(_CHAIN_LEDGER_PATHS[: len(chain)], chain, strict=True):
                 if (state_root / path).resolve() != state_root / path or (state_root / path).read_bytes() != raw:
-                    raise ValueError("v9 batch dispatch differs from exact protected ancestors")
+                    raise ValueError(f"{track.name} batch dispatch differs from exact protected ancestors")
             selection = preview_chained_batch_next(
                 calendar,
                 queue,
                 snapshot,
-                ancestors=v9_ancestors,
-                required_verified_publications=(
-                    *V8_REQUIRED_PREDECESSOR_PUBLICATIONS,
-                    *(entry.publication_id for entry in v8[0].posts),
+                ancestors=chain,
+                required_verified_publications=tuple(
+                    post.publication_id for _q, _l, _b in chain[1:] for post in _q.posts
                 ),
                 now=now,
             )
@@ -2299,9 +2897,9 @@ def _send_committed_batch(
         canary_tracks: tuple[TelegramLedger | QuoteBatchLedger, ...] = (
             (root_ledger, predecessor_ledger, ledger) if root_ledger is not None else (predecessor_ledger, ledger)
         )
-        if track == _V9_INTENT_TRACK:
-            assert v9_ancestors is not None
-            canary_tracks = (*(ancestor[1] for ancestor in v9_ancestors), ledger)
+        if track in _CHAINED_TRACKS:
+            assert chain is not None
+            canary_tracks = (*(ancestor[1] for ancestor in chain), ledger)
         if not any(
             entry.state == "published"
             and entry.provider_effect == "verified"
@@ -2359,8 +2957,8 @@ def _send_committed_batch(
         own_quote_batch_ledger_filename=track.ledger_filename,
     )
     require_resolved_charnock_reissues(root.resolve() / STATE_PATH)
-    if track == _V9_INTENT_TRACK:
-        _consume_batch_intent(root, queue, ledger, envelope, track=track, v9_ancestors=v9_ancestors)
+    if track in _CHAINED_TRACKS:
+        _consume_batch_intent(root, queue, ledger, envelope, track=track, ancestors=chain)
     else:
         _consume_batch_intent(root, queue, ledger, envelope, track=track)
     check_preaccepted_binding()
@@ -2397,8 +2995,8 @@ def _send_committed_batch(
         # No retry: a timeout or other exception can hide a successful send.
         message = None
     outcome_kwargs: dict[str, Any] = {}
-    if track == _V9_INTENT_TRACK:
-        outcome_kwargs["v9_ancestors"] = v9_ancestors
+    if track in _CHAINED_TRACKS:
+        outcome_kwargs["ancestors"] = chain
     return _persist_batch_provider_outcome(
         root,
         queue,
@@ -2457,15 +3055,7 @@ def initialize_batch_ledger(
     if target is None:
         raise ValueError("batch initialization requires an exact active release")
     track, context, v7_context = target
-    tracked_inputs = (track.activation_path, track.queue_path, track.review_path)
-    if track == _V8_BATCH_TRACK:
-        tracked_inputs = tracked_inputs + (
-            BATCH_ACTIVATION_PATH,
-            BATCH_QUEUE_PATH,
-            BATCH_REVIEW_PATH,
-            V8_CANDIDATE_PATH,
-        )
-    for path in tracked_inputs:
+    for path in _tracked_release_inputs_for(track):
         if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
             raise ValueError("batch initialization requires tracked exact release inputs")
     state_root = root / STATE_PATH
@@ -2514,7 +3104,15 @@ def initialize_batch_ledger(
     v6_ledger = TelegramLedger.model_validate(json.loads(raw_v6, object_pairs_hook=unique_json_object))
     v6_queue = dispatch_release_and_queue(root)
     ledger = _pending_batch_ledger(context.queue)
-    if track == _V8_BATCH_TRACK:
+    chain_ancestors: tuple[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes], ...] | None = None
+    if track in _CHAINED_TRACKS:
+        chain_ancestors = _validate_chain_ancestors(track, _load_chain_ancestors(root, track))
+        for path in _CHAIN_LEDGER_PATHS[: len(chain_ancestors)]:
+            if _state_git(state_root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
+                raise ValueError("batch initialization requires tracked exact ancestor ledgers")
+        _verify_chain_no_replay(context.queue, ledger, chain_ancestors)
+        predecessor_queue, predecessor, raw_predecessor = chain_ancestors[-1]
+    elif track == _V8_BATCH_TRACK:
         assert v7_context is not None
         if (
             _state_git(state_root, "ls-files", "-v", "--", BATCH_STATE_LEDGER.as_posix())
@@ -2547,6 +3145,30 @@ def initialize_batch_ledger(
         proof.predecessor_ledger_sha256,
     ):
         raise ValueError("batch initialization predecessor differs from reviewed queue")
+
+    def _strict_next(now: datetime) -> Any:
+        if chain_ancestors is not None:
+            return preview_chained_batch_next(
+                context.calendar,
+                context.queue,
+                ledger,
+                ancestors=chain_ancestors,
+                required_verified_publications=tuple(
+                    post.publication_id for anc_q, _anc_l, _anc_b in chain_ancestors[1:] for post in anc_q.posts
+                ),
+                now=now,
+            )
+        return preview_planned_batch_next(
+            context.calendar,
+            context.queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor,
+            predecessor_ledger_bytes=raw_predecessor,
+            now=now,
+            additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
+        )
+
     # Validate full queue coverage and deduplication, regardless of whether the
     # current daily slot happens to be closed; this is not a dispatch preview.
     preview_batch_next(
@@ -2578,16 +3200,7 @@ def initialize_batch_ledger(
         slot = resolve_quote_slot(now)
         if slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in CANONICAL_BATCH_SCHEDULE_CRONS:
             raise ValueError("scheduled batch initialization requires the exact open slot trigger")
-        selection = preview_planned_batch_next(
-            context.calendar,
-            context.queue,
-            ledger,
-            predecessor_queue=predecessor_queue,
-            predecessor_ledger=predecessor,
-            predecessor_ledger_bytes=raw_predecessor,
-            now=now,
-            additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
-        )
+        selection = _strict_next(now)
         if selection.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization requires the planned strict-next item")
         if not any(
@@ -2617,6 +3230,12 @@ def initialize_batch_ledger(
         state_root / track.predecessor_ledger_path
     ).read_bytes() != raw_predecessor:
         raise ValueError("batch initialization predecessor changed during review")
+    if chain_ancestors is not None and any(
+        (state_root / path).read_bytes() != ancestor[2]
+        for path, ancestor in zip(_CHAIN_LEDGER_PATHS[: len(chain_ancestors)], chain_ancestors, strict=True)
+        if path not in (STATE_LEDGER, track.predecessor_ledger_path)
+    ):
+        raise ValueError("batch initialization ancestor changed during review")
     guard_cross_track(root)
     require_successful_quality_run(**quality_args)
     if automatic:
@@ -2624,16 +3243,7 @@ def initialize_batch_ledger(
         slot = resolve_quote_slot(now)
         if slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in CANONICAL_BATCH_SCHEDULE_CRONS:
             raise ValueError("scheduled batch initialization slot expired before state write")
-        selected = preview_planned_batch_next(
-            context.calendar,
-            context.queue,
-            ledger,
-            predecessor_queue=predecessor_queue,
-            predecessor_ledger=predecessor,
-            predecessor_ledger_bytes=raw_predecessor,
-            now=now,
-            additional_ledgers=(v6_ledger,) if track == _V8_BATCH_TRACK else (),
-        )
+        selected = _strict_next(now)
         if selected.publication_id != context.queue.posts[0].publication_id:
             raise ValueError("scheduled batch initialization selection changed before state write")
         require_resolved_charnock_reissues(state_root)
@@ -2737,18 +3347,7 @@ def run_scheduled_batch(
     target = _load_active_batch_target(root)
     if target is not None:
         track, context, v7_context = target
-        tracked_inputs = (track.activation_path, track.queue_path, track.review_path)
-        if track == _V8_BATCH_TRACK:
-            tracked_inputs = tracked_inputs + (
-                BATCH_ACTIVATION_PATH,
-                BATCH_QUEUE_PATH,
-                BATCH_REVIEW_PATH,
-                V8_CANDIDATE_PATH,
-            )
-        for path in tracked_inputs:
-            relative = path.as_posix()
-            if _state_git(root, "ls-files", "-v", "--", relative) != f"H {relative}":
-                raise ValueError("batch release inputs must be tracked in exact scheduled source")
+        _require_exact_tracked_inputs(root, track)
     now = utc_now()
     current_slot = resolve_quote_slot(now)
     if current_slot is None:
@@ -2775,7 +3374,15 @@ def run_scheduled_batch(
     v6_ledger = TelegramLedger.model_validate(json.loads(raw_v6, object_pairs_hook=unique_json_object))
     ledger = QuoteBatchLedger.model_validate(json.loads(raw_batch, object_pairs_hook=unique_json_object))
     v6_queue = dispatch_release_and_queue(root)
-    if track == _V8_BATCH_TRACK:
+    chain_ancestors: tuple[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes], ...] | None = None
+    if track in _CHAINED_TRACKS:
+        chain_ancestors = _validate_chain_ancestors(track, _load_chain_ancestors(root, track))
+        _verify_chain_no_replay(context.queue, ledger, chain_ancestors)
+        predecessor_queue, predecessor, raw_predecessor = chain_ancestors[-1]
+        root_queue = chain_ancestors[0][0]
+        root_ledger = chain_ancestors[0][1]
+        root_ledger_bytes = chain_ancestors[0][2]
+    elif track == _V8_BATCH_TRACK:
         assert v7_context is not None
         raw_v7 = _read_batch_release_file(state_root, BATCH_STATE_LEDGER)
         assert raw_v7 is not None
@@ -2790,12 +3397,12 @@ def run_scheduled_batch(
             v7_ledger=v7_ledger,
             raw_v7=raw_v7,
         )
-        predecessor_queue: QuoteV6NativeQueue | QuoteBatchQueue = v7_context.queue
-        predecessor: TelegramLedger | QuoteBatchLedger = v7_ledger
+        predecessor_queue = v7_context.queue
+        predecessor = v7_ledger
         raw_predecessor = raw_v7
-        root_queue: QuoteV6NativeQueue | None = v6_queue
-        root_ledger: TelegramLedger | None = v6_ledger
-        root_ledger_bytes: bytes | None = raw_v6
+        root_queue = v6_queue
+        root_ledger = v6_ledger
+        root_ledger_bytes = raw_v6
     else:
         predecessor_queue = v6_queue
         predecessor = v6_ledger
@@ -2813,7 +3420,11 @@ def run_scheduled_batch(
         and entry.message_id is not None
         and entry.actual_chat_id == EXPECTED_CHAT_ID
         and entry.bot_id == EXPECTED_BOT_ID
-        for canary_track in (v6_ledger, predecessor, ledger)
+        for canary_track in (
+            (*(ancestor[1] for ancestor in chain_ancestors), ledger)
+            if chain_ancestors is not None
+            else (v6_ledger, predecessor, ledger)
+        )
         for entry in canary_track.entries.values()
     ):
         raise ValueError("scheduled batch dispatch requires an exact verified manual canary")
@@ -2831,32 +3442,53 @@ def run_scheduled_batch(
     selected_id = hint["publication_id"]
     if selected_id not in context.items:
         raise ValueError("batch candidate changed after preview")
-    envelope, prepared = prepare_batch_intent_preview(
-        context.queue,
-        ledger,
-        predecessor_queue=predecessor_queue,
-        predecessor_ledger=predecessor,
-        predecessor_ledger_bytes=raw_predecessor,
-        item=context.items[selected_id],
-        review_path=track.review_path.as_posix(),
-        review_bytes=context.review_bytes,
-        github_get=github_get,
-        github_token=github_token,
-        target=proof,
-        mode="scheduled",
-        scheduled_slot=slot,
-        expected_id=None,
-        now=now,
-        run_id=os.environ["GITHUB_RUN_ID"],
-        run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],
-        github_sha=sha,
-        github_workflow_sha=os.environ["GITHUB_WORKFLOW_SHA"],
-        calendar=context.calendar,
-        activation_version=context.activation_version,
-        root_queue=root_queue,
-        root_ledger=root_ledger,
-        root_ledger_bytes=root_ledger_bytes,
-    )
+    if chain_ancestors is not None:
+        envelope, prepared = prepare_chained_scheduled_intent_preview(
+            context.queue,
+            ledger,
+            context.calendar,
+            ancestors=chain_ancestors,
+            item=context.items[selected_id],
+            review_path=track.review_path.as_posix(),
+            review_bytes=context.review_bytes,
+            github_get=github_get,
+            github_token=github_token,
+            target=proof,
+            now=now,
+            scheduled_slot=slot,
+            run_id=os.environ["GITHUB_RUN_ID"],
+            run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+            github_sha=sha,
+            github_workflow_sha=os.environ["GITHUB_WORKFLOW_SHA"],
+            activation_version=context.activation_version,
+        )
+    else:
+        envelope, prepared = prepare_batch_intent_preview(
+            context.queue,
+            ledger,
+            predecessor_queue=predecessor_queue,
+            predecessor_ledger=predecessor,
+            predecessor_ledger_bytes=raw_predecessor,
+            item=context.items[selected_id],
+            review_path=track.review_path.as_posix(),
+            review_bytes=context.review_bytes,
+            github_get=github_get,
+            github_token=github_token,
+            target=proof,
+            mode="scheduled",
+            scheduled_slot=slot,
+            expected_id=None,
+            now=now,
+            run_id=os.environ["GITHUB_RUN_ID"],
+            run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+            github_sha=sha,
+            github_workflow_sha=os.environ["GITHUB_WORKFLOW_SHA"],
+            calendar=context.calendar,
+            activation_version=context.activation_version,
+            root_queue=root_queue,
+            root_ledger=root_ledger,
+            root_ledger_bytes=root_ledger_bytes,
+        )
     if envelope.publication_id != selected_id:
         raise ValueError("batch candidate changed while preparing intent")
     require_successful_quality_run(
@@ -2879,6 +3511,7 @@ def run_scheduled_batch(
         predecessor_ledger_bytes=raw_predecessor,
         track=track,
         root_ledger_bytes=root_ledger_bytes,
+        ancestors=chain_ancestors,
     )
     outcome = _send_committed_batch(
         root,
@@ -2900,6 +3533,7 @@ def run_scheduled_batch(
         root_queue=root_queue,
         root_ledger=root_ledger,
         root_ledger_bytes=root_ledger_bytes,
+        ancestors=chain_ancestors,
     )
     return {
         "sent": outcome.get("state") == "published" and outcome.get("provider_effect") == "verified",

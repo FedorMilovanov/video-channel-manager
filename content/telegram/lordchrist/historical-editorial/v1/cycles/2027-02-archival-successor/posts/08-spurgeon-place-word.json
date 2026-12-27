@@ -1,0 +1,161 @@
+{
+  "sequence": 8,
+  "publication_id": "lordchrist-history-spurgeon-place-word",
+  "topic_kind": "historical_fact",
+  "title": "«Место Слову»: Сперджен о внутреннем месте Писания в человеке",
+  "lead": "8 апреля 1883 года Чарльз Сперджен проповедовал о словах Христа «Мое слово не имеет места в вас» (Ин 8:37). Проповедь строит ответ на вопрос, какое место Слово Божие должно иметь в человеке, — и резко отделяет декоративное обладание Библией от внутреннего хранения её в сердце.",
+  "sections": [
+    {
+      "section_id": "sermon",
+      "heading": "Текст и дата",
+      "paragraphs": [
+        "Проповедь «Place for the Word» (Место Слову) произнесена 8 апреля 1883 года и вошла в 44-й том Metropolitan Tabernacle Pulpit. Текст Ин 8:37 — «Мое слово не имеет места в вас» — Сперджен читает как диагноз: Христос знал не только чувства слушателей, но и причину их отношения к Себе.",
+        "Сперджен обращается к тем, в ком «Слова Божия не находится», с желанием говорить «просто и дружелюбно», как с каждым по отдельности. Проповедь с самого начала адресована не массе, а совести отдельного слушателя, который может не выпустить Слово из сердца ещё раз."
+      ]
+    },
+    {
+      "section_id": "structure",
+      "heading": "Шесть мест Слова",
+      "paragraphs": [
+        "Структура проповеди отвечает на вопрос последовательно: Слово должно иметь внутреннее место (не внешнее), место высокого почёта (престол в сердце, а не кладовая памяти), место доверия (покров и оплот), место правления (хозяин мыслей, слов и действий), место любви и место постоянное. Каждое «место» — шаг от владения книгой к подчинению ей жизни.",
+        "Кульминация структуры — образ дома сердца: Слово не в чердаке мозга, а в гостиной сердца, где оно говорит с человеком постоянно. Проповедник настаивает, чтобы Слово было переплетено с самой тканью существа слушателя — так, что изъять его можно было бы только вместе с самой жизнью."
+      ]
+    },
+    {
+      "section_id": "outside",
+      "heading": "Дом или сердце?",
+      "paragraphs": [
+        "Центральный контраст проповеди — между Библией как мебелью и Библией как сокровищем внутри: великолепный экземпляр в лучшей комнате, Библии почти в каждой комнате дома — «очень правильно», но не то место. Слово, запертое в тёмном фонаре, увеличивает осуждение владельца, а не ведёт к спасению, когда ему не дают практического употребления.",
+        "Завершается первая часть проповеди предупреждением о времени: Сперджен говорит, что чувствует наступление периода необычного испытания и всякого фанатизма, и потому настаивает на правильном месте Слова именно теперь. Диагноз Ин 8:37 он применяет к своему времени как к предупреждению."
+      ]
+    }
+  ],
+  "evidence_boundary": "Дата (8 апреля 1883 года), текст (Ин 8:37) и структура проповеди приведены по тексту Metropolitan Tabernacle Pulpit, том 44, в библиотеке Сперджена; характеристика проповеднического учения Сперджена — по материалам Spurgeon Library о его наставлениях студентам.",
+  "claims": [
+    {
+      "claim_id": "claim-as-spurgeon-word-date",
+      "claim_text": "Проповедь «Место Слову» (Ин 8:37) Чарльз Сперджен произнёс 8 апреля 1883 года; она вошла в 44-й том Metropolitan Tabernacle Pulpit.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-place-word",
+        "src-spurgeon-lectures"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-spurgeon-word-structure",
+      "claim_text": "Сперджен строит проповедь как ответ на вопрос, какое место Слово Божие должно иметь в человеке: внутреннее, высокое, доверия, правления, любви и постоянное.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-place-word",
+        "src-spurgeon-exposition"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-spurgeon-outside-inside",
+      "claim_text": "Сперджен противопоставляет внешнее обладание Библией — красивые экземпляры в комнатах дома — внутреннему хранению Слова в сердце.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-place-word",
+        "src-spurgeon-exposition"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-spurgeon-warning",
+      "claim_text": "В проповеди 1883 года Сперджен предупреждал о грядущем времени необычного испытания и всякого фанатизма.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-place-word",
+        "src-spurgeon-exposition"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as-spurgeon-word-date"
+    ],
+    "lead_claim_ids": [
+      "claim-as-spurgeon-word-date",
+      "claim-as-spurgeon-word-structure"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as-spurgeon-word-structure"
+    ],
+    "sections": [
+      {
+        "section_id": "sermon",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-spurgeon-word-date"
+          ],
+          [
+            "claim-as-spurgeon-word-date",
+            "claim-as-spurgeon-outside-inside"
+          ]
+        ]
+      },
+      {
+        "section_id": "structure",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-spurgeon-word-structure"
+          ],
+          [
+            "claim-as-spurgeon-word-structure",
+            "claim-as-spurgeon-outside-inside"
+          ]
+        ]
+      },
+      {
+        "section_id": "outside",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-spurgeon-outside-inside"
+          ],
+          [
+            "claim-as-spurgeon-warning",
+            "claim-as-spurgeon-outside-inside"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Дата (8 апреля 1883 года), текст (Ин 8:37) и шестичастная структура «мест Слова» зафиксированы изданием Metropolitan Tabernacle Pulpit, том 44.",
+    "participant_position": "Сперджен исповедовал, что Слово Божие должно жить в человеке внутренне, царственно, с доверием и любовью — постоянно, а не декоративно.",
+    "editorial_evaluation": "«Да вселится слово Христово в вас обильно» (Кол 3:16). Проповедь 1883 года учит различать владение книгой и пребывание Слова: первое может быть в каждой комнате дома, второе — только в сердце.",
+    "scripture_refs": [
+      "Кол 3:16",
+      "Пс 118:11"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 16,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

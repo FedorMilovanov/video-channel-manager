@@ -35,7 +35,9 @@ from video_channel_manager.telegram_multichannel_transport import GenericTargetP
 from video_channel_manager.telegram_publication_freshness import skip_expired_pending_by_freshness
 from video_channel_manager.telegram_target_binding import load_target_binding
 
-SERIES = "lordchrist-quiz-series-03"
+# Retired Series 02 is the held exemplar after the owner-directed Series 03
+# HOLD lift (2026-12-26); Series 03 v1 payloads are no longer quarantined.
+SERIES = "lordchrist-quiz-series-02"
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=UTC)
 
 
@@ -77,7 +79,7 @@ def _target(profile, binding, now):
 
 
 def test_historical_and_copied_ids_cannot_initialize_even_in_a_renamed_release() -> None:
-    paths = [quiz.series_runtime_path(x) for x in ("lordchrist-quiz-series-01", "lordchrist-quiz-series-02", SERIES)]
+    paths = [quiz.series_runtime_path(x) for x in ("lordchrist-quiz-series-01", SERIES)]
     paths.append(quiz.runtime_path("lordchrist-quiz-city-of-palms"))
     profile = load_channel_profile(quiz.PROFILE_PATH)
     binding = load_target_binding(quiz.BINDING_PATH, profile)
@@ -222,7 +224,7 @@ def test_hold_after_a_claim_does_not_convert_may_exist_into_retryable_absence() 
     assert prepared.envelope is not None
     assert ledger.entries[release.items[0].publication_id].provider_effect == "may_exist"
     before = ledger.model_dump_json()
-    held = release.model_copy(update={"release_id": "lordchrist-quiz-series-03-v1"})
+    held = release.model_copy(update={"release_id": "lordchrist-quiz-series-02-v1"})
     with pytest.raises(EditorialExecutionHold):
         cli._send_exact_payload(profile, held, ledger, prepared.envelope, now=when)
     assert ledger.model_dump_json() == before

@@ -1,0 +1,161 @@
+{
+  "sequence": 4,
+  "publication_id": "lordchrist-history-charnock-crosby-hall",
+  "topic_kind": "biography",
+  "title": "Кросби-Холл: зал, переживший своё лондонское служение",
+  "lead": "Гравюра 1819 года Бартоломью Говлетта показывает интерьер большого эркера зала Кросби-Плейс — здания, где после Великого изгнания 1662 года Чарнок служил с Томасом Уотсоном. Зал пережил служение на полтора столетия и стал его материальным свидетелем.",
+  "sections": [
+    {
+      "section_id": "engraving",
+      "heading": "Гравюра 1819 года",
+      "paragraphs": [
+        "Йельский центр британского искусства хранит гравюру Говлетта 1819 года «Interior of the Great Bay Window, or Recess in the Hall of Crosby Place» (лист B1977.14.15862, коллекция Пола Меллона, общественное достояние). Гравёр работал после рисунка Роберта Бреммела Шнеббели — изображение опосредовано дважды.",
+        "Сам зал Кросби — редкий случай, когда место лондонского нонконформистского служения сохранилось как архитектура, а не только как название в биографиях. Чарнок служил в Кросби-Холле с 1675 года вместе с Томасом Уотсоном — тем самым, чья библиотека распродавалась рядом с его собственной в октябре 1680 года."
+      ]
+    },
+    {
+      "section_id": "ejection",
+      "heading": "После 1662 года",
+      "paragraphs": [
+        "Контекст этого служения — Акт о единообразии: глава Джеймса Уолтерса (Cambridge, 2022) излагает закон 1662 года: введён Prayer Book, от духовенства требовалось «unfeigned assent and consent» к его содержанию, иначе — изгнание. Около двух тысяч пресвитерианских и пуританских служителей отказом выбрали потерю места; день назвали «Black St Bartholomew's Day».",
+        "Джонсон, проповедовавший похоронную проповедь Чарнока, принадлежал к тому же кругу изгнанных лондонских служителей. Кросби-Холл был их ответом внутри города: легальная некорпоративная проповедь в арендованном зале."
+      ]
+    },
+    {
+      "section_id": "witness",
+      "heading": "Материальный свидетель",
+      "paragraphs": [
+        "Аукционный каталог октября 1680 года — бумажный след того же лондонского мира: библиотека Чарнока распродаётся через три месяца после его смерти. Зал Кросби и каталог Миллингтона читаются вместе: место служения и его материальный остаток.",
+        "Гравюра 1819 года показывает зал уже памятником: эркер, где когда-то собиралась община, стал предметом антикварного листа. Памятник честен ровно настолько, насколько честно мы отделяем его от служивших там людей."
+      ]
+    }
+  ],
+  "evidence_boundary": "Гравюра Говлетта 1819 года и её хранение в Йеле приведены по записи YCBA (B1977.14.15862); Акт 1662 года и масштаб изгнания — по главе Уолтерса (Cambridge, 2022); служение в Кросби-Холле с 1675 года — по общему основанию биографии Чарнока.",
+  "claims": [
+    {
+      "claim_id": "claim-cs2-crosby-engraving-1819",
+      "claim_text": "Гравюра Бартоломью Говлетта (1819) изображает интерьер зала Кросби-Плейс; лист хранится в Йельском центре британского искусства (B1977.14.15862), а Чарнок служил в Кросби-Холле с 1675 года.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-crosby-yale",
+        "src-charnock-johnson-funeral-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-uniformity-1662-ejection",
+      "claim_text": "Акт о единообразии 1662 года ввёл Prayer Book и потребовал «unfeigned assent and consent»; около двух тысяч служителей отказом выбрали изгнание.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-walters-ejection",
+        "src-charnock-johnson-funeral-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-crosby-material-witness",
+      "claim_text": "Аукционный каталог 1680 года (31 страница) — материальный след лондонского кабинета Чарнока после его смерти, рядом с залом его служения.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-crosby-yale",
+        "src-charnock-bibliotheca-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-building-outlives-ministry-eval",
+      "claim_text": "Зал Кросби пережил лондонское служение Чарнока на полтора столетия: гравюра 1819 года показывает памятник, а не место проповеди.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-charnock-crosby-yale",
+        "src-charnock-walters-ejection"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs2-crosby-engraving-1819"
+    ],
+    "lead_claim_ids": [
+      "claim-cs2-crosby-engraving-1819",
+      "claim-cs2-uniformity-1662-ejection"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs2-crosby-engraving-1819"
+    ],
+    "sections": [
+      {
+        "section_id": "engraving",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-crosby-engraving-1819"
+          ],
+          [
+            "claim-cs2-crosby-engraving-1819",
+            "claim-cs2-crosby-material-witness"
+          ]
+        ]
+      },
+      {
+        "section_id": "ejection",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-uniformity-1662-ejection"
+          ],
+          [
+            "claim-cs2-uniformity-1662-ejection",
+            "claim-cs2-crosby-engraving-1819"
+          ]
+        ]
+      },
+      {
+        "section_id": "witness",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-crosby-material-witness"
+          ],
+          [
+            "claim-cs2-crosby-material-witness",
+            "claim-cs2-building-outlives-ministry-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Гравюра 1819 года описана по записи Йельского центра британского искусства; закон 1662 года и изгнание — по главе Уолтерса (2022).",
+    "participant_position": "Изгнанные служители исповедовали, что верность совести дороже места: Кросби-Холл стал их городским ответом Акту 1662 года.",
+    "editorial_evaluation": "«Лучше слушаться Бога, нежели человеков» (Деян 5:29). Зал, переживший проповедников, напоминает Церкви: места проходят, а выбор совести остаётся их свидетельством.",
+    "scripture_refs": [
+      "Деян 5:29",
+      "Евр 11:38"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 7,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}
