@@ -4,7 +4,7 @@
 
 - Current `main`: `46cef0d88a59f0db884d083045ed87ab00be8429`.
 - Historical PR #1394 head before this docs-only handoff: `a548f104843ff4470f5b077da9d8fb985c9f8920`; merge-base with current main: `5800fa0c75424b60b6df37e9c6a1e1be46854a33`.
-- Docs-only handoff branch head after the independent-baseline commit: `3a7ff7b1af00d65becd35a8aace27fefe93bf8ba`; no historical code or release artifacts were changed by these docs commits.
+- The handoff commits are metadata-only; historical code and release evidence remains bound to the historical head above and is not current execution authority.
 - Compared with merged #1401 (`f705da02cdd5c5d2fc726f653eab0b02b9458844`), #1419 (`95989c6c8ff25205a5740272ef47e9a6c696114a`), #1450 (`ed3171fcb606f9c9c235ab9e9c2cbf3ae470d3d8`) and open #1452 (`e87ebce7619e111ccb06cc762897615609a3885a`).
 - Protected state was inspected read-only at `31b20f0e545f02d5afeed3081bf70591bad38643`. No protected-state write, real Telegram/provider call, or publication was performed.
 
@@ -78,5 +78,5 @@ Clean isolated `main` `46cef0d…` archive tests, with no real provider access o
 - This is focused existing-test evidence, not a complete lifecycle or full-CI proof.
 
 At the final remote recheck, `main` remained `46cef0d…`, #1452 remained `e87ebce…`,
-protected state remained `31b20f0…`, and this docs-only branch is now `3a7ff7b…`.
-No active #1451/#1452 files were edited.
+and protected state remained `31b20f0…`. No active #1451/#1452 files were edited.
+The docs-only branch SHA is delivery metadata, not code evidence.
