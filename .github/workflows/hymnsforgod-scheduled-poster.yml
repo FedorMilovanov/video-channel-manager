@@ -354,14 +354,12 @@ jobs:
           cat .runtime/send.stdout .runtime/send.stderr
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           if [[ "$status" != "0" ]]; then
-            echo "::error title=hymnsforgod-send::send-once exit $status"
             python3 - <<'PYEOF'
           import json, re
           try:
               text = open(".runtime/send.stdout", encoding="utf-8").read()
               match = re.search(r'"provider_effect":\s*"([^"]+)"', text)
               if match:
-                  print(f"::error title=hymnsforgod-send-effect::{match.group(1)}")
           except OSError:
               pass
           PYEOF
@@ -690,14 +688,12 @@ jobs:
           cat .runtime/send.stdout .runtime/send.stderr
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           if [[ "$status" != "0" ]]; then
-            echo "::error title=hymnsforgod-send::send-once exit $status"
             python3 - <<'PYEOF'
           import json, re
           try:
               text = open(".runtime/send.stdout", encoding="utf-8").read()
               match = re.search(r'"provider_effect":\s*"([^"]+)"', text)
               if match:
-                  print(f"::error title=hymnsforgod-send-effect::{match.group(1)}")
           except OSError:
               pass
           PYEOF
