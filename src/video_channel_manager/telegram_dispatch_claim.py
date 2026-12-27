@@ -368,9 +368,8 @@ def dispatch_state_paths(
         # HymnsForGod lane (@hymnsforgod) shares the protected state branch;
         # its cycle-1 ledger lives under the hymns directory. Bind only the
         # exact reviewed release and hymns publication ids.
-        if (
-            release_id == "hymns-cycle-2027-01-christmas-v1"
-            and re.fullmatch(r"hymnsforgod-[a-z0-9][a-z0-9-]*", publication_id)
+        if release_id == "hymns-cycle-2027-01-christmas-v1" and re.fullmatch(
+            r"hymnsforgod-[a-z0-9][a-z0-9-]*", publication_id
         ):
             root = Path("content/telegram/hymnsforgod/cycle-2027-01-redated")
             return root / "ledger.json", root / "dispatches" / run
