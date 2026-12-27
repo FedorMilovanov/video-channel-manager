@@ -32,6 +32,139 @@ _SERIES = re.compile(r"lordchrist-quiz-series-(?:0[5-9]|[1-9][0-9])\Z")
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
 
 
+def _canonical_activation_path(runtime: Path) -> Path:
+    canonical = quiz.QUIZ_DIR / "active-series.json"
+    return canonical if canonical.is_absolute() else runtime / canonical
+
+
+def _state_activation_path(state_checkout: Path) -> Path:
+    return Path(state_checkout) / quiz.STATE_LEDGER_PREFIX / "active-series.json"
+
+
+def _read_activation_pointer(path: Path) -> dict | None:
+    """Parse an activation pointer strictly enough for routing decisions.
+
+    Returns None for any malformed/missing pointer; authoritative callers
+    still run the full ``_checked_active_release`` validation afterwards.
+    """
+    try:
+        data = parse_evidence(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if (
+        not isinstance(data, dict)
+        or data.get("schema_name") != "video-channel-manager.lordchrist-quiz-activation"
+        or data.get("schema_version") != 1
+        or data.get("automatic_execution") is not True
+        or not isinstance(data.get("series_id"), str)
+        or _SERIES.fullmatch(data["series_id"]) is None
+        or not isinstance(data.get("release_digest"), str)
+    ):
+        return None
+    return data
+
+
+def _series_ledger_terminal(series_id: str, state_checkout: Path) -> bool:
+    """True when the series ledger in protected state is fully terminal.
+
+    Detection only: full history/identity validation remains in
+    ``check_future_quiz_history`` and the receiver preflight.
+    """
+    ledger_path = Path(state_checkout) / quiz.series_ledger_relative_path(series_id)
+    if ledger_path.is_symlink() or not ledger_path.is_file():
+        return False
+    try:
+        release = quiz.load_quiz_release(quiz._select_future_series_runtime_path(series_id, Path(state_checkout)))
+        ledger = load_ledger(ledger_path, release)
+    except Exception:
+        return False
+    return bool(ledger.entries) and all(
+        entry.state in {"published", "skipped"} and entry.provider_effect != "may_exist"
+        for entry in ledger.entries.values()
+    )
+
+
+def resolve_activation_path(*, runtime: Path, state_checkout: Path) -> Path:
+    """Resolve the authoritative activation pointer for scheduled routing.
+
+    The main-checkout pointer wins until its series ledger is terminal in
+    protected state. After that, a writer-prepared successor pointer tracked
+    in protected state (its digest still re-derived against the main bundle
+    by ``_checked_active_release``) takes over, so series succession needs
+    no manual main flip and never silently stalls.
+    """
+    main_path = _canonical_activation_path(runtime)
+    pointer = _read_activation_pointer(main_path)
+    if pointer is None or not _series_ledger_terminal(pointer["series_id"], state_checkout):
+        return main_path
+    state_path = _state_activation_path(state_checkout)
+    if _read_activation_pointer(state_path) is None:
+        return main_path
+    return state_path
+
+
+def activation_pointer_bytes(series_id: str, release_digest: str) -> bytes:
+    """Canonical bytes for a prepared successor activation pointer."""
+    payload = {
+        "schema_name": "video-channel-manager.lordchrist-quiz-activation",
+        "schema_version": 1,
+        "series_id": series_id,
+        "release_digest": release_digest,
+        "automatic_execution": True,
+    }
+    return (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def future_series_preparation(*, state_checkout: Path, now: datetime) -> dict | None:
+    """Detect the next future series awaiting activation after a terminal predecessor.
+
+    Returns ``{"status": "prepare", ...}`` when the resolved current series
+    ledger is terminal, the successor bundle is authorized on main with a
+    fully future schedule, and no successor ledger exists yet. Returns
+    ``{"status": "blocked", "reason": ...}`` when the predecessor is
+    terminal but preparation cannot proceed (scheduled admission surfaces
+    this loudly instead of stalling silently). Returns None when the
+    current series is not terminal or the successor is already registered.
+    Read-only: never writes state or grants authority.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("quiz successor preparation requires a timezone-aware clock")
+    state_checkout = Path(state_checkout)
+    resolved = resolve_activation_path(runtime=Path.cwd(), state_checkout=state_checkout)
+    pointer = _read_activation_pointer(resolved)
+    if pointer is None:
+        return None
+    current = pointer["series_id"]
+    if not _series_ledger_terminal(current, state_checkout):
+        return None
+    number = int(current[-2:])
+    if number >= 99:
+        return {"status": "blocked", "reason": "quiz series 99 is terminal; no successor series id exists"}
+    successor = f"lordchrist-quiz-series-{number + 1:02d}"
+    successor_ledger = state_checkout / quiz.series_ledger_relative_path(successor)
+    if successor_ledger.exists() or successor_ledger.is_symlink():
+        return None
+    try:
+        _, release = quiz._load_series_bundle(successor)
+    except Exception as exc:
+        return {"status": "blocked", "reason": f"successor bundle unavailable: {exc}"[:300]}
+    if release.items[0].scheduled_at <= now:
+        return {
+            "status": "blocked",
+            "reason": "successor first slot is not fully future; manual reconcile required",
+        }
+    try:
+        quiz.check_future_quiz_history(successor, release, state_checkout)
+    except Exception as exc:
+        return {"status": "blocked", "reason": f"successor history check failed: {exc}"[:300]}
+    return {
+        "status": "prepare",
+        "series_id": successor,
+        "release_digest": release.digest,
+        "confirm": f"REGISTER:@lordchrist:{successor}:{release.digest}",
+    }
+
+
 @dataclass(frozen=True)
 class QuizPreflight:
     series_id: str
@@ -72,6 +205,7 @@ def preflight_future_quiz(
         source_main_sha=source_main_sha,
         verified_main_sha=verified_main_sha,
         activation_path=activation_path,
+        state_checkout=state_checkout,
     )
     quiz.check_future_quiz_history(series_id, release, state_checkout)
     ledger_path = state_checkout / quiz.series_ledger_relative_path(series_id)
@@ -141,12 +275,23 @@ class QuizRegistrationPreview:
 
 
 def _checked_active_release(
-    *, series_id: str, release_digest: str, source_main_sha: str, verified_main_sha: str, activation_path: Path
+    *,
+    series_id: str,
+    release_digest: str,
+    source_main_sha: str,
+    verified_main_sha: str,
+    activation_path: Path,
+    state_checkout: Path | None = None,
 ) -> GenericReleaseQueue:
     if not _SERIES.fullmatch(series_id) or not _SHA.fullmatch(source_main_sha) or source_main_sha != verified_main_sha:
         raise ValueError("quiz activation does not match the verified source")
     canonical_activation = quiz.QUIZ_DIR / "active-series.json"
-    if activation_path.absolute() != canonical_activation.absolute():
+    allowed_activations = {canonical_activation.absolute()}
+    if state_checkout is not None:
+        # Writer-prepared successor pointer tracked in protected state; its
+        # digest is still re-derived against the main bundle below.
+        allowed_activations.add(_state_activation_path(Path(state_checkout)).absolute())
+    if activation_path.absolute() not in allowed_activations:
         raise ValueError("quiz activation must be the canonical active-series path")
     if activation_path.is_symlink():
         raise ValueError("quiz activation may not be a symlink")
@@ -221,6 +366,7 @@ def preview_future_quiz_registration(
         source_main_sha=source_main_sha,
         verified_main_sha=verified_main_sha,
         activation_path=activation_path,
+        state_checkout=state_checkout,
     )
     quiz.check_future_quiz_history(series_id, release, state_checkout)
     ledger_path = state_checkout / quiz.series_ledger_relative_path(series_id)
@@ -231,7 +377,9 @@ def preview_future_quiz_registration(
     return QuizRegistrationPreview(series_id, release_digest, source_main_sha, release.items[0].scheduled_at)
 
 
-def require_tracked_future_source(runtime: Path, series_id: str, activation_path: Path) -> None:
+def require_tracked_future_source(
+    runtime: Path, series_id: str, activation_path: Path, state_checkout: Path | None = None
+) -> None:
     """Bind every admission input to the clean checked-out main commit.
 
     A clean tracked status alone does not exclude untracked or ignored files.
@@ -242,6 +390,22 @@ def require_tracked_future_source(runtime: Path, series_id: str, activation_path
     if not _SERIES.fullmatch(series_id):
         raise ValueError("quiz source check requires an exact future series")
     root = runtime.resolve()
+    activation_absolute = activation_path.absolute()
+    state_activation = _state_activation_path(Path(state_checkout)).absolute() if state_checkout is not None else None
+    if state_activation is not None and activation_absolute == state_activation:
+        # Writer-prepared pointer: tracked in the protected-state checkout;
+        # every other input remains bound to the exact main checkout.
+        from video_channel_manager.telegram_multichannel_cli import _state_git as _tracked_state_git
+
+        state_root = Path(state_checkout).absolute()
+        relative = quiz.series_ledger_relative_path(series_id).rsplit("/", 1)[0] + "/active-series.json"
+        if (
+            activation_absolute.resolve() != activation_absolute
+            or not activation_absolute.is_file()
+            or _tracked_state_git(state_root, "ls-files", "-v", "--", relative) != f"H {relative}"
+        ):
+            raise ValueError("quiz state activation pointer is missing, redirected or not normally tracked")
+        activation_path = _canonical_activation_path(root)
     paths = (
         activation_path,
         quiz.series_spec_path(series_id),
@@ -317,7 +481,7 @@ def register_future_quiz_protected(
     current = _state_git(runtime, "rev-parse", "HEAD")
     if not _SHA.fullmatch(current) or current != source_main_sha or _remote_state_head(runtime, "main") != current:
         raise ValueError("quiz registration runtime is not exact current main")
-    require_tracked_future_source(runtime, series_id, activation_path)
+    require_tracked_future_source(runtime, series_id, activation_path, state_checkout)
     base = verify_quiz_state_checkout(state_checkout, series_id)
     _require_pristine_future_registration(state_checkout, series_id)
     preview = preview_future_quiz_registration(
@@ -426,7 +590,7 @@ def main(argv: list[str] | None = None) -> int:
         series_id=args.series_id,
         release_digest=args.release_digest,
         source_main_sha=args.source_main_sha,
-        activation_path=quiz.QUIZ_DIR / "active-series.json",
+        activation_path=resolve_activation_path(runtime=Path.cwd(), state_checkout=args.state_checkout),
         state_checkout=args.state_checkout,
         now=datetime.now(UTC),
     )

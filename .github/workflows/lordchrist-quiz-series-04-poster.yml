@@ -127,7 +127,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
-          activation_path="content/telegram/lordchrist/quiz/active-series.json"
+          activation_path="$(python - <<'PY'
+          from pathlib import Path
+          from video_channel_manager.lordchrist_quiz_preflight import resolve_activation_path
+          print(resolve_activation_path(runtime=Path("."), state_checkout=Path(".state/lordchrist")))
+          PY
+          )"
           if [[ -f "$activation_path" ]]; then
             read -r active_series_id active_digest active_auto < <(python - "$activation_path" <<'PY'
           import json, sys
@@ -169,6 +174,27 @@ jobs:
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           echo "$decision"
           required="$(jq -er 'if .requires_writer == true then "true" elif .requires_writer == false then "false" else error("invalid admission") end' <<< "$decision")"
+          if [[ "$required" == "false" ]]; then
+            prep_line="$(python - <<'PY'
+          from datetime import UTC, datetime
+          from pathlib import Path
+          from video_channel_manager.lordchrist_quiz_preflight import future_series_preparation
+          prep = future_series_preparation(state_checkout=Path(".state/lordchrist"), now=datetime.now(UTC))
+          if prep is None:
+              print("none")
+          elif prep["status"] == "blocked":
+              print(f"blocked: {prep['reason']}"[:300])
+          else:
+              print("prepare")
+          PY
+            )"
+            if [[ "$prep_line" == "prepare" ]]; then
+              required=true
+              echo "::notice title=lordchrist-quiz-successor::predecessor terminal; scheduled writer will prepare the exact successor"
+            elif [[ "$prep_line" == blocked:* ]]; then
+              echo "::warning title=lordchrist-quiz-successor::successor preparation ${prep_line}"
+            fi
+          fi
           deadline="$(jq -er '.deadline_utc // ""' <<< "$decision")"
           echo "deadline=$deadline" >> "$GITHUB_OUTPUT"
           echo "requires_writer=$required" >> "$GITHUB_OUTPUT"
@@ -253,6 +279,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Check out durable quiz state for successor preparation
+        if: github.event_name == 'schedule'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 0
+          persist-credentials: true
+
       - name: Resolve operation and authority gate
         id: gate
         env:
@@ -278,7 +313,13 @@ jobs:
             exit 3
           fi
           if [[ "$EVENT_NAME" == "schedule" ]]; then
-            activation_path="content/telegram/lordchrist/quiz/active-series.json"
+            activation_path="$(python - <<'PY'
+          import os
+          from pathlib import Path
+          from video_channel_manager.lordchrist_quiz_preflight import resolve_activation_path
+          print(resolve_activation_path(runtime=Path("."), state_checkout=Path(os.environ["STATE_DIR"])))
+          PY
+            )"
             if [[ -f "$activation_path" ]]; then
               read -r active_series_id active_digest active_auto < <(python - "$activation_path" <<'PY'
           import json, sys
@@ -621,6 +662,74 @@ jobs:
           path: .state/lordchrist
           fetch-depth: 0
           persist-credentials: true
+
+      - name: Prepare exact future quiz successor after predecessor terminal (no poll)
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          python - <<'PY'
+          import os
+          import subprocess
+          import sys
+          from datetime import UTC, datetime
+          from pathlib import Path
+
+          from video_channel_manager import lordchrist_quiz as quiz
+          from video_channel_manager.lordchrist_quiz_preflight import (
+              activation_pointer_bytes,
+              future_series_preparation,
+          )
+          from video_channel_manager.telegram_multichannel_cli import _state_git
+
+          state = Path(os.environ["STATE_DIR"])
+          prep = future_series_preparation(state_checkout=state, now=datetime.now(UTC))
+          if prep is None:
+              raise SystemExit(0)
+          if prep["status"] == "blocked":
+              print(f"::warning title=lordchrist-quiz-successor::successor preparation blocked: {prep['reason']}")
+              raise SystemExit(0)
+          pointer = state / quiz.STATE_LEDGER_PREFIX / "active-series.json"
+          data = activation_pointer_bytes(prep["series_id"], prep["release_digest"])
+          if not (pointer.is_file() and pointer.read_bytes() == data):
+              parent = _state_git(state, "rev-parse", "HEAD")
+              remote = _state_git(state, "ls-remote", "--exit-code", "origin", "refs/heads/state/lordchrist-telegram").split()[0]
+              if remote != parent:
+                  raise SystemExit("protected state advanced before successor pointer commit")
+              pointer.parent.mkdir(parents=True, exist_ok=True)
+              pointer.write_bytes(data)
+              _state_git(state, "config", "user.name", "lordchrist-quiz[bot]")
+              _state_git(state, "config", "user.email", "lordchrist-quiz@users.noreply.github.com")
+              relative = pointer.relative_to(state).as_posix()
+              _state_git(state, "add", "--", relative)
+              staged = _state_git(state, "diff", "--cached", "--name-only").splitlines()
+              if staged != [relative]:
+                  raise SystemExit(f"successor pointer commit would stage unexpected files: {staged}")
+              _state_git(
+                  state, "-c", "user.name=lordchrist-quiz[bot]",
+                  "-c", "user.email=lordchrist-quiz@users.noreply.github.com",
+                  "commit", "--no-gpg-sign",
+                  "-m", f"Point quiz activation at {prep['series_id']} after predecessor terminal [skip ci]",
+                  "--", relative,
+              )
+              head = _state_git(state, "rev-parse", "HEAD")
+              _state_git(state, "push", "--no-force", "--no-follow-tags", "origin", f"{head}:refs/heads/state/lordchrist-telegram")
+              remote = _state_git(state, "ls-remote", "--exit-code", "origin", "refs/heads/state/lordchrist-telegram").split()[0]
+              if remote != head:
+                  raise SystemExit("successor pointer push witness differs; inspect before retrying")
+          subprocess.run(
+              [sys.executable, "-m", "video_channel_manager.lordchrist_quiz_preflight",
+               "--series-id", prep["series_id"], "--release-digest", prep["release_digest"],
+               "--source-main-sha", os.environ["GITHUB_SHA"], "--confirm", prep["confirm"],
+               "--state-checkout", str(state)],
+              check=True,
+          )
+          print(f"::notice title=lordchrist-quiz-successor::prepared {prep['series_id']} for scheduled publication")
+          PY
 
       - name: Register exact future quiz series through the existing writer
         if: steps.gate.outputs.operation == 'register-future'
