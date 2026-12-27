@@ -230,3 +230,91 @@ def test_acquire_historical_media_v2_and_cli_offline(
     # Re-running into existing output_dir fails closed on existing file
     with pytest.raises(ValueError, match="already exists"):
         m2.acquire_historical_media_v2(manifest_path, output_dir=out_dir, repo_root=tmp_path)
+
+
+def test_acquire_reports_all_asset_failures_together(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import hashlib
+    import json
+
+    import httpx
+
+    import video_channel_manager.telegram_historical_media_v2 as m2
+
+    epub_bytes = _epub()
+    epub_sha1 = hashlib.sha1(epub_bytes).hexdigest()
+    json_bytes = b'{"id": "d2cy4t36", "title": "Taylor"}'
+    json_sha1 = hashlib.sha1(json_bytes).hexdigest()
+
+    assets = []
+    for index in range(1, 9):
+        hero = _asset(index, "hero")
+        hero["expected_upstream_sha1"] = epub_sha1
+        doc = _asset(index, "document")
+        doc.update(
+            {
+                "source_page_url": "https://wellcomecollection.org/works/d2cy4t36",
+                "acquisition_page_url": "https://api.wellcomecollection.org/catalogue/v2/works/d2cy4t36",
+                "download_url": "https://api.wellcomecollection.org/catalogue/v2/works/d2cy4t36",
+                "expected_upstream_sha1": json_sha1,
+                "expected_source_mime": "application/json",
+                "output_file_name": f"complete-{index}-document.json",
+                "acquisition_kind": "direct_json",
+            }
+        )
+        assets.extend((hero, doc))
+
+    manifest_path = tmp_path / "manifest-v2.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.telegram-historical-media-acquisition-manifest",
+                "schema_version": 2,
+                "manifest_id": "historical-media-acquisition-complete-example-v2",
+                "owning_issue": 561,
+                "project_key": "lord-god-strength",
+                "channel_username": "@lordchrist",
+                "state": "provider_inert",
+                "provider_writes_authorized": False,
+                "live_eligible": False,
+                "batch_manifest": {"path": "content/batch.json", "git_blob_sha": "b" * 40},
+                "assets": assets,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(m2, "_validate_manifest_bindings", lambda *_a, **_kw: None)
+
+    epub_requests = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal epub_requests
+        url = str(request.url)
+        if "wellcomecollection" in url:
+            return httpx.Response(404, content=b"gone")
+        epub_requests += 1
+        if epub_requests == 1:
+            # First hero asset: upstream bytes drifted from the pinned SHA-1.
+            return httpx.Response(200, headers={"content-length": "5"}, content=b"wrong")
+        return httpx.Response(
+            200,
+            headers={"content-length": str(len(epub_bytes)), "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT"},
+            content=epub_bytes,
+        )
+
+    monkeypatch.setattr(
+        m2,
+        "_build_acquisition_client",
+        lambda: httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    out_dir = tmp_path / "acquired"
+    with pytest.raises(ValueError) as excinfo:
+        m2.acquire_historical_media_v2(manifest_path, output_dir=out_dir, repo_root=tmp_path)
+
+    message = str(excinfo.value)
+    # Both failure classes are named in one fail-closed error, not just the first.
+    assert "img-complete-1-hero" in message and "upstream SHA-1 differs" in message
+    assert "img-complete-1-document" in message and "404" in message
+    assert "img-complete-8-hero" not in message
+    # Successful assets were still acquired; no receipt is written on failure.
+    assert (out_dir / "complete-2-hero.epub").is_file()
+    assert not (out_dir / "acquisition-receipt.json").exists()
