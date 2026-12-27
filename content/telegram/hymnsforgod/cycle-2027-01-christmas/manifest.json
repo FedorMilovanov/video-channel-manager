@@ -12,17 +12,17 @@
     {
       "publication_id": "hymnsforgod-silent-night-1818",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-silent-night-1818.json",
-      "sha256": "sha256:43af598230784d1bc934ff19ebba75cebcea7fddce300d980709eb8240980c98"
+      "sha256": "sha256:cf5f9a154dd902e57556a7049a763f283f20d2fe4ce6b44f8100d67f722936a1"
     },
     {
       "publication_id": "hymnsforgod-adeste-fideles",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-adeste-fideles.json",
-      "sha256": "sha256:004d54cdaed45d78215b9be69285ad932d8ff2d8dc7f8a88fe63bb3e68b09c17"
+      "sha256": "sha256:9434324ddfd81edad0f5678a574a7c7aac3db7844d1cc2bf79b7b7676b390965"
     },
     {
       "publication_id": "hymnsforgod-hark-herald-angels",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-hark-herald-angels.json",
-      "sha256": "sha256:e73d404db7597ba1df2927c1119dfd7ec6ca827e175dc262aef8ffd245fb1c71"
+      "sha256": "sha256:734c5b652c55c5248f967760fed8ba3acf11c6ac9dc4b7c5d879bdb43d744fe5"
     },
     {
       "publication_id": "hymnsforgod-o-little-town",
@@ -32,12 +32,12 @@
     {
       "publication_id": "hymnsforgod-angels-we-have-heard",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-angels-we-have-heard.json",
-      "sha256": "sha256:74b4b58a719e62671b66641d0ddfd30ab24de0441339a99bf9b817639e5600f8"
+      "sha256": "sha256:60c3268e8bbcbd721385d06d84684e70e2ad2ecfc1faf493e3c475789d64fa03"
     },
     {
       "publication_id": "hymnsforgod-joy-to-the-world",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-joy-to-the-world.json",
-      "sha256": "sha256:f2b342d529a3500b3b338dc8bee45be8630270508df925a96273963f3543ee64"
+      "sha256": "sha256:2f6613a98aff3434dbda561d847f8ce54eb9442d4d97cbcf9c36fc9f3f7e0fef"
     }
   ],
   "big_articles": [
@@ -45,7 +45,7 @@
       "article_id": "hymnsforgod-veni-emmanuel",
       "title_ru": "Приди, приди, Эммануил",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/articles/hymnsforgod-veni-emmanuel-big-article.md",
-      "sha256": "sha256:00ddc5cc8e7de202fa314fa15588125cc56791d3343de2b12920826512d797e6",
+      "sha256": "sha256:817571d01cc2e54e8aed3d4947b8a69bb1d052086a4ec40c1926d52902217075",
       "format": "big_article_markdown_telegraph_ready",
       "status": "authored_pending_target_binding",
       "research_credit": "Еммануил (research plan + draft, branch arena/dd6f4c5a-video-channel-manager); edited and fact-checked for this lane"
@@ -53,11 +53,11 @@
   ],
   "release": {
     "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json",
-    "digest": "sha256:df813b7491cae868c9692245206df99dda77c37b7ac01feae91799f8097af6cf",
-    "candidate_digest": "sha256:48e1855b6110efc6e520b88c0f08006556499ee09bde8a3192e48e4ebafffa6c",
+    "digest": "sha256:2b40cfad2920cd800890e6a9adb5f1c49fee2c3133b1f19ef6f97038f8cfca5a",
+    "candidate_digest": "sha256:70addd30b4911efb6a0c8f69d67809e822c0f37742b6f7dfb3f78c6b541f23cb",
     "poster_workflow": ".github/workflows/hymnsforgod-scheduled-poster.yml",
     "first_publication_id": "hymnsforgod-silent-night-1818",
     "first_slot_msk": "2026-12-27T19:30:00+03:00",
-    "note": "Authorized by the agent under MAX SOLO; first send is the manual canary, then scheduled lane. Re-dated 2026-12-27: original 2027-01-07 first slot made the canary window unreachable (window opens at slot start); all six slots shifted to daily 19:30 MSK from 2026-12-27."
+    "note": "Authorized by the agent under MAX SOLO; first send is the manual canary, then scheduled lane. Re-dated 2026-12-27: original 2027-01-07 first slot made the canary window unreachable (window opens at slot start); all six slots shifted to daily 19:30 MSK from 2026-12-27. Fact-corrected and re-authorized 2026-12-27 after the external audit corrections report; fresh ledger initialization required for this corrected release."
   }
 }

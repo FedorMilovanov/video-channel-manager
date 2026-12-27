@@ -79,3 +79,15 @@ at the staging path above.
    snapshot/profile change (profile digest unchanged — the flag is not part of
    the digest; the snapshot file hash was recomputed). No owner activation
    step exists at any point.
+4. **Fact-correction re-authorization (2026-12-27).** The six posts and the
+   Emmanuel article were corrected against the external audit corrections
+   report (2026-12-27) and independent source checks (autograph witnesses,
+   first-print layers, Whitefield 1753 couplet, Chadwick 1862, ANTIOCH/COMFORT
+   1832/33, Psalteriolum Koeln 1633/1710, Hymnal Noted 1855/1856); the release
+   was rebuilt and re-authorized with a new digest (see
+   `cycle-2027-01-redated/manifest.json`), the poster workflow `RELEASE_DIGEST`
+   updated to match, and a **fresh ledger** must be initialized for the
+   corrected digest before the manual canary (`INITIALIZE:<new digest>`) —
+   the pre-correction release/ledger must not be dispatched. No slot has been
+   published from the corrected release yet; the first send remains the
+   manual canary for slot 1 inside its window.
