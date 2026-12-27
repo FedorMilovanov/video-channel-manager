@@ -575,13 +575,21 @@ jobs:
           # step; prepare_next itself enforces the publication window and
           # will refuse outside it. Re-date the release to the target window
           # before using this step for scheduled slots instead.
-          echo "::notice::manual canary freshness preview skipped (window enforced by prepare)"
+          echo "::notice::manual canary: freshness preview skipped (window enforced by prepare)"
+          set +e
           python -m video_channel_manager.telegram_multichannel_cli prepare \
             --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
             --binding "$BINDING_PATH" --mode manual --publication-id "$PUBLICATION_ID" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
             --github-sha "$GITHUB_SHA" --github-workflow-sha "$GITHUB_WORKFLOW_SHA" \
             --envelope-output "$ENVELOPE_PATH"
+          prepare_status=$?
+          set -e
+          echo "prepare exit: $prepare_status"
+          [[ "$prepare_status" == "0" ]] || {
+            echo "::error title=hymnsforgod-prepare::prepare refused (exit $prepare_status); reason printed above"
+            exit "$prepare_status"
+          }
 
       - name: Persist and verify durable intent before provider mutation
         if: inputs.operation == 'publish'
