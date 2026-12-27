@@ -353,13 +353,20 @@ jobs:
           set -e
           cat .runtime/send.stdout .runtime/send.stderr
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
-          [[ "$status" == "0" ]] || {
-            echo "::error title=hymnsforgod-send::send-once exit $status (see outcome artifacts if present)"
-            grep -Eo '"provider_effect": *"[^"]*"' .runtime/send.stdout | head -1 | while IFS= read -r line; do
-              echo "::error title=hymnsforgod-send-effect::$line"
-            done
+          if [[ "$status" != "0" ]]; then
+            echo "::error title=hymnsforgod-send::send-once exit $status"
+            python3 - <<'PYEOF'
+          import json, re
+          try:
+              text = open(".runtime/send.stdout", encoding="utf-8").read()
+              match = re.search(r'"provider_effect":\s*"([^"]+)"', text)
+              if match:
+                  print(f"::error title=hymnsforgod-send-effect::{match.group(1)}")
+          except OSError:
+              pass
+          PYEOF
             exit "$status"
-          }
+          fi
           exit 0
 
       - name: Archive provider outcome before state transition
@@ -682,13 +689,20 @@ jobs:
           set -e
           cat .runtime/send.stdout .runtime/send.stderr
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
-          [[ "$status" == "0" ]] || {
-            echo "::error title=hymnsforgod-send::send-once exit $status (see outcome artifacts if present)"
-            grep -Eo '"provider_effect": *"[^"]*"' .runtime/send.stdout | head -1 | while IFS= read -r line; do
-              echo "::error title=hymnsforgod-send-effect::$line"
-            done
+          if [[ "$status" != "0" ]]; then
+            echo "::error title=hymnsforgod-send::send-once exit $status"
+            python3 - <<'PYEOF'
+          import json, re
+          try:
+              text = open(".runtime/send.stdout", encoding="utf-8").read()
+              match = re.search(r'"provider_effect":\s*"([^"]+)"', text)
+              if match:
+                  print(f"::error title=hymnsforgod-send-effect::{match.group(1)}")
+          except OSError:
+              pass
+          PYEOF
             exit "$status"
-          }
+          fi
           exit 0
 
       - name: Archive provider outcome before state transition
