@@ -100,3 +100,11 @@ at the staging path above.
    the scheduled admission grep (the freshness CLI emits `requires_writer`,
    not `action`), adds `--recover-stale-predecessors` to exact manual
    prepares, and adds in-window crons (16:31Z/19:31Z).
+6. **Fresh state directory for the corrected digest (2026-12-27 evening).**
+   The earlier `cycle-2027-01-redated/` ledger in protected state belongs
+   to the superseded pre-correction digest and never dispatched; the
+   workflow refuses to initialize into a non-empty dir, so the corrected
+   release uses `cycle-2027-01-redated-v2/` in protected state
+   (`RELEASE_RELATIVE_DIR`, canonical claim paths in
+   `telegram_dispatch_claim.py`). The repo-side release file stays in
+   `cycle-2027-01-redated/`.

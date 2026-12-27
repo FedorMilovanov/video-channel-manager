@@ -60,9 +60,9 @@ jobs:
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
       RELEASE_DIGEST: sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038
       STATE_DIR: .state/lordchrist
-      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
-      LEDGER_RELATIVE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/ledger.json
-      LEDGER_PATH: .state/lordchrist/content/telegram/hymnsforgod/cycle-2027-01-redated/ledger.json
+      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v2
+      LEDGER_RELATIVE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated-v2/ledger.json
+      LEDGER_PATH: .state/lordchrist/content/telegram/hymnsforgod/cycle-2027-01-redated-v2/ledger.json
       MAX_PUBLICATION_LAG_MINUTES: "360"
     steps:
       - name: Check out scheduled runtime
@@ -174,7 +174,7 @@ jobs:
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
       RELEASE_DIGEST: sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038
       STATE_BRANCH: state/lordchrist-telegram
-      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
+      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v2
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
       OUTCOME_PATH: .runtime/hymns-outcome.json
       MAX_PUBLICATION_LAG_MINUTES: "360"
@@ -448,7 +448,7 @@ jobs:
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
       RELEASE_DIGEST: sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038
       STATE_BRANCH: state/lordchrist-telegram
-      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
+      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v2
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
       OUTCOME_PATH: .runtime/hymns-outcome.json
       MAX_PUBLICATION_LAG_MINUTES: "360"
