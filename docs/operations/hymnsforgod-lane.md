@@ -15,6 +15,13 @@ in Russian.
   «О малый град Вифлеем» (1868), «Ангелы, к нам весть дошла» (Les Anges dans nos
   campagnes), «Радуйся, мир!» (Joy to the World, 1719). Status in the manifest:
   authored, pending target binding. No slot dates are frozen yet.
+- Big article: `content/telegram/hymnsforgod/cycle-2027-01-christmas/articles/hymnsforgod-veni-emmanuel-big-article.md`
+  — «Приди, приди, Эммануил» (Veni Emmanuel) as a separate long-form study
+  (Latin textual history, the funeral-procession tune, English and Russian
+  translation drift, and a theological block on the Israel addressee of the
+  Latin refrain), Telegraph-ready. Research by Еммануил; edited and
+  fact-checked for this lane. Registered in the manifest under
+  `big_articles`; publication route decided at Stage 2.
 - Read-only discovery workflow: `hymnsforgod-generic-target-discovery.yml`
   (manual dispatch, main only; proves bot identity via getMe, resolves the public
   username to its numeric chat id via getChat, checks administrator posting

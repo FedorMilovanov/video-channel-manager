@@ -39,5 +39,16 @@
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-joy-to-the-world.json",
       "sha256": "sha256:f2b342d529a3500b3b338dc8bee45be8630270508df925a96273963f3543ee64"
     }
+  ],
+  "big_articles": [
+    {
+      "article_id": "hymnsforgod-veni-emmanuel",
+      "title_ru": "Приди, приди, Эммануил",
+      "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/articles/hymnsforgod-veni-emmanuel-big-article.md",
+      "sha256": "sha256:00ddc5cc8e7de202fa314fa15588125cc56791d3343de2b12920826512d797e6",
+      "format": "big_article_markdown_telegraph_ready",
+      "status": "authored_pending_target_binding",
+      "research_credit": "Еммануил (research plan + draft, branch arena/dd6f4c5a-video-channel-manager); edited and fact-checked for this lane"
+    }
   ]
 }
