@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_evidence import parse_evidence
@@ -41,7 +42,7 @@ def _state_activation_path(state_checkout: Path) -> Path:
     return Path(state_checkout) / quiz.STATE_LEDGER_PREFIX / "active-series.json"
 
 
-def _read_activation_pointer(path: Path) -> dict | None:
+def _read_activation_pointer(path: Path) -> dict[str, Any] | None:
     """Parse an activation pointer strictly enough for routing decisions.
 
     Returns None for any malformed/missing pointer; authoritative callers
@@ -115,7 +116,7 @@ def activation_pointer_bytes(series_id: str, release_digest: str) -> bytes:
     return (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
-def future_series_preparation(*, state_checkout: Path, now: datetime) -> dict | None:
+def future_series_preparation(*, state_checkout: Path, now: datetime) -> dict[str, Any] | None:
     """Detect the next future series awaiting activation after a terminal predecessor.
 
     Returns ``{"status": "prepare", ...}`` when the resolved current series
@@ -397,6 +398,7 @@ def require_tracked_future_source(
         # every other input remains bound to the exact main checkout.
         from video_channel_manager.telegram_multichannel_cli import _state_git as _tracked_state_git
 
+        assert state_checkout is not None
         state_root = Path(state_checkout).absolute()
         relative = quiz.series_ledger_relative_path(series_id).rsplit("/", 1)[0] + "/active-series.json"
         if (
