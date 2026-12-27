@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -35,7 +35,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     validate_w27_intake_manifest,
     verify_predecessor_terminal,
 )
-from video_channel_manager.telegram_models import LedgerEntry, TelegramLedger
+from video_channel_manager.telegram_models import DispatchEnvelope, LedgerEntry, TelegramLedger
 from video_channel_manager.telegram_state import daily_slot_closed_reason, initialize_ledger
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -4715,3 +4715,42 @@ def test_v9_own_dispatch_cannot_hide_other_track_uncertainty(tmp_path: Path, mon
             own_quote_batch_intent=envelope,
             own_quote_batch_ledger_filename="quote-batch-v9-publication-ledger.json",
         )
+
+
+def test_large_quote_batch_capacity_preserves_exact_bindings() -> None:
+    """One batch can hold 100 while ledger/calendar remain exact and ordered."""
+    queue = _make_batch_queue(100)
+    ledger = _make_batch_ledger(queue)
+    slots = tuple(
+        QuoteBatchCalendarSlot(
+            scheduled_on=date(2027, 1, 1) + timedelta(days=index // 2),
+            slot="morning" if index % 2 == 0 else "evening",
+            publication_id=post.publication_id,
+        )
+        for index, post in enumerate(queue.posts)
+    )
+    calendar = QuoteBatchCalendar(
+        schema_name="video-channel-manager.lordchrist-quote-batch-calendar",
+        schema_version=1,
+        release_id=queue.release_id,
+        queue_digest=queue.digest,
+        slots=slots,
+    )
+    from video_channel_manager.lordchrist_quote_batch import validate_batch_calendar
+
+    validate_batch_calendar(calendar, queue)
+    assert len(ledger.entries) == len(calendar.slots) == 100
+    assert DispatchEnvelope.model_json_schema()["properties"]["sequence"]["maximum"] == 100
+    with pytest.raises(ValueError):
+        _make_batch_post(101, "lordchrist-quote-item-101", "A101")
+    with pytest.raises(ValueError):
+        QuoteBatchCalendar.model_validate({**calendar.model_dump(), "slots": (*slots, slots[-1])})
+    with pytest.raises(ValueError):
+        QuoteBatchLedger.model_validate(
+            {**ledger.model_dump(), "entries": {**ledger.entries, "extra": next(iter(ledger.entries.values()))}}
+        )
+    # No accidental reduction in duplicate protections when raising the limit.
+    duplicate = queue.model_dump(mode="json")
+    duplicate["posts"][-1]["source_span_sha256"] = duplicate["posts"][0]["source_span_sha256"]
+    with pytest.raises(ValueError, match="duplicate source_span_sha256"):
+        QuoteBatchQueue.model_validate(duplicate)

@@ -3,7 +3,7 @@
 This module implements the versioned building blocks required after the frozen
 30-card ``quote-v6`` release reaches terminal completion (30/30 verified):
 
-* Variable-size Format-A quote batches (1..60 items) without mutating the
+* Variable-size Format-A quote batches (1..100 items) without mutating the
   immutable 30-card ``TelegramQueue`` schema.
 * Three non-overlapping Moscow quote slot windows (10:00, 15:00, 20:00 MSK) and
   a quote-specific daily cap of 3 across combined predecessor and successor
@@ -249,7 +249,7 @@ class QuoteBatchPost(BaseModel):
 
     publication_id: str = Field(pattern=r"^lordchrist-[a-z0-9][a-z0-9-]{4,100}$")
     research_id: str = Field(pattern=r"^A[0-9]{2,3}$")
-    sequence: int = Field(ge=1, le=60, strict=True)
+    sequence: int = Field(ge=1, le=100, strict=True)
     author: str = Field(min_length=2, max_length=120)
     work: str = Field(min_length=2, max_length=240)
     source_url: str = Field(pattern=r"^https://")
@@ -293,7 +293,7 @@ class QuoteBatchPost(BaseModel):
 
 
 class QuoteBatchQueue(BaseModel):
-    """Variable-size (1..60) provider-inert successor batch for @lordchrist quotes."""
+    """Variable-size (1..100) provider-inert successor batch for @lordchrist quotes."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -310,8 +310,8 @@ class QuoteBatchQueue(BaseModel):
 
     @model_validator(mode="after")
     def validate_batch(self) -> QuoteBatchQueue:
-        if not 1 <= len(self.posts) <= 60:
-            raise ValueError("quote batch must contain between 1 and 60 posts")
+        if not 1 <= len(self.posts) <= 100:
+            raise ValueError("quote batch must contain between 1 and 100 posts")
         sequences = [post.sequence for post in self.posts]
         if sequences != list(range(1, len(self.posts) + 1)):
             raise ValueError("quote batch sequences must be contiguous starting at 1")
@@ -367,8 +367,8 @@ class QuoteBatchLedger(BaseModel):
 
     @model_validator(mode="after")
     def validate_entries(self) -> QuoteBatchLedger:
-        if not 1 <= len(self.entries) <= 60:
-            raise ValueError("quote batch ledger must cover 1..60 entries")
+        if not 1 <= len(self.entries) <= 100:
+            raise ValueError("quote batch ledger must cover 1..100 entries")
         intent_ids: set[str] = set()
         message_ids: set[int] = set()
         for key, entry in self.entries.items():
@@ -768,8 +768,8 @@ class QuoteBatchCalendar(BaseModel):
 
     @model_validator(mode="after")
     def validate_slots(self) -> QuoteBatchCalendar:
-        if not 1 <= len(self.slots) <= 60:
-            raise ValueError("calendar must contain 1..60 slots")
+        if not 1 <= len(self.slots) <= 100:
+            raise ValueError("calendar must contain 1..100 slots")
         if len({slot.publication_id for slot in self.slots}) != len(self.slots):
             raise ValueError("calendar repeats a publication")
         keys = [(slot.scheduled_on, _SLOT_ORDER.index(slot.slot)) for slot in self.slots]
