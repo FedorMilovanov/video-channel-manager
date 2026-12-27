@@ -36,7 +36,7 @@ _SOURCE_MIME = Literal[
     "application/epub+zip",
     "application/json",
 ]
-_V2_EXTRA_DOWNLOAD_HOSTS = frozenset({"api.wellcomecollection.org", "bedsarchives.bedford.gov.uk", "www.wmcarey.edu"})
+_V2_EXTRA_DOWNLOAD_HOSTS = frozenset({"api.wellcomecollection.org", "bedsarchives.bedford.gov.uk"})
 
 
 def _download_host_allowed_v2(host: str | None) -> bool:
