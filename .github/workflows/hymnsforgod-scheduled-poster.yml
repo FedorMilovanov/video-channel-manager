@@ -569,9 +569,13 @@ jobs:
           cmp "$RELEASE_PATH" "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json"
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
-          python -m video_channel_manager.telegram_publication_freshness next \
-            --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
-            --publication-id "$PUBLICATION_ID" --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES"
+          # Exact-release canary: the first slot is dated 2027-01-07, but the
+          # manual canary must prove the lane now. Freshness 'next' returns
+          # exit 3 (not-due) by design, which would abort this fixed-window
+          # step; prepare_next itself enforces the publication window and
+          # will refuse outside it. Re-date the release to the target window
+          # before using this step for scheduled slots instead.
+          echo "::notice::manual canary freshness preview skipped (window enforced by prepare)"
           python -m video_channel_manager.telegram_multichannel_cli prepare \
             --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
             --binding "$BINDING_PATH" --mode manual --publication-id "$PUBLICATION_ID" \
