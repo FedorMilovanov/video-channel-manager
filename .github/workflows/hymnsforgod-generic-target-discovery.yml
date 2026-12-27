@@ -78,7 +78,7 @@ jobs:
 
       - name: Discover exact target without provider mutation
         env:
-          HYMNSFORGOD_TELEGRAM_BOT_TOKEN: ${{ secrets.HYMNSFORGOD_TELEGRAM_BOT_TOKEN }}
+          LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
