@@ -1,7 +1,7 @@
 name: HymnsForGod scheduled hymn-study poster
 
 on:
-  # Slot 10:00 Europe/Moscow = 07:00 UTC. Early UTC pre-fires absorb measured
+  # Slot 19:30 Europe/Moscow = 16:30 UTC. Early UTC pre-fires absorb measured
   # multi-hour GitHub cron delivery lag; read-only admission decides INSIDE
   # the window, and the protected ledger ensures at most one verified send
   # per due slot (never a duplicate, never out of order).
@@ -56,7 +56,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json
-      RELEASE_DIGEST: sha256:c11a0e5c36c54bbf59dd985e54259e57dd4066ef759a7b38a8943f9caa46c445
+      RELEASE_DIGEST: sha256:df813b7491cae868c9692245206df99dda77c37b7ac01feae91799f8097af6cf
       STATE_DIR: .state/lordchrist
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-christmas
       LEDGER_RELATIVE_PATH: content/telegram/hymnsforgod/cycle-2027-01-christmas/ledger.json
@@ -170,7 +170,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json
-      RELEASE_DIGEST: sha256:c11a0e5c36c54bbf59dd985e54259e57dd4066ef759a7b38a8943f9caa46c445
+      RELEASE_DIGEST: sha256:df813b7491cae868c9692245206df99dda77c37b7ac01feae91799f8097af6cf
       STATE_BRANCH: state/lordchrist-telegram
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-christmas
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
@@ -432,7 +432,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json
-      RELEASE_DIGEST: sha256:c11a0e5c36c54bbf59dd985e54259e57dd4066ef759a7b38a8943f9caa46c445
+      RELEASE_DIGEST: sha256:df813b7491cae868c9692245206df99dda77c37b7ac01feae91799f8097af6cf
       STATE_BRANCH: state/lordchrist-telegram
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-christmas
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
