@@ -1309,11 +1309,22 @@ def _load_chained_quote_track(
     now_utc: datetime,
     activation_payload: dict[str, Any],
     track: str,
+    triple_ref: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, Any]]] | DispatchDecision:
-    """Mirror the publisher chained-track inspection for v10/v11/v12/v13 (read-only)."""
+    """Mirror the publisher chained-track inspection for v10/v11/v12/v13 (read-only).
+
+    The track's own queue/review bytes are read from ``triple_ref`` (main by
+    default; the protected state branch when the scheduled writer prepared
+    the triple there), while the candidate/proposal derivation roots always
+    come from main, exactly like the publisher inspector.
+    """
     config = _CHAINED_QUOTE_TRACKS[track]
     predecessor_name = config["predecessor"]
     pred_activation = _read_optional_repo_json(client, config["predecessor_activation_path"], ref=main_sha)
+    pred_ref = main_sha
+    if pred_activation is None:
+        pred_activation = _read_optional_repo_json(client, config["predecessor_activation_path"], ref=STATE_BRANCH)
+        pred_ref = STATE_BRANCH
     if pred_activation is None:
         return _chained_evidence_unknown(f"{track}_requires_active_{predecessor_name}_activation")
     if predecessor_name == "v9":
@@ -1322,7 +1333,12 @@ def _load_chained_quote_track(
         )
     else:
         pred_inputs = _load_chained_quote_track(
-            client, main_sha=main_sha, now_utc=now_utc, activation_payload=pred_activation, track=predecessor_name
+            client,
+            main_sha=main_sha,
+            now_utc=now_utc,
+            activation_payload=pred_activation,
+            track=predecessor_name,
+            triple_ref=pred_ref,
         )
     if isinstance(pred_inputs, DispatchDecision):
         return pred_inputs
@@ -1385,14 +1401,14 @@ def _load_chained_quote_track(
     pred_digest = pred_ledger_payload.get("queue_digest")
     if not isinstance(pred_digest, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", pred_digest) is None:
         return _chained_evidence_unknown(f"{track}_predecessor_queue_digest_invalid")
-    queue_payload = _read_repo_json(client, config["queue_path"], ref=main_sha)
+    queue_payload = _read_repo_json(client, config["queue_path"], ref=triple_ref or main_sha)
     if queue_payload.get("predecessor_queue_digest") != pred_digest:
         return DispatchDecision(
             lane="quote-batch",
             action="blocked",
             reason=f"{track}_predecessor_queue_digest_mismatch",
         )
-    review_payload, review_raw = _read_repo_json_with_raw(client, config["review_path"], ref=main_sha)
+    review_payload, review_raw = _read_repo_json_with_raw(client, config["review_path"], ref=triple_ref or main_sha)
     ledger_payload = _read_optional_repo_json(client, config["ledger_path"], ref=STATE_BRANCH)
     if ledger_payload is None:
         return DispatchDecision(lane="quote-batch", action="blocked", reason=f"{track}_ledger_not_initialized")
@@ -1527,12 +1543,23 @@ def _evaluate_quote_batch(
         return DispatchDecision(lane="quote-batch", action="noop", reason="outside_open_quote_slot")
     chained_track: str | None = None
     chained_activation: dict[str, Any] | None = None
+    chained_ref = main_sha
     for candidate_track in ("v13", "v12", "v11", "v10"):
         candidate_activation = _read_optional_repo_json(
             client, _CHAINED_QUOTE_TRACKS[candidate_track]["activation_path"], ref=main_sha
         )
+        candidate_ref = main_sha
+        if candidate_activation is None:
+            # The scheduled writer may have prepared this triple into
+            # protected state after proving the predecessor terminal; the
+            # loader re-derives it from the main proposal/intakes.
+            candidate_activation = _read_optional_repo_json(
+                client, _CHAINED_QUOTE_TRACKS[candidate_track]["activation_path"], ref=STATE_BRANCH
+            )
+            candidate_ref = STATE_BRANCH
         if candidate_activation is not None:
             chained_track, chained_activation = candidate_track, candidate_activation
+            chained_ref = candidate_ref
             break
     v9_activation = _read_optional_repo_json(client, QUOTE_V9_ACTIVATION_PATH, ref=main_sha)
     v8_activation = _read_optional_repo_json(client, QUOTE_V8_ACTIVATION_PATH, ref=main_sha)
@@ -1552,7 +1579,12 @@ def _evaluate_quote_batch(
                 reason=f"{chained_track}_automatic_execution_disabled",
             )
         chained_inputs = _load_chained_quote_track(
-            client, main_sha=main_sha, now_utc=now_utc, activation_payload=chained_activation, track=chained_track
+            client,
+            main_sha=main_sha,
+            now_utc=now_utc,
+            activation_payload=chained_activation,
+            track=chained_track,
+            triple_ref=chained_ref,
         )
         if isinstance(chained_inputs, DispatchDecision):
             return chained_inputs

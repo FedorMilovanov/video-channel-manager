@@ -24,14 +24,17 @@ def _b64(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 class _DictClient:
-    def __init__(self, files: dict[str, dict[str, Any]]) -> None:
+    def __init__(self, files: dict[Any, dict[str, Any]]) -> None:
         self.files = files
 
     def get_json(self, path: str) -> Any:
         if path == "git/ref/heads/main":
             return {"ref": "refs/heads/main", "object": {"sha": MAIN_SHA, "type": "commit"}}
         assert path.startswith("contents/")
-        relative = path[len("contents/") :].split("?")[0]
+        relative, _, query = path[len("contents/") :].partition("?")
+        ref = urllib.parse.parse_qs(query).get("ref", [None])[0]
+        if (relative, ref) in self.files:
+            return _b64(self.files[(relative, ref)])
         if relative in self.files:
             return _b64(self.files[relative])
         raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]

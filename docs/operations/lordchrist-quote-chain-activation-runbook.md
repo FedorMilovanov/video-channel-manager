@@ -69,6 +69,41 @@ is expected, not a bug.
   evaluates the same chain (v10–v13); it never sends and never gates the
   publisher, but its dry-run workflow should report the chained track.
 
+## Automatic successor preparation (scheduled writer)
+
+Owner directive 2026-12-26/27: no series may require manual activation and no
+chain may stall silently. The scheduled quote publisher therefore prepares
+successors itself:
+
+- Read-only admission (`scheduled-admission`) calls
+  `publisher.successor_preparation(root)`. When the active chained track's
+  protected ledger proves terminal and the immediate successor activation is
+  absent from both checkouts, admission requests the shared writer with
+  `writer_kind=prepare-successor` and the successor track name.
+- The writer (same `lordchrist-telegram-publisher` lock, exact green `main`)
+  revalidates preparation under lock, runs the materializer CLI with
+  `--write` (terminal proof rechecked by the tool), and commits **only** the
+  three exact triple paths into the protected state checkout, pushes it, and
+  byte-compares the pushed files against the materialized outputs before
+  reporting success. It never sends in a preparation run.
+- On later scheduled runs, publisher inspectors and the cloud mirror accept
+  the triple from protected state when it is absent from `main`: inspectors
+  re-derive queue posts/slots from the main-tracked proposal or candidate
+  plus exact intakes and reject any drift, tracked-input checks require each
+  input tracked in the exact checkout that holds it, and the state checkout
+  must be clean. Main landing the triple via PR remains welcome archival
+  hygiene but is no longer on the publication critical path — protected
+  `main` (required checks, no bypass) cannot be pushed by workflow tokens,
+  while the state branch is the writer's sanctioned push target.
+- Double-publication protection is unchanged: preparation never initializes
+  a ledger or sends; the first publish still goes through the exact-SHA,
+  tracked-input, ancestor no-replay, claim and receipt path under lock.
+
+If preparation is needed but the writer step fails, the run fails loudly and
+the next scheduled admission retries preparation automatically. Manual
+materialization below remains the supported fallback and produces identical
+bytes (same digests).
+
 ## If a window is missed
 
 Do not hand-edit ledgers, queues or reviews to "catch up", and do not
