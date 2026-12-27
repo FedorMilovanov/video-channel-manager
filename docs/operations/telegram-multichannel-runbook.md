@@ -33,6 +33,7 @@ the profiles and their pinned target bindings and compared with them by
 | `content/telegram/channels/lordchrist.json` | `lord-god-strength` | `@lordchrist` | `state/lordchrist-telegram` | `false` |
 | `content/telegram/channels/lordchrist-rich.json` | `lord-god-strength` | `@lordchrist` | `state/lordchrist-telegram` | `true` |
 | `content/telegram/channels/lordchrist-shorts-v1.json` | `lord-god-strength` | `@lordchrist` | `state/lordchrist-telegram` | `true` |
+| `content/telegram/channels/hymnsforgod.json` | `lord-god-strength` | `@hymnsforgod` | `state/lordchrist-telegram` | `false` |
 | `content/telegram/channels/milovi-cake.json` | `milovi-cake` | `@MiloviCake` | `state/milovi-cake-telegram` | `true` |
 | `content/telegram/channels/svodka.json` | `svodka` | `@deep_info_life` | `state/svodka-telegram` | `true` |
 
