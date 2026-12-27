@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "lordchrist-quiz-s05-luke2-eudokia-letter",
+  "provider_payload_sha256": "sha256:b17a09908d224e1397619c8bea418bf584bf1f362734b61eaea00c69f32fbc77",
+  "intent_id": "protected-git-v1-a649c2db949597c078982aeff149263e",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "lordchrist-quiz-s05-luke2-eudokia-letter",
+    "provider_payload_sha256": "sha256:b17a09908d224e1397619c8bea418bf584bf1f362734b61eaea00c69f32fbc77",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "message_id": 1675,
+    "message_url": "https://t.me/lordchrist/1675",
+    "verified_at_utc": "2026-12-27T13:58:15.687339Z",
+    "provider_effect": "verified"
+  }
+}
