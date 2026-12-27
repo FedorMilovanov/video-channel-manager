@@ -91,3 +91,12 @@ at the staging path above.
    the pre-correction release/ledger must not be dispatched. No slot has been
    published from the corrected release yet; the first send remains the
    manual canary for slot 1 inside its window.
+5. **Re-date +1 day and scheduled-admission repair (2026-12-27 evening).**
+   The 2026-12-27 first slot crossed its 360-minute freshness deadline
+   (22:30Z) while the correction PR merge and main CI completed, so the
+   release was rebuilt/re-authorized with all six slots shifted to
+   2026-12-28..2027-01-02 (digests in the manifests; the 2026-12-27 digest
+   must not be dispatched; fresh ledger required). The same change fixes
+   the scheduled admission grep (the freshness CLI emits `requires_writer`,
+   not `action`), adds `--recover-stale-predecessors` to exact manual
+   prepares, and adds in-window crons (16:31Z/19:31Z).
