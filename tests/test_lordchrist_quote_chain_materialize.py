@@ -70,6 +70,9 @@ def test_absent_v11_v12_activation_is_inactive_not_error() -> None:
     if (ROOT / publisher.V12_ACTIVATION_PATH).exists():
         pytest.skip("v12 activation already materialized")
     assert publisher.load_v12_release_context(ROOT) is None
+    if (ROOT / publisher.V13_ACTIVATION_PATH).exists():
+        pytest.skip("v13 activation already materialized")
+    assert publisher.load_v13_release_context(ROOT) is None
 
 
 def _pending_v9_ledger_bytes() -> bytes:
@@ -107,6 +110,9 @@ def test_materialize_v10_refuses_nonterminal_predecessor() -> None:
 
 def test_materialize_refuses_wrong_predecessor_and_unknown_track() -> None:
     with pytest.raises(ValueError, match="unsupported track"):
+        materialize(ROOT, "v99", predecessor_ledger_bytes=b"{}", accepted_at="2026-12-26T00:00:00Z")
+    # v13 is supported but refuses while the v12 predecessor activation is absent.
+    with pytest.raises(ValueError, match="v13 materialization requires intact predecessor"):
         materialize(ROOT, "v13", predecessor_ledger_bytes=b"{}", accepted_at="2026-12-26T00:00:00Z")
     wrong = json.loads(_pending_v9_ledger_bytes())
     wrong["queue_digest"] = "sha256:" + "0" * 64

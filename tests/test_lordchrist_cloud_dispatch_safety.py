@@ -96,6 +96,7 @@ class _RepoBackedClient:
             cd.QUOTE_V10_ACTIVATION_PATH,
             cd.QUOTE_V11_ACTIVATION_PATH,
             cd.QUOTE_V12_ACTIVATION_PATH,
+            cd.QUOTE_V13_ACTIVATION_PATH,
         ):
             if path.startswith(f"contents/{_chained_activation_path}?"):
                 raise urllib.error.HTTPError(path, 404, "Not Found", None, None)  # type: ignore[arg-type]

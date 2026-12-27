@@ -88,6 +88,13 @@ QUOTE_V12_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v12-review.json
 QUOTE_V12_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v12-publication-ledger.json"
 QUOTE_V12_RELEASE_ID = "lordchrist-quote-v12-christmas-2027"
 QUOTE_V12_PROPOSAL_RELEASE_ID = "lordchrist-quote-v12-proposal-2027"
+QUOTE_V13_PROPOSAL_PATH = "content/telegram/lordchrist/quote-batch-v13-proposal.json"
+QUOTE_V13_ACTIVATION_PATH = "content/telegram/lordchrist/quote-batch-v13-activation.json"
+QUOTE_V13_QUEUE_PATH = "content/telegram/lordchrist/quote-batch-v13-queue.json"
+QUOTE_V13_REVIEW_PATH = "content/telegram/lordchrist/quote-batch-v13-review.json"
+QUOTE_V13_LEDGER_PATH = "content/telegram/lordchrist/quote-batch-v13-publication-ledger.json"
+QUOTE_V13_RELEASE_ID = "lordchrist-quote-v13-christmas-2027"
+QUOTE_V13_PROPOSAL_RELEASE_ID = "lordchrist-quote-v13-proposal-2027"
 QUOTE_ACTIVATION_SCHEMA = "video-channel-manager.lordchrist-quote-batch-activation"
 MAX_DAILY_QUOTES = 3
 _VALID_QUOTE_SLOTS = frozenset({"morning", "midday", "evening"})
@@ -1186,6 +1193,59 @@ _CHAINED_QUOTE_TRACKS: dict[str, dict[str, Any]] = {
         "predecessor_release_ids": (QUOTE_V11_RELEASE_ID, QUOTE_V11_PROPOSAL_RELEASE_ID),
         "expected_research_ids": ("A07", "A14", "A19", "A15", "A20", "A16"),
     },
+    "v13": {
+        "release_id": QUOTE_V13_RELEASE_ID,
+        "activation_path": QUOTE_V13_ACTIVATION_PATH,
+        "queue_path": QUOTE_V13_QUEUE_PATH,
+        "review_path": QUOTE_V13_REVIEW_PATH,
+        "ledger_path": QUOTE_V13_LEDGER_PATH,
+        "proposal_path": QUOTE_V13_PROPOSAL_PATH,
+        "proposal_release_id": QUOTE_V13_PROPOSAL_RELEASE_ID,
+        "predecessor": "v12",
+        "predecessor_activation_path": QUOTE_V12_ACTIVATION_PATH,
+        "predecessor_ledger_path": QUOTE_V12_LEDGER_PATH,
+        # The v13 proposal names its predecessor by the inert v12 proposal id.
+        "predecessor_release_ids": (QUOTE_V12_RELEASE_ID, QUOTE_V12_PROPOSAL_RELEASE_ID),
+        "expected_research_ids": (
+            "A21",
+            "A24",
+            "A22",
+            "A26",
+            "A27",
+            "A28",
+            "A31",
+            "A30",
+            "A32",
+            "A34",
+            "A36",
+            "A35",
+            "A37",
+            "A38",
+            "A39",
+            "A40",
+            "A42",
+            "A41",
+            "A43",
+            "A45",
+            "A44",
+            "A46",
+            "A53",
+            "A48",
+            "A60",
+            "A49",
+            "A62",
+            "A51",
+            "A64",
+            "A54",
+            "A65",
+            "A55",
+            "A57",
+            "A59",
+            "A61",
+            "A63",
+            "A03",
+        ),
+    },
 }
 
 
@@ -1250,7 +1310,7 @@ def _load_chained_quote_track(
     activation_payload: dict[str, Any],
     track: str,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[dict[str, Any]]] | DispatchDecision:
-    """Mirror the publisher chained-track inspection for v10/v11/v12 (read-only)."""
+    """Mirror the publisher chained-track inspection for v10/v11/v12/v13 (read-only)."""
     config = _CHAINED_QUOTE_TRACKS[track]
     predecessor_name = config["predecessor"]
     pred_activation = _read_optional_repo_json(client, config["predecessor_activation_path"], ref=main_sha)
@@ -1467,7 +1527,7 @@ def _evaluate_quote_batch(
         return DispatchDecision(lane="quote-batch", action="noop", reason="outside_open_quote_slot")
     chained_track: str | None = None
     chained_activation: dict[str, Any] | None = None
-    for candidate_track in ("v12", "v11", "v10"):
+    for candidate_track in ("v13", "v12", "v11", "v10"):
         candidate_activation = _read_optional_repo_json(
             client, _CHAINED_QUOTE_TRACKS[candidate_track]["activation_path"], ref=main_sha
         )

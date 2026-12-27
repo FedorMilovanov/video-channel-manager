@@ -1,10 +1,10 @@
-"""Materialize chained quote-batch activation files (v10/v11/v12) on main.
+"""Materialize chained quote-batch activation files (v10/v11/v12/v13) on main.
 
 Each successor queue binds the exact SHA-256 of its predecessor's terminal
 protected ledger bytes, so activation files can only be produced after the
 predecessor batch is fully published/verified. This tool performs that one
 step: it proves the predecessor terminal from caller-supplied ledger bytes,
-derives the exact queue posts (v10 candidate, or v11/v12 continuation
+derives the exact queue posts (v10 candidate, or v11/v12/v13 continuation
 proposal + verified intakes), synthesizes the owner-authorized preaccepted
 review register in the established v8/v9 shape, and writes queue, review and
 activation files. It never dispatches, never touches protected state, and
@@ -84,7 +84,24 @@ _TRACKS: dict[str, dict[str, Any]] = {
         # The v12 proposal names its predecessor by the inert v11 proposal id.
         "predecessor_release_ids": (publisher.V11_RELEASE_ID, publisher.V11_PROPOSAL_RELEASE_ID),
     },
+    "v13": {
+        "release_id": publisher.V13_RELEASE_ID,
+        "expected_ids": publisher.V13_EXPECTED_RESEARCH_IDS,
+        "queue_path": publisher.V13_QUEUE_PATH,
+        "review_path": publisher.V13_REVIEW_PATH,
+        "activation_path": publisher.V13_ACTIVATION_PATH,
+        "predecessor_loader": publisher.load_v12_release_context,
+        "loader": publisher.load_v13_release_context,
+        "proposal_path": publisher.V13_PROPOSAL_PATH,
+        "proposal_release_id": publisher.V13_PROPOSAL_RELEASE_ID,
+        # The v13 proposal names its predecessor by the inert v12 proposal id.
+        "predecessor_release_ids": (publisher.V12_RELEASE_ID, publisher.V12_PROPOSAL_RELEASE_ID),
+    },
 }
+
+# Verified intake statuses accepted for proposal-derived review synthesis. The
+# COXE EEBO witness intakes (A40/A41) carry the text-witness-verified status.
+VERIFIED_INTAKE_STATUSES = ("PROVIDER_INERT_VERIFIED_INTAKE", "PROVIDER_INERT_TEXT_WITNESS_VERIFIED")
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -224,7 +241,7 @@ def _proposal_review_items(
         if (
             intake_item is None
             or intake_item.get("publication_id") != post.publication_id
-            or intake_item.get("status") != "PROVIDER_INERT_VERIFIED_INTAKE"
+            or intake_item.get("status") not in VERIFIED_INTAKE_STATUSES
             or intake_item.get("rights_verdict") != "HISTORICAL_ORIGINAL_PD_BASIS_SUPPORTED"
             or intake_item.get("source_span_sha256") != post.source_span_sha256
             or intake_item.get("translation_sha256") != post.translation_sha256
@@ -250,7 +267,7 @@ def _proposal_review_items(
             accepted_at=accepted_at,
             source_evidence=(
                 f"{post.source_url}; verified intake: {intake_path} "
-                f"(status PROVIDER_INERT_VERIFIED_INTAKE); locator: {intake_item['source_locator']}"
+                f"(status {intake_item['status']}); locator: {intake_item['source_locator']}"
             ),
             meaning_evidence=(
                 f"Editorial admission in verified intake {intake_path} "

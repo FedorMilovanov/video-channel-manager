@@ -277,6 +277,7 @@ def test_v10_effects_participate_in_cross_track_barrier(
     [
         ("v11", "lordchrist-quote-v11-christmas-2026"),
         ("v12", "lordchrist-quote-v12-christmas-2027"),
+        ("v13", "lordchrist-quote-v13-christmas-2027"),
     ],
 )
 def test_v11_v12_effect_witness_requires_exact_intent(
