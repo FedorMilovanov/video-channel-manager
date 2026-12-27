@@ -1,0 +1,161 @@
+{
+  "sequence": 2,
+  "publication_id": "lordchrist-history-bunyan-barbados-1667",
+  "topic_kind": "historical_fact",
+  "title": "1667 год: Данн и Хейнс приговорены к транспорту на Барбадос",
+  "lead": "Календарь заключённых Бедфордской окружной тюрьмы 1667 года заканчивается записью, которую легко пропустить: Джон Данн и Томас Хейнс должны быть отправлены на Барбадос по приказу судей четвертьсессионного суда 20 июля. В том же списке числится узник Джон Беньян.",
+  "sections": [
+    {
+      "section_id": "order",
+      "heading": "Приказ о транспорте",
+      "paragraphs": [
+        "Архив Бедфордшира описывает документ HSA1667/W/58: календарь заключённых окружной тюрьмы 1667 года, последняя запись которого гласит, что Джон Данн и Томас Хейнс должны быть «отправлены на Барбадос по приказу скамьи на общих квартальных сессиях двадцатого дня июля». Фраза коротка, как приговор: имя, место ссылки, дата приказа.",
+        "Те же имена встречаются пятью годами позже в календаре 1672 года: «John Bunnyon» значится среди содержащихся по writ of significavit рядом с Данном, Саймоном и Томасом Хейнсами. Тюремные списки связывают две даты одной компанией узников совести."
+      ]
+    },
+    {
+      "section_id": "list",
+      "heading": "Беньян в списке 1667 года",
+      "paragraphs": [
+        "Архив отмечает рядом: Джон Беньян также числится заключённым в это время, заключённым за «проступок». В 1667 году его имя ещё не соседствует с транспортным приговором Данна и Хейнса, но общий список показывает, как одна тюрьма держала и тех, кого ссылали, и тех, кого оставляли под significavit.",
+        "Кембриджская глава о Бедфордской тюрьме ставит это в институциональную перспективу: независимая церковь Гиффорда в Бедфорде, к которой Беньян присоединился в 1653 году, жила под тем же законодательством, что и списки 1667 и 1672 годов."
+      ]
+    },
+    {
+      "section_id": "provenance",
+      "heading": "Как списки едва не ушли в макулатуру",
+      "paragraphs": [
+        "У архива есть и вторая история: собрание документов 1653–1688 годов было куплено Бедфордширским архивным управлением летом 1934 года в рассрочку у дилера Роберта Роули, который, по его словам, купил их у «торговца макулатурой». Документы шерифа и ассизов едва не рассеялись по частным рукам и рынку.",
+        "Строго говоря, это публичные записи: часть из них сделана для шерифа к ассизам, часть подана клерку мира. Власти решили не настаивать на передаче в национальное хранилище, и списки остались в Бедфордшире — включая тот, где Данна и Хейнса отправляют на Барбадос."
+      ]
+    }
+  ],
+  "evidence_boundary": "Запись о транспорте и присутствие Беньяна в списке 1667 года приведены по описанию Bedfordshire Archives (HSA1667/W/58); список 1672 года — по описанию HSA1672/W/20; происхождение собрания — по той же архивной справке.",
+  "claims": [
+    {
+      "claim_id": "claim-as2-transported-barbados-order",
+      "claim_text": "Календарь заключённых Бедфордской тюрьмы 1667 года (HSA1667/W/58) заканчивается записью: Джон Данн и Томас Хейнс должны быть отправлены на Барбадос по приказу судей 20 июля.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-bunyan-bedfordshire-hsa1667-v3",
+        "src-bunyan-bedfordshire-hsa1672"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-bunyan-1667-listed",
+      "claim_text": "В том же списке 1667 года Джон Беньян числится заключённым за «проступок»; в 1672 году он записан как «John Bunnyon» среди содержащихся по significavit.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-bunyan-bedfordshire-hsa1667-v3",
+        "src-bunyan-cambridge-prison"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-gaol-records-provenance",
+      "claim_text": "Собрание тюремных документов 1653–1688 годов куплено Бедфордширским архивом в 1934 году у дилера Роберта Роули, купившего их у торговца макулатурой.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-bunyan-bedfordshire-hsa1667-v3",
+        "src-bunyan-bedfordshire-hsa1672"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-transport-archive-eval",
+      "claim_text": "Архивные списки сохраняют обе стороны гонения — и ссылку Данна и Хейнса, и тюремное содержание Беньяна; такая рамка чтения принадлежит архивной публикации документа.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-bunyan-bedfordshire-hsa1667-v3",
+        "src-bunyan-cambridge-prison"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as2-transported-barbados-order"
+    ],
+    "lead_claim_ids": [
+      "claim-as2-transported-barbados-order",
+      "claim-as2-bunyan-1667-listed"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as2-transported-barbados-order"
+    ],
+    "sections": [
+      {
+        "section_id": "order",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-transported-barbados-order"
+          ],
+          [
+            "claim-as2-transported-barbados-order",
+            "claim-as2-bunyan-1667-listed"
+          ]
+        ]
+      },
+      {
+        "section_id": "list",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-bunyan-1667-listed"
+          ],
+          [
+            "claim-as2-bunyan-1667-listed",
+            "claim-as2-transport-archive-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "provenance",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-gaol-records-provenance"
+          ],
+          [
+            "claim-as2-gaol-records-provenance",
+            "claim-as2-transport-archive-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Приказ о транспорте 20 июля, присутствие Беньяна в списках 1667 и 1672 годов и происхождение собрания описаны по архивным справкам Бедфордшира.",
+    "participant_position": "Нонконформисты Бедфордшира исповедовали верность своей вере под угрозой ссылки и тюрьмы, а не ради неё.",
+    "editorial_evaluation": "«Блаженны изгнанные за правду» (Мф 5:10). Одна строка тюремного списка — Данн и Хейнс на Барбадос — учит читать архив как молитвенник гонимых.",
+    "scripture_refs": [
+      "Мф 5:10",
+      "2 Тим 3:12"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 2,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}
