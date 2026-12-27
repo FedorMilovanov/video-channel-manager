@@ -211,6 +211,14 @@ def test_validated_base_cannot_change_before_claim(repository):
             "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/ledger.json",
             "legendary-poet/quiz-releases/legendary-poet-borodino-mamluks-quiz-20261209/dispatches",
         ),
+        (
+            "lord-god-strength",
+            "state/lordchrist-telegram",
+            "hymns-cycle-2027-01-christmas-v1",
+            "hymnsforgod-silent-night-1818",
+            "hymnsforgod/cycle-2027-01-redated/ledger.json",
+            "hymnsforgod/cycle-2027-01-redated/dispatches",
+        ),
     ],
 )
 def test_paths_bind_existing_lane(project, branch, release, publication, ledger, evidence):
