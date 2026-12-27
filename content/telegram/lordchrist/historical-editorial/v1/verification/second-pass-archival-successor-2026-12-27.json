@@ -1,0 +1,281 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-second-pass-verification",
+  "schema_version": 1,
+  "verification_id": "lordchrist-history-cycle-2027-02-archival-successor-v1-second-pass-20261227",
+  "owning_issue": 561,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "cycle_id": "history-cycle-2027-02-archival-successor-v1",
+  "checked_on": "2026-12-27",
+  "method": "independent_web_recheck_rebound_to_successors_2027_catalog",
+  "second_pass_reviewed_urls": 24,
+  "second_pass_unique_urls": 24,
+  "provider_write_performed": false,
+  "impact_counts": {
+    "confirm": 16,
+    "deepen": 8,
+    "qualify": 0
+  },
+  "entries": [
+    {
+      "sequence": 1,
+      "url": "https://archive.org/stream/bim_eighteenth-century_an-enquiry-into-the-obli_carey-william_1792/bim_eighteenth-century_an-enquiry-into-the-obli_carey-william_1792_djvu.txt",
+      "publication_ids": [
+        "lordchrist-history-carey-enquiry-1792"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 2,
+      "url": "https://archive.org/details/bim_eighteenth-century_an-enquiry-into-the-obli_carey-william_1792",
+      "publication_ids": [
+        "lordchrist-history-carey-enquiry-1792"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 3,
+      "url": "https://bmsworldmission.org/origins",
+      "publication_ids": [
+        "lordchrist-history-carey-enquiry-1792"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 4,
+      "url": "https://content.www.wellcomecollection.org/works/ev8wpye6",
+      "publication_ids": [
+        "lordchrist-history-fuller-acceptation-1785"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 5,
+      "url": "https://catalog.folger.edu/record/855626",
+      "publication_ids": [
+        "lordchrist-history-fuller-acceptation-1785"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 6,
+      "url": "https://academic.oup.com/book/4320/chapter-abstract/146235575",
+      "publication_ids": [
+        "lordchrist-history-fuller-acceptation-1785"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 7,
+      "url": "https://bedsarchivescat.bedford.gov.uk/Details/archive/110061210",
+      "publication_ids": [
+        "lordchrist-history-bunyan-prison-writings"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 8,
+      "url": "https://www.cambridge.org/core/books/abs/bedford-prison-16601877/john-bunyan-16601688/A53CEF7BF3CA56D4B8D9182A13C1E3F3",
+      "publication_ids": [
+        "lordchrist-history-bunyan-prison-writings"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 9,
+      "url": "https://celm.folger.edu/introductions/BunyanJohn.html",
+      "publication_ids": [
+        "lordchrist-history-bunyan-prison-writings"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 10,
+      "url": "https://www.cambridge.org/core/journals/church-history/article/adoniram-judsons-burmese-bible-dependency-and-development/28713DAF10C3B9FD4491EABC8B7291F1",
+      "publication_ids": [
+        "lordchrist-history-judson-burmese-bible"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 11,
+      "url": "https://tufs.repo.nii.ac.jp/records/11248",
+      "publication_ids": [
+        "lordchrist-history-judson-burmese-bible"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 12,
+      "url": "https://www.cambridge.org/core/journals/harvard-theological-review/article/abs/nineteenthcentury-new-england-exegete-abroad-adoniram-judson-and-the-burmese-bible/F071D56C5D785F21238CDEE27DADA06E",
+      "publication_ids": [
+        "lordchrist-history-judson-burmese-bible"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 13,
+      "url": "https://www.loc.gov/loc/lcib/9707/tyndale.html",
+      "publication_ids": [
+        "lordchrist-history-tyndale-englishing"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 14,
+      "url": "https://searcharchives.bl.uk/catalog/040-002030439",
+      "publication_ids": [
+        "lordchrist-history-tyndale-englishing"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 15,
+      "url": "https://www.cambridge.org/core/books/abs/cambridge-history-of-medieval-english-literature/englishing-the-bible-10661549/BDFB47E34323199AE2D8A8A10C6FF032",
+      "publication_ids": [
+        "lordchrist-history-tyndale-englishing"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 16,
+      "url": "https://princetonseminaryarchives.libraryhost.com/repositories/2/top_containers/31097?page=1",
+      "publication_ids": [
+        "lordchrist-history-stam-manuscripts"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 17,
+      "url": "https://history.state.gov/historicaldocuments/frus1934v03/ch8",
+      "publication_ids": [
+        "lordchrist-history-stam-manuscripts"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 18,
+      "url": "https://history.state.gov/historicaldocuments/frus1934v03/d380",
+      "publication_ids": [
+        "lordchrist-history-stam-manuscripts"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 19,
+      "url": "https://pages.uoregon.edu/sshoemak/323/texts/schleitheim.htm",
+      "publication_ids": [
+        "lordchrist-history-sattler-schleitheim-1527"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 20,
+      "url": "https://www.cambridge.org/core/journals/church-history/article/abs/revolution-and-the-swiss-brethren-the-case-of-michael-sattler/2F968C8752AB1A316A6EBE269CF310EC",
+      "publication_ids": [
+        "lordchrist-history-sattler-schleitheim-1527"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 21,
+      "url": "https://digitale-sammlungen.de/de/details/bsb00112324",
+      "publication_ids": [
+        "lordchrist-history-sattler-schleitheim-1527"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 22,
+      "url": "https://www.spurgeon.org/resource-library/sermons/place-for-the-word/",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-place-word"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 23,
+      "url": "https://www.spurgeon.org/blog/spurgeon-on-expositional-preaching",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-place-word"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 24,
+      "url": "https://www.spurgeon.org/books/lectures-to-my-students",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-place-word"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    }
+  ],
+  "post_coverage": {
+    "lordchrist-history-carey-enquiry-1792": 3,
+    "lordchrist-history-fuller-acceptation-1785": 3,
+    "lordchrist-history-bunyan-prison-writings": 3,
+    "lordchrist-history-judson-burmese-bible": 3,
+    "lordchrist-history-tyndale-englishing": 3,
+    "lordchrist-history-stam-manuscripts": 3,
+    "lordchrist-history-sattler-schleitheim-1527": 3,
+    "lordchrist-history-spurgeon-place-word": 3
+  },
+  "conclusions": {
+    "lordchrist-history-carey-enquiry-1792": "CONFIRM_WITH_BOUNDARY: полный текст памфлета 1792 года (IA) и история BMS подтверждают пост; характеристика «отец современного миссионерства» атрибутирована историографии общества.",
+    "lordchrist-history-fuller-acceptation-1785": "CONFIRM_WITH_BOUNDARY: выходные данные 1785 года подтверждены Wellcome и Folger (ECCO); образ Фуллера-секретаря принадлежит традиции BMS и помечен атрибуцией.",
+    "lordchrist-history-bunyan-prison-writings": "CONFIRM_WITH_BOUNDARY: тюремный список HSA1672/W/20 («John Bunnyon») и список лицензий 1 мая 1672 года у CELM подтверждают пост; рукописная судьба — по CELM.",
+    "lordchrist-history-judson-burmese-bible": "CONFIRM_WITH_BOUNDARY: сравнение молитвы Господней 1776/1812/1817/1832 и Библия 1840 года — по де Йонгу (2024); мемуары Энн Джадсон — по записи TUFS (4-е изд., 1830).",
+    "lordchrist-history-tyndale-englishing": "CONFIRM_WITH_BOUNDARY: Вормс 1526, издание 1534 и казнь 6 октября 1536 года подтверждены LOC и BL; цифра 83% атрибутирована Дэниеллу.",
+    "lordchrist-history-stam-manuscripts": "CONFIRM_WITH_BOUNDARY: состав принстонского собрания (1927–1938) и мемориалы 1934 года подтверждены описью семинарии; телеграммы FRUS (11–17 декабря 1934) фиксируют захват и поиски.",
+    "lordchrist-history-sattler-schleitheim-1527": "CONFIRM_WITH_BOUNDARY: конференция 24 февраля 1527 года, Семь статей и рецепция (Цвингли 1527, печать 1533, Кальвин 1544) — по изданию Университета Орегона и BSB; мученичество передано традицией Ван Брагта.",
+    "lordchrist-history-spurgeon-place-word": "CONFIRM_WITH_BOUNDARY: дата 8 апреля 1883 года, текст Ин 8:37 и Шестичастная структура «мест Слова» подтверждены изданием Metropolitan Tabernacle Pulpit, том 44."
+  }
+}

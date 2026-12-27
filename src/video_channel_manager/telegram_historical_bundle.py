@@ -130,15 +130,17 @@ class HistoricalEditorialBundleManifestV1(BaseModel):
     source_registry_sha256: str = Field(pattern=SHA_RE)
     theology_profile_path: str = Field(min_length=5, max_length=300)
     theology_profile_sha256: str = Field(pattern=SHA_RE)
-    posts: tuple[HistoricalPostRefV1, ...] = Field(min_length=9, max_length=9)
+    # Successor bundles must mirror their predecessor's publication count:
+    # eight for the archival lane, nine for the standard cycles.
+    posts: tuple[HistoricalPostRefV1, ...] = Field(min_length=8, max_length=9)
 
     @model_validator(mode="after")
     def bundle_contract(self) -> "HistoricalEditorialBundleManifestV1":
-        if [post.sequence for post in self.posts] != list(range(1, 10)):
-            raise ValueError("historical bundle post sequence must be exactly 1..9")
-        if len({post.publication_id for post in self.posts}) != 9:
+        if [post.sequence for post in self.posts] != list(range(1, len(self.posts) + 1)):
+            raise ValueError("historical bundle post sequence must be exactly 1..N")
+        if len({post.publication_id for post in self.posts}) != len(self.posts):
             raise ValueError("historical bundle publication ids must be unique")
-        if len({post.path for post in self.posts}) != 9:
+        if len({post.path for post in self.posts}) != len(self.posts):
             raise ValueError("historical bundle post paths must be unique")
         return self
 

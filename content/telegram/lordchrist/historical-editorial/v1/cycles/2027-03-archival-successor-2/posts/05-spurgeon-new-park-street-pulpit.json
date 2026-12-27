@@ -1,0 +1,162 @@
+{
+  "sequence": 5,
+  "publication_id": "lordchrist-history-spurgeon-new-park-street-pulpit",
+  "topic_kind": "historical_fact",
+  "title": "1855 год: одна проповедь в неделю — и шестьдесят три тома",
+  "lead": "С 1855 года Сперджен каждую неделю редактировал и издавал одну из своих многочисленных проповедей; в конце года они собирались в годовой том. Практика продолжалась тридцать семь лет до его смерти в 1892 году, а издатель продолжил её ещё двадцать пять лет — всего шестьдесят три тома.",
+  "sections": [
+    {
+      "section_id": "weekly",
+      "heading": "Недельная проповедь",
+      "paragraphs": [
+        "Статья Spurgeon Library описывает предприятие: начиная с 1855 года Сперджен редактировал и издавал по одной недельной проповеди из множества произнесённых, а в конце года все они собирались в годовой том. Так продолжалось 37 лет до его смерти в 1892 году.",
+        "Проповедь — событие одного утра; недельное издание превращало событие в библиотеку. Читатель, никогда не слышавший Сперджена в Табернакле, встречал его каждую неделю на бумаге — в том же ритме, в каком город слышал его голос."
+      ]
+    },
+    {
+      "section_id": "volumes",
+      "heading": "Шестьдесят три тома",
+      "paragraphs": [
+        "После смерти Сперджена его издатель Passmore & Alabaster продолжил практику ещё на 25 лет, пока нехватка бумаги от Первой мировой войны не положила предприятию конец в 1917 году. В итоге вышло 63 тома проповедей принца проповедников.",
+        "63 тома — это не полнота записей: множество проповедей так и осталось неопубликованным при жизни и после смерти. Недописанная полнота при полной издательской дисциплине — точный портрет предприятия: печаталась лучшая одна проповедь из многих."
+      ]
+    },
+    {
+      "section_id": "return",
+      "heading": "Возвращение в печать",
+      "paragraphs": [
+        "Статья 2024 года объявляет о переиздании: в партнёрстве с Мидвестернской семинарией Reformation Heritage Book предпринимает переиздание проповедей Сперджена, и осенью выходят первые тома — New Park Street Pulpit, тома 1–6, с четырьмя дальнейшими наборами в ближайшие годы.",
+        "Автор статьи, Джефф Чанг, предлагает читать Сперджена прежде всего как верного излагателя Писания: «непоколебимая приверженность точному изложению» видна в трёх обязательствах — изучении, точной экспозиции и проповеди Христа. Оценка принадлежит Чангу и приводится с атрибуцией."
+      ]
+    }
+  ],
+  "evidence_boundary": "История недельных изданий, 63 томов и переиздания приведена по статье Spurgeon Library (2024); примеры проповедей по недельной практике — по библиотеке текстов Metropolitan Tabernacle Pulpit.",
+  "claims": [
+    {
+      "claim_id": "claim-as2-spurgeon-weekly-1855",
+      "claim_text": "С 1855 года Сперджен каждую неделю редактировал и издавал одну проповедь; в конце года они собирались в годовой том, и практика продолжалась 37 лет до его смерти в 1892 году.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-publication",
+        "src-spurgeon-straightway"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-spurgeon-63-volumes",
+      "claim_text": "Издатель Passmore & Alabaster продолжал издание ещё 25 лет после смерти Сперджена до 1917 года; всего вышло 63 тома проповедей.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-publication",
+        "src-spurgeon-schedule",
+        "src-spurgeon-straightway"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-spurgeon-republication",
+      "claim_text": "В 2024 году объявлено о переиздании проповедей Сперджена: первые тома New Park Street Pulpit (1–6) выходят осенью с дальнейшими наборами в ближайшие годы.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-spurgeon-publication",
+        "src-spurgeon-straightway"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-spurgeon-publication-eval",
+      "claim_text": "Джефф Чанг предлагает читать Сперджена как верного излагателя Писания с тремя обязательствами — изучением, точной экспозицией и проповедью Христа; тезис принадлежит автору статьи.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-spurgeon-publication",
+        "src-spurgeon-schedule"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as2-spurgeon-weekly-1855"
+    ],
+    "lead_claim_ids": [
+      "claim-as2-spurgeon-weekly-1855",
+      "claim-as2-spurgeon-63-volumes"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as2-spurgeon-63-volumes"
+    ],
+    "sections": [
+      {
+        "section_id": "weekly",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-spurgeon-weekly-1855"
+          ],
+          [
+            "claim-as2-spurgeon-weekly-1855",
+            "claim-as2-spurgeon-publication-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "volumes",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-spurgeon-63-volumes"
+          ],
+          [
+            "claim-as2-spurgeon-63-volumes",
+            "claim-as2-spurgeon-republication"
+          ]
+        ]
+      },
+      {
+        "section_id": "return",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-spurgeon-republication"
+          ],
+          [
+            "claim-as2-spurgeon-republication",
+            "claim-as2-spurgeon-publication-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Недельные издания с 1855 года, 63 тома до 1917 года и переиздание 2024 года описаны по статье Spurgeon Library.",
+    "participant_position": "Сперджен исповедовал, что проповедник обязан не только произносить, но и точно излагать Писание — в изучении, экспозиции и проповеди Христа.",
+    "editorial_evaluation": "«Что слышал от меня при многих свидетелях, то передай верным людям» (2 Тим 2:2). Недельная проповедь в печати учит кафедру: слово, сказанное однажды, обязано быть сохранено точно.",
+    "scripture_refs": [
+      "2 Тим 2:2",
+      "2 Тим 3:16"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 9,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

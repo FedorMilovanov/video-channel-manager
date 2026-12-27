@@ -1,0 +1,313 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-second-pass-verification",
+  "schema_version": 1,
+  "verification_id": "lordchrist-history-cycle-2027-03-christmas-successor-2-v1-second-pass-20261227",
+  "owning_issue": 561,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "cycle_id": "history-cycle-2027-03-christmas-successor-2-v1",
+  "checked_on": "2026-12-27",
+  "method": "independent_web_recheck_rebound_to_successors_2027_catalog",
+  "second_pass_reviewed_urls": 27,
+  "second_pass_unique_urls": 27,
+  "provider_write_performed": false,
+  "impact_counts": {
+    "confirm": 18,
+    "deepen": 9,
+    "qualify": 0
+  },
+  "entries": [
+    {
+      "sequence": 1,
+      "url": "https://github.com/FedorMilovanov/Research/blob/main/%D0%91%D0%98%D0%9E%D0%93%D0%A0%D0%90%D0%A4%D0%98%D0%98/%D0%A1%D1%82%D0%B5%D0%B2%D0%B5%D0%BD%20%D0%A7%D0%B0%D1%80%D0%BD%D0%BE%D0%BA/09_JOHNSON_FUNERAL_SERMON_1680_PRIMARY_TRANSCRIPTION.md",
+      "publication_ids": [
+        "lordchrist-history-charnock-johnson-funeral-1680"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 2,
+      "url": "https://en.wikisource.org/wiki/Dictionary_of_National_Biography,_1885-1900/Veel,_Edward",
+      "publication_ids": [
+        "lordchrist-history-charnock-johnson-funeral-1680"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 3,
+      "url": "https://catalog.folger.edu/record/533300",
+      "publication_ids": [
+        "lordchrist-history-charnock-johnson-funeral-1680"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 4,
+      "url": "https://www.columbia.edu/cu/lweb/digital/collections/cul/texts/ldpd_6177199_003/ldpd_6177199_003.pdf",
+      "publication_ids": [
+        "lordchrist-history-charnock-library-auction-1680"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 5,
+      "url": "https://catalog.folger.edu/record/470309",
+      "publication_ids": [
+        "lordchrist-history-charnock-library-auction-1680"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 6,
+      "url": "https://www.grubstreetproject.net/publications/R35069/",
+      "publication_ids": [
+        "lordchrist-history-charnock-library-auction-1680"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 7,
+      "url": "https://commons.wikimedia.org/wiki/File:The_sayings_of_that_reverend..._1680_(IA_bim_early-english-books-1641-1700_the-sayings-of-that-reve_charnock-stephen_1680).pdf",
+      "publication_ids": [
+        "lordchrist-history-charnock-sayings-broadside-1680"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 8,
+      "url": "https://www.spurgeon.org/resource-library/sermons/sovereign-grace-and-mans-responsibility/",
+      "publication_ids": [
+        "lordchrist-history-charnock-sayings-broadside-1680"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 9,
+      "url": "https://www.spurgeon.org/resource-library/sermons/place-for-the-word/",
+      "publication_ids": [
+        "lordchrist-history-charnock-sayings-broadside-1680"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 10,
+      "url": "https://collections.britishart.yale.edu/catalog/tms:32743",
+      "publication_ids": [
+        "lordchrist-history-charnock-crosby-hall"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 11,
+      "url": "https://www.cambridge.org/core/books/abs/national-covenant-and-the-solemn-league-and-covenant-16601696/act-of-uniformity-and-the-great-ejection/53D564A744EF64DB8C07D7099A0C5A1C",
+      "publication_ids": [
+        "lordchrist-history-charnock-crosby-hall"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 12,
+      "url": "https://www.spurgeon.org/blog/how-spurgeon-scheduled-his-week",
+      "publication_ids": [
+        "lordchrist-history-charnock-crosby-hall"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 13,
+      "url": "https://ora.ox.ac.uk/objects/uuid:136e619f-e86b-4184-a247-1bc6c6a81b64",
+      "publication_ids": [
+        "lordchrist-history-charnock-army-chaplains-question"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 14,
+      "url": "https://academic.oup.com/oxford-dictionary-of-national-biography/reference/63486/reference-article-abstract/579804638",
+      "publication_ids": [
+        "lordchrist-history-charnock-army-chaplains-question"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 15,
+      "url": "https://www.english-heritage.org.uk/learn/histories/the-english-civil-wars-history-and-stories/the-english-civil-wars/",
+      "publication_ids": [
+        "lordchrist-history-charnock-army-chaplains-question"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 16,
+      "url": "https://www.digitalpuritan.net/details/completeworksof01char",
+      "publication_ids": [
+        "lordchrist-history-charnock-works-afterlife-1682-1864"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 17,
+      "url": "https://en.wikisource.org/wiki/Dictionary_of_National_Biography,_1885-1900/Charnock,_Stephen",
+      "publication_ids": [
+        "lordchrist-history-charnock-works-afterlife-1682-1864"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 18,
+      "url": "https://archive.org/details/bim_eighteenth-century_an-enquiry-into-the-obli_carey-william_1792",
+      "publication_ids": [
+        "lordchrist-history-charnock-works-afterlife-1682-1864"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 19,
+      "url": "https://www.spurgeon.org/wp-content/uploads/2020/03/The_Cholera_Year_in_London.pdf",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-cholera-year-autobiography"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 20,
+      "url": "https://www.spurgeon.org/blog/spurgeon-and-the-cholera-outbreak-of-1854",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-cholera-year-autobiography"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 21,
+      "url": "https://wellcomecollection.org/works/dx4prdbj",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-cholera-year-autobiography"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 22,
+      "url": "https://www.gty.org/library/sermons-library/41-85/the-fitting-end-to-marks-gospel",
+      "publication_ids": [
+        "lordchrist-history-macarthur-fitting-end-mark"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 23,
+      "url": "https://shop.gty.org/library/questions/QA83/why-are-you-compelled-to-preach-verse-by-verse-through-books-of-the-bible-unlike-other-notable-preachers-such-as-c-h-spurgeon",
+      "publication_ids": [
+        "lordchrist-history-macarthur-fitting-end-mark"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 24,
+      "url": "https://www.gracechurch.org/about/history",
+      "publication_ids": [
+        "lordchrist-history-macarthur-fitting-end-mark"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    },
+    {
+      "sequence": 25,
+      "url": "https://www.npg.org.uk/collections/search/portrait/mw137411/Stephen-Charnock",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-bunyan-charnock-portraits"
+      ],
+      "grade_assessment": "B+",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 26,
+      "url": "https://commons.wikimedia.org/wiki/File:Portrait_of_C._H._Spurgeon_(4671161).jpg",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-bunyan-charnock-portraits"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "confirm"
+    },
+    {
+      "sequence": 27,
+      "url": "https://commons.wikimedia.org/wiki/File:Portrait_of_John_Bunyan_(4672796).jpg",
+      "publication_ids": [
+        "lordchrist-history-spurgeon-bunyan-charnock-portraits"
+      ],
+      "grade_assessment": "A",
+      "review_status": "reviewed",
+      "impact": "deepen"
+    }
+  ],
+  "post_coverage": {
+    "lordchrist-history-charnock-johnson-funeral-1680": 3,
+    "lordchrist-history-charnock-library-auction-1680": 3,
+    "lordchrist-history-charnock-sayings-broadside-1680": 3,
+    "lordchrist-history-charnock-crosby-hall": 3,
+    "lordchrist-history-charnock-army-chaplains-question": 3,
+    "lordchrist-history-charnock-works-afterlife-1682-1864": 3,
+    "lordchrist-history-spurgeon-cholera-year-autobiography": 3,
+    "lordchrist-history-macarthur-fitting-end-mark": 3,
+    "lordchrist-history-spurgeon-bunyan-charnock-portraits": 3
+  },
+  "conclusions": {
+    "lordchrist-history-charnock-johnson-funeral-1680": "CONFIRM_WITH_BOUNDARY: существование полной транскрипции проповеди Джонсона зафиксировано в репозитории; статус Вила — по DNB; детали текста проповеди в пост не выносятся.",
+    "lordchrist-history-charnock-library-auction-1680": "CONFIRM_WITH_BOUNDARY: аукцион 4 октября 1680 года, бесплатная раздача каталогов и роль Миллингтона приведены по записи Folger (Wing C3707) с её собственной оговоркой о поставщике записи.",
+    "lordchrist-history-charnock-sayings-broadside-1680": "CONFIRM_WITH_BOUNDARY: дата 27 июля принадлежит листу Сноудена (R35069); день смерти как факт всех свидетельств не утверждается — граница заявлена в посте.",
+    "lordchrist-history-charnock-crosby-hall": "CONFIRM_WITH_BOUNDARY: гравюра Говлетта 1819 года описана по записи YCBA; закон 1662 года и масштаб изгнания — по главе Уолтерса (Cambridge, 2022).",
+    "lordchrist-history-charnock-army-chaplains-question": "CONFIRM_WITH_BOUNDARY: диссертация Лоуренс (DPhil 1982, ~280 капелланов, индекс) описана по записи ORA; принадлежность Чарнока к капелланам не утверждается.",
+    "lordchrist-history-charnock-works-afterlife-1682-1864": "CONFIRM_WITH_BOUNDARY: посмертные издания с 1682 года — по записи Folger; собрание Ничоля 1864 года и статьи DNB/ODNB заявлены на уровне каталогизированных записей.",
+    "lordchrist-history-spurgeon-cholera-year-autobiography": "CONFIRM_WITH_BOUNDARY: глава XXXIII «Автобиографии», стих Псалма 90 в окне и голос У. Форда приведены по тексту Spurgeon Library (2020).",
+    "lordchrist-history-macarthur-fitting-end-mark": "CONFIRM_WITH_BOUNDARY: проповедь 41-85 (5 июня 2011), воспоминание о феврале 1969 года и основание метода приведены по тексту GTY и истории церкви.",
+    "lordchrist-history-spurgeon-bunyan-charnock-portraits": "CONFIRM_WITH_BOUNDARY: гравюра Уайта 1684 года и дар 1931 года — по записи NPG; страницы Commons при проверке не открылись — валлийские портреты заявлены на уровне каталога с явной границей."
+  }
+}

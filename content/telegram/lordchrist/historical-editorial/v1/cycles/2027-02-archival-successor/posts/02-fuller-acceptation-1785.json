@@ -1,0 +1,161 @@
+{
+  "sequence": 2,
+  "publication_id": "lordchrist-history-fuller-acceptation-1785",
+  "topic_kind": "biography",
+  "title": "1785 год: Фуллер издаёт трактат о вере, достойной Евангелия",
+  "lead": "Эндрю Фуллер (1754–1815), английский баптистский пастор, в 1785 году издал трактат «Евангелие Христа, достойное всякого принятия». Полное название книги само формулирует её тему: природа веры во Христа и обязанность тех, к кому приходит Евангелие, — полностью верить и сердцем одобрять всё, что Бог открыл.",
+  "sections": [
+    {
+      "section_id": "book",
+      "heading": "Книга 1785 года",
+      "paragraphs": [
+        "Трактат Фуллера вышел в Нортгемптоне в 1785 году: напечатан Т. Дайси и продавался в Лондоне, Бристоле и Шеффилде — библиографическая запись Wellcome сохраняет полный выходные данные с именами книготорговцев. Книга написана пастором, для которого богословие веры было не абстракцией, а предметом пасторской ответственности перед слушателями.",
+        "Фуллер жил в 1754–1815 годах и принадлежал к поколению английских баптистов, которое на рубеже XVIII–XIX веков соединило богословскую работу с миссионерской организацией. Его трактат 1785 года принадлежит к этому контексту: он написан до основания миссионерского общества и потому показывает идейную почву, из которой выросла организация."
+      ]
+    },
+    {
+      "section_id": "duty",
+      "heading": "Обязанность верить",
+      "paragraphs": [
+        "Подзаголовок трактата определяет его задачу с предельной прямотой: рассматриваются «природа веры во Христа» и «обязанность тех, где приходит Евангелие, в этом деле». Фуллер ставит вопрос не о том, может ли человек верить, когда Бог открывает Себя, а о том, что он обязан верить — полностью и сердечно.",
+        "Такая постановка характерна для богословия, которое не разделяет весть и отклик: обязанность человека соответствует ясности того, что Бог открыл. Для читателя XVIII века это был спор о природе веры в приходской практике — кого считать верующим и как учить согрешающего слушателя."
+      ]
+    },
+    {
+      "section_id": "organizer",
+      "heading": "Пастор-организатор",
+      "paragraphs": [
+        "Историография BMS описывает Фуллера как первого секретаря общества и неутомимого руководителя в Англии, разъезжавшего по стране ради миссионерского дела. Этот образ принадлежит традиции самого общества: оно чтит Фуллера прежде всего как организатора и администратора миссии, а не только как автора богословских трактатов.",
+        "Соединение двух сторон — богослова 1785 года и секретаря общества 1790-х — и есть исторический портрет Фуллера. Он показывает, как трактат о вере и практическая организация оказались связаны у одного человека: убеждение в обязанности верить превращалось в письма, поездки и сборы для миссии."
+      ]
+    }
+  ],
+  "evidence_boundary": "Выходные данные и тема трактата приведены по библиографической записи Wellcome Collection (ECCO) и оглавлению читателя по ранней евангелической традиции; характеристика Фуллера как секретаря BMS принадлежит историографии общества и помечена атрибуцией.",
+  "claims": [
+    {
+      "claim_id": "claim-as-fuller-book-1785",
+      "claim_text": "Трактат Эндрю Фуллера «Евангелие Христа, достойное всякого принятия» напечатан в 1785 году в Нортгемптоне (Т. Дайси) с продажей в Лондоне, Бристоле и Шеффилде.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-wellcome-1785",
+        "src-fuller-oup-reader"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-fuller-duty",
+      "claim_text": "Полное название трактата определяет его тему: природа веры во Христа и обязанность тех, к кому приходит Евангелие, полностью верить и сердечно одобрять всё, что Бог открыл.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-wellcome-1785",
+        "src-fuller-oup-reader"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-fuller-secretary-eval",
+      "claim_text": "Историография BMS описывает Фуллера как первого секретаря общества и неутомимого руководителя миссионерского дела в Англии; этот образ принадлежит традиции самого общества.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-bms-origins",
+        "src-fuller-oup-reader"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-fuller-dates",
+      "claim_text": "Эндрю Фуллер жил в 1754–1815 годах и был английским баптистским пастором и богословом.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-fuller-wellcome-1785",
+        "src-fuller-oup-reader"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as-fuller-duty"
+    ],
+    "lead_claim_ids": [
+      "claim-as-fuller-book-1785",
+      "claim-as-fuller-duty"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as-fuller-book-1785"
+    ],
+    "sections": [
+      {
+        "section_id": "book",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-fuller-book-1785"
+          ],
+          [
+            "claim-as-fuller-dates",
+            "claim-as-fuller-book-1785"
+          ]
+        ]
+      },
+      {
+        "section_id": "duty",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-fuller-duty"
+          ],
+          [
+            "claim-as-fuller-duty",
+            "claim-as-fuller-dates"
+          ]
+        ]
+      },
+      {
+        "section_id": "organizer",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-fuller-secretary-eval"
+          ],
+          [
+            "claim-as-fuller-secretary-eval",
+            "claim-as-fuller-duty"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Publication данных трактата 1785 года и его полная тема зафиксированы библиографической записью Wellcome; Фуллер как организатор миссии описан историографией BMS.",
+    "participant_position": "Фуллер утверждал, что человек обязан полностью верить и сердечно одобрять всё, что Бог открыл во Христе, — вера есть долг отклика на ясную весть.",
+    "editorial_evaluation": "Писание соединяет весть и веру: «Вера от слышания, а слышание от слова Божия» (Рим 10:17); «Ибо вы спасены благодатью через веру» (Еф 2:8). Трактат Фуллера напоминает: благодать не отменяет обязанности верить, а учреждает её.",
+    "scripture_refs": [
+      "Рим 10:17",
+      "Еф 2:8"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 2,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

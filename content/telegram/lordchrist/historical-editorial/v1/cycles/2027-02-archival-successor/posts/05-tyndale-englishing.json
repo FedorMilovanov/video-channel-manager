@@ -1,0 +1,161 @@
+{
+  "sequence": 5,
+  "publication_id": "lordchrist-history-tyndale-englishing",
+  "topic_kind": "historical_fact",
+  "title": "Тиндейл: английский Новый Завет, напечатанный в тайне в Вормсе",
+  "lead": "В 1526 году в Вормсе тайно вышел карманный Новый Завет Уильяма Тиндейла — первый печатный Новый Завет по-английски, напечатанный не в Англии Генриха VIII, а в Германии. Переводчик был осуждён как еретик и казнён в 1536 году; его текст пережил сожжение и лёг в основание позднейших английских Библий.",
+  "sections": [
+    {
+      "section_id": "worms",
+      "heading": "Карманный Завет из Вормса",
+      "paragraphs": [
+        "Издание 1526 года было карманным и тайным: Тиндейл перевёл Новый Завет с греческого и напечатал его в Вормсе, потому что в Англии такой перевод был запрещён. Лондонская коллекция LOC описывает это издание как первое, напечатанное по-английски, — и подчёркивает именно германскую, нелегальную для Англии типографию.",
+        "Судьба перевода началась раньше Вормса: незаконченный коло́ньский фрагмент 1525 года — единственный известный фрагмент этого издания — показывает, как работа над английским текстом срывалась ещё до печати. Перевод рождался между Кёльном и Вормсом, в гонке с властями и цензорами."
+      ]
+    },
+    {
+      "section_id": "languages",
+      "heading": "С греческого и с еврейского",
+      "paragraphs": [
+        "Метод Тиндейла был филологическим: Новый Завет переводился с греческого — издание 1526 года затем было переработано в антверпенском издании 1534 года, чей титульный лист гласит «тщательно исправлено и сверено с греческим», — а Пятикнижие (1530) переводилось с еврейского. Точность к оригинальным языкам и ясность для читателя были для него двумя сторонами одного ремесла.",
+        "За этим стояла убеждённость, которую биограф Дэниелл формулирует как стремление, чтобы «мальчик, ведущий плуг», знал Писание больше самого папы. Тиндейл, учившийся в Оксфорде (1506 — как минимум до 1515 года) в годы, когда действовал запрет Арундела 1408 года на английский перевод Библии, строил перевод именно против этой монополии латинской Вульгаты."
+      ]
+    },
+    {
+      "section_id": "survival",
+      "heading": "Казнь и текст, который пережил её",
+      "paragraphs": [
+        "Тиндейл был предан англичанином за плату, осуждён как еретик и казнён 6 октября 1536 года: привязан к столбу, удушен верёвкой и сожжён у замка близ Брюсселя. Его преступление, по формуле LOC, состояло в переводе Писания с греческого и еврейского на народный английский, чтобы простые люди читали Библию сами.",
+        "Биограф Дэниелл подсчитал, что 83% Нового Завета Библии короля Иакова (1611) дословно принадлежит Тиндейлу. Цифра принадлежит Дэниеллу и приводится как его оценка; но сам факт зависимости авторизованной версии 1611 года от тайного вормсайского издания 1526 года признаётся всеми: сожжённые книги оказались прочнее костра."
+      ]
+    }
+  ],
+  "evidence_boundary": "Вормсайское издание 1526 года, коло́ньский фрагмент 1525 года, антверпенское издание 1534 года и казнь 6 октября 1536 года приведены по очерку Библиотеки Конгресса (1997) и архивной записи Британской библиотеки; цифра 83% атрибутирована Дэниеллу.",
+  "claims": [
+    {
+      "claim_id": "claim-as-tyndale-1526-worms",
+      "claim_text": "Новый Завет Тиндейла — первый печатный английский Новый Завет — вышел в 1526 году карманным изданием в Вормсе, тайно, вне Англии Генриха VIII.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-tyndale-british-library",
+        "src-tyndale-loc"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-tyndale-languages",
+      "claim_text": "Тиндейл переводил с оригиналов: Новый Завет с греческого (1526; переработанное издание 1534 года в Антверпене) и Пятикнижие с еврейского (1530).",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-tyndale-loc",
+        "src-tyndale-british-library"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-tyndale-execution",
+      "claim_text": "Тиндейл был предан англичанином за плату, осуждён как еретик и казнён 6 октября 1536 года у замка близ Брюсселя.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-tyndale-loc",
+        "src-tyndale-british-library",
+        "src-tyndale-cambridge-englishing"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-tyndale-83-percent",
+      "claim_text": "Биограф Дэниелл оценил зависимость Библии короля Иакова (1611) от Тиндейла в 83% Нового Завета; цифра принадлежит Дэниеллу и приводится как его оценка.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-tyndale-loc"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as-tyndale-1526-worms"
+    ],
+    "lead_claim_ids": [
+      "claim-as-tyndale-1526-worms",
+      "claim-as-tyndale-execution"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as-tyndale-1526-worms"
+    ],
+    "sections": [
+      {
+        "section_id": "worms",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-tyndale-1526-worms"
+          ],
+          [
+            "claim-as-tyndale-1526-worms",
+            "claim-as-tyndale-languages"
+          ]
+        ]
+      },
+      {
+        "section_id": "languages",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-tyndale-languages"
+          ],
+          [
+            "claim-as-tyndale-languages",
+            "claim-as-tyndale-1526-worms"
+          ]
+        ]
+      },
+      {
+        "section_id": "survival",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-tyndale-execution"
+          ],
+          [
+            "claim-as-tyndale-83-percent",
+            "claim-as-tyndale-execution"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Вормсайское издание 1526 года, переработанное издание 1534 года, Пятикнижие 1530 года и казнь 6 октября 1536 года зафиксированы очерком LOC и архивными записями Британской библиотеки.",
+    "participant_position": "Тиндейл исповедовал, что Писание должно быть доступно народу на его языке, а перевод обязан быть точен к греческому и еврейскому оригиналам.",
+    "editorial_evaluation": "«Слово Твое — светильник ноге моей и свет стезе моей» (Пс 118:105). Тиндейл напоминает Церкви: верность тексту и ясность для слушателя — не соперники, а одно ремесло.",
+    "scripture_refs": [
+      "Пс 118:105",
+      "2 Тим 3:16"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 9,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

@@ -1,0 +1,162 @@
+{
+  "sequence": 6,
+  "publication_id": "lordchrist-history-charnock-works-afterlife-1682-1864",
+  "topic_kind": "historical_fact",
+  "title": "1682–1864 годы: посмертная жизнь книг Чарнока",
+  "lead": "Посмертные издания Чарнока начались в 1682 году, а полное собрание его сочинений в редакции Ничоля вышло в 1864-м. Две справочные биографии — Блейки в DNB и Гривз в ODNB — проводят Чарнока через национальные словари той же эпохи.",
+  "sections": [
+    {
+      "section_id": "posthumous",
+      "heading": "Издания с 1682 года",
+      "paragraphs": [
+        "Каталог Фолджера фиксирует посмертную издательскую историю: «Existence of God» Чарнока начинает ряд изданий 1682 года — через два года после смерти автора. Лондонская печать не ждала столетия, чтобы вернуть проповедника читателям.",
+        "Ряд продолжается через реестр Stationers' Company и аукционные каталоги: книги Чарнока регистрируются, переиздаются и распродаются как живой товар, а не как памятник. Посмертная жизнь начинается как коммерция и только потом становится каноном."
+      ]
+    },
+    {
+      "section_id": "nichol",
+      "heading": "Собрание Ничоля 1864 года",
+      "paragraphs": [
+        "Полное собрание сочинений Чарнока в редакции Джеймса Ничоля (1864) каталогизировано как Complete Works — издание, через которое викторианский читатель встретил нонконформиста XVII века. Первый том собрания доступен в цифровой библиотеке Digital Puritan.",
+        "Между листом Сноудена 1680 года и томом Ничоля 1864 года — почти два столетия переизданий. Собрание замыкает круг: проповедник, хоронимый уличным листом, становится классиком в полном собрании."
+      ]
+    },
+    {
+      "section_id": "dictionaries",
+      "heading": "DNB и ODNB",
+      "paragraphs": [
+        "Статья Уильяма Блейки в «Dictionary of National Biography» и статья Гривза в «Oxford Dictionary of National Biography» — две справочные биографии, через которые Чарнок входит в национальную биографику. Словарный жанр сжимает жизнь до дат, мест и трудов — и тем фиксирует канон.",
+        "Читатель этих статей получает Чарнока уже отфильтрованного: кембриджский сизар, изгнанный служитель, автор «Existence of God». Словари не доказывают деталей, но решают, какие детали вообще будут знать следующие поколения."
+      ]
+    }
+  ],
+  "evidence_boundary": "Посмертные издания с 1682 года приведены по записи Folger; собрание Ничоля 1864 года — по его каталогизированной записи; статьи DNB (Блейки) и ODNB (Гривз) заявлены на уровне идентичности записей.",
+  "claims": [
+    {
+      "claim_id": "claim-cs2-posthumous-1682",
+      "claim_text": "Посмертные издания Чарнока начались в 1682 году; каталог Фолджера фиксирует запись «Existence of God» в этом ряду.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-existence-1682-folger",
+        "src-charnock-johnson-funeral-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-nichol-1864-edition",
+      "claim_text": "Полное собрание сочинений Чарнока в редакции Ничоля вышло в 1864 году и каталогизировано как Complete Works (первый том).",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-works-nichol-1864",
+        "src-charnock-existence-1682-folger"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-dnb-odnb-entries",
+      "claim_text": "Статьи Блейки в DNB и Гривза в ODNB — две национальные справочные биографии Чарнока.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-dnb-blaikie",
+        "src-charnock-odnb-greaves",
+        "src-charnock-works-nichol-1864"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-canon-path-eval",
+      "claim_text": "От листа 1680 года до собрания 1864 года Чарнок проходит путь от погребального отклика к канону; эту дугу прочерчивает издательская история, а не один редактор.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-charnock-works-nichol-1864",
+        "src-charnock-johnson-funeral-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs2-posthumous-1682"
+    ],
+    "lead_claim_ids": [
+      "claim-cs2-posthumous-1682",
+      "claim-cs2-nichol-1864-edition"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs2-posthumous-1682"
+    ],
+    "sections": [
+      {
+        "section_id": "posthumous",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-posthumous-1682"
+          ],
+          [
+            "claim-cs2-posthumous-1682",
+            "claim-cs2-dnb-odnb-entries"
+          ]
+        ]
+      },
+      {
+        "section_id": "nichol",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-nichol-1864-edition"
+          ],
+          [
+            "claim-cs2-nichol-1864-edition",
+            "claim-cs2-canon-path-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "dictionaries",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-dnb-odnb-entries"
+          ],
+          [
+            "claim-cs2-dnb-odnb-entries",
+            "claim-cs2-canon-path-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Посмертные издания 1682 года описаны по каталогу Фолджера; собрание Ничоля 1864 года и словарные статьи заявлены по их каталогизированным записям.",
+    "participant_position": "Издатели Чарнока исповедовали на практике: рукописи служителя Церкви не умирают вместе с ним, а служат дальше.",
+    "editorial_evaluation": "«Что ты слышал от меня... то передай верным людям» (2 Тим 2:2). Путь от листа 1680 года к собранию 1864 года — урок Церкви о передаче слова через поколения.",
+    "scripture_refs": [
+      "2 Тим 2:2",
+      "Пс 145:4"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 12,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

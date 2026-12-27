@@ -1,0 +1,163 @@
+{
+  "sequence": 5,
+  "publication_id": "lordchrist-history-charnock-army-chaplains-question",
+  "topic_kind": "biography",
+  "title": "Армейский капеллан Чарнок? Вопрос, который ставит индекс Лоуренс",
+  "lead": "Оксфордская диссертация Энн Лоуренс «Parliamentary army chaplains, 1642–51» (1982) идентифицировала около 280 капелланов парламентских армий и свела их биографии в индекс. Принадлежал ли к ним Чарнок — вопрос, который этот индекс позволяет проверять, а не закрывать.",
+  "sections": [
+    {
+      "section_id": "context",
+      "heading": "Войны, где религия была в центре",
+      "paragraphs": [
+        "Английские гражданские войны 1642–1651 годов — три войны Англии в составе Войн трёх королевств — сплетали политику, религию и экономику: пуритане искали простого общинного богослужения, а корона воспринималась как покровительница высокой церкви и католического влияния. Чарнок поступил в Кембридж в год начала войны.",
+        "Религия в парламентских армиях была не украшением, а предметом управления: капелланы снабжали войска проповедью, а командование — дисциплиной и легитимностью. Именно эту повседневную работу и реконструирует диссертация Лоуренс."
+      ]
+    },
+    {
+      "section_id": "thesis",
+      "heading": "Диссертация 1982 года",
+      "paragraphs": [
+        "Энн Лоуренс защитила DPhil на историческом факультете Оксфорда в 1982 году; тема — карьеры капелланов парламентских армий 1642–1651 годов в свете обобщений историков. Диссертация оцифрована Оксфордским университетским архивом при поддержке доктора Леонарда Полонского в 2014 году.",
+        "Главный текст диссертации посвящён общим вопросам карьер капелланов и религии в парламентских силах; биографический индекс вынесен в приложение. Структура работы повторяет её вопрос: сначала люди поимённо, потом — обобщения."
+      ]
+    },
+    {
+      "section_id": "index",
+      "heading": "280 имён",
+      "paragraphs": [
+        "Индекс идентифицирует около 280 капелланов и кратко излагает их биографии поимённо. Для биографа Чарнока это инструмент проверки: армейское служение молодого выпускника Кембриджа (MA 1649) может подтверждаться или сниматься записью в индексе, а не пересказом.",
+        "Пост потому ставит вопрос, а не решает его: до прямой записи в индексе любое утверждение «Чарнок был армейским капелланом» остаётся гипотезой. Индекс Лоуренс — граница между гипотезой и фактом."
+      ]
+    }
+  ],
+  "evidence_boundary": "Периодизация войн и религиозные причины приведены по очерку English Heritage; диссертация Лоуренс, её объём (~280 капелланов) и индекс — по записи Oxford Research Archive. Принадлежность Чарнока к капелланам в пост не утверждается.",
+  "claims": [
+    {
+      "claim_id": "claim-cs2-civil-wars-context",
+      "claim_text": "Английские гражданские войны 1642–1651 годов сплетали политику и религию; пуритане искали простого общинного богослужения.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-edgehill-heritage",
+        "src-charnock-laurence-thesis",
+        "src-charnock-johnson-funeral-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-laurence-thesis-1982",
+      "claim_text": "Энн Лоуренс защитила DPhil в Оксфорде в 1982 году; тема диссертации — «Parliamentary army chaplains, 1642–51».",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-laurence-thesis",
+        "src-charnock-edgehill-heritage",
+        "src-charnock-existence-1682-folger"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-laurence-index-280",
+      "claim_text": "Биографический индекс диссертации идентифицирует около 280 парламентских капелланов с краткими биографиями.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-laurence-thesis",
+        "src-charnock-johnson-funeral-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-charnock-chaplaincy-open-eval",
+      "claim_text": "Приписывать Чарноку армейское капелланство без записи в индексе нельзя: пост ставит проверяемый вопрос, а не решает его.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-charnock-laurence-thesis",
+        "src-charnock-edgehill-heritage"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs2-civil-wars-context"
+    ],
+    "lead_claim_ids": [
+      "claim-cs2-civil-wars-context",
+      "claim-cs2-laurence-thesis-1982"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs2-civil-wars-context"
+    ],
+    "sections": [
+      {
+        "section_id": "context",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-civil-wars-context"
+          ],
+          [
+            "claim-cs2-civil-wars-context",
+            "claim-cs2-laurence-thesis-1982"
+          ]
+        ]
+      },
+      {
+        "section_id": "thesis",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-laurence-thesis-1982"
+          ],
+          [
+            "claim-cs2-laurence-thesis-1982",
+            "claim-cs2-laurence-index-280"
+          ]
+        ]
+      },
+      {
+        "section_id": "index",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-laurence-index-280"
+          ],
+          [
+            "claim-cs2-laurence-index-280",
+            "claim-cs2-charnock-chaplaincy-open-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Контекст войн описан по English Heritage; диссертация и индекс Лоуренс — по записи Oxford Research Archive (1982).",
+    "participant_position": "Капелланы парламентских армий исповедовали, что проповедь в войске — часть его дисциплины, а не частное благочестие солдат.",
+    "editorial_evaluation": "«Будьте мне свидетелями» (Деян 1:8). Индекс из 280 имён учит историка Церкви: сначала поимённая проверка, потом — выводы о биографиях.",
+    "scripture_refs": [
+      "Деян 1:8",
+      "2 Тим 2:2"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 9,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

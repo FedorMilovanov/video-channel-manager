@@ -1,0 +1,161 @@
+{
+  "sequence": 3,
+  "publication_id": "lordchrist-history-bms-calendar-1942",
+  "topic_kind": "mission_history",
+  "title": "Календарь BMS 1942 года: миссия учит помнить по неделям",
+  "lead": "К 150-летию Баптистского миссионерского общества (BMS) в 1942 году издательство Carey Press выпустило календарь только для служителей: событие на каждую неделю года и адресный материал к нему. Среди дат — открытие церкви Лал-Базар в Калькутте 1 января 1809 года и день, когда Кэри предложил себя комитету.",
+  "sections": [
+    {
+      "section_id": "calendar",
+      "heading": "Календарь для служителей",
+      "paragraphs": [
+        "Календарь событий истории BMS, изданный «только для служителей и никому другому» и не продававшийся в розницу, помогал пасторам каждую неделю рассказывать своей пастве об одном эпизоде истории общества. Предисловие честно признаёт: «всё ещё могут быть неточности; слово исправления будет принято с благодарностью».",
+        "Издание приурочено к празднованию 150-летия общества в 1942 году и сопровождается новыми публикациями — популярной историей, кантатой, детской книгой и страницами истории баптистов. Девиз календаря сформулирован как цепочка: «праздновать — значит освящать; освящать — значит благовествовать»."
+      ]
+    },
+    {
+      "section_id": "lalbazaar",
+      "heading": "Церковь Лал-Базар",
+      "paragraphs": [
+        "Календарь рассказывает: церковь Кэри в Лал-Базаре, Калькутта, запланированная в 1805 году, построенная за 3200 фунтов и открытая для служб 1 января 1809 года, была первой объединённой свободной церковью в Индии. Конгрегационалисты и баптисты основали её вместе, а позже, когда выросли собственные церкви, союз растворился.",
+        "Район Лал-Базара календарь описывает как «рассадник беззакония», а тройку из Серампура — Кэри, Маршмана и Уорда — ставит «прежде всего» основание и распространение церкви Христа по Индии и Азии. Дата 1 января 1809 года становится недельной темой для проповеди спустя 133 года."
+      ]
+    },
+    {
+      "section_id": "offering",
+      "heading": "9 января 1793 года",
+      "paragraphs": [
+        "Недельные события календаря под 9 января фиксируют две записи одного дня: Джон Томас появился поздно вечером на третьем заседании комитета BMS в Кеттеринге, и в тот же день Кэри предложил себя комитету для служения в Индии. Частная решимость и институциональное решение совпали в одной дате.",
+        "Календарь превращает архив в литургию памяти: каждая неделя — одна дата, один адрес. Общество, основанное в 1792 году, к 1942-му научилось рассказывать свою историю не книгой, а годом, проживаемым по неделям."
+      ]
+    }
+  ],
+  "evidence_boundary": "Выходные данные, предисловие и недельные события календаря приведены по самому изданию Carey Press 1942 года; контекст основания общества — по истории BMS.",
+  "claims": [
+    {
+      "claim_id": "claim-as2-bms-calendar-1942",
+      "claim_text": "Календарь событий истории BMS издан Carey Press к празднованию 150-летия общества в 1942 году только для служителей; предисловие признаёт возможные неточности.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-carey-bms-minute-record-v3",
+        "src-bms-origins"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-lal-bazaar-1809",
+      "claim_text": "Церковь Кэри в Лал-Базаре запланирована в 1805 году, построена за 3200 фунтов и открыта 1 января 1809 года; это первая объединённая свободная церковь Индии.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-carey-bms-minute-record-v3",
+        "src-bms-origins"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-carey-offered-1793",
+      "claim_text": "9 января 1793 года Джон Томас появился поздно вечером на третьем заседании комитета BMS в Кеттеринге, и в тот же день Кэри предложил себя комитету для служения в Индии.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-carey-bms-minute-record-v3",
+        "src-bms-origins"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as2-calendar-memory-eval",
+      "claim_text": "Календарь превращает историю общества в недельную дисциплину памяти; такая функция издания заявлена его предисловием и девизом «праздновать — значит освящать».",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-carey-bms-minute-record-v3",
+        "src-bms-origins"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as2-bms-calendar-1942"
+    ],
+    "lead_claim_ids": [
+      "claim-as2-lal-bazaar-1809",
+      "claim-as2-carey-offered-1793"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as2-bms-calendar-1942"
+    ],
+    "sections": [
+      {
+        "section_id": "calendar",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-bms-calendar-1942"
+          ],
+          [
+            "claim-as2-bms-calendar-1942",
+            "claim-as2-calendar-memory-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "lalbazaar",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-lal-bazaar-1809"
+          ],
+          [
+            "claim-as2-lal-bazaar-1809",
+            "claim-as2-calendar-memory-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "offering",
+        "paragraph_claim_ids": [
+          [
+            "claim-as2-carey-offered-1793"
+          ],
+          [
+            "claim-as2-carey-offered-1793",
+            "claim-as2-bms-calendar-1942"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Издание календаря 1942 года, открытие церкви Лал-Базар 1 января 1809 года и события 9 января 1793 года описаны по изданию Carey Press и истории BMS.",
+    "participant_position": "Кэри и его коллеги исповедовали, что церковь в Индии должна искать и спасать потерянное, а память о миссии — часть благовестия.",
+    "editorial_evaluation": "«Помните наставников ваших» (Евр 13:7). Календарь 1942 года учит Церковь простому искусству: помнить по неделям, чтобы не забывать по привычке.",
+    "scripture_refs": [
+      "Евр 13:7",
+      "Пс 77:4"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 5,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}
