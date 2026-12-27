@@ -1882,6 +1882,31 @@ def _evaluate_quote_batch(
     )
 
 
+def _quiz_ledger_terminal(ledger: GenericPublicationLedger) -> bool:
+    return bool(ledger.entries) and all(
+        entry.state in {"published", "skipped"} and entry.provider_effect != "may_exist"
+        for entry in ledger.entries.values()
+    )
+
+
+def _quiz_successor_activation(client: GitHubClient) -> dict[str, Any] | None:
+    candidate = _read_optional_repo_json(client, QUIZ_ACTIVATION_PATH, ref=STATE_BRANCH)
+    if candidate is None:
+        return None
+    if (
+        set(candidate) != {"schema_name", "schema_version", "series_id", "release_digest", "automatic_execution"}
+        or candidate.get("schema_name") != "video-channel-manager.lordchrist-quiz-activation"
+        or type(candidate.get("schema_version")) is not int
+        or candidate["schema_version"] != 1
+        or candidate.get("automatic_execution") is not True
+        or not isinstance(candidate.get("series_id"), str)
+        or _QUIZ_SERIES_RE.fullmatch(candidate["series_id"]) is None
+        or not isinstance(candidate.get("release_digest"), str)
+    ):
+        return None
+    return candidate
+
+
 def _evaluate_quiz(
     client: GitHubClient,
     *,
@@ -1914,6 +1939,24 @@ def _evaluate_quiz(
     ledger = GenericPublicationLedger.model_validate(
         _read_repo_json(client, f"{QUIZ_DIRECTORY}/{series_id}-ledger.json", ref=STATE_BRANCH)
     )
+    if _quiz_ledger_terminal(ledger):
+        # The scheduled writer may have prepared the successor pointer into
+        # protected state after this series went terminal; its digest is
+        # still re-derived against the main runtime below.
+        successor = _quiz_successor_activation(client)
+        if successor is not None and successor.get("series_id") != series_id:
+            activation = successor
+            series_id = successor["series_id"]
+            try:
+                ledger = GenericPublicationLedger.model_validate(
+                    _read_repo_json(client, f"{QUIZ_DIRECTORY}/{series_id}-ledger.json", ref=STATE_BRANCH)
+                )
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    return DispatchDecision(
+                        lane="quiz", action="noop", reason="future_successor_not_registered", publication_id=None
+                    )
+                raise
     if ledger.release_id == f"{series_id}-v1":
         runtime_rel = f"{QUIZ_DIRECTORY}/{series_id}-runtime.json"
     elif ledger.release_id == f"{series_id}-v2":

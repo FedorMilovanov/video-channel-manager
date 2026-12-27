@@ -1040,6 +1040,240 @@ def test_preflight_rejects_series_ids_that_cannot_be_recovered(
         preflight_future_quiz(**args)
 
 
+def _terminalize_ledger(path: Path) -> None:
+    ledger = json.loads(path.read_text(encoding="utf-8"))
+    for entry in ledger["entries"].values():
+        entry["state"] = "skipped"
+        entry["provider_effect"] = "impossible"
+        entry["message_id"] = None
+        entry["message_url"] = None
+    path.write_text(json.dumps(ledger), encoding="utf-8")
+
+
+def test_preflight_accepts_writer_prepared_state_pointer(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+) -> None:
+    args, calls, _release = ready
+    state_pointer = args["state_checkout"] / quiz.STATE_LEDGER_PREFIX / "active-series.json"
+    state_pointer.parent.mkdir(parents=True, exist_ok=True)
+    state_pointer.write_bytes(args["activation_path"].read_bytes())
+    args["activation_path"] = state_pointer
+    result = preflight_future_quiz(**args)
+    assert result.series_id == args["series_id"]
+    assert calls == ["review", "history"]
+
+
+def test_resolve_activation_path_state_pointer_only_after_terminal(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
+) -> None:
+    from video_channel_manager.lordchrist_quiz_preflight import resolve_activation_path
+
+    _args, _calls, _release = ready
+    _activation, runtime, _ledger = future_data
+    runtime_path = tmp_path / "series-05-runtime.json"
+    runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+    monkeypatch.setattr(quiz, "_select_future_series_runtime_path", lambda *_a: runtime_path)
+    state_root = tmp_path / "state"
+    ledger_path = state_root / quiz.series_ledger_relative_path("lordchrist-quiz-series-05")
+    ledger_path.parent.mkdir(parents=True)
+    ledger_path.write_text(json.dumps(_ledger), encoding="utf-8")
+    state_pointer = state_root / quiz.STATE_LEDGER_PREFIX / "active-series.json"
+    state_pointer.parent.mkdir(parents=True, exist_ok=True)
+    state_pointer.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.lordchrist-quiz-activation",
+                "schema_version": 1,
+                "series_id": "lordchrist-quiz-series-06",
+                "release_digest": "sha256:" + "b" * 64,
+                "automatic_execution": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    main_path = tmp_path / "active-series.json"
+    assert resolve_activation_path(runtime=tmp_path, state_checkout=state_root) == main_path
+    _terminalize_ledger(ledger_path)
+    assert resolve_activation_path(runtime=tmp_path, state_checkout=state_root) == state_pointer
+    state_pointer.unlink()
+    assert resolve_activation_path(runtime=tmp_path, state_checkout=state_root) == main_path
+
+
+def test_future_series_preparation_lifecycle(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
+) -> None:
+    from video_channel_manager.lordchrist_quiz_preflight import future_series_preparation
+
+    args, _calls, release = ready
+    _activation, runtime, _ledger = future_data
+    runtime_path = tmp_path / "series-05-runtime.json"
+    runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+    monkeypatch.setattr(quiz, "_select_future_series_runtime_path", lambda *_a: runtime_path)
+    state_root = args["state_checkout"]
+    before = datetime(2026, 12, 20, tzinfo=UTC)
+    assert future_series_preparation(state_checkout=state_root, now=before) is None
+    ledger_path = state_root / quiz.series_ledger_relative_path("lordchrist-quiz-series-05")
+    _terminalize_ledger(ledger_path)
+    prep = future_series_preparation(state_checkout=state_root, now=before)
+    assert prep is not None and prep["status"] == "prepare"
+    assert prep["series_id"] == "lordchrist-quiz-series-06"
+    assert prep["release_digest"] == release.digest
+    assert prep["confirm"] == f"REGISTER:@lordchrist:lordchrist-quiz-series-06:{release.digest}"
+    blocked = future_series_preparation(state_checkout=state_root, now=release.items[0].scheduled_at)
+    assert blocked is not None and blocked["status"] == "blocked"
+    successor_ledger = state_root / quiz.series_ledger_relative_path("lordchrist-quiz-series-06")
+    successor_ledger.parent.mkdir(parents=True, exist_ok=True)
+    successor_ledger.write_text("{}", encoding="utf-8")
+    assert future_series_preparation(state_checkout=state_root, now=before) is None
+
+
+def test_quiz_workflow_prepares_successor_under_writer_lock() -> None:
+    text = (Path(__file__).resolve().parents[1] / ".github/workflows/lordchrist-quiz-series-04-poster.yml").read_text(
+        encoding="utf-8"
+    )
+    assert text.count("resolve_activation_path") >= 2
+    assert 'future_series_preparation(state_checkout=Path(".state/lordchrist")' in text
+    assert "Prepare exact future quiz successor after predecessor terminal (no poll)" in text
+    assert "python -m video_channel_manager.lordchrist_quiz_preflight" in text
+    assert "group: lordchrist-telegram-publisher" in text
+
+
+def test_successor_preparation_edge_branches(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
+) -> None:
+    from video_channel_manager.lordchrist_quiz_preflight import (
+        activation_pointer_bytes,
+        future_series_preparation,
+        resolve_activation_path,
+    )
+
+    payload = json.loads(activation_pointer_bytes("lordchrist-quiz-series-06", "sha256:" + "c" * 64))
+    assert payload["series_id"] == "lordchrist-quiz-series-06" and payload["automatic_execution"] is True
+    args, _calls, release = ready
+    _activation, runtime, _ledger = future_data
+    runtime_path = tmp_path / "series-05-runtime.json"
+    runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+    state_root = args["state_checkout"]
+    before = datetime(2026, 12, 20, tzinfo=UTC)
+    ledger_path = state_root / quiz.series_ledger_relative_path("lordchrist-quiz-series-05")
+    _terminalize_ledger(ledger_path)
+
+    def broken_select(*_a: Any) -> Path:
+        raise RuntimeError("runtime selection unavailable")
+
+    monkeypatch.setattr(quiz, "_select_future_series_runtime_path", broken_select)
+    assert future_series_preparation(state_checkout=state_root, now=before) is None
+    monkeypatch.setattr(quiz, "_select_future_series_runtime_path", lambda *_a: runtime_path)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        future_series_preparation(state_checkout=state_root, now=datetime(2026, 12, 20))
+
+    def broken_bundle(_series: Any) -> None:
+        raise ValueError("no bundle")
+
+    monkeypatch.setattr(quiz, "_load_series_bundle", broken_bundle)
+    prep = future_series_preparation(state_checkout=state_root, now=before)
+    assert prep is not None and prep["status"] == "blocked" and "bundle unavailable" in prep["reason"]
+    monkeypatch.setattr(quiz, "_load_series_bundle", lambda _s: (None, release))
+
+    def reject_history(*_a: Any) -> None:
+        raise ValueError("history nope")
+
+    monkeypatch.setattr(quiz, "check_future_quiz_history", reject_history)
+    prep = future_series_preparation(state_checkout=state_root, now=before)
+    assert prep is not None and prep["status"] == "blocked" and "history check failed" in prep["reason"]
+    args["activation_path"].write_text("not json", encoding="utf-8")
+    assert future_series_preparation(state_checkout=state_root, now=before) is None
+    assert resolve_activation_path(runtime=tmp_path, state_checkout=state_root) == args["activation_path"]
+
+
+def test_future_series_preparation_series_99_blocked(
+    ready: tuple[dict[str, Any], list[str], GenericReleaseQueue],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    future_data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
+) -> None:
+    from video_channel_manager.lordchrist_quiz_preflight import future_series_preparation
+
+    args, _calls, _release = ready
+    _activation, runtime, ledger = future_data
+    runtime_path = tmp_path / "series-05-runtime.json"
+    runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+    monkeypatch.setattr(quiz, "_select_future_series_runtime_path", lambda *_a: runtime_path)
+    pointer = json.loads(args["activation_path"].read_text(encoding="utf-8"))
+    pointer["series_id"] = "lordchrist-quiz-series-99"
+    args["activation_path"].write_text(json.dumps(pointer), encoding="utf-8")
+    ledger99 = args["state_checkout"] / quiz.series_ledger_relative_path("lordchrist-quiz-series-99")
+    ledger99.parent.mkdir(parents=True, exist_ok=True)
+    ledger99.write_text(json.dumps(ledger), encoding="utf-8")
+    _terminalize_ledger(ledger99)
+    prep = future_series_preparation(state_checkout=args["state_checkout"], now=datetime(2026, 12, 20, tzinfo=UTC))
+    assert prep is not None and prep["status"] == "blocked" and "series 99" in prep["reason"]
+
+
+def test_require_tracked_future_source_state_pointer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from video_channel_manager import telegram_multichannel_cli as multichannel_cli
+    from video_channel_manager.lordchrist_quiz_preflight import (
+        _state_activation_path,
+        require_tracked_future_source,
+    )
+
+    runtime = tmp_path / "runtime"
+    state_root = tmp_path / "state"
+    monkeypatch.setattr(quiz, "QUIZ_DIR", runtime)
+    monkeypatch.setattr(quiz, "ARCHIVED_QUIZ_DIR", runtime / "archived-old-queues")
+    profile_path = runtime / "profile.json"
+    binding_path = runtime / "binding.json"
+    monkeypatch.setattr(quiz, "PROFILE_PATH", profile_path)
+    monkeypatch.setattr(quiz, "BINDING_PATH", binding_path)
+    series_id = "lordchrist-quiz-series-06"
+    for path in (
+        runtime / "active-series.json",
+        quiz.series_spec_path(series_id),
+        quiz.series_runtime_path(series_id),
+        runtime / f"{series_id}-editorial-signoff.json",
+        profile_path,
+        binding_path,
+        quiz.spec_path("lordchrist-quiz-book-without-gods-name"),
+    ):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}", encoding="utf-8")
+    state_pointer = _state_activation_path(state_root)
+    state_pointer.parent.mkdir(parents=True, exist_ok=True)
+    state_pointer.write_text("{}", encoding="utf-8")
+    tracked: set[str] = set()
+
+    def fake_state_git(root: Path, *args: str) -> str:
+        relative = args[-1]
+        return f"H {relative}" if relative in tracked else ""
+
+    monkeypatch.setattr(multichannel_cli, "_state_git", fake_state_git)
+    relative = quiz.STATE_LEDGER_PREFIX + "/active-series.json"
+    tracked.add(relative)
+    for path in (
+        runtime / "active-series.json",
+        quiz.series_spec_path(series_id),
+        quiz.series_runtime_path(series_id),
+        runtime / f"{series_id}-editorial-signoff.json",
+        profile_path,
+        binding_path,
+        quiz.spec_path("lordchrist-quiz-book-without-gods-name"),
+    ):
+        tracked.add(path.absolute().relative_to(runtime.absolute()).as_posix())
+    require_tracked_future_source(runtime, series_id, state_pointer, state_root)
+    tracked.discard(relative)
+    with pytest.raises(ValueError, match="quiz state activation pointer"):
+        require_tracked_future_source(runtime, series_id, state_pointer, state_root)
+
+
 def test_registration_helpers_reject_non_future_series(tmp_path: Path) -> None:
     from video_channel_manager.lordchrist_quiz_preflight import (
         _require_pristine_future_registration,
