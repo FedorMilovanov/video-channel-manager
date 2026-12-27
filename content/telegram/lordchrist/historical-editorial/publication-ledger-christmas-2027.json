@@ -9,7 +9,22 @@
   "cycle_id": "history-cycle-2027-01-christmas-v1",
   "canary_publication_id": "lordchrist-history-spurgeon-emmanuel-1854",
   "canary_verified_at_utc": "2026-12-26T20:44:21.033501+00:00",
-  "successor_cycle_binding": null,
+  "successor_cycle_binding": {
+    "schema_name": "video-channel-manager.telegram-historical-successor-cycle-binding",
+    "schema_version": 1,
+    "current_release_id": "lordchrist-history-cycle-2027-01-christmas-live-v1",
+    "current_release_sha256": "sha256:328858ef23ea766e566b2b5add77f0ef108d721d9ed3d20f4dc855c955612d9d",
+    "current_cycle_id": "history-cycle-2027-01-christmas-v1",
+    "successor_cycle_id": "history-cycle-2027-02-christmas-successor-v1",
+    "successor_manifest_path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-02-christmas-successor/manifest.json",
+    "successor_manifest_git_blob_sha": "0b510284f9c3b2e4c26765efe5806634df17a0ae",
+    "successor_queue_sha256": "sha256:eea9c1fc64b97ee15211e7113a7a3b22b2ebe17c26c3352e2cfdde7a23e00118",
+    "successor_source_registry_sha256": "sha256:9881a88429879a7f56079d3b133b1ba14eb19af43b16709ae33f7e9653b7d5b0",
+    "successor_theology_profile_sha256": "sha256:ba7b2b1e4799fe67edef42b9c6f9598f93a782ec636cf17d8a70a2f8bbf1c405",
+    "verified_at_utc": "2026-12-27T11:06:41.250663+00:00",
+    "verified_by": "arena-agent-full-key-20261227",
+    "provider_write_performed": false
+  },
   "entries": {
     "lordchrist-history-spurgeon-emmanuel-1854": {
       "publication_id": "lordchrist-history-spurgeon-emmanuel-1854",

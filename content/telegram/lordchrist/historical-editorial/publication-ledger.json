@@ -1,37 +1,52 @@
 {
   "schema_name": "video-channel-manager.telegram-historical-production-ledger",
   "schema_version": 1,
-  "release_id": "lordchrist-history-cycle-2026-09-14-human-v2-live-v1",
-  "release_sha256": "sha256:bf2d601c2e6d3ac3c5030d95313c1636717a8121e3facc46a9dbf64e1c9a870a",
+  "release_id": "lordchrist-history-cycle-2026-12-v3-archival-live-v1",
+  "release_sha256": "sha256:d7786720aa29871f99149f923c09223b9aa5a7794eb80a83ec9c946577495deb",
   "owning_issue": 561,
   "project_key": "lord-god-strength",
   "channel_username": "@lordchrist",
-  "cycle_id": "history-cycle-2026-09-14-v2",
-  "canary_publication_id": "lordchrist-history-spurgeon-down-grade-1887-v2",
+  "cycle_id": "history-cycle-2026-12-v3-archival",
+  "canary_publication_id": "lordchrist-history-spurgeon-down-grade-1887-v3",
   "canary_verified_at_utc": null,
-  "successor_cycle_binding": null,
+  "successor_cycle_binding": {
+    "schema_name": "video-channel-manager.telegram-historical-successor-cycle-binding",
+    "schema_version": 1,
+    "current_release_id": "lordchrist-history-cycle-2026-12-v3-archival-live-v1",
+    "current_release_sha256": "sha256:d7786720aa29871f99149f923c09223b9aa5a7794eb80a83ec9c946577495deb",
+    "current_cycle_id": "history-cycle-2026-12-v3-archival",
+    "successor_cycle_id": "history-cycle-2027-02-archival-successor-v1",
+    "successor_manifest_path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-02-archival-successor/manifest.json",
+    "successor_manifest_git_blob_sha": "b515a94a8b11ffead43226587117c835e63ba748",
+    "successor_queue_sha256": "sha256:9b7bc3fba1d7b1e2ba6eaf08ab57534e55488e8487a170439f678110992fa6a6",
+    "successor_source_registry_sha256": "sha256:9881a88429879a7f56079d3b133b1ba14eb19af43b16709ae33f7e9653b7d5b0",
+    "successor_theology_profile_sha256": "sha256:ba7b2b1e4799fe67edef42b9c6f9598f93a782ec636cf17d8a70a2f8bbf1c405",
+    "verified_at_utc": "2026-12-27T11:06:40.598778+00:00",
+    "verified_by": "arena-agent-full-key-20261227",
+    "provider_write_performed": false
+  },
   "entries": {
-    "lordchrist-history-spurgeon-down-grade-1887-v2": {
-      "publication_id": "lordchrist-history-spurgeon-down-grade-1887-v2",
+    "lordchrist-history-bunyan-bedford-prison-v3": {
+      "publication_id": "lordchrist-history-bunyan-bedford-prison-v3",
       "sequence": 1,
-      "scheduled_date_moscow": "2026-09-07",
-      "state": "published",
-      "provider_effect": "verified",
-      "dispatch_mode": "manual_canary",
-      "workflow_run_id": "34161758154",
-      "workflow_run_attempt": "1",
-      "github_sha": "9eb93e63f1b987c9e141bbb8377189f6baad313f",
-      "document_sha256": "sha256:5b91561a0e50980845e99a95ee3b52ffeb4290a79ffb7c262636b83b04c91d6e",
-      "intent_created_at_utc": "2026-09-07T21:05:16.833353+00:00",
-      "published_at_utc": "2026-09-07T21:05:22.573861+00:00",
-      "message_id": 1515,
-      "message_url": "https://t.me/lordchrist/1515",
+      "scheduled_date_moscow": "2026-12-28",
+      "state": "pending",
+      "provider_effect": "impossible",
+      "dispatch_mode": null,
+      "workflow_run_id": null,
+      "workflow_run_attempt": null,
+      "github_sha": null,
+      "document_sha256": null,
+      "intent_created_at_utc": null,
+      "published_at_utc": null,
+      "message_id": null,
+      "message_url": null,
       "error": null
     },
-    "lordchrist-history-bunyan-bedford-prison-v2": {
-      "publication_id": "lordchrist-history-bunyan-bedford-prison-v2",
+    "lordchrist-history-judson-burmese-bible-v3": {
+      "publication_id": "lordchrist-history-judson-burmese-bible-v3",
       "sequence": 2,
-      "scheduled_date_moscow": "2026-09-14",
+      "scheduled_date_moscow": "2026-12-30",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -45,10 +60,10 @@
       "message_url": null,
       "error": null
     },
-    "lordchrist-history-judson-burmese-bible-v2": {
-      "publication_id": "lordchrist-history-judson-burmese-bible-v2",
+    "lordchrist-history-spurgeon-cholera-1854-v3": {
+      "publication_id": "lordchrist-history-spurgeon-cholera-1854-v3",
       "sequence": 3,
-      "scheduled_date_moscow": "2026-09-16",
+      "scheduled_date_moscow": "2027-01-02",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -62,10 +77,10 @@
       "message_url": null,
       "error": null
     },
-    "lordchrist-history-spurgeon-cholera-1854-v2": {
-      "publication_id": "lordchrist-history-spurgeon-cholera-1854-v2",
+    "lordchrist-history-carey-enquiry-missions-v3": {
+      "publication_id": "lordchrist-history-carey-enquiry-missions-v3",
       "sequence": 4,
-      "scheduled_date_moscow": "2026-09-19",
+      "scheduled_date_moscow": "2027-01-04",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -79,10 +94,10 @@
       "message_url": null,
       "error": null
     },
-    "lordchrist-history-carey-enquiry-missions-v2": {
-      "publication_id": "lordchrist-history-carey-enquiry-missions-v2",
+    "lordchrist-history-fuller-gospel-worthy-v3": {
+      "publication_id": "lordchrist-history-fuller-gospel-worthy-v3",
       "sequence": 5,
-      "scheduled_date_moscow": "2026-09-21",
+      "scheduled_date_moscow": "2027-01-06",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -96,10 +111,10 @@
       "message_url": null,
       "error": null
     },
-    "lordchrist-history-fuller-gospel-worthy-v2": {
-      "publication_id": "lordchrist-history-fuller-gospel-worthy-v2",
+    "lordchrist-history-tyndale-new-testament-1526-v3": {
+      "publication_id": "lordchrist-history-tyndale-new-testament-1526-v3",
       "sequence": 6,
-      "scheduled_date_moscow": "2026-09-23",
+      "scheduled_date_moscow": "2027-01-09",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -113,10 +128,10 @@
       "message_url": null,
       "error": null
     },
-    "lordchrist-history-tyndale-new-testament-1526-v2": {
-      "publication_id": "lordchrist-history-tyndale-new-testament-1526-v2",
+    "lordchrist-history-stam-china-december-1934-v3": {
+      "publication_id": "lordchrist-history-stam-china-december-1934-v3",
       "sequence": 7,
-      "scheduled_date_moscow": "2026-09-26",
+      "scheduled_date_moscow": "2027-01-11",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -130,27 +145,10 @@
       "message_url": null,
       "error": null
     },
-    "lordchrist-history-stam-china-december-1934-v2": {
-      "publication_id": "lordchrist-history-stam-china-december-1934-v2",
+    "lordchrist-history-sattler-schleitheim-1527-v3": {
+      "publication_id": "lordchrist-history-sattler-schleitheim-1527-v3",
       "sequence": 8,
-      "scheduled_date_moscow": "2026-09-28",
-      "state": "pending",
-      "provider_effect": "impossible",
-      "dispatch_mode": null,
-      "workflow_run_id": null,
-      "workflow_run_attempt": null,
-      "github_sha": null,
-      "document_sha256": null,
-      "intent_created_at_utc": null,
-      "published_at_utc": null,
-      "message_id": null,
-      "message_url": null,
-      "error": null
-    },
-    "lordchrist-history-sattler-schleitheim-1527-v2": {
-      "publication_id": "lordchrist-history-sattler-schleitheim-1527-v2",
-      "sequence": 9,
-      "scheduled_date_moscow": "2026-09-30",
+      "scheduled_date_moscow": "2027-01-13",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -164,8 +162,5 @@
       "message_url": null,
       "error": null
     }
-  },
-  "canary_transport_verified_at_utc": "2026-09-07T21:05:22.573861+00:00",
-  "canary_editorial_approved_at_utc": null,
-  "canary_editorial_approved_by": null
+  }
 }
