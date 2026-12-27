@@ -1211,19 +1211,15 @@ def test_future_series_preparation_series_99_blocked(
     pointer = json.loads(args["activation_path"].read_text(encoding="utf-8"))
     pointer["series_id"] = "lordchrist-quiz-series-99"
     args["activation_path"].write_text(json.dumps(pointer), encoding="utf-8")
-    ledger99 = state_root = args["state_checkout"] / quiz.series_ledger_relative_path("lordchrist-quiz-series-99")
+    ledger99 = args["state_checkout"] / quiz.series_ledger_relative_path("lordchrist-quiz-series-99")
     ledger99.parent.mkdir(parents=True, exist_ok=True)
     ledger99.write_text(json.dumps(ledger), encoding="utf-8")
     _terminalize_ledger(ledger99)
-    prep = future_series_preparation(
-        state_checkout=args["state_checkout"], now=datetime(2026, 12, 20, tzinfo=UTC)
-    )
+    prep = future_series_preparation(state_checkout=args["state_checkout"], now=datetime(2026, 12, 20, tzinfo=UTC))
     assert prep is not None and prep["status"] == "blocked" and "series 99" in prep["reason"]
 
 
-def test_require_tracked_future_source_state_pointer(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_require_tracked_future_source_state_pointer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from video_channel_manager import telegram_multichannel_cli as multichannel_cli
     from video_channel_manager.lordchrist_quiz_preflight import (
         _state_activation_path,
