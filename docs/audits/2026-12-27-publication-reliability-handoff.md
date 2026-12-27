@@ -62,3 +62,20 @@ Coordination evidence was posted to #1452:
 ## Next concrete step
 
 Coordinate one sequential-authorization fix in #1452 across admission, ledger initialization, intent preparation, direct transport and predecessor-chain validation. After the owner response, preserve only the minimal adapted security fixes/regressions on the current main-based lane. Do not restore old S06/S07 artifacts and do not treat #1394 as fully superseded until that unique security work is preserved or explicitly coordinated.
+
+## Independent baseline on current main
+
+Clean isolated `main` `46cef0d…` archive tests, with no real provider access or protected-state changes:
+
+- 147 collected; **146 passed, 1 skipped** across
+  `test_telegram_multichannel_transport.py`, `test_telegram_multichannel_state.py`,
+  `test_telegram_dispatch_claim.py`, `test_lordchrist_cross_track_effect_guard.py`,
+  and `test_lordchrist_quiz_execution_hold.py`.
+- Existing tests already cover single-attempt timeout classification, 429/ambiguous
+  response classification, competing/stale claims, CAS/stale snapshot rejection,
+  duplicate publication prevention, and unresolved cross-track effects.
+- This is focused existing-test evidence, not a complete lifecycle or full-CI proof.
+
+At the final remote recheck, `main` remained `46cef0d…`, #1452 remained `e87ebce…`,
+protected state remained `31b20f0…`, and this docs-only branch remained `8c3acec…`.
+No active #1451/#1452 files were edited.
