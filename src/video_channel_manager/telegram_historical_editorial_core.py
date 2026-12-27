@@ -482,9 +482,7 @@ class HistoricalEditorialQueueV1(BaseModel):
     def queue_shape(self) -> "HistoricalEditorialQueueV1":
         if [post.sequence for post in self.posts] != list(range(1, len(self.posts) + 1)):
             raise ValueError("historical queue sequences must be exactly 1..N")
-        if [post.release_offset_days for post in self.posts] != list(
-            CADENCE_RELEASE_OFFSETS[: len(self.posts)]
-        ):
+        if [post.release_offset_days for post in self.posts] != list(CADENCE_RELEASE_OFFSETS[: len(self.posts)]):
             raise ValueError("historical queue must encode the Monday/Wednesday/Saturday cadence offsets")
         if len({post.publication_id for post in self.posts}) != len(self.posts):
             raise ValueError("historical publication ids must be unique")
