@@ -1,0 +1,11 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-silent-night-1818",
+  "provider_payload_sha256": "sha256:18f8398955325658e8cef9d8609dcc4de362c0df0d9e3558841a337ab31477a7",
+  "intent_id": "protected-git-v1-122c86569589ad15e7ecd3b04cedbd0a",
+  "provider_effect": "confirmed_absent",
+  "retryable": true,
+  "error": "Confirmed absence: send-once aborted before claim creation (ValueError: dispatch has no reviewed canonical protected state lane); no provider POST was made. intent 52147946132/1 reconciled before canary retry.",
+  "receipt": null
+}
