@@ -55,12 +55,12 @@ jobs:
       PYTHONPATH: src
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
-      RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json
+      RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
       RELEASE_DIGEST: sha256:df813b7491cae868c9692245206df99dda77c37b7ac01feae91799f8097af6cf
       STATE_DIR: .state/lordchrist
-      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-christmas
-      LEDGER_RELATIVE_PATH: content/telegram/hymnsforgod/cycle-2027-01-christmas/ledger.json
-      LEDGER_PATH: .state/lordchrist/content/telegram/hymnsforgod/cycle-2027-01-christmas/ledger.json
+      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
+      LEDGER_RELATIVE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/ledger.json
+      LEDGER_PATH: .state/lordchrist/content/telegram/hymnsforgod/cycle-2027-01-redated/ledger.json
       MAX_PUBLICATION_LAG_MINUTES: "360"
     steps:
       - name: Check out scheduled runtime
@@ -169,10 +169,10 @@ jobs:
       PYTHONPATH: src
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
-      RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json
+      RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
       RELEASE_DIGEST: sha256:df813b7491cae868c9692245206df99dda77c37b7ac01feae91799f8097af6cf
       STATE_BRANCH: state/lordchrist-telegram
-      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-christmas
+      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
       OUTCOME_PATH: .runtime/hymns-outcome.json
       MAX_PUBLICATION_LAG_MINUTES: "360"
@@ -431,10 +431,10 @@ jobs:
       PYTHONPATH: src
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
-      RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json
+      RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
       RELEASE_DIGEST: sha256:df813b7491cae868c9692245206df99dda77c37b7ac01feae91799f8097af6cf
       STATE_BRANCH: state/lordchrist-telegram
-      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-christmas
+      RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
       OUTCOME_PATH: .runtime/hymns-outcome.json
       MAX_PUBLICATION_LAG_MINUTES: "360"

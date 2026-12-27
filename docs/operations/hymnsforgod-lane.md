@@ -10,7 +10,8 @@ in Russian.
   byte-identically from its staging path on 2026-12-27; digest
   `sha256:5463b82b…`). The live write-authority flag for every bound channel is
   owned solely by `docs/operations/channel-write-authority.json`.
-- Authored cycle: `content/telegram/hymnsforgod/cycle-2027-01-christmas/`
+- Authored cycle: `content/telegram/hymnsforgod/cycle-2027-01-christmas/` (posts + big article;
+  live release in `cycle-2027-01-redated/` — re-dated 2026-12-27, see Stage 2)
   (manifest + six posts): «Тихая ночь» (1818), «Придите, верные» (Adeste Fideles),
   «Слушайте! Ангелы вещают» (Hark! The Herald Angels Sing, 1739),
   «О малый град Вифлеем» (1868), «Ангелы, к нам весть дошла» (Les Anges dans nos
