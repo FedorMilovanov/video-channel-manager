@@ -1,0 +1,161 @@
+{
+  "sequence": 4,
+  "publication_id": "lordchrist-history-judson-burmese-bible",
+  "topic_kind": "mission_history",
+  "title": "Бирманская Библия Джадсона: три столетия до одного переводчика",
+  "lead": "Адонирама Джадсона привычно называют пионером перевода Библии в Бирме. Современное исследование уточняет картину: его перевод всей Библии (1840) вырос из трёх столетий католической миссии и работы британских баптистов, чьи тексты Джадсон знал, перерабатывал и развивал.",
+  "sections": [
+    {
+      "section_id": "predecessors",
+      "heading": "Предшественники: католики и баптисты",
+      "paragraphs": [
+        "Католические священники прибыли в Бирму в начале XVI века как капелланы португальских иммигрантов, а коренное бирманское католическое сообщество сложилось уже через поколение. Барнабиты, пришедшие в начале XVIII века, велиdynamicную столетнюю работу и развивали ключевую христианскую терминологию и дискурс — именно тот языковой фонд, из которого позже черпал Джадсон.",
+        "До Джадсона в Бирме уже работали британские баптисты и внесли собственный вклад в перевод Библии. Сопоставление переводов молитвы Господней — барнабита Джованни Марии Перкото (1776), британского баптиста Джеймса Чейтера (1812) и Джадсона (1817 и 1832) — показывает непрерывную линию текстов, а не начало с нуля."
+      ]
+    },
+    {
+      "section_id": "translation",
+      "heading": "От молитвы Господней к всей Библии",
+      "paragraphs": [
+        "Джадсон переводил молитву Господню на бирманский в 1817 году и вновь в 1832-м: эти две даты в исследовании де Йонга становятся контрольными точками, где видно, как переводчик опирался на предшественников и одновременно развивал их текст. Собственные письма и ранние материалы Джадсона 1817 года принадлежат к этому первому этапу работы.",
+        "Вся Библия на бирманском языке вышла в 1840 году. Она до сих пор остаётся самой широко используемой и почитаемой версией в современной Мьянме — и при этом, как показывает исследование, является интертекстуальным произведением: устные и письменные тексты трёх столетий переплелись в ней задолго до того, как слились в перевод Джадсона."
+      ]
+    },
+    {
+      "section_id": "ann",
+      "heading": "Свидетельство Энн Джадсон",
+      "paragraphs": [
+        "Голосом эпохи рядом с переводом стоит книга о жене переводчика. «Мемуары миссис Энн Х. Джадсон» в изложении Джеймса Ноулза, вышедшие в 1830 году четвёртым изданием (382 страницы основного текста), включали историю американской баптистской миссии в Бирманской империи.",
+        "Мемуары Энн Джадсон (1789–1826) читаются сегодня как первичный женский голос бирманской миссии ранних десятилетий — свидетельство, которое не сводится к биографии мужа. В связке с переводом 1840 года они показывают, как миссия жила не только в печатных Библиях, но и в лагерях, болезнях и письмах."
+      ]
+    }
+  ],
+  "evidence_boundary": "Сравнение переводов молитвы Господней (Перкото 1776, Чейтер 1812, Джадсон 1817 и 1832) и выход всей Библии в 1840 году приведены по исследованию де Йонга (Church History, 2024); библиография мемуаров Энн Джадсон — по записи TUFS (4-е изд., 1830).",
+  "claims": [
+    {
+      "claim_id": "claim-as-judson-lords-prayer",
+      "claim_text": "Джадсон переводил молитву Господню на бирманский в 1817 и 1832 годах, опираясь на работу предшественников — барнабита Перкото (1776) и британского баптиста Джеймса Чейтера (1812).",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-judson-burmese-2024",
+        "src-judson-letter-1817"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-judson-predecessors",
+      "claim_text": "Вся Библия на бирманском языке в переводе Джадсона вышла в 1840 году; барнабиты с начала XVIII века развивали христианскую терминологию, которой пользовался Джадсон.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-cambridge-judson-burmese-2024",
+        "src-judson-letter-1817"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-ann-judson-memoir",
+      "claim_text": "«Мемуары миссис Энн Х. Джадсон» Джеймса Ноулза вышли в 1830 году четвёртым изданием (382 страницы) с историей американской баптистской миссии в Бирманской империи.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-ann-judson-captivity-1830-tufs",
+        "src-cambridge-judson-exegete-2019"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-judson-intertextual-eval",
+      "claim_text": "Современная наука читает Библию Джадсона как интертекстуальное производство трёх столетий; эта оценка принадлежит исследованию де Йонга (2024), а не самому переводчику.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-cambridge-judson-burmese-2024",
+        "src-cambridge-judson-exegete-2019"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as-judson-predecessors"
+    ],
+    "lead_claim_ids": [
+      "claim-as-judson-predecessors",
+      "claim-as-judson-lords-prayer"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as-judson-predecessors"
+    ],
+    "sections": [
+      {
+        "section_id": "predecessors",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-judson-predecessors"
+          ],
+          [
+            "claim-as-judson-lords-prayer",
+            "claim-as-judson-predecessors"
+          ]
+        ]
+      },
+      {
+        "section_id": "translation",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-judson-lords-prayer"
+          ],
+          [
+            "claim-as-judson-predecessors",
+            "claim-as-judson-intertextual-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "ann",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-ann-judson-memoir"
+          ],
+          [
+            "claim-as-ann-judson-memoir",
+            "claim-as-judson-lords-prayer"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Переводы молитвы Господней 1776, 1812, 1817 и 1832 годов, выход всей Библии в 1840 году и мемуары Энн Джадсон 1830 года образуют документированную цепочку бирманской миссии.",
+    "participant_position": "Джадсон и его предшественники исходили из того, что Писание должно звучать на языке hearers: термин за термином они строили бирманский христианский словарь.",
+    "editorial_evaluation": "«Как слышать без проповедующего?» (Рим 10:14). История перевода напоминает: верность оригиналу не отменяет преемства — переводчик отвечает за текст, который услышит его народ.",
+    "scripture_refs": [
+      "Рим 10:14",
+      "2 Тим 3:16"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 7,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

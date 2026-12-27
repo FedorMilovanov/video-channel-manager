@@ -1,0 +1,174 @@
+{
+  "sequence": 7,
+  "publication_id": "lordchrist-history-sattler-schleitheim-1527",
+  "topic_kind": "martyrdom",
+  "title": "Шлейтайм 1527: Саттлер и Семь статей швейцарских братьев",
+  "lead": "24 февраля 1527 года в Шлейтайме братья приняли Семь статей — краткое исповедание швейцарского братства о крещении, бане, отделении, мече и присяге. Главным автором считается Михаил Саттлер, бывший монах, ставший лидером движения и принявший мученическую смерть спустя три месяца.",
+  "sections": [
+    {
+      "section_id": "conference",
+      "heading": "Конференция в Шлейтайме",
+      "paragraphs": [
+        "Семь статей были приняты конференцией швейцарских братьев в Шлейтайме 24 февраля 1527 года; главным автором, как верят исследователи, был Михаил Саттлер из Штауффена. Саттлер прежде был служителем (офицером) в католическом монастыре, рано принял веру швейцарских братьев и служил выдающимся лидером до своей ранней мученической кончины в мае 1527 года.",
+        "Текст статей открывается обращением к «детям Божьим», рассеянным повсюду, и прямо называет задачу собрания: единомышленно пребывать в Господе, отделёнными от мира во всём. Прощание Саттлера братьям — «помните наше собрание и строго следуйте тому, что там решено» — указывает на его руководящую роль в этой встрече."
+      ]
+    },
+    {
+      "section_id": "articles",
+      "heading": "Семь статей",
+      "paragraphs": [
+        "Статьи касаются семи предметов: крещения, бана (отлучения), преломления хлеба, отделения от мерзости, пастырей в церкви, меча и присяги. О крещении сказано, что оно преподаётся научившимся покаянию и верующим, что их грехи взяты Христом, — и это прямо исключает младенческое крещение, называемое в тексте «высшей и главной мерзостью папы».",
+        "Семь статей — не полная система доктрины. Они были написаны в дни жестокого преследования, когда не было ни интереса, ни возможности строить грандиозную богословскую систему; Саттлер хотел поставить столпы истины против учений тогдашнего времени, в частности против «ложных братьев» с антиномистскими тенденциями."
+      ]
+    },
+    {
+      "section_id": "reception",
+      "heading": "Опровержение и мученичество",
+      "paragraphs": [
+        "Исповедание широко разошлось: Цвингли перевёл его на латынь и пытался опровергнуть уже в 1527 году, немецкий оригинал был напечатан в 1533-м, Кальвин пользовался утраченным французским переводом в опровержении анабаптизма 1544 года, а к 1560 году появился нидерландский перевод. Текст из Шлейтайма стал одним из самых читаемых исповеданий раннего анабаптизма — отчасти благодаря усилиям его противников.",
+        "Саттлер принял мученическую смерть в мае 1527 года. «Зерцало мучеников» Ван Брагта приводит девять пунктов обвинения, на которых Саттлер был приговорён к смерти, вместе с его ответами и кратким рассказом о суде. Три месяца между конференцией в Шлейтайме и казнью делают основателя документа и мученика почти одним событием."
+      ]
+    }
+  ],
+  "evidence_boundary": "Дата конференции (24 февраля 1527), авторство Саттлера, перечень семи статей и история текста (Цвингли 1527, печать 1533, Кальвин 1544) приведены по переводу и редакционному введению Университета Орегона; пункты обвинения — по Ван Брагту в том же издании.",
+  "claims": [
+    {
+      "claim_id": "claim-as-sattler-schleitheim",
+      "claim_text": "24 февраля 1527 года в Шлейтайме конференция швейцарских братьев приняла Семь статей; главным автором считается Михаил Саттлер из Штауффена, бывший служитель католического монастыря.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-schleitheim-oregon",
+        "src-sattler-cambridge"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-schleitheim-articles",
+      "claim_text": "Семь статей касаются крещения, бана, преломления хлеба, отделения, пастырей, меча и присяги; крещение преподаётся исповедующим покаяние и прямо исключает младенческое крещение.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-schleitheim-oregon",
+        "src-sattler-cambridge"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-schleitheim-reception",
+      "claim_text": "Цвингли перевёл Семь статей на латынь и опровергал их уже в 1527 году; немецкий оригинал был напечатан в 1533 году.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-schleitheim-oregon",
+        "src-sattler-cambridge"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "contemporary",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-sattler-martyrdom",
+      "claim_text": "Саттлер принял мученическую смерть в мае 1527 года; Ван Брагт приводит девять пунктов обвинения и ответы Саттлера на суде.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-schleitheim-oregon",
+        "src-sattler-cambridge"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "later_tradition",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-as-schleitheim-eval",
+      "claim_text": "Семь статей — не полная система доктрины, а столпы истины против ложных братьев, написанные в дни жестокого преследования; такова редакторская характеристика текста.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-schleitheim-oregon"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-as-sattler-schleitheim"
+    ],
+    "lead_claim_ids": [
+      "claim-as-sattler-schleitheim",
+      "claim-as-schleitheim-articles"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-as-sattler-schleitheim"
+    ],
+    "sections": [
+      {
+        "section_id": "conference",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-sattler-schleitheim"
+          ],
+          [
+            "claim-as-sattler-schleitheim",
+            "claim-as-schleitheim-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "articles",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-schleitheim-articles"
+          ],
+          [
+            "claim-as-schleitheim-articles",
+            "claim-as-schleitheim-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "reception",
+        "paragraph_claim_ids": [
+          [
+            "claim-as-schleitheim-reception"
+          ],
+          [
+            "claim-as-sattler-martyrdom",
+            "claim-as-schleitheim-reception"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Конференция 24 февраля 1527 года, авторство Саттлера, семь статей и их рецепция (Цвингли 1527, печать 1533) зафиксированы изданием текста; мученичество Саттлера передаёт традиция Ван Брагта.",
+    "participant_position": "Швейцарские братья исповедовали отделение от мира, крещение по вере и отказ от меча и присяги как верность учению Христа.",
+    "editorial_evaluation": "«Вы — род избранный» (1 Пет 2:9); «Не сообразуйтесь с веком сим» (Рим 12:2). Шлейтайм напоминает: исповедание веры в гонение пишется короткими статьями, а не длинными системами.",
+    "scripture_refs": [
+      "1 Пет 2:9",
+      "Рим 12:2"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 14,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

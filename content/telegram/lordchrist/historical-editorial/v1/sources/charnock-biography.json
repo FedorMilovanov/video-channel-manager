@@ -1,0 +1,351 @@
+{
+  "schema_name": "video-channel-manager.telegram-historical-source-shard",
+  "schema_version": 1,
+  "shard_id": "history-sources-charnock-biography",
+  "checked_on": "2026-12-27",
+  "sources": [
+    {
+      "source_id": "src-charnock-adams-veal-1680",
+      "title": "To the Reader — preface by Richard Adams and Edward Veal to A Treatise of Divine Providence (London, 1680; repr. Complete Works vol. I, 1864)",
+      "publisher": "James Nichol / Digital Puritan (Internet Archive)",
+      "url": "https://www.digitalpuritan.net/Digital%20Puritan%20Resources/Charnock,%20Stephen/The%20Complete%20Works%20of%20Stephen%20Charnock%20(vol.1).txt.html",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "primary_document",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "editors-1680"
+      ],
+      "independence_group": "charnock-contemporary-editors"
+    },
+    {
+      "source_id": "src-charnock-johnson-funeral-1680",
+      "title": "John Johnson, The Shining Forth of the Righteous — funeral sermon for Stephen Charnock (London, 1680; EEBO-TCP A46911 transcription)",
+      "publisher": "Grub Street Project / FedorMilovanov Research",
+      "url": "https://github.com/FedorMilovanov/Research/blob/main/%D0%91%D0%98%D0%9E%D0%93%D0%A0%D0%90%D0%A4%D0%98%D0%98/%D0%A1%D1%82%D0%B5%D0%B2%D0%B5%D0%BD%20%D0%A7%D0%B0%D1%80%D0%BD%D0%BE%D0%BA/09_JOHNSON_FUNERAL_SERMON_1680_PRIMARY_TRANSCRIPTION.md",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "critical_edition",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "funeral-sermon-1680"
+      ],
+      "independence_group": "charnock-contemporary-witnesses"
+    },
+    {
+      "source_id": "src-charnock-sayings-broadside-1680",
+      "title": "The Sayings of That Reverend and Great Preacher Mr. S. Charnock (broadside, London, 1680)",
+      "publisher": "Wikimedia Commons / Internet Archive",
+      "url": "https://commons.wikimedia.org/wiki/File:The_sayings_of_that_reverend..._1680_(IA_bim_early-english-books-1641-1700_the-sayings-of-that-reve_charnock-stephen_1680).pdf",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "primary_document",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "death-1680"
+      ],
+      "independence_group": "charnock-1680-print"
+    },
+    {
+      "source_id": "src-charnock-new-poems-1680",
+      "title": "New Poems upon the Death of Mr. Stephen Charnock (London: Thomas Snowden, 1680), ESTC R35069",
+      "publisher": "Grub Street Project / Folger Shakespeare Library",
+      "url": "https://www.grubstreetproject.net/publications/R35069/",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "official_archive",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "death-1680"
+      ],
+      "independence_group": "charnock-1680-print"
+    },
+    {
+      "source_id": "src-charnock-bibliotheca-1680",
+      "title": "Bibliotheca Charnockiana — sale catalogue of the library of Stephen Charnock (London, 1680), Wing C3707",
+      "publisher": "Folger Shakespeare Library",
+      "url": "https://catalog.folger.edu/record/533300",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "official_archive",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "library-1680"
+      ],
+      "independence_group": "charnock-library-catalog"
+    },
+    {
+      "source_id": "src-charnock-stationers-register",
+      "title": "Registers of the Stationers' Company, vol. III (ed. Eyre) — entry of 23 March 1682/3 for three works of Stephen Charnock",
+      "publisher": "Columbia University Libraries",
+      "url": "https://www.columbia.edu/cu/lweb/digital/collections/cul/texts/ldpd_6177199_003/ldpd_6177199_003.pdf",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "official_archive",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "publication-1682"
+      ],
+      "independence_group": "stationers-company"
+    },
+    {
+      "source_id": "src-charnock-existence-1682-folger",
+      "title": "Stephen Charnock, Several Discourses upon the Existence and Attributes of God (London, 1682)",
+      "publisher": "Folger Shakespeare Library",
+      "url": "https://catalog.folger.edu/record/470309",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "official_archive",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "existence-1682"
+      ],
+      "independence_group": "folger-charnock-editions"
+    },
+    {
+      "source_id": "src-charnock-works-nichol-1864",
+      "title": "The Complete Works of Stephen Charnock, vol. I — Discourses on Divine Providence and on the Existence and Attributes of God (Edinburgh, 1864)",
+      "publisher": "James Nichol / Internet Archive",
+      "url": "https://www.digitalpuritan.net/details/completeworksof01char",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "critical_edition",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "works"
+      ],
+      "independence_group": "charnock-works-nichol"
+    },
+    {
+      "source_id": "src-charnock-wood-athenae-1691",
+      "title": "Anthony Wood, Athenae Oxonienses (1691) — life of Stephen Charnock (verified transcription)",
+      "publisher": "FedorMilovanov Research",
+      "url": "https://github.com/FedorMilovanov/Research/blob/main/%D0%91%D0%98%D0%9E%D0%93%D0%A0%D0%90%D0%A4%D0%98%D0%98/%D0%A1%D1%82%D0%B5%D0%B2%D0%B5%D0%BD%20%D0%A7%D0%B0%D1%80%D0%BD%D0%BE%D0%BA/11_WOOD_ATHENAE_OXONIENSES_1691_PRIMARY_TRANSCRIPTION.md",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "critical_edition",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "oxford",
+        "wood-1691"
+      ],
+      "independence_group": "wood-athenae-1691"
+    },
+    {
+      "source_id": "src-charnock-venn-alumni",
+      "title": "Alumni Cantabrigienses, part I vol. I (1922) — entry: Charnock, Stephen, adm. sizar at Emmanuel, 30 May 1642",
+      "publisher": "Cambridge University Press (Wikimedia Commons scan)",
+      "url": "https://commons.wikimedia.org/wiki/File:Alumni_cantabrigienses,_part_1,_volume_1._John_Venn._1922_(IA_alumnicantabrigipt1vol1univiala).pdf",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "university_archive",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "cambridge"
+      ],
+      "independence_group": "cambridge-university-records"
+    },
+    {
+      "source_id": "src-charnock-mccosh-introduction",
+      "title": "James M'Cosh, Introduction to The Complete Works of Stephen Charnock (1864), pp. vii-xxxii",
+      "publisher": "James Nichol",
+      "url": "https://static1.squarespace.com/static/590be125ff7c502a07752a5b/t/5e48257bfd0c3f5a79d8b031/1581786498432/McCosh%2BJames%2BIntroduction%2Bto%2Bthe%2BWorks%2Bof%2BStephen%2BCharnock.pdf",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "academic_monograph",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "victorian-biography"
+      ],
+      "independence_group": "mccosh-1864-introduction"
+    },
+    {
+      "source_id": "src-charnock-dnb-blaikie",
+      "title": "W. G. Blaikie, 'Charnock, Stephen', Dictionary of National Biography, vol. 10 (1887)",
+      "publisher": "Wikisource",
+      "url": "https://en.wikisource.org/wiki/Dictionary_of_National_Biography,_1885-1900/Charnock,_Stephen",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "academic_monograph",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "dnb"
+      ],
+      "independence_group": "dnb-victorian-biography"
+    },
+    {
+      "source_id": "src-charnock-odnb-greaves",
+      "title": "Richard L. Greaves, 'Charnock, Stephen (1628-1680)', Oxford Dictionary of National Biography",
+      "publisher": "Oxford University Press",
+      "url": "https://academic.oup.com/oxford-dictionary-of-national-biography/reference/63486/reference-article-abstract/579804638",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "peer_reviewed",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "odnb"
+      ],
+      "independence_group": "odnb-charnock-stephen"
+    },
+    {
+      "source_id": "src-charnock-odnb-watson-job",
+      "title": "I. B. Watson, 'Charnock, Job (c. 1630-1693)', Oxford Dictionary of National Biography",
+      "publisher": "Oxford University Press",
+      "url": "https://academic.oup.com/oxford-dictionary-of-national-biography/reference/63486/reference-article-abstract/579809786",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "peer_reviewed",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "job-charnock"
+      ],
+      "independence_group": "odnb-charnock-job"
+    },
+    {
+      "source_id": "src-charnock-laurence-thesis",
+      "title": "Anne Laurence, Parliamentary Army Chaplains 1642-51 (Oxford DPhil thesis, 1981), vol. II biographical index, p. 294",
+      "publisher": "Oxford Research Archive",
+      "url": "https://ora.ox.ac.uk/objects/uuid:136e619f-e86b-4184-a247-1bc6c6a81b64",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "academic_monograph",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "army-chaplains",
+        "dublin"
+      ],
+      "independence_group": "laurence-army-chaplains"
+    },
+    {
+      "source_id": "src-charnock-gordon-veal-dnb",
+      "title": "A. Gordon, 'Veel (Veal), Edward', Dictionary of National Biography",
+      "publisher": "Wikisource",
+      "url": "https://en.wikisource.org/wiki/Dictionary_of_National_Biography,_1885-1900/Veel,_Edward",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "academic_monograph",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "editors"
+      ],
+      "independence_group": "dnb-victorian-biography"
+    },
+    {
+      "source_id": "src-charnock-uniformity-act-1662",
+      "title": "Act of Uniformity 1662 — text and history",
+      "publisher": "UK Parliament",
+      "url": "https://www.parliament.uk/about/living-heritage/transformingsociety/private-lives/religion/collections/common-prayer/act-of-uniformity-1662/",
+      "evidence_type": "primary",
+      "grade": "A",
+      "evidence_role": "official_archive",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "uniformity-1662",
+        "ejection"
+      ],
+      "independence_group": "english-parliament-records"
+    },
+    {
+      "source_id": "src-charnock-walters-ejection",
+      "title": "James Walters, 'The Act of Uniformity and the Great Ejection' (Cambridge University Press, 2022)",
+      "publisher": "Cambridge University Press",
+      "url": "https://www.cambridge.org/core/books/abs/national-covenant-and-the-solemn-league-and-covenant-16601696/act-of-uniformity-and-the-great-ejection/53D564A744EF64DB8C07D7099A0C5A1C",
+      "evidence_type": "scholarly",
+      "grade": "B+",
+      "evidence_role": "academic_monograph",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "ejection-1662"
+      ],
+      "independence_group": "cambridge-ejection-scholarship"
+    },
+    {
+      "source_id": "src-charnock-nam-civil-wars",
+      "title": "British Civil Wars — timeline of 1642",
+      "publisher": "National Army Museum",
+      "url": "https://www.nam.ac.uk/explore/british-civil-wars",
+      "evidence_type": "institutional",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "civil-war-1642"
+      ],
+      "independence_group": "nam-museum"
+    },
+    {
+      "source_id": "src-charnock-edgehill-heritage",
+      "title": "The English Civil Wars — Battle of Edgehill",
+      "publisher": "English Heritage",
+      "url": "https://www.english-heritage.org.uk/learn/histories/the-english-civil-wars-history-and-stories/the-english-civil-wars/",
+      "evidence_type": "institutional",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "edgehill-1642"
+      ],
+      "independence_group": "english-heritage"
+    },
+    {
+      "source_id": "src-charnock-hollar-met",
+      "title": "Wenceslaus Hollar, Prospects of London Before and After the Great Fire (1666)",
+      "publisher": "Metropolitan Museum of Art",
+      "url": "https://www.metmuseum.org/art/collection/search/360649",
+      "evidence_type": "institutional",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "great-fire-1666",
+        "london"
+      ],
+      "independence_group": "met-hollar"
+    },
+    {
+      "source_id": "src-charnock-crosby-yale",
+      "title": "Bartholomew Howlett, Interior of the Great Bay Window, Crosby Place (1819)",
+      "publisher": "Yale Center for British Art",
+      "url": "https://collections.britishart.yale.edu/catalog/tms:32743",
+      "evidence_type": "institutional",
+      "grade": "B+",
+      "evidence_role": "university_archive",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "crosby-hall"
+      ],
+      "independence_group": "yale-crosby-place"
+    },
+    {
+      "source_id": "src-charnock-portrait-npg",
+      "title": "Stephen Charnock (Robert White engraving, published 1684), NPG D29678",
+      "publisher": "National Portrait Gallery",
+      "url": "https://www.npg.org.uk/collections/search/portrait/mw137411/Stephen-Charnock",
+      "evidence_type": "institutional",
+      "grade": "B+",
+      "evidence_role": "institutional_collection",
+      "checked_on": "2026-12-27",
+      "topic_tags": [
+        "charnock",
+        "portrait"
+      ],
+      "independence_group": "npg-portraits"
+    }
+  ]
+}

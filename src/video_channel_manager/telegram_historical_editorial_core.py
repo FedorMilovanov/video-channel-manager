@@ -452,6 +452,9 @@ class HistoricalSchedule(BaseModel):
         return self
 
 
+CADENCE_RELEASE_OFFSETS: tuple[int, ...] = (0, 2, 5, 7, 9, 12, 14, 16, 19)
+
+
 class HistoricalEditorialQueueV1(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -470,15 +473,20 @@ class HistoricalEditorialQueueV1(BaseModel):
     source_registry_sha256: str = Field(pattern=SHA_RE)
     theology_profile_path: str
     theology_profile_sha256: str = Field(pattern=SHA_RE)
-    posts: tuple[HistoricalPost, ...] = Field(min_length=9, max_length=9)
+    # Eight-post queues exist solely so an archival successor bundle can
+    # mirror the eight-publication predecessor it binds to; the standard
+    # cycle cadence remains nine posts over three Mon/Wed/Sat weeks.
+    posts: tuple[HistoricalPost, ...] = Field(min_length=8, max_length=9)
 
     @model_validator(mode="after")
     def queue_shape(self) -> "HistoricalEditorialQueueV1":
-        if [post.sequence for post in self.posts] != list(range(1, 10)):
-            raise ValueError("historical queue sequences must be exactly 1..9")
-        if [post.release_offset_days for post in self.posts] != [0, 2, 5, 7, 9, 12, 14, 16, 19]:
-            raise ValueError("historical queue must encode three Monday/Wednesday/Saturday weeks")
-        if len({post.publication_id for post in self.posts}) != 9:
+        if [post.sequence for post in self.posts] != list(range(1, len(self.posts) + 1)):
+            raise ValueError("historical queue sequences must be exactly 1..N")
+        if [post.release_offset_days for post in self.posts] != list(
+            CADENCE_RELEASE_OFFSETS[: len(self.posts)]
+        ):
+            raise ValueError("historical queue must encode the Monday/Wednesday/Saturday cadence offsets")
+        if len({post.publication_id for post in self.posts}) != len(self.posts):
             raise ValueError("historical publication ids must be unique")
         claim_ids = [claim.claim_id for post in self.posts for claim in post.claims]
         if len(claim_ids) != len(set(claim_ids)):
