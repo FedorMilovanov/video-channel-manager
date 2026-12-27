@@ -118,13 +118,22 @@ jobs:
       - name: Re-acquire and deterministically reproduce all 16 exhibits
         shell: bash
         run: |
-          set -euo pipefail
+          set +e
           rm -rf "$ACQUISITION_DIR"
           python -m video_channel_manager.telegram_historical_media_materialize_v2 \
             "$MANIFEST_PATH" \
             --repo-root . \
             --acquisition-dir "$ACQUISITION_DIR" \
-            > /tmp/lordchrist-archival-v2-verify.json
+            > /tmp/lordchrist-archival-v2-verify.json 2> /tmp/lordchrist-archival-v2-verify.stderr
+          status=$?
+          set -e
+          cat /tmp/lordchrist-archival-v2-verify.stderr
+          if [[ "$status" != "0" ]]; then
+            grep -E '^[a-z0-9][a-z0-9-]*: ' /tmp/lordchrist-archival-v2-verify.stderr | while IFS= read -r line; do
+              echo "::error title=archival-acquire::$line"
+            done
+            exit "$status"
+          fi
           cat /tmp/lordchrist-archival-v2-verify.json
           python - <<'PY'
           import json

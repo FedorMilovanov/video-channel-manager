@@ -318,13 +318,24 @@ def acquire_historical_media_v2(
     manifest = _load_manifest_v2(manifest_path, repo_root=repo_root)
     owns_client = client is None
     active_client = client or _build_acquisition_client()
+    results: list[HistoricalMediaAcquisitionResultV2] = []
+    failures: list[str] = []
     try:
-        results = tuple(
-            _fetch_asset_v2(asset, client=active_client, output_dir=output_dir) for asset in manifest.assets
-        )
+        for asset in manifest.assets:
+            try:
+                results.append(_fetch_asset_v2(asset, client=active_client, output_dir=output_dir))
+            except Exception as exc:
+                # Report every failing exhibit in one pass (status, SHA-1 or
+                # MIME drift) instead of aborting on the first, so a single
+                # CI run names all upstream changes at once. Still fail-closed:
+                # no receipt is written unless all assets are acquired.
+                failures.append(f"{asset.asset_id}: {exc}")
     finally:
         if owns_client:
             active_client.close()
+
+    if failures:
+        raise ValueError("historical media acquisition failures:\n" + "\n".join(failures))
 
     receipt = HistoricalMediaAcquisitionReceiptV2(
         schema_name="video-channel-manager.telegram-historical-media-acquisition-receipt",
