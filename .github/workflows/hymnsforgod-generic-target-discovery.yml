@@ -113,6 +113,13 @@ jobs:
           if expected_chat_id and summary.get('chat_id') != int(expected_chat_id):
               raise SystemExit('discovered chat id differs from the expected value')
           print(json.dumps(summary, ensure_ascii=False))
+          # Temporary bridge (owner-approved 2026-12-27): the agent sandbox
+          # cannot reach the artifact host, so mirror the frozen binding
+          # fields into check-run annotations, which the REST API exposes.
+          # Removed together with the Stage-2 binding promotion.
+          binding = json.loads(Path(os.environ['BINDING_PATH']).read_text(encoding='utf-8'))
+          for field in ('chat_id', 'chat_username', 'bot_id', 'bot_username', 'can_post_messages', 'discovered_at_utc', 'profile_sha256', 'discovery_method'):
+              print(f"::warning title=binding-{field}::{binding.get(field)}")
           PY
 
       - name: Upload read-only target proof and binding candidate
