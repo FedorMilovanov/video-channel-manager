@@ -29,7 +29,7 @@ on:
         required: false
         type: string
       confirm:
-        description: "INITIALIZE:@hymnsforgod:<release digest> or PUBLISH:@hymnsforgod:<publication_id>:<release digest>"
+        description: "INITIALIZE:<release digest> or PUBLISH:@hymnsforgod:<publication_id>:<release digest>"
         required: false
         type: string
 
@@ -478,7 +478,7 @@ jobs:
           pub = os.environ.get("PUBLICATION_ID", "")
           assert op in {"validate", "initialize-state", "publish"}
           if op == "initialize-state":
-              assert confirm == "INITIALIZE:@hymnsforgod:" + release.digest, confirm
+              assert confirm == "INITIALIZE:" + release.digest, confirm
           elif op == "publish":
               assert pub, "publication_id is required for publish"
               assert any(i.publication_id == pub for i in release.items)
