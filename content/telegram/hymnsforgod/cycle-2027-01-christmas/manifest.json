@@ -1,0 +1,43 @@
+{
+  "schema_name": "video-channel-manager.hymns-cycle-manifest",
+  "schema_version": 1,
+  "cycle_id": "hymns-cycle-2027-01-christmas-v1",
+  "project_key": "lord-god-strength",
+  "channel_username": "@hymnsforgod",
+  "channel_title": "Гимны и Песни Хвалы",
+  "state_branch": "state/lordchrist-telegram",
+  "status": "authored_pending_target_binding",
+  "format": "history + literal_translation + word_notes (ru)",
+  "posts": [
+    {
+      "publication_id": "hymnsforgod-silent-night-1818",
+      "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-silent-night-1818.json",
+      "sha256": "sha256:43af598230784d1bc934ff19ebba75cebcea7fddce300d980709eb8240980c98"
+    },
+    {
+      "publication_id": "hymnsforgod-adeste-fideles",
+      "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-adeste-fideles.json",
+      "sha256": "sha256:004d54cdaed45d78215b9be69285ad932d8ff2d8dc7f8a88fe63bb3e68b09c17"
+    },
+    {
+      "publication_id": "hymnsforgod-hark-herald-angels",
+      "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-hark-herald-angels.json",
+      "sha256": "sha256:e73d404db7597ba1df2927c1119dfd7ec6ca827e175dc262aef8ffd245fb1c71"
+    },
+    {
+      "publication_id": "hymnsforgod-o-little-town",
+      "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-o-little-town.json",
+      "sha256": "sha256:161925f3a1b7ca9ef1c9c6014a2883da74785760189fe78da719ef9eeb4fc2c8"
+    },
+    {
+      "publication_id": "hymnsforgod-angels-we-have-heard",
+      "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-angels-we-have-heard.json",
+      "sha256": "sha256:74b4b58a719e62671b66641d0ddfd30ab24de0441339a99bf9b817639e5600f8"
+    },
+    {
+      "publication_id": "hymnsforgod-joy-to-the-world",
+      "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-joy-to-the-world.json",
+      "sha256": "sha256:f2b342d529a3500b3b338dc8bee45be8630270508df925a96273963f3543ee64"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "publication_id": "hymnsforgod-angels-we-have-heard",
+  "title_ru": "Ангелы, к нам весть дошла",
+  "original_title": "Les Anges dans nos campagnes",
+  "original_language": "французский",
+  "tune": "«Gloria», аранж. Э. Ш. Барнса",
+  "scripture_refs": [
+    "Лк 2:8–14",
+    "Лк 2:14"
+  ],
+  "history": [
+    "«Les Anges dans nos campagnes» («Ангелы на наших полях») — традиционная французская рождественская песнь с неизвестным автором; английский парафраз выполнил епископ Джеймс Чедвик (1862). Сюжет — явление пастухам в Лк 2:8–20.",
+    "Самая запоминающаяся черта мелодии «Gloria» — припев «Gloria in excelsis Deo», где слог «о» в «Gloria» растянут на шестнадцать нот плавной мелизмы вверх и вниз. Французский оригинал поётся на родственную мелодию «Iris»."
+  ],
+  "literal_translation": {
+    "original_lines": [
+      "Les anges dans nos campagnes",
+      "Ont entonné l'hymne des cieux,",
+      "Et l'écho de nos montagnes",
+      "Redit leur chant mélodieux:",
+      "Gloria in excelsis Deo!"
+    ],
+    "literal_lines_ru": [
+      "Ангелы в наших полях",
+      "Запели гимн небес,",
+      "И эхо наших гор",
+      "Повторяет их мелодичную песнь:",
+      "Слава в вышних Богу!"
+    ],
+    "note": "Буквальный перевод с французского; припев на латыни — «Gloria in excelsis Deo» (Лк 2:14 в латинской традиции)."
+  },
+  "word_notes": [
+    {
+      "word": "campagnes",
+      "note": "«Поля, сельские просторы» — песнь пастухов, а не города: действие у Вифлеемских полей (Лк 2:8)."
+    },
+    {
+      "word": "melisma",
+      "note": "Распев одного слога на много нот в «Gloria» — голос, который «не может остановиться» на слове «слава»."
+    }
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Angels_We_Have_Heard_on_High"
+  ],
+  "telegram_html_text": "<b>🎵 Ангелы, к нам весть дошла</b>\n<i>Les Anges dans nos campagnes</i> · мелодия: «Gloria», аранж. Э. Ш. Барнса\n\n<b>История гимна</b>\n«Les Anges dans nos campagnes» («Ангелы на наших полях») — традиционная французская рождественская песнь с неизвестным автором; английский парафраз выполнил епископ Джеймс Чедвик (1862). Сюжет — явление пастухам в Лк 2:8–20.\n\nСамая запоминающаяся черта мелодии «Gloria» — припев «Gloria in excelsis Deo», где слог «о» в «Gloria» растянут на шестнадцать нот плавной мелизмы вверх и вниз. Французский оригинал поётся на родственную мелодию «Iris».\n\n<b>Буквальный перевод</b> (не песнопевческий)\n<i>Les anges dans nos campagnes<br>Ont entonné l'hymne des cieux,<br>Et l'écho de nos montagnes<br>Redit leur chant mélodieux:<br>Gloria in excelsis Deo!</i>\nАнгелы в наших полях<br>Запели гимн небес,<br>И эхо наших гор<br>Повторяет их мелодичную песнь:<br>Слава в вышних Богу!\n\nБуквальный перевод с французского; припев на латыни — «Gloria in excelsis Deo» (Лк 2:14 в латинской традиции).\n\n<b>Разбор слов</b>\n• <b>campagnes</b> — «Поля, сельские просторы» — песнь пастухов, а не города: действие у Вифлеемских полей (Лк 2:8).\n• <b>melisma</b> — Распев одного слога на много нот в «Gloria» — голос, который «не может остановиться» на слове «слава».\n\n📖 Лк 2:8–14, Лк 2:14",
+  "schema_name": "video-channel-manager.hymns-post",
+  "schema_version": 1
+}
