@@ -1,0 +1,61 @@
+# HymnsForGod channel lane (@hymnsforgod)
+
+Operational home for the "Гимны и Песни Хвалы" hymn-study lane: for each hymn — its
+history, a literal (word-for-word, non-singing) translation, and word-by-word notes,
+in Russian.
+
+## Stage 1 — authored, awaiting exact target binding (landed with this change)
+
+- Staging profile: `content/telegram/hymnsforgod/channel-profile.json`
+  (provider writes switched off; the live write-authority flag for every bound
+  channel is owned solely by `docs/operations/channel-write-authority.json`).
+- Authored cycle: `content/telegram/hymnsforgod/cycle-2027-01-christmas/`
+  (manifest + six posts): «Тихая ночь» (1818), «Придите, верные» (Adeste Fideles),
+  «Слушайте! Ангелы вещают» (Hark! The Herald Angels Sing, 1739),
+  «О малый град Вифлеем» (1868), «Ангелы, к нам весть дошла» (Les Anges dans nos
+  campagnes), «Радуйся, мир!» (Joy to the World, 1719). Status in the manifest:
+  authored, pending target binding. No slot dates are frozen yet.
+- Read-only discovery workflow: `hymnsforgod-generic-target-discovery.yml`
+  (manual dispatch, main only; proves bot identity via getMe, resolves the public
+  username to its numeric chat id via getChat, checks administrator posting
+  permission, and freezes an immutable binding candidate as a workflow artifact).
+
+Why staged: a profile under `content/telegram/channels/` may only land together
+with its frozen target binding and its authority-snapshot / runbook rows (enforced
+by the channel write-authority tests). The binding values (numeric chat id, bot
+id) do not exist until discovery runs against the real bot, so the profile waits
+at the staging path above.
+
+## Owner steps (one time, cannot be automated from the sandbox)
+
+1. Make a bot an administrator of @hymnsforgod with the post-messages permission:
+   either reuse the existing ministry bot (add it to the channel's administrator
+   list) or create a dedicated bot via @BotFather and add that one.
+2. Create the repository secret `HYMNSFORGOD_TELEGRAM_BOT_TOKEN` holding that
+   bot's token (if reusing the existing ministry bot, the secret value is the
+   same token that bot already uses elsewhere — create it under the new name).
+3. Dispatch discovery from `main`, naming the staging profile and the bot:
+
+   ```bash
+   gh workflow run hymnsforgod-generic-target-discovery.yml --ref main \
+     -f profile_path=content/telegram/hymnsforgod/channel-profile.json \
+     -f expected_bot_id=<numeric bot id> \
+     -f expected_bot_username=<bot username without @>
+   ```
+
+   Then share the run link or the uploaded
+   `hymnsforgod-generic-target-binding-<sha>` artifact content.
+
+## Stage 2 — agent-side, after the discovery artifact arrives
+
+1. Promote the staging profile byte-identically to
+   `content/telegram/channels/hymnsforgod.json`; commit the frozen binding as
+   `content/telegram/channels/hymnsforgod-target-binding.json`; add the matching
+   authority-snapshot row and runbook table row (real discovered ids only —
+   nothing is guessed or hand-derived).
+2. Build the release queue from the authored cycle posts and add the scheduled
+   poster lane on the shared state-branch writer lock
+   (`state/lordchrist-telegram`), with its own publication ledger in protected
+   state; date the Christmas slots without holiday gaps (oldest pending first).
+3. Flip write authority only via the reviewed snapshot/profile change in that
+   same PR. No owner activation step exists at any point.
