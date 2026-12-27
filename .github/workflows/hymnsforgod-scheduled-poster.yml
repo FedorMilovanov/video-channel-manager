@@ -13,6 +13,8 @@ on:
     - cron: "17 7 * * *"
     - cron: "47 8 * * *"
     - cron: "7 10 * * *"
+    - cron: "31 16 * * *"
+    - cron: "31 19 * * *"
   workflow_dispatch:
     inputs:
       operation:
@@ -56,7 +58,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:2b40cfad2920cd800890e6a9adb5f1c49fee2c3133b1f19ef6f97038f8cfca5a
+      RELEASE_DIGEST: sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038
       STATE_DIR: .state/lordchrist
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
       LEDGER_RELATIVE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/ledger.json
@@ -145,7 +147,7 @@ jobs:
           echo "admission: $decision"
           requires=false
           case "$decision" in
-            *'"action": "publish"'*|*'"action":"publish"'*) requires=true ;;
+            *'"requires_writer": true'*) requires=true ;;
           esac
           echo "requires_writer=$requires" >> "$GITHUB_OUTPUT"
 
@@ -170,7 +172,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:2b40cfad2920cd800890e6a9adb5f1c49fee2c3133b1f19ef6f97038f8cfca5a
+      RELEASE_DIGEST: sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038
       STATE_BRANCH: state/lordchrist-telegram
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
@@ -444,7 +446,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:2b40cfad2920cd800890e6a9adb5f1c49fee2c3133b1f19ef6f97038f8cfca5a
+      RELEASE_DIGEST: sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038
       STATE_BRANCH: state/lordchrist-telegram
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
@@ -581,7 +583,7 @@ jobs:
           cmp "$RELEASE_PATH" "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json"
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
-          # Exact-release canary: the first slot is dated 2026-12-27, and the
+          # Exact-release canary: the first slot is dated 2026-12-28, and the
           # manual canary must run inside its window (until the next slot).
           # Freshness 'next' returns exit 3 (not-due) by design, which would
           # abort this fixed-window step; prepare itself enforces the
@@ -590,7 +592,7 @@ jobs:
           set +e
           python -m video_channel_manager.telegram_multichannel_cli prepare \
             --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
-            --binding "$BINDING_PATH" --mode manual --publication-id "$PUBLICATION_ID" \
+            --binding "$BINDING_PATH" --mode manual --publication-id "$PUBLICATION_ID" --recover-stale-predecessors \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
             --github-sha "$GITHUB_SHA" --github-workflow-sha "$GITHUB_WORKFLOW_SHA" \
             --envelope-output "$ENVELOPE_PATH"
@@ -604,7 +606,7 @@ jobs:
             set +e
             python -m video_channel_manager.telegram_multichannel_cli prepare \
               --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
-              --binding "$BINDING_PATH" --mode manual --publication-id "$PUBLICATION_ID" \
+              --binding "$BINDING_PATH" --mode manual --publication-id "$PUBLICATION_ID" --recover-stale-predecessors \
               --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
               --github-sha "$GITHUB_SHA" --github-workflow-sha "$GITHUB_WORKFLOW_SHA" \
               --envelope-output .runtime/prepare-diagnostic.json > .runtime/prepare-diagnostic.stdout 2> .runtime/prepare-diagnostic.stderr

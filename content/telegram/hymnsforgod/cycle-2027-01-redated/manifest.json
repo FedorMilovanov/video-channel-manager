@@ -53,11 +53,11 @@
   ],
   "release": {
     "path": "content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json",
-    "digest": "sha256:2b40cfad2920cd800890e6a9adb5f1c49fee2c3133b1f19ef6f97038f8cfca5a",
-    "candidate_digest": "sha256:70addd30b4911efb6a0c8f69d67809e822c0f37742b6f7dfb3f78c6b541f23cb",
+    "digest": "sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038",
+    "candidate_digest": "sha256:ff4aebe9d5556d40a4d738deae96c6ad23317ab7775c40e157ceb530973bf33d",
     "poster_workflow": ".github/workflows/hymnsforgod-scheduled-poster.yml",
     "first_publication_id": "hymnsforgod-silent-night-1818",
-    "first_slot_msk": "2026-12-27T19:30:00+03:00",
-    "note": "Authorized by the agent under MAX SOLO; first send is the manual canary, then scheduled lane. Re-dated 2026-12-27: original 2027-01-07 first slot made the canary window unreachable (window opens at slot start); slots are daily 19:30 MSK from 2026-12-27. The pre-redate cycle directory (cycle-2027-01-christmas) holds an uninitialized ledger that never dispatched; this redated directory is the live one. Fact-corrected and re-authorized 2026-12-27 after the external audit corrections report; fresh ledger initialization required for this corrected release."
+    "first_slot_msk": "2026-12-28T19:30:00+03:00",
+    "note": "Authorized by the agent under MAX SOLO; first send is the manual canary, then scheduled lane. Re-dated 2026-12-27: original 2027-01-07 first slot made the canary window unreachable (window opens at slot start); slots are daily 19:30 MSK from 2026-12-27. The pre-redate cycle directory (cycle-2027-01-christmas) holds an uninitialized ledger that never dispatched; this redated directory is the live one. Fact-corrected and re-authorized 2026-12-27 after the external audit corrections report; fresh ledger initialization required for this corrected release. Re-dated +1 day on 2026-12-27 evening: the 2026-12-27 first slot crossed its 360-minute freshness deadline (22:30Z) while merge/CI completed, so all six slots shifted to 2026-12-28..2027-01-02 to preserve every post; the pre-correction and 2026-12-27 digests must not be dispatched; fresh ledger required for this digest."
   }
 }
