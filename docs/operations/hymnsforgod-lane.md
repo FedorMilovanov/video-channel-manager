@@ -38,9 +38,13 @@ at the staging path above.
 1. Make a bot an administrator of @hymnsforgod with the post-messages permission:
    either reuse the existing ministry bot (add it to the channel's administrator
    list) or create a dedicated bot via @BotFather and add that one.
-2. Create the repository secret `HYMNSFORGOD_TELEGRAM_BOT_TOKEN` holding that
-   bot's token (if reusing the existing ministry bot, the secret value is the
-   same token that bot already uses elsewhere — create it under the new name).
+2. No new secret is needed: one bot token authenticates the bot in every
+   channel where it is an administrator, so discovery reuses the existing
+   `LORDCHRIST_TELEGRAM_BOT_TOKEN` repository secret (the same arrangement the
+   rich-text profile of the main channel already uses). Channels are kept
+   apart by their frozen target bindings (numeric chat ids), not by secrets.
+   Only if a brand-new dedicated bot is preferred would its token have to be
+   added — silently rotating the shared secret value is out of scope here.
 3. Dispatch discovery from `main`, naming the staging profile and the bot:
 
    ```bash
