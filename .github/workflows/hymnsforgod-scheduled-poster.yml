@@ -236,12 +236,22 @@ jobs:
         run: python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
 
       - name: Open protected shared state checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve exact state base and wire writer identity
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          echo "STATE_DIR=$RUNNER_TEMP/lordchrist-state" >> "$GITHUB_ENV"
+          STATE_DIR="$GITHUB_WORKSPACE/.state/lordchrist"
+          state_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ -n "$state_sha" ]] || { echo "protected state checkout empty" >&2; exit 2; }
           git_state() {
             local auth
             auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
@@ -249,13 +259,13 @@ jobs:
             GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
           }
-          state_sha="$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
-          [[ -n "$state_sha" ]] || { echo "protected state branch missing" >&2; exit 2; }
-          git_state fetch --no-tags origin "refs/heads/$STATE_BRANCH"
-          git worktree add --detach "$STATE_DIR" "$state_sha"
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$state_sha" ]]
+          [[ "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$state_sha" ]] || {
+            echo "state branch advanced after checkout; refusing to proceed from a stale snapshot" >&2
+            exit 3
+          }
           git -C "$STATE_DIR" config user.name "hymnsforgod-publisher[bot]"
           git -C "$STATE_DIR" config user.email "hymnsforgod-publisher@users.noreply.github.com"
+          echo "STATE_DIR=$STATE_DIR" >> "$GITHUB_ENV"
           echo "STATE_BASE=$state_sha" >> "$GITHUB_ENV"
           echo "LEDGER_PATH=$STATE_DIR/$RELEASE_RELATIVE_DIR/ledger.json" >> "$GITHUB_ENV"
 
@@ -490,12 +500,22 @@ jobs:
         run: python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
 
       - name: Open protected shared state checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state/lordchrist-telegram
+          path: .state/lordchrist
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve exact state base and wire writer identity
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          echo "STATE_DIR=$RUNNER_TEMP/lordchrist-state" >> "$GITHUB_ENV"
+          STATE_DIR="$GITHUB_WORKSPACE/.state/lordchrist"
+          state_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          [[ -n "$state_sha" ]] || { echo "protected state checkout empty" >&2; exit 2; }
           git_state() {
             local auth
             auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
@@ -503,13 +523,13 @@ jobs:
             GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
           }
-          state_sha="$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
-          [[ -n "$state_sha" ]] || { echo "protected state branch missing" >&2; exit 2; }
-          git_state fetch --no-tags origin "refs/heads/$STATE_BRANCH"
-          git worktree add --detach "$STATE_DIR" "$state_sha"
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$state_sha" ]]
+          [[ "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$state_sha" ]] || {
+            echo "state branch advanced after checkout; refusing to proceed from a stale snapshot" >&2
+            exit 3
+          }
           git -C "$STATE_DIR" config user.name "hymnsforgod-publisher[bot]"
           git -C "$STATE_DIR" config user.email "hymnsforgod-publisher@users.noreply.github.com"
+          echo "STATE_DIR=$STATE_DIR" >> "$GITHUB_ENV"
           echo "STATE_BASE=$state_sha" >> "$GITHUB_ENV"
           echo "LEDGER_PATH=$STATE_DIR/$RELEASE_RELATIVE_DIR/ledger.json" >> "$GITHUB_ENV"
 
