@@ -78,7 +78,8 @@ def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
 def _non_negative_int(value: Any) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return None
-    return value
+    result: int = value
+    return result
 
 
 def classify_main_lineage(compare_payload: dict[str, Any]) -> Lineage:
