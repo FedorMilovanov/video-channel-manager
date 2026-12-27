@@ -1,0 +1,64 @@
+# Publication reliability handoff — PR #1394 inventory
+
+## Basis and scope
+
+- Current `main`: `46cef0d88a59f0db884d083045ed87ab00be8429`.
+- PR #1394 head: `a548f104843ff4470f5b077da9d8fb985c9f8920`; merge-base with current main: `5800fa0c75424b60b6df37e9c6a1e1be46854a33`.
+- Compared with merged #1401 (`f705da02cdd5c5d2fc726f653eab0b02b9458844`), #1419 (`95989c6c8ff25205a5740272ef47e9a6c696114a`), #1450 (`ed3171fcb606f9c9c235ab9e9c2cbf3ae470d3d8`) and open #1452 (`e87ebce7619e111ccb06cc762897615609a3885a`).
+- Protected state was inspected read-only at `31b20f0e545f02d5afeed3081bf70591bad38643`. No protected-state write, real Telegram/provider call, or publication was performed.
+
+## Inventory disposition
+
+### Integrated
+
+- `tests/test_lordchrist_quiz_series05_schedule.py` is byte-identical to current main; it arrived through #1450 commit `3775b7f4aa2067b10af6397b5bd87d6f8092f987`.
+- Current main contains the later S06/S07 runtime/signoff implementations from #1419. The old PR #1394 artifacts are not execution authority and must not be restored over them.
+
+### Obsolete artifacts — do not restore
+
+- `content/telegram/lordchrist/quiz/lordchrist-quiz-series-06-runtime.json`
+- `content/telegram/lordchrist/quiz/lordchrist-quiz-series-06-editorial-signoff.json`
+- `content/telegram/lordchrist/quiz/lordchrist-quiz-series-07-runtime.json`
+- `content/telegram/lordchrist/quiz/lordchrist-quiz-series-07-editorial-signoff.json`
+- `docs/audits/lordchrist-s06-s07-owner-decision-preparation.json`
+- `docs/audits/lordchrist-s06-s07-owner-decision-preparation.md`
+
+These bind the superseded candidate digests and January calendars. Current main has re-verified #1419 candidates instead.
+
+### Reworked implementations — no wholesale cherry-pick
+
+The workflow, quiz preflight/receiver, multichannel CLI/state, editorial hold, and sequential/payload tests have later implementations on main. Their presence does not prove hunk-level equivalence; each retained security hunk needs semantic review rather than restoring the old branch wholesale.
+
+### Unique security work not integrated
+
+- The `QuizRolloutExecution` context family is absent from current main. PR #1394 threaded it through editorial hold, freshness/admission, ledger/state, CLI, receiver and direct transport. Current #1452 changes only `AUTHORIZED_ROLLOUT_SERIES_IDS` and its test.
+- The explicit predecessor-chain guard for older series is absent from current main. An isolated fixture with pending S05 and published/verified S06 allows the S07 history check on both clean main and #1452; #1394 had a `quiz predecessor chain is not terminal` guard for this case.
+- `tests/test_lordchrist_quiz_series06_07_release.py` is absent from main and contains 15 tests. Artifact-specific tests are obsolete, but the no-context, active-series, payload-binding, chain and direct-transport regressions need selective adaptation; they must not be copied with the old release artifacts.
+
+## Confirmed isolated RED probes
+
+All probes used clean source snapshots and in-memory models. MockTransport was used for HTTP; no real provider or protected-state mutation occurred.
+
+| Probe | Clean main `46cef0d…` | PR #1452 `e87ebce…` |
+| --- | --- | --- |
+| `require_execution_not_held`, `initialize_ledger`, bare payload guard for S06/S07 | BLOCKED | ALLOWED |
+| `send_poll_once` with MockTransport | 0 provider calls | 1 provider call reached |
+| S07 history with pending S05 and terminal S06 | ALLOWED | ALLOWED |
+| Due `scheduled_writer_admission` with pending ledger | BLOCKED | `requires_writer=True`, `eligible=True` |
+| Due manual `prepare_next` for S06 | BLOCKED | envelope created; in-memory entry `dispatching/may_exist` |
+
+Coordination evidence was posted to #1452:
+
+- https://github.com/FedorMilovanov/video-channel-manager/pull/1452#issuecomment-8133594111
+- https://github.com/FedorMilovanov/video-channel-manager/pull/1452#issuecomment-8133600828
+- https://github.com/FedorMilovanov/video-channel-manager/pull/1452#issuecomment-8133607995
+
+## Coverage follow-up
+
+- Current main register floor for `src/video_channel_manager/platforms/vk/clips_ui_inventory.py`: **94.25%**.
+- Clean-main focused `tests/test_vk_clips_ui_inventory.py`: **7 passed**, module coverage **94.771%**; the historical 94.12% deficit did not reproduce in that focused run.
+- A focused report is not a valid full ratchet run. The current main CI run `52188733897` was still queued at the last observation and must be checked before closing the CI question.
+
+## Next concrete step
+
+Coordinate one sequential-authorization fix in #1452 across admission, ledger initialization, intent preparation, direct transport and predecessor-chain validation. After the owner response, preserve only the minimal adapted security fixes/regressions on the current main-based lane. Do not restore old S06/S07 artifacts and do not treat #1394 as fully superseded until that unique security work is preserved or explicitly coordinated.
