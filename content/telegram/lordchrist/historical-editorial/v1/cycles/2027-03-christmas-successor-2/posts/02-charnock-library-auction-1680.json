@@ -1,0 +1,161 @@
+{
+  "sequence": 2,
+  "publication_id": "lordchrist-history-charnock-library-auction-1680",
+  "topic_kind": "historical_fact",
+  "title": "4 октября 1680 года: аукцион библиотеки Чарнока в Корнхилле",
+  "lead": "Каталог «Bibliotheca Charnockiana» объявлял распродажу отборной библиотеки недавно скончавшегося Стивенса Чарнока: аукцион 4 октября 1680 года у знака Агнца в Корнхилле, каталоги раздавались бесплатно в двух лавках. Частная библиотека за один день стала публичным документом.",
+  "sections": [
+    {
+      "section_id": "auction",
+      "heading": "Знак Агнца в Корнхилле",
+      "paragraphs": [
+        "Заглавие каталога (Folger, запись 533300) фиксирует: аукцион отборной библиотеки «clarissimi, doctissimiq; viri domini Steph. Charnock, S.T.B. nuperrime defuncti» будет в Лондоне у знака Агнца в улице, обыкновенно называемой Корнхилл, четвёртого дня октября 1680 года. Каталоги раздавались «gratis» в лавке обивщика у того же знака и у книгопродавца в Пoultry.",
+        "Запись Фолджера подчёркивает пагоду источника: «This record was provided by a vendor. It may contain incorrect or incomplete information» — каталог описывает электронную репродукцию оригинала Британской библиотеки (EEBO, Wing C3707). Даже в этом оговорённом виде каталог остаётся главным материальным следом кабинета Чарнока."
+      ]
+    },
+    {
+      "section_id": "millington",
+      "heading": "Милллингтон и объём каталога",
+      "paragraphs": [
+        "Аукционистом каталог выводит не титульный лист, а его оборот: Эдвард Миллингтон выставлен «by way of appendix» — с продажей библиотеки Томаса Уотсона в том же доме и в тот же день. Каталог Ватсона называет Миллингтона аукционером; реконструкция Фолджера прозрачна и проверяема.",
+        "Физический объём каталога — [4] + 31 страница. Тридцать одна страница лотов — измеримая тень библиотеки, оставшейся после проповедника: философские, богословские и медицинские книги, которые он читал. Тень измерена точнее, чем число книг поздних биографов."
+      ]
+    },
+    {
+      "section_id": "register",
+      "heading": "Реестр Stationers' Company",
+      "paragraphs": [
+        "Независимым библиографическим контролем изданий Чарнока служит реестр Stationers' Company: записи о регистрации копий дают издательскую историю его книг вне зависимости от поздних каталогов. Транскрипция реестра хранится в Колумбийском университете.",
+        "Аукционный каталог 1680 года и реестр сходятся в одной точке: оба — деловые бумаги книжной торговли, а не мемориальная литература. Именно поэтому библиотечная тень Чарнока надёжнее многих биографических цифр."
+      ]
+    }
+  ],
+  "evidence_boundary": "Дата, место аукциона, бесплатная раздача каталогов, роль Миллингтона и объём каталога приведены по записи Folger (533300, Wing C3707); реестр Stationers' Company — по транскрипции Колумбийского университета.",
+  "claims": [
+    {
+      "claim_id": "claim-cs2-auction-date-place",
+      "claim_text": "Аукцион библиотеки Чарнока состоялся 4 октября 1680 года у знака Агнца в лондонском Корнхилле; каталоги раздавались бесплатно в двух лавках.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-bibliotheca-1680",
+        "src-charnock-stationers-register"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-millington-catalogue",
+      "claim_text": "Аукционистом дедуцируется Эдвард Миллингтон; объём каталога — [4] и 31 страница; запись занесена в Wing под номером C3707.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-bibliotheca-1680",
+        "src-charnock-existence-1682-folger"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-stationers-control",
+      "claim_text": "Реестр Stationers' Company даёт независимые записи о регистрации изданий Чарнока; транскрипция реестра хранится в Колумбийском университете.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-stationers-register",
+        "src-charnock-bibliotheca-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-library-becomes-record-eval",
+      "claim_text": "Распродажа библиотеки через три месяца после смерти превращает частное собрание в публичный документ эпохи; это чтение каталога, а не факт каталога.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-charnock-bibliotheca-1680",
+        "src-charnock-new-poems-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs2-auction-date-place"
+    ],
+    "lead_claim_ids": [
+      "claim-cs2-auction-date-place",
+      "claim-cs2-millington-catalogue"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs2-auction-date-place"
+    ],
+    "sections": [
+      {
+        "section_id": "auction",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-auction-date-place"
+          ],
+          [
+            "claim-cs2-auction-date-place",
+            "claim-cs2-millington-catalogue"
+          ]
+        ]
+      },
+      {
+        "section_id": "millington",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-millington-catalogue"
+          ],
+          [
+            "claim-cs2-millington-catalogue",
+            "claim-cs2-library-becomes-record-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "register",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-stationers-control"
+          ],
+          [
+            "claim-cs2-stationers-control",
+            "claim-cs2-library-becomes-record-eval"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Аукцион 4 октября 1680 года, каталог Миллингтона и реестр Stationers' Company описаны по записям Folger и Колумбийского университета.",
+    "participant_position": "Чарнок исповедовал, что книга — орудие служения, а не украшение кабинета; его библиотека умерла вместе с ним в торговом смысле и осталась как свидетельство.",
+    "editorial_evaluation": "«Собирайте себе сокровища на небе» (Мф 6:20). Тридцать одна страница аукционного каталога учит: земные библиотеки распродаются, но труд, сделанный из них, остаётся.",
+    "scripture_refs": [
+      "Мф 6:20",
+      "Дан 12:4"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 2,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

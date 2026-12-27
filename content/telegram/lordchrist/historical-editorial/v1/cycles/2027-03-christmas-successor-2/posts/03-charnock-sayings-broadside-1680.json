@@ -1,0 +1,162 @@
+{
+  "sequence": 3,
+  "publication_id": "lordchrist-history-charnock-sayings-broadside-1680",
+  "topic_kind": "historical_fact",
+  "title": "1680 год: лист стихов и броадсайд изречений о смерти Чарнока",
+  "lead": "В год смерти Чарнока лондонская печать выпустила два одностраничных отклика: стихи «на смерть того выдающегося служителя Божия» у печатника Томаса Сноудена — заголовок называет 27 июля 1680 года — и броадсайд его изречений, доживший до нас в скане Internet Archive.",
+  "sections": [
+    {
+      "section_id": "sheet",
+      "heading": "Лист Сноудена",
+      "paragraphs": [
+        "Проект Grub Street каталогизирует лист (ESTC R35069): «Nevv poems upon the death of that eminent servant of God... Mr. Stephen Charnock; who departed this life, July 27. 1680». Автор скрыт за подписью «a lover of all those who are lovers of the truth» — любитель истины печатается анонимно, как положено уличному листу.",
+        "Выходные данные листа точны: Лондон, напечатано Томасом Сноуденом, anno Domini 1680; описание — один лист, одна страница, фолио. Первая строка стиха записана в каталоге: «Surpriz'd was I as others, 'tis no doubt» — удивление как первая реакция города на смерть проповедника."
+      ]
+    },
+    {
+      "section_id": "sayings",
+      "heading": "Броадсайд изречений",
+      "paragraphs": [
+        "Второй одностраничный отклик — «The Sayings of that Reverend and Pious Divine...» (1680): броадсайд изречений Чарнока сохранился в скане ранней английской книги (коллекция Internet Archive 1641–1700), выложенном на Wikimedia Commons. Изречения покойного ходят по городу быстрее книг.",
+        "Два листа одного года образуют пару: стихи оплакивают, изречения назидают. Город, не читавший томов Чарнока, читал его в один лист — и именно такой лист чаще всего доходит до архива."
+      ]
+    },
+    {
+      "section_id": "date",
+      "heading": "27 июля: слово листа",
+      "paragraphs": [
+        "Дата в заголовке листа Сноудена — 27 июля 1680 года. Позднейшие биографии спорят о дне (27 или 28 июля); лист фиксирует своё число в год события. Честная граница: день называет именно этот печатный отклик, а не всё свидетельство вместе.",
+        "Поэтому в наших постах о Чарноке месяц и год смерти твёрды (июль 1680), а день остаётся атрибутированным листу. Уличная печать ошибается иначе, чем биографии, — но записывает раньше."
+      ]
+    }
+  ],
+  "evidence_boundary": "Заголовок, дата 27 июля, выходные данные Сноудена и инспипит стиха приведены по записи Grub Street (R35069); броадсайд изречений — по его скану в Internet Archive на Wikimedia Commons.",
+  "claims": [
+    {
+      "claim_id": "claim-cs2-poems-sheet-date",
+      "claim_text": "Лист стихов на смерть Чарнока (ESTC R35069) напечатан Томасом Сноуденом в Лондоне в 1680 году; его заголовок называет дату смерти — 27 июля 1680 года.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-new-poems-1680",
+        "src-charnock-bibliotheca-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-sayings-broadside-survives",
+      "claim_text": "Броадсайд «The Sayings of that Reverend and Pious Divine...» (1680) сохранился в скане Internet Archive, выложенном на Wikimedia Commons.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-sayings-broadside-1680",
+        "src-charnock-bibliotheca-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-poems-imprint-format",
+      "claim_text": "Лист стихов — одна страница in folio; каталог фиксирует начало стиха: «Surpriz'd was I as others, 'tis no doubt».",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-new-poems-1680",
+        "src-charnock-sayings-broadside-1680",
+        "src-charnock-bibliotheca-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-day-dispute-poem-eval",
+      "claim_text": "Дата 27 июля принадлежит именно листу Сноудена; спор биографов о дне смерти (27/28) пост не разрешает, а атрибутирует.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-charnock-new-poems-1680",
+        "src-charnock-johnson-funeral-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs2-poems-sheet-date"
+    ],
+    "lead_claim_ids": [
+      "claim-cs2-poems-sheet-date",
+      "claim-cs2-sayings-broadside-survives"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs2-poems-sheet-date"
+    ],
+    "sections": [
+      {
+        "section_id": "sheet",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-poems-sheet-date"
+          ],
+          [
+            "claim-cs2-poems-imprint-format",
+            "claim-cs2-poems-sheet-date"
+          ]
+        ]
+      },
+      {
+        "section_id": "sayings",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-sayings-broadside-survives"
+          ],
+          [
+            "claim-cs2-sayings-broadside-survives",
+            "claim-cs2-day-dispute-poem-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "date",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-poems-sheet-date"
+          ],
+          [
+            "claim-cs2-day-dispute-poem-eval",
+            "claim-cs2-poems-sheet-date"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Лист стихов R35069 и броадсайд изречений 1680 года описаны по записям Grub Street и скану Internet Archive.",
+    "participant_position": "Лондонские читатели 1680 года исповедовали смерть проповедника как событие общины, оплаканное и назидающее в один лист.",
+    "editorial_evaluation": "«Память праведника благословенна» (Притч 10:7). Одностраничные отклики учат: община хоронит своих служителей не только проповедью, но и печатным словом в тот же год.",
+    "scripture_refs": [
+      "Притч 10:7",
+      "2 Тим 4:7"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 5,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}

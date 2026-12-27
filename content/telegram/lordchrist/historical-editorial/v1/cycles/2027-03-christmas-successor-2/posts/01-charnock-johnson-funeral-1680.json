@@ -1,0 +1,161 @@
+{
+  "sequence": 1,
+  "publication_id": "lordchrist-history-charnock-johnson-funeral-1680",
+  "topic_kind": "biography",
+  "title": "1680 год: похоронная проповедь Джонсона о Чарноке",
+  "lead": "Ближайшее современное свидетельство о последних днях Стивена Чарнока — похоронная проповедь Томаса Джонсона 1680 года: полная транскрипция первоисточника опубликована в исследовательском репозитории, а Эдвард Вил, коллега и редактор посмертных трудов Чарнока, получил собственную статью в национальном биографическом словаре.",
+  "sections": [
+    {
+      "section_id": "sermon",
+      "heading": "Проповедь слушателя и друга",
+      "paragraphs": [
+        "Полная транскрипция похоронной проповеди Джонсона 1680 года хранится в исследовательском репозитории как первоисточник: это не пересказ поздних биографов, а текст, произнесённый у свежей могилы. Жанр funeral sermon требовал одновременно фактуры биографии и утешения общины — две задачи в одной проповеди.",
+        "Джонсон занимает в цепочке свидетельств особое место: он знал лондонское служение Чарнока как современник, а не как историограф спустя века. Поэтому его проповедь остаётся ближайшим свидетелем финала жизни Чарнока — независимо от того, как позднейшие биографии будут переписывать детали."
+      ]
+    },
+    {
+      "section_id": "veal",
+      "heading": "Вил: коллега и редактор",
+      "paragraphs": [
+        "Эдвард Вил (Edward Veal) был коллегой Чарнока и редактором его посмертных сочинений; собственная биографическая статья Вила в DNB соседствует со статьёй о самом Чарноке. Две записи рядом в словаре — редкий случай, когда редактор получает место рядом с автором в национальной биографии.",
+        "Современное свидетельство Джонсона и редакционная работа Вила образуют первый, ближайший круг памяти о Чарноке: проповедь и издание. Всё остальное — словари, каталоги и собрания сочинений — вырастает из этого круга."
+      ]
+    },
+    {
+      "section_id": "genre",
+      "heading": "Читать проповедь честно",
+      "paragraphs": [
+        "Честный способ работы с похоронной проповедью — различать засвидетельствованное и форму жанра: утешительные общие места чередуются с проверяемыми фактами жизни. Пост потому и опирается на сам факт транскрипции и на круг свидетелей, а не на пересказ деталей проповеди.",
+        "Ближайшее свидетельство не обязано быть полным: оно обязано быть первичным. Джонсон 1680 года — первичен; словари Блейки и Гривза — вторичны на его фоне, как и все мы."
+      ]
+    }
+  ],
+  "evidence_boundary": "Существование и публикация полной транскрипции похоронной проповеди Джонсона зафиксированы в исследовательском репозитории; статус Вила как коллеги-редактора — по его статье в DNB. Детали текста проповеди в пост не выносятся.",
+  "claims": [
+    {
+      "claim_id": "claim-cs2-johnson-sermon-transcription",
+      "claim_text": "Похоронная проповедь Томаса Джонсона о Чарноке (1680) сохранилась как современное свидетельство; её полная транскрипция первоисточника опубликована в исследовательском репозитории.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-johnson-funeral-1680",
+        "src-charnock-bibliotheca-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-veal-editor-colleague",
+      "claim_text": "Эдвард Вил был коллегой Чарнока и редактором его посмертных сочинений; собственная запись Вила в DNB соседствует со статьёй о Чарноке.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-gordon-veal-dnb",
+        "src-charnock-johnson-funeral-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-johnson-nearest-witness",
+      "claim_text": "Чарнок умер в июле 1680 года; похоронная проповедь Джонсона — ближайшее современное свидетельство о его финале.",
+      "claim_kind": "historical",
+      "certainty": "exact",
+      "voice": "historical_fact",
+      "source_ids": [
+        "src-charnock-johnson-funeral-1680",
+        "src-charnock-bibliotheca-1680"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    },
+    {
+      "claim_id": "claim-cs2-funeral-genre-eval",
+      "claim_text": "Похоронная проповедь соединяет биографическую фактуру и утешение в одном жанре; различать их при чтении — требование, а не придирка.",
+      "claim_kind": "interpretation",
+      "certainty": "interpretation",
+      "voice": "editorial_evaluation",
+      "source_ids": [
+        "src-charnock-johnson-funeral-1680",
+        "src-charnock-gordon-veal-dnb"
+      ],
+      "direct_quote": false,
+      "testimony_proximity": "not_applicable",
+      "controversy_side": "none"
+    }
+  ],
+  "prose_claim_bindings": {
+    "title_claim_ids": [
+      "claim-cs2-johnson-sermon-transcription"
+    ],
+    "lead_claim_ids": [
+      "claim-cs2-johnson-sermon-transcription",
+      "claim-cs2-johnson-nearest-witness"
+    ],
+    "evidence_boundary_claim_ids": [
+      "claim-cs2-johnson-sermon-transcription"
+    ],
+    "sections": [
+      {
+        "section_id": "sermon",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-johnson-sermon-transcription"
+          ],
+          [
+            "claim-cs2-johnson-nearest-witness",
+            "claim-cs2-johnson-sermon-transcription"
+          ]
+        ]
+      },
+      {
+        "section_id": "veal",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-veal-editor-colleague"
+          ],
+          [
+            "claim-cs2-veal-editor-colleague",
+            "claim-cs2-funeral-genre-eval"
+          ]
+        ]
+      },
+      {
+        "section_id": "genre",
+        "paragraph_claim_ids": [
+          [
+            "claim-cs2-funeral-genre-eval"
+          ],
+          [
+            "claim-cs2-funeral-genre-eval",
+            "claim-cs2-johnson-sermon-transcription"
+          ]
+        ]
+      }
+    ]
+  },
+  "theology_review": {
+    "historical_description": "Транскрипция похоронной проповеди Джонсона 1680 года и статус Вила описаны по исследовательскому репозиторию и DNB.",
+    "participant_position": "Джонсон исповедовал, что смерть служителя Христа — повод к утешению общины словом, а не только к историческому протоколу.",
+    "editorial_evaluation": "«Слово Господне пребывает вовек» (1 Пет 1:25). Ближайший свидетель у могилы учит поздних читателей: первичность свидетельства дороже полноты пересказа.",
+    "scripture_refs": [
+      "1 Пет 1:25",
+      "2 Тим 4:2"
+    ],
+    "alignment": "aligned",
+    "description_separated_from_evaluation": true,
+    "review_status": "accepted"
+  },
+  "images": [],
+  "release_offset_days": 0,
+  "opposing_primary_bound": false,
+  "no_opposing_primary_note": null,
+  "editorial_status": "ready",
+  "fact_check_status": "accepted",
+  "rights_status": "reviewed"
+}
