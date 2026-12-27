@@ -216,8 +216,8 @@ def test_validated_base_cannot_change_before_claim(repository):
             "state/lordchrist-telegram",
             "hymns-cycle-2027-01-christmas-v1",
             "hymnsforgod-silent-night-1818",
-            "hymnsforgod/cycle-2027-01-redated/ledger.json",
-            "hymnsforgod/cycle-2027-01-redated/dispatches",
+            "hymnsforgod/cycle-2027-01-redated-v2/ledger.json",
+            "hymnsforgod/cycle-2027-01-redated-v2/dispatches",
         ),
     ],
 )
