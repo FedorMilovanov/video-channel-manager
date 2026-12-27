@@ -66,7 +66,7 @@ at the staging path above.
    authority-snapshot row and runbook table row (real discovered ids only —
    nothing is guessed or hand-derived).
 2. **Done 2026-12-27.** Release queue built from the six authored posts
-   (`release-2027.json`, daily 10:00 Europe/Moscow from 2027-01-07, strict
+   (`release-2027.json`, daily 19:30 Europe/Moscow from 2026-12-27, strict
    order, `daily_verified_limit=1`, window = until next slot) and the scheduled
    poster lane `.github/workflows/hymnsforgod-scheduled-poster.yml` added on
    the shared writer lock `lordchrist-telegram-publisher` with its own ledger
