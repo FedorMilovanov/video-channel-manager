@@ -446,9 +446,13 @@ def test_provider_write_workflows_are_an_exact_declared_inventory() -> None:
 
 
 # Only these explicitly reviewed splits may contain a provider-free admission job.
+# The hymns lane carries two writer jobs (scheduled-publish + manual-control)
+# sharing the lordchrist-telegram-publisher group; it is registered with the
+# scheduled-publish job name and both writer jobs are extracted and verified.
 _READ_ONLY_ADMISSION_WRITERS = {
     ".github/workflows/lordchrist-quiz-series-04-poster.yml": "exact-control-plane",
     ".github/workflows/lordchrist-quote-v6-publisher.yml": "quote-v6",
+    ".github/workflows/hymnsforgod-scheduled-poster.yml": "scheduled-publish",
 }
 
 
@@ -458,7 +462,11 @@ def _provider_writer_job_text(relative: str, text: str) -> str:
     writer = _READ_ONLY_ADMISSION_WRITERS[relative]
     workflow = yaml.safe_load(text)
     assert "concurrency" not in workflow
-    assert set(workflow["jobs"]) == {"scheduled-admission", writer}
+    if relative == ".github/workflows/hymnsforgod-scheduled-poster.yml":
+        # Two writer jobs share the single serializing group; both are writers.
+        assert set(workflow["jobs"]) == {"scheduled-admission", "scheduled-publish", "manual-control"}
+    else:
+        assert set(workflow["jobs"]) == {"scheduled-admission", writer}
     admission = workflow["jobs"]["scheduled-admission"]
     expected_permissions = {"contents": "read", "actions": "read"}
     if relative == ".github/workflows/lordchrist-quote-v6-publisher.yml":
@@ -472,6 +480,9 @@ def _provider_writer_job_text(relative: str, text: str) -> str:
     for step in admission["steps"]:
         if step.get("uses", "").startswith("actions/checkout@"):
             assert step.get("with", {}).get("persist-credentials") is False
+    if relative == ".github/workflows/hymnsforgod-scheduled-poster.yml":
+        writer_jobs = [workflow["jobs"]["scheduled-publish"], workflow["jobs"]["manual-control"]]
+        return "\n".join(yaml.safe_dump(job) for job in writer_jobs)
     return yaml.safe_dump(workflow["jobs"][writer])
 
 
