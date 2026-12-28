@@ -13,6 +13,7 @@ on:
         type: choice
         options:
           - initialize-batch
+          - append-batch
           - publish-batch
           - migrate-attribution-spacing-v6
           - skip-blocked
@@ -22,7 +23,7 @@ on:
         required: false
         type: string
       confirm:
-        description: Confirm INIT-BATCH:<queue digest>:<review SHA256>:<state commit>, PUBLISH-BATCH:<publication_id>, MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
+        description: Confirm INIT-BATCH:<queue digest>:<review SHA256>:<state commit>, APPEND-BATCH:<queue digest>:<review SHA256>:<old ledger SHA256>:<state commit>, PUBLISH-BATCH:<publication_id>, MIGRATE:attribution-spacing-v6:<candidate sha256>:<ledger sha256>, PUBLISH:<publication_id>, or SKIP:<publication_id>
         required: false
         type: string
       reason:
@@ -357,8 +358,21 @@ jobs:
           [[ -z "$BATCH_PUBLICATION_ID" && -z "$BATCH_REASON" ]]
           python -m scripts.lordchrist_quote_v6_publisher initialize-batch --confirm "$BATCH_CONFIRM"
 
+      - name: Append the exact reviewed successor ledger (no Telegram send)
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'append-batch'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BATCH_CONFIRM: ${{ inputs.confirm }}
+          BATCH_PUBLICATION_ID: ${{ inputs.publication_id }}
+          BATCH_REASON: ${{ inputs.reason }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -z "$BATCH_PUBLICATION_ID" && -z "$BATCH_REASON" ]]
+          python -m scripts.lordchrist_quote_v6_publisher append-batch --confirm "$BATCH_CONFIRM"
+
       - name: Determine exact v6 invocation
-        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && needs.scheduled-admission.outputs.writer_kind != 'prepare-successor' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch'
+        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && needs.scheduled-admission.outputs.writer_kind != 'prepare-successor' && inputs.action != 'initialize-batch' && inputs.action != 'append-batch' && inputs.action != 'publish-batch'
         id: invocation
         shell: bash
         env:
@@ -468,7 +482,7 @@ jobs:
 
       - name: Preflight exact Telegram bot and prepare one quote (no provider write)
         id: prepare
-        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && needs.scheduled-admission.outputs.writer_kind != 'prepare-successor' && inputs.action != 'initialize-batch' && inputs.action != 'publish-batch' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
+        if: needs.scheduled-admission.outputs.writer_kind != 'batch' && needs.scheduled-admission.outputs.writer_kind != 'prepare-successor' && inputs.action != 'initialize-batch' && inputs.action != 'append-batch' && inputs.action != 'publish-batch' && steps.invocation.outputs.migrate != 'true' && steps.invocation.outputs.skip_blocked != 'true'
         shell: bash
         env:
           EXPECTED_V6_PUBLICATION_ID: ${{ inputs.publication_id }}
