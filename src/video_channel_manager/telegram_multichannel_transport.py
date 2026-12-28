@@ -62,8 +62,8 @@ class GenericTargetProof(BaseModel):
 class GenericMessagePayload(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_name: Literal["video-channel-manager.telegram-generic-message-payload"]
-    schema_version: Literal[2]
+    schema_name: str
+    schema_version: int
     project_key: str
     channel_username: str
     publication_id: str
@@ -74,6 +74,15 @@ class GenericMessagePayload(BaseModel):
     expected_entities: tuple[GenericMessageEntity, ...]
     parse_mode: Literal["HTML"] = "HTML"
     link_preview_disabled: Literal[True] = True
+
+    @model_validator(mode="after")
+    def validate_standard_schema(self) -> "GenericMessagePayload":
+        if type(self) is GenericMessagePayload and (
+            self.schema_name != "video-channel-manager.telegram-generic-message-payload"
+            or self.schema_version != 2
+        ):
+            raise ValueError("standard message payload must use the v2 generic-message schema")
+        return self
 
 
 class GenericRichMessagePayload(GenericMessagePayload):
