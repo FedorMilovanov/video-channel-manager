@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -236,36 +237,72 @@ def _load_manifest_v2(path: Path, *, repo_root: Path) -> HistoricalMediaAcquisit
     return manifest
 
 
+_RETRYABLE_STATUS_CODES = frozenset({403, 408, 415, 429, 500, 502, 503, 504})
+_ACQUIRE_ATTEMPTS = 3
+
+
+def _fetch_asset_bytes(
+    asset: HistoricalMediaAcquisitionAssetV2,
+    *,
+    client: httpx.Client,
+) -> tuple[bytes, str, httpx.Headers]:
+    # Bounded retry for transient upstream/WAF responses (403/415/429/5xx and
+    # transport errors). Content integrity is unaffected: the pinned SHA-1
+    # and MIME probes still gate every attempt's payload downstream.
+    last_exc: Exception | None = None
+    for attempt in range(_ACQUIRE_ATTEMPTS):
+        try:
+            with client.stream("GET", asset.download_url) as response:
+                if response.status_code in _RETRYABLE_STATUS_CODES and attempt + 1 < _ACQUIRE_ATTEMPTS:
+                    raise httpx.HTTPStatusError(
+                        f"retryable status {response.status_code}",
+                        request=response.request,
+                        response=response,
+                    )
+                response.raise_for_status()
+                final_url = str(response.url)
+                if not _download_host_allowed_v2(urlparse(final_url).hostname):
+                    raise ValueError(f"historical media redirect escaped allowlist: {urlparse(final_url).hostname}")
+                chunks: list[bytes] = []
+                total = 0
+                for chunk in response.iter_bytes():
+                    total += len(chunk)
+                    if total > _MAX_SOURCE_BYTES:
+                        raise ValueError("historical media response exceeds acquisition boundary")
+                    chunks.append(chunk)
+                return b"".join(chunks), final_url, response.headers
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code not in _RETRYABLE_STATUS_CODES:
+                raise
+            last_exc = exc
+            if attempt + 1 >= _ACQUIRE_ATTEMPTS:
+                raise
+            time.sleep(2.0 * (attempt + 1))
+        except (httpx.HTTPError, TimeoutError) as exc:
+            last_exc = exc
+            if attempt + 1 >= _ACQUIRE_ATTEMPTS:
+                raise
+            time.sleep(2.0 * (attempt + 1))
+    raise RuntimeError("historical media retry loop exhausted") from last_exc
+
+
 def _fetch_asset_v2(
     asset: HistoricalMediaAcquisitionAssetV2,
     *,
     client: httpx.Client,
     output_dir: Path,
 ) -> HistoricalMediaAcquisitionResultV2:
-    with client.stream("GET", asset.download_url) as response:
-        response.raise_for_status()
-        final_url = str(response.url)
-        if not _download_host_allowed_v2(urlparse(final_url).hostname):
-            raise ValueError(f"historical media redirect escaped allowlist: {urlparse(final_url).hostname}")
-        content_length = response.headers.get("content-length")
-        if content_length is not None:
-            try:
-                declared_length = int(content_length)
-            except ValueError as exc:
-                raise ValueError("historical media content-length is invalid") from exc
-            if declared_length <= 0 or declared_length > _MAX_SOURCE_BYTES:
-                raise ValueError("historical media content-length exceeds acquisition boundary")
-        chunks: list[bytes] = []
-        total = 0
-        for chunk in response.iter_bytes():
-            total += len(chunk)
-            if total > _MAX_SOURCE_BYTES:
-                raise ValueError("historical media response exceeds acquisition boundary")
-            chunks.append(chunk)
-        data = b"".join(chunks)
-        etag = response.headers.get("etag")
-        last_modified = response.headers.get("last-modified")
-
+    data, final_url, headers = _fetch_asset_bytes(asset, client=client)
+    etag = headers.get("etag")
+    last_modified = headers.get("last-modified")
+    content_length = headers.get("content-length")
+    if content_length is not None:
+        try:
+            declared_length = int(content_length)
+        except ValueError as exc:
+            raise ValueError("historical media content-length is invalid") from exc
+        if declared_length <= 0 or declared_length > _MAX_SOURCE_BYTES:
+            raise ValueError("historical media content-length exceeds acquisition boundary")
     if not data:
         raise ValueError("historical media source is empty")
     actual_sha1 = _sha1(data)
