@@ -1,0 +1,52 @@
+{
+  "schema_name": "video-channel-manager.hymnsforgod-new-article-draft",
+  "schema_version": 1,
+  "status": "prepared_not_published",
+  "note": "Four separate powerful Silent Night articles (owner choice: all four variants instead of one combined text). Separate from published short post hymnsforgod/192, which stays untouched. Publication requires a one-shot dispatch lane built after the Adeste slot; nothing is dispatched by these drafts.",
+  "articles": [
+    {
+      "publication_id": "hymnsforgod-silent-night-detective-1995",
+      "slug": "01-detective-1995",
+      "plain_chars": 3055,
+      "provider_payload_sha256": "sha256:ce018209f740e98d1313b6cb131b25b55686efbcb64b926ce5f0b04dceb3ae65",
+      "media": [
+        "01-mohr-autograph-1820-1825",
+        "03-gruber-autograph-full-score"
+      ],
+      "status": "prepared_not_published"
+    },
+    {
+      "publication_id": "hymnsforgod-silent-night-premiere-1818",
+      "slug": "02-premiere-1818",
+      "plain_chars": 2817,
+      "provider_payload_sha256": "sha256:003fa17c68b68be37f4ac804995ade0482d663394f5f07d4b4322f00696498bd",
+      "media": [
+        "02-stille-nacht-kapelle-oberndorf",
+        "01-mohr-autograph-1820-1825"
+      ],
+      "status": "prepared_not_published"
+    },
+    {
+      "publication_id": "hymnsforgod-silent-night-world-song",
+      "slug": "03-world-song",
+      "plain_chars": 2924,
+      "provider_payload_sha256": "sha256:82d2eed88b4f7794a9556c47d2e1e40941f445f529216ef159d3a38f3f9d6235",
+      "media": [
+        "02-stille-nacht-kapelle-oberndorf",
+        "01-mohr-autograph-1820-1825"
+      ],
+      "status": "prepared_not_published"
+    },
+    {
+      "publication_id": "hymnsforgod-silent-night-first-print-1833",
+      "slug": "04-first-print-1833",
+      "plain_chars": 2720,
+      "provider_payload_sha256": "sha256:7a4fef920ea8f04f6465ad6009ae21350d2adf426b787291c5b6935cf1e2644c",
+      "media": [
+        "04-friese-1833-title",
+        "03-gruber-autograph-full-score"
+      ],
+      "status": "prepared_not_published"
+    }
+  ]
+}
