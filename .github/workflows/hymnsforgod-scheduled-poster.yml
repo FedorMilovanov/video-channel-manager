@@ -58,7 +58,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:e40a4c4dcc2d081859255a536548d3e18629ba06d8ff2ab5f724f63495a06ec6
+      RELEASE_DIGEST: sha256:b9fc78b6c91f524722f7d73e2d673b51be265a4ad652116b5903d225dea4f981
       STATE_DIR: .state/lordchrist
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v3
       LEDGER_RELATIVE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated-v3/ledger.json
@@ -169,7 +169,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:e40a4c4dcc2d081859255a536548d3e18629ba06d8ff2ab5f724f63495a06ec6
+      RELEASE_DIGEST: sha256:b9fc78b6c91f524722f7d73e2d673b51be265a4ad652116b5903d225dea4f981
       STATE_BRANCH: state/lordchrist-telegram
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v3
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
@@ -549,7 +549,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:e40a4c4dcc2d081859255a536548d3e18629ba06d8ff2ab5f724f63495a06ec6
+      RELEASE_DIGEST: sha256:b9fc78b6c91f524722f7d73e2d673b51be265a4ad652116b5903d225dea4f981
       STATE_BRANCH: state/lordchrist-telegram
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v3
       ENVELOPE_PATH: .runtime/hymns-dispatch.json

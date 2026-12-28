@@ -3,6 +3,7 @@ from __future__ import annotations
 from video_channel_manager.telegram_multichannel_transport import (
     GenericMessagePayload,
     GenericPhotoPayload,
+    GenericRichMediaMessagePayload,
     GenericRichMessagePayload,
     GenericRichPhotoPayload,
     GenericPollPayload,
@@ -13,7 +14,8 @@ from video_channel_manager.telegram_multichannel_audio import GenericAudioPayloa
 from video_channel_manager.telegram_multichannel_video import GenericVideoPayload
 
 GenericProviderPayload = (
-    GenericRichMessagePayload
+    GenericRichMediaMessagePayload
+    | GenericRichMessagePayload
     | GenericMessagePayload
     | GenericPollPayload
     | GenericIllustratedQuizPayload
@@ -26,6 +28,7 @@ GenericProviderPayload = (
 
 __all__ = [
     "GenericMessagePayload",
+    "GenericRichMediaMessagePayload",
     "GenericRichMessagePayload",
     "GenericPhotoPayload",
     "GenericRichPhotoPayload",
