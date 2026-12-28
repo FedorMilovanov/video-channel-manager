@@ -6,14 +6,40 @@ import os
 import re
 import time
 import urllib.parse
-import urllib.request
 from datetime import UTC, datetime
 from typing import Any, cast
 
+import httpx
+
+from video_channel_manager.platforms.http import (
+    HttpClientOwner,
+    HttpFailureKind,
+    HttpOperationClass,
+    execute_http_request,
+)
 from video_channel_manager.telegram_evidence import unique_json_object
 
 ALLOWED_QUALITY_EVENTS = frozenset({"push", "workflow_dispatch"})
 SCHEDULED_QUALITY_WAIT_SECONDS = 420.0
+
+
+class _GitHubApiClient(HttpClientOwner):
+    def __init__(self) -> None:
+        self._initialize_http_client(
+            None,
+            timeout=30.0,
+            follow_redirects=False,
+            trust_env=False,
+        )
+
+
+def _github_http_status_classifier(response: httpx.Response) -> HttpFailureKind | None:
+    if response.status_code != 403:
+        return None
+    retry_after = response.headers.get("Retry-After")
+    if (retry_after is not None and retry_after.strip()) or response.headers.get("X-RateLimit-Remaining") == "0":
+        return HttpFailureKind.RATE_LIMIT
+    return None
 
 
 def _require_https_url(url: str) -> str:
@@ -25,18 +51,34 @@ def _require_https_url(url: str) -> str:
 
 def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
     _require_https_url(url)
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "video-channel-manager-svodka-quality-gate",
-        },
-    )
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "video-channel-manager-svodka-quality-gate",
+    }
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.load(response, object_pairs_hook=unique_json_object)
+        with _GitHubApiClient() as client:
+            result = execute_http_request(
+                lambda: client._http_client.get(url, headers=headers),
+                provider="GitHub",
+                operation=HttpOperationClass.SAFE_READ,
+                method="GET",
+                resource="quality proof API",
+                http_status_classifier=_github_http_status_classifier,
+            )
+    except Exception as exc:
+        raise RuntimeError(f"GitHub quality proof unavailable: {type(exc).__name__}") from exc
+
+    response = result.response
+    if result.failure_kind is not None or not response.is_success:
+        failure_kind = result.failure_kind or HttpFailureKind.PERMANENT_HTTP
+        raise RuntimeError(
+            f"GitHub quality proof unavailable: HTTP {response.status_code} "
+            f"({failure_kind.value}) after {result.attempts} attempt(s)"
+        )
+    try:
+        payload = json.loads(response.content, object_pairs_hook=unique_json_object)
     except Exception as exc:
         raise RuntimeError(f"GitHub quality proof unavailable: {type(exc).__name__}") from exc
     if not isinstance(payload, dict):

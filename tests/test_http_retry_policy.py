@@ -71,6 +71,34 @@ def test_safe_read_retries_transport_and_retry_after_with_bounds() -> None:
     assert sleeps == [0.5, 5.0]
 
 
+def test_safe_read_retries_transient_server_error_with_retry_after() -> None:
+    calls = 0
+    sleeps: list[float] = []
+
+    def request() -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(503, headers={"Retry-After": "2"})
+        return httpx.Response(200, json={"ok": True})
+
+    result = execute_http_request(
+        request,
+        provider="GitHub",
+        operation=HttpOperationClass.SAFE_READ,
+        method="GET",
+        resource="actions.workflows.runs",
+        retry_policy=RetryPolicy(max_attempts=2, jitter_seconds=0.0),
+        sleep=sleeps.append,
+    )
+
+    assert result.response.status_code == 200
+    assert result.attempts == 2
+    assert result.failure_kind is None
+    assert calls == 2
+    assert sleeps == [2.0]
+
+
 def test_ambiguous_mutation_never_retries_transport_failure() -> None:
     calls = 0
 
@@ -132,6 +160,73 @@ def test_permanent_safe_read_error_is_not_retried() -> None:
         method="GET",
         resource="channels.list",
         retry_policy=RetryPolicy(max_attempts=4),
+    )
+
+    assert result.attempts == 1
+    assert result.failure_kind is HttpFailureKind.PERMANENT_HTTP
+    assert calls == 1
+
+
+def test_http_status_classifier_retries_a_proven_rate_limit_with_retry_after() -> None:
+    responses = iter(
+        [
+            httpx.Response(
+                403,
+                headers={"Retry-After": "3", "X-RateLimit-Remaining": "0"},
+                request=httpx.Request("GET", "https://api.github.test/repos/owner/repo"),
+            ),
+            httpx.Response(200, json={"ok": True}),
+        ]
+    )
+    sleeps: list[float] = []
+
+    def request() -> httpx.Response:
+        return next(responses)
+
+    def classify_status(response: httpx.Response) -> HttpFailureKind | None:
+        if response.status_code == 403 and (
+            response.headers.get("Retry-After") or response.headers.get("X-RateLimit-Remaining") == "0"
+        ):
+            return HttpFailureKind.RATE_LIMIT
+        return None
+
+    result = execute_http_request(
+        request,
+        provider="GitHub",
+        operation=HttpOperationClass.SAFE_READ,
+        method="GET",
+        resource="actions.workflows.runs",
+        retry_policy=RetryPolicy(max_attempts=2, jitter_seconds=0.0),
+        http_status_classifier=classify_status,
+        sleep=sleeps.append,
+    )
+
+    assert result.response.status_code == 200
+    assert result.attempts == 2
+    assert result.failure_kind is None
+    assert sleeps == [3.0]
+
+
+def test_http_status_classifier_leaves_unmarked_403_permanent() -> None:
+    calls = 0
+
+    def request() -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(403, json={"message": "resource access denied"})
+
+    result = execute_http_request(
+        request,
+        provider="GitHub",
+        operation=HttpOperationClass.SAFE_READ,
+        method="GET",
+        resource="actions.workflows.runs",
+        retry_policy=RetryPolicy(max_attempts=3),
+        http_status_classifier=lambda response: (
+            HttpFailureKind.RATE_LIMIT
+            if response.headers.get("Retry-After") or response.headers.get("X-RateLimit-Remaining") == "0"
+            else None
+        ),
     )
 
     assert result.attempts == 1

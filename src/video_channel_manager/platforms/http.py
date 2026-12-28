@@ -224,6 +224,7 @@ def execute_http_request(
     retry_policy: RetryPolicy | None = None,
     limiter: RequestRateLimiter | None = None,
     response_classifier: Callable[[httpx.Response], HttpFailureKind | None] | None = None,
+    http_status_classifier: Callable[[httpx.Response], HttpFailureKind | None] | None = None,
     attempt_guard: HttpAttemptGuard | None = None,
     before_dispatch: Callable[[], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
@@ -233,9 +234,11 @@ def execute_http_request(
     """Execute one request under explicit read/mutation retry authority.
 
     HTTP status responses are returned to the provider adapter so it can retain
-    provider-specific error types and codes. Transport failures have no response
-    to inspect and therefore raise the shared redaction-safe failure directly.
-    An optional admission callback runs after the limiter and before each
+    provider-specific error types and codes. ``http_status_classifier`` may
+    refine an HTTP-error status (for example, a provider rate-limit 403) while
+    preserving the default classification when it returns ``None``.
+    Transport failures have no response to inspect and therefore raise the
+    shared redaction-safe failure directly. An optional admission callback runs after the limiter and before each
     quota admission or HTTP attempt. A guard also receives this callback to
     recheck admission after blocking work and before invoking HTTP. Consent
     rejection is not a transport retry.
@@ -276,6 +279,8 @@ def execute_http_request(
             ) from exc
 
         kind = classify_http_status(response.status_code)
+        if response.status_code >= 400 and http_status_classifier is not None:
+            kind = http_status_classifier(response) or kind
         if kind is None and response_classifier is not None:
             kind = response_classifier(response)
         if operation is HttpOperationClass.SAFE_READ and attempt < max_attempts and _is_retryable(kind):
