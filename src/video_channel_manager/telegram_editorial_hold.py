@@ -21,7 +21,13 @@ RETIRED_ONE_OFF_IDS = frozenset({"lordchrist-quiz-city-of-palms", "lordchrist-qu
 # 2027-02-04..02-18 regime cadence), never through the sealed v1 calendar.
 EDITORIAL_HOLD_SERIES_IDS: frozenset[str] = frozenset()
 AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset(
-    {"lordchrist-quiz-series-03", "lordchrist-quiz-series-04", "lordchrist-quiz-series-05"}
+    {
+        "lordchrist-quiz-series-03",
+        "lordchrist-quiz-series-04",
+        "lordchrist-quiz-series-05",
+        "lordchrist-quiz-series-06",
+        "lordchrist-quiz-series-07",
+    }
 )
 SERIES04_SUCCESSOR_ID = "lordchrist-quiz-series-04-v2"
 SERIES04_SUCCESSOR_CANDIDATE_DIGEST = "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
