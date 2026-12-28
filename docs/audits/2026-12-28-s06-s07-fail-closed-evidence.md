@@ -70,7 +70,8 @@ Raw logs: `/tmp/vcm-fix-prototype-green-fail-open.log`,
 `/tmp/vcm-fix-prototype-green-prepare.log`, and
 `/tmp/vcm-fix-prototype-green-chain.log`.
 
-The 16 tests in `tests/test_lordchrist_quiz_s06_s07_fail_closed.py` cover:
+The 16 cases (14 test functions) in
+`tests/test_lordchrist_quiz_s06_s07_fail_closed.py` cover:
 
 - bare guards at admission, ledger initialization, stale-skip, prepare, and
   direct transport, with zero HTTP calls;
@@ -114,3 +115,9 @@ Open draft #1453 prepares quote capacity 100 and explicitly leaves quiz
 consolidation unfinished. The requested 50–100 quote and 20–50 quiz simplification
 must be assessed jointly with that PR's owner; no competing queue/scheduler
 production change was made here.
+
+The detailed receipt-write failure probe and queue-sizing review are recorded in
+[`2026-12-28-durability-queue-review.md`](2026-12-28-durability-queue-review.md).
+That follow-up found no duplicate-send authorization, but identified a separate
+unresolved receipt-recovery incident and confirmed that quiz sizing requires new
+reviewed content and release design rather than a schema-limit change.
