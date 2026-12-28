@@ -17,9 +17,12 @@ authority. No files from active PRs #1451 or #1453 were edited.
 
 1. Add `QuizRolloutExecution(series_id, release_digest, activation_path,
    state_checkout)` to `telegram_editorial_hold.py`. Its `require` method re-reads
-   the exact activation, committed runtime, and protected history on every use.
-   Accept only S06/S07 v1 and only the canonical activation or the existing
-   protected-state activation pointer, with strict schema/digest checks.
+   the exact activation, committed runtime, protected Git state, and protected
+   history on every use. The state witness requires a canonical clean Git root,
+   the exact canonical origin and current protected remote tip, and normally
+   tracked predecessor ledgers. Accept only S06/S07 v1 and only the canonical
+   activation or the existing protected-state activation pointer, with strict
+   schema/digest checks.
 2. Require that context at every existing state/provider boundary:
    `initialize_ledger`, `skip_expired_pending`, freshness stale-skip,
    `scheduled_writer_admission`, `prepare_next`, receiver intent/send, and
@@ -70,11 +73,13 @@ Raw logs: `/tmp/vcm-fix-prototype-green-fail-open.log`,
 `/tmp/vcm-fix-prototype-green-prepare.log`, and
 `/tmp/vcm-fix-prototype-green-chain.log`.
 
-The 16 cases (14 test functions) in
+The 17 cases (15 test functions) in
 `tests/test_lordchrist_quiz_s06_s07_fail_closed.py` cover:
 
 - bare guards at admission, ledger initialization, stale-skip, prepare, and
   direct transport, with zero HTTP calls;
+- a forged non-Git state directory containing copied ledger JSON is rejected
+  before any MockTransport request, with zero HTTP calls;
 - valid explicit context for ledger initialization, admission, and prepare;
 - all-predecessor terminal enforcement;
 - wrong digest, activation path, activation series, committed bundle, channel,
@@ -86,20 +91,26 @@ The 16 cases (14 test functions) in
 
 ## Final validation
 
-- Full pytest with coverage: **8369 passed, 6 skipped, 27 subtests passed**.
-- Coverage ratchet: **361 modules**, total **90.72804225860429%**; all recorded
+- Full pytest with coverage: **8370 passed, 6 skipped, 27 subtests passed**.
+- Coverage ratchet: **361 modules**, total **90.72880271640174%**; all recorded
   floors passed. `telegram_editorial_hold.py` is **100%**; `lordchrist_quiz.py`
   is **95.20624303233%**.
-- `ruff check .`: passed. `ruff format --check .`: **1725 files already
+- `ruff check .`: passed. `ruff format --check .`: **1728 files already
   formatted**. `compileall -q src scripts tests`: passed.
 - `mypy src --show-error-codes`: **Success: no issues found in 361 source files**.
 - Workflow YAML parsed successfully; `git diff --check`: passed.
 
-Validation logs: `/tmp/vcm-fix-prototype-full-coverage-final.log`,
-`/tmp/vcm-fix-prototype-coverage-ratchet-final-exact.log`,
-`/tmp/vcm-fix-prototype-ruff-all-final.log`,
-`/tmp/vcm-fix-prototype-ruff-format-all-final.log`, and
-`/tmp/vcm-fix-prototype-mypy-final.log`.
+Validation logs: `/tmp/vcm-lane-full-coverage-final-exact.log`,
+`/tmp/vcm-lane-coverage-ratchet-final-exact.log`,
+`/tmp/vcm-lane-ruff-all-final.log`, `/tmp/vcm-lane-ruff-format-all-final.log`,
+`/tmp/vcm-lane-mypy-final.log`, and `/tmp/vcm-lane-yaml-final.log`.
+
+A follow-up probe found that a syntactically valid context could still use an
+arbitrary non-Git state directory and reach one MockTransport call. The final
+patch closes that path by applying the existing protected-state witness inside
+`QuizRolloutExecution.require`; the tracked forged-state regression now blocks
+with zero HTTP calls. The new lazy dependency was also added to the affected
+workflow path filters, and the workflow path-closure tests pass.
 
 These are local exact-patch results, not hosted CI or publication authorization.
 

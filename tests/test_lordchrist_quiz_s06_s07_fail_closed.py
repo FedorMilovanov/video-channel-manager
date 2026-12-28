@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,6 +38,20 @@ from video_channel_manager.telegram_target_binding import load_target_binding
 ROOT = Path(__file__).resolve().parents[1]
 QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
 SERIES_IDS = ("lordchrist-quiz-series-06", "lordchrist-quiz-series-07")
+STATE_BRANCH = "state/lordchrist-telegram"
+
+
+def _git(root: Path, *args: str) -> str:
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=20, check=True)
+    return result.stdout.strip()
+
+
+def _commit_state(state: Path, message: str) -> None:
+    _git(state, "add", "-A")
+    if not _git(state, "status", "--porcelain=v1"):
+        return
+    _git(state, "commit", "--no-gpg-sign", "-m", message)
+    _git(state, "push", "origin", f"HEAD:refs/heads/{STATE_BRANCH}")
 
 
 def _write_quiz_ledger(root: Path, series_id: str, *, terminal: bool) -> None:
@@ -103,6 +118,28 @@ def sequential_rollout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple
     _write_quiz_ledger(state, "lordchrist-quiz-city-of-palms", terminal=True)
     for number in range(1, 6):
         _write_quiz_ledger(state, f"lordchrist-quiz-series-{number:02d}", terminal=True)
+
+    origin = tmp_path / "protected-origin.git"
+    origin.mkdir()
+    _git(origin, "init", "--bare")
+    _git(state, "init")
+    _git(state, "config", "user.name", "Offline fixture")
+    _git(state, "config", "user.email", "fixture@example.invalid")
+    _git(state, "checkout", "-b", STATE_BRANCH)
+    _git(state, "add", ".")
+    _git(state, "commit", "--no-gpg-sign", "-m", "protected quiz history")
+    _git(state, "remote", "add", "origin", str(origin))
+    _git(state, "push", "origin", STATE_BRANCH)
+
+    from video_channel_manager import telegram_multichannel_cli as cli
+
+    monkeypatch.setattr(cli, "_require_state_origin", lambda _root: None)
+
+    def remote_head(root: Path, branch: str) -> str:
+        fields = _git(root, "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}").split()
+        return fields[0]
+
+    monkeypatch.setattr(cli, "_remote_state_head", remote_head)
     return state, quiz_dir
 
 
@@ -226,6 +263,37 @@ def test_bare_state_admission_prepare_and_direct_transport_fail_closed(
     assert calls == []
 
 
+def test_fake_state_directory_cannot_authorize_direct_transport(
+    sequential_rollout: tuple[Path, Path], tmp_path: Path
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    fake_state = tmp_path / "forged-state-without-git"
+    shutil.copytree(state, fake_state, ignore=shutil.ignore_patterns(".git"))
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, fake_state)
+    now = runtime.items[0].scheduled_at
+    target = _target(runtime, now)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    calls: list[httpx.Request] = []
+
+    def unexpected_http(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(500, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(unexpected_http)) as client:
+        with pytest.raises(EditorialExecutionHold, match="protected state"):
+            send_poll_once(
+                profile,
+                target,
+                runtime.items[0].payload,
+                token="test-only",
+                client=client,
+                now=now,
+                quiz_execution=execution,
+            )
+    assert calls == []
+
+
 def test_valid_context_allows_sequential_ledger_admission_and_prepare(
     sequential_rollout: tuple[Path, Path],
 ) -> None:
@@ -271,6 +339,7 @@ def test_all_predecessors_must_be_terminal_even_when_immediate_s06_is_terminal(
     runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-07")
     _write_quiz_ledger(state, "lordchrist-quiz-series-06", terminal=True)
     _write_quiz_ledger(state, "lordchrist-quiz-series-05", terminal=False)
+    _commit_state(state, "fixture S06 terminal with S05 pending")
     execution = _execution("lordchrist-quiz-series-07", quiz_dir, state)
     with pytest.raises(EditorialExecutionHold, match="predecessor chain is not terminal"):
         execution.require(runtime)
@@ -278,6 +347,7 @@ def test_all_predecessors_must_be_terminal_even_when_immediate_s06_is_terminal(
         initialize_ledger(runtime, quiz_execution=execution)
 
     _write_quiz_ledger(state, "lordchrist-quiz-series-05", terminal=True)
+    _commit_state(state, "fixture S05 terminal")
     execution.require(runtime)
 
 
@@ -315,6 +385,7 @@ def test_state_pointer_is_accepted_only_with_exact_activation(
     pointer = state / quiz.STATE_LEDGER_PREFIX / "active-series.json"
     pointer.parent.mkdir(parents=True, exist_ok=True)
     pointer.write_bytes((quiz_dir / "active-series.json").read_bytes())
+    _commit_state(state, "fixture writer-prepared activation")
     execution = QuizRolloutExecution(
         series_id="lordchrist-quiz-series-06",
         release_digest=runtime.digest,
@@ -323,7 +394,8 @@ def test_state_pointer_is_accepted_only_with_exact_activation(
     )
     execution.require(runtime)
     pointer.write_text("not json", encoding="utf-8")
-    with pytest.raises(EditorialExecutionHold):
+    _commit_state(state, "fixture invalid activation")
+    with pytest.raises(EditorialExecutionHold, match="activation is unavailable or invalid"):
         execution.require(runtime)
 
 
@@ -455,13 +527,16 @@ def test_read_only_selection_and_state_init_thread_explicit_context(
     execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
     ledger_path = state / quiz.series_ledger_relative_path("lordchrist-quiz-series-06")
     _write_quiz_ledger(state, "lordchrist-quiz-series-06", terminal=False)
+    _commit_state(state, "fixture pending S06 ledger")
     assert quiz.select_future_series_runtime("lordchrist-quiz-series-06", state) == quiz.series_runtime_path(
         "lordchrist-quiz-series-06"
     )
 
     ledger_path.unlink()
+    _commit_state(state, "fixture remove S06 ledger")
     assert quiz.series_state_init("lordchrist-quiz-series-06", state, quiz_execution=execution) == ledger_path
     assert ledger_path.is_file()
+    _commit_state(state, "fixture initialize S06 ledger")
     validated = quiz.validate_series(
         "lordchrist-quiz-series-06",
         require_execution_authorized=True,

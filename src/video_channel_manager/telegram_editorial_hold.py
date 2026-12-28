@@ -92,6 +92,12 @@ class QuizRolloutExecution:
         ):
             raise EditorialExecutionHold("quiz rollout requires canonical activation and protected state paths")
         try:
+            from video_channel_manager.lordchrist_quiz_preflight import verify_quiz_state_checkout
+
+            verify_quiz_state_checkout(self.state_checkout, self.series_id)
+        except (OSError, ValueError) as exc:
+            raise EditorialExecutionHold(f"quiz rollout protected state is not verified: {exc}") from exc
+        try:
             activation = parse_evidence(self.activation_path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise EditorialExecutionHold("quiz rollout activation is unavailable or invalid") from exc
