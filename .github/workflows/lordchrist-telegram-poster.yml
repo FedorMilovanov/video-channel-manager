@@ -783,6 +783,8 @@ jobs:
             --rendered .runtime/remote-rendered.json
 
           echo "persisted=true" >> "$GITHUB_OUTPUT"
+          echo "evidence_rel_dir=$evidence_rel_dir" >> "$GITHUB_OUTPUT"
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
 
       - name: Re-prove current-main CI immediately before Telegram mutation
         id: pre_send_quality
@@ -795,15 +797,32 @@ jobs:
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow ci.yml \
             --sha "$GITHUB_SHA"
+          [[ "${{ steps.persist_intent.outputs.intent_sha }}" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
       - name: Resolve blocked pre-send intent as confirmed absent
-        if: steps.persist_intent.outputs.persisted == 'true' && steps.pre_send_quality.outcome != 'success'
+        if: ${{ !cancelled() && steps.persist_intent.outputs.persisted == 'true' && steps.pre_send_quality.outcome != 'success' }}
+        env:
+          INTENT_SHA: ${{ steps.persist_intent.outputs.intent_sha }}
+          EVIDENCE_DIR: ${{ steps.persist_intent.outputs.evidence_rel_dir }}
         shell: bash
         run: |
           set -euo pipefail
           publication_id="$(python - <<'PY'
+          import os
           from pathlib import Path
+          from video_channel_manager.telegram_dispatch_claim import verify_unclaimed_pre_send_intent
+          from video_channel_manager.telegram_multichannel_cli import _state_git
           from video_channel_manager.telegram_state import load_dispatch
+
+          state_root = Path(os.environ["STATE_DIR"]).resolve()
+          verify_unclaimed_pre_send_intent(
+              state_root,
+              os.environ["STATE_BRANCH"],
+              state_root / os.environ["EVIDENCE_DIR"],
+              os.environ["INTENT_SHA"],
+              _state_git,
+              allowed_evidence_files=frozenset({"dispatch.json", "rendered.json"}),
+          )
           print(load_dispatch(Path(".runtime/lordchrist-dispatch.json")).publication_id)
           PY
           )"
@@ -866,7 +885,7 @@ jobs:
 
       - name: Persist exact Telegram result
         id: persist_result
-        if: steps.persist_intent.outputs.persisted == 'true' && always()
+        if: ${{ !cancelled() && steps.persist_intent.outputs.persisted == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
