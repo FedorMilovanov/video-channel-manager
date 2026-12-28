@@ -21,6 +21,7 @@ from video_channel_manager.telegram_dispatch_claim import (
     consume_dispatch_claim,
     describe_claim,
     dispatch_state_paths,
+    verify_unclaimed_pre_send_intent,
 )
 from video_channel_manager.telegram_multichannel_outcome import (
     GenericProviderOutcome,
@@ -163,6 +164,23 @@ def parser() -> argparse.ArgumentParser:
     apply.add_argument("--ledger", type=Path, required=True)
     apply.add_argument("--envelope", type=Path, required=True)
     apply.add_argument("--outcome", type=Path, required=True)
+
+    resolve_absent = sub.add_parser(
+        "resolve-pre-send-absent",
+        help="Resolve an unclaimed pre-send durable intent as confirmed_absent after proving no claim/lease/outcome.",
+    )
+    resolve_absent.add_argument("--profile", type=Path, required=True)
+    resolve_absent.add_argument("--release", type=Path, required=True)
+    resolve_absent.add_argument("--ledger", type=Path, required=True)
+    resolve_absent.add_argument("--envelope", type=Path, required=True)
+    resolve_absent.add_argument("--outcome-output", type=Path, required=True)
+    resolve_absent.add_argument("--expected-intent-sha", required=True)
+    resolve_absent.add_argument("--evidence-dir", type=Path)
+    resolve_absent.add_argument("--allow-target-proof", action="store_true")
+    resolve_absent.add_argument(
+        "--error",
+        default="Pre-send exact-main/CI/intent reproof failed before Telegram send; no provider mutation was attempted.",
+    )
 
     recover = sub.add_parser("recover-outcome")
     recover.add_argument("--release", type=Path, required=True)
@@ -1157,6 +1175,87 @@ def main() -> int:
                     "state": entry.state,
                     "provider_effect": entry.provider_effect,
                     "message_url": entry.message_url,
+                },
+                ensure_ascii=False,
+            )
+        )
+        return 0
+
+    if args.command == "resolve-pre-send-absent":
+        profile = load_channel_profile(args.profile)
+        release = load_release(args.release)
+        ledger_path = args.ledger.resolve()
+        ledger, ledger_revision = load_ledger_snapshot(ledger_path, release)
+        envelope = _load_model(args.envelope, GenericDispatchEnvelope)
+        item = verify_dispatch_against_release(release, envelope)
+        if isinstance(item.payload, GenericAudioPayload):
+            raise ValueError("resolve-pre-send-absent is reserved for protected generic non-audio lanes")
+        if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
+            raise ValueError("legacy Telegram intent is recovery-only; never resolve as pre-send absent")
+        verify_persisted_intent(release, ledger, envelope)
+        ledger_rel, evidence_rel = dispatch_state_paths(
+            profile.project_key,
+            profile.state_branch,
+            release.release_id,
+            envelope.publication_id,
+            envelope.workflow_run_id,
+            envelope.workflow_run_attempt,
+        )
+        root = Path(_state_git(ledger_path.parent, "rev-parse", "--show-toplevel")).resolve()
+        _require_state_origin(root)
+        if ledger_path != root / ledger_rel:
+            raise ValueError("pre-send resolution requires the canonical protected ledger path")
+        canonical_evidence = root / evidence_rel
+        if args.evidence_dir is not None and args.evidence_dir.resolve() != canonical_evidence:
+            raise ValueError("pre-send resolution requires the canonical protected evidence directory")
+        allowed_files = (
+            frozenset({"dispatch.json", "target-proof.json"})
+            if args.allow_target_proof
+            else frozenset({"dispatch.json"})
+        )
+        verify_unclaimed_pre_send_intent(
+            root,
+            profile.state_branch,
+            canonical_evidence,
+            args.expected_intent_sha,
+            _state_git,
+            allowed_evidence_files=allowed_files,
+        )
+        committed_ledger = GenericPublicationLedger.model_validate(
+            json.loads(
+                _state_git(root, "show", f"{args.expected_intent_sha}:{ledger_rel.as_posix()}"),
+                object_pairs_hook=unique_json_object,
+            )
+        )
+        committed_dispatch = GenericDispatchEnvelope.model_validate(
+            json.loads(
+                _state_git(root, "show", f"{args.expected_intent_sha}:{(evidence_rel / 'dispatch.json').as_posix()}"),
+                object_pairs_hook=unique_json_object,
+            )
+        )
+        if committed_ledger != ledger or committed_dispatch != envelope:
+            raise ValueError("pre-send resolution differs from committed ledger or envelope")
+        outcome = GenericProviderOutcome(
+            schema_name="video-channel-manager.telegram-generic-provider-outcome",
+            schema_version=1,
+            publication_id=envelope.publication_id,
+            provider_payload_sha256=envelope.provider_payload_sha256,
+            intent_id=envelope.intent_id,
+            provider_effect="confirmed_absent",
+            retryable=True,
+            error=args.error,
+            receipt=None,
+        )
+        _write_atomic_outcome(args.outcome_output, outcome)
+        entry = apply_provider_outcome(ledger, envelope, outcome)
+        save_ledger(ledger_path, ledger, expected_revision=ledger_revision)
+        print(
+            json.dumps(
+                {
+                    "resolved": True,
+                    "publication_id": entry.publication_id,
+                    "state": entry.state,
+                    "provider_effect": entry.provider_effect,
                 },
                 ensure_ascii=False,
             )

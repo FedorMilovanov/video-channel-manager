@@ -372,20 +372,56 @@ jobs:
           local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
           git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"
           [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$local_sha" ]] || exit 3
-          python -m video_channel_manager.telegram_multichannel_cli verify-intent             --release "$RELEASE" --ledger "$STATE_DIR/$LEDGER_REL" --envelope "$ENVELOPE"
+          python -m video_channel_manager.telegram_multichannel_cli verify-intent \
+            --release "$RELEASE" --ledger "$STATE_DIR/$LEDGER_REL" --envelope "$ENVELOPE"
           echo "evidence=$evidence" >> "$GITHUB_OUTPUT"
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
 
       - name: Re-prove current main and reviewed release immediately before sending
         if: steps.intent.outputs.evidence != ''
+        id: reprove
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+          [[ "${{ steps.intent.outputs.intent_sha }}" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+
+      - name: Resolve blocked pre-send intent as confirmed absent
+        if: ${{ !cancelled() && steps.intent.outputs.evidence != '' && steps.reprove.outcome != 'success' }}
+        env:
+          INTENT_SHA: ${{ steps.intent.outputs.intent_sha }}
+          EVIDENCE_DIR: ${{ steps.intent.outputs.evidence }}
+        run: |
+          set -euo pipefail
+          [[ "$INTENT_SHA" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
+            echo "protected state remote changed since intent persistence; pre-send confirmed_absent resolution refused" >&2
+            exit 4
+          }
+          python -m video_channel_manager.telegram_multichannel_cli resolve-pre-send-absent \
+            --profile "$PROFILE" \
+            --release "$RELEASE" \
+            --ledger "$STATE_DIR/$LEDGER_REL" \
+            --envelope "$ENVELOPE" \
+            --outcome-output "$OUTCOME" \
+            --expected-intent-sha "$INTENT_SHA" \
+            --evidence-dir "$STATE_DIR/$EVIDENCE_DIR" \
+            --allow-target-proof
+          cp "$OUTCOME" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" add -- "$LEDGER_REL" "$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" commit -m "Resolve blocked Shorts v1 intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push --no-force origin "HEAD:$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$local_sha" ]] || exit 4
+          python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
+            --release "$RELEASE" --ledger "$STATE_DIR/$LEDGER_REL"
+          echo "Pre-send reproof failed before sendVideo; confirmed_absent outcome persisted." >&2
+          exit 3
 
       - name: Exactly one native Telegram sendVideo attempt
-        if: steps.intent.outputs.evidence != ''
+        if: steps.intent.outputs.evidence != '' && steps.reprove.outcome == 'success'
         id: send
         env:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
@@ -398,7 +434,7 @@ jobs:
           [[ -f "$OUTCOME" ]] || exit 5
 
       - name: Archive exact provider outcome to allow safe reconciliation
-        if: steps.send.outputs.status != '' && always()
+        if: ${{ !cancelled() && steps.send.outputs.status != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lordchrist-shorts-outcome-${{ github.run_id }}-${{ github.run_attempt }}
@@ -408,7 +444,7 @@ jobs:
           include-hidden-files: true
 
       - name: Apply receipt or conservative uncertain-effect blocker
-        if: steps.send.outputs.status != '' && always()
+        if: ${{ !cancelled() && steps.send.outputs.status != '' }}
         run: |
           set -euo pipefail
           python -m video_channel_manager.telegram_multichannel_cli apply-outcome             --release "$RELEASE" --ledger "$STATE_DIR/$LEDGER_REL"             --envelope "$ENVELOPE" --outcome "$OUTCOME"

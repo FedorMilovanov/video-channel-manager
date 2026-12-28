@@ -534,15 +534,100 @@ jobs:
           git -C "$STATE_DIR" show "origin/$STATE_BRANCH:$evidence/dispatch.json" > .runtime/v6-persisted-dispatch.json
           cmp -s .runtime/lordchrist-v6-dispatch.json .runtime/v6-persisted-dispatch.json || exit 3
           echo "persisted=true" >> "$GITHUB_OUTPUT"
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
+          echo "evidence=$evidence" >> "$GITHUB_OUTPUT"
 
       - name: Re-prove exact current-main CI before Telegram sendMessage
         id: final_quality
         if: steps.intent.outputs.persisted == 'true'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA" --wait-seconds 0
+          [[ "${{ steps.intent.outputs.intent_sha }}" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+
+      - name: Resolve blocked pre-send intent as confirmed absent
+        if: ${{ !cancelled() && steps.intent.outputs.persisted == 'true' && steps.final_quality.outcome != 'success' }}
+        env:
+          INTENT_SHA: ${{ steps.intent.outputs.intent_sha }}
+          EVIDENCE_DIR: ${{ steps.intent.outputs.evidence }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$INTENT_SHA" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
+            echo "protected state remote changed since intent persistence; pre-send confirmed_absent resolution refused" >&2
+            exit 4
+          }
+          python - <<'PY'
+          import json, os
+          from datetime import UTC, datetime
+          from pathlib import Path
+          from scripts.lordchrist_quote_v6_publisher import dispatch_release_and_queue
+          from video_channel_manager.telegram_dispatch_claim import verify_unclaimed_pre_send_intent
+          from video_channel_manager.telegram_multichannel_cli import _state_git
+          from video_channel_manager.telegram_publisher import (
+              load_dispatch,
+              load_ledger,
+              resolve_entry,
+              save_ledger,
+              verify_persisted_intent,
+          )
+
+          state_root = Path(os.environ["STATE_DIR"]).resolve()
+          evidence_rel = os.environ["EVIDENCE_DIR"]
+          intent_sha = os.environ["INTENT_SHA"]
+          verify_unclaimed_pre_send_intent(
+              state_root,
+              os.environ["STATE_BRANCH"],
+              state_root / evidence_rel,
+              intent_sha,
+              _state_git,
+              allowed_evidence_files=frozenset({"dispatch.json", "target-proof.json"}),
+          )
+          queue = dispatch_release_and_queue(Path("."))
+          dispatch_path = Path(".runtime/lordchrist-v6-dispatch.json")
+          envelope = load_dispatch(dispatch_path)
+          committed_dispatch = _state_git(state_root, "show", f"{intent_sha}:{evidence_rel}/dispatch.json")
+          if json.loads(committed_dispatch) != json.loads(dispatch_path.read_text(encoding="utf-8")):
+              raise ValueError("committed v6 dispatch.json differs from local envelope")
+          ledger_path = state_root / os.environ["STATE_LEDGER"]
+          ledger = load_ledger(ledger_path, queue)
+          verify_persisted_intent(queue, ledger, envelope)
+          entry = resolve_entry(
+              ledger,
+              envelope.publication_id,
+              resolution="confirmed_absent",
+              evidence_note="Pre-send exact-main CI reproof failed before Telegram sendMessage; no provider mutation was attempted.",
+              resolved_by="lordchrist-quote-v6-publisher",
+              now=datetime.now(UTC),
+          )
+          save_ledger(ledger_path, ledger)
+          outcome = {
+              "publication_id": entry.publication_id,
+              "state": entry.state,
+              "provider_effect": entry.provider_effect,
+              "message_id": entry.message_id,
+              "message_url": entry.message_url,
+              "intent_id": envelope.intent_id,
+              "run_id": envelope.workflow_run_id,
+              "attempt": envelope.workflow_run_attempt,
+          }
+          Path(".runtime/lordchrist-v6-outcome.json").write_text(
+              json.dumps(outcome, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+          cp .runtime/lordchrist-v6-outcome.json "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" add -- "$STATE_LEDGER" "$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" diff --cached --quiet && exit 3
+          git -C "$STATE_DIR" commit -m "Resolve blocked quote-v6 intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push --no-force origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 4
+          echo "Pre-send reproof failed before sendMessage; confirmed_absent outcome persisted." >&2
+          exit 3
 
       - name: Send exactly one v6 message with HTML quote formatting
         id: send

@@ -475,3 +475,51 @@ def test_legendary_poet_max_publication_lag_within_runtime_cap() -> None:
         now=datetime.now(tz=UTC),
         max_lag_minutes=lag,
     )
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job_name", "gate_step_id", "resolver_token"),
+    [
+        ("hymnsforgod-scheduled-poster.yml", "scheduled-publish", "reprove", "resolve-pre-send-absent"),
+        ("hymnsforgod-scheduled-poster.yml", "manual-control", "reprove", "resolve-pre-send-absent"),
+        ("lordchrist-shorts4-publisher.yml", "four-video-single-writer", "reprove", "resolve-pre-send-absent"),
+        ("milovi-telegram-feed-publisher.yml", "exact-control-plane", "reprove", "resolve-pre-send-absent"),
+        ("legendary-poet-illustrated-quiz.yml", "exact-quiz", "reprove", "resolve-pre-send-absent"),
+        ("lordchrist-quiz-series-04-poster.yml", "exact-control-plane", "reprove", "resolve-pre-send-absent"),
+        ("lordchrist-quote-v6-publisher.yml", "quote-v6", "final_quality", "verify_unclaimed_pre_send_intent"),
+    ],
+)
+def test_pre_send_reprove_failures_resolve_unclaimed_intents_as_confirmed_absent(
+    workflow_name: str,
+    job_name: str,
+    gate_step_id: str,
+    resolver_token: str,
+) -> None:
+    """Every protected pre-send workflow must resolve failed pre-send gates as confirmed_absent without always()."""
+    workflow = yaml.safe_load((WORKFLOWS / workflow_name).read_text(encoding="utf-8"))
+    steps = workflow["jobs"][job_name]["steps"]
+
+    gate_idx = next(i for i, step in enumerate(steps) if step.get("id") == gate_step_id)
+    assert steps[gate_idx].get("continue-on-error") is True
+
+    resolve_idx = next(
+        i for i, step in enumerate(steps) if step.get("name") == "Resolve blocked pre-send intent as confirmed absent"
+    )
+    resolve_step = steps[resolve_idx]
+    resolve_if = str(resolve_step.get("if", ""))
+    assert "!cancelled()" in resolve_if
+    assert "always()" not in resolve_if
+    assert f"steps.{gate_step_id}.outcome != 'success'" in resolve_if
+    assert resolver_token in resolve_step["run"]
+    assert "exit 3" in resolve_step["run"]
+
+    send_idx = next(i for i, step in enumerate(steps) if step.get("id") == "send")
+    send_if = str(steps[send_idx].get("if", ""))
+    assert f"steps.{gate_step_id}.outcome == 'success'" in send_if
+    assert gate_idx < resolve_idx < send_idx
+
+    if workflow_name == "milovi-telegram-feed-publisher.yml":
+        assert "milovi_telegram_feed sync-index" in resolve_step["run"]
+
+    for step in steps[send_idx + 1 :]:
+        assert "always()" not in str(step.get("if", ""))
