@@ -942,6 +942,34 @@
       ]
     },
     {
+      "boundary_id": "telegram.multichannel.rich_message.send",
+      "risk": "P0",
+      "provider": "Telegram",
+      "language": "python",
+      "source_file": "src/video_channel_manager/telegram_multichannel_transport.py",
+      "module": "video_channel_manager.telegram_multichannel_transport",
+      "callable": "send_rich_message_once",
+      "scanner_marker": "telegram_api:sendRichMessage",
+      "mutation_class": "ambiguous_mutation",
+      "intent_evidence": "channel profile write authorization, a fresh exact target proof bound to the profile digest, and a rendered rich-message payload (plain text over the standard 4096 ceiling, at most 32768) whose profile binding is re-checked before any request",
+      "dispatch_evidence": "one sendRichMessage POST carrying InputRichMessage html through telegram_transport._api_call with the explicit mutation flag and zero transport retries",
+      "response_evidence": "returned chat identity and whitespace-normalized visible rich text are compared with the exact expected plain text, and a message id is required before a verified receipt exists",
+      "postflight_evidence": "the receipt (message id, payload digest, target) is the only success evidence; durable state is applied afterwards through the queue outcome contract",
+      "reconciliation_identity": "publication_id, provider payload digest, chat_id and returned message_id",
+      "retry_policy": "never_replay",
+      "unknown_status": "unknown_requires_reconciliation",
+      "attempt_limit": 1,
+      "required_fault_stages": [
+        "before_dispatch",
+        "after_dispatch_before_response",
+        "after_response_before_commit"
+      ],
+      "owning_tests": [
+        "tests/test_telegram_multichannel_transport.py",
+        "tests/test_telegram_multichannel_cli.py"
+      ]
+    },
+    {
       "boundary_id": "telegram.multichannel.poll.send",
       "risk": "P0",
       "provider": "Telegram",

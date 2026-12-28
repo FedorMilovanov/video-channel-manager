@@ -709,3 +709,44 @@ def test_send_rich_message_once_text_mismatch_is_may_exist() -> None:
         with pytest.raises(TelegramApiError) as exc_info:
             send_rich_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
     assert exc_info.value.provider_effect == "may_exist"
+
+
+def test_send_rich_message_once_rejects_payload_from_another_profile_before_dispatch() -> None:
+    """The profile binding is checked before any provider request, not after a send."""
+
+    profile = _profile()
+    other = profile.model_copy(update={"channel_username": "OtherChannel"})
+    payload = _rich_payload(profile)
+    requests = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        return httpx.Response(200, json=_rich_result(payload), request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ValueError, match="not bound to the selected channel profile"):
+            send_rich_message_once(other, _target(other), payload, token="test-token", client=client, now=NOW)
+
+    assert requests == 0
+
+
+def test_send_rich_message_once_read_timeout_is_one_ambiguous_attempt() -> None:
+    """A lost dispatch response is ambiguous, single attempt, and never retried."""
+
+    profile = _profile()
+    payload = _rich_payload(profile)
+    requests = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        raise httpx.ReadTimeout("lost response", request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(TelegramApiError) as exc_info:
+            send_rich_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
+
+    assert requests == 1
+    assert exc_info.value.provider_effect == "may_exist"
+    assert exc_info.value.retryable is False
