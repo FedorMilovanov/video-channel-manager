@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "categories": [
+    "biblical",
+    "information",
+    "history",
+    "music",
+    "navigation",
+    "decorative",
+    "status"
+  ],
+  "packs": [
+    {
+      "short_name": "BibleLife_by_fStikBot",
+      "title": "BiblicalBot :: @fStikBot",
+      "url": "https://t.me/addemoji/BibleLife_by_fStikBot",
+      "origin": "owner_collection"
+    }
+  ],
+  "emojis": [
+    {
+      "key": "PRAYER",
+      "label": "Молящийся человек",
+      "custom_emoji_id": "5283055583648323465",
+      "category": "biblical",
+      "pack": "BibleLife_by_fStikBot",
+      "fallback": "🌟",
+      "evidence": "owner_supplied_bot_api_message_entity",
+      "recorded_on": "2026-12-28",
+      "render_verified": false
+    },
+    {
+      "key": "MAN_AT_CROSS",
+      "label": "Человек у креста",
+      "custom_emoji_id": "5283180056095527519",
+      "category": "biblical",
+      "pack": "BibleLife_by_fStikBot",
+      "fallback": "🌟",
+      "evidence": "owner_supplied_bot_api_message_entity",
+      "recorded_on": "2026-12-28",
+      "render_verified": false
+    },
+    {
+      "key": "BIBLE",
+      "label": "Библия",
+      "custom_emoji_id": "5283043763898328413",
+      "category": "biblical",
+      "pack": "BibleLife_by_fStikBot",
+      "fallback": "🌟",
+      "evidence": "owner_supplied_bot_api_message_entity",
+      "recorded_on": "2026-12-28",
+      "render_verified": false
+    },
+    {
+      "key": "PULPIT",
+      "label": "Кафедра",
+      "custom_emoji_id": "5429446249692559517",
+      "category": "biblical",
+      "pack": "BibleLife_by_fStikBot",
+      "fallback": "🌟",
+      "evidence": "owner_supplied_bot_api_message_entity",
+      "recorded_on": "2026-12-28",
+      "render_verified": false
+    },
+    {
+      "key": "WOODEN_CROSS",
+      "label": "Деревянный крест",
+      "custom_emoji_id": "5282749678897631303",
+      "category": "biblical",
+      "pack": "BibleLife_by_fStikBot",
+      "fallback": "🌟",
+      "evidence": "owner_supplied_bot_api_message_entity",
+      "recorded_on": "2026-12-28",
+      "render_verified": false
+    },
+    {
+      "key": "AMEN",
+      "label": "Аминь",
+      "custom_emoji_id": "5388588182856040085",
+      "category": "biblical",
+      "pack": "BibleLife_by_fStikBot",
+      "fallback": "🌟",
+      "evidence": "owner_supplied_bot_api_message_entity",
+      "recorded_on": "2026-12-28",
+      "render_verified": false
+    }
+  ]
+}
