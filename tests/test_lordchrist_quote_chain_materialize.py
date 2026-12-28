@@ -390,20 +390,7 @@ def test_publisher_append_batch_transitions_protected_ledger_once(
     git(state_root, "push", "origin", "state/lordchrist-telegram")
     base = git(state_root, "rev-parse", "HEAD")
 
-    # Offline append materialization for the v9 track (monkeypatched spec).
-    monkeypatch.setitem(
-        mat._TRACKS,
-        "v9",
-        {
-            "release_id": publisher.V9_RELEASE_ID,
-            "expected_ids": publisher.V9_EXPECTED_RESEARCH_IDS,
-            "queue_path": publisher.V9_QUEUE_PATH,
-            "review_path": publisher.V9_REVIEW_PATH,
-            "activation_path": publisher.V9_ACTIVATION_PATH,
-            "predecessor_loader": publisher.load_v8_release_context,
-            "loader": publisher.load_v9_release_context,
-        },
-    )
+    # Append config derives from the publisher track spec (no _TRACKS entry).
     proposal = _load(ROOT / publisher.V11_PROPOSAL_PATH)
     appendix_rows = []
     for offset, (scheduled_on, slot) in enumerate((("2026-12-31", "morning"), ("2026-12-31", "evening"))):
