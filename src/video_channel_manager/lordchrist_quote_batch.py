@@ -1484,6 +1484,59 @@ def validate_preaccepted_item_offline(
         raise QuoteBatchAdmissionError(f"{rid}: translation differs from rendered quote")
 
 
+def preview_reviewed_quote_batch_append(
+    old_queue: QuoteBatchQueue,
+    old_calendar: QuoteBatchCalendar,
+    old_ledger: QuoteBatchLedger,
+    old_review_bytes: bytes,
+    new_queue: QuoteBatchQueue,
+    new_calendar: QuoteBatchCalendar,
+    new_review_bytes: bytes,
+    *,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]],
+    now: datetime,
+) -> QuoteBatchLedger:
+    """Inert append preview with exact editorial coverage and full ancestor dedup.
+
+    Only existing preaccepted records are supported. This is not a publication
+    authorization: callers must establish trusted source provenance and repeat
+    these checks under the existing writer lock against fresh protected state.
+    """
+    _require_aware(now, "now")
+    require_reviewed_calendar_binding(old_calendar, old_queue, old_review_bytes)
+    require_reviewed_calendar_binding(new_calendar, new_queue, new_review_bytes)
+    try:
+        old_review = json.loads(old_review_bytes, object_pairs_hook=unique_json_object)
+        new_review = json.loads(new_review_bytes, object_pairs_hook=unique_json_object)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("append review register is invalid") from exc
+    if not isinstance(old_review, dict) or not isinstance(new_review, dict):
+        raise ValueError("append review register must be an object")
+    old_items, new_items = old_review.get("items"), new_review.get("items")
+    if (
+        not isinstance(old_items, list)
+        or not isinstance(new_items, list)
+        or len(old_items) != len(old_queue.posts)
+        or len(new_items) != len(new_queue.posts)
+        or new_items[: len(old_items)] != old_items
+        or {k: v for k, v in old_review.items() if k not in {"calendar", "items"}}
+        != {k: v for k, v in new_review.items() if k not in {"calendar", "items"}}
+    ):
+        raise ValueError("append cannot change existing editorial evidence or review identity")
+    result = preview_quote_batch_append(old_queue, old_calendar, old_ledger, new_queue, new_calendar)
+    if quote_calendar_boundary_block_reason(new_calendar.slots) is not None:
+        raise ValueError("append calendar has an unproved boundary")
+    for post, row in zip(new_queue.posts, new_items, strict=True):
+        if not isinstance(row, dict) or row.get("research_id") != post.research_id:
+            raise ValueError("append review does not cover the exact queue in order")
+        validate_preaccepted_item_offline(
+            row, expected_release_id=new_queue.release_id, register_bytes=new_review_bytes, expected_post=post, now=now
+        )
+    verified = tuple(post.publication_id for queue, _ledger, _raw in ancestors[1:] for post in queue.posts)
+    verify_quote_chain_no_replay(new_queue, result, ancestors=ancestors, require_verified_publications=verified)
+    return result
+
+
 def require_successor_item_admission(
     item: Mapping[str, Any],
     *,
