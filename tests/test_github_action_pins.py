@@ -105,6 +105,7 @@ def test_every_workflow_declares_permissions_timeouts_concurrency_and_checkout_c
     worktree_state_writers = {
         "lordchrist-charnock-corrections.yml",
         "lordchrist-charnock-scheduled-reissue.yml",
+        "lordchrist-historical-media-regenerate-once.yml",
         "lordchrist-telegraph-poster.yml",
     }
 
