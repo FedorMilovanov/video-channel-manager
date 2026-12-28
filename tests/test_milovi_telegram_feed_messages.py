@@ -185,7 +185,10 @@ def test_permanent_writer_materializes_media_only_for_photo_payloads() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
 
     assert 'echo "payload_kind=$payload_kind" >> "$GITHUB_OUTPUT"' in text
-    assert "if: inputs.operation == 'publish' && steps.gate.outputs.payload_kind == 'photo'" in text
+    assert (
+        "if: inputs.operation == 'publish' && steps.persist_intent.outputs.evidence_rel_dir != '' && steps.reprove.outcome == 'success' && steps.gate.outputs.payload_kind == 'photo'"
+        in text
+    )
     assert text.count("telegram_multichannel_cli send-once") == 1
     assert "schedule:" not in text
     assert "cron:" not in text

@@ -79,7 +79,9 @@ def test_provider_steps_are_publish_only_and_exact_target_bound() -> None:
         block = text[
             step : text.find("\n      - name:", step + 1) if text.find("\n      - name:", step + 1) != -1 else None
         ]
-        assert "if: inputs.operation == 'publish'" in block or "inputs.operation == 'publish' && always()" in block
+        if_line = next(line for line in block.splitlines() if line.strip().startswith("if:"))
+        assert "inputs.operation == 'publish'" in if_line
+        assert "always()" not in if_line
 
 
 def test_publish_never_auto_initializes_missing_state_or_blindly_retries() -> None:
