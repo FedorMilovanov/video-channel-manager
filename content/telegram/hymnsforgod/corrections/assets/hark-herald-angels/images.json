@@ -1,0 +1,19 @@
+{
+  "schema_name": "video-channel-manager.hymnsforgod-correction-images",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-hark-herald-angels",
+  "purpose": "Varied images bound into the sealed rich-media hymn post (preparation manifest; binding truth is the sealed payload media tuple).",
+  "images": [
+    {
+      "media_id": "hark-01-wesley-rylands",
+      "file": "content/telegram/hymnsforgod/corrections/assets/hark-herald-angels/01-wesley-rylands.jpg",
+      "prepared_file_sha256": "sha256:c1964dbe8c92031e1b6e0c385b21d57b73f9904d65f6e5cfb43fd2b1f7351320",
+      "depicts": "Charles Wesley holograph of Hark how all the Welkin rings (1739), nine four-line verses",
+      "date": "1739",
+      "holder": "John Rylands Library, Manchester",
+      "source_url": "https://www.methodist.org.uk/about/our-stories/wesley-gutenberg-and-hark-the-herald-angels-sing/",
+      "credit_line": "Charles Wesley autograph, John Rylands Library, via Methodist Church",
+      "license_note": "Digitization of a public-domain manuscript via methodist.org.uk; credit carried in caption. Verify rights before commercial reuse."
+    }
+  ]
+}

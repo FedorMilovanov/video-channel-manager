@@ -876,6 +876,32 @@
       ]
     },
     {
+      "boundary_id": "telegram.multichannel.rich_media_message.send",
+      "proofs": [
+        {
+          "stages": [
+            "before_dispatch"
+          ],
+          "test_id": "tests/test_telegram_multichannel_transport.py::test_send_rich_media_message_once_rejects_payload_from_another_profile_before_dispatch",
+          "claim": "a rich media payload rendered for a different channel profile is rejected with zero provider requests"
+        },
+        {
+          "stages": [
+            "after_dispatch_before_response"
+          ],
+          "test_id": "tests/test_telegram_multichannel_transport.py::test_send_rich_media_message_once_read_timeout_is_one_ambiguous_attempt",
+          "claim": "a lost sendRichMessage response is one ambiguous attempt marked may_exist and retryable=False"
+        },
+        {
+          "stages": [
+            "after_response_before_commit"
+          ],
+          "test_id": "tests/test_telegram_multichannel_transport.py::test_send_rich_media_message_once_text_mismatch_is_may_exist",
+          "claim": "returned rich text that differs from the exact payload becomes may_exist instead of a verified receipt"
+        }
+      ]
+    },
+    {
       "boundary_id": "telegram.multichannel.poll.send",
       "proofs": [
         {

@@ -1,0 +1,19 @@
+{
+  "schema_name": "video-channel-manager.hymnsforgod-correction-images",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-angels-we-have-heard",
+  "purpose": "Varied images bound into the sealed rich-media hymn post (preparation manifest; binding truth is the sealed payload media tuple).",
+  "images": [
+    {
+      "media_id": "angels-01-noel-score",
+      "file": "content/telegram/hymnsforgod/corrections/assets/angels-we-have-heard/01-noel-score.jpg",
+      "prepared_file_sha256": "sha256:cc123c7accbab041f55a4fae18631b97bda4983cc3bc25283e4fe3025a30846a",
+      "depicts": "Printed Languedoc noel score L Echo des montagnes de Bethleem, source tradition of Les Anges dans nos campagnes",
+      "date": "19th century print",
+      "holder": "via Wikipedia (fr)",
+      "source_url": "https://fr.wikipedia.org/wiki/Les_Anges_dans_nos_campagnes",
+      "credit_line": "L Echo des montagnes de Bethleem via Wikipedia (fr)",
+      "license_note": "Digitization of a public-domain print via fr.wikipedia; credit carried in caption. Verify rights before commercial reuse."
+    }
+  ]
+}
