@@ -847,9 +847,10 @@ def _reviewed_append_fixture(simulated_inputs: dict) -> tuple:
     old_review = {
         **review,
         "calendar": old_calendar.model_dump(mode="json"),
+        "queue_digest": old_queue.digest,
         "items": json.loads(json.dumps(review["items"][:4])),
     }
-    new_review = {**review, "calendar": new_calendar.model_dump(mode="json")}
+    new_review = {**review, "queue_digest": queue.digest, "calendar": new_calendar.model_dump(mode="json")}
     ancestors = tuple(
         (simulated_inputs[f"{name}_queue"], simulated_inputs[f"{name}_ledger"], simulated_inputs[f"{name}_bytes"])
         for name in ("v6", "v7", "v8")
@@ -914,3 +915,10 @@ def test_reviewed_append_rejects_ancestor_drift_and_missing_coverage(simulated_i
     fixture[7] = (*fixture[7][:-1], (queue, ledger, raw + b" "))
     with pytest.raises(ValueError, match=r"binding|bytes|predecessor"):
         _reviewed_append(tuple(fixture))
+
+
+def test_reviewed_append_rejects_stale_review_digest(simulated_inputs: dict) -> None:
+    fixture = _reviewed_append_fixture(simulated_inputs)
+    fixture[6]["queue_digest"] = fixture[0].digest
+    with pytest.raises(ValueError, match="editorial evidence or review identity"):
+        _reviewed_append(fixture)

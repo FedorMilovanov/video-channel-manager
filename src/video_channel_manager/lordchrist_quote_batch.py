@@ -1519,8 +1519,10 @@ def preview_reviewed_quote_batch_append(
         or len(old_items) != len(old_queue.posts)
         or len(new_items) != len(new_queue.posts)
         or new_items[: len(old_items)] != old_items
-        or {k: v for k, v in old_review.items() if k not in {"calendar", "items"}}
-        != {k: v for k, v in new_review.items() if k not in {"calendar", "items"}}
+        or old_review.get("queue_digest") != old_queue.digest
+        or new_review.get("queue_digest") != new_queue.digest
+        or {k: v for k, v in old_review.items() if k not in {"calendar", "items", "queue_digest"}}
+        != {k: v for k, v in new_review.items() if k not in {"calendar", "items", "queue_digest"}}
     ):
         raise ValueError("append cannot change existing editorial evidence or review identity")
     result = preview_quote_batch_append(old_queue, old_calendar, old_ledger, new_queue, new_calendar)
