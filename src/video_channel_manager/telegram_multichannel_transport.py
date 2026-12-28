@@ -78,8 +78,7 @@ class GenericMessagePayload(BaseModel):
     @model_validator(mode="after")
     def validate_standard_schema(self) -> "GenericMessagePayload":
         if type(self) is GenericMessagePayload and (
-            self.schema_name != "video-channel-manager.telegram-generic-message-payload"
-            or self.schema_version != 2
+            self.schema_name != "video-channel-manager.telegram-generic-message-payload" or self.schema_version != 2
         ):
             raise ValueError("standard message payload must use the v2 generic-message schema")
         return self
