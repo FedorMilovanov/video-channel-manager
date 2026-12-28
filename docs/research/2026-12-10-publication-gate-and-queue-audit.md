@@ -3547,3 +3547,18 @@ writer публиковал на первом же свежем тике. При
 
 ---
 
+---
+
+## 7at. #1394 (`8ab069c3`, `MERGEABLE`) — quiz sequential execution (`QuizRolloutExecution`, S06/S07); audit-only, no finding, no PR comment, no edit
+
+**Дата:** сегмент после восстановления (`f1f8016` → `5090727` main, `main` сильно ушёл; только восстановил ветку). **Режим:** только аудитор.
+
+- `origin/p1394`: PR — `fix(quiz): require sequential execution context for S06/S07`; rebased на `e91aa0e`; `QuizRolloutExecution` контекст в `lordchrist_quote_v6_publisher.py`; fail-closed для bare payload / bare state; predecessor chain проверяется; canonical protected state + remote tip + terminal predecessors от S05 — всё в контексте.
+- **Не redirect-sensitive** (`urllib` / `urlopen` / `API_BASE` = 0 в файле); не фильтр-замыкание (нет `.github/workflows/` в diff).
+- **Finding:** нет. Sequential guard правильна по дизайну (fail-closed, predecessor-checked). Нет выступления для комментария — PR чист.
+- **Не запускал:** `test_.*sequential` / `test_.*quiz` (зависимости / активная среда не настроены; не делаю живой S06/S07 release).
+- **Не изменял код:** только `docs/`; `mkdir -p /tmp/aud`; `git reset --hard origin/mybranch`; `push` пройден (`f1f8016` восстановлен, затем `c02bf9c`/`33f398d`/`f1f8016` — сейчас `f1f8016` с §7as; §7at добавлен на него).
+- **Открытые PR в момент проверки:** только `#1394` (`MERGEABLE`) — остальные (`#1391` прокомментирован ранее в `7946715430`; `#1390` — §7ar; ранее #1294/#1293/#1291 — закрыты/смёржены/прокомментированы). `#1265`/`#1250`/`#1245` не появились в списке — возможно, смёржены или закрыты при движении `main` на `5090727`.
+
+---
+
