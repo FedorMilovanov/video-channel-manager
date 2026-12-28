@@ -12,32 +12,32 @@
     {
       "publication_id": "hymnsforgod-silent-night-1818",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-silent-night-1818.json",
-      "sha256": "sha256:cf5f9a154dd902e57556a7049a763f283f20d2fe4ce6b44f8100d67f722936a1"
+      "sha256": "sha256:cf7fc91e0229c4ad8b332dc5931a522625fb847bf818c2e3e9a8223873811d8f"
     },
     {
       "publication_id": "hymnsforgod-adeste-fideles",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-adeste-fideles.json",
-      "sha256": "sha256:9434324ddfd81edad0f5678a574a7c7aac3db7844d1cc2bf79b7b7676b390965"
+      "sha256": "sha256:dab64eebe98a545ad01c8dc1ef4009d90ee33b9a55d6170e9de2c7cbf6c0e2e2"
     },
     {
       "publication_id": "hymnsforgod-hark-herald-angels",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-hark-herald-angels.json",
-      "sha256": "sha256:734c5b652c55c5248f967760fed8ba3acf11c6ac9dc4b7c5d879bdb43d744fe5"
+      "sha256": "sha256:448ce6f02063260b13b7522fbe6fce2a28dadcd96d643991deced2b9f62eb455"
     },
     {
       "publication_id": "hymnsforgod-o-little-town",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-o-little-town.json",
-      "sha256": "sha256:161925f3a1b7ca9ef1c9c6014a2883da74785760189fe78da719ef9eeb4fc2c8"
+      "sha256": "sha256:4aa86088b7ce44493eb5c8884975d0bf9508bb7bb55119f5827a007192da3539"
     },
     {
       "publication_id": "hymnsforgod-angels-we-have-heard",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-angels-we-have-heard.json",
-      "sha256": "sha256:60c3268e8bbcbd721385d06d84684e70e2ad2ecfc1faf493e3c475789d64fa03"
+      "sha256": "sha256:d5ae96037e96da366f2d7e4e2a98edf4c2c3d343f311b3eaacb2e0f776327377"
     },
     {
       "publication_id": "hymnsforgod-joy-to-the-world",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-joy-to-the-world.json",
-      "sha256": "sha256:2f6613a98aff3434dbda561d847f8ce54eb9442d4d97cbcf9c36fc9f3f7e0fef"
+      "sha256": "sha256:15fe05c12f732dcbdff3faef1d26d04d02f1f9df233589925190ab3c41ac68a3"
     }
   ],
   "big_articles": [
@@ -53,11 +53,11 @@
   ],
   "release": {
     "path": "content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json",
-    "digest": "sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038",
-    "candidate_digest": "sha256:ff4aebe9d5556d40a4d738deae96c6ad23317ab7775c40e157ceb530973bf33d",
+    "digest": "sha256:c3e44e1d0bd0ec3ca82ee957f1a1b06e24e2edcab174e8eaae99def9692c7c1b",
+    "candidate_digest": "sha256:4c50e1ad6e3c46ef541ec6995cd8a7bbef69253c14c2225860e5a58b63509e95",
     "poster_workflow": ".github/workflows/hymnsforgod-scheduled-poster.yml",
     "first_publication_id": "hymnsforgod-silent-night-1818",
     "first_slot_msk": "2026-12-28T19:30:00+03:00",
-    "note": "Authorized by the agent under MAX SOLO; first send is the manual canary, then scheduled lane. Re-dated 2026-12-27: original 2027-01-07 first slot made the canary window unreachable (window opens at slot start); slots are daily 19:30 MSK from 2026-12-27. The pre-redate cycle directory (cycle-2027-01-christmas) holds an uninitialized ledger that never dispatched; this redated directory is the live one. Fact-corrected and re-authorized 2026-12-27 after the external audit corrections report; fresh ledger initialization required for this corrected release. Re-dated +1 day on 2026-12-27 evening: the 2026-12-27 first slot crossed its 360-minute freshness deadline (22:30Z) while merge/CI completed, so all six slots shifted to 2026-12-28..2027-01-02 to preserve every post; the pre-correction and 2026-12-27 digests must not be dispatched; fresh ledger required for this digest. Protected-state ledger for this digest lives under cycle-2027-01-redated-v2/; the earlier redated state dir holds the superseded-digest ledger and never dispatched."
+    "note": "Authorized by the agent under MAX SOLO; first send is the manual canary, then scheduled lane. Re-dated 2026-12-27: original 2027-01-07 first slot made the canary window unreachable (window opens at slot start); slots are daily 19:30 MSK from 2026-12-27. The pre-redate cycle directory (cycle-2027-01-christmas) holds an uninitialized ledger that never dispatched; this redated directory is the live one. Fact-corrected and re-authorized 2026-12-27 after the external audit corrections report; fresh ledger initialization required for this corrected release. Re-dated +1 day on 2026-12-27 evening: the 2026-12-27 first slot crossed its 360-minute freshness deadline (22:30Z) while merge/CI completed, so all six slots shifted to 2026-12-28..2027-01-02 to preserve every post; the pre-correction and 2026-12-27 digests must not be dispatched; fresh ledger required for this digest. Protected-state ledger for this digest lives under cycle-2027-01-redated-v2/; the earlier redated state dir holds the superseded-digest ledger and never dispatched. Re-sealed 2026-12-28 after the CRIT-004 red-team review of the cycle (Research PR #705, SUNY_HYMNS dossier §4.1–§4.22): 21 text corrections across the six posts + 4 in the big article; release rebuilt with scripts/rebuild_hymnsforgod_cycle_release.py, which reproduces the previous seal byte for byte (--verify). The superseded digest sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038 must not be dispatched; a fresh ledger is required for the new digest. Three sentence-level defects introduced by the first application of these corrections were found by the follow-up self-check and repaired before this seal: the Madan (1760) attribution of «With th' angelic host proclaim», the silent-night scoring clause, and the article's seven-stanza sentence. Freshness: the poster refuses a slot whose authorization is older than 360 minutes, so re-authorize (or re-date) before the first dispatch if this merges early."
   }
 }

@@ -1136,6 +1136,16 @@
     {
       "callers": [],
       "direct_entrypoint": true,
+      "path": "scripts/rebuild_hymnsforgod_cycle_release.py",
+      "private_imports": [],
+      "project_owner": "runtime-bound-or-none",
+      "provider_write_capable": false,
+      "sha256": "06d8d2e0be821510483f8fe9188c047b0a6055a9f0454e910eda2f37de3a28f8",
+      "status": "independent_tool"
+    },
+    {
+      "callers": [],
+      "direct_entrypoint": true,
       "path": "scripts/rebuild_youtube_copy_plan.py",
       "private_imports": [],
       "project_owner": "runtime-bound-or-none",

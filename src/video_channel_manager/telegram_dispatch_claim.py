@@ -367,13 +367,13 @@ def dispatch_state_paths(
     if project == "lord-god-strength" and branch == "state/lordchrist-telegram":
         # HymnsForGod lane (@hymnsforgod) shares the protected state branch;
         # its cycle-1 ledger lives under the hymns directory. Bind only the
-        # exact reviewed release and hymns publication ids. The -v2 state
-        # dir holds the fresh ledger for the fact-corrected, re-dated
-        # release; the earlier redated state dir holds a superseded ledger
-        # that never dispatched.
+        # exact reviewed release and hymns publication ids. The -v3 state
+        # dir holds the fresh ledger for the CRIT-004/HYMH-004/PHOS-009
+        # corrected release; -v2 holds its superseded predecessor ledger
+        # (never dispatched) and the earlier redated dir likewise.
         if release_id == "hymns-cycle-2027-01-christmas-v1" and re.fullmatch(
             r"hymnsforgod-[a-z0-9][a-z0-9-]*", publication_id
         ):
-            root = Path("content/telegram/hymnsforgod/cycle-2027-01-redated-v2")
+            root = Path("content/telegram/hymnsforgod/cycle-2027-01-redated-v3")
             return root / "ledger.json", root / "dispatches" / run
     raise ValueError("dispatch has no reviewed canonical protected state lane")
