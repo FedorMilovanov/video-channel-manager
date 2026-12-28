@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -26,6 +26,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     quote_daily_slot_closed_reason as strict_quote_daily_slot_closed_reason,
     quote_slot_window,
     preview_batch_next,
+    preview_quote_batch_append,
     preview_planned_batch_next,
     require_quote_send_window,
     require_successor_item_admission,
@@ -35,7 +36,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     validate_w27_intake_manifest,
     verify_predecessor_terminal,
 )
-from video_channel_manager.telegram_models import LedgerEntry, TelegramLedger
+from video_channel_manager.telegram_models import DispatchEnvelope, LedgerEntry, TelegramLedger
 from video_channel_manager.telegram_state import daily_slot_closed_reason, initialize_ledger
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -4715,3 +4716,163 @@ def test_v9_own_dispatch_cannot_hide_other_track_uncertainty(tmp_path: Path, mon
             own_quote_batch_intent=envelope,
             own_quote_batch_ledger_filename="quote-batch-v9-publication-ledger.json",
         )
+
+
+def test_large_quote_batch_capacity_preserves_exact_bindings() -> None:
+    """One batch can hold 100 while ledger/calendar remain exact and ordered."""
+    queue = _make_batch_queue(100)
+    ledger = _make_batch_ledger(queue)
+    slots = tuple(
+        QuoteBatchCalendarSlot(
+            scheduled_on=date(2027, 1, 1) + timedelta(days=index // 2),
+            slot="morning" if index % 2 == 0 else "evening",
+            publication_id=post.publication_id,
+        )
+        for index, post in enumerate(queue.posts)
+    )
+    calendar = QuoteBatchCalendar(
+        schema_name="video-channel-manager.lordchrist-quote-batch-calendar",
+        schema_version=1,
+        release_id=queue.release_id,
+        queue_digest=queue.digest,
+        slots=slots,
+    )
+    from video_channel_manager.lordchrist_quote_batch import validate_batch_calendar
+
+    validate_batch_calendar(calendar, queue)
+    assert len(ledger.entries) == len(calendar.slots) == 100
+    assert DispatchEnvelope.model_json_schema()["properties"]["sequence"]["maximum"] == 100
+    with pytest.raises(ValueError):
+        _make_batch_post(101, "lordchrist-quote-item-101", "A101")
+    with pytest.raises(ValueError):
+        QuoteBatchCalendar.model_validate({**calendar.model_dump(), "slots": (*slots, slots[-1])})
+    with pytest.raises(ValueError):
+        QuoteBatchLedger.model_validate(
+            {**ledger.model_dump(), "entries": {**ledger.entries, "extra": next(iter(ledger.entries.values()))}}
+        )
+    # No accidental reduction in duplicate protections when raising the limit.
+    duplicate = queue.model_dump(mode="json")
+    duplicate["posts"][-1]["source_span_sha256"] = duplicate["posts"][0]["source_span_sha256"]
+    with pytest.raises(ValueError, match="duplicate source_span_sha256"):
+        QuoteBatchQueue.model_validate(duplicate)
+
+
+def _append_fixture() -> tuple[
+    QuoteBatchQueue, QuoteBatchCalendar, QuoteBatchLedger, QuoteBatchQueue, QuoteBatchCalendar
+]:
+    old_queue = _make_batch_queue(2)
+    new_queue = _make_batch_queue(4)
+
+    def calendar(queue: QuoteBatchQueue) -> QuoteBatchCalendar:
+        return QuoteBatchCalendar(
+            schema_name="video-channel-manager.lordchrist-quote-batch-calendar",
+            schema_version=1,
+            release_id=queue.release_id,
+            queue_digest=queue.digest,
+            slots=tuple(
+                QuoteBatchCalendarSlot(
+                    scheduled_on=date(2027, 1, 1) + timedelta(days=i // 2),
+                    slot="morning" if i % 2 == 0 else "evening",
+                    publication_id=post.publication_id,
+                )
+                for i, post in enumerate(queue.posts)
+            ),
+        )
+
+    ledger = _make_batch_ledger(old_queue)
+    first = old_queue.posts[0]
+    receipt = _published_entry(first.publication_id, when_utc=datetime(2026, 12, 21, 7, tzinfo=UTC))
+    receipt.payload_sha256 = first.payload_sha256
+    ledger.entries[first.publication_id] = receipt
+    return old_queue, calendar(old_queue), ledger, new_queue, calendar(new_queue)
+
+
+def test_append_preview_preserves_receipt_and_never_mutates_inputs() -> None:
+    old_queue, old_calendar, ledger, new_queue, new_calendar = _append_fixture()
+    before = ledger.model_dump(mode="json")
+    updated = preview_quote_batch_append(old_queue, old_calendar, ledger, new_queue, new_calendar)
+    assert ledger.model_dump(mode="json") == before
+    assert updated.queue_digest == new_queue.digest != ledger.queue_digest
+    assert all(updated.entries[post.publication_id] == ledger.entries[post.publication_id] for post in old_queue.posts)
+    assert all(
+        updated.entries[post.publication_id].state == "pending"
+        and updated.entries[post.publication_id].provider_effect == "impossible"
+        and updated.entries[post.publication_id].payload_sha256 == post.payload_sha256
+        for post in new_queue.posts[2:]
+    )
+    updated.entries[old_queue.posts[0].publication_id].message_id = 9999
+    assert ledger.model_dump(mode="json") == before
+
+
+def test_append_preview_rejects_stale_and_mutated_snapshots() -> None:
+    old_queue, old_calendar, ledger, new_queue, new_calendar = _append_fixture()
+    with pytest.raises(ValueError, match="add at least one"):
+        preview_quote_batch_append(old_queue, old_calendar, ledger, old_queue, old_calendar)
+    stale = ledger.model_copy(update={"queue_digest": sha256_prefixed("stale")})
+    with pytest.raises(ValueError, match="exact existing ledger"):
+        preview_quote_batch_append(old_queue, old_calendar, stale, new_queue, new_calendar)
+    bad_post = new_queue.posts[0].model_copy(update={"source_url": "https://example.org/changed"})
+    bad_queue = new_queue.model_copy(update={"posts": (bad_post, *new_queue.posts[1:])})
+    bad_calendar = new_calendar.model_copy(update={"queue_digest": bad_queue.digest})
+    with pytest.raises(ValueError, match="preserve every existing post"):
+        preview_quote_batch_append(old_queue, old_calendar, ledger, bad_queue, bad_calendar)
+    other_release = new_queue.model_copy(update={"predecessor_ledger_sha256": sha256_prefixed("changed")})
+    other_calendar = new_calendar.model_copy(update={"queue_digest": other_release.digest})
+    with pytest.raises(ValueError, match="predecessor identity"):
+        preview_quote_batch_append(old_queue, old_calendar, ledger, other_release, other_calendar)
+    shifted_old = old_calendar.model_copy(
+        update={
+            "slots": (
+                old_calendar.slots[0].model_copy(update={"scheduled_on": date(2026, 12, 31)}),
+                old_calendar.slots[1],
+            )
+        }
+    )
+    with pytest.raises(ValueError, match="existing scheduled slot"):
+        preview_quote_batch_append(old_queue, shifted_old, ledger, new_queue, new_calendar)
+
+
+@pytest.mark.parametrize("state,effect", [("failed", "not_dispatched"), ("pending", "confirmed_absent")])
+def test_append_preview_rejects_unresolved_or_retry_evidence(state: str, effect: str) -> None:
+    old_queue, old_calendar, ledger, new_queue, new_calendar = _append_fixture()
+    pid = old_queue.posts[-1].publication_id
+    ledger.entries[pid] = LedgerEntry(
+        publication_id=pid, payload_sha256=old_queue.posts[-1].payload_sha256, state=state, provider_effect=effect
+    )
+    with pytest.raises(ValueError, match="unresolved or out-of-order"):
+        preview_quote_batch_append(old_queue, old_calendar, ledger, new_queue, new_calendar)
+
+
+def test_append_preview_rejects_changed_receipt_and_queue_coverage() -> None:
+    old_queue, old_calendar, ledger, new_queue, new_calendar = _append_fixture()
+    pid = old_queue.posts[0].publication_id
+    altered = ledger.model_copy(deep=True)
+    altered.entries[pid].payload_sha256 = sha256_prefixed("changed")
+    with pytest.raises(ValueError, match="existing payload or receipt"):
+        preview_quote_batch_append(old_queue, old_calendar, altered, new_queue, new_calendar)
+    del altered.entries[pid]
+    with pytest.raises(ValueError, match="exact existing ledger"):
+        preview_quote_batch_append(old_queue, old_calendar, altered, new_queue, new_calendar)
+
+
+def test_append_preview_blocks_unknown_and_out_of_order_receipts() -> None:
+    old_queue, old_calendar, ledger, new_queue, new_calendar = _append_fixture()
+    pid = old_queue.posts[0].publication_id
+    unknown = ledger.entries[pid].model_dump(mode="json")
+    unknown.update(
+        state="unknown", provider_effect="may_exist", message_id=None, message_url=None, published_at_utc=None
+    )
+    ledger.entries[pid] = LedgerEntry.model_validate(unknown)
+    with pytest.raises(ValueError, match="unresolved or out-of-order"):
+        preview_quote_batch_append(old_queue, old_calendar, ledger, new_queue, new_calendar)
+
+    old_queue, old_calendar, ledger, new_queue, new_calendar = _append_fixture()
+    first, second = old_queue.posts
+    ledger.entries[first.publication_id] = LedgerEntry(
+        publication_id=first.publication_id, payload_sha256=first.payload_sha256
+    )
+    receipt = _published_entry(second.publication_id, when_utc=datetime(2026, 12, 21, 7, tzinfo=UTC))
+    receipt.payload_sha256 = second.payload_sha256
+    ledger.entries[second.publication_id] = receipt
+    with pytest.raises(ValueError, match="unresolved or out-of-order"):
+        preview_quote_batch_append(old_queue, old_calendar, ledger, new_queue, new_calendar)

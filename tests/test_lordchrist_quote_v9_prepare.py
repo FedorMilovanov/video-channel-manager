@@ -829,3 +829,96 @@ def test_v9_send_primitive_is_one_claimed_attempt_with_fresh_complete_gates(
         with pytest.raises(ValueError):
             publisher._send_committed_batch(root, queue, prepared, envelope, **args)
         assert provider_calls == ["send"]
+
+
+def _reviewed_append_fixture(simulated_inputs: dict) -> tuple:
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.lordchrist_quote_batch import QuoteBatchCalendar, QuoteBatchQueue
+
+    result = prepare_v9_offline(**simulated_inputs)
+    queue = QuoteBatchQueue.model_validate(result["queue"])
+    old_queue = queue.model_copy(update={"posts": queue.posts[:4]})
+    review = json.loads((ROOT / "content/telegram/lordchrist/quote-batch-v9-review.json").read_text(encoding="utf-8"))
+    slots = review["calendar"]["slots"]
+    new_calendar = QuoteBatchCalendar.model_validate({**review["calendar"], "queue_digest": queue.digest})
+    old_calendar = QuoteBatchCalendar.model_validate(
+        {**review["calendar"], "queue_digest": old_queue.digest, "slots": slots[:4]}
+    )
+    old_review = {
+        **review,
+        "calendar": old_calendar.model_dump(mode="json"),
+        "queue_digest": old_queue.digest,
+        "items": json.loads(json.dumps(review["items"][:4])),
+    }
+    new_review = {**review, "queue_digest": queue.digest, "calendar": new_calendar.model_dump(mode="json")}
+    ancestors = tuple(
+        (simulated_inputs[f"{name}_queue"], simulated_inputs[f"{name}_ledger"], simulated_inputs[f"{name}_bytes"])
+        for name in ("v6", "v7", "v8")
+    )
+    return (
+        old_queue,
+        old_calendar,
+        publisher._pending_batch_ledger(old_queue),
+        old_review,
+        queue,
+        new_calendar,
+        new_review,
+        ancestors,
+    )
+
+
+def _reviewed_append(fixture: tuple) -> QuoteBatchLedger:
+    from video_channel_manager.lordchrist_quote_batch import preview_reviewed_quote_batch_append
+
+    old, old_calendar, ledger, old_review, new, new_calendar, new_review, ancestors = fixture
+    return preview_reviewed_quote_batch_append(
+        old,
+        old_calendar,
+        ledger,
+        json.dumps(old_review, ensure_ascii=False).encode(),
+        new,
+        new_calendar,
+        json.dumps(new_review, ensure_ascii=False).encode(),
+        ancestors=ancestors,
+        now=datetime(2026, 12, 28, tzinfo=UTC),
+    )
+
+
+def test_reviewed_append_uses_full_real_review_and_synthetic_ancestor_chain(simulated_inputs: dict) -> None:
+    fixture = _reviewed_append_fixture(simulated_inputs)
+    old, _calendar, ledger, _review, new, _new_calendar, _new_review, _ancestors = fixture
+    original = ledger.model_dump(mode="json")
+    result = _reviewed_append(fixture)
+    assert ledger.model_dump(mode="json") == original
+    assert result.queue_digest == new.digest and len(result.entries) == 6
+    assert all(result.entries[p.publication_id] == ledger.entries[p.publication_id] for p in old.posts)
+
+
+def test_reviewed_append_rejects_changed_evidence_and_unadmitted_item(simulated_inputs: dict) -> None:
+    fixture = _reviewed_append_fixture(simulated_inputs)
+    fixture[6]["items"][0]["reader_thesis"] = "changed prior review"
+    with pytest.raises(ValueError, match="existing editorial evidence"):
+        _reviewed_append(fixture)
+    fixture = _reviewed_append_fixture(simulated_inputs)
+    fixture[6]["items"][-1]["admitted"] = False
+    with pytest.raises(ValueError, match="admission is open"):
+        _reviewed_append(fixture)
+
+
+def test_reviewed_append_rejects_ancestor_drift_and_missing_coverage(simulated_inputs: dict) -> None:
+    fixture = _reviewed_append_fixture(simulated_inputs)
+    fixture[6]["items"].pop()
+    with pytest.raises(ValueError, match="editorial evidence or review identity"):
+        _reviewed_append(fixture)
+    fixture = list(_reviewed_append_fixture(simulated_inputs))
+    queue, ledger, raw = fixture[7][-1]
+    fixture[7] = (*fixture[7][:-1], (queue, ledger, raw + b" "))
+    with pytest.raises(ValueError, match=r"binding|bytes|predecessor"):
+        _reviewed_append(tuple(fixture))
+
+
+def test_reviewed_append_rejects_stale_review_digest(simulated_inputs: dict) -> None:
+    fixture = _reviewed_append_fixture(simulated_inputs)
+    fixture[6]["queue_digest"] = fixture[0].digest
+    with pytest.raises(ValueError, match="editorial evidence or review identity"):
+        _reviewed_append(fixture)

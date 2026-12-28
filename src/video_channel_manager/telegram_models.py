@@ -352,7 +352,7 @@ class DispatchEnvelope(BaseModel):
     channel_username: Literal["@lordchrist"]
     queue_digest: str = Field(pattern=SHA256_PATTERN)
     publication_id: str = Field(pattern=r"^lordchrist-[a-z0-9][a-z0-9-]{4,100}$")
-    sequence: int = Field(ge=1, le=60)
+    sequence: int = Field(ge=1, le=100)
     intent_id: str = Field(min_length=16, max_length=128)
     workflow_run_id: str = Field(min_length=1, max_length=128)
     workflow_run_attempt: str = Field(pattern=r"^[1-9][0-9]*$")

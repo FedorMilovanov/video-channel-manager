@@ -3,7 +3,7 @@
 This module implements the versioned building blocks required after the frozen
 30-card ``quote-v6`` release reaches terminal completion (30/30 verified):
 
-* Variable-size Format-A quote batches (1..60 items) without mutating the
+* Variable-size Format-A quote batches (1..100 items) without mutating the
   immutable 30-card ``TelegramQueue`` schema.
 * Three non-overlapping Moscow quote slot windows (10:00, 15:00, 20:00 MSK) and
   a quote-specific daily cap of 3 across combined predecessor and successor
@@ -249,7 +249,7 @@ class QuoteBatchPost(BaseModel):
 
     publication_id: str = Field(pattern=r"^lordchrist-[a-z0-9][a-z0-9-]{4,100}$")
     research_id: str = Field(pattern=r"^A[0-9]{2,3}$")
-    sequence: int = Field(ge=1, le=60, strict=True)
+    sequence: int = Field(ge=1, le=100, strict=True)
     author: str = Field(min_length=2, max_length=120)
     work: str = Field(min_length=2, max_length=240)
     source_url: str = Field(pattern=r"^https://")
@@ -293,7 +293,7 @@ class QuoteBatchPost(BaseModel):
 
 
 class QuoteBatchQueue(BaseModel):
-    """Variable-size (1..60) provider-inert successor batch for @lordchrist quotes."""
+    """Variable-size (1..100) provider-inert successor batch for @lordchrist quotes."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -310,8 +310,8 @@ class QuoteBatchQueue(BaseModel):
 
     @model_validator(mode="after")
     def validate_batch(self) -> QuoteBatchQueue:
-        if not 1 <= len(self.posts) <= 60:
-            raise ValueError("quote batch must contain between 1 and 60 posts")
+        if not 1 <= len(self.posts) <= 100:
+            raise ValueError("quote batch must contain between 1 and 100 posts")
         sequences = [post.sequence for post in self.posts]
         if sequences != list(range(1, len(self.posts) + 1)):
             raise ValueError("quote batch sequences must be contiguous starting at 1")
@@ -367,8 +367,8 @@ class QuoteBatchLedger(BaseModel):
 
     @model_validator(mode="after")
     def validate_entries(self) -> QuoteBatchLedger:
-        if not 1 <= len(self.entries) <= 60:
-            raise ValueError("quote batch ledger must cover 1..60 entries")
+        if not 1 <= len(self.entries) <= 100:
+            raise ValueError("quote batch ledger must cover 1..100 entries")
         intent_ids: set[str] = set()
         message_ids: set[int] = set()
         for key, entry in self.entries.items():
@@ -768,8 +768,8 @@ class QuoteBatchCalendar(BaseModel):
 
     @model_validator(mode="after")
     def validate_slots(self) -> QuoteBatchCalendar:
-        if not 1 <= len(self.slots) <= 60:
-            raise ValueError("calendar must contain 1..60 slots")
+        if not 1 <= len(self.slots) <= 100:
+            raise ValueError("calendar must contain 1..100 slots")
         if len({slot.publication_id for slot in self.slots}) != len(self.slots):
             raise ValueError("calendar repeats a publication")
         keys = [(slot.scheduled_on, _SLOT_ORDER.index(slot.slot)) for slot in self.slots]
@@ -797,6 +797,69 @@ def validate_batch_calendar(calendar: QuoteBatchCalendar, queue: QuoteBatchQueue
         raise ValueError("calendar differs from exact batch release or queue")
     if [slot.publication_id for slot in calendar.slots] != [post.publication_id for post in queue.posts]:
         raise ValueError("calendar must cover the exact batch in queue order")
+
+
+def preview_quote_batch_append(
+    old_queue: QuoteBatchQueue,
+    old_calendar: QuoteBatchCalendar,
+    old_ledger: QuoteBatchLedger,
+    new_queue: QuoteBatchQueue,
+    new_calendar: QuoteBatchCalendar,
+) -> QuoteBatchLedger:
+    """Build an inert append-only ledger preview; never write state or authorize a send.
+
+    The caller must independently verify content admission and all ancestor and
+    cross-track no-replay checks. A production transition additionally requires
+    the writer lock, a fresh exact protected-state comparison, and atomic durable
+    replacement of the pinned queue, review and ledger; this preview alone is
+    deliberately not wired to any writer.
+    """
+    old_queue = QuoteBatchQueue.model_validate(old_queue.model_dump(mode="json"))
+    new_queue = QuoteBatchQueue.model_validate(new_queue.model_dump(mode="json"))
+    old_calendar = QuoteBatchCalendar.model_validate(old_calendar.model_dump(mode="json"))
+    new_calendar = QuoteBatchCalendar.model_validate(new_calendar.model_dump(mode="json"))
+    old_ledger = QuoteBatchLedger.model_validate(old_ledger.model_dump(mode="json"))
+    validate_batch_calendar(old_calendar, old_queue)
+    validate_batch_calendar(new_calendar, new_queue)
+
+    if old_queue.model_dump(exclude={"posts"}) != new_queue.model_dump(exclude={"posts"}):
+        raise ValueError("append cannot change release or predecessor identity")
+    size = len(old_queue.posts)
+    if len(new_queue.posts) <= size or new_queue.posts[:size] != old_queue.posts:
+        raise ValueError("append must preserve every existing post and add at least one")
+    if new_calendar.slots[:size] != old_calendar.slots:
+        raise ValueError("append cannot change an existing scheduled slot")
+    if (
+        old_ledger.release_id != old_queue.release_id
+        or old_ledger.project_key != old_queue.project_key
+        or old_ledger.channel_username != old_queue.channel_username
+        or old_ledger.predecessor_queue_digest != old_queue.predecessor_queue_digest
+        or old_ledger.predecessor_ledger_sha256 != old_queue.predecessor_ledger_sha256
+        or old_ledger.queue_digest != old_queue.digest
+        or set(old_ledger.entries) != {post.publication_id for post in old_queue.posts}
+    ):
+        raise ValueError("append requires the exact existing ledger and queue")
+
+    pending_seen = False
+    for post in old_queue.posts:
+        entry = old_ledger.entries[post.publication_id]
+        if entry.payload_sha256 != post.payload_sha256:
+            raise ValueError("append cannot change an existing payload or receipt")
+        if entry.state == "pending" and entry.provider_effect == "impossible":
+            pending_seen = True
+        elif entry.state in {"published", "skipped"} and not pending_seen:
+            continue
+        else:
+            raise ValueError("append blocked by unresolved or out-of-order ledger entry")
+
+    entries = {key: entry.model_copy(deep=True) for key, entry in old_ledger.entries.items()}
+    for post in new_queue.posts[size:]:
+        entries[post.publication_id] = LedgerEntry(
+            publication_id=post.publication_id, payload_sha256=post.payload_sha256
+        )
+    return QuoteBatchLedger.model_validate(
+        {**old_ledger.model_dump(mode="json"), "queue_digest": new_queue.digest, "entries": entries}
+    )
 
 
 def quote_calendar_boundary_block_reason(calendar_slots: Any) -> str | None:
@@ -1419,6 +1482,61 @@ def validate_preaccepted_item_offline(
         raise QuoteBatchAdmissionError(f"{rid}: acceptance differs from exact successor post")
     if validate_format_a_html(post.html_text).body_text != item.get("russian_translation"):
         raise QuoteBatchAdmissionError(f"{rid}: translation differs from rendered quote")
+
+
+def preview_reviewed_quote_batch_append(
+    old_queue: QuoteBatchQueue,
+    old_calendar: QuoteBatchCalendar,
+    old_ledger: QuoteBatchLedger,
+    old_review_bytes: bytes,
+    new_queue: QuoteBatchQueue,
+    new_calendar: QuoteBatchCalendar,
+    new_review_bytes: bytes,
+    *,
+    ancestors: Sequence[tuple[Any, TelegramLedger | QuoteBatchLedger, bytes]],
+    now: datetime,
+) -> QuoteBatchLedger:
+    """Inert append preview with exact editorial coverage and full ancestor dedup.
+
+    Only existing preaccepted records are supported. This is not a publication
+    authorization: callers must establish trusted source provenance and repeat
+    these checks under the existing writer lock against fresh protected state.
+    """
+    _require_aware(now, "now")
+    require_reviewed_calendar_binding(old_calendar, old_queue, old_review_bytes)
+    require_reviewed_calendar_binding(new_calendar, new_queue, new_review_bytes)
+    try:
+        old_review = json.loads(old_review_bytes, object_pairs_hook=unique_json_object)
+        new_review = json.loads(new_review_bytes, object_pairs_hook=unique_json_object)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("append review register is invalid") from exc
+    if not isinstance(old_review, dict) or not isinstance(new_review, dict):
+        raise ValueError("append review register must be an object")
+    old_items, new_items = old_review.get("items"), new_review.get("items")
+    if (
+        not isinstance(old_items, list)
+        or not isinstance(new_items, list)
+        or len(old_items) != len(old_queue.posts)
+        or len(new_items) != len(new_queue.posts)
+        or new_items[: len(old_items)] != old_items
+        or old_review.get("queue_digest") != old_queue.digest
+        or new_review.get("queue_digest") != new_queue.digest
+        or {k: v for k, v in old_review.items() if k not in {"calendar", "items", "queue_digest"}}
+        != {k: v for k, v in new_review.items() if k not in {"calendar", "items", "queue_digest"}}
+    ):
+        raise ValueError("append cannot change existing editorial evidence or review identity")
+    result = preview_quote_batch_append(old_queue, old_calendar, old_ledger, new_queue, new_calendar)
+    if quote_calendar_boundary_block_reason(new_calendar.slots) is not None:
+        raise ValueError("append calendar has an unproved boundary")
+    for post, row in zip(new_queue.posts, new_items, strict=True):
+        if not isinstance(row, dict) or row.get("research_id") != post.research_id:
+            raise ValueError("append review does not cover the exact queue in order")
+        validate_preaccepted_item_offline(
+            row, expected_release_id=new_queue.release_id, register_bytes=new_review_bytes, expected_post=post, now=now
+        )
+    verified = tuple(post.publication_id for queue, _ledger, _raw in ancestors[1:] for post in queue.posts)
+    verify_quote_chain_no_replay(new_queue, result, ancestors=ancestors, require_verified_publications=verified)
+    return result
 
 
 def require_successor_item_admission(
