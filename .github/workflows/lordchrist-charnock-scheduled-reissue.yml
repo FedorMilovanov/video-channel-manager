@@ -111,11 +111,26 @@ jobs:
             echo "Charnock workflow reruns are forbidden; inspect Actions and the protected ledger, do not replay" >&2
             exit 3
           }
+          # Staff mode: a scheduled attempt that arrives stale (main moved
+          # after checkout) or before CI proof exists is a clean no-op, not a
+          # red run. No outputs are emitted, so no send can follow; the next
+          # cron attempt re-evaluates. Manual dispatch stays hard-fail.
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || {
+            if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+              echo "::warning title=Charnock scheduled attempt skipped::Run is not pinned to the current main SHA; no provider effect"
+              exit 0
+            fi
             echo "Charnock run is not pinned to the current main SHA; no provider effect" >&2
             exit 3
           }
-          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+          if ! python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"; then
+            if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+              echo "::warning title=Charnock scheduled attempt skipped::Quality proof unavailable for this SHA; no provider effect"
+              exit 0
+            fi
+            echo "Charnock quality gate failed; no provider effect" >&2
+            exit 1
+          fi
           python - <<'PY'
           import base64, json, os, subprocess
           from datetime import datetime
@@ -171,7 +186,10 @@ jobs:
               print("Pre-window scheduled attempt (before 12:05 MSK); no provider effect")
               raise SystemExit(0)
           if now.hour not in (12,13):
-              raise SystemExit("Late scheduled run: no catch-up")
+              # Staff mode: a late-delivered attempt is a clean no-op (never a
+              # catch-up send); red runs here only train alert fatigue.
+              print("Late scheduled run: no catch-up; no provider effect")
+              raise SystemExit(0)
           if len(matches)!=1:
               raise SystemExit("Ambiguous Charnock scheduled date")
           if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch":
