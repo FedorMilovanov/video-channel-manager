@@ -1,7 +1,7 @@
 {
   "schema_name": "video-channel-manager.telegram-generic-publication-ledger",
   "schema_version": 1,
-  "release_digest": "sha256:c3e44e1d0bd0ec3ca82ee957f1a1b06e24e2edcab174e8eaae99def9692c7c1b",
+  "release_digest": "sha256:1fd6a96fe846a3f5280668b1edf9aea54a119a568dd54d488c35158b0075a88a",
   "release_id": "hymns-cycle-2027-01-christmas-v1",
   "project_key": "lord-god-strength",
   "channel_username": "@hymnsforgod",
@@ -30,7 +30,7 @@
     },
     "hymnsforgod-adeste-fideles": {
       "publication_id": "hymnsforgod-adeste-fideles",
-      "provider_payload_sha256": "sha256:f371328e107f9269e08d7bff358df87de1f0713a020dda8e05ee364aea1ac88c",
+      "provider_payload_sha256": "sha256:35f4f26e2f1be37c9169c5b42c9a9bf93bda50041c9a1a7e08c1877a427e992b",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -51,7 +51,7 @@
     },
     "hymnsforgod-hark-herald-angels": {
       "publication_id": "hymnsforgod-hark-herald-angels",
-      "provider_payload_sha256": "sha256:5bb4386926f5d83447613851d699cae4bfd9031e23547e375fd1561be008f137",
+      "provider_payload_sha256": "sha256:6392ef1605f0166b8cc73009305ca09dc5bd792c96bc0da8b8080ad940db562c",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -72,7 +72,7 @@
     },
     "hymnsforgod-o-little-town": {
       "publication_id": "hymnsforgod-o-little-town",
-      "provider_payload_sha256": "sha256:b4196641c73ec5fd73cb99f5d102f674913df1d14b677877bb0d8d7acca187a1",
+      "provider_payload_sha256": "sha256:b4631d0f15d28b2d9f3cbffb735e231d4de5c43506f0197d32d9f39732ca7d68",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -93,7 +93,7 @@
     },
     "hymnsforgod-angels-we-have-heard": {
       "publication_id": "hymnsforgod-angels-we-have-heard",
-      "provider_payload_sha256": "sha256:722c2f7a37b5939e14786bae3abd665f52131e48342b2b697ce73ef4cf3ea142",
+      "provider_payload_sha256": "sha256:a42e87673946515e3d7fe1d3d32fcc2cb0e31d281e319f0bd5aff3808f4bec2e",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -114,7 +114,7 @@
     },
     "hymnsforgod-joy-to-the-world": {
       "publication_id": "hymnsforgod-joy-to-the-world",
-      "provider_payload_sha256": "sha256:57c7527d798e135bf17b8bda33664140141595de02e69151511cd579f25e7d04",
+      "provider_payload_sha256": "sha256:ef3111347e52a9bb38212db27fe6e6522a5141fc462ac6b5d39657d73359fd26",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
