@@ -285,6 +285,7 @@ jobs:
             --envelope-output "$ENVELOPE_PATH"
 
       - name: Persist and verify durable intent before provider mutation
+        id: persist_intent
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -301,22 +302,24 @@ jobs:
           evidence="$RELEASE_RELATIVE_DIR/dispatches/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$STATE_DIR/$evidence"
           cp "$ENVELOPE_PATH" "$STATE_DIR/$evidence/dispatch.json"
-          [[ "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
+          [[ "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$evidence/dispatch.json"
           git -C "$STATE_DIR" commit -m "Record HymnsForGod scheduled intent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
           git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
           intent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
-          [[ "$intent_sha" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
-          git_state fetch --no-tags origin "refs/heads/$STATE_BRANCH"
-          git show "$intent_sha:$RELEASE_RELATIVE_DIR/ledger.json" > .runtime/remote-ledger.json
-          git show "$intent_sha:$evidence/dispatch.json" > .runtime/remote-dispatch.json
+          [[ "$intent_sha" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          git_state -C "$STATE_DIR" fetch --no-tags origin "refs/heads/$STATE_BRANCH"
+          git -C "$STATE_DIR" show "$intent_sha:$RELEASE_RELATIVE_DIR/ledger.json" > .runtime/remote-ledger.json
+          git -C "$STATE_DIR" show "$intent_sha:$evidence/dispatch.json" > .runtime/remote-dispatch.json
           python -m video_channel_manager.telegram_multichannel_cli verify-intent \
             --release "$RELEASE_PATH" --ledger .runtime/remote-ledger.json \
             --envelope .runtime/remote-dispatch.json
           echo "INTENT_SHA=$intent_sha" >> "$GITHUB_ENV"
           echo "EVIDENCE_DIR=$evidence" >> "$GITHUB_ENV"
+          echo "persisted=true" >> "$GITHUB_OUTPUT"
 
       - name: Re-prove exact main and persisted intent
+        if: steps.persist_intent.outputs.persisted == 'true'
         id: reprove
         continue-on-error: true
         env:
@@ -332,10 +335,10 @@ jobs:
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
           }
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
-          [[ "$INTENT_SHA" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
       - name: Resolve blocked pre-send intent as confirmed absent
-        if: steps.reprove.outcome != 'success'
+        if: steps.persist_intent.outputs.persisted == 'true' && steps.reprove.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -348,13 +351,32 @@ jobs:
             GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
           }
-          [[ ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.json" \
-            && ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" ]] || {
-            echo "dispatch claim or lease already exists; pre-send confirmed_absent resolution is forbidden" >&2
+          [[ -n "${INTENT_SHA:-}" && -n "${EVIDENCE_DIR:-}" ]] || {
+            echo "missing persisted intent context; confirmed_absent resolution refused" >&2
             exit 3
           }
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$INTENT_SHA" ]]
-          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.json" \
+            && ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" \
+            && ! -e "$STATE_DIR/$EVIDENCE_DIR/outcome.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/outcome.json" ]] || {
+            echo "dispatch claim, lease, or outcome already exists; pre-send confirmed_absent resolution is forbidden" >&2
+            exit 3
+          }
+          [[ -z "$(git -C "$STATE_DIR" status --porcelain=v1 --untracked-files=all)" ]] || {
+            echo "dirty protected state checkout; pre-send confirmed_absent resolution refused" >&2
+            exit 3
+          }
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$INTENT_SHA" ]] || {
+            echo "protected state HEAD differs from INTENT_SHA" >&2
+            exit 3
+          }
+          [[ "$(git -C "$STATE_DIR" ls-tree -r --name-only "$INTENT_SHA" -- "$EVIDENCE_DIR")" == "$EVIDENCE_DIR/dispatch.json" ]] || {
+            echo "unexpected evidence files committed at INTENT_SHA; pre-send confirmed_absent resolution refused" >&2
+            exit 3
+          }
+          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
+            echo "protected state remote changed since intent persistence; pre-send confirmed_absent resolution refused" >&2
+            exit 4
+          }
           python - <<'PY'
           import os
           from pathlib import Path
@@ -383,15 +405,39 @@ jobs:
           cp "$OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$EVIDENCE_DIR/outcome.json"
           git -C "$STATE_DIR" commit -m "Resolve blocked HymnsForGod scheduled intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
-          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD^)" == "$INTENT_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" diff-tree --no-commit-id --name-only -r HEAD | sort)" == "$(printf '%s\n' "$EVIDENCE_DIR/outcome.json" "$RELEASE_RELATIVE_DIR/ledger.json" | sort)" ]]
+          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
+            echo "concurrent protected state update detected before push; pre-send confirmed_absent resolution aborted" >&2
+            exit 4
+          }
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          pushed=false
+          for attempt in 1 2 3; do
+            if git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"; then
+              pushed=true
+              break
+            fi
+            remote_sha="$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1 || true)"
+            if [[ "$remote_sha" == "$local_sha" ]]; then
+              pushed=true
+              break
+            fi
+            if [[ -n "$remote_sha" && "$remote_sha" != "$INTENT_SHA" ]]; then
+              echo "concurrent protected state mutation detected during push; refusing to overwrite" >&2
+              exit 4
+            fi
+            sleep 2
+          done
+          [[ "$pushed" == "true" ]]
+          [[ "$local_sha" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
           echo "Pre-send reproof failed before provider mutation; confirmed_absent outcome persisted." >&2
           exit 3
 
       - name: Send exactly one hymn study
-        if: steps.reprove.outcome == 'success'
+        if: steps.persist_intent.outputs.persisted == 'true' && steps.reprove.outcome == 'success'
         id: send
         env:
           GH_TOKEN: ${{ github.token }}
@@ -677,6 +723,7 @@ jobs:
 
       - name: Persist and verify durable intent before provider mutation
         if: inputs.operation == 'publish'
+        id: persist_intent
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -692,23 +739,24 @@ jobs:
           evidence="$RELEASE_RELATIVE_DIR/dispatches/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$STATE_DIR/$evidence"
           cp "$ENVELOPE_PATH" "$STATE_DIR/$evidence/dispatch.json"
-          [[ "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
+          [[ "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$evidence/dispatch.json"
           git -C "$STATE_DIR" commit -m "Record HymnsForGod manual intent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
           git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
           intent_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
-          [[ "$intent_sha" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
-          git_state fetch --no-tags origin "refs/heads/$STATE_BRANCH"
-          git show "$intent_sha:$RELEASE_RELATIVE_DIR/ledger.json" > .runtime/remote-ledger.json
-          git show "$intent_sha:$evidence/dispatch.json" > .runtime/remote-dispatch.json
+          [[ "$intent_sha" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          git_state -C "$STATE_DIR" fetch --no-tags origin "refs/heads/$STATE_BRANCH"
+          git -C "$STATE_DIR" show "$intent_sha:$RELEASE_RELATIVE_DIR/ledger.json" > .runtime/remote-ledger.json
+          git -C "$STATE_DIR" show "$intent_sha:$evidence/dispatch.json" > .runtime/remote-dispatch.json
           python -m video_channel_manager.telegram_multichannel_cli verify-intent \
             --release "$RELEASE_PATH" --ledger .runtime/remote-ledger.json \
             --envelope .runtime/remote-dispatch.json
           echo "INTENT_SHA=$intent_sha" >> "$GITHUB_ENV"
           echo "EVIDENCE_DIR=$evidence" >> "$GITHUB_ENV"
+          echo "persisted=true" >> "$GITHUB_OUTPUT"
 
       - name: Re-prove exact main and persisted intent
-        if: inputs.operation == 'publish'
+        if: inputs.operation == 'publish' && steps.persist_intent.outputs.persisted == 'true'
         id: reprove
         continue-on-error: true
         env:
@@ -724,10 +772,10 @@ jobs:
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
           }
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
-          [[ "$INTENT_SHA" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
       - name: Resolve blocked pre-send intent as confirmed absent
-        if: inputs.operation == 'publish' && steps.reprove.outcome != 'success'
+        if: inputs.operation == 'publish' && steps.persist_intent.outputs.persisted == 'true' && steps.reprove.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -740,13 +788,32 @@ jobs:
             GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
           }
-          [[ ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.json" \
-            && ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" ]] || {
-            echo "dispatch claim or lease already exists; pre-send confirmed_absent resolution is forbidden" >&2
+          [[ -n "${INTENT_SHA:-}" && -n "${EVIDENCE_DIR:-}" ]] || {
+            echo "missing persisted intent context; confirmed_absent resolution refused" >&2
             exit 3
           }
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$INTENT_SHA" ]]
-          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.json" \
+            && ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" \
+            && ! -e "$STATE_DIR/$EVIDENCE_DIR/outcome.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/outcome.json" ]] || {
+            echo "dispatch claim, lease, or outcome already exists; pre-send confirmed_absent resolution is forbidden" >&2
+            exit 3
+          }
+          [[ -z "$(git -C "$STATE_DIR" status --porcelain=v1 --untracked-files=all)" ]] || {
+            echo "dirty protected state checkout; pre-send confirmed_absent resolution refused" >&2
+            exit 3
+          }
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$INTENT_SHA" ]] || {
+            echo "protected state HEAD differs from INTENT_SHA" >&2
+            exit 3
+          }
+          [[ "$(git -C "$STATE_DIR" ls-tree -r --name-only "$INTENT_SHA" -- "$EVIDENCE_DIR")" == "$EVIDENCE_DIR/dispatch.json" ]] || {
+            echo "unexpected evidence files committed at INTENT_SHA; pre-send confirmed_absent resolution refused" >&2
+            exit 3
+          }
+          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
+            echo "protected state remote changed since intent persistence; pre-send confirmed_absent resolution refused" >&2
+            exit 4
+          }
           python - <<'PY'
           import os
           from pathlib import Path
@@ -775,15 +842,39 @@ jobs:
           cp "$OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$EVIDENCE_DIR/outcome.json"
           git -C "$STATE_DIR" commit -m "Resolve blocked HymnsForGod manual intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
-          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD^)" == "$INTENT_SHA" ]]
+          [[ "$(git -C "$STATE_DIR" diff-tree --no-commit-id --name-only -r HEAD | sort)" == "$(printf '%s\n' "$EVIDENCE_DIR/outcome.json" "$RELEASE_RELATIVE_DIR/ledger.json" | sort)" ]]
+          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
+            echo "concurrent protected state update detected before push; pre-send confirmed_absent resolution aborted" >&2
+            exit 4
+          }
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          pushed=false
+          for attempt in 1 2 3; do
+            if git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"; then
+              pushed=true
+              break
+            fi
+            remote_sha="$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1 || true)"
+            if [[ "$remote_sha" == "$local_sha" ]]; then
+              pushed=true
+              break
+            fi
+            if [[ -n "$remote_sha" && "$remote_sha" != "$INTENT_SHA" ]]; then
+              echo "concurrent protected state mutation detected during push; refusing to overwrite" >&2
+              exit 4
+            fi
+            sleep 2
+          done
+          [[ "$pushed" == "true" ]]
+          [[ "$local_sha" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
           echo "Pre-send reproof failed before provider mutation; confirmed_absent outcome persisted." >&2
           exit 3
 
       - name: Send exactly one hymn study
-        if: inputs.operation == 'publish' && steps.reprove.outcome == 'success'
+        if: inputs.operation == 'publish' && steps.persist_intent.outputs.persisted == 'true' && steps.reprove.outcome == 'success'
         id: send
         env:
           GH_TOKEN: ${{ github.token }}

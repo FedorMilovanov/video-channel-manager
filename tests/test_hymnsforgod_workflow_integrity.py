@@ -117,26 +117,32 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
 
 @pytest.mark.parametrize("job_name", ["scheduled-publish", "manual-control"])
 def test_hymnsforgod_reprove_failure_contract_is_wired(job_name: str) -> None:
+    persist = _step(job_name, "Persist and verify durable intent before provider mutation")
     reprove = _step(job_name, "Re-prove exact main and persisted intent")
     resolve = _step(job_name, "Resolve blocked pre-send intent as confirmed absent")
     send = _step(job_name, "Send exactly one hymn study")
 
+    assert persist.get("id") == "persist_intent"
+    assert 'echo "persisted=true" >> "$GITHUB_OUTPUT"' in persist["run"]
     assert reprove.get("id") == "reprove"
     assert reprove.get("continue-on-error") is True
+    assert "steps.persist_intent.outputs.persisted == 'true'" in str(reprove.get("if"))
+    assert "steps.persist_intent.outputs.persisted == 'true'" in str(resolve.get("if"))
     assert "steps.reprove.outcome != 'success'" in str(resolve.get("if"))
+    assert "steps.persist_intent.outputs.persisted == 'true'" in str(send.get("if"))
     assert "steps.reprove.outcome == 'success'" in str(send.get("if"))
     if job_name == "manual-control":
+        assert "inputs.operation == 'publish'" in str(persist.get("if"))
+        assert "inputs.operation == 'publish'" in str(reprove.get("if"))
         assert "inputs.operation == 'publish'" in str(resolve.get("if"))
         assert "inputs.operation == 'publish'" in str(send.get("if"))
 
 
-@pytest.mark.parametrize("job_name", ["scheduled-publish", "manual-control"])
-def test_hymnsforgod_blocked_reprove_resolves_intent_as_confirmed_absent(tmp_path: Path, job_name: str) -> None:
-    """When Re-prove fails before send, the persisted intent must be resolved as confirmed_absent."""
+def _setup_intent_state(
+    tmp_path: Path, job_name: str, *, extra_evidence: dict[str, str] | None = None
+) -> tuple[dict, object, object, object, Path, Path, Path, Path, Path, str, str, dict[str, str]]:
     workflow = _load_workflow()
     env_cfg = workflow["jobs"][job_name]["env"]
-    script = _step(job_name, "Resolve blocked pre-send intent as confirmed absent")["run"]
-
     profile = load_channel_profile(ROOT / env_cfg["PROFILE_PATH"])
     release_src = ROOT / env_cfg["RELEASE_PATH"]
     release = load_release(release_src)
@@ -197,6 +203,8 @@ def test_hymnsforgod_blocked_reprove_resolves_intent_as_confirmed_absent(tmp_pat
     (state_dir / evidence_rel_dir / "dispatch.json").write_text(
         envelope.model_dump_json(indent=2) + "\n", encoding="utf-8"
     )
+    for rel_name, body in (extra_evidence or {}).items():
+        (state_dir / evidence_rel_dir / rel_name).write_text(body, encoding="utf-8")
     subprocess.run(["git", "-C", str(state_dir), "add", "--all"], check=True, capture_output=True)
     subprocess.run(["git", "-C", str(state_dir), "commit", "-m", "intent"], check=True, capture_output=True)
     subprocess.run(
@@ -241,9 +249,79 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
         "INTENT_SHA": intent_sha,
         "EVIDENCE_DIR": evidence_rel_dir,
     }
+    return (
+        env_cfg,
+        profile,
+        release,
+        item,
+        bare_origin,
+        state_dir,
+        ledger_path,
+        runtime_dir.parent,
+        outcome_path,
+        intent_sha,
+        evidence_rel_dir,
+        run_env,
+    )
+
+
+@pytest.mark.parametrize("job_name", ["scheduled-publish", "manual-control"])
+def test_hymnsforgod_blocked_reprove_resolves_intent_as_confirmed_absent(tmp_path: Path, job_name: str) -> None:
+    """When Re-prove fails before send, the persisted intent must be resolved as confirmed_absent and allow a later clean run."""
+    script = _step(job_name, "Resolve blocked pre-send intent as confirmed absent")["run"]
+    (
+        _env_cfg,
+        profile,
+        release,
+        item,
+        _bare_origin,
+        state_dir,
+        ledger_path,
+        work_dir,
+        _outcome_path,
+        intent_sha,
+        evidence_rel_dir,
+        run_env,
+    ) = _setup_intent_state(tmp_path, job_name)
+
+    now = item.scheduled_at.astimezone(UTC)
+    target = GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        bot_id=release.bot_id,
+        bot_username=release.bot_username or "preaching_mp3_bot",
+        chat_id=release.chat_id,
+        chat_username=profile.channel_username.lstrip("@"),
+        chat_title="HymnsForGod",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now,
+    )
+
+    # While the intent is still unresolved, neither a rerun nor a new run can prepare again.
+    unresolved_ledger = load_ledger(ledger_path, release)
+    blocked_next = prepare_next(
+        profile,
+        release,
+        unresolved_ledger,
+        run_id="1000",
+        run_attempt="1",
+        github_sha="b" * 40,
+        github_workflow_sha="b" * 40,
+        mode="manual",
+        target=target,
+        expected_publication_id=item.publication_id,
+        now=now,
+    )
+    assert blocked_next.envelope is None
+    assert "state dispatching" in blocked_next.reason
 
     res = subprocess.run(
-        ["bash", "-e", "-c", script], cwd=tmp_path / "work", env=run_env, text=True, capture_output=True, check=False
+        ["bash", "-e", "-c", script], cwd=work_dir, env=run_env, text=True, capture_output=True, check=False
     )
     assert res.returncode == 3, res.stderr + res.stdout
     resolved_sha = subprocess.run(
@@ -258,14 +336,136 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
     assert persisted_outcome["provider_effect"] == "confirmed_absent"
     assert persisted_outcome["retryable"] is True
 
-    # Negative control: an existing dispatch claim must block confirmed_absent resolution.
-    (state_dir / evidence_rel_dir / "claim.json").write_text("{}", encoding="utf-8")
-    blocked = subprocess.run(
-        ["bash", "-e", "-c", script], cwd=tmp_path / "work", env=run_env, text=True, capture_output=True, check=False
+    # Scheduled workflow re-runs (attempt > 1) are always rejected, and strict queue preserves no-replay blocker after confirmed_absent.
+    rerun_rejected = prepare_next(
+        profile,
+        release,
+        updated,
+        run_id="999",
+        run_attempt="2",
+        github_sha="b" * 40,
+        github_workflow_sha="b" * 40,
+        mode="scheduled",
+        target=target,
+        now=now,
     )
-    assert blocked.returncode == 3
-    assert "already exists" in blocked.stderr
+    assert rerun_rejected.envelope is None
+    assert "re-runs are forbidden" in rerun_rejected.reason
+
+    no_silent_replay = prepare_next(
+        profile,
+        release,
+        updated,
+        run_id="1000",
+        run_attempt="1",
+        github_sha="b" * 40,
+        github_workflow_sha="b" * 40,
+        mode="manual",
+        target=target,
+        expected_publication_id=item.publication_id,
+        now=now,
+    )
+    assert no_silent_replay.envelope is None
+    assert "prior attempt requires reconciliation" in no_silent_replay.reason
+
+
+def test_hymnsforgod_confirmed_absent_refuses_concurrent_remote_mutation(tmp_path: Path) -> None:
+    """Concurrent protected-state advances after INTENT_SHA must block confirmed_absent resolution."""
+    script = _step("scheduled-publish", "Resolve blocked pre-send intent as confirmed absent")["run"]
+    (
+        env_cfg,
+        _profile,
+        release,
+        item,
+        bare_origin,
+        _state_dir,
+        ledger_path,
+        work_dir,
+        _outcome_path,
+        intent_sha,
+        _evidence_rel_dir,
+        run_env,
+    ) = _setup_intent_state(tmp_path, "scheduled-publish")
+
+    competitor = tmp_path / "competitor"
+    state_branch = env_cfg["STATE_BRANCH"]
+    subprocess.run(
+        ["git", "clone", "-b", state_branch, str(bare_origin), str(competitor)], check=True, capture_output=True
+    )
+    subprocess.run(["git", "-C", str(competitor), "config", "user.name", "other"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(competitor), "config", "user.email", "other@example.com"], check=True, capture_output=True
+    )
+    (competitor / "concurrent.txt").write_text("concurrent update\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(competitor), "add", "concurrent.txt"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(competitor), "commit", "-m", "concurrent"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(competitor), "push", "origin", f"HEAD:refs/heads/{state_branch}"],
+        check=True,
+        capture_output=True,
+    )
+    remote_head = subprocess.run(
+        ["git", "-C", str(competitor), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    assert remote_head != intent_sha
+
+    res = subprocess.run(
+        ["bash", "-e", "-c", script], cwd=work_dir, env=run_env, text=True, capture_output=True, check=False
+    )
+    assert res.returncode == 4
+    assert "remote changed" in res.stderr
+    assert load_ledger(ledger_path, release).entries[item.publication_id].state == "dispatching"
+    remote_after = subprocess.run(
+        ["git", "--git-dir", str(bare_origin), "rev-parse", f"refs/heads/{state_branch}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert remote_after == remote_head
+
+
+@pytest.mark.parametrize(
+    ("extra_committed", "untracked_rel", "expected_msg"),
+    [
+        ({}, "claim.json", "already exists"),
+        ({}, "claim.meta.json", "already exists"),
+        ({}, "outcome.json", "already exists"),
+        ({}, "stray.tmp", "dirty protected state checkout"),
+        ({"partial.tmp": "{}"}, None, "unexpected evidence files"),
+    ],
+)
+def test_hymnsforgod_confirmed_absent_refuses_partial_evidence(
+    tmp_path: Path,
+    extra_committed: dict[str, str],
+    untracked_rel: str | None,
+    expected_msg: str,
+) -> None:
+    """Partial claim/lease/outcome/untracked files must block confirmed_absent resolution without mutating HEAD."""
+    script = _step("scheduled-publish", "Resolve blocked pre-send intent as confirmed absent")["run"]
+    (
+        _env_cfg,
+        _profile,
+        _release,
+        _item,
+        _bare_origin,
+        state_dir,
+        _ledger_path,
+        work_dir,
+        _outcome_path,
+        intent_sha,
+        evidence_rel_dir,
+        run_env,
+    ) = _setup_intent_state(tmp_path, "scheduled-publish", extra_evidence=extra_committed)
+
+    if untracked_rel is not None:
+        (state_dir / evidence_rel_dir / untracked_rel).write_text("{}", encoding="utf-8")
+
+    res = subprocess.run(
+        ["bash", "-e", "-c", script], cwd=work_dir, env=run_env, text=True, capture_output=True, check=False
+    )
+    assert res.returncode == 3
+    assert expected_msg in res.stderr
     head_after = subprocess.run(
         ["git", "-C", str(state_dir), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
     ).stdout.strip()
-    assert head_after == resolved_sha
+    assert head_after == intent_sha
