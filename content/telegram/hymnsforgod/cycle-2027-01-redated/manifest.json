@@ -12,7 +12,7 @@
     {
       "publication_id": "hymnsforgod-silent-night-1818",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-silent-night-1818.json",
-      "sha256": "sha256:fdf4178a4d189858cc64d681936054a56ddda215dadfa40f58ef1804ce39cf44"
+      "sha256": "sha256:cf7fc91e0229c4ad8b332dc5931a522625fb847bf818c2e3e9a8223873811d8f"
     },
     {
       "publication_id": "hymnsforgod-adeste-fideles",
@@ -53,8 +53,8 @@
   ],
   "release": {
     "path": "content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json",
-    "digest": "sha256:bdf3704fdcc81ff333d770d0ed1f951a77e3edda8601e5fac81eb44e4779b474",
-    "candidate_digest": "sha256:6ef788ce03b98d812f8d19f6faec9c128c67fe7ec6d5e7cc007a5be6e20e4f9e",
+    "digest": "sha256:c3e44e1d0bd0ec3ca82ee957f1a1b06e24e2edcab174e8eaae99def9692c7c1b",
+    "candidate_digest": "sha256:4c50e1ad6e3c46ef541ec6995cd8a7bbef69253c14c2225860e5a58b63509e95",
     "poster_workflow": ".github/workflows/hymnsforgod-scheduled-poster.yml",
     "first_publication_id": "hymnsforgod-silent-night-1818",
     "first_slot_msk": "2026-12-28T19:30:00+03:00",
