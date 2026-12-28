@@ -6,11 +6,12 @@
   "tune": "«St. Louis» Л. Реднера; в Британии — «Forest Green» (В. Уильямс)",
   "scripture_refs": [
     "Мих 5:2",
-    "Лк 2:7"
+    "Лк 2:7",
+    "Мф 1:23"
   ],
   "history": [
-    "Текст написал епископальный священник Филлипс Брукс в 1868 году — через три года после поездки в Вифлеем в 1865-м, впечатления от которой он сохранил. Органист Льюис Реднер сочинил мелодию «St. Louis» в большой спешке перед рождественским воскресным богослужением; в Англии и Ирландии гимн поют на мелодию «Forest Green», собранную Ральфом Воэном Уильямсом и опубликованную в «English Hymnal» 1906 года.",
-    "Гимн основан на Мих 5:2 («а ты, Вифлеем-Ефрафа, мал ли еси между тысячами Иудиными...»). Первоначальный четвёртый куплет в большинстве сборников опускается."
+    "Брукс написал текст в конце 1868 года, сохранив впечатление от Вифлеема (1865). Реднер сочинил «St. Louis» в большой спешке перед рождественским служением; в Британии гимн поют на «Forest Green» Воэна Уильямса (English Hymnal, 1906).",
+    "Основа — Мих 5:2. IV строфа обычно опускается."
   ],
   "literal_translation": {
     "original_lines": [
@@ -21,7 +22,39 @@
       "Yet in thy dark streets shineth",
       "The Everlasting Light;",
       "The hopes and fears of all the years",
-      "Are met in thee tonight."
+      "Are met in thee tonight.",
+      "For Christ is born of Mary,",
+      "And gathered all above,",
+      "While mortals sleep, the angels keep",
+      "Their watch of wondering love.",
+      "O morning stars, together",
+      "Proclaim the holy birth!",
+      "And praises sing to God the King,",
+      "And peace to men on earth.",
+      "How silently, how silently",
+      "The wondrous gift is given;",
+      "So God imparts to human hearts",
+      "The blessing of His heaven;",
+      "No ear may hear His coming,",
+      "But in this world of sin,",
+      "Where meek souls will receive Him still",
+      "The dear Christ enters in.",
+      "Where children pure and happy",
+      "Pray to the blessed Child:",
+      "Where Misery cries out to Thee,",
+      "Son of the undefiled;",
+      "Where Charity stands watching,",
+      "And Faith holds wide the door;",
+      "The dark night wakes, the glory breaks,",
+      "And Christmas comes once more.",
+      "O Holy Child of Bethlehem!",
+      "Descend to us, we pray;",
+      "Cast out our sin, and enter in,",
+      "Be born in us today;",
+      "We hear the Christmas angels",
+      "The great glad tidings tell;",
+      "O come to us, abide with us,",
+      "Our Lord Emmanuel!"
     ],
     "literal_lines_ru": [
       "О малый город Вифлеем,",
@@ -31,24 +64,64 @@
       "Но в твоих тёмных улицах сияет",
       "Вечный Свет;",
       "Надежды и страхи всех лет",
-      "Сегодня ночью встретились в тебе."
+      "Сегодня ночью встретились в тебе.",
+      "Ибо Христос родился от Марии,",
+      "И собравшиеся превыше —",
+      "Пока смертные спят, ангелы хранят",
+      "Стражу чудной любви.",
+      "О утренние звёзды, вместе",
+      "Возвестите святое рождение!",
+      "И песнь хвалы Богу Царю,",
+      "И мир людям на земле.",
+      "Как тихо, как тихо",
+      "Совершается чудный дар;",
+      "Так Бог сообщает человеческим сердцам",
+      "Благословение небес Своих;",
+      "Никакое ухо не услышит Его пришествия,",
+      "Но в этом мире греха,",
+      "Где кроткие души примут Его ещё,",
+      "Милый Христос входит.",
+      "Где чистые и радостные дети",
+      "Молятся благословенному Младенцу:",
+      "Где страдание взывает к Тебе,",
+      "Сын непорочный;",
+      "Где Милосердие стоит на страже,",
+      "И Вера широко держит дверь,",
+      "Тёмная ночь пробуждается, слава прорывается,",
+      "И Рождество приходит вновь.",
+      "О святое Дитя Вифлеема!",
+      "Сойди к нам, мы молим;",
+      "Изгони наш грех и войди,",
+      "Родись в нас сегодня;",
+      "Мы слышим рождественских ангелов,",
+      "Возвещающих великую радостную весть;",
+      "О, приди к нам, пребудь с нами,",
+      "Господь наш Эммануил!"
     ],
     "note": "Буквальный перевод с английского; текст дан в гимновой редакции: у Брукса в сборнике Dutton (1903) — «The silent hours go by» и «in thy dark street», формы «stars» и «streets» сложились в гимновых изданиях. «Dreamless sleep» — сон без сновидений; «thee» — архаичное «тебе/тебя»."
   },
   "word_notes": [
     {
       "word": "Everlasting Light",
-      "note": "Вечный Свет сияет именно в тёмных улицах: контраст малого города и вечности — сердце гимна (ср. Ин 1:9)."
+      "note": "«Вечный Свет» — Свет сияет именно в тёмных улицах: контраст малого города и вечности — сердце гимна (Ин 1:9)."
     },
     {
       "word": "hopes and fears",
-      "note": "«Надежды и страхи всех лет встретились в тебе» — в Вифлееме сходятся ожидания веков."
+      "note": "«надежды и страхи» — В Вифлееме сходятся ожидания веков и трепет перед грядущим (Мих 5:2)."
+    },
+    {
+      "word": "dreamless sleep",
+      "note": "«сон без сновидений» — Город спит, небо бодрствует: «silent stars» (у Брукса — «silent hours») плывут над сном."
+    },
+    {
+      "word": "dear Christ enters in",
+      "note": "«милый Христос входит» — Пришествие негромко: Христос входит туда, где Его принимают кроткие души."
     }
   ],
   "sources": [
     "https://en.wikipedia.org/wiki/O_Little_Town_of_Bethlehem"
   ],
-  "telegram_html_text": "<b>🎵 О малый град Вифлеем</b>\n<i>O Little Town of Bethlehem</i> · мелодия: «St. Louis» Л. Реднера; в Британии — «Forest Green» (В. Уильямс)\n\n<b>История гимна</b>\nТекст написал епископальный священник Филлипс Брукс в 1868 году — через три года после поездки в Вифлеем в 1865-м, впечатления от которой он сохранил. Органист Льюис Реднер сочинил мелодию «St. Louis» в большой спешке перед рождественским воскресным богослужением; в Англии и Ирландии гимн поют на мелодию «Forest Green», собранную Ральфом Воэном Уильямсом и опубликованную в «English Hymnal» 1906 года.\n\nГимн основан на Мих 5:2 («а ты, Вифлеем-Ефрафа, мал ли еси между тысячами Иудиными...»). Первоначальный четвёртый куплет в большинстве сборников опускается.\n\n<b>Буквальный перевод</b> (не песнопевческий)\n<i>O little town of Bethlehem,<br>How still we see thee lie!<br>Above thy deep and dreamless sleep<br>The silent stars go by;<br>Yet in thy dark streets shineth<br>The Everlasting Light;<br>The hopes and fears of all the years<br>Are met in thee tonight.</i>\nО малый город Вифлеем,<br>Как тихо мы видим тебя лежащим!<br>Над твоим глубоким сном без сновидений<br>Плывут молчаливые звёзды;<br>Но в твоих тёмных улицах сияет<br>Вечный Свет;<br>Надежды и страхи всех лет<br>Сегодня ночью встретились в тебе.\n\nБуквальный перевод с английского; текст дан в гимновой редакции: у Брукса в сборнике Dutton (1903) — «The silent hours go by» и «in thy dark street», формы «stars» и «streets» сложились в гимновых изданиях. «Dreamless sleep» — сон без сновидений; «thee» — архаичное «тебе/тебя».\n\n<b>Разбор слов</b>\n• <b>Everlasting Light</b> — Вечный Свет сияет именно в тёмных улицах: контраст малого города и вечности — сердце гимна (ср. Ин 1:9).\n• <b>hopes and fears</b> — «Надежды и страхи всех лет встретились в тебе» — в Вифлееме сходятся ожидания веков.\n\n📖 Мих 5:2, Лк 2:7",
+  "telegram_html_text": "<b>🎵 О малый град Вифлеем</b>\n<i>O Little Town of Bethlehem</i>\n\n✍️ <b>Слова:</b> Филлипс Брукс (1868)\n🎼 <b>Музыка:</b> «St. Louis» Л. Реднера; в Британии — «Forest Green» (В. Уильямс)\n\n━━━━━━━━━━━━━━━\n\n<b>📜 История гимна</b>\nБрукс написал текст в конце 1868 года, сохранив впечатление от Вифлеема (1865). Реднер сочинил «St. Louis» в большой спешке перед рождественским служением; в Британии гимн поют на «Forest Green» Воэна Уильямса (English Hymnal, 1906).\n\nОснова — Мих 5:2. IV строфа обычно опускается.\n\n━━━━━━━━━━━━━━━\n\n<b>📖 Полный текст и русский перевод</b>\n<i>Все пять строф издания 1870 года; IV обычно опускается.</i>\n\n<b>🕯 I</b>\n<i>O little town of Bethlehem,\nHow still we see thee lie!\nAbove thy deep and dreamless sleep\nThe silent stars go by;\nYet in thy dark streets shineth\nThe Everlasting Light;\nThe hopes and fears of all the years\nAre met in thee tonight.</i>\nО малый город Вифлеем,\nКак тихо мы видим тебя лежащим!\nНад твоим глубоким сном без сновидений\nПлывут молчаливые звёзды;\nНо в твоих тёмных улицах сияет\nВечный Свет;\nНадежды и страхи всех лет\nСегодня ночью встретились в тебе.\n\n<b>🕯 II</b>\n<i>For Christ is born of Mary,\nAnd gathered all above,\nWhile mortals sleep, the angels keep\nTheir watch of wondering love.\nO morning stars, together\nProclaim the holy birth!\nAnd praises sing to God the King,\nAnd peace to men on earth.</i>\nИбо Христос родился от Марии,\nИ собравшиеся превыше —\nПока смертные спят, ангелы хранят\nСтражу чудной любви.\nО утренние звёзды, вместе\nВозвестите святое рождение!\nИ песнь хвалы Богу Царю,\nИ мир людям на земле.\n\n<b>🕯 III</b>\n<i>How silently, how silently\nThe wondrous gift is given;\nSo God imparts to human hearts\nThe blessing of His heaven;\nNo ear may hear His coming,\nBut in this world of sin,\nWhere meek souls will receive Him still\nThe dear Christ enters in.</i>\nКак тихо, как тихо\nСовершается чудный дар;\nТак Бог сообщает человеческим сердцам\nБлагословение небес Своих;\nНикакое ухо не услышит Его пришествия,\nНо в этом мире греха,\nГде кроткие души примут Его ещё,\nМилый Христос входит.\n\n<b>🕯 IV</b>\n<i>Where children pure and happy\nPray to the blessed Child:\nWhere Misery cries out to Thee,\nSon of the undefiled;\nWhere Charity stands watching,\nAnd Faith holds wide the door;\nThe dark night wakes, the glory breaks,\nAnd Christmas comes once more.</i>\nГде чистые и радостные дети\nМолятся благословенному Младенцу:\nГде страдание взывает к Тебе,\nСын непорочный;\nГде Милосердие стоит на страже,\nИ Вера широко держит дверь,\nТёмная ночь пробуждается, слава прорывается,\nИ Рождество приходит вновь.\n\n<b>🕯 V</b>\n<i>O Holy Child of Bethlehem!\nDescend to us, we pray;\nCast out our sin, and enter in,\nBe born in us today;\nWe hear the Christmas angels\nThe great glad tidings tell;\nO come to us, abide with us,\nOur Lord Emmanuel!</i>\nО святое Дитя Вифлеема!\nСойди к нам, мы молим;\nИзгони наш грех и войди,\nРодись в нас сегодня;\nМы слышим рождественских ангелов,\nВозвещающих великую радостную весть;\nО, приди к нам, пребудь с нами,\nГосподь наш Эммануил!\n\n━━━━━━━━━━━━━━━\n\n<b>📚 Разбор слов и богословского содержания</b>\n▫️ <b>Everlasting Light</b> — <i>«Вечный Свет»</i>\nСвет сияет именно в тёмных улицах: контраст малого города и вечности — сердце гимна (Ин 1:9).\n▫️ <b>hopes and fears</b> — <i>«надежды и страхи»</i>\nВ Вифлееме сходятся ожидания веков и трепет перед грядущим (Мих 5:2).\n▫️ <b>dreamless sleep</b> — <i>«сон без сновидений»</i>\nГород спит, небо бодрствует: «silent stars» (у Брукса — «silent hours») плывут над сном.\n▫️ <b>dear Christ enters in</b> — <i>«милый Христос входит»</i>\nПришествие негромко: Христос входит туда, где Его принимают кроткие души.\n\n━━━━━━━━━━━━━━━\n\n<b>🌟 Главная весть гимна</b>\nГимн движется от внешнего Вифлеема к внутреннему: Христос должен родиться в нас сегодня. Рождество — вселение Эммануила.\n\n<b><i>«С нами Бог»</i></b>\n<b>Матфея 1:23 — имя Эммануил</b>\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — с английского (печ. 1870), буквальный, не песнопевческий. IV строфа приведена полностью.\n#ХристианскиеГимны #ИсторияГимнов #OLittleTown #Рождество",
   "schema_name": "video-channel-manager.hymns-post",
   "schema_version": 1
 }
