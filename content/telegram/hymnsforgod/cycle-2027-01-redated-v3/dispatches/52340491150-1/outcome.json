@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-silent-night-1818",
+  "provider_payload_sha256": "sha256:14fe2defac75c6eae758bd1007159c84fddfc19b1ea4a7394ae18112132ad45f",
+  "intent_id": "protected-git-v1-b7fac443650916869abde17134dacdd4",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "hymnsforgod-silent-night-1818",
+    "provider_payload_sha256": "sha256:14fe2defac75c6eae758bd1007159c84fddfc19b1ea4a7394ae18112132ad45f",
+    "chat_id": -1001272107432,
+    "chat_username": "hymnsforgod",
+    "message_id": 192,
+    "message_url": "https://t.me/hymnsforgod/192",
+    "verified_at_utc": "2026-12-28T16:49:39.559819Z",
+    "provider_effect": "verified"
+  }
+}
