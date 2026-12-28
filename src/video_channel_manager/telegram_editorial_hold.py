@@ -8,6 +8,8 @@ repurposed as a regular poll or message.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -29,6 +31,10 @@ AUTHORIZED_ROLLOUT_SERIES_IDS = frozenset(
         "lordchrist-quiz-series-07",
     }
 )
+# Content authorization is not execution authority. S06/S07 require an explicit
+# active-series and protected-history context at every state/provider boundary.
+SEQUENTIAL_ROLLOUT_SERIES_IDS = frozenset({"lordchrist-quiz-series-06", "lordchrist-quiz-series-07"})
+SEQUENTIAL_ROLLOUT_RELEASE_IDS = frozenset(f"{series_id}-v1" for series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS)
 SERIES04_SUCCESSOR_ID = "lordchrist-quiz-series-04-v2"
 SERIES04_SUCCESSOR_CANDIDATE_DIGEST = "sha256:294352fae2d7e263ed36a2c15d533780fad6c2ae421fecb9083e4f7f261714e5"
 # A separate exact owner decision is required to pin the authorized release
@@ -49,6 +55,66 @@ _HISTORICAL_ITEM_PREFIXES = ("lordchrist-quiz-s01-", "lordchrist-quiz-s02-")
 
 class EditorialExecutionHold(ValueError):
     """Execution is prohibited, independent of a historical release signature."""
+
+
+@dataclass(frozen=True)
+class QuizRolloutExecution:
+    """Explicit, revalidated context for one sequential S06/S07 release.
+
+    Constructing this object grants no authority. Every use re-reads the exact
+    activation, committed runtime, and protected predecessor history.
+    """
+
+    series_id: str
+    release_digest: str
+    activation_path: Path
+    state_checkout: Path
+
+    def require(self, release: GenericReleaseQueue) -> None:
+        import video_channel_manager.lordchrist_quiz as quiz
+        from video_channel_manager.telegram_evidence import parse_evidence
+
+        if (
+            self.series_id not in SEQUENTIAL_ROLLOUT_SERIES_IDS
+            or release.release_id != f"{self.series_id}-v1"
+            or not release.release_authorized
+            or release.digest != self.release_digest
+        ):
+            raise EditorialExecutionHold("quiz rollout context does not match the exact authorized release")
+        canonical_activation = quiz.QUIZ_DIR / "active-series.json"
+        state_activation = self.state_checkout / quiz.STATE_LEDGER_PREFIX / "active-series.json"
+        if (
+            self.activation_path.absolute() not in {canonical_activation.absolute(), state_activation.absolute()}
+            or self.activation_path.is_symlink()
+            or self.state_checkout.is_symlink()
+            or self.state_checkout.absolute() != self.state_checkout.resolve()
+            or not self.state_checkout.is_dir()
+        ):
+            raise EditorialExecutionHold("quiz rollout requires canonical activation and protected state paths")
+        try:
+            activation = parse_evidence(self.activation_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise EditorialExecutionHold("quiz rollout activation is unavailable or invalid") from exc
+        if (
+            not isinstance(activation, dict)
+            or set(activation)
+            != {"schema_name", "schema_version", "series_id", "release_digest", "automatic_execution"}
+            or activation.get("schema_name") != "video-channel-manager.lordchrist-quiz-activation"
+            or type(activation.get("schema_version")) is not int
+            or activation["schema_version"] != 1
+            or activation.get("automatic_execution") is not True
+            or activation.get("series_id") != self.series_id
+            or activation.get("release_digest") != self.release_digest
+        ):
+            raise EditorialExecutionHold("quiz rollout is not the exact active series")
+        try:
+            quiz.validate_series(self.series_id, require_release_authorized=True)
+            _, committed = quiz._load_series_bundle(self.series_id)
+            if committed.model_dump(mode="json") != release.model_dump(mode="json"):
+                raise ValueError("release differs from the committed runtime")
+            quiz.check_future_quiz_history(self.series_id, release, self.state_checkout)
+        except ValueError as exc:
+            raise EditorialExecutionHold(f"quiz rollout is not sequentially activated: {exc}") from exc
 
 
 def _load_authorized_rollout_release(series_id: str) -> GenericReleaseQueue | None:
@@ -140,11 +206,31 @@ def _is_authorized_quiz_series_release(release: GenericReleaseQueue) -> bool:
     return False
 
 
-def _is_authorized_quiz_payload(*, channel_username: str, chat_id: int | None, payload: object) -> bool:
+def _is_authorized_quiz_payload(
+    *,
+    channel_username: str,
+    chat_id: int | None,
+    payload: object,
+    quiz_execution: QuizRolloutExecution | None = None,
+) -> bool:
     dump_fn = getattr(payload, "model_dump", None)
     if not callable(dump_fn):
         return False
     payload_json = dump_fn(mode="json")
+    if quiz_execution is not None:
+        # A context authorizes only its own exact release; never fall through to
+        # an independently authorized S04/S05 payload.
+        if quiz_execution.series_id not in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+            return False
+        committed = _load_authorized_rollout_release(quiz_execution.series_id)
+        if committed is None:
+            return False
+        quiz_execution.require(committed)
+        if committed.channel_username.casefold() != channel_username.casefold():
+            return False
+        if chat_id is not None and committed.chat_id != chat_id:
+            return False
+        return any(item.payload.model_dump(mode="json") == payload_json for item in committed.items)
     successor = _load_authorized_series04_successor()
     if (
         successor is not None
@@ -157,6 +243,8 @@ def _is_authorized_quiz_payload(*, channel_username: str, chat_id: int | None, p
     ):
         return True
     for series_id in AUTHORIZED_FUTURE_V2_DIGESTS:
+        if series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+            continue
         committed_v2 = _load_authorized_future_v2_release(f"{series_id}-v2")
         if committed_v2 is None:
             continue
@@ -167,6 +255,9 @@ def _is_authorized_quiz_payload(*, channel_username: str, chat_id: int | None, p
         if any(item.payload.model_dump(mode="json") == payload_json for item in committed_v2.items):
             return True
     for series_id in AUTHORIZED_ROLLOUT_SERIES_IDS:
+        if series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+            # Bare payload bytes do not grant sequential execution authority.
+            continue
         committed = _load_authorized_rollout_release(series_id)
         if committed is None:
             continue
@@ -199,18 +290,34 @@ def require_quiz_target_not_held(
     chat_id: int | None,
     poll_type: str,
     payload: object | None = None,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> None:
-    """Quarantine native quizzes for the exact channel unless bound to an authorized rollout."""
+    """Quarantine native quizzes unless bound to an authorized rollout context."""
     if poll_type == "quiz" and (channel_username.casefold() == "@lordchrist" or chat_id == -1001295216957):
-        if _is_authorized_quiz_payload(channel_username=channel_username, chat_id=chat_id, payload=payload):
+        if _is_authorized_quiz_payload(
+            channel_username=channel_username,
+            chat_id=chat_id,
+            payload=payload,
+            quiz_execution=quiz_execution,
+        ):
             return
         raise EditorialExecutionHold("@lordchrist QUIZ requires a separately reviewed, owner-authorized rollout")
 
 
-def require_execution_not_held(release: GenericReleaseQueue) -> None:
-    """Keep state initialization, advancement and send closed during the HOLD."""
+def require_execution_not_held(
+    release: GenericReleaseQueue, *, quiz_execution: QuizRolloutExecution | None = None
+) -> None:
+    """Keep state initialization, advancement and send closed without exact context."""
     require_not_historical_quiz(release)
     if _is_authorized_quiz_series_release(release):
+        if release.release_id in SEQUENTIAL_ROLLOUT_RELEASE_IDS:
+            if quiz_execution is None:
+                raise EditorialExecutionHold(
+                    "@lordchrist QUIZ S06/S07 require exact active-series and terminal-predecessor authorization"
+                )
+            quiz_execution.require(release)
+        elif quiz_execution is not None:
+            raise EditorialExecutionHold("quiz rollout context is only valid for exact S06/S07 releases")
         return
     if (release.channel_username.casefold() == "@lordchrist" or release.chat_id == -1001295216957) and any(
         getattr(item.payload, "poll_type", "") == "quiz" for item in release.items

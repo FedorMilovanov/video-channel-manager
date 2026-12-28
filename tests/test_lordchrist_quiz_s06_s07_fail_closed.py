@@ -1,0 +1,598 @@
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+import pytest
+
+from video_channel_manager import lordchrist_quiz as quiz
+from video_channel_manager import telegram_editorial_hold as hold
+from video_channel_manager.telegram_channel_profile import load_channel_profile
+from video_channel_manager.telegram_editorial_hold import (
+    EditorialExecutionHold,
+    QuizRolloutExecution,
+    require_execution_not_held,
+    require_quiz_target_not_held,
+)
+from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+from video_channel_manager.telegram_multichannel_state import (
+    GenericLedgerEntry,
+    GenericPublicationLedger,
+    initialize_ledger,
+    prepare_next,
+    save_ledger,
+    skip_expired_pending,
+)
+from video_channel_manager.telegram_multichannel_transport import GenericTargetProof, send_poll_once
+from video_channel_manager.telegram_publication_freshness import (
+    scheduled_writer_admission,
+    skip_expired_pending_by_freshness,
+)
+from video_channel_manager.telegram_target_binding import load_target_binding
+
+ROOT = Path(__file__).resolve().parents[1]
+QUIZ_DIR = ROOT / "content/telegram/lordchrist/quiz"
+SERIES_IDS = ("lordchrist-quiz-series-06", "lordchrist-quiz-series-07")
+
+
+def _write_quiz_ledger(root: Path, series_id: str, *, terminal: bool) -> None:
+    if series_id == "lordchrist-quiz-city-of-palms":
+        release = quiz.load_quiz_release(quiz.runtime_path(series_id))
+    else:
+        release = quiz.load_quiz_release(quiz.series_runtime_path(series_id))
+    ledger = GenericPublicationLedger(
+        schema_name="video-channel-manager.telegram-generic-publication-ledger",
+        schema_version=1,
+        release_digest=release.digest,
+        release_id=release.release_id,
+        project_key=release.project_key,
+        channel_username=release.channel_username,
+        profile_sha256=release.profile_sha256,
+        entries={
+            item.publication_id: GenericLedgerEntry(
+                publication_id=item.publication_id,
+                provider_payload_sha256=item.payload.provider_payload_sha256,
+                state="skipped" if terminal else "pending",
+                provider_effect="impossible",
+            )
+            for item in release.items
+        },
+    )
+    path = root / quiz.series_ledger_relative_path(series_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    save_ledger(path, ledger)
+
+
+def _pending_ledger(release: GenericReleaseQueue) -> GenericPublicationLedger:
+    return GenericPublicationLedger(
+        schema_name="video-channel-manager.telegram-generic-publication-ledger",
+        schema_version=1,
+        release_digest=release.digest,
+        release_id=release.release_id,
+        project_key=release.project_key,
+        channel_username=release.channel_username,
+        profile_sha256=release.profile_sha256,
+        entries={
+            item.publication_id: GenericLedgerEntry(
+                publication_id=item.publication_id,
+                provider_payload_sha256=item.payload.provider_payload_sha256,
+            )
+            for item in release.items
+        },
+    )
+
+
+@pytest.fixture
+def sequential_rollout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    quiz_dir = tmp_path / "quiz"
+    shutil.copytree(QUIZ_DIR, quiz_dir)
+    monkeypatch.setattr(quiz, "QUIZ_DIR", quiz_dir)
+    # Series 04 has a separate durable cutover selector. The fixture uses its
+    # committed v1 bundle and does not inspect or mutate protected state.
+    monkeypatch.setattr(
+        quiz,
+        "select_series04_runtime",
+        lambda _root: quiz.series_runtime_path("lordchrist-quiz-series-04"),
+    )
+    state = tmp_path / "state"
+    state.mkdir()
+    _write_quiz_ledger(state, "lordchrist-quiz-city-of-palms", terminal=True)
+    for number in range(1, 6):
+        _write_quiz_ledger(state, f"lordchrist-quiz-series-{number:02d}", terminal=True)
+    return state, quiz_dir
+
+
+def _activate_quiz(quiz_dir: Path, series_id: str) -> GenericReleaseQueue:
+    runtime = quiz.load_quiz_release(quiz.series_runtime_path(series_id))
+    (quiz_dir / "active-series.json").write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.lordchrist-quiz-activation",
+                "schema_version": 1,
+                "series_id": series_id,
+                "release_digest": runtime.digest,
+                "automatic_execution": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    return runtime
+
+
+def _execution(series_id: str, quiz_dir: Path, state: Path) -> QuizRolloutExecution:
+    runtime = quiz.load_quiz_release(quiz.series_runtime_path(series_id))
+    return QuizRolloutExecution(
+        series_id=series_id,
+        release_digest=runtime.digest,
+        activation_path=quiz_dir / "active-series.json",
+        state_checkout=state,
+    )
+
+
+def _target(release: GenericReleaseQueue, now: datetime) -> GenericTargetProof:
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    binding = load_target_binding(quiz.BINDING_PATH, profile)
+    return GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        profile_sha256=profile.digest,
+        bot_id=binding.bot_id,
+        bot_username=binding.bot_username,
+        chat_id=binding.chat_id,
+        chat_username=binding.chat_username,
+        chat_title=profile.channel_title,
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now,
+    )
+
+
+@pytest.mark.parametrize("series_id", SERIES_IDS)
+def test_bare_s06_s07_execution_and_payload_guards_fail_closed(series_id: str) -> None:
+    release = quiz.load_quiz_release(quiz.series_runtime_path(series_id))
+    assert quiz.validate_series(series_id, require_release_authorized=True)["release_authorized"] is True
+    with pytest.raises(EditorialExecutionHold):
+        require_execution_not_held(release)
+    with pytest.raises(EditorialExecutionHold):
+        initialize_ledger(release)
+    with pytest.raises(EditorialExecutionHold):
+        quiz.validate_series(series_id, require_execution_authorized=True)
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=release.channel_username,
+            chat_id=release.chat_id,
+            poll_type="quiz",
+            payload=release.items[0].payload,
+        )
+
+
+@pytest.mark.parametrize("series_id", SERIES_IDS)
+def test_bare_state_admission_prepare_and_direct_transport_fail_closed(
+    series_id: str, sequential_rollout: tuple[Path, Path]
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, series_id)
+    if series_id.endswith("07"):
+        _write_quiz_ledger(state, "lordchrist-quiz-series-06", terminal=True)
+    ledger = _pending_ledger(runtime)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    now = runtime.items[0].scheduled_at
+    target = _target(runtime, now)
+
+    with pytest.raises(EditorialExecutionHold):
+        scheduled_writer_admission(runtime, ledger, now=now, quiz_execution=None)
+    with pytest.raises(EditorialExecutionHold):
+        skip_expired_pending(runtime, ledger, now=now)
+    with pytest.raises(EditorialExecutionHold):
+        skip_expired_pending_by_freshness(runtime, ledger, now=now)
+    with pytest.raises(EditorialExecutionHold):
+        prepare_next(
+            profile,
+            runtime,
+            ledger,
+            run_id="1",
+            run_attempt="1",
+            github_sha="a" * 40,
+            github_workflow_sha="b" * 40,
+            mode="manual",
+            target=target,
+            expected_publication_id=runtime.items[0].publication_id,
+            now=now,
+        )
+
+    calls: list[httpx.Request] = []
+
+    def unexpected_http(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(500, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(unexpected_http)) as client:
+        with pytest.raises(EditorialExecutionHold):
+            send_poll_once(
+                profile,
+                target,
+                runtime.items[0].payload,
+                token="test-only",
+                client=client,
+                now=now,
+            )
+    assert calls == []
+
+
+def test_valid_context_allows_sequential_ledger_admission_and_prepare(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
+    execution.require(runtime)
+    ledger = initialize_ledger(runtime, quiz_execution=execution)
+    assert len(ledger.entries) == len(runtime.items)
+    require_quiz_target_not_held(
+        channel_username=runtime.channel_username,
+        chat_id=runtime.chat_id,
+        poll_type="quiz",
+        payload=runtime.items[0].payload,
+        quiz_execution=execution,
+    )
+    now = runtime.items[0].scheduled_at
+    requires_writer, _decision = scheduled_writer_admission(runtime, ledger, now=now, quiz_execution=execution)
+    assert requires_writer is True
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    prepared = prepare_next(
+        profile,
+        runtime,
+        ledger,
+        run_id="1",
+        run_attempt="1",
+        github_sha="a" * 40,
+        github_workflow_sha="b" * 40,
+        mode="manual",
+        target=_target(runtime, now),
+        expected_publication_id=runtime.items[0].publication_id,
+        now=now,
+        quiz_execution=execution,
+    )
+    assert prepared.envelope is not None
+    assert prepared.envelope.publication_id == runtime.items[0].publication_id
+
+
+def test_all_predecessors_must_be_terminal_even_when_immediate_s06_is_terminal(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-07")
+    _write_quiz_ledger(state, "lordchrist-quiz-series-06", terminal=True)
+    _write_quiz_ledger(state, "lordchrist-quiz-series-05", terminal=False)
+    execution = _execution("lordchrist-quiz-series-07", quiz_dir, state)
+    with pytest.raises(EditorialExecutionHold, match="predecessor chain is not terminal"):
+        execution.require(runtime)
+    with pytest.raises(EditorialExecutionHold):
+        initialize_ledger(runtime, quiz_execution=execution)
+
+    _write_quiz_ledger(state, "lordchrist-quiz-series-05", terminal=True)
+    execution.require(runtime)
+
+
+def test_context_cannot_authorize_another_series_or_bare_payload(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
+    other = quiz.load_quiz_release(quiz.series_runtime_path("lordchrist-quiz-series-05"))
+    with pytest.raises(EditorialExecutionHold):
+        require_execution_not_held(other, quiz_execution=execution)
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=other.channel_username,
+            chat_id=other.chat_id,
+            poll_type="quiz",
+            payload=other.items[0].payload,
+            quiz_execution=execution,
+        )
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=runtime.channel_username,
+            chat_id=runtime.chat_id,
+            poll_type="quiz",
+            payload=runtime.items[0].payload,
+        )
+
+
+def test_state_pointer_is_accepted_only_with_exact_activation(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    pointer = state / quiz.STATE_LEDGER_PREFIX / "active-series.json"
+    pointer.parent.mkdir(parents=True, exist_ok=True)
+    pointer.write_bytes((quiz_dir / "active-series.json").read_bytes())
+    execution = QuizRolloutExecution(
+        series_id="lordchrist-quiz-series-06",
+        release_digest=runtime.digest,
+        activation_path=pointer,
+        state_checkout=state,
+    )
+    execution.require(runtime)
+    pointer.write_text("not json", encoding="utf-8")
+    with pytest.raises(EditorialExecutionHold):
+        execution.require(runtime)
+
+
+def test_context_rejects_mismatched_release_activation_and_committed_bundle(
+    sequential_rollout: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
+    wrong_digest = QuizRolloutExecution(
+        series_id="lordchrist-quiz-series-06",
+        release_digest="sha256:" + "0" * 64,
+        activation_path=quiz_dir / "active-series.json",
+        state_checkout=state,
+    )
+    with pytest.raises(EditorialExecutionHold, match="exact authorized release"):
+        wrong_digest.require(runtime)
+
+    wrong_path = QuizRolloutExecution(
+        series_id="lordchrist-quiz-series-06",
+        release_digest=runtime.digest,
+        activation_path=quiz_dir.parent / "not-canonical.json",
+        state_checkout=state,
+    )
+    with pytest.raises(EditorialExecutionHold, match="canonical activation"):
+        wrong_path.require(runtime)
+
+    activation = quiz_dir / "active-series.json"
+    activation.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.lordchrist-quiz-activation",
+                "schema_version": 1,
+                "series_id": "lordchrist-quiz-series-05",
+                "release_digest": runtime.digest,
+                "automatic_execution": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(EditorialExecutionHold, match="not the exact active series"):
+        execution.require(runtime)
+    _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+
+    monkeypatch.setattr(quiz, "validate_series", lambda *args, **kwargs: {})
+    monkeypatch.setattr(
+        quiz,
+        "_load_series_bundle",
+        lambda _series_id: (None, runtime.model_copy(update={"release_id": "lordchrist-quiz-series-06-v2"})),
+    )
+    with pytest.raises(EditorialExecutionHold, match="sequentially activated"):
+        execution.require(runtime)
+
+
+def test_payload_context_rejects_nonsequential_context_and_missing_committed_release(
+    sequential_rollout: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    other = quiz.load_quiz_release(quiz.series_runtime_path("lordchrist-quiz-series-05"))
+    wrong_context = QuizRolloutExecution(
+        series_id="lordchrist-quiz-series-05",
+        release_digest=other.digest,
+        activation_path=quiz_dir / "active-series.json",
+        state_checkout=state,
+    )
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=other.channel_username,
+            chat_id=other.chat_id,
+            poll_type="quiz",
+            payload=other.items[0].payload,
+            quiz_execution=wrong_context,
+        )
+
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
+    monkeypatch.setattr(hold, "_load_authorized_rollout_release", lambda _series_id: None)
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=runtime.channel_username,
+            chat_id=runtime.chat_id,
+            poll_type="quiz",
+            payload=runtime.items[0].payload,
+            quiz_execution=execution,
+        )
+
+
+def test_payload_context_rejects_wrong_channel_and_chat(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
+    for channel, chat_id in (("other-channel", runtime.chat_id), (runtime.channel_username, -1)):
+        with pytest.raises(EditorialExecutionHold):
+            require_quiz_target_not_held(
+                channel_username=channel,
+                chat_id=chat_id,
+                poll_type="quiz",
+                payload=runtime.items[0].payload,
+                quiz_execution=execution,
+            )
+
+
+def test_bare_payload_cannot_use_sequential_v2_digest_entry(
+    sequential_rollout: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    monkeypatch.setattr(
+        hold,
+        "AUTHORIZED_FUTURE_V2_DIGESTS",
+        {"lordchrist-quiz-series-06": "sha256:" + "0" * 64},
+    )
+    with pytest.raises(EditorialExecutionHold):
+        require_quiz_target_not_held(
+            channel_username=runtime.channel_username,
+            chat_id=runtime.chat_id,
+            poll_type="quiz",
+            payload=runtime.items[0].payload,
+        )
+
+
+def test_read_only_selection_and_state_init_thread_explicit_context(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
+    ledger_path = state / quiz.series_ledger_relative_path("lordchrist-quiz-series-06")
+    _write_quiz_ledger(state, "lordchrist-quiz-series-06", terminal=False)
+    assert quiz.select_future_series_runtime("lordchrist-quiz-series-06", state) == quiz.series_runtime_path(
+        "lordchrist-quiz-series-06"
+    )
+
+    ledger_path.unlink()
+    assert quiz.series_state_init("lordchrist-quiz-series-06", state, quiz_execution=execution) == ledger_path
+    assert ledger_path.is_file()
+    validated = quiz.validate_series(
+        "lordchrist-quiz-series-06",
+        require_execution_authorized=True,
+        quiz_execution=execution,
+    )
+    assert validated["release_authorized"] is True
+    assert runtime.release_id == "lordchrist-quiz-series-06-v1"
+
+
+def test_workflow_supplies_sequential_context_only_at_existing_boundaries() -> None:
+    workflow = (ROOT / ".github/workflows/lordchrist-quiz-series-04-poster.yml").read_text(encoding="utf-8")
+    assert "admission_context=()" in workflow
+    assert "--quiz-state-checkout .state/lordchrist" in workflow
+    assert '--quiz-activation-path "$activation_path"' in workflow
+    assert "Admission is read-only" in workflow
+    assert "The receiver performs the sequential execution check" in workflow
+
+
+def test_registration_threads_exact_sequential_context_without_writing_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager import lordchrist_quiz_preflight as pre
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager.lordchrist_quiz_preflight import QuizRegistrationPreview
+
+    runtime = quiz.load_quiz_release(quiz.series_runtime_path("lordchrist-quiz-series-06"))
+    main = "a" * 40
+    base = "b" * 40
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "_require_state_origin", lambda _: None)
+
+    def fake_git(root: Path, *args: str) -> str:
+        if args[:2] == ("rev-parse", "--show-toplevel"):
+            return str(tmp_path)
+        if args[0] == "status":
+            return ""
+        if args[:2] == ("rev-parse", "HEAD"):
+            return main
+        raise AssertionError(f"unexpected git call: {args}")
+
+    monkeypatch.setattr(cli, "_state_git", fake_git)
+    monkeypatch.setattr(cli, "_remote_state_head", lambda _root, _branch: main)
+    monkeypatch.setattr(pre, "require_tracked_future_source", lambda *args: None)
+    monkeypatch.setattr(pre, "verify_quiz_state_checkout", lambda *args: base)
+    monkeypatch.setattr(pre, "_require_pristine_future_registration", lambda *args: None)
+    preview = QuizRegistrationPreview(
+        series_id="lordchrist-quiz-series-06",
+        release_digest=runtime.digest,
+        source_main_sha=main,
+        first_scheduled_at=runtime.items[0].scheduled_at,
+    )
+    monkeypatch.setattr(pre, "preview_future_quiz_registration", lambda **kwargs: preview)
+    monkeypatch.setattr(quiz, "_load_series_bundle", lambda _: (None, runtime))
+    captured: dict[str, object] = {}
+
+    class StopRegistration(Exception):
+        pass
+
+    def fake_initialize(release: GenericReleaseQueue, *, quiz_execution: QuizRolloutExecution | None = None):
+        captured["release"] = release
+        captured["execution"] = quiz_execution
+        raise StopRegistration
+
+    monkeypatch.setattr(pre, "initialize_ledger", fake_initialize)
+    with pytest.raises(StopRegistration):
+        pre.register_future_quiz_protected(
+            series_id="lordchrist-quiz-series-06",
+            release_digest=runtime.digest,
+            source_main_sha=main,
+            activation_path=quiz.QUIZ_DIR / "active-series.json",
+            state_checkout=tmp_path / "state",
+            now=datetime(2027, 1, 9, 12, tzinfo=UTC),
+        )
+
+    assert captured["release"] is runtime
+    execution = captured["execution"]
+    assert isinstance(execution, QuizRolloutExecution)
+    assert execution.series_id == "lordchrist-quiz-series-06"
+    assert execution.release_digest == runtime.digest
+    assert execution.activation_path == quiz.QUIZ_DIR / "active-series.json"
+    assert execution.state_checkout == tmp_path / "state"
+
+
+def test_cli_stale_skip_threads_explicit_context(
+    sequential_rollout: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager import telegram_multichannel_cli as cli
+
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    release_path = tmp_path / "release.json"
+    release_path.write_text(runtime.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    ledger_path = tmp_path / "ledger.json"
+    save_ledger(ledger_path, _pending_ledger(runtime))
+    captured: dict[str, object] = {}
+
+    def fake_skip(
+        release: GenericReleaseQueue,
+        ledger: GenericPublicationLedger,
+        *,
+        max_lag_minutes: int,
+        quiz_execution: QuizRolloutExecution | None = None,
+    ) -> tuple[str, ...]:
+        captured["release"] = release
+        captured["ledger"] = ledger
+        captured["max_lag_minutes"] = max_lag_minutes
+        captured["execution"] = quiz_execution
+        return ()
+
+    monkeypatch.setattr(cli, "skip_expired_pending_by_freshness", fake_skip)
+    monkeypatch.setenv("MAX_PUBLICATION_LAG_MINUTES", "360")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "skip-expired",
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--quiz-state-checkout",
+            str(state),
+            "--quiz-activation-path",
+            str(quiz_dir / "active-series.json"),
+        ],
+    )
+    assert cli.main() == 0
+    assert captured["release"] == runtime
+    assert captured["max_lag_minutes"] == 360
+    execution = captured["execution"]
+    assert isinstance(execution, QuizRolloutExecution)
+    assert execution.series_id == "lordchrist-quiz-series-06"
+    assert execution.release_digest == runtime.digest

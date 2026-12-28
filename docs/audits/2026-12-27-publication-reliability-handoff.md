@@ -1,6 +1,41 @@
 # Publication reliability handoff — PR #1394 inventory
 
-## Basis and scope
+## Final recheck — 2026-12-28 (supersedes the historical ref notes below)
+
+- Delivery base is current `main` `c94c49f5af817b65e8e5bbe67ab57a8e48a220df`.
+  PR #1452 is merged at that commit; #1451 and #1453 were not edited.
+- The assigned branch was rebased to retain only the docs handoff and the reviewed
+  fail-closed patch. The obsolete `a548f104…` production commit, S06/S07 runtime
+  artifacts, signoffs, and owner-decision proposal files are not restored.
+- Exact solution: add `QuizRolloutExecution` as an explicit, revalidated context
+  for S06/S07 v1; require it at ledger initialization, stale-skip, admission,
+  `prepare_next`, receiver intent/send, and direct poll transport. Bare payload
+  bytes never authorize S06/S07. Revalidate the exact activation (canonical main
+  pointer or the existing protected-state pointer), committed release, and all
+  predecessors from S05 onward. The receiver remains the provider-write boundary.
+- Current-main RED probes allowed bare guards/ledger/admission/prepare/direct
+  transport and allowed S07 with pending S05 plus terminal S06. The same probes
+  on this patch block them; MockTransport records zero provider calls.
+- Final isolated validation on the exact patch: **8369 passed, 6 skipped, 27
+  subtests passed**; Ruff check/format, compileall, and mypy (361 files) passed;
+  coverage ratchet passed for **361 modules**, total **90.728042%**. The new
+  regression file contains 16 provider-free tests.
+- Evidence artifacts are outside the repository at `/tmp/vcm-current-main-red-*.log`,
+  `/tmp/vcm-fix-prototype-green-*.log`,
+  `/tmp/vcm-fix-prototype-full-coverage-final.log`, and
+  `/tmp/vcm-fix-prototype-coverage-ratchet-final-exact.log`.
+- Durability investigation so far: the existing architecture already has durable
+  intent/claim/outcome records and no retry writer. Existing tests cover rerun,
+  competing claims, stale snapshots, ambiguous timeout, and unknown outcomes, but
+  dedicated receipt-write-failure-after-provider-success, process-restart, and
+  lease-expiry cases remain to be tested. No production durability change is
+  included in this patch.
+- Queue simplification remains a separate coordination item. Open draft #1453
+  currently prepares quote capacity 100 and explicitly does not consolidate
+  quizzes; the proposed 50–100 quote / 20–50 quiz range needs joint review with
+  that PR owner before any production change.
+
+## Historical basis and scope (ref notes below are superseded)
 
 - Current `main`: `46cef0d88a59f0db884d083045ed87ab00be8429`.
 - Historical PR #1394 head before this docs-only handoff: `a548f104843ff4470f5b077da9d8fb985c9f8920`; merge-base with current main: `5800fa0c75424b60b6df37e9c6a1e1be46854a33`.

@@ -182,25 +182,30 @@ def test_s06_s07_history_gate_enforces_strict_sequential_activation(
     q.check_future_quiz_history("lordchrist-quiz-series-07", s07_rel, tmp_path)
 
 
-def test_s06_s07_committed_owner_publish_first_releases_pass_execution_hold() -> None:
+def test_s06_s07_committed_owner_publish_first_releases_require_explicit_context() -> None:
     from video_channel_manager.telegram_editorial_hold import (
         require_execution_not_held,
         require_quiz_target_not_held,
     )
 
     for sid in ("lordchrist-quiz-series-06", "lordchrist-quiz-series-07"):
-        res = q.validate_series(sid, require_release_authorized=True, require_execution_authorized=True)
+        # Publish-first is a content decision, not a bare execution grant.
+        res = q.validate_series(sid, require_release_authorized=True)
         assert res["release_authorized"] is True
         release = q.load_quiz_release(q.series_runtime_path(sid))
-        require_execution_not_held(release)
-        ledger = initialize_ledger(release)
-        assert len(ledger.entries) == 10
-        require_quiz_target_not_held(
-            channel_username=release.channel_username,
-            chat_id=release.chat_id,
-            poll_type="quiz",
-            payload=release.items[0].payload,
-        )
+        with pytest.raises(EditorialExecutionHold):
+            q.validate_series(sid, require_execution_authorized=True)
+        with pytest.raises(EditorialExecutionHold):
+            require_execution_not_held(release)
+        with pytest.raises(EditorialExecutionHold):
+            initialize_ledger(release)
+        with pytest.raises(EditorialExecutionHold):
+            require_quiz_target_not_held(
+                channel_username=release.channel_username,
+                chat_id=release.chat_id,
+                poll_type="quiz",
+                payload=release.items[0].payload,
+            )
         tampered = release.model_copy(update={"release_id": f"{sid}-v99", "digest": "sha256:" + "0" * 64})
         with pytest.raises(EditorialExecutionHold):
             require_execution_not_held(tampered)
