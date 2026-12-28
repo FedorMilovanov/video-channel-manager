@@ -1350,9 +1350,7 @@ def send_poll_once(
             payload=payload,
         )
     else:
-        claim_commit = quiz_execution.require_dispatch(
-            envelope=dispatch_envelope, payload=payload, target=target
-        )
+        claim_commit = quiz_execution.require_dispatch(envelope=dispatch_envelope, payload=payload, target=target)
         _consume_quiz_dispatch_admission(
             token=dispatch_admission,
             quiz_execution=quiz_execution,
