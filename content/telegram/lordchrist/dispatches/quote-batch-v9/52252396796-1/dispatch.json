@@ -1,0 +1,32 @@
+{
+  "schema_name": "video-channel-manager.telegram-dispatch",
+  "schema_version": 4,
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "queue_digest": "sha256:74efeb933fcff23d8504bda97f5128a43cdee10274467e06c544d7cb3eb2a89d",
+  "publication_id": "lordchrist-christmas-a25",
+  "sequence": 1,
+  "intent_id": "protected-git-v1-044add24ab35ed87023709924493d3c9",
+  "workflow_run_id": "52252396796",
+  "workflow_run_attempt": "1",
+  "github_sha": "115a2cbc52dcd5084970ec51a1326cfa3cc84084",
+  "github_workflow_sha": "115a2cbc52dcd5084970ec51a1326cfa3cc84084",
+  "payload_sha256": "sha256:c5b926cbd80a51357d1af7da461530bcef6969163e84ef30c723cb3cc6f566f7",
+  "text": "Как дарующий меч посылает его в ножнах, а не обнажённым, чтобы не поранить принимающего дар, так и Бог, даруя грешникам Своего Сына, даровал Его под покровом человеческой плоти.\n\n— Томас Бостон, «Христос, Сын Божий, дарованный грешникам».\n\n#ТомасБостон #Воплощение #ДарБожий",
+  "dispatch_mode": "scheduled",
+  "scheduled_slot": "morning",
+  "target": {
+    "schema_name": "video-channel-manager.telegram-target-proof",
+    "schema_version": 2,
+    "bot_id": 8716602202,
+    "bot_username": "preaching_mp3_bot",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "chat_title": "† Господь Бог - Сила Моя †",
+    "chat_type": "channel",
+    "member_status": "administrator",
+    "can_post_messages": true,
+    "checked_at_utc": "2026-12-28T07:59:41.905405Z"
+  },
+  "prepared_at_utc": "2026-12-28T07:59:41.905601Z"
+}
