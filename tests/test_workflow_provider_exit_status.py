@@ -550,3 +550,24 @@ def test_lordchrist_telegram_poster_pre_send_resolution_uses_unclaimed_verifier_
     persist_step = next(s for s in steps if s.get("id") == "persist_result")
     assert "!cancelled()" in str(persist_step.get("if", ""))
     assert "always()" not in str(persist_step.get("if", ""))
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job_name"),
+    [
+        ("lordchrist-telegram-poster.yml", "historical-rich"),
+        ("lordchrist-telegram-poster.yml", "historical-archival"),
+        ("lordchrist-historical-christmas-poster.yml", "historical-christmas"),
+        ("lordchrist-historical-archival-successor-poster.yml", "historical-archival-successor"),
+        ("lordchrist-historical-archival-successor-2-poster.yml", "historical-archival-successor-2"),
+        ("lordchrist-historical-christmas-successor-poster.yml", "historical-christmas-successor"),
+        ("lordchrist-historical-christmas-successor-2-poster.yml", "historical-christmas-successor-2"),
+    ],
+)
+def test_historical_persist_result_uses_not_cancelled_instead_of_always(workflow_name: str, job_name: str) -> None:
+    workflow = yaml.safe_load((WORKFLOWS / workflow_name).read_text(encoding="utf-8"))
+    steps = workflow["jobs"][job_name]["steps"]
+    persist_step = next(s for s in steps if s.get("name") == "Persist exact historical Telegram result")
+    cond = str(persist_step.get("if", ""))
+    assert "!cancelled()" in cond
+    assert "always()" not in cond

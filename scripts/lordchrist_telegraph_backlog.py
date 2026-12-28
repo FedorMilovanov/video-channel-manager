@@ -1374,6 +1374,7 @@ def build_lifecycle_view(repo_root: Path, plan: dict[str, Any], *, today: date) 
         and (
             status.consistency.startswith("drift_")
             or status.consistency == "recovery_open"
+            or (status.consistency == "unmonitored" and status.report_key is not None)
             or status.blocked
             or status.skipped
             or status.pending_window_status == "expired"

@@ -2138,3 +2138,14 @@ def test_every_report_lane_is_declared_in_the_lifecycle_registry() -> None:
     document = inspect.getsource(backlog.build_lifecycle_view)
     literal = set(re.findall(r'observed\["([^"]+)"\]', document))
     assert literal <= declared, f"undeclared lanes: {sorted(literal - declared)}"
+
+
+def test_unmonitored_reported_lane_appears_in_review_lanes(tmp_path) -> None:
+    """H20: a non-terminal lane with a declared report_key that drops out of observations must flag review."""
+    plan = _plan(tmp_path, channel_lanes={})
+    view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=date(2026, 12, 13))
+    assert view["source_status"] == "complete"
+    assert "lordchrist-quote-v6" in view["review_lanes"]
+    assert "lordchrist-quiz-s04" in view["review_lanes"]
+    # Lanes intentionally without a report_key (e.g. quiz_s05) do not pollute review_lanes.
+    assert "lordchrist-quiz-s05" not in view["review_lanes"]
