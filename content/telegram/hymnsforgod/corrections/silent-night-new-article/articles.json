@@ -2,7 +2,7 @@
   "schema_name": "video-channel-manager.hymnsforgod-new-article-draft",
   "schema_version": 1,
   "status": "prepared_not_published",
-  "note": "Four separate powerful Silent Night articles (owner choice: all four variants instead of one combined text). Separate from published short post hymnsforgod/192, which stays untouched. Publication requires a one-shot dispatch lane built after the Adeste slot; nothing is dispatched by these drafts.",
+  "note": "Four separate powerful Silent Night articles (owner choice: all four variants instead of one combined text). Separate from published short post hymnsforgod/192, which stays untouched. Publication lane prepared: sealed release release-silent-night-articles.json (digest sha256:a36c80ab7bbb43ea29716088de6f5b9727c36005e304622dc8cca6ea663f557d) + manual workflow hymnsforgod-silent-night-articles-poster.yml; state dir content/telegram/hymnsforgod/silent-night-articles-v1/ on the protected state branch. Slots 2027-01-03..06 19:30 Europe/Moscow. Nothing dispatched by these drafts; state initialization and first dispatch happen only after the live Adeste v4 slot is verified.",
   "articles": [
     {
       "publication_id": "hymnsforgod-silent-night-detective-1995",
