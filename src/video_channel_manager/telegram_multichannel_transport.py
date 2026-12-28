@@ -76,6 +76,32 @@ class GenericMessagePayload(BaseModel):
     link_preview_disabled: Literal[True] = True
 
 
+class GenericRichMessagePayload(GenericMessagePayload):
+    """V3 rich message sent via Bot API ``sendRichMessage`` (InputRichMessage html).
+
+    Reserved for texts whose plain length exceeds the standard 4096-character
+    ``sendMessage`` ceiling. The official rich-message ceiling is 32768
+    characters; bots may send rich messages without Telegram Premium.
+    """
+
+    schema_name: Literal["video-channel-manager.telegram-generic-rich-message-payload"] = (
+        "video-channel-manager.telegram-generic-rich-message-payload"
+    )
+    schema_version: Literal[3] = 3
+    html_text: str = Field(min_length=1, max_length=70000)
+    expected_plain_text: str = Field(min_length=1, max_length=32768)
+    rich_input_kind: Literal["html"] = "html"
+
+    @model_validator(mode="after")
+    def validate_rich_html(self) -> "GenericRichMessagePayload":
+        plain, entities = parse_telegram_html(self.html_text)
+        if plain != self.expected_plain_text or entities != self.expected_entities:
+            raise ValueError("rich message HTML differs from its exact plain text/entities")
+        if len(plain) <= 4096:
+            raise ValueError("rich message payload requires plain text over 4096 characters")
+        return self
+
+
 class GenericPollPayload(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -272,6 +298,44 @@ def render_message_payload(
         html_text=html_text,
         expected_plain_text=expected_plain_text,
         expected_entities=expected_entities,
+    )
+
+
+def render_rich_message_payload(
+    profile: TelegramChannelProfile,
+    *,
+    publication_id: str,
+    html_text: str,
+) -> GenericRichMessagePayload:
+    _validate_publication_id(profile, publication_id)
+    expected_plain_text, expected_entities = parse_telegram_html(html_text)
+    if len(expected_plain_text) > 32768:
+        raise ValueError("Telegram rich message exceeds 32768 plain-text characters")
+    if len(expected_plain_text) <= 4096:
+        raise ValueError("rich message payload requires plain text over 4096 characters")
+    digest_input: dict[str, Any] = {
+        "kind": "rich-message",
+        "project_key": profile.project_key,
+        "channel_username": profile.channel_username,
+        "publication_id": publication_id,
+        "profile_sha256": profile.digest,
+        "html_text": html_text,
+        "expected_plain_text": expected_plain_text,
+        "expected_entities": [entity.model_dump(mode="json") for entity in expected_entities],
+        "rich_input_kind": "html",
+    }
+    return GenericRichMessagePayload(
+        schema_name="video-channel-manager.telegram-generic-rich-message-payload",
+        schema_version=3,
+        project_key=profile.project_key,
+        channel_username=profile.channel_username,
+        publication_id=publication_id,
+        profile_sha256=profile.digest,
+        provider_payload_sha256=_sha256_payload(digest_input),
+        html_text=html_text,
+        expected_plain_text=expected_plain_text,
+        expected_entities=expected_entities,
+        rich_input_kind="html",
     )
 
 
@@ -823,6 +887,98 @@ def send_message_once(
                 provider_effect="may_exist",
             )
         _verify_returned_link_preview(message, payload)
+        message_id = _message_id(message)
+        return _receipt(
+            profile,
+            publication_id=payload.publication_id,
+            payload_sha256=payload.provider_payload_sha256,
+            target=target,
+            message_id=message_id,
+            now=now or datetime.now(tz=UTC),
+        )
+    finally:
+        if own_client:
+            http_client.close()
+
+
+def _rich_text_fragments(value: Any) -> list[str]:
+    fragments: list[str] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "text" and isinstance(item, str):
+                fragments.append(item)
+            else:
+                fragments.extend(_rich_text_fragments(item))
+    elif isinstance(value, list):
+        for item in value:
+            fragments.extend(_rich_text_fragments(item))
+    return fragments
+
+
+def _rich_visible_text(value: Any) -> str:
+    """Visible text of a returned RichMessage, blocks joined as paragraphs."""
+    if isinstance(value, dict) and isinstance(value.get("blocks"), list):
+        return "\n\n".join("".join(_rich_text_fragments(block)) for block in value["blocks"])
+    return "".join(_rich_text_fragments(value))
+
+
+def _normalize_visible_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def send_rich_message_once(
+    profile: TelegramChannelProfile,
+    target: GenericTargetProof,
+    payload: GenericRichMessagePayload,
+    *,
+    token: str,
+    api_base: str = DEFAULT_API_BASE,
+    client: httpx.Client | None = None,
+    now: datetime | None = None,
+) -> GenericSendReceipt:
+    _require_provider_write_authorized(profile)
+    target_check_now = now or datetime.now(tz=UTC)
+    _verified_target(profile, target, target_check_now)
+    if payload.project_key != profile.project_key or payload.profile_sha256 != profile.digest:
+        raise ValueError("rich message payload is not bound to the selected channel profile")
+    if payload.channel_username.casefold() != profile.channel_username.casefold():
+        raise ValueError("rich message payload target differs from selected channel profile")
+
+    own_client = client is None
+    http_client = client or httpx.Client(
+        timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15),
+        transport=httpx.HTTPTransport(retries=MUTATION_TRANSPORT_RETRIES),
+        trust_env=False,
+    )
+    try:
+        message = _result_dict(
+            _api_call(
+                http_client,
+                api_base=api_base,
+                token=token,
+                method="sendRichMessage",
+                payload={
+                    "chat_id": target.chat_id,
+                    "rich_message": {"html": payload.html_text},
+                },
+                mutation=True,
+            ),
+            method="sendRichMessage",
+            provider_effect="may_exist",
+        )
+        _verify_returned_chat(message, target)
+        returned_rich = message.get("rich_message")
+        if not isinstance(returned_rich, dict):
+            raise TelegramApiError(
+                "Telegram returned no rich_message for the rich payload",
+                provider_effect="may_exist",
+            )
+        returned_text = _rich_visible_text(returned_rich)
+        if _normalize_visible_text(returned_text) != _normalize_visible_text(payload.expected_plain_text):
+            raise TelegramApiError(
+                "Telegram returned rich text that differs from the exact provider payload",
+                provider_effect="may_exist",
+            )
         message_id = _message_id(message)
         return _receipt(
             profile,

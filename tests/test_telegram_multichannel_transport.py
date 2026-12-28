@@ -14,12 +14,15 @@ from video_channel_manager.telegram_multichannel_transport import (
     MUTATION_TRANSPORT_RETRIES,
     READ_ONLY_TRANSPORT_RETRIES,
     GenericIllustratedQuizPayload,
+    GenericRichMessagePayload,
     GenericTargetProof,
     TelegramApiError,
     render_illustrated_quiz_payload,
     render_message_payload,
     render_poll_payload,
+    render_rich_message_payload,
     send_message_once,
+    send_rich_message_once,
     send_poll_once,
 )
 
@@ -637,3 +640,72 @@ def test_message_identity_accepts_positive_integer():
     from video_channel_manager.telegram_multichannel_transport import _message_id
 
     assert _message_id({"message_id": 42}) == 42
+
+
+def _rich_payload(profile):
+    return render_rich_message_payload(
+        profile,
+        publication_id="svodka-rich-message-contract-test",
+        html_text="<b>Длинный гимн</b>\n\n" + ("<i>Строфа гимна со словами.</i> " * 300),
+    )
+
+
+def _rich_result(payload, *, text: str | None = None) -> dict[str, Any]:
+    return {
+        "ok": True,
+        "result": {
+            "message_id": 79,
+            "chat": {"id": CHAT_ID, "username": "deep_info_life", "type": "channel"},
+            "rich_message": {
+                "blocks": [
+                    {
+                        "type": "paragraph",
+                        "text": [{"type": "text", "text": payload.expected_plain_text if text is None else text}],
+                    }
+                ]
+            },
+        },
+    }
+
+
+def test_render_rich_message_payload_bounds() -> None:
+    profile = _profile()
+    with pytest.raises(ValueError, match="over 4096"):
+        render_rich_message_payload(
+            profile,
+            publication_id="svodka-rich-message-contract-test",
+            html_text="<b>Коротко</b>",
+        )
+    payload = _rich_payload(profile)
+    assert payload.schema_version == 3
+    assert payload.rich_input_kind == "html"
+    assert len(payload.expected_plain_text) > 4096
+    assert GenericRichMessagePayload.model_validate(payload.model_dump(mode="json")) == payload
+    with pytest.raises(ValueError, match="32768"):
+        render_rich_message_payload(
+            profile,
+            publication_id="svodka-rich-message-contract-test",
+            html_text="а" * 33000,
+        )
+
+
+def test_send_rich_message_once_uses_send_rich_message_and_verifies_text() -> None:
+    profile = _profile()
+    payload = _rich_payload(profile)
+    captured: dict[str, Any] = {}
+    with _client(_rich_result(payload), captured) as client:
+        receipt = send_rich_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
+    assert receipt.message_id == 79
+    assert receipt.provider_payload_sha256 == payload.provider_payload_sha256
+    assert captured["url"].endswith("/sendRichMessage")
+    assert captured["json"]["rich_message"] == {"html": payload.html_text}
+    assert captured["json"]["chat_id"] == CHAT_ID
+
+
+def test_send_rich_message_once_text_mismatch_is_may_exist() -> None:
+    profile = _profile()
+    payload = _rich_payload(profile)
+    with _client(_rich_result(payload, text="Совсем другой текст")) as client:
+        with pytest.raises(TelegramApiError) as exc_info:
+            send_rich_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
+    assert exc_info.value.provider_effect == "may_exist"
