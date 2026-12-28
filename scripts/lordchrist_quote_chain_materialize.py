@@ -411,6 +411,29 @@ def materialize(
     }
 
 
+def _append_track_config(track_name: str) -> dict[str, Any]:
+    """Resolve append-mode track config from the publisher spec.
+
+    Successor materialization keeps its explicit _TRACKS table (candidate /
+    proposal derivations differ per generation), but append mode is uniform:
+    any chained publisher track can be extended through the same reviewed
+    preview, so its loader and paths derive from the canonical track spec
+    instead of a second hardcoded table.
+    """
+    spec = next((item for item in publisher._CHAINED_TRACKS if item.name == track_name), None)
+    if spec is None:
+        raise ValueError(f"no chained publisher track named {track_name!r}")
+    loader = getattr(publisher, f"load_{track_name}_release_context", None)
+    if loader is None:
+        raise ValueError(f"no publisher loader for chained track {track_name!r}")
+    return {
+        "loader": loader,
+        "queue_path": spec.queue_path,
+        "review_path": spec.review_path,
+        "activation_path": spec.activation_path,
+    }
+
+
 def materialize_append(
     root: Path,
     track_name: str,
@@ -430,12 +453,8 @@ def materialize_append(
     writes protected state: the returned ledger bytes are an artifact the
     caller must install through the writer boundary under lock.
     """
-    config = _TRACKS.get(track_name)
-    if config is None:
-        raise ValueError(f"unsupported track {track_name!r}")
-    spec = next((item for item in publisher._CHAINED_TRACKS if item.name == track_name), None)
-    if spec is None:
-        raise ValueError(f"no chained publisher track named {track_name!r}")
+    config = _TRACKS.get(track_name) or _append_track_config(track_name)
+    spec = next(item for item in publisher._CHAINED_TRACKS if item.name == track_name)
     root = root.resolve()
     context = config["loader"](root)
     if context is None:
@@ -540,7 +559,11 @@ def _load_json_bytes(data: bytes) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--track", choices=sorted(_TRACKS), required=True)
+    parser.add_argument(
+        "--track",
+        choices=sorted(set(_TRACKS) | {item.name for item in publisher._CHAINED_TRACKS}),
+        required=True,
+    )
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--predecessor-ledger", type=Path, help="terminal predecessor ledger JSON")
     parser.add_argument("--append-proposal", type=Path, help="appendix proposal JSON (append mode)")
@@ -578,7 +601,14 @@ def main() -> None:
             predecessor_ledger_bytes=args.predecessor_ledger.read_bytes(),
             accepted_at=accepted_at,
         )
-    config = _TRACKS[args.track]
+    if args.track in _TRACKS:
+        config = _TRACKS[args.track]
+    elif append_mode:
+        config = _append_track_config(args.track)
+    else:
+        raise SystemExit(
+            f"--track {args.track} is append-only; successor materialization requires one of {sorted(_TRACKS)}"
+        )
     summary = {key: value for key, value in result.items() if key != "files"}
     summary["files"] = {path: sha256_prefixed(data) for path, data in result["files"].items()}
     summary["mode"] = "write" if args.write else "dry_run"
