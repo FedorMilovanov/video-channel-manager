@@ -164,6 +164,9 @@ jobs:
           set -euo pipefail
           if ! git diff --quiet; then
             git status --short
+            git diff --name-only | while IFS= read -r changed; do
+              echo "::error title=archival-reproducibility::$changed"
+            done
             git diff --stat
             git diff -- \
               content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json \
