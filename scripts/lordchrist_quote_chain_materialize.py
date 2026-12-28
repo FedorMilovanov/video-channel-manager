@@ -30,6 +30,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     QuoteBatchLedger,
     QuoteBatchPost,
     QuoteBatchQueue,
+    preview_reviewed_quote_batch_append,
     sha256_prefixed,
     validate_batch_calendar,
     validate_format_a_html,
@@ -410,33 +411,195 @@ def materialize(
     }
 
 
+def materialize_append(
+    root: Path,
+    track_name: str,
+    *,
+    ledger_bytes: bytes,
+    appendix_proposal: dict[str, Any],
+    accepted_at: str,
+    now: datetime,
+) -> dict[str, Any]:
+    """Build appended queue/review/activation bytes for a materialized track.
+
+    The appendix is a continuation-proposal-shaped document whose posts carry
+    verified intake references (same derivation as v11-v13 proposals), with
+    sequences continuing the existing queue. The reviewed append preview
+    proves existing payloads, receipts, slots and editorial evidence are
+    preserved and that no ancestor publication is replayed. This tool never
+    writes protected state: the returned ledger bytes are an artifact the
+    caller must install through the writer boundary under lock.
+    """
+    config = _TRACKS.get(track_name)
+    if config is None:
+        raise ValueError(f"unsupported track {track_name!r}")
+    spec = next((item for item in publisher._CHAINED_TRACKS if item.name == track_name), None)
+    if spec is None:
+        raise ValueError(f"no chained publisher track named {track_name!r}")
+    root = root.resolve()
+    context = config["loader"](root)
+    if context is None:
+        raise ValueError(f"{track_name} append requires an intact materialized release")
+    old_queue = context.queue
+    old_calendar = context.calendar
+    old_review_bytes = context.review_bytes
+    ancestors = publisher._load_chain_ancestors(root, spec)
+
+    appendix_rows = appendix_proposal.get("posts")
+    if not isinstance(appendix_rows, list) or not appendix_rows:
+        raise ValueError("appendix proposal must contain at least one post")
+    derived = publisher.proposal_derived_queue_posts(root, {"posts": appendix_rows})
+    appended = tuple(QuoteBatchPost.model_validate(item) for item in derived)
+    expected_sequences = list(range(len(old_queue.posts) + 1, len(old_queue.posts) + len(appended) + 1))
+    if [post.sequence for post in appended] != expected_sequences:
+        raise ValueError("appendix sequences must continue the existing queue exactly")
+    new_queue = QuoteBatchQueue(
+        schema_name=old_queue.schema_name,
+        schema_version=old_queue.schema_version,
+        release_id=old_queue.release_id,
+        predecessor_queue_digest=old_queue.predecessor_queue_digest,
+        predecessor_ledger_sha256=old_queue.predecessor_ledger_sha256,
+        posts=old_queue.posts + appended,
+    )
+    slots = [slot.model_dump(mode="json") for slot in old_calendar.slots]
+    slots.extend(publisher.proposal_derived_slots({"posts": appendix_rows}))
+    new_calendar = QuoteBatchCalendar.model_validate(
+        {
+            "schema_name": "video-channel-manager.lordchrist-quote-batch-calendar",
+            "schema_version": 1,
+            "release_id": new_queue.release_id,
+            "queue_digest": new_queue.digest,
+            "slots": slots,
+        }
+    )
+    validate_batch_calendar(new_calendar, new_queue)
+
+    old_review = _load_json_bytes(old_review_bytes)
+    old_items = old_review.get("items")
+    if not isinstance(old_items, list) or len(old_items) != len(old_queue.posts):
+        raise ValueError("existing review register does not cover the exact queue")
+    appended_items = _proposal_review_items(
+        root, {"posts": appendix_rows}, appended, release_id=new_queue.release_id, accepted_at=accepted_at
+    )
+    new_review = {
+        **old_review,
+        "calendar": new_calendar.model_dump(mode="json"),
+        "queue_digest": new_queue.digest,
+        "items": [*old_items, *appended_items],
+    }
+    new_review_bytes = _dump(new_review)
+
+    ledger = QuoteBatchLedger.model_validate(json.loads(ledger_bytes, object_pairs_hook=unique_json_object))
+    result_ledger = preview_reviewed_quote_batch_append(
+        old_queue,
+        old_calendar,
+        ledger,
+        old_review_bytes,
+        new_queue,
+        new_calendar,
+        new_review_bytes,
+        ancestors=ancestors,
+        now=now,
+    )
+
+    queue_bytes = _dump(new_queue.model_dump(mode="json"))
+    activation = QuoteBatchActivation(
+        schema_name="video-channel-manager.lordchrist-quote-batch-activation",
+        schema_version=2,
+        release_id=new_queue.release_id,
+        channel_username="@lordchrist",
+        queue_digest=new_queue.digest,
+        review_sha256=sha256_prefixed(new_review_bytes),
+        automatic_execution=True,
+        intake_schema="preaccepted-v1",
+    )
+    activation_bytes = _dump(activation.model_dump(mode="json", exclude_none=True))
+    parsed = publisher.parse_batch_release_context(activation_bytes, queue_bytes, new_review_bytes)
+    if parsed.queue != new_queue:
+        raise ValueError(f"{track_name} appended context differs from built queue")
+    return {
+        "track": track_name,
+        "release_id": new_queue.release_id,
+        "queue_digest": new_queue.digest,
+        "appended_count": len(appended),
+        "files": {
+            str(config["queue_path"]): queue_bytes,
+            str(config["review_path"]): new_review_bytes,
+            str(config["activation_path"]): activation_bytes,
+            "appended_ledger": _dump(result_ledger.model_dump(mode="json")),
+        },
+    }
+
+
+def _load_json_bytes(data: bytes) -> dict[str, Any]:
+    value = json.loads(data, object_pairs_hook=unique_json_object)
+    if not isinstance(value, dict):
+        raise ValueError("expected a JSON object")
+    return value
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--track", choices=sorted(_TRACKS), required=True)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--predecessor-ledger", type=Path, required=True, help="terminal predecessor ledger JSON")
+    parser.add_argument("--predecessor-ledger", type=Path, help="terminal predecessor ledger JSON")
+    parser.add_argument("--append-proposal", type=Path, help="appendix proposal JSON (append mode)")
+    parser.add_argument("--ledger", type=Path, help="current ledger JSON (append mode)")
+    parser.add_argument(
+        "--ledger-out",
+        type=Path,
+        help="where to write the appended ledger artifact (required with --write in append mode)",
+    )
     parser.add_argument("--accepted-at-utc", default=None, help="ISO-8601 acceptance timestamp (default: now)")
     parser.add_argument("--write", action="store_true", help="write files (default: dry run)")
     args = parser.parse_args()
 
     accepted_at = args.accepted_at_utc or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    result = materialize(
-        args.root,
-        args.track,
-        predecessor_ledger_bytes=args.predecessor_ledger.read_bytes(),
-        accepted_at=accepted_at,
-    )
+    append_mode = args.append_proposal is not None
+    if append_mode:
+        if args.ledger is None:
+            raise SystemExit("--ledger is required in append mode")
+        if args.write and args.ledger_out is None:
+            raise SystemExit("--ledger-out is required with --write in append mode")
+        result = materialize_append(
+            args.root,
+            args.track,
+            ledger_bytes=args.ledger.read_bytes(),
+            appendix_proposal=_load_json(args.append_proposal),
+            accepted_at=accepted_at,
+            now=datetime.now(UTC),
+        )
+    else:
+        if args.predecessor_ledger is None:
+            raise SystemExit("--predecessor-ledger is required outside append mode")
+        result = materialize(
+            args.root,
+            args.track,
+            predecessor_ledger_bytes=args.predecessor_ledger.read_bytes(),
+            accepted_at=accepted_at,
+        )
     config = _TRACKS[args.track]
     summary = {key: value for key, value in result.items() if key != "files"}
     summary["files"] = {path: sha256_prefixed(data) for path, data in result["files"].items()}
     summary["mode"] = "write" if args.write else "dry_run"
     if args.write:
-        activation_target = args.root.resolve() / config["activation_path"]
-        if activation_target.exists():
-            raise ValueError(f"{args.track} activation already exists; refusing to overwrite")
-        for relative, data in result["files"].items():
-            target = args.root.resolve() / relative
-            target.write_bytes(data)
+        if append_mode:
+            for relative, data in result["files"].items():
+                if relative == "appended_ledger":
+                    continue
+                target = args.root.resolve() / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+            assert args.ledger_out is not None
+            args.ledger_out.write_bytes(result["files"]["appended_ledger"])
+            summary["appended_ledger"] = f"{args.ledger_out} ({sha256_prefixed(result['files']['appended_ledger'])})"
+        else:
+            activation_target = args.root.resolve() / config["activation_path"]
+            if activation_target.exists():
+                raise ValueError(f"{args.track} activation already exists; refusing to overwrite")
+            for relative, data in result["files"].items():
+                target = args.root.resolve() / relative
+                target.write_bytes(data)
         reloaded = config["loader"](args.root.resolve())
         if reloaded is None or reloaded.queue.digest != result["queue_digest"]:
             raise ValueError(f"{args.track} written files do not round-trip through the publisher inspector")

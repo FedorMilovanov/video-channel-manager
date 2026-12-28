@@ -221,3 +221,66 @@ def test_materialize_refuses_wrong_predecessor_and_unknown_track() -> None:
             predecessor_ledger_bytes=(json.dumps(wrong) + "\n").encode(),
             accepted_at="2026-12-26T00:00:00Z",
         )
+
+
+def test_materialize_append_preserves_existing_queue_and_reviews(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime
+
+    from test_lordchrist_quote_v8_publisher import _setup_workspace
+
+    from scripts import lordchrist_quote_chain_materialize as mat
+
+    ws, _state_root, v6_queue, v6, raw6, v7_queue, v7, raw7, v8_queue = _setup_workspace(tmp_path, activate_v8=True)
+    # Append ancestors end at the old queue's predecessor (v7): the reviewed
+    # preview binds the new queue to the last ancestor's terminal proof, and
+    # the old queue itself is covered by the pending-ledger order checks.
+    ancestors = (
+        (v6_queue, v6, raw6),
+        (v7_queue, v7, raw7),
+    )
+    monkeypatch.setattr(publisher, "_load_chain_ancestors", lambda *_args: ancestors)
+    monkeypatch.setitem(mat._TRACKS["v10"], "loader", publisher.load_v8_release_context)
+
+    proposal = _load(ROOT / publisher.V11_PROPOSAL_PATH)
+    appendix_row = {
+        **proposal["posts"][0],
+        "sequence": len(v8_queue.posts) + 1,
+        "scheduled_on": "2026-12-24",
+        "slot": "evening",
+    }
+    _copy_source(ws, appendix_row["intake_path"])
+    pending = publisher._pending_batch_ledger(v8_queue)
+    ledger_bytes = (json.dumps(pending.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n").encode()
+
+    result = mat.materialize_append(
+        ws,
+        "v10",
+        ledger_bytes=ledger_bytes,
+        appendix_proposal={"posts": [appendix_row]},
+        accepted_at="2026-12-28T00:00:00Z",
+        now=datetime(2026, 12, 28, tzinfo=UTC),
+    )
+    assert result["appended_count"] == 1
+    assert result["release_id"] == v8_queue.release_id
+    new_ledger = QuoteBatchLedger.model_validate(
+        json.loads(result["files"]["appended_ledger"], object_pairs_hook=unique_json_object)
+    )
+    assert len(new_ledger.entries) == len(v8_queue.posts) + 1
+    assert all(
+        new_ledger.entries[post.publication_id] == pending.entries[post.publication_id] for post in v8_queue.posts
+    )
+    activation = json.loads(result["files"][publisher.V10_ACTIVATION_PATH.as_posix()])
+    assert activation["queue_digest"] == result["queue_digest"]
+
+    bad_row = {**appendix_row, "sequence": len(v8_queue.posts) + 2}
+    with pytest.raises(ValueError, match="sequences must continue"):
+        mat.materialize_append(
+            ws,
+            "v10",
+            ledger_bytes=ledger_bytes,
+            appendix_proposal={"posts": [bad_row]},
+            accepted_at="2026-12-28T00:00:00Z",
+            now=datetime(2026, 12, 28, tzinfo=UTC),
+        )
