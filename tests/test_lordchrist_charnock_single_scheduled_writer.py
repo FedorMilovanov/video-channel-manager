@@ -49,7 +49,14 @@ def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -
     assert "now.hour < 12 or (now.hour == 12 and now.minute < 5)" in data
     assert 'print("Pre-window scheduled attempt (before 12:05 MSK); no provider effect")' in data
     assert "now.hour not in (12,13)" in data
-    assert 'raise SystemExit("Late scheduled run: no catch-up")' in data
+    # Staff mode: late/stale scheduled attempts are clean no-ops (no outputs,
+    # no send), never red runs and never catch-up sends; manual dispatch and
+    # every in-window send gate stay hard-fail.
+    assert 'print("Late scheduled run: no catch-up; no provider effect")' in data
+    assert 'raise SystemExit("Late scheduled run: no catch-up")' not in data
+    assert "Run is not pinned to the current main SHA; no provider effect" in data
+    assert "Quality proof unavailable for this SHA; no provider effect" in data
+    assert 'if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then' in data
     # Draft V4 is a clean no-op; scheduled V4 needs exact execution digests, not duplicate item receipts.
     assert 'entries=load_recovery_calendar_v4(Path("."),require_approved=False)' in data
     assert 'approved_entries=load_recovery_calendar_v4(Path("."),require_approved=True)' in data

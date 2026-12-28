@@ -31,6 +31,7 @@ from video_channel_manager.lordchrist_quote_batch import (
     preview_batch_next,
     preview_chained_batch_next,
     preview_planned_batch_next,
+    preview_reviewed_quote_batch_append,
     quote_daily_slot_closed_reason,
     require_quote_send_window,
     require_reviewed_calendar_binding,
@@ -673,15 +674,22 @@ def inspect_v9_release_context(root: Path) -> BatchReleaseContext | None:
         or candidate.get("predecessor_ledger_sha256") is not None
     ):
         raise ValueError("staged v9 candidate must remain provider-inert")
+    candidate_posts = candidate.get("posts") if isinstance(candidate.get("posts"), list) else []
+    candidate_slots = candidate.get("calendar_slots") if isinstance(candidate.get("calendar_slots"), list) else []
+    # Append mode (see _inspect_proposal_release_context): the staged
+    # candidate must describe the exact queue/calendar prefix; appended
+    # posts beyond it are bound by review/activation digests.
     if (
         v9.queue.release_id != V9_RELEASE_ID
         or v9.queue.release_id != candidate.get("release_id")
         or candidate.get("predecessor_release_id") != v8.queue.release_id
         or candidate.get("predecessor_queue_digest") != v8.queue.digest
         or v9.queue.predecessor_queue_digest != v8.queue.digest
-        or tuple(post.research_id for post in v9.queue.posts) != V9_EXPECTED_RESEARCH_IDS
-        or [post.model_dump(mode="json") for post in v9.queue.posts] != candidate.get("posts")
-        or [slot.model_dump(mode="json") for slot in v9.calendar.slots] != candidate.get("calendar_slots")
+        or len(candidate_posts) != len(V9_EXPECTED_RESEARCH_IDS)
+        or tuple(post.research_id for post in v9.queue.posts[: len(V9_EXPECTED_RESEARCH_IDS)])
+        != V9_EXPECTED_RESEARCH_IDS
+        or [post.model_dump(mode="json") for post in v9.queue.posts[: len(candidate_posts)]] != candidate_posts
+        or [slot.model_dump(mode="json") for slot in v9.calendar.slots[: len(candidate_slots)]] != candidate_slots
     ):
         raise ValueError("v9 batch inspection differs from staged candidate or v8")
     return v9
@@ -721,15 +729,22 @@ def inspect_v10_release_context(root: Path) -> BatchReleaseContext | None:
         or candidate.get("predecessor_ledger_sha256") is not None
     ):
         raise ValueError("staged v10 candidate must remain provider-inert")
+    candidate_posts = candidate.get("posts") if isinstance(candidate.get("posts"), list) else []
+    candidate_slots = candidate.get("calendar_slots") if isinstance(candidate.get("calendar_slots"), list) else []
+    # Append mode (see _inspect_proposal_release_context): the staged
+    # candidate must describe the exact queue/calendar prefix; appended
+    # posts beyond it are bound by review/activation digests.
     if (
         v10.queue.release_id != V10_RELEASE_ID
         or v10.queue.release_id != candidate.get("release_id")
         or candidate.get("predecessor_release_id") != v9.queue.release_id
         or candidate.get("predecessor_queue_digest") != v9.queue.digest
         or v10.queue.predecessor_queue_digest != v9.queue.digest
-        or tuple(post.research_id for post in v10.queue.posts) != V10_EXPECTED_RESEARCH_IDS
-        or [post.model_dump(mode="json") for post in v10.queue.posts] != candidate.get("posts")
-        or [slot.model_dump(mode="json") for slot in v10.calendar.slots] != candidate.get("calendar_slots")
+        or len(candidate_posts) != len(V10_EXPECTED_RESEARCH_IDS)
+        or tuple(post.research_id for post in v10.queue.posts[: len(V10_EXPECTED_RESEARCH_IDS)])
+        != V10_EXPECTED_RESEARCH_IDS
+        or [post.model_dump(mode="json") for post in v10.queue.posts[: len(candidate_posts)]] != candidate_posts
+        or [slot.model_dump(mode="json") for slot in v10.calendar.slots[: len(candidate_slots)]] != candidate_slots
     ):
         raise ValueError("v10 batch inspection differs from staged candidate or v9")
     return v10
@@ -846,15 +861,22 @@ def _inspect_proposal_release_context(
         or proposal.get("release_id") != proposal_release_id
     ):
         raise ValueError(f"staged {label} proposal must remain provider-inert")
+    derived_posts = proposal_derived_queue_posts(root, proposal)
+    derived_slots = proposal_derived_slots(proposal)
+    # Append mode: the proposal-derived posts/slots must match the queue and
+    # calendar prefix exactly; posts beyond the proposal prefix are bound by
+    # the reviewed register and activation digests (parse_batch_release_context)
+    # and admitted per-item at send time. Exact pre-append files are the
+    # zero-append special case of this prefix rule.
     if (
         context.queue.release_id != release_id
         or proposal.get("predecessor_release_id") not in predecessor_release_ids
         or proposal.get("predecessor_queue_digest") not in (None, predecessor.queue.digest)
         or context.queue.predecessor_queue_digest != predecessor.queue.digest
-        or tuple(post.research_id for post in context.queue.posts) != expected_research_ids
-        or [post.model_dump(mode="json") for post in context.queue.posts]
-        != proposal_derived_queue_posts(root, proposal)
-        or [slot.model_dump(mode="json") for slot in context.calendar.slots] != proposal_derived_slots(proposal)
+        or tuple(post.research_id for post in context.queue.posts[: len(expected_research_ids)])
+        != expected_research_ids
+        or [post.model_dump(mode="json") for post in context.queue.posts[: len(derived_posts)]] != derived_posts
+        or [slot.model_dump(mode="json") for slot in context.calendar.slots[: len(derived_slots)]] != derived_slots
     ):
         raise ValueError(f"{label} batch activation differs from staged proposal or predecessor")
     return context
@@ -3294,6 +3316,209 @@ def initialize_batch_ledger(
     }
 
 
+def append_batch_ledger(root: Path, *, confirm: str, github_get: Any, github_token: str) -> dict[str, Any]:
+    """Atomically transition a chained batch ledger to an appended queue, once.
+
+    The caller must hold the shared channel lock and use the owner-only manual
+    trigger. The tracked main checkout already carries the appended queue,
+    review and activation (produced offline by the chain materializer's append
+    mode); this function proves, against fresh protected state, that the
+    protected ledger is the exact predecessor of that appended release:
+    existing posts, payloads, receipts and slots are preserved byte-for-byte,
+    review evidence extends verbatim, and the full ancestor chain has no
+    replay. Only then is the ledger replaced atomically (temp file + rename)
+    and pushed non-forced with a remote readback witness. It never sends.
+    Re-running after a successful transition fails closed: the protected
+    ledger then already binds the appended queue digest.
+    """
+    import re
+
+    root = root.resolve()
+    sha = os.environ.get("GITHUB_SHA", "")
+    expected = {
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_REPOSITORY": "FedorMilovanov/video-channel-manager",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_WORKFLOW_REF": "FedorMilovanov/video-channel-manager/.github/workflows/lordchrist-quote-v6-publisher.yml@refs/heads/main",
+        "GITHUB_ACTOR": "FedorMilovanov",
+    }
+    if any(os.environ.get(key) != value for key, value in expected.items()) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("batch append requires the exact permitted main workflow")
+    if os.environ.get("GITHUB_WORKFLOW_SHA") != sha:
+        raise ValueError("batch append workflow SHA differs from main")
+    if (
+        Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root
+        or _state_git(root, "rev-parse", "HEAD") != sha
+    ):
+        raise ValueError("batch append requires the exact main source checkout")
+    if _state_git(root, "status", "--porcelain=v1", "--untracked-files=no"):
+        raise ValueError("batch append requires clean tracked source")
+    target = _load_active_batch_target(root)
+    if target is None:
+        raise ValueError("batch append requires an exact active release")
+    track, context, _v7_context = target
+    if track not in _CHAINED_TRACKS:
+        raise ValueError("batch append is only defined for chained v9+ tracks")
+    for path in _tracked_release_inputs_for(track):
+        if _state_git(root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
+            raise ValueError("batch append requires tracked exact release inputs")
+    state_root = root / STATE_PATH
+    if (
+        state_root.resolve() != state_root
+        or Path(_state_git(state_root, "rev-parse", "--show-toplevel")).resolve() != state_root
+    ):
+        raise ValueError("batch append requires the canonical protected checkout")
+    _require_state_origin(state_root)
+    if _state_git(state_root, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise ValueError("batch append requires clean protected state")
+    if _state_git(state_root, "rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("batch append requires complete protected state history")
+    base = _state_git(state_root, "rev-parse", "HEAD")
+    ref = "refs/heads/state/lordchrist-telegram"
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [base, ref]:
+        raise ValueError("batch append state is not the exact current remote")
+    ledger_path = state_root / track.state_ledger_path
+    if ledger_path.resolve() != ledger_path or not ledger_path.is_file() or ledger_path.is_symlink():
+        raise ValueError("batch append requires the existing protected batch ledger")
+    if _state_git(state_root, "ls-files", "-v", "--", track.state_ledger_path.as_posix()) != (
+        f"H {track.state_ledger_path.as_posix()}"
+    ):
+        raise ValueError("batch append requires a tracked exact batch ledger")
+    raw_old = _read_batch_release_file(state_root, track.state_ledger_path)
+    assert raw_old is not None
+    old_ledger = QuoteBatchLedger.model_validate(json.loads(raw_old, object_pairs_hook=unique_json_object))
+    expected_confirmation = (
+        f"APPEND-BATCH:{context.queue.digest}:{sha256_prefixed(context.review_bytes)}:{sha256_prefixed(raw_old)}:{base}"
+    )
+    if confirm != expected_confirmation:
+        raise ValueError("batch append requires exact queue, review, old-ledger and protected-state confirmation")
+
+    size = len(old_ledger.entries)
+    if not 0 < size < len(context.queue.posts):
+        raise ValueError("batch append requires a non-empty existing prefix and at least one new post")
+    old_queue = context.queue.model_copy(update={"posts": tuple(context.queue.posts[:size])})
+    if old_queue.digest != old_ledger.queue_digest:
+        raise ValueError("batch append existing prefix does not reproduce the protected ledger digest")
+    old_calendar = context.calendar.model_copy(
+        update={"slots": tuple(context.calendar.slots[:size]), "queue_digest": old_queue.digest}
+    )
+    # Reconstruct the exact pre-append review register: the appended register
+    # may only change calendar, items and queue_digest (enforced by the
+    # reviewed preview below), so its verbatim prefix is the old evidence.
+    new_review = json.loads(context.review_bytes, object_pairs_hook=unique_json_object)
+    if not isinstance(new_review, dict) or not isinstance(new_review.get("items"), list):
+        raise ValueError("batch append requires an exact reviewed register")
+    if len(new_review["items"]) != len(context.queue.posts):
+        raise ValueError("batch append review does not cover the appended queue")
+    old_review = {
+        **new_review,
+        "queue_digest": old_queue.digest,
+        "calendar": old_calendar.model_dump(mode="json"),
+        "items": new_review["items"][:size],
+    }
+    old_review_bytes = (json.dumps(old_review, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+    ancestors = _validate_chain_ancestors(track, _load_chain_ancestors(root, track))
+    for path in _CHAIN_LEDGER_PATHS[: len(ancestors)]:
+        if _state_git(state_root, "ls-files", "-v", "--", path.as_posix()) != f"H {path.as_posix()}":
+            raise ValueError("batch append requires tracked exact ancestor ledgers")
+    result = preview_reviewed_quote_batch_append(
+        old_queue,
+        old_calendar,
+        old_ledger,
+        old_review_bytes,
+        context.queue,
+        context.calendar,
+        context.review_bytes,
+        ancestors=ancestors,
+        now=utc_now(),
+    )
+    for post in context.queue.posts[size:]:
+        require_successor_item_admission(
+            context.items[post.publication_id],
+            expected_release_id=context.queue.release_id,
+            github_get=github_get,
+            github_token=github_token,
+            review_path=track.review_path.as_posix(),
+            review_bytes=context.review_bytes,
+            expected_post=post,
+            activation_version=context.activation_version,
+        )
+    guard_cross_track(root)
+    quality_args = dict(
+        api_url="https://api.github.com",
+        repository="FedorMilovanov/video-channel-manager",
+        token=github_token,
+        workflow_file="ci.yml",
+        head_sha=sha,
+        wait_seconds=0,
+    )
+    require_successful_quality_run(**quality_args)
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [base, ref]:
+        raise ValueError("batch append state advanced during review")
+    if (state_root / track.state_ledger_path).read_bytes() != raw_old:
+        raise ValueError("batch append ledger changed during review")
+    if any(
+        (state_root / path).read_bytes() != ancestor[2]
+        for path, ancestor in zip(_CHAIN_LEDGER_PATHS[: len(ancestors)], ancestors, strict=True)
+    ):
+        raise ValueError("batch append ancestor changed during review")
+    guard_cross_track(root)
+    require_successful_quality_run(**quality_args)
+    if context.activation_version == 2 and _load_exact_preaccepted_source(root, sha, track=track) != context:
+        raise ValueError("preaccepted batch source changed before append")
+
+    data = result.model_dump_json(indent=2) + "\n"
+    tmp_path = ledger_path.with_suffix(ledger_path.suffix + ".append.tmp")
+    with tmp_path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp_path, ledger_path)
+    dir_fd = os.open(ledger_path.parent, os.O_RDONLY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+    relative = track.state_ledger_path.as_posix()
+    _state_git(state_root, "add", "--", relative)
+    if _state_git(state_root, "diff", "--cached", "--name-only").splitlines() != [relative]:
+        raise ValueError("batch append staged unexpected files")
+    _state_git(
+        state_root,
+        "-c",
+        "user.name=telegram-dispatch-state",
+        "-c",
+        "user.email=telegram-dispatch-state@users.noreply.github.com",
+        "commit",
+        "--only",
+        "-m",
+        "Append exact reviewed quote batch ledger",
+        "--",
+        relative,
+    )
+    committed = _state_git(state_root, "rev-parse", "HEAD")
+    if _state_git(state_root, "rev-list", "--parents", "-n", "1", committed).split() != [committed, base]:
+        raise ValueError("batch append commit does not extend exact state")
+    _state_git(state_root, "push", "--no-force", "--no-follow-tags", "origin", f"{committed}:{ref}")
+    if _state_git(state_root, "ls-remote", "--exit-code", "origin", ref).split() != [committed, ref]:
+        raise ValueError("batch append remote readback failed; reconcile without replay")
+    recorded = QuoteBatchLedger.model_validate(
+        json.loads(_state_git(state_root, "show", f"{committed}:{relative}"), object_pairs_hook=unique_json_object)
+    )
+    if recorded != result:
+        raise ValueError("batch append readback differs; reconcile without replay")
+    return {
+        "appended": True,
+        "release_id": context.queue.release_id,
+        "queue_digest": context.queue.digest,
+        "previous_posts": size,
+        "total_posts": len(context.queue.posts),
+        "state_commit": committed,
+    }
+
+
 def run_scheduled_batch(
     root: Path,
     *,
@@ -4317,6 +4542,7 @@ def main() -> int:
             "scheduled-batch",
             "publish-batch",
             "initialize-batch",
+            "append-batch",
         ),
     )
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -4372,6 +4598,12 @@ def main() -> int:
         return prepare(root, mode=args.mode, expected_id=args.publication_id)
     if args.command == "initialize-batch":
         result = initialize_batch_ledger(
+            root, confirm=args.confirm, github_get=_get_json, github_token=os.environ.get("GITHUB_TOKEN", "")
+        )
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
+    if args.command == "append-batch":
+        result = append_batch_ledger(
             root, confirm=args.confirm, github_get=_get_json, github_token=os.environ.get("GITHUB_TOKEN", "")
         )
         print(json.dumps(result, ensure_ascii=False))
