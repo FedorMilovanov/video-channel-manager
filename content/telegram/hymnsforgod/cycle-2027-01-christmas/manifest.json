@@ -17,12 +17,12 @@
     {
       "publication_id": "hymnsforgod-adeste-fideles",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-adeste-fideles.json",
-      "sha256": "sha256:37aefa4fbb6ef2c5c8236db5a18bec9ce1955273a73c9bb8478f52c0ffdd2aca"
+      "sha256": "sha256:23ec727d0def4ed3cbd0e7f5bcb97044356eb7ca68622b2d8d4c99253f64d1b7"
     },
     {
       "publication_id": "hymnsforgod-hark-herald-angels",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-hark-herald-angels.json",
-      "sha256": "sha256:bcfac856fd79b29004a06edc4561c9cfff3e00bad4307b6e3636b5212d0a88da"
+      "sha256": "sha256:b219fdc7f3bb776b4fbaf944615850a06bd9cbff1b3ff3bc29b4a8132b4ca687"
     },
     {
       "publication_id": "hymnsforgod-o-little-town",
@@ -53,8 +53,8 @@
   ],
   "release": {
     "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json",
-    "digest": "sha256:1fd6a96fe846a3f5280668b1edf9aea54a119a568dd54d488c35158b0075a88a",
-    "candidate_digest": "sha256:a3df81acb24b5c3b0a1489df331be8ab3c4f5c2321c15634521b35a182a6ee60",
+    "digest": "sha256:e40a4c4dcc2d081859255a536548d3e18629ba06d8ff2ab5f724f63495a06ec6",
+    "candidate_digest": "sha256:8e0ad106f2de7c88cd76ff85b2444c01a0ee563c7400c5b54e1ad404dada3b68",
     "poster_workflow": ".github/workflows/hymnsforgod-scheduled-poster.yml",
     "first_publication_id": "hymnsforgod-silent-night-1818",
     "first_slot_msk": "2026-12-28T19:30:00+03:00",

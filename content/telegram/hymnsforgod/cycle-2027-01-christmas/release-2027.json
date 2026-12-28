@@ -12,10 +12,10 @@
   "bot_id": 8716602202,
   "bot_username": "preaching_mp3_bot",
   "release_authorized": true,
-  "reviewed_candidate_sha256": "sha256:a3df81acb24b5c3b0a1489df331be8ab3c4f5c2321c15634521b35a182a6ee60",
+  "reviewed_candidate_sha256": "sha256:8e0ad106f2de7c88cd76ff85b2444c01a0ee563c7400c5b54e1ad404dada3b68",
   "reviewed_publication_id": null,
-  "reviewed_by": "arena-hymns-full-text-upgrade-20261228",
-  "reviewed_at": "2026-12-28T18:22:51.369075Z",
+  "reviewed_by": "arena-hymns-rich-full-refrains-20261228",
+  "reviewed_at": "2026-12-28T20:23:29.684481Z",
   "items": [
     {
       "sequence": 1,
@@ -90,17 +90,17 @@
       "sequence": 2,
       "publication_id": "hymnsforgod-adeste-fideles",
       "scheduled_at": "2026-12-29T19:30:00+03:00",
-      "source_sha256": "sha256:37aefa4fbb6ef2c5c8236db5a18bec9ce1955273a73c9bb8478f52c0ffdd2aca",
+      "source_sha256": "sha256:23ec727d0def4ed3cbd0e7f5bcb97044356eb7ca68622b2d8d4c99253f64d1b7",
       "payload": {
-        "schema_name": "video-channel-manager.telegram-generic-message-payload",
-        "schema_version": 2,
+        "schema_name": "video-channel-manager.telegram-generic-rich-message-payload",
+        "schema_version": 3,
         "project_key": "lord-god-strength",
         "channel_username": "@hymnsforgod",
         "publication_id": "hymnsforgod-adeste-fideles",
         "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
-        "provider_payload_sha256": "sha256:35f4f26e2f1be37c9169c5b42c9a9bf93bda50041c9a1a7e08c1877a427e992b",
-        "html_text": "<b>🎵 Придите, верные</b>\n<i>Adeste Fideles</i>\n\n✍️ <b>Слова:</b> Джон Фрэнсис Уэйд; V–VII — Э. Бордерье (1822)\n🎼 <b>Музыка:</b> приписывается Дж. Ф. Уэйду\n\n━━━━━━━━━━━━━━━\n\n<b>📜 История гимна</b>\nЛатинский гимн сохранился в рукописях католика Дж. Ф. Уэйда 1740-х — 1751 годов (Cantus Diversi 1751 — в Стонихёрсте). Первый печатный текст — «Evening Office» (1760, без нот); ноты напечатал С. Веббе (1782). Уэйда обычно зовут автором, хотя надёжно засвидетельствована его роль переписчика (Б. Зон не исключал иного автора).\n\nВ 1822 аббат Э. Бордерье заменил последние строфы Уэйда своими; с анонимной строфой о волхвах (1857) получился восьмистрофный текст. Перевод Ф. Оукли — около 1841 (печ. 1846); начало «O Come, All Ye Faithful» — Ф. Мюррей (1852), форму закрепил «Hymns Ancient & Modern» (1861).\n\n━━━━━━━━━━━━━━━\n\n<b>📖 Полный текст и русский перевод</b>\n<i>I–IV — Уэйд (печ. 1760); V–VII — Бордерье (1822); VIII — о волхвах (1857). Припев в II–VIII дан коротко и повторяется в каждой строфе.</i>\n\n<b>🕯 I</b>\n<i>Adeste fideles, laeti triumphantes,\nVenite, venite in Bethlehem.\nNatum videte, Regem angelorum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nПридите, верные, радостно торжествующие,\nИдите, идите в Вифлеем.\nУзрите рождённого, Царя ангелов:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n<b>🕯 II</b>\n<i>Deum de Deo, Lumen de Lumine,\ngestant puellae viscera;\nDeum verum, Genitum non factum:\nVenite adoremus Dominum.</i>\nБога от Бога, Свет от Света\nносят недра Девы;\nБога истинного, Рождённого, не сотворённого:\nПридите, поклонимся Господу.\n\n<b>🕯 III</b>\n<i>Cantet nunc io chorus angelorum,\ncantet nunc aula caelestium;\nGloria in excelsis Deo:\nVenite adoremus Dominum.</i>\nДа поёт ныне «ио!» хор ангелов,\nда поёт ныне двор небес:\n«Слава в вышних Богу»:\nПридите, поклонимся Господу.\n\n<b>🕯 IV</b>\n<i>Ergo qui natus, die hodierna,\nJesu, tibi sit gloria,\nPatris aeterni Verbum caro factum:\nVenite adoremus Dominum.</i>\nИтак, Рождённый в сей день,\nИисусе, Тебе да будет слава,\nВечного Отца Слово, ставшее плотью:\nПридите, поклонимся Господу.\n\n<b>🕯 V</b>\n<i>En grege relicto humiles ad cunas\nvocati pastores approperant;\net nos ovanti gradu festinemus:\nVenite adoremus Dominum.</i>\nВот, оставив стадо, смиренные\nпризванные пастухи спешат к яслям;\nи мы радостным шагом поторопимся:\nПридите, поклонимся Господу.\n\n<b>🕯 VI</b>\n<i>Aeterni Parentis splendorem aeternum\nvelatum sub carne videbimus,\nDeum infantem, pannis involutum:\nVenite adoremus Dominum.</i>\nВечного Отца вечное сияние,\nсокрытое под плотью, мы увидим —\nБога-Младенца, пеленами повитого:\nПридите, поклонимся Господу.\n\n<b>🕯 VII</b>\n<i>Pro nobis egenum et foeno cubantem,\npiis foveamus amplexibus;\nsic nos amantem quis non redamaret?\nVenite adoremus Dominum.</i>\nНуждающегося ради нас и на сене лежащего\nтепло обымем в благочестивой любви;\nтак любящего нас — кто не возлюбит в ответ?\nПридите, поклонимся Господу.\n\n<b>🕯 VIII</b>\n<i>Stella duce Magi Christum adorantes,\naurum, thus et myrrham dant munera;\nJesu infanti corda praebeamus:\nVenite adoremus Dominum.</i>\nВедомые звездой волхвы, поклоняясь Христу,\nзлато, ладан и смирну дают в дары;\nИисусу Младенцу сердца принесём:\nПридите, поклонимся Господу.\n\n━━━━━━━━━━━━━━━\n\n<b>📚 Разбор слов и богословского содержания</b>\n▫️ <b>Adeste / Venite</b> — <i>«предстаньте / идите»</i>\n«Adeste» — предстаньте пред Господом, «Venite» — идите в Вифлеем (в ранних списках V1 читается и «Venite adorate»).\n▫️ <b>Deum de Deo, Lumen de Lumine</b> — <i>«Бога от Бога, Свет от Света»</i>\nСтрока — дословно из Символа веры: «Бог от Бога, Свет от Света… рождён, не сотворён».\n▫️ <b>gestant puellae viscera</b> — <i>«носят недра Девы»</i>\nДева вынашивает Бога — anti-гностический акцент: Бог подлинно стал плотью (ср. «Ты не возгнушался чрева Девы» в Te Deum).\n\n━━━━━━━━━━━━━━━\n\n<b>🌟 Главная весть гимна</b>\nГимн ведёт верных от хора к яслям: увидеть и поклониться Царю ангелов — Богу от Бога, ставшему плотью.\n\n<b><i>«Придите, поклонимся и припадём, преклоним колени пред Господом, Творцом нашим»</i></b>\n<b>Псалом 94:6</b>\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — непосредственно с латыни, буквальный, не песнопевческий. Припев «Venite adoremus Dominum» повторяется в каждой строфе.\n#ХристианскиеГимны #ИсторияГимнов #AdesteFideles #Рождество",
-        "expected_plain_text": "🎵 Придите, верные\nAdeste Fideles\n\n✍️ Слова: Джон Фрэнсис Уэйд; V–VII — Э. Бордерье (1822)\n🎼 Музыка: приписывается Дж. Ф. Уэйду\n\n━━━━━━━━━━━━━━━\n\n📜 История гимна\nЛатинский гимн сохранился в рукописях католика Дж. Ф. Уэйда 1740-х — 1751 годов (Cantus Diversi 1751 — в Стонихёрсте). Первый печатный текст — «Evening Office» (1760, без нот); ноты напечатал С. Веббе (1782). Уэйда обычно зовут автором, хотя надёжно засвидетельствована его роль переписчика (Б. Зон не исключал иного автора).\n\nВ 1822 аббат Э. Бордерье заменил последние строфы Уэйда своими; с анонимной строфой о волхвах (1857) получился восьмистрофный текст. Перевод Ф. Оукли — около 1841 (печ. 1846); начало «O Come, All Ye Faithful» — Ф. Мюррей (1852), форму закрепил «Hymns Ancient & Modern» (1861).\n\n━━━━━━━━━━━━━━━\n\n📖 Полный текст и русский перевод\nI–IV — Уэйд (печ. 1760); V–VII — Бордерье (1822); VIII — о волхвах (1857). Припев в II–VIII дан коротко и повторяется в каждой строфе.\n\n🕯 I\nAdeste fideles, laeti triumphantes,\nVenite, venite in Bethlehem.\nNatum videte, Regem angelorum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nПридите, верные, радостно торжествующие,\nИдите, идите в Вифлеем.\nУзрите рождённого, Царя ангелов:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n🕯 II\nDeum de Deo, Lumen de Lumine,\ngestant puellae viscera;\nDeum verum, Genitum non factum:\nVenite adoremus Dominum.\nБога от Бога, Свет от Света\nносят недра Девы;\nБога истинного, Рождённого, не сотворённого:\nПридите, поклонимся Господу.\n\n🕯 III\nCantet nunc io chorus angelorum,\ncantet nunc aula caelestium;\nGloria in excelsis Deo:\nVenite adoremus Dominum.\nДа поёт ныне «ио!» хор ангелов,\nда поёт ныне двор небес:\n«Слава в вышних Богу»:\nПридите, поклонимся Господу.\n\n🕯 IV\nErgo qui natus, die hodierna,\nJesu, tibi sit gloria,\nPatris aeterni Verbum caro factum:\nVenite adoremus Dominum.\nИтак, Рождённый в сей день,\nИисусе, Тебе да будет слава,\nВечного Отца Слово, ставшее плотью:\nПридите, поклонимся Господу.\n\n🕯 V\nEn grege relicto humiles ad cunas\nvocati pastores approperant;\net nos ovanti gradu festinemus:\nVenite adoremus Dominum.\nВот, оставив стадо, смиренные\nпризванные пастухи спешат к яслям;\nи мы радостным шагом поторопимся:\nПридите, поклонимся Господу.\n\n🕯 VI\nAeterni Parentis splendorem aeternum\nvelatum sub carne videbimus,\nDeum infantem, pannis involutum:\nVenite adoremus Dominum.\nВечного Отца вечное сияние,\nсокрытое под плотью, мы увидим —\nБога-Младенца, пеленами повитого:\nПридите, поклонимся Господу.\n\n🕯 VII\nPro nobis egenum et foeno cubantem,\npiis foveamus amplexibus;\nsic nos amantem quis non redamaret?\nVenite adoremus Dominum.\nНуждающегося ради нас и на сене лежащего\nтепло обымем в благочестивой любви;\nтак любящего нас — кто не возлюбит в ответ?\nПридите, поклонимся Господу.\n\n🕯 VIII\nStella duce Magi Christum adorantes,\naurum, thus et myrrham dant munera;\nJesu infanti corda praebeamus:\nVenite adoremus Dominum.\nВедомые звездой волхвы, поклоняясь Христу,\nзлато, ладан и смирну дают в дары;\nИисусу Младенцу сердца принесём:\nПридите, поклонимся Господу.\n\n━━━━━━━━━━━━━━━\n\n📚 Разбор слов и богословского содержания\n▫️ Adeste / Venite — «предстаньте / идите»\n«Adeste» — предстаньте пред Господом, «Venite» — идите в Вифлеем (в ранних списках V1 читается и «Venite adorate»).\n▫️ Deum de Deo, Lumen de Lumine — «Бога от Бога, Свет от Света»\nСтрока — дословно из Символа веры: «Бог от Бога, Свет от Света… рождён, не сотворён».\n▫️ gestant puellae viscera — «носят недра Девы»\nДева вынашивает Бога — anti-гностический акцент: Бог подлинно стал плотью (ср. «Ты не возгнушался чрева Девы» в Te Deum).\n\n━━━━━━━━━━━━━━━\n\n🌟 Главная весть гимна\nГимн ведёт верных от хора к яслям: увидеть и поклониться Царю ангелов — Богу от Бога, ставшему плотью.\n\n«Придите, поклонимся и припадём, преклоним колени пред Господом, Творцом нашим»\nПсалом 94:6\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — непосредственно с латыни, буквальный, не песнопевческий. Припев «Venite adoremus Dominum» повторяется в каждой строфе.\n#ХристианскиеГимны #ИсторияГимнов #AdesteFideles #Рождество",
+        "provider_payload_sha256": "sha256:92aef7f6a17e0d2e68d90f387e3963ec428651e6f2974f76719bd54a36c55ec8",
+        "html_text": "<b>🎵 Придите, верные</b>\n<i>Adeste Fideles</i>\n\n✍️ <b>Слова:</b> Джон Фрэнсис Уэйд; V–VII — Э. Бордерье (1822)\n🎼 <b>Музыка:</b> приписывается Дж. Ф. Уэйду\n\n━━━━━━━━━━━━━━━\n\n<b>📜 История гимна</b>\nЛатинский гимн сохранился в рукописях католика Дж. Ф. Уэйда 1740-х — 1751 годов (Cantus Diversi 1751 — в Стонихёрсте). Первый печатный текст — «Evening Office» (1760, без нот); ноты напечатал С. Веббе (1782). Уэйда обычно зовут автором, хотя надёжно засвидетельствована его роль переписчика (Б. Зон не исключал иного автора).\n\nВ 1822 аббат Э. Бордерье заменил последние строфы Уэйда своими; с анонимной строфой о волхвах (1857) получился восьмистрофный текст. Перевод Ф. Оукли — около 1841 (печ. 1846); начало «O Come, All Ye Faithful» — Ф. Мюррей (1852), форму закрепил «Hymns Ancient & Modern» (1861).\n\n━━━━━━━━━━━━━━━\n\n<b>📖 Полный текст и русский перевод</b>\n<i>I–IV — Уэйд (печ. 1760); V–VII — Бордерье (1822); VIII — о волхвах (1857). Припев повторяется полностью в каждой строфе.</i>\n\n<b>🕯 I</b>\n<i>Adeste fideles, laeti triumphantes,\nVenite, venite in Bethlehem.\nNatum videte, Regem angelorum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nПридите, верные, радостно торжествующие,\nИдите, идите в Вифлеем.\nУзрите рождённого, Царя ангелов:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n<b>🕯 II</b>\n<i>Deum de Deo, Lumen de Lumine,\ngestant puellae viscera;\nDeum verum, Genitum non factum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nБога от Бога, Свет от Света\nносят недра Девы;\nБога истинного, Рождённого, не сотворённого:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n<b>🕯 III</b>\n<i>Cantet nunc io chorus angelorum,\ncantet nunc aula caelestium;\nGloria in excelsis Deo:\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nДа поёт ныне «ио!» хор ангелов,\nда поёт ныне двор небес:\n«Слава в вышних Богу»:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n<b>🕯 IV</b>\n<i>Ergo qui natus, die hodierna,\nJesu, tibi sit gloria,\nPatris aeterni Verbum caro factum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nИтак, Рождённый в сей день,\nИисусе, Тебе да будет слава,\nВечного Отца Слово, ставшее плотью:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n<b>🕯 V</b>\n<i>En grege relicto humiles ad cunas\nvocati pastores approperant;\net nos ovanti gradu festinemus:\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nВот, оставив стадо, смиренные\nпризванные пастухи спешат к яслям;\nи мы радостным шагом поторопимся:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n<b>🕯 VI</b>\n<i>Aeterni Parentis splendorem aeternum\nvelatum sub carne videbimus,\nDeum infantem, pannis involutum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nВечного Отца вечное сияние,\nсокрытое под плотью, мы увидим —\nБога-Младенца, пеленами повитого:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n<b>🕯 VII</b>\n<i>Pro nobis egenum et foeno cubantem,\npiis foveamus amplexibus;\nsic nos amantem quis non redamaret?\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nНуждающегося ради нас и на сене лежащего\nтепло обымем в благочестивой любви;\nтак любящего нас — кто не возлюбит в ответ?\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n<b>🕯 VIII</b>\n<i>Stella duce Magi Christum adorantes,\naurum, thus et myrrham dant munera;\nJesu infanti corda praebeamus:\nVenite adoremus, venite adoremus, venite adoremus Dominum.</i>\nВедомые звездой волхвы, поклоняясь Христу,\nзлато, ладан и смирну дают в дары;\nИисусу Младенцу сердца принесём:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n━━━━━━━━━━━━━━━\n\n<b>📚 Разбор слов и богословского содержания</b>\n▫️ <b>Adeste / Venite</b> — <i>«предстаньте / идите»</i>\n«Adeste» — предстаньте пред Господом, «Venite» — идите в Вифлеем (в ранних списках V1 читается и «Venite adorate»).\n▫️ <b>Deum de Deo, Lumen de Lumine</b> — <i>«Бога от Бога, Свет от Света»</i>\nСтрока — дословно из Символа веры: «Бог от Бога, Свет от Света… рождён, не сотворён».\n▫️ <b>gestant puellae viscera</b> — <i>«носят недра Девы»</i>\nДева вынашивает Бога — anti-гностический акцент: Бог подлинно стал плотью (ср. «Ты не возгнушался чрева Девы» в Te Deum).\n\n━━━━━━━━━━━━━━━\n\n<b>🌟 Главная весть гимна</b>\nГимн ведёт верных от хора к яслям: увидеть и поклониться Царю ангелов — Богу от Бога, ставшему плотью.\n\n<b><i>«Придите, поклонимся и припадём, преклоним колени пред Господом, Творцом нашим»</i></b>\n<b>Псалом 94:6</b>\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — непосредственно с латыни, буквальный, не песнопевческий. Припев «Venite adoremus Dominum» повторяется в каждой строфе.\n#ХристианскиеГимны #ИсторияГимнов #AdesteFideles #Рождество",
+        "expected_plain_text": "🎵 Придите, верные\nAdeste Fideles\n\n✍️ Слова: Джон Фрэнсис Уэйд; V–VII — Э. Бордерье (1822)\n🎼 Музыка: приписывается Дж. Ф. Уэйду\n\n━━━━━━━━━━━━━━━\n\n📜 История гимна\nЛатинский гимн сохранился в рукописях католика Дж. Ф. Уэйда 1740-х — 1751 годов (Cantus Diversi 1751 — в Стонихёрсте). Первый печатный текст — «Evening Office» (1760, без нот); ноты напечатал С. Веббе (1782). Уэйда обычно зовут автором, хотя надёжно засвидетельствована его роль переписчика (Б. Зон не исключал иного автора).\n\nВ 1822 аббат Э. Бордерье заменил последние строфы Уэйда своими; с анонимной строфой о волхвах (1857) получился восьмистрофный текст. Перевод Ф. Оукли — около 1841 (печ. 1846); начало «O Come, All Ye Faithful» — Ф. Мюррей (1852), форму закрепил «Hymns Ancient & Modern» (1861).\n\n━━━━━━━━━━━━━━━\n\n📖 Полный текст и русский перевод\nI–IV — Уэйд (печ. 1760); V–VII — Бордерье (1822); VIII — о волхвах (1857). Припев повторяется полностью в каждой строфе.\n\n🕯 I\nAdeste fideles, laeti triumphantes,\nVenite, venite in Bethlehem.\nNatum videte, Regem angelorum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nПридите, верные, радостно торжествующие,\nИдите, идите в Вифлеем.\nУзрите рождённого, Царя ангелов:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n🕯 II\nDeum de Deo, Lumen de Lumine,\ngestant puellae viscera;\nDeum verum, Genitum non factum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nБога от Бога, Свет от Света\nносят недра Девы;\nБога истинного, Рождённого, не сотворённого:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n🕯 III\nCantet nunc io chorus angelorum,\ncantet nunc aula caelestium;\nGloria in excelsis Deo:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nДа поёт ныне «ио!» хор ангелов,\nда поёт ныне двор небес:\n«Слава в вышних Богу»:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n🕯 IV\nErgo qui natus, die hodierna,\nJesu, tibi sit gloria,\nPatris aeterni Verbum caro factum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nИтак, Рождённый в сей день,\nИисусе, Тебе да будет слава,\nВечного Отца Слово, ставшее плотью:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n🕯 V\nEn grege relicto humiles ad cunas\nvocati pastores approperant;\net nos ovanti gradu festinemus:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nВот, оставив стадо, смиренные\nпризванные пастухи спешат к яслям;\nи мы радостным шагом поторопимся:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n🕯 VI\nAeterni Parentis splendorem aeternum\nvelatum sub carne videbimus,\nDeum infantem, pannis involutum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nВечного Отца вечное сияние,\nсокрытое под плотью, мы увидим —\nБога-Младенца, пеленами повитого:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n🕯 VII\nPro nobis egenum et foeno cubantem,\npiis foveamus amplexibus;\nsic nos amantem quis non redamaret?\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nНуждающегося ради нас и на сене лежащего\nтепло обымем в благочестивой любви;\nтак любящего нас — кто не возлюбит в ответ?\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n🕯 VIII\nStella duce Magi Christum adorantes,\naurum, thus et myrrham dant munera;\nJesu infanti corda praebeamus:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nВедомые звездой волхвы, поклоняясь Христу,\nзлато, ладан и смирну дают в дары;\nИисусу Младенцу сердца принесём:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n━━━━━━━━━━━━━━━\n\n📚 Разбор слов и богословского содержания\n▫️ Adeste / Venite — «предстаньте / идите»\n«Adeste» — предстаньте пред Господом, «Venite» — идите в Вифлеем (в ранних списках V1 читается и «Venite adorate»).\n▫️ Deum de Deo, Lumen de Lumine — «Бога от Бога, Свет от Света»\nСтрока — дословно из Символа веры: «Бог от Бога, Свет от Света… рождён, не сотворён».\n▫️ gestant puellae viscera — «носят недра Девы»\nДева вынашивает Бога — anti-гностический акцент: Бог подлинно стал плотью (ср. «Ты не возгнушался чрева Девы» в Te Deum).\n\n━━━━━━━━━━━━━━━\n\n🌟 Главная весть гимна\nГимн ведёт верных от хора к яслям: увидеть и поклониться Царю ангелов — Богу от Бога, ставшему плотью.\n\n«Придите, поклонимся и припадём, преклоним колени пред Господом, Творцом нашим»\nПсалом 94:6\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — непосредственно с латыни, буквальный, не песнопевческий. Припев «Venite adoremus Dominum» повторяется в каждой строфе.\n#ХристианскиеГимны #ИсторияГимнов #AdesteFideles #Рождество",
         "expected_entities": [
           {
             "type": "bold",
@@ -141,181 +141,182 @@
           {
             "type": "italic",
             "offset": 820,
-            "length": 134,
+            "length": 120,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 956,
+            "offset": 942,
             "length": 4,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 961,
+            "offset": 947,
             "length": 154,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 1286,
+            "offset": 1272,
             "length": 5,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 1292,
-            "length": 111,
+            "offset": 1278,
+            "length": 145,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 1525,
+            "offset": 1587,
             "length": 6,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 1532,
-            "length": 110,
+            "offset": 1594,
+            "length": 144,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 1753,
+            "offset": 1891,
             "length": 5,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 1759,
-            "length": 112,
+            "offset": 1897,
+            "length": 146,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 1995,
+            "offset": 2209,
             "length": 4,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 2000,
-            "length": 119,
+            "offset": 2214,
+            "length": 153,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 2249,
+            "offset": 2539,
             "length": 5,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 2255,
-            "length": 123,
+            "offset": 2545,
+            "length": 157,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 2504,
+            "offset": 2870,
             "length": 6,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 2511,
-            "length": 122,
+            "offset": 2877,
+            "length": 156,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 2785,
+            "offset": 3227,
             "length": 7,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 2793,
-            "length": 128,
+            "offset": 3235,
+            "length": 162,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3080,
+            "offset": 3598,
             "length": 41,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3125,
+            "offset": 3643,
             "length": 15,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 3143,
+            "offset": 3661,
             "length": 21,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3284,
+            "offset": 3802,
             "length": 28,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 3315,
+            "offset": 3833,
             "length": 29,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3434,
+            "offset": 3952,
             "length": 23,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 3460,
+            "offset": 3978,
             "length": 18,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3619,
+            "offset": 4137,
             "length": 22,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3746,
+            "offset": 4264,
             "length": 79,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 3746,
+            "offset": 4264,
             "length": 79,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3826,
+            "offset": 4344,
             "length": 11,
             "url": null
           }
         ],
         "parse_mode": "HTML",
-        "link_preview_disabled": true
+        "link_preview_disabled": true,
+        "rich_input_kind": "html"
       }
     },
     {
       "sequence": 3,
       "publication_id": "hymnsforgod-hark-herald-angels",
       "scheduled_at": "2026-12-30T19:30:00+03:00",
-      "source_sha256": "sha256:bcfac856fd79b29004a06edc4561c9cfff3e00bad4307b6e3636b5212d0a88da",
+      "source_sha256": "sha256:b219fdc7f3bb776b4fbaf944615850a06bd9cbff1b3ff3bc29b4a8132b4ca687",
       "payload": {
         "schema_name": "video-channel-manager.telegram-generic-message-payload",
         "schema_version": 2,
@@ -323,9 +324,9 @@
         "channel_username": "@hymnsforgod",
         "publication_id": "hymnsforgod-hark-herald-angels",
         "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
-        "provider_payload_sha256": "sha256:6392ef1605f0166b8cc73009305ca09dc5bd792c96bc0da8b8080ad940db562c",
-        "html_text": "<b>🎵 Слушайте! Ангелы вещают</b>\n<i>Hark! The Herald Angels Sing</i>\n\n✍️ <b>Слова:</b> Чарльз Уэсли (1739), ред. Дж. Уайтфилда\n🎼 <b>Музыка:</b> Ф. Мендельсон (1840), аранж. У. Каммингса\n\n━━━━━━━━━━━━━━━\n\n<b>📜 История гимна</b>\nПервоначальный гимн Ч. Уэсли (1739) — десять коротких строф; современное начало дал Дж. Уайтфилд (1753). Строка «With th’ angelic host proclaim» вошла в 1760 году, форму трёх куплетов с припевом закрепил «Hymns Ancient & Modern» (1861).\n\nМелодия Мендельсона (Festgesang, 1840) рождественской не была: в 1855 У. Каммингс адаптировал её с припевом — и соединение стало классическим.\n\n━━━━━━━━━━━━━━━\n\n<b>📖 Полный текст и русский перевод</b>\n<i>Современная певческая редакция: три восьмистишия с припевом. Во II–III припев дан кратко.</i>\n\n<b>🕯 I</b>\n<i>Hark! the herald-angels sing,\n“Glory to the new-born King,”\nPeace on earth, and mercy mild,\nGod and sinners reconciled!\nJoyful, all ye nations, rise,\nJoin the triumph of the skies;\nWith the angelic host proclaim,\n“Christ is born in Bethlehem!”\nHark! the herald-angels sing,\n“Glory to the new-born King.”</i>\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\nМир на земле и милость кроткая,\nБог и грешники примирились!\nРадуйтесь, все народы, восстаньте,\nПрисоединитесь к торжеству небес;\nС воинством ангелов провозгласите:\n«Христос родился в Вифлееме!»\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n<b>🕯 II</b>\n<i>Christ, by highest heaven adored,\nChrist, the everlasting Lord,\nLate in time behold Him come,\nOffspring of a virgin’s womb.\nVeiled in flesh the Godhead see;\nHail, the Incarnate Deity!\nPleased as Man with man to dwell,\nJesus, our Emmanuel.\nGloria in excelsis Deo!</i>\nХристос, высшими небесами чтимый,\nХристос, Господь вечный;\nВ полноте времени смотрите — Он пришёл,\nОтрасль девического чрева.\nВ плоти сокрытого Бога узрите;\nПриветствуйте Воплощённое Божество!\nДоволен Он, как Человек, с людьми пребывать,\nИисус, наш Эммануил.\n(Слава в вышних Богу!)\n\n<b>🕯 III</b>\n<i>Hail, the heaven-born Prince of Peace!\nHail, the Sun of Righteousness!\nLight and Life to all He brings,\nRisen with healing in His wings.\nMild He lays His glory by,\nBorn that man no more may die,\nBorn to raise the sons of earth,\nBorn to give them second birth.\nGloria in excelsis Deo!</i>\nПривет, небесрождённый Князь мира!\nПривет, Сын Праведности!\nСвет и жизнь всем Он приносит,\nВосстав с исцелением в крылах.\nКротостно Он оставляет славу Свою,\nРождённый, чтобы человек не умирал более,\nРождённый поднять сынов земли,\nРождённый дать им второе рождение.\n(Слава в вышних Богу!)\n\n━━━━━━━━━━━━━━━\n\n<b>📚 Разбор слов и богословского содержания</b>\n▫️ <b>reconciled</b> — <i>«примирились»</i>\nПримирение названо уже в первой строфе: рождение — не сценка, а событие примирения (2 Кор 5:18–19). Строка Уэсли; Уайтфилд заменил первое двустишие.\n▫️ <b>Emmanuel</b> — <i>«Эммануил»</i>\n«С нами Бог» (Мф 1:23): строфу завершает имя — Иисус присутствует с людьми как Человек (Евр 2:14–17).\n▫️ <b>second birth</b> — <i>«второе рождение»</i>\n«Born to give them second birth» — рождение свыше (Ин 3:3–8): гимн завершается новой жизнью.\n\n━━━━━━━━━━━━━━━\n\n<b>🌟 Главная весть гимна</b>\nРождество у Уэсли — примирение Бога и грешников и вступление Царя мира, Который «в плоти сокрыт» и приносит второе рождение.\n\n<b><i>«Ибо ныне родился вам в городе Давидовом Спаситель, Который есть Христос Господь»</i></b>\n<b>Луки 2:11</b>\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — непосредственно с английского (HA&M, 1861), буквальный, не песнопевческий. Припев в II–III дан коротко.\n#ХристианскиеГимны #ИсторияГимнов #HarkTheHerald #Рождество",
-        "expected_plain_text": "🎵 Слушайте! Ангелы вещают\nHark! The Herald Angels Sing\n\n✍️ Слова: Чарльз Уэсли (1739), ред. Дж. Уайтфилда\n🎼 Музыка: Ф. Мендельсон (1840), аранж. У. Каммингса\n\n━━━━━━━━━━━━━━━\n\n📜 История гимна\nПервоначальный гимн Ч. Уэсли (1739) — десять коротких строф; современное начало дал Дж. Уайтфилд (1753). Строка «With th’ angelic host proclaim» вошла в 1760 году, форму трёх куплетов с припевом закрепил «Hymns Ancient & Modern» (1861).\n\nМелодия Мендельсона (Festgesang, 1840) рождественской не была: в 1855 У. Каммингс адаптировал её с припевом — и соединение стало классическим.\n\n━━━━━━━━━━━━━━━\n\n📖 Полный текст и русский перевод\nСовременная певческая редакция: три восьмистишия с припевом. Во II–III припев дан кратко.\n\n🕯 I\nHark! the herald-angels sing,\n“Glory to the new-born King,”\nPeace on earth, and mercy mild,\nGod and sinners reconciled!\nJoyful, all ye nations, rise,\nJoin the triumph of the skies;\nWith the angelic host proclaim,\n“Christ is born in Bethlehem!”\nHark! the herald-angels sing,\n“Glory to the new-born King.”\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\nМир на земле и милость кроткая,\nБог и грешники примирились!\nРадуйтесь, все народы, восстаньте,\nПрисоединитесь к торжеству небес;\nС воинством ангелов провозгласите:\n«Христос родился в Вифлееме!»\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n🕯 II\nChrist, by highest heaven adored,\nChrist, the everlasting Lord,\nLate in time behold Him come,\nOffspring of a virgin’s womb.\nVeiled in flesh the Godhead see;\nHail, the Incarnate Deity!\nPleased as Man with man to dwell,\nJesus, our Emmanuel.\nGloria in excelsis Deo!\nХристос, высшими небесами чтимый,\nХристос, Господь вечный;\nВ полноте времени смотрите — Он пришёл,\nОтрасль девического чрева.\nВ плоти сокрытого Бога узрите;\nПриветствуйте Воплощённое Божество!\nДоволен Он, как Человек, с людьми пребывать,\nИисус, наш Эммануил.\n(Слава в вышних Богу!)\n\n🕯 III\nHail, the heaven-born Prince of Peace!\nHail, the Sun of Righteousness!\nLight and Life to all He brings,\nRisen with healing in His wings.\nMild He lays His glory by,\nBorn that man no more may die,\nBorn to raise the sons of earth,\nBorn to give them second birth.\nGloria in excelsis Deo!\nПривет, небесрождённый Князь мира!\nПривет, Сын Праведности!\nСвет и жизнь всем Он приносит,\nВосстав с исцелением в крылах.\nКротостно Он оставляет славу Свою,\nРождённый, чтобы человек не умирал более,\nРождённый поднять сынов земли,\nРождённый дать им второе рождение.\n(Слава в вышних Богу!)\n\n━━━━━━━━━━━━━━━\n\n📚 Разбор слов и богословского содержания\n▫️ reconciled — «примирились»\nПримирение названо уже в первой строфе: рождение — не сценка, а событие примирения (2 Кор 5:18–19). Строка Уэсли; Уайтфилд заменил первое двустишие.\n▫️ Emmanuel — «Эммануил»\n«С нами Бог» (Мф 1:23): строфу завершает имя — Иисус присутствует с людьми как Человек (Евр 2:14–17).\n▫️ second birth — «второе рождение»\n«Born to give them second birth» — рождение свыше (Ин 3:3–8): гимн завершается новой жизнью.\n\n━━━━━━━━━━━━━━━\n\n🌟 Главная весть гимна\nРождество у Уэсли — примирение Бога и грешников и вступление Царя мира, Который «в плоти сокрыт» и приносит второе рождение.\n\n«Ибо ныне родился вам в городе Давидовом Спаситель, Который есть Христос Господь»\nЛуки 2:11\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — непосредственно с английского (HA&M, 1861), буквальный, не песнопевческий. Припев в II–III дан коротко.\n#ХристианскиеГимны #ИсторияГимнов #HarkTheHerald #Рождество",
+        "provider_payload_sha256": "sha256:9ea0e928e9f37677cc801067fdd6792bec98604d3fbcc3329ca98de92749fa8c",
+        "html_text": "<b>🎵 Слушайте! Ангелы вещают</b>\n<i>Hark! The Herald Angels Sing</i>\n\n✍️ <b>Слова:</b> Чарльз Уэсли (1739), ред. Дж. Уайтфилда\n🎼 <b>Музыка:</b> Ф. Мендельсон (1840), аранж. У. Каммингса\n\n━━━━━━━━━━━━━━━\n\n<b>📜 История гимна</b>\nПервоначальный гимн Ч. Уэсли (1739) — десять коротких строф; современное начало дал Дж. Уайтфилд (1753). Строка «With th’ angelic host proclaim» вошла в 1760 году, форму трёх куплетов с припевом закрепил «Hymns Ancient & Modern» (1861).\n\nМелодия Мендельсона (Festgesang, 1840) рождественской не была: в 1855 У. Каммингс адаптировал её с припевом — и соединение стало классическим.\n\n━━━━━━━━━━━━━━━\n\n<b>📖 Полный текст и русский перевод</b>\n<i>Современная певческая редакция: три восьмистишия с припевом, припев повторяется полностью.</i>\n\n<b>🕯 I</b>\n<i>Hark! the herald-angels sing,\n“Glory to the new-born King,”\nPeace on earth, and mercy mild,\nGod and sinners reconciled!\nJoyful, all ye nations, rise,\nJoin the triumph of the skies;\nWith the angelic host proclaim,\n“Christ is born in Bethlehem!”\nHark! the herald-angels sing,\n“Glory to the new-born King.”</i>\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\nМир на земле и милость кроткая,\nБог и грешники примирились!\nРадуйтесь, все народы, восстаньте,\nПрисоединитесь к торжеству небес;\nС воинством ангелов провозгласите:\n«Христос родился в Вифлееме!»\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n<b>🕯 II</b>\n<i>Christ, by highest heaven adored,\nChrist, the everlasting Lord,\nLate in time behold Him come,\nOffspring of a virgin’s womb.\nVeiled in flesh the Godhead see;\nHail, the Incarnate Deity!\nPleased as Man with man to dwell,\nJesus, our Emmanuel.\nHark! the herald-angels sing,\n“Glory to the new-born King.”</i>\nХристос, высшими небесами чтимый,\nХристос, Господь вечный;\nВ полноте времени смотрите — Он пришёл,\nОтрасль девического чрева.\nВ плоти сокрытого Бога узрите;\nПриветствуйте Воплощённое Божество!\nДоволен Он, как Человек, с людьми пребывать,\nИисус, наш Эммануил.\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n<b>🕯 III</b>\n<i>Hail, the heaven-born Prince of Peace!\nHail, the Sun of Righteousness!\nLight and Life to all He brings,\nRisen with healing in His wings.\nMild He lays His glory by,\nBorn that man no more may die,\nBorn to raise the sons of earth,\nBorn to give them second birth.\nHark! the herald-angels sing,\n“Glory to the new-born King.”</i>\nПривет, небесрождённый Князь мира!\nПривет, Сын Праведности!\nСвет и жизнь всем Он приносит,\nВосстав с исцелением в крылах.\nКротостно Он оставляет славу Свою,\nРождённый, чтобы человек не умирал более,\nРождённый поднять сынов земли,\nРождённый дать им второе рождение.\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n━━━━━━━━━━━━━━━\n\n<b>📚 Разбор слов и богословского содержания</b>\n▫️ <b>reconciled</b> — <i>«примирились»</i>\nПримирение названо уже в первой строфе: рождение — не сценка, а событие примирения (2 Кор 5:18–19). Строка Уэсли; Уайтфилд заменил первое двустишие.\n▫️ <b>Emmanuel</b> — <i>«Эммануил»</i>\n«С нами Бог» (Мф 1:23): строфу завершает имя — Иисус присутствует с людьми как Человек (Евр 2:14–17).\n▫️ <b>second birth</b> — <i>«второе рождение»</i>\n«Born to give them second birth» — рождение свыше (Ин 3:3–8): гимн завершается новой жизнью.\n\n━━━━━━━━━━━━━━━\n\n<b>🌟 Главная весть гимна</b>\nРождество у Уэсли — примирение Бога и грешников и вступление Царя мира, Который «в плоти сокрыт» и приносит второе рождение.\n\n<b><i>«Ибо ныне родился вам в городе Давидовом Спаситель, Который есть Христос Господь»</i></b>\n<b>Луки 2:11</b>\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — непосредственно с английского (HA&M, 1861), буквальный, не песнопевческий.\n#ХристианскиеГимны #ИсторияГимнов #HarkTheHerald #Рождество",
+        "expected_plain_text": "🎵 Слушайте! Ангелы вещают\nHark! The Herald Angels Sing\n\n✍️ Слова: Чарльз Уэсли (1739), ред. Дж. Уайтфилда\n🎼 Музыка: Ф. Мендельсон (1840), аранж. У. Каммингса\n\n━━━━━━━━━━━━━━━\n\n📜 История гимна\nПервоначальный гимн Ч. Уэсли (1739) — десять коротких строф; современное начало дал Дж. Уайтфилд (1753). Строка «With th’ angelic host proclaim» вошла в 1760 году, форму трёх куплетов с припевом закрепил «Hymns Ancient & Modern» (1861).\n\nМелодия Мендельсона (Festgesang, 1840) рождественской не была: в 1855 У. Каммингс адаптировал её с припевом — и соединение стало классическим.\n\n━━━━━━━━━━━━━━━\n\n📖 Полный текст и русский перевод\nСовременная певческая редакция: три восьмистишия с припевом, припев повторяется полностью.\n\n🕯 I\nHark! the herald-angels sing,\n“Glory to the new-born King,”\nPeace on earth, and mercy mild,\nGod and sinners reconciled!\nJoyful, all ye nations, rise,\nJoin the triumph of the skies;\nWith the angelic host proclaim,\n“Christ is born in Bethlehem!”\nHark! the herald-angels sing,\n“Glory to the new-born King.”\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\nМир на земле и милость кроткая,\nБог и грешники примирились!\nРадуйтесь, все народы, восстаньте,\nПрисоединитесь к торжеству небес;\nС воинством ангелов провозгласите:\n«Христос родился в Вифлееме!»\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n🕯 II\nChrist, by highest heaven adored,\nChrist, the everlasting Lord,\nLate in time behold Him come,\nOffspring of a virgin’s womb.\nVeiled in flesh the Godhead see;\nHail, the Incarnate Deity!\nPleased as Man with man to dwell,\nJesus, our Emmanuel.\nHark! the herald-angels sing,\n“Glory to the new-born King.”\nХристос, высшими небесами чтимый,\nХристос, Господь вечный;\nВ полноте времени смотрите — Он пришёл,\nОтрасль девического чрева.\nВ плоти сокрытого Бога узрите;\nПриветствуйте Воплощённое Божество!\nДоволен Он, как Человек, с людьми пребывать,\nИисус, наш Эммануил.\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n🕯 III\nHail, the heaven-born Prince of Peace!\nHail, the Sun of Righteousness!\nLight and Life to all He brings,\nRisen with healing in His wings.\nMild He lays His glory by,\nBorn that man no more may die,\nBorn to raise the sons of earth,\nBorn to give them second birth.\nHark! the herald-angels sing,\n“Glory to the new-born King.”\nПривет, небесрождённый Князь мира!\nПривет, Сын Праведности!\nСвет и жизнь всем Он приносит,\nВосстав с исцелением в крылах.\nКротостно Он оставляет славу Свою,\nРождённый, чтобы человек не умирал более,\nРождённый поднять сынов земли,\nРождённый дать им второе рождение.\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n━━━━━━━━━━━━━━━\n\n📚 Разбор слов и богословского содержания\n▫️ reconciled — «примирились»\nПримирение названо уже в первой строфе: рождение — не сценка, а событие примирения (2 Кор 5:18–19). Строка Уэсли; Уайтфилд заменил первое двустишие.\n▫️ Emmanuel — «Эммануил»\n«С нами Бог» (Мф 1:23): строфу завершает имя — Иисус присутствует с людьми как Человек (Евр 2:14–17).\n▫️ second birth — «второе рождение»\n«Born to give them second birth» — рождение свыше (Ин 3:3–8): гимн завершается новой жизнью.\n\n━━━━━━━━━━━━━━━\n\n🌟 Главная весть гимна\nРождество у Уэсли — примирение Бога и грешников и вступление Царя мира, Который «в плоти сокрыт» и приносит второе рождение.\n\n«Ибо ныне родился вам в городе Давидовом Спаситель, Который есть Христос Господь»\nЛуки 2:11\n\n━━━━━━━━━━━━━━━\n\nℹ️ Русский перевод — непосредственно с английского (HA&M, 1861), буквальный, не песнопевческий.\n#ХристианскиеГимны #ИсторияГимнов #HarkTheHerald #Рождество",
         "expected_entities": [
           {
             "type": "bold",
@@ -366,108 +367,108 @@
           {
             "type": "italic",
             "offset": 628,
-            "length": 89,
+            "length": 90,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 719,
+            "offset": 720,
             "length": 4,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 724,
+            "offset": 725,
             "length": 303,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 1345,
+            "offset": 1346,
             "length": 5,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 1351,
-            "length": 262,
+            "offset": 1352,
+            "length": 298,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 1897,
+            "offset": 1972,
             "length": 6,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 1904,
-            "length": 283,
+            "offset": 1979,
+            "length": 319,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 2494,
+            "offset": 2643,
             "length": 41,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 2539,
+            "offset": 2688,
             "length": 10,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 2552,
+            "offset": 2701,
             "length": 13,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 2718,
+            "offset": 2867,
             "length": 8,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 2729,
+            "offset": 2878,
             "length": 10,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 2845,
+            "offset": 2994,
             "length": 12,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 2860,
+            "offset": 3009,
             "length": 17,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 2989,
+            "offset": 3138,
             "length": 22,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3138,
+            "offset": 3287,
             "length": 81,
             "url": null
           },
           {
             "type": "italic",
-            "offset": 3138,
+            "offset": 3287,
             "length": 81,
             "url": null
           },
           {
             "type": "bold",
-            "offset": 3220,
+            "offset": 3369,
             "length": 9,
             "url": null
           }

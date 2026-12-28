@@ -5,7 +5,7 @@ Owner: Wave 3 / issue #69
 
 This inventory is enforced by `tests/test_http_client_inventory.py` in both directions: the test fails when a constructor appears in a file this document does not record, and it fails when this document records a file whose constructor count no longer matches the code. A direct `httpx.Client()` constructor is allowed only when its lifecycle and operation semantics are recorded below, with a count. Reusable provider classes must use `HttpClientOwner`; they may own one persistent client or borrow an injected client, but may not construct a client per request.
 
-The inventory is 31 reviewed constructors: 18 in `src/` across 13 modules and 13 in reviewed one-shot scripts. Until 2026-10-22 this document claimed that `src/` had no constructor outside `platforms/http.py` while the test silently allowed 16 more in 11 modules: the rule was not the rule the code obeyed, and nothing compared the two.
+The inventory is 32 reviewed constructors: 19 in `src/` across 13 modules and 13 in reviewed one-shot scripts. Until 2026-10-22 this document claimed that `src/` had no constructor outside `platforms/http.py` while the test silently allowed 16 more in 11 modules: the rule was not the rule the code obeyed, and nothing compared the two.
 
 ## Reusable library paths
 
@@ -39,7 +39,7 @@ bounded retry; an ambiguous mutation gets zero transport retries and one attempt
 | `src/video_channel_manager/telegram_channel_discovery.py` | 1 | safe reads | Owned-or-borrowed client with bounded safe-read retries; only `getMe`, `getChat`, `getChatMember` are dispatched. |
 | `src/video_channel_manager/telegram_custom_emoji_harvest.py` | 1 | safe reads | Bounded public-page harvest with `retries=2`, redirects disabled, closed only when owned. |
 | `src/video_channel_manager/telegram_historical_media.py` | 1 | safe reads | `_build_acquisition_client()` builds one bounded acquisition client (redirects on, explicit timeouts) that the caller closes. |
-| `src/video_channel_manager/telegram_multichannel_transport.py` | 4 | safe reads plus ambiguous mutations | Two preflight clients with bounded safe-read retries and two publisher clients with `MUTATION_TRANSPORT_RETRIES == 0`; each closes only when owned. |
+| `src/video_channel_manager/telegram_multichannel_transport.py` | 5 | safe reads plus ambiguous mutations | Two preflight clients with bounded safe-read retries and three publisher clients (standard message, rich message, poll/photo) with `MUTATION_TRANSPORT_RETRIES == 0`; each closes only when owned. |
 | `src/video_channel_manager/telegram_multichannel_audio.py` | 1 | ambiguous mutation | `sendAudio` multipart client: exact MP3/JPEG bytes, channel identity and rich Telegram entities checked before one zero-retry POST; closed only when owned; ambiguous outcomes are may_exist. |
 | `src/video_channel_manager/telegram_multichannel_video.py` | 1 | ambiguous mutation | `sendVideo` client with `MUTATION_TRANSPORT_RETRIES == 0`, closed only when owned. |
 | `src/video_channel_manager/telegram_research_public_permalink_probe.py` | 1 | safe reads | Bounded public-page recovery scan with `retries=2` and redirects disabled. |

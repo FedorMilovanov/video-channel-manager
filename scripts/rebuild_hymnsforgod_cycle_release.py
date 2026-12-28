@@ -59,7 +59,11 @@ from video_channel_manager.telegram_multichannel_release import (  # noqa: E402
     GenericReleaseQueue,
     load_release,
 )
-from video_channel_manager.telegram_multichannel_transport import render_message_payload  # noqa: E402
+from video_channel_manager.telegram_html_entities import parse_telegram_html  # noqa: E402
+from video_channel_manager.telegram_multichannel_transport import (  # noqa: E402
+    render_message_payload,
+    render_rich_message_payload,
+)
 
 CYCLE_DIRS = (
     ROOT / "content/telegram/hymnsforgod/cycle-2027-01-christmas",
@@ -113,7 +117,11 @@ def build_items(base_release: dict, redate_days: int = 0) -> list[dict]:
         raw = paths[publication_id].read_bytes()
         post = json.loads(raw)
         html_text = post["telegram_html_text"].replace("<br>", "\n")
-        payload = render_message_payload(profile, publication_id=publication_id, html_text=html_text)
+        plain_text, _ = parse_telegram_html(html_text)
+        if len(plain_text) > 4096:
+            payload = render_rich_message_payload(profile, publication_id=publication_id, html_text=html_text)
+        else:
+            payload = render_message_payload(profile, publication_id=publication_id, html_text=html_text)
         scheduled_at = item["scheduled_at"]
         if redate_days:
             stamp = datetime.fromisoformat(scheduled_at) + timedelta(days=redate_days)
