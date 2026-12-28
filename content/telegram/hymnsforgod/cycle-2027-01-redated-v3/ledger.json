@@ -1,7 +1,7 @@
 {
   "schema_name": "video-channel-manager.telegram-generic-publication-ledger",
   "schema_version": 1,
-  "release_digest": "sha256:1fd6a96fe846a3f5280668b1edf9aea54a119a568dd54d488c35158b0075a88a",
+  "release_digest": "sha256:e40a4c4dcc2d081859255a536548d3e18629ba06d8ff2ab5f724f63495a06ec6",
   "release_id": "hymns-cycle-2027-01-christmas-v1",
   "project_key": "lord-god-strength",
   "channel_username": "@hymnsforgod",
@@ -30,7 +30,7 @@
     },
     "hymnsforgod-adeste-fideles": {
       "publication_id": "hymnsforgod-adeste-fideles",
-      "provider_payload_sha256": "sha256:35f4f26e2f1be37c9169c5b42c9a9bf93bda50041c9a1a7e08c1877a427e992b",
+      "provider_payload_sha256": "sha256:92aef7f6a17e0d2e68d90f387e3963ec428651e6f2974f76719bd54a36c55ec8",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
@@ -51,7 +51,7 @@
     },
     "hymnsforgod-hark-herald-angels": {
       "publication_id": "hymnsforgod-hark-herald-angels",
-      "provider_payload_sha256": "sha256:6392ef1605f0166b8cc73009305ca09dc5bd792c96bc0da8b8080ad940db562c",
+      "provider_payload_sha256": "sha256:9ea0e928e9f37677cc801067fdd6792bec98604d3fbcc3329ca98de92749fa8c",
       "state": "pending",
       "provider_effect": "impossible",
       "intent_id": null,
