@@ -25,6 +25,7 @@ HISTORICAL_CHRISTMAS_SUCCESSOR_2_WORKFLOW = WORKFLOWS_DIR / "lordchrist-historic
 # HymnsForGod lane shares the protected state branch (state/lordchrist-telegram)
 # and therefore the same serialized writer lock.
 HYMNSFORGOD_WORKFLOW = WORKFLOWS_DIR / "hymnsforgod-scheduled-poster.yml"
+HYMNSFORGOD_SN_WORKFLOW = WORKFLOWS_DIR / "hymnsforgod-silent-night-articles-poster.yml"
 EXPECTED_LOCK_PARTICIPANTS = {
     WORKFLOW,
     RECOVERY_WORKFLOW,
@@ -42,6 +43,7 @@ EXPECTED_LOCK_PARTICIPANTS = {
     HISTORICAL_CHRISTMAS_SUCCESSOR_WORKFLOW,
     HISTORICAL_CHRISTMAS_SUCCESSOR_2_WORKFLOW,
     HYMNSFORGOD_WORKFLOW,
+    HYMNSFORGOD_SN_WORKFLOW,
 }
 
 

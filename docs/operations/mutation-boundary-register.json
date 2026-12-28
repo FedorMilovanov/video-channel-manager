@@ -17,7 +17,8 @@
     ".github/workflows/milovi-telegram-feed-publisher.yml",
     ".github/workflows/svodka-canary.yml",
     ".github/workflows/svodka-scheduled-publisher.yml",
-    ".github/workflows/hymnsforgod-scheduled-poster.yml"
+    ".github/workflows/hymnsforgod-scheduled-poster.yml",
+    ".github/workflows/hymnsforgod-silent-night-articles-poster.yml"
   ],
   "baseline_commit": "0f3062212745def6775b80b59085fede3ce68d48",
   "boundaries": [
