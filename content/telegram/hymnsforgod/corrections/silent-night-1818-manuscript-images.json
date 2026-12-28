@@ -1,0 +1,42 @@
+{
+  "schema_name": "video-channel-manager.hymnsforgod-correction-images",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-silent-night-1818",
+  "purpose": "Varied images for the full-text rich correction of the already published short Silent Night post (https://t.me/hymnsforgod/192): one manuscript, one historic site, one autograph score. Preparation only: no provider write is performed by this manifest.",
+  "placement_token": "{{silent-night-image:<token>}} on its own line in the correction HTML is replaced by the rich media block at correction build time and removed from visible text.",
+  "images": [
+    {
+      "token": "01-mohr-autograph-1820-1825",
+      "file": "assets/silent-night-1818/01-mohr-autograph-1820-1825.jpg",
+      "prepared_file_sha256": "sha256:20cda44258496ac963f676e6efa64ef1a811744648fd8850837abdf4c05f23d7",
+      "depicts": "Autograph score of Stille Nacht in Joseph Mohr's hand, voice and guitar version; inscribed 'Melodie von Fr. Xav. Gruber' (top right) and 'Text von Joseph Mohr, Coadjutor 1816' (bottom left)",
+      "date": "ca. 1820-1825 (text dated 1816 by Mohr); identified 1995",
+      "holder": "Salzburg Museum, BIB HS 1814-97",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Autograph_Mohr_Stille_Nacht.png",
+      "credit_line": "Joseph Mohr autograph, Salzburg Museum (BIB HS 1814-97), via Wikimedia Commons",
+      "license_note": "Public domain (Creative Commons Public Domain Mark 1.0 on the Commons file; identified as free of known restrictions including related rights). Prepared file is a JPEG re-encode of the Commons PNG at native resolution."
+    },
+    {
+      "token": "02-stille-nacht-kapelle-oberndorf",
+      "file": "assets/silent-night-1818/02-stille-nacht-kapelle-oberndorf.jpg",
+      "prepared_file_sha256": "sha256:a0a2e907fca6c3c9f56e82e7198d6e1fdec0aa811a55a69be146080f7cef0641",
+      "depicts": "Silent Night Chapel (Stille-Nacht-Kapelle) in Oberndorf in winter, on the site of the former St Nicholas Church where the carol was first performed on 24 December 1818",
+      "date": "Chapel inaugurated 15 August 1937; former church demolished 1913 after flood damage and relocation of the town",
+      "holder": "Stille Nacht Museum Oberndorf (site photograph)",
+      "source_url": "https://www.stille-nacht-museum.at/kapelle/",
+      "credit_line": "Stille Nacht Chapel, Oberndorf — photo: Stille Nacht Museum Oberndorf",
+      "license_note": "Photograph downloaded from the museum website; credit and source link are carried in the post caption and image credit line. Verify rights before any commercial reuse."
+    },
+    {
+      "token": "03-gruber-autograph-full-score",
+      "file": "assets/silent-night-1818/03-gruber-autograph-full-score.jpg",
+      "prepared_file_sha256": "sha256:a16c720a423b6e37de3edaec2950e362a24314358d1a81384163d1abb4e7b751",
+      "depicts": "Autograph full score by Franz Gruber headed 'Langsam. Weihnachtslied' with horn in D, violins, viola, voices and organ",
+      "date": "19th century autograph copies by Gruber (surviving: II, IV, V, VII)",
+      "holder": "Stille Nacht Archiv Hallein (Gruber autographs II, IV, V) / Salzburg Museum (VII)",
+      "source_url": "https://stillenacht.at/en/text-and-music",
+      "credit_line": "Franz Gruber autograph, Stille Nacht Gesellschaft (stillenacht.at)",
+      "license_note": "Digitization of a public-domain manuscript downloaded from stillenacht.at; credit and source link are carried in the post caption and image credit line. Verify rights before any commercial reuse."
+    }
+  ]
+}
