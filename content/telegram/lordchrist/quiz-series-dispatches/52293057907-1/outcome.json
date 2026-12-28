@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "lordchrist-quiz-s05-reformation-holidays",
+  "provider_payload_sha256": "sha256:8dab35be4f888fc2c59e2b7a70d65af3d0d1b0f98df4e9b5e67a3889dbebd57e",
+  "intent_id": "protected-git-v1-9543b18ceb9cc8df64cd3d0b2eb71a1f",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "lordchrist-quiz-s05-reformation-holidays",
+    "provider_payload_sha256": "sha256:8dab35be4f888fc2c59e2b7a70d65af3d0d1b0f98df4e9b5e67a3889dbebd57e",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "message_id": 1677,
+    "message_url": "https://t.me/lordchrist/1677",
+    "verified_at_utc": "2026-12-28T12:17:11.250703Z",
+    "provider_effect": "verified"
+  }
+}
