@@ -159,7 +159,8 @@ def test_s06_s07_history_gate_enforces_strict_sequential_activation(
     with pytest.raises(ValueError, match="unavailable: lordchrist-quiz-series-06"):
         q.check_future_quiz_history("lordchrist-quiz-series-07", s07_rel, tmp_path)
 
-    # HOLD forbids real ledger initialization until owner explicitly lifts HOLD.
+    # Unpinned/synthetic test release differs from the committed PR #1419 runtime
+    # and remains blocked by EditorialExecutionHold.
     with pytest.raises(EditorialExecutionHold):
         initialize_ledger(s06_rel)
 
@@ -179,3 +180,27 @@ def test_s06_s07_history_gate_enforces_strict_sequential_activation(
     # Once S06 closes too, S07 passes history check sequentially without burst.
     save_ledger(s06_ledger_path, _published_ledger(s06_rel, msg_base=3000))
     q.check_future_quiz_history("lordchrist-quiz-series-07", s07_rel, tmp_path)
+
+
+def test_s06_s07_committed_owner_publish_first_releases_pass_execution_hold() -> None:
+    from video_channel_manager.telegram_editorial_hold import (
+        require_execution_not_held,
+        require_quiz_target_not_held,
+    )
+
+    for sid in ("lordchrist-quiz-series-06", "lordchrist-quiz-series-07"):
+        res = q.validate_series(sid, require_release_authorized=True, require_execution_authorized=True)
+        assert res["release_authorized"] is True
+        release = q.load_quiz_release(q.series_runtime_path(sid))
+        require_execution_not_held(release)
+        ledger = initialize_ledger(release)
+        assert len(ledger.entries) == 10
+        require_quiz_target_not_held(
+            channel_username=release.channel_username,
+            chat_id=release.chat_id,
+            poll_type="quiz",
+            payload=release.items[0].payload,
+        )
+        tampered = release.model_copy(update={"release_id": f"{sid}-v99", "digest": "sha256:" + "0" * 64})
+        with pytest.raises(EditorialExecutionHold):
+            require_execution_not_held(tampered)

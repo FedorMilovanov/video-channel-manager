@@ -799,6 +799,69 @@ def validate_batch_calendar(calendar: QuoteBatchCalendar, queue: QuoteBatchQueue
         raise ValueError("calendar must cover the exact batch in queue order")
 
 
+def preview_quote_batch_append(
+    old_queue: QuoteBatchQueue,
+    old_calendar: QuoteBatchCalendar,
+    old_ledger: QuoteBatchLedger,
+    new_queue: QuoteBatchQueue,
+    new_calendar: QuoteBatchCalendar,
+) -> QuoteBatchLedger:
+    """Build an inert append-only ledger preview; never write state or authorize a send.
+
+    The caller must independently verify content admission and all ancestor and
+    cross-track no-replay checks. A production transition additionally requires
+    the writer lock, a fresh exact protected-state comparison, and atomic durable
+    replacement of the pinned queue, review and ledger; this preview alone is
+    deliberately not wired to any writer.
+    """
+    old_queue = QuoteBatchQueue.model_validate(old_queue.model_dump(mode="json"))
+    new_queue = QuoteBatchQueue.model_validate(new_queue.model_dump(mode="json"))
+    old_calendar = QuoteBatchCalendar.model_validate(old_calendar.model_dump(mode="json"))
+    new_calendar = QuoteBatchCalendar.model_validate(new_calendar.model_dump(mode="json"))
+    old_ledger = QuoteBatchLedger.model_validate(old_ledger.model_dump(mode="json"))
+    validate_batch_calendar(old_calendar, old_queue)
+    validate_batch_calendar(new_calendar, new_queue)
+
+    if old_queue.model_dump(exclude={"posts"}) != new_queue.model_dump(exclude={"posts"}):
+        raise ValueError("append cannot change release or predecessor identity")
+    size = len(old_queue.posts)
+    if len(new_queue.posts) <= size or new_queue.posts[:size] != old_queue.posts:
+        raise ValueError("append must preserve every existing post and add at least one")
+    if new_calendar.slots[:size] != old_calendar.slots:
+        raise ValueError("append cannot change an existing scheduled slot")
+    if (
+        old_ledger.release_id != old_queue.release_id
+        or old_ledger.project_key != old_queue.project_key
+        or old_ledger.channel_username != old_queue.channel_username
+        or old_ledger.predecessor_queue_digest != old_queue.predecessor_queue_digest
+        or old_ledger.predecessor_ledger_sha256 != old_queue.predecessor_ledger_sha256
+        or old_ledger.queue_digest != old_queue.digest
+        or set(old_ledger.entries) != {post.publication_id for post in old_queue.posts}
+    ):
+        raise ValueError("append requires the exact existing ledger and queue")
+
+    pending_seen = False
+    for post in old_queue.posts:
+        entry = old_ledger.entries[post.publication_id]
+        if entry.payload_sha256 != post.payload_sha256:
+            raise ValueError("append cannot change an existing payload or receipt")
+        if entry.state == "pending" and entry.provider_effect == "impossible":
+            pending_seen = True
+        elif entry.state in {"published", "skipped"} and not pending_seen:
+            continue
+        else:
+            raise ValueError("append blocked by unresolved or out-of-order ledger entry")
+
+    entries = {key: entry.model_copy(deep=True) for key, entry in old_ledger.entries.items()}
+    for post in new_queue.posts[size:]:
+        entries[post.publication_id] = LedgerEntry(
+            publication_id=post.publication_id, payload_sha256=post.payload_sha256
+        )
+    return QuoteBatchLedger.model_validate(
+        {**old_ledger.model_dump(mode="json"), "queue_digest": new_queue.digest, "entries": entries}
+    )
+
+
 def quote_calendar_boundary_block_reason(calendar_slots: Any) -> str | None:
     """Keep unproved cross-release midday boundaries non-authorizing.
 
