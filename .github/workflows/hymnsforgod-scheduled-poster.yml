@@ -125,21 +125,18 @@ jobs:
             echo "requires_writer=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          cmp "$RELEASE_PATH" "$STATE_DIR/$LEDGER_RELATIVE_PATH" || {
-            echo "::notice::in-state release copy differs; no-op"
+          cmp -s "$RELEASE_PATH" "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json" || {
+            echo "::notice::in-state release copy differs or is missing; no-op"
             echo "requires_writer=false" >> "$GITHUB_OUTPUT"
             exit 0
           }
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" >/dev/null
-          # cmp above compares against the ledger path itself by mistake-proof:
-          # the in-state release copy lives next to the ledger.
-          python - "$STATE_DIR/$LEDGER_RELATIVE_PATH" "$RELEASE_PATH" <<'PY'
+          python - "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json" "$RELEASE_PATH" <<'PY'
           import sys
           from pathlib import Path
           state_release = Path(sys.argv[1])
-          if state_release.exists():
-              assert state_release.read_bytes() == Path(sys.argv[2]).read_bytes(), "in-state release differs"
+          assert state_release.exists() and state_release.read_bytes() == Path(sys.argv[2]).read_bytes(), "in-state release differs"
           PY
           decision="$(python -m video_channel_manager.telegram_publication_freshness admission \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
@@ -320,6 +317,8 @@ jobs:
           echo "EVIDENCE_DIR=$evidence" >> "$GITHUB_ENV"
 
       - name: Re-prove exact main and persisted intent
+        id: reprove
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -335,7 +334,64 @@ jobs:
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
           [[ "$INTENT_SHA" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
+      - name: Resolve blocked pre-send intent as confirmed absent
+        if: steps.reprove.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git_state() {
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$auth" >&2
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
+          }
+          [[ ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.json" \
+            && ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" ]] || {
+            echo "dispatch claim or lease already exists; pre-send confirmed_absent resolution is forbidden" >&2
+            exit 3
+          }
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$INTENT_SHA" ]]
+          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from video_channel_manager.telegram_evidence import parse_evidence
+          from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
+          from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+
+          envelope = GenericDispatchEnvelope.model_validate(
+              parse_evidence(Path(os.environ["ENVELOPE_PATH"]).read_text(encoding="utf-8"))
+          )
+          outcome = GenericProviderOutcome(
+              schema_name="video-channel-manager.telegram-generic-provider-outcome",
+              schema_version=1,
+              publication_id=envelope.publication_id,
+              provider_payload_sha256=envelope.provider_payload_sha256,
+              intent_id=envelope.intent_id,
+              provider_effect="confirmed_absent",
+              retryable=True,
+              error="Pre-send exact-main/CI/intent reproof failed before Telegram send; no provider mutation was attempted.",
+              receipt=None,
+          )
+          Path(os.environ["OUTCOME_PATH"]).write_text(outcome.model_dump_json(indent=2) + "\n", encoding="utf-8")
+          PY
+          python -m video_channel_manager.telegram_multichannel_cli apply-outcome \
+            --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" --envelope "$ENVELOPE_PATH" --outcome "$OUTCOME_PATH"
+          cp "$OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" commit -m "Resolve blocked HymnsForGod scheduled intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
+          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
+            --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
+          echo "Pre-send reproof failed before provider mutation; confirmed_absent outcome persisted." >&2
+          exit 3
+
       - name: Send exactly one hymn study
+        if: steps.reprove.outcome == 'success'
         id: send
         env:
           GH_TOKEN: ${{ github.token }}
@@ -357,11 +413,12 @@ jobs:
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           if [[ "$status" != "0" ]]; then
             python3 - <<'PYEOF'
-          import json, re
+          import re
           try:
               text = open(".runtime/send.stdout", encoding="utf-8").read()
               match = re.search(r'"provider_effect":\s*"([^"]+)"', text)
               if match:
+                  print(f"::warning::HymnsForGod send-once exited non-zero with provider_effect={match.group(1)}")
           except OSError:
               pass
           PYEOF
@@ -652,6 +709,8 @@ jobs:
 
       - name: Re-prove exact main and persisted intent
         if: inputs.operation == 'publish'
+        id: reprove
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -667,8 +726,64 @@ jobs:
           python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
           [[ "$INTENT_SHA" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
+      - name: Resolve blocked pre-send intent as confirmed absent
+        if: inputs.operation == 'publish' && steps.reprove.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git_state() {
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$auth" >&2
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
+          }
+          [[ ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.json" \
+            && ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" ]] || {
+            echo "dispatch claim or lease already exists; pre-send confirmed_absent resolution is forbidden" >&2
+            exit 3
+          }
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$INTENT_SHA" ]]
+          [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from video_channel_manager.telegram_evidence import parse_evidence
+          from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
+          from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+
+          envelope = GenericDispatchEnvelope.model_validate(
+              parse_evidence(Path(os.environ["ENVELOPE_PATH"]).read_text(encoding="utf-8"))
+          )
+          outcome = GenericProviderOutcome(
+              schema_name="video-channel-manager.telegram-generic-provider-outcome",
+              schema_version=1,
+              publication_id=envelope.publication_id,
+              provider_payload_sha256=envelope.provider_payload_sha256,
+              intent_id=envelope.intent_id,
+              provider_effect="confirmed_absent",
+              retryable=True,
+              error="Pre-send exact-main/CI/intent reproof failed before Telegram send; no provider mutation was attempted.",
+              receipt=None,
+          )
+          Path(os.environ["OUTCOME_PATH"]).write_text(outcome.model_dump_json(indent=2) + "\n", encoding="utf-8")
+          PY
+          python -m video_channel_manager.telegram_multichannel_cli apply-outcome \
+            --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" --envelope "$ENVELOPE_PATH" --outcome "$OUTCOME_PATH"
+          cp "$OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" commit -m "Resolve blocked HymnsForGod manual intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
+          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
+            --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
+          echo "Pre-send reproof failed before provider mutation; confirmed_absent outcome persisted." >&2
+          exit 3
+
       - name: Send exactly one hymn study
-        if: inputs.operation == 'publish'
+        if: inputs.operation == 'publish' && steps.reprove.outcome == 'success'
         id: send
         env:
           GH_TOKEN: ${{ github.token }}
@@ -690,11 +805,12 @@ jobs:
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           if [[ "$status" != "0" ]]; then
             python3 - <<'PYEOF'
-          import json, re
+          import re
           try:
               text = open(".runtime/send.stdout", encoding="utf-8").read()
               match = re.search(r'"provider_effect":\s*"([^"]+)"', text)
               if match:
+                  print(f"::warning::HymnsForGod send-once exited non-zero with provider_effect={match.group(1)}")
           except OSError:
               pass
           PYEOF

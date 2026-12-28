@@ -7,8 +7,11 @@ though the publisher failed. These tests execute the real shell from the workflo
 a stub command instead of trying to reason about them.
 """
 
+import ast
 import re
 import subprocess
+import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -182,6 +185,277 @@ def test_downstream_outcome_steps_run_when_send_exits_nonzero(
                 assert "!cancelled()" in cond
                 return
     raise AssertionError(f"{step_name!r} not found in {workflow_name}")
+
+
+def _job_step(filename: str, job_name: str, name: str) -> str:
+    workflow = yaml.safe_load((WORKFLOWS / filename).read_text(encoding="utf-8"))
+    for step in workflow["jobs"][job_name].get("steps", []):
+        if step.get("name") == name:
+            return step["run"]
+    raise AssertionError(f"step not found: {filename}:{job_name}: {name}")
+
+
+@pytest.mark.parametrize("job_name", ["scheduled-publish", "manual-control"])
+@pytest.mark.parametrize("stub_status", ["1", "6"])
+def test_hymnsforgod_send_preserves_nonzero_exit_and_parses_inline_python(
+    tmp_path: Path, job_name: str, stub_status: str
+) -> None:
+    """Both HymnsForGod send steps must preserve exact exit status and run valid python3."""
+    script = _job_step("hymnsforgod-scheduled-poster.yml", job_name, "Send exactly one hymn study")
+    (tmp_path / ".runtime").mkdir(parents=True, exist_ok=True)
+    out = tmp_path / "out.txt"
+    out.touch()
+
+    env = {
+        "PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin",
+        "GITHUB_OUTPUT": str(out),
+        "STUB_STATUS": stub_status,
+        "GH_TOKEN": "x",
+        "LORDCHRIST_TELEGRAM_BOT_TOKEN": "x",
+    }
+    for name in re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", script):
+        env.setdefault(name, "x")
+
+    stub_prefix = 'python() { printf \'{"provider_effect": "may_exist"}\\n\'; echo "provider failed" >&2; return "$STUB_STATUS"; }\n'
+    result = subprocess.run(
+        ["bash", "-e", "-c", stub_prefix + script],
+        cwd=tmp_path,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == int(stub_status), result.stderr
+    assert f"exit_code={stub_status}" in out.read_text(encoding="utf-8")
+    assert "provider_effect=may_exist" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job_name", "step_name", "send_step_id", "output_key"),
+    [
+        (
+            "hymnsforgod-scheduled-poster.yml",
+            "scheduled-publish",
+            "Archive provider outcome before state transition",
+            "send",
+            "exit_code",
+        ),
+        (
+            "hymnsforgod-scheduled-poster.yml",
+            "scheduled-publish",
+            "Apply exact outcome and verify protected state",
+            "send",
+            "exit_code",
+        ),
+        (
+            "hymnsforgod-scheduled-poster.yml",
+            "manual-control",
+            "Archive provider outcome before state transition",
+            "send",
+            "exit_code",
+        ),
+        (
+            "hymnsforgod-scheduled-poster.yml",
+            "manual-control",
+            "Apply exact outcome and verify protected state",
+            "send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-quiz-series-04-poster.yml",
+            "exact-control-plane",
+            "Archive exact provider outcome before state mutation",
+            "send",
+            "status",
+        ),
+        (
+            "lordchrist-quiz-series-04-poster.yml",
+            "exact-control-plane",
+            "Apply exact outcome and persist terminal or blocking state",
+            "send",
+            "status",
+        ),
+        (
+            "milovi-telegram-feed-publisher.yml",
+            "exact-control-plane",
+            "Archive exact provider outcome before state mutation",
+            "send",
+            "status",
+        ),
+        (
+            "milovi-telegram-feed-publisher.yml",
+            "exact-control-plane",
+            "Apply exact outcome and persist terminal or blocking state",
+            "send",
+            "status",
+        ),
+        (
+            "lordchrist-shorts4-publisher.yml",
+            "four-video-single-writer",
+            "Archive exact provider outcome to allow safe reconciliation",
+            "send",
+            "status",
+        ),
+        (
+            "lordchrist-shorts4-publisher.yml",
+            "four-video-single-writer",
+            "Apply receipt or conservative uncertain-effect blocker",
+            "send",
+            "status",
+        ),
+        (
+            "lordchrist-historical-christmas-poster.yml",
+            "historical-christmas",
+            "Archive exact historical provider outcome before durable result mutation",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-christmas-poster.yml",
+            "historical-christmas",
+            "Apply archived historical outcome",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-archival-successor-poster.yml",
+            "historical-archival-successor",
+            "Archive exact historical provider outcome before durable result mutation",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-archival-successor-poster.yml",
+            "historical-archival-successor",
+            "Apply archived historical outcome",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-archival-successor-2-poster.yml",
+            "historical-archival-successor-2",
+            "Archive exact historical provider outcome before durable result mutation",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-archival-successor-2-poster.yml",
+            "historical-archival-successor-2",
+            "Apply archived historical outcome",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-christmas-successor-poster.yml",
+            "historical-christmas-successor",
+            "Archive exact historical provider outcome before durable result mutation",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-christmas-successor-poster.yml",
+            "historical-christmas-successor",
+            "Apply archived historical outcome",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-christmas-successor-2-poster.yml",
+            "historical-christmas-successor-2",
+            "Archive exact historical provider outcome before durable result mutation",
+            "historical_send",
+            "exit_code",
+        ),
+        (
+            "lordchrist-historical-christmas-successor-2-poster.yml",
+            "historical-christmas-successor-2",
+            "Apply archived historical outcome",
+            "historical_send",
+            "exit_code",
+        ),
+    ],
+)
+def test_multichannel_and_historical_downstream_steps_run_when_send_exits_nonzero(
+    workflow_name: str, job_name: str, step_name: str, send_step_id: str, output_key: str
+) -> None:
+    """All multichannel and historical archive/apply steps must run on non-zero send exit."""
+    workflow = yaml.safe_load((WORKFLOWS / workflow_name).read_text(encoding="utf-8"))
+    for step in workflow["jobs"][job_name].get("steps", []):
+        if step.get("name") == step_name:
+            cond = str(step.get("if") or "")
+            assert f"steps.{send_step_id}.outcome == 'success'" not in cond
+            assert f"steps.{send_step_id}.outputs.{output_key} != ''" in cond
+            assert "!cancelled()" in cond or "always()" in cond
+            return
+    raise AssertionError(f"{step_name!r} not found in {workflow_name}:{job_name}")
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job_name", "step_name"),
+    [
+        ("svodka-canary.yml", "canary", "Archive exact provider outcome before state mutation"),
+        ("svodka-canary.yml", "canary", "Apply and persist exact provider outcome"),
+        ("svodka-scheduled-publisher.yml", "publish-next", "Archive exact provider outcome before state mutation"),
+        ("svodka-scheduled-publisher.yml", "publish-next", "Apply and persist exact scheduled provider outcome"),
+    ],
+)
+def test_svodka_downstream_steps_run_when_send_is_not_skipped(
+    workflow_name: str, job_name: str, step_name: str
+) -> None:
+    workflow = yaml.safe_load((WORKFLOWS / workflow_name).read_text(encoding="utf-8"))
+    for step in workflow["jobs"][job_name].get("steps", []):
+        if step.get("name") == step_name:
+            cond = str(step.get("if") or "")
+            assert "steps.send.outcome == 'success'" not in cond
+            assert "steps.send.outcome != 'skipped'" in cond
+            assert "!cancelled()" in cond
+            return
+    raise AssertionError(f"{step_name!r} not found in {workflow_name}:{job_name}")
+
+
+def test_all_workflow_inline_python_heredocs_parse_cleanly() -> None:
+    """Every inline Python heredoc in .github/workflows/*.yml must be syntactically valid."""
+    heredoc_re = re.compile(r"python3?\b[^\n]*<<\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
+    failures: list[str] = []
+    parsed_count = 0
+
+    for workflow_path in sorted(WORKFLOWS.glob("*.yml")):
+        workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
+        for job_name, job in (workflow.get("jobs") or {}).items():
+            for step in job.get("steps", []):
+                run = step.get("run")
+                if not isinstance(run, str):
+                    continue
+                lines = run.splitlines()
+                idx = 0
+                while idx < len(lines):
+                    match = heredoc_re.search(lines[idx])
+                    if not match:
+                        idx += 1
+                        continue
+                    delimiter = match.group(1)
+                    idx += 1
+                    body_lines: list[str] = []
+                    while idx < len(lines) and lines[idx].strip() != delimiter:
+                        body_lines.append(lines[idx])
+                        idx += 1
+                    if idx >= len(lines):
+                        failures.append(
+                            f"{workflow_path.name}:{job_name}:{step.get('name')}: unterminated heredoc {delimiter!r}"
+                        )
+                        break
+                    code = textwrap.dedent("\n".join(body_lines))
+                    try:
+                        ast.parse(code, filename=f"{workflow_path.name}:{job_name}")
+                        parsed_count += 1
+                    except SyntaxError as exc:
+                        failures.append(
+                            f"{workflow_path.name}:{job_name}:{step.get('name')}: {exc.msg} (line {exc.lineno})"
+                        )
+                    idx += 1
+
+    assert parsed_count > 0
+    assert not failures, "\n".join(failures)
 
 
 def test_legendary_poet_max_publication_lag_within_runtime_cap() -> None:
