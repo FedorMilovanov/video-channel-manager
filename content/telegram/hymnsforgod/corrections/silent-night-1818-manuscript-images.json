@@ -2,7 +2,7 @@
   "schema_name": "video-channel-manager.hymnsforgod-correction-images",
   "schema_version": 1,
   "publication_id": "hymnsforgod-silent-night-1818",
-  "purpose": "Manuscript images for the full-text rich correction of the already published short Silent Night post (https://t.me/hymnsforgod/192). Preparation only: no provider write is performed by this manifest.",
+  "purpose": "Varied images for the full-text rich correction of the already published short Silent Night post (https://t.me/hymnsforgod/192): one manuscript, one historic site, one autograph score. Preparation only: no provider write is performed by this manifest.",
   "placement_token": "{{silent-night-image:<token>}} on its own line in the correction HTML is replaced by the rich media block at correction build time and removed from visible text.",
   "images": [
     {
@@ -17,8 +17,19 @@
       "license_note": "Public domain (Creative Commons Public Domain Mark 1.0 on the Commons file; identified as free of known restrictions including related rights). Prepared file is a JPEG re-encode of the Commons PNG at native resolution."
     },
     {
-      "token": "02-gruber-autograph-full-score",
-      "file": "assets/silent-night-1818/02-gruber-autograph-full-score.jpg",
+      "token": "02-stille-nacht-kapelle-oberndorf",
+      "file": "assets/silent-night-1818/02-stille-nacht-kapelle-oberndorf.jpg",
+      "prepared_file_sha256": "sha256:a0a2e907fca6c3c9f56e82e7198d6e1fdec0aa811a55a69be146080f7cef0641",
+      "depicts": "Silent Night Chapel (Stille-Nacht-Kapelle) in Oberndorf in winter, on the site of the former St Nicholas Church where the carol was first performed on 24 December 1818",
+      "date": "Chapel inaugurated 15 August 1937; former church demolished 1913 after flood damage and relocation of the town",
+      "holder": "Stille Nacht Museum Oberndorf (site photograph)",
+      "source_url": "https://www.stille-nacht-museum.at/kapelle/",
+      "credit_line": "Stille Nacht Chapel, Oberndorf — photo: Stille Nacht Museum Oberndorf",
+      "license_note": "Photograph downloaded from the museum website; credit and source link are carried in the post caption and image credit line. Verify rights before any commercial reuse."
+    },
+    {
+      "token": "03-gruber-autograph-full-score",
+      "file": "assets/silent-night-1818/03-gruber-autograph-full-score.jpg",
       "prepared_file_sha256": "sha256:a16c720a423b6e37de3edaec2950e362a24314358d1a81384163d1abb4e7b751",
       "depicts": "Autograph full score by Franz Gruber headed 'Langsam. Weihnachtslied' with horn in D, violins, viola, voices and organ",
       "date": "19th century autograph copies by Gruber (surviving: II, IV, V, VII)",
@@ -26,17 +37,6 @@
       "source_url": "https://stillenacht.at/en/text-and-music",
       "credit_line": "Franz Gruber autograph, Stille Nacht Gesellschaft (stillenacht.at)",
       "license_note": "Digitization of a public-domain manuscript downloaded from stillenacht.at; credit and source link are carried in the post caption and image credit line. Verify rights before any commercial reuse."
-    },
-    {
-      "token": "03-gruber-autograph-choral",
-      "file": "assets/silent-night-1818/03-gruber-autograph-choral.jpg",
-      "prepared_file_sha256": "sha256:716b66c8ad01e0d97816c6567a98655a411b6b6afa8a7f34cbaaca8df8d14b77",
-      "depicts": "Autograph by Franz Gruber headed 'Moderato. Sopran und Alto Solo' with choral continuation and guitar accompaniment; Salzburg museum stamp",
-      "date": "19th century autograph by Gruber",
-      "holder": "Salzburg museum collections (autograph VII tradition)",
-      "source_url": "https://imslp.org/wiki/Stille_Nacht,_heilige_Nacht,_H.145_(Gruber,_Franz_Xaver)",
-      "credit_line": "Franz Gruber autograph via IMSLP",
-      "license_note": "Digitization of a public-domain manuscript via IMSLP thumbnail; credit and source link are carried in the post caption and image credit line. Verify rights before any commercial reuse."
     }
   ]
 }
