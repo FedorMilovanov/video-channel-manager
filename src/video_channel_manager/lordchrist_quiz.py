@@ -1139,7 +1139,9 @@ def preview_future_series_v2_cutover(
     if as_of.tzinfo is None or as_of.utcoffset() is None:
         raise ValueError("future quiz v2 preview timestamp must be timezone-aware")
 
-    validate_series(series_id, require_execution_authorized=True, release_version=1)
+    # Preview is read-only: require reviewed content, not permission to execute.
+    # Activation separately preserves its v1 and v2 execution-authorization gates.
+    validate_series(series_id, require_release_authorized=True, release_version=1)
     _, old = _load_series_bundle(series_id, release_version=1)
     ledger = _parse_quiz_ledger(ledger_snapshot)
     verify_ledger_against_release(ledger, old)
@@ -1246,6 +1248,9 @@ def activate_future_series_v2_cutover(
     if v2_runtime_file.is_symlink() or not v2_runtime_file.is_file():
         raise ValueError("separately authorized future v2 runtime is required")
     v2_series = load_quiz_series(v2_spec_file)
+    # Preserve activation's original v1 execution gate; only the standalone
+    # read-only preview is exempt from execution authorization.
+    validate_series(series_id, require_execution_authorized=True, release_version=1)
     candidate, projected = preview_future_series_v2_cutover(
         series_id,
         raw,

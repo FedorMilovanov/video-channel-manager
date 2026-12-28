@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -967,4 +968,60 @@ def test_quiz_dispatch_admission_is_single_use_and_exactly_bound(
     with pytest.raises(EditorialExecutionHold, match="does not match the verified claim"):
         transport._consume_quiz_dispatch_admission(
             token=unconsumed, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+        )
+
+
+def test_v2_preview_and_activation_authorization_boundaries(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    state, quiz_dir = sequential_rollout
+    series_id = "lordchrist-quiz-series-06"
+    runtime = _activate_quiz(quiz_dir, series_id)
+    ledger = _pending_ledger(runtime)
+    snapshot = (ledger.model_dump_json(indent=2) + "\n").encode("utf-8")
+    snapshot_sha = "sha256:" + hashlib.sha256(snapshot).hexdigest()
+    v2_series = quiz.load_quiz_series(quiz.series_spec_path("lordchrist-quiz-series-06"))
+
+    candidate, projected = quiz.preview_future_series_v2_cutover(
+        "lordchrist-quiz-series-06",
+        snapshot,
+        expected_ledger_sha256=snapshot_sha,
+        v2_series=v2_series,
+        as_of=runtime.items[0].scheduled_at - timedelta(days=1),
+    )
+
+    assert candidate.release_id == "lordchrist-quiz-series-06-v2"
+    assert projected.release_id == "lordchrist-quiz-series-06-v2"
+    assert all(entry.state == "pending" for entry in projected.entries.values())
+
+    # Activation retains the v1 execution gate even though standalone preview does not.
+    _write_quiz_ledger(state, series_id, terminal=False)
+    ledger_path = state / quiz.series_ledger_relative_path(series_id)
+    protected_snapshot = ledger_path.read_bytes()
+    protected_sha = "sha256:" + hashlib.sha256(protected_snapshot).hexdigest()
+    shutil.copy2(quiz.series_spec_path(series_id), quiz.series_v2_spec_path(series_id))
+    shutil.copy2(quiz.series_runtime_path(series_id), quiz.series_v2_runtime_path(series_id))
+    confirm = f"ACTIVATE-QUIZ-V2:@lordchrist:{series_id}:sha256:{'0' * 64}:{protected_sha}"
+    with pytest.raises(EditorialExecutionHold, match="exact active-series"):
+        quiz.activate_future_series_v2_cutover(
+            series_id,
+            state,
+            confirm=confirm,
+            as_of=runtime.items[0].scheduled_at - timedelta(days=1),
+        )
+    assert ledger_path.read_bytes() == protected_snapshot
+
+    runtime_path = quiz.series_runtime_path(series_id)
+    unauthorized = json.loads(runtime_path.read_text(encoding="utf-8"))
+    unauthorized["release_authorized"] = False
+    for field in ("reviewed_candidate_sha256", "reviewed_publication_id", "reviewed_by", "reviewed_at"):
+        unauthorized[field] = None
+    runtime_path.write_text(json.dumps(unauthorized), encoding="utf-8")
+    with pytest.raises(ValueError, match="not authorized for the exact reviewed candidate"):
+        quiz.preview_future_series_v2_cutover(
+            "lordchrist-quiz-series-06",
+            snapshot,
+            expected_ledger_sha256=snapshot_sha,
+            v2_series=v2_series,
+            as_of=runtime.items[0].scheduled_at - timedelta(days=1),
         )
