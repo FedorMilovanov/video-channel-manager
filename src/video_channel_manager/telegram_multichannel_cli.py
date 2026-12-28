@@ -60,6 +60,8 @@ from video_channel_manager.telegram_multichannel_transport import (
     GenericTargetProof,
     LocalMediaUnavailable,
     TelegramApiError,
+    discard_quiz_dispatch_admission,
+    issue_quiz_dispatch_admission,
     preflight_channel,
     send_message_once,
     send_photo_once,
@@ -396,6 +398,7 @@ def _send_exact_payload(
     *,
     now: datetime | None = None,
     quiz_execution: QuizRolloutExecution | None = None,
+    dispatch_admission: str | None = None,
 ) -> GenericProviderOutcome:
     # A prior intent may already have had an effect; HOLD must not fabricate
     # a no-effect outcome that would clear the conservative may_exist state.
@@ -445,6 +448,8 @@ def _send_exact_payload(
                     token=token,
                     now=now,
                     quiz_execution=quiz_execution,
+                    dispatch_envelope=envelope,
+                    dispatch_admission=dispatch_admission,
                 )
         elif isinstance(item.payload, GenericPhotoPayload):
             receipt = send_photo_once(profile, envelope.target, item.payload, token=token, now=now)
@@ -794,7 +799,7 @@ def _consume_protected_generic_intent(
     ledger_path: Path,
     ledger: GenericPublicationLedger,
     envelope: GenericDispatchEnvelope,
-) -> None:
+) -> str:
     # Old unresolved intents predate durable consumption evidence. They are
     # recovery-only: absence of a claim file cannot prove absence of a POST.
     if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
@@ -829,7 +834,7 @@ def _consume_protected_generic_intent(
     if committed_ledger != ledger or committed_dispatch != envelope:
         raise ValueError("Telegram dispatch differs from committed ledger or envelope")
     verify_persisted_intent(release, committed_ledger, committed_dispatch)
-    consume_dispatch_claim(
+    return consume_dispatch_claim(
         root,
         profile.state_branch,
         root / evidence_rel / "claim.json",
@@ -880,8 +885,9 @@ def _send_persisted_once(
             raise ValueError("audio dispatch requires the exact committed intent envelope")
         if intent_path.is_symlink() or _load_model(intent_path, GenericDispatchEnvelope) != envelope:
             raise ValueError("audio dispatch differs from the committed intent envelope")
+    claim_commit: str | None = None
     if state_root is None:
-        _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
+        claim_commit = _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
     claim.parent.mkdir(parents=True, exist_ok=True)
     try:
         with claim.open("x", encoding="utf-8", newline="\n") as handle:
@@ -895,22 +901,46 @@ def _send_persisted_once(
     # An interrupted or losing process retains its claim and cannot send again.
     if state_root is not None:
         _persist_remote_audio_state(state_root, profile, "claim", claim)
-    if quiz_execution is None:
-        outcome = _send_exact_payload(profile, release, ledger, envelope)
-    else:
-        outcome = _send_exact_payload(profile, release, ledger, envelope, quiz_execution=quiz_execution)
-    if outcome.intent_id != envelope.intent_id:
-        raise ValueError("new Telegram outcome is not bound to the consumed intent")
-    # Persist the canonical result before exporting it to the workflow handoff.
-    _write_atomic_outcome(result_path, outcome)
-    if state_root is not None:
-        # The immutable result and its ledger transition become visible together.
-        # If commit/push fails, retain the local result and the remote claim.
-        apply_provider_outcome(ledger, envelope, outcome)
-        save_ledger(ledger_path, ledger, expected_revision=ledger_revision)
-        _persist_remote_audio_state(state_root, profile, "outcome", result_path, ledger_path)
-    _write_atomic_outcome(outcome_path, outcome)
-    return outcome
+
+    dispatch_admission: str | None = None
+    try:
+        if quiz_execution is not None:
+            if claim_commit is None:
+                raise EditorialExecutionHold("sequential QUIZ dispatch requires the exact protected claim commit")
+            dispatch_admission = issue_quiz_dispatch_admission(
+                quiz_execution=quiz_execution,
+                envelope=envelope,
+                claim_commit=claim_commit,
+            )
+
+        if quiz_execution is None:
+            outcome = _send_exact_payload(profile, release, ledger, envelope)
+        else:
+            outcome = _send_exact_payload(
+                profile,
+                release,
+                ledger,
+                envelope,
+                quiz_execution=quiz_execution,
+                dispatch_admission=dispatch_admission,
+            )
+        if outcome.intent_id != envelope.intent_id:
+            raise ValueError("new Telegram outcome is not bound to the consumed intent")
+        # Persist the canonical result before exporting it to the workflow handoff.
+        _write_atomic_outcome(result_path, outcome)
+        if state_root is not None:
+            # The immutable result and its ledger transition become visible together.
+            # If commit/push fails, retain the local result and the remote claim.
+            apply_provider_outcome(ledger, envelope, outcome)
+            save_ledger(ledger_path, ledger, expected_revision=ledger_revision)
+            _persist_remote_audio_state(state_root, profile, "outcome", result_path, ledger_path)
+        _write_atomic_outcome(outcome_path, outcome)
+        return outcome
+    finally:
+        if dispatch_admission is not None:
+            # A mocked adapter, freshness return, crash, or validation error must
+            # not leave a capability that a later call in this process can reuse.
+            discard_quiz_dispatch_admission(dispatch_admission)
 
 
 def main() -> int:

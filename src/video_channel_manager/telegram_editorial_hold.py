@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
+    from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+    from video_channel_manager.telegram_multichannel_transport import GenericPollPayload, GenericTargetProof
 
 RETIRED_SERIES_IDS = frozenset({"lordchrist-quiz-series-01", "lordchrist-quiz-series-02"})
 RETIRED_ONE_OFF_IDS = frozenset({"lordchrist-quiz-city-of-palms", "lordchrist-quiz-book-without-gods-name"})
@@ -121,6 +123,73 @@ class QuizRolloutExecution:
             quiz.check_future_quiz_history(self.series_id, release, self.state_checkout)
         except ValueError as exc:
             raise EditorialExecutionHold(f"quiz rollout is not sequentially activated: {exc}") from exc
+
+    def require_dispatch(
+        self,
+        *,
+        envelope: GenericDispatchEnvelope | None,
+        payload: GenericPollPayload,
+        target: GenericTargetProof,
+    ) -> str:
+        """Require the exact durable attempt before a sequential provider call.
+
+        A release/activation context alone is content admission, not permission
+        to replay a poll.  The transport therefore also binds the payload and
+        target to one persisted envelope and verifies the existing claim and
+        lease witness.  This reuses the current recovery machinery; it does not
+        create another journal or authorize a new attempt.  The returned claim
+        commit is only a binding witness; transport still requires a separate
+        process-local, single-use admission.
+        """
+        from video_channel_manager import lordchrist_quiz as quiz
+        from video_channel_manager.lordchrist_quiz_future_recovery import verify_protected_future_claim
+        from video_channel_manager.telegram_multichannel_cli import _local_dispatch_paths
+
+        committed = _load_authorized_rollout_release(self.series_id)
+        if committed is None:
+            raise EditorialExecutionHold("quiz rollout committed release is unavailable")
+        require_not_historical_quiz(committed)
+        self.require(committed)
+        if envelope is None:
+            raise EditorialExecutionHold("sequential QUIZ transport requires the exact persisted dispatch envelope")
+        item = next(
+            (candidate for candidate in committed.items if candidate.publication_id == envelope.publication_id), None
+        )
+        if (
+            item is None
+            or envelope.release_id != committed.release_id
+            or envelope.release_digest != committed.digest
+            or envelope.project_key != committed.project_key
+            or envelope.channel_username.casefold() != committed.channel_username.casefold()
+            or envelope.profile_sha256 != committed.profile_sha256
+            or envelope.sequence != item.sequence
+            or envelope.provider_payload_sha256 != item.payload.provider_payload_sha256
+            or envelope.target != target
+            or payload.poll_type != "quiz"
+            or item.payload.model_dump(mode="json") != payload.model_dump(mode="json")
+        ):
+            raise EditorialExecutionHold("quiz rollout transport differs from the exact persisted dispatch")
+        ledger_path = self.state_checkout / quiz.series_ledger_relative_path(self.series_id)
+        claim, result_path = _local_dispatch_paths(ledger_path, envelope)
+        try:
+            if result_path.exists() or result_path.is_symlink():
+                raise EditorialExecutionHold("quiz rollout outcome already exists; reconcile without replay")
+            if (
+                claim.is_symlink()
+                or not claim.is_file()
+                or claim.read_text(encoding="utf-8").strip() != envelope.model_dump_json()
+            ):
+                raise EditorialExecutionHold("quiz rollout local claim is missing or differs from the exact intent")
+            _head, claim_commit = verify_protected_future_claim(
+                state_checkout=self.state_checkout,
+                release=committed,
+                dispatch=envelope,
+            )
+            return claim_commit
+        except EditorialExecutionHold:
+            raise
+        except (OSError, ValueError) as exc:
+            raise EditorialExecutionHold(f"quiz rollout dispatch claim is not verified: {exc}") from exc
 
 
 def _load_authorized_rollout_release(series_id: str) -> GenericReleaseQueue | None:

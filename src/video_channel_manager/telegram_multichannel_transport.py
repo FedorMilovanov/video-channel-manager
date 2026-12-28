@@ -3,9 +3,12 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import secrets
+import threading
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -16,7 +19,11 @@ from video_channel_manager.lordchrist_quiz_trainer import (
     require_quiz_trainer_payload,
 )
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile
-from video_channel_manager.telegram_editorial_hold import QuizRolloutExecution, require_quiz_target_not_held
+from video_channel_manager.telegram_editorial_hold import (
+    EditorialExecutionHold,
+    QuizRolloutExecution,
+    require_quiz_target_not_held,
+)
 from video_channel_manager.telegram_html_entities import (
     GenericMessageEntity,
     message_entities_match,
@@ -25,9 +32,81 @@ from video_channel_manager.telegram_html_entities import (
 from video_channel_manager.telegram_models import DEFAULT_API_BASE, ProviderEffect
 from video_channel_manager.telegram_transport import TelegramApiError, _api_call, _result_dict
 
+if TYPE_CHECKING:
+    from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
+
 READ_ONLY_TRANSPORT_RETRIES = 2
 MUTATION_TRANSPORT_RETRIES = 0
 _PREVIEWABLE_URL_RE = re.compile(r"(?i)(?:https?://|www\.)\S+")
+
+
+@dataclass(frozen=True)
+class _QuizDispatchAdmission:
+    """Process-local capability for one already-committed protected claim."""
+
+    series_id: str
+    release_digest: str
+    envelope_sha256: str
+    claim_commit: str
+
+
+_QUIZ_DISPATCH_ADMISSIONS: dict[str, _QuizDispatchAdmission] = {}
+_QUIZ_DISPATCH_ADMISSION_LOCK = threading.Lock()
+
+
+def issue_quiz_dispatch_admission(
+    *,
+    quiz_execution: QuizRolloutExecution,
+    envelope: GenericDispatchEnvelope,
+    claim_commit: str,
+) -> str:
+    """Issue an opaque send capability after the protected claim is committed.
+
+    This capability is deliberately process-local.  It is not serialized into
+    an envelope, receipt, claim, or outcome, so a crash or a new process cannot
+    reconstruct it from durable evidence.
+    """
+    if re.fullmatch(r"[0-9a-f]{40}", claim_commit) is None:
+        raise ValueError("quiz dispatch admission requires the exact claim commit")
+    token = secrets.token_urlsafe(32)
+    admission = _QuizDispatchAdmission(
+        series_id=quiz_execution.series_id,
+        release_digest=quiz_execution.release_digest,
+        envelope_sha256=hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest(),
+        claim_commit=claim_commit,
+    )
+    with _QUIZ_DISPATCH_ADMISSION_LOCK:
+        _QUIZ_DISPATCH_ADMISSIONS[token] = admission
+    return token
+
+
+def discard_quiz_dispatch_admission(token: str) -> None:
+    """Revoke an admission that did not reach the provider boundary."""
+    with _QUIZ_DISPATCH_ADMISSION_LOCK:
+        _QUIZ_DISPATCH_ADMISSIONS.pop(token, None)
+
+
+def _consume_quiz_dispatch_admission(
+    *,
+    token: str | None,
+    quiz_execution: QuizRolloutExecution,
+    envelope: GenericDispatchEnvelope,
+    claim_commit: str,
+) -> None:
+    """Atomically consume a capability bound to the verified protected claim."""
+    if token is None:
+        raise EditorialExecutionHold("sequential QUIZ transport requires a single-use dispatch admission")
+    envelope_sha256 = hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest()
+    with _QUIZ_DISPATCH_ADMISSION_LOCK:
+        admission = _QUIZ_DISPATCH_ADMISSIONS.pop(token, None)
+    if (
+        admission is None
+        or admission.series_id != quiz_execution.series_id
+        or admission.release_digest != quiz_execution.release_digest
+        or admission.envelope_sha256 != envelope_sha256
+        or admission.claim_commit != claim_commit
+    ):
+        raise EditorialExecutionHold("sequential QUIZ dispatch admission does not match the verified claim")
 
 
 class LocalMediaUnavailable(ValueError):
@@ -1254,15 +1333,32 @@ def send_poll_once(
     client: httpx.Client | None = None,
     now: datetime | None = None,
     quiz_execution: QuizRolloutExecution | None = None,
+    dispatch_envelope: GenericDispatchEnvelope | None = None,
+    dispatch_admission: str | None = None,
 ) -> GenericSendReceipt:
-    # This transport can be called directly, without the release CLI.
-    require_quiz_target_not_held(
-        channel_username=target.channel_username,
-        chat_id=target.chat_id,
-        poll_type=payload.poll_type,
-        payload=payload,
-        quiz_execution=quiz_execution,
-    )
+    # This transport can be called directly, without the release CLI.  Sequential
+    # QUIZ releases additionally require the exact durable attempt and a
+    # process-local capability issued by the persisted-claim transaction.  A
+    # context or an existing claim alone is not permission to replay a payload.
+    if quiz_execution is None:
+        if dispatch_envelope is not None or dispatch_admission is not None:
+            raise EditorialExecutionHold("sequential QUIZ dispatch evidence requires its exact execution context")
+        require_quiz_target_not_held(
+            channel_username=target.channel_username,
+            chat_id=target.chat_id,
+            poll_type=payload.poll_type,
+            payload=payload,
+        )
+    else:
+        claim_commit = quiz_execution.require_dispatch(
+            envelope=dispatch_envelope, payload=payload, target=target
+        )
+        _consume_quiz_dispatch_admission(
+            token=dispatch_admission,
+            quiz_execution=quiz_execution,
+            envelope=cast("GenericDispatchEnvelope", dispatch_envelope),
+            claim_commit=claim_commit,
+        )
     _require_provider_write_authorized(profile)
     target_check_now = now or datetime.now(tz=UTC)
     _verified_target(profile, target, target_check_now)

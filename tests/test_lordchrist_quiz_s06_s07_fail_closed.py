@@ -671,3 +671,300 @@ def test_cli_stale_skip_threads_explicit_context(
     assert isinstance(execution, QuizRolloutExecution)
     assert execution.series_id == "lordchrist-quiz-series-06"
     assert execution.release_digest == runtime.digest
+
+
+def _prepare_s06_offline_intent(
+    sequential_rollout: tuple[Path, Path],
+) -> tuple[Path, Path, GenericReleaseQueue, QuizRolloutExecution, Path, object, object, object]:
+    """Build a real protected intent in the isolated offline Git fixture."""
+    from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
+
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    now = runtime.items[0].scheduled_at
+    target = _target(runtime, now)
+    ledger = _pending_ledger(runtime)
+    prepared = prepare_next(
+        profile,
+        runtime,
+        ledger,
+        run_id="12345",
+        run_attempt="1",
+        github_sha="a" * 40,
+        github_workflow_sha="b" * 40,
+        mode="manual",
+        target=target,
+        expected_publication_id=runtime.items[0].publication_id,
+        now=now,
+        quiz_execution=execution,
+    )
+    assert prepared.envelope is not None
+    envelope = prepared.envelope
+    ledger_path = state / quiz.series_ledger_relative_path("lordchrist-quiz-series-06")
+    save_ledger(ledger_path, ledger)
+    _ledger_rel, evidence_rel = dispatch_state_paths(
+        profile.project_key,
+        profile.state_branch,
+        runtime.release_id,
+        envelope.publication_id,
+        envelope.workflow_run_id,
+        envelope.workflow_run_attempt,
+    )
+    dispatch_path = state / evidence_rel / "dispatch.json"
+    dispatch_path.parent.mkdir(parents=True, exist_ok=True)
+    dispatch_path.write_text(envelope.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    _git(state, "add", "-A")
+    _git(state, "commit", "--no-gpg-sign", "-m", "offline S06 intent")
+    _git(state, "push", "origin", "HEAD:refs/heads/state/lordchrist-telegram")
+    return state, quiz_dir, runtime, execution, ledger_path, envelope, target, profile
+
+
+def test_sequential_persisted_send_allows_local_cache_and_blocks_replay(
+    sequential_rollout: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager import telegram_multichannel_transport as transport
+
+    _state, _quiz_dir, runtime, execution, ledger_path, envelope, _target, profile = _prepare_s06_offline_intent(
+        sequential_rollout
+    )
+    monkeypatch.setenv(profile.bot_token_env, "offline-test-token")
+    monkeypatch.setattr(cli, "_token", lambda _profile: "offline-test-token")
+    monkeypatch.delenv("MAX_PUBLICATION_LAG_MINUTES", raising=False)
+    requests: list[httpx.Request] = []
+
+    def provider_error(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(500, request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(provider_error))
+    real_send = transport.send_poll_once
+
+    def mock_send(*args: object, **kwargs: object) -> object:
+        return real_send(*args, client=client, **kwargs)
+
+    monkeypatch.setattr(cli, "send_poll_once", mock_send)
+    real_exact = cli._send_exact_payload
+
+    def exact_at_envelope_time(*args: object, **kwargs: object) -> object:
+        return real_exact(*args, now=envelope.target.checked_at_utc, **kwargs)
+
+    monkeypatch.setattr(cli, "_send_exact_payload", exact_at_envelope_time)
+    try:
+        outcome = cli._send_persisted_once(
+            profile, runtime, ledger_path, envelope, tmp_path / "outcome.json", quiz_execution=execution
+        )
+    finally:
+        client.close()
+    assert outcome.provider_effect == "may_exist"
+    assert len(requests) == 1, outcome.error
+    local_claim, local_result = cli._local_dispatch_paths(ledger_path, envelope)
+    assert local_claim.is_file() and local_result.is_file()
+
+    # The canonical local result is recovery evidence, never a new send grant.
+    with pytest.raises(ValueError, match=r"outcome already exists|intent already claimed"):
+        cli._send_persisted_once(
+            profile, runtime, ledger_path, envelope, tmp_path / "second-outcome.json", quiz_execution=execution
+        )
+    assert len(requests) == 1
+
+
+def test_sequential_state_witness_rejects_unrelated_untracked_file(
+    sequential_rollout: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager import telegram_multichannel_cli as cli
+
+    _state, _quiz_dir, runtime, execution, ledger_path, envelope, _target, profile = _prepare_s06_offline_intent(
+        sequential_rollout
+    )
+    (Path(execution.state_checkout) / "unrelated-untracked.txt").write_text(
+        "not protected evidence\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(cli, "_send_exact_payload", lambda *args, **kwargs: pytest.fail("provider must not be reached"))
+    with pytest.raises(EditorialExecutionHold, match="protected state"):
+        cli._send_persisted_once(
+            profile, runtime, ledger_path, envelope, tmp_path / "outcome.json", quiz_execution=execution
+        )
+
+
+def test_sequential_direct_transport_requires_persisted_envelope(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    state, quiz_dir = sequential_rollout
+    runtime = _activate_quiz(quiz_dir, "lordchrist-quiz-series-06")
+    execution = _execution("lordchrist-quiz-series-06", quiz_dir, state)
+    now = runtime.items[0].scheduled_at
+    target = _target(runtime, now)
+    profile = load_channel_profile(quiz.PROFILE_PATH)
+    calls: list[httpx.Request] = []
+
+    def unexpected_http(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(500, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(unexpected_http)) as client:
+        with pytest.raises(EditorialExecutionHold, match="persisted dispatch envelope"):
+            send_poll_once(
+                profile,
+                target,
+                runtime.items[0].payload,
+                token="test-only",
+                client=client,
+                now=now,
+                quiz_execution=execution,
+            )
+    assert calls == []
+
+
+def test_sequential_claimed_direct_transport_cannot_replay_without_admission(
+    sequential_rollout: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager.telegram_multichannel_state import load_ledger
+
+    _state, _quiz_dir, runtime, execution, ledger_path, envelope, target, profile = _prepare_s06_offline_intent(
+        sequential_rollout
+    )
+    monkeypatch.setenv(profile.bot_token_env, "offline-test-token")
+    monkeypatch.setattr(cli, "_token", lambda _profile: "offline-test-token")
+    cli._consume_protected_generic_intent(profile, runtime, ledger_path, load_ledger(ledger_path, runtime), envelope)
+    local_claim, local_result = cli._local_dispatch_paths(ledger_path, envelope)
+    local_claim.parent.mkdir(parents=True, exist_ok=True)
+    local_claim.write_text(envelope.model_dump_json() + "\n", encoding="utf-8")
+    calls: list[httpx.Request] = []
+
+    def unexpected_http(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(500, request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(unexpected_http)) as client:
+        for _attempt in range(2):
+            with pytest.raises(EditorialExecutionHold, match="single-use dispatch admission"):
+                send_poll_once(
+                    profile,
+                    target,
+                    runtime.items[0].payload,
+                    token="test-only",
+                    client=client,
+                    now=target.checked_at_utc,
+                    quiz_execution=execution,
+                    dispatch_envelope=envelope,
+                )
+    with pytest.raises(EditorialExecutionHold, match="requires its exact execution context"):
+        send_poll_once(
+            profile,
+            target,
+            runtime.items[0].payload,
+            token="test-only",
+            client=client,
+            now=target.checked_at_utc,
+            dispatch_envelope=envelope,
+        )
+    assert calls == []
+    assert not local_result.exists()
+
+
+def test_sequential_dispatch_rejects_unavailable_release_and_mismatched_envelope(
+    sequential_rollout: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _state, _quiz_dir, runtime, execution, _ledger_path, envelope, target, _profile = _prepare_s06_offline_intent(
+        sequential_rollout
+    )
+    original_loader = hold._load_authorized_rollout_release
+    monkeypatch.setattr(hold, "_load_authorized_rollout_release", lambda _series_id: None)
+    with pytest.raises(EditorialExecutionHold, match="committed release is unavailable"):
+        execution.require_dispatch(envelope=None, payload=runtime.items[0].payload, target=target)
+
+    monkeypatch.setattr(hold, "_load_authorized_rollout_release", original_loader)
+    wrong_envelope = envelope.model_copy(update={"release_digest": "sha256:" + "0" * 64})
+    with pytest.raises(EditorialExecutionHold, match="differs from the exact persisted dispatch"):
+        execution.require_dispatch(envelope=wrong_envelope, payload=runtime.items[0].payload, target=target)
+
+
+def test_sequential_dispatch_claim_fail_closed_branches(
+    sequential_rollout: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from video_channel_manager import telegram_multichannel_cli as cli
+
+    _state, _quiz_dir, runtime, execution, ledger_path, envelope, target, _profile = _prepare_s06_offline_intent(
+        sequential_rollout
+    )
+    local_claim, local_result = cli._local_dispatch_paths(ledger_path, envelope)
+    local_claim.parent.mkdir(parents=True, exist_ok=True)
+    local_result.write_text("{}\n", encoding="utf-8")
+    with pytest.raises(EditorialExecutionHold, match="outcome already exists"):
+        execution.require_dispatch(envelope=envelope, payload=runtime.items[0].payload, target=target)
+
+    local_result.unlink()
+    with pytest.raises(EditorialExecutionHold, match="local claim is missing"):
+        execution.require_dispatch(envelope=envelope, payload=runtime.items[0].payload, target=target)
+
+    local_claim.write_text(envelope.model_dump_json() + "\n", encoding="utf-8")
+
+    def broken_verify(**_kwargs: object) -> tuple[str, str]:
+        raise ValueError("offline claim failure")
+
+    monkeypatch.setattr(
+        "video_channel_manager.lordchrist_quiz_future_recovery.verify_protected_future_claim", broken_verify
+    )
+    with pytest.raises(EditorialExecutionHold, match="claim is not verified"):
+        execution.require_dispatch(envelope=envelope, payload=runtime.items[0].payload, target=target)
+
+
+def test_quiz_dispatch_admission_is_single_use_and_exactly_bound(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    from dataclasses import replace
+
+    from video_channel_manager import telegram_multichannel_transport as transport
+
+    _state, _quiz_dir, _runtime, execution, _ledger_path, envelope, _target, _profile = _prepare_s06_offline_intent(
+        sequential_rollout
+    )
+    claim_commit = "a" * 40
+    token = transport.issue_quiz_dispatch_admission(
+        quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+    )
+    transport._consume_quiz_dispatch_admission(
+        token=token, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+    )
+    with pytest.raises(EditorialExecutionHold, match="does not match the verified claim"):
+        transport._consume_quiz_dispatch_admission(
+            token=token, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+        )
+
+    with pytest.raises(ValueError, match="exact claim commit"):
+        transport.issue_quiz_dispatch_admission(
+            quiz_execution=execution, envelope=envelope, claim_commit="not-a-commit"
+        )
+
+    wrong_execution = replace(execution, series_id="lordchrist-quiz-series-07")
+    wrong_release = replace(execution, release_digest="sha256:" + "1" * 64)
+    wrong_envelope = envelope.model_copy(update={"release_digest": "sha256:" + "2" * 64})
+    for wrong_context, candidate_envelope, candidate_commit in (
+        (wrong_execution, envelope, claim_commit),
+        (wrong_release, envelope, claim_commit),
+        (execution, wrong_envelope, claim_commit),
+        (execution, envelope, "b" * 40),
+    ):
+        candidate = transport.issue_quiz_dispatch_admission(
+            quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+        )
+        with pytest.raises(EditorialExecutionHold, match="does not match the verified claim"):
+            transport._consume_quiz_dispatch_admission(
+                token=candidate,
+                quiz_execution=wrong_context,
+                envelope=candidate_envelope,
+                claim_commit=candidate_commit,
+            )
+
+    unconsumed = transport.issue_quiz_dispatch_admission(
+        quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+    )
+    transport.discard_quiz_dispatch_admission(unconsumed)
+    with pytest.raises(EditorialExecutionHold, match="does not match the verified claim"):
+        transport._consume_quiz_dispatch_admission(
+            token=unconsumed, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+        )
