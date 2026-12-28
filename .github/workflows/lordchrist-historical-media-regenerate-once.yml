@@ -1,0 +1,88 @@
+name: LordChrist historical archival v2 regenerate once
+
+# One-off closure regeneration: re-acquires all 16 exhibits, re-renders, and
+# commits the deterministic closure (render receipt, revision packages and
+# preflights, rendered media) back to the dispatched branch. Needed whenever
+# the acquisition manifest changes, because revision packages embed the
+# manifest git blob SHA. Steady-state verification remains the read-only
+# lordchrist-historical-media-materialize.yml workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lordchrist-historical-archival-v2-regenerate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regenerate-archival-v2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: src
+      MANIFEST_PATH: content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json
+      ACQUISITION_DIR: .runtime/lordchrist-historical-media-v2-regenerate
+    steps:
+      - name: Check out dispatched branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install deterministic archival runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          python -m pip install --disable-pip-version-check -e '.[dev,milovi-gap-read]'
+          python -m pip install --disable-pip-version-check \
+            -r requirements/milovi-photo-publisher.txt
+          command -v pdftoppm
+
+      - name: Re-acquire and deterministically reproduce all 16 exhibits
+        shell: bash
+        run: |
+          set +e
+          rm -rf "$ACQUISITION_DIR"
+          python -m video_channel_manager.telegram_historical_media_materialize_v2 \
+            "$MANIFEST_PATH" \
+            --repo-root . \
+            --acquisition-dir "$ACQUISITION_DIR" \
+            > /tmp/lordchrist-archival-v2-regenerate.json 2> /tmp/lordchrist-archival-v2-regenerate.stderr
+          status=$?
+          set -e
+          cat /tmp/lordchrist-archival-v2-regenerate.stderr
+          if [[ "$status" != "0" ]]; then
+            grep -E '^[a-z0-9][a-z0-9-]*: ' /tmp/lordchrist-archival-v2-regenerate.stderr | while IFS= read -r line; do
+              echo "::error title=archival-acquire::$line"
+            done
+            exit "$status"
+          fi
+          cat /tmp/lordchrist-archival-v2-regenerate.json
+
+      - name: Commit regenerated closure to dispatched branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- \
+            content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json \
+            'content/telegram/lordchrist/historical-editorial/v1/v3/*/revision-package-v2-2026-09-09.json' \
+            'content/telegram/lordchrist/historical-editorial/v1/v3/*/revision-preflight-v2-2026-09-09.json' \
+            'content/telegram/lordchrist/historical-editorial/v1/v3/*/media/*'
+          if git diff --cached --quiet; then
+            echo "regenerated closure is identical; nothing to commit"
+            exit 0
+          fi
+          git diff --cached --stat
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "chore(archival): regenerate v2 closure after manifest change"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

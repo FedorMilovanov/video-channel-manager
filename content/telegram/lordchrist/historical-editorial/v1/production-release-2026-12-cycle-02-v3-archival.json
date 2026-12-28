@@ -88,42 +88,42 @@
     {
       "publication_id": "lordchrist-history-bunyan-bedford-prison-v3",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/bunyan-bedford-prison/revision-package-v2-2026-09-09.json",
-      "git_blob_sha": "a79860c9f2316165dd2ca19629c5380cdda8ba5c"
+      "git_blob_sha": "732060b4fae5d21fbd50063cfce0b15b950aca38"
     },
     {
       "publication_id": "lordchrist-history-judson-burmese-bible-v3",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/judson-burmese-bible/revision-package-v2-2026-09-09.json",
-      "git_blob_sha": "96e3634922051706d70827a5815c496575f2c680"
+      "git_blob_sha": "446c1b188859271ee3283e3faeee5d2d56125d3c"
     },
     {
       "publication_id": "lordchrist-history-spurgeon-cholera-1854-v3",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/spurgeon-cholera-1854/revision-package-v2-2026-09-09.json",
-      "git_blob_sha": "d150f886db9c59d7a11d1f862353dc039d8f55d4"
+      "git_blob_sha": "0f8543650455b9f392c12fe76e264da047fd645e"
     },
     {
       "publication_id": "lordchrist-history-carey-enquiry-missions-v3",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/carey-enquiry-missions/revision-package-v2-2026-09-09.json",
-      "git_blob_sha": "0053d578819b163de459d665d726297d350e3385"
+      "git_blob_sha": "8e0b0e5b0734de73e566d91da987dff54b97cadb"
     },
     {
       "publication_id": "lordchrist-history-fuller-gospel-worthy-v3",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/fuller-gospel-worthy/revision-package-v2-2026-09-09.json",
-      "git_blob_sha": "a6cd501fec10c0d028244045290afa5cb1f89b5a"
+      "git_blob_sha": "ab068e394d12c0a464bd7723f576ce3dc12244c7"
     },
     {
       "publication_id": "lordchrist-history-tyndale-new-testament-1526-v3",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/tyndale-new-testament-1526/revision-package-v2-2026-09-09.json",
-      "git_blob_sha": "fe405e641b95d204499bf5b928d26d4087e2e043"
+      "git_blob_sha": "0b4fbd30402911261ea919e5779aec47e4feb4a2"
     },
     {
       "publication_id": "lordchrist-history-stam-china-december-1934-v3",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/stam-china-december-1934/revision-package-v2-2026-09-09.json",
-      "git_blob_sha": "a4139ef809cf59ac898b97a82ed8c0410991742f"
+      "git_blob_sha": "ea326e98827f7a94eb6089c3911e862935b59eaf"
     },
     {
       "publication_id": "lordchrist-history-sattler-schleitheim-1527-v3",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/revision-package-v2-2026-09-09.json",
-      "git_blob_sha": "7101d9bd56e0be6e95ad179ce6bcbb33f031123b"
+      "git_blob_sha": "084b202d829ff7159792de167ca6b4672eb833ef"
     }
   ],
   "profile": {

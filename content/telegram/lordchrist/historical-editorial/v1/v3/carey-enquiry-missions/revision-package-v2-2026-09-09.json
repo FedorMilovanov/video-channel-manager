@@ -34,7 +34,7 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "49c889762b916e74ef1d865491a1eaf5f4bc3cdd"
+    "git_blob_sha": "9135f87375f07dbf99d2de254864031ec653e49a"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
@@ -60,7 +60,7 @@
       "depicts": "Archival exhibit for src-carey-enquiry-1792 derived from the exact pinned acquisition source.",
       "purpose": "Show the exact bound historical document or a deterministic page rendering of that source.",
       "claim_boundary": "The exhibit evidences only the bound source page and is not a reconstruction of events outside that document.",
-      "rights_basis": "1792 public-domain primary text, digitized and served by William Carey University as the source edition linked from its Carey Center Enquiry page.",
+      "rights_basis": "1792 public-domain primary text, digitized and served by William Carey University as the source edition linked from its Carey Center Enquiry page; acquired from the Wayback Machine raw capture (2024-02-08) of the university PDF because the careycenter subdomain TLS certificate expired (Dec 2026) and the live www host no longer serves the file (2025 captures are redesign redirects).",
       "attribution_text": "William Carey University, Carey Center; William Carey, An Enquiry, Leicester, 1792.",
       "transport_ready": false,
       "provider_write_performed": false

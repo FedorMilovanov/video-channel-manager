@@ -34,7 +34,7 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "49c889762b916e74ef1d865491a1eaf5f4bc3cdd"
+    "git_blob_sha": "9135f87375f07dbf99d2de254864031ec653e49a"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
@@ -84,7 +84,7 @@
       "depicts": "Archival exhibit for src-stam-frus-1934-v3 derived from the exact pinned acquisition source.",
       "purpose": "Show a bounded excerpt of the exact official diplomatic document tied to the historical chronology.",
       "claim_boundary": "The excerpt evidences only the text present in the pinned official document and does not upgrade later biographical details.",
-      "rights_basis": "Official U.S. Department of State FRUS 1934 volume distributed by the Office of the Historian; the exhibit is a deterministic excerpt of document 381, not a page facsimile.",
+      "rights_basis": "Official United States Department of State historical publication used as archival evidence; acquired from the Wayback Machine raw capture of the Office of the Historian EPUB because static.history.state.gov intermittently returns 403 to CI runners.",
       "attribution_text": "U.S. Department of State, Office of the Historian, FRUS 1934, China, document 381 (December 13, 1934).",
       "transport_ready": false,
       "provider_write_performed": false

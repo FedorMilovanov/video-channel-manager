@@ -318,3 +318,86 @@ def test_acquire_reports_all_asset_failures_together(tmp_path, monkeypatch: pyte
     # Successful assets were still acquired; no receipt is written on failure.
     assert (out_dir / "complete-2-hero.epub").is_file()
     assert not (out_dir / "acquisition-receipt.json").exists()
+
+
+def test_acquire_retries_transient_upstream_status(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import hashlib
+    import json
+
+    import httpx
+
+    import video_channel_manager.telegram_historical_media_v2 as m2
+
+    epub_bytes = _epub()
+    epub_sha1 = hashlib.sha1(epub_bytes).hexdigest()
+    json_bytes = b'{"id": "d2cy4t36", "title": "Taylor"}'
+    json_sha1 = hashlib.sha1(json_bytes).hexdigest()
+
+    assets = []
+    for index in range(1, 9):
+        hero = _asset(index, "hero")
+        hero["expected_upstream_sha1"] = epub_sha1
+        doc = _asset(index, "document")
+        doc.update(
+            {
+                "source_page_url": "https://wellcomecollection.org/works/d2cy4t36",
+                "acquisition_page_url": "https://api.wellcomecollection.org/catalogue/v2/works/d2cy4t36",
+                "download_url": "https://api.wellcomecollection.org/catalogue/v2/works/d2cy4t36",
+                "expected_upstream_sha1": json_sha1,
+                "expected_source_mime": "application/json",
+                "output_file_name": f"complete-{index}-document.json",
+                "acquisition_kind": "direct_json",
+            }
+        )
+        assets.extend((hero, doc))
+
+    manifest_path = tmp_path / "manifest-v2.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_name": "video-channel-manager.telegram-historical-media-acquisition-manifest",
+                "schema_version": 2,
+                "manifest_id": "historical-media-acquisition-complete-example-v2",
+                "owning_issue": 561,
+                "project_key": "lord-god-strength",
+                "channel_username": "@lordchrist",
+                "state": "provider_inert",
+                "provider_writes_authorized": False,
+                "live_eligible": False,
+                "batch_manifest": {"path": "content/batch.json", "git_blob_sha": "b" * 40},
+                "assets": assets,
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(m2, "_validate_manifest_bindings", lambda *_a, **_kw: None)
+    monkeypatch.setattr(m2.time, "sleep", lambda _seconds: None)
+
+    attempts = {"epub": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "wellcomecollection" in str(request.url):
+            return httpx.Response(
+                200,
+                headers={"content-length": str(len(json_bytes)), "etag": '"j1"'},
+                content=json_bytes,
+            )
+        attempts["epub"] += 1
+        if attempts["epub"] <= 2:
+            return httpx.Response(403, content=b"blocked")
+        return httpx.Response(
+            200,
+            headers={"content-length": str(len(epub_bytes)), "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT"},
+            content=epub_bytes,
+        )
+
+    monkeypatch.setattr(
+        m2,
+        "_build_acquisition_client",
+        lambda: httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    receipt = m2.acquire_historical_media_v2(manifest_path, output_dir=tmp_path / "acquired", repo_root=tmp_path)
+    assert receipt.status == "PASS"
+    assert receipt.asset_count == 16
+    # First epub asset needed 3 attempts (403, 403, 200); the rest succeeded at once.
+    assert attempts["epub"] == 10
