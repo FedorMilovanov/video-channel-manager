@@ -162,7 +162,7 @@ def test_quality_gate_reproves_main_while_waiting(monkeypatch: pytest.MonkeyPatc
         if "/git/ref/heads/main" in url:
             main_reads += 1
             return _main_ref() if main_reads == 1 else _main_ref("2" * 40)
-        return {"workflow_runs": []}
+        return {"total_count": 0, "workflow_runs": []}
 
     monkeypatch.setattr(quality_gate, "_safe_github_json", fake_github_json)
     monkeypatch.setattr(quality_gate, "time", fake_time)
@@ -191,7 +191,7 @@ def test_quality_gate_wait_times_out_fail_closed(monkeypatch: pytest.MonkeyPatch
         if "/git/ref/heads/main" in url:
             return _main_ref()
         run_reads += 1
-        return {"workflow_runs": []}
+        return {"total_count": 0, "workflow_runs": []}
 
     monkeypatch.setattr(quality_gate, "_safe_github_json", fake_github_json)
     monkeypatch.setattr(quality_gate, "time", fake_time)
