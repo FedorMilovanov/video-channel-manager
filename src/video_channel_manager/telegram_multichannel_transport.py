@@ -1093,9 +1093,7 @@ def _normalize_visible_text(text: str) -> str:
     joiners, then drops all whitespace. Content characters and their order
     are still compared exactly: lost or substituted words fail verification.
     """
-    kept = "".join(
-        ch for ch in text if unicodedata.category(ch) != "So" and ch not in "\ufe0f\u200d\u200c\u00ad"
-    )
+    kept = "".join(ch for ch in text if unicodedata.category(ch) != "So" and ch not in "\ufe0f\u200d\u200c\u00ad")
     return "".join(kept.split())
 
 

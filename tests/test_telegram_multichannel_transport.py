@@ -912,7 +912,9 @@ def test_send_rich_message_once_tolerates_telegram_symbol_normalization() -> Non
     payload = render_rich_message_payload(
         profile,
         publication_id="svodka-rich-symbol-normalization-test",
-        html_text="<b>🎵 Гимн</b>\n\n" + ("<i>Строфа гимна со словами.</i> " * 300) + "\n\n━━━━━━━━━━━━━━━\n\n<b>Конец</b>",
+        html_text="<b>🎵 Гимн</b>\n\n"
+        + ("<i>Строфа гимна со словами.</i> " * 300)
+        + "\n\n━━━━━━━━━━━━━━━\n\n<b>Конец</b>",
     )
     returned = payload.expected_plain_text.replace("🎵", "", 1).replace("━" * 15, "", 1)
     returned = returned.replace("\n\n", "", 1)
