@@ -124,6 +124,8 @@
     "src/video_channel_manager/lordchrist_peasants1525_readability.py": 95.0,
     "src/video_channel_manager/lordchrist_peasants1525_term_pages.py": 90.0,
     "src/video_channel_manager/lordchrist_quiz.py": 94.89,
+    "src/video_channel_manager/lordchrist_quiz_future_apply.py": 80.0,
+    "src/video_channel_manager/lordchrist_quiz_future_recovery.py": 95.0,
     "src/video_channel_manager/lordchrist_quiz_preflight.py": 97.67,
     "src/video_channel_manager/lordchrist_quiz_receiver.py": 75.0,
     "src/video_channel_manager/lordchrist_quiz_review_provenance.py": 60.0,
@@ -260,6 +262,7 @@
     "src/video_channel_manager/shortorez_routing.py": 92.12,
     "src/video_channel_manager/svodka_approval_cli.py": 96.55,
     "src/video_channel_manager/svodka_native_rich_canary.py": 90.0,
+    "src/video_channel_manager/svodka_new_year.py": 80.0,
     "src/video_channel_manager/svodka_queue.py": 84.68,
     "src/video_channel_manager/svodka_release.py": 81.48,
     "src/video_channel_manager/svodka_rich_loader.py": 95.0,
@@ -365,8 +368,6 @@
     "src/video_channel_manager/youtube_release_state.py": 87.26,
     "src/video_channel_manager/youtube_stable_state.py": 89.18,
     "src/video_channel_manager/youtube_upload_plan.py": 84.37,
-    "src/video_channel_manager/youtube_upload_plan_cli.py": 84.52,
-    "src/video_channel_manager/lordchrist_quiz_future_recovery.py": 95.0,
-    "src/video_channel_manager/lordchrist_quiz_future_apply.py": 80.0
+    "src/video_channel_manager/youtube_upload_plan_cli.py": 84.52
   }
 }

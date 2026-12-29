@@ -1,0 +1,120 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-quiz-janus",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "В каком году 1 января стало началом года в Риме?",
+  "lead": "Янус дал месяцу имя, но дату назначила политика. Год разделяют на два события — не перепутайте их.",
+  "icons_used": [
+    "❓",
+    "🎯",
+    "🤔"
+  ],
+  "sections": [
+    {
+      "section_id": "vopros",
+      "heading": "Вопрос",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "В каком году 1 января стало началом года в Риме?"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "153 год до н.э.",
+            "45 год до н.э.",
+            "1582 год",
+            "1700 год"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Подсказка: ответ — в цифрах и датах, а не в ощущениях. Подумайте, что именно измеряет каждый вариант."
+        }
+      ]
+    },
+    {
+      "section_id": "otvet",
+      "heading": "Ответ: 153 год до н.э.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "В <b>153 году до н.э.</b> 1 января стало днём вступления консулов в должность — началом консульского года. А вот <b>45 год до н.э.</b> — это реформа Цезаря, которая дату закрепила в юлианском календаре. 1582-й вернёт 1 января в григорианской реформе, а 1700-й — перенос Нового года Петром I в России спустя полтора тысячелетия после Рима."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Запомните это число или имя — оно и есть ответ."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Brewtiful Living — History of New Year’s (Catalan tourism authority; VisitScotland refs) — https://www.brewtifulliving.com/culture/history-of-new-years-traditions",
+            "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions — https://www.history.com/articles/new-years",
+            "Научная библиотека СПбГУ — выставка «Новый год и Рождество» — https://library.spbu.ru/ru/novosti/299-vystavka-novyj-god-i-rozhdestvo.html"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-brewtiful-history",
+      "label": "Brewtiful Living — History of New Year’s (Catalan tourism authority; VisitScotland refs)",
+      "url": "https://www.brewtifulliving.com/culture/history-of-new-years-traditions",
+      "verified_on": "2026-12-29",
+      "evidence": "Jan 1 consular year 153 BCE, reason debated (Livy/Spain link); grapes: late-19th-century reports vs 1909 surplus story; Hogmanay first-footing gifts coal/salt/food."
+    },
+    {
+      "source_id": "src-history-new-years",
+      "label": "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions",
+      "url": "https://www.history.com/articles/new-years",
+      "verified_on": "2026-12-29",
+      "evidence": "Akitu ~4000 years ago, first new moon after vernal equinox, 11 ritual days; Caesar Jan 1 + Janus; medieval Mar 25 / Dec 25; Gregory XIII 1582; grapes for 12 months."
+    },
+    {
+      "source_id": "src-spbu-library-exhibition",
+      "label": "Научная библиотека СПбГУ — выставка «Новый год и Рождество»",
+      "url": "https://library.spbu.ru/ru/novosti/299-vystavka-novyj-god-i-rozhdestvo.html",
+      "verified_on": "2026-12-29",
+      "evidence": "Peter I 1699 decree quoted verbatim; conifer branches, samples in Gostiny Dvor, tar-barrel fires Jan 1–7; 1918 switch and 13 days; tree forgotten after Peter, symbol in 1830s–40s; Postyshev 1935."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#Квиз",
+      "#НовыйГод"
+    ]
+  },
+  "editorial_notes": "Quiz card; correct option index recorded in editorial notes of builder, explanation contains verified fact only."
+}

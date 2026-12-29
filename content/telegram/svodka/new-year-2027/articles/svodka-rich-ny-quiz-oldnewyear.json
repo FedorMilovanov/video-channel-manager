@@ -1,0 +1,120 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-quiz-oldnewyear",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "Сколько суток Россия «пропустила» при переходе на новый календарь в 1918 году?",
+  "lead": "Старый Новый год наступает ровно через столько же суток после обычного — это и есть ответ, только проверьте цифру.",
+  "icons_used": [
+    "❓",
+    "🎯",
+    "🤔"
+  ],
+  "sections": [
+    {
+      "section_id": "vopros",
+      "heading": "Вопрос",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Сколько суток Россия «пропустила» при переходе на новый календарь в 1918 году?"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "13 суток",
+            "10 суток",
+            "11 суток",
+            "90 суток"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Подсказка: ответ — в цифрах и датах, а не в ощущениях. Подумайте, что именно измеряет каждый вариант."
+        }
+      ]
+    },
+    {
+      "section_id": "otvet",
+      "heading": "Ответ: 13 суток",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<b>13 суток</b>: после 31 января 1918 года наступило сразу 14 февраля. Разница между юлианским и григорианским календарями тогда составляла 13 дней (в XVI веке при реформе было 10 — разница выросла из-за високосных правил). Поэтому 1 января по старому стилю — это 14 января по новому, и старый Новый год празднуют в ночь с 13 на 14 января."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Запомните это число или имя — оно и есть ответ."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "ПрофКалендарь — Новый год в России (вторичная сводка) — https://profcalendar.ru/novyy_god_v_rossii/",
+            "Научная библиотека СПбГУ — выставка «Новый год и Рождество» — https://library.spbu.ru/ru/novosti/299-vystavka-novyj-god-i-rozhdestvo.html",
+            "Encyclopaedia Britannica — Julian calendar — https://www.britannica.com/science/Julian-calendar"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-profcalendar-ny-russia",
+      "label": "ПрофКалендарь — Новый год в России (вторичная сводка)",
+      "url": "https://profcalendar.ru/novyy_god_v_rossii/",
+      "verified_on": "2026-12-29",
+      "evidence": "Decree dated 20.12.1699; 1918 decree 24.01 old style, after Jan 31 came Feb 14; Pravda 28.12.1935 Postyshev article; Old New Year is cultural tradition, not state holiday."
+    },
+    {
+      "source_id": "src-spbu-library-exhibition",
+      "label": "Научная библиотека СПбГУ — выставка «Новый год и Рождество»",
+      "url": "https://library.spbu.ru/ru/novosti/299-vystavka-novyj-god-i-rozhdestvo.html",
+      "verified_on": "2026-12-29",
+      "evidence": "Peter I 1699 decree quoted verbatim; conifer branches, samples in Gostiny Dvor, tar-barrel fires Jan 1–7; 1918 switch and 13 days; tree forgotten after Peter, symbol in 1830s–40s; Postyshev 1935."
+    },
+    {
+      "source_id": "src-britannica-julian",
+      "label": "Encyclopaedia Britannica — Julian calendar",
+      "url": "https://www.britannica.com/science/Julian-calendar",
+      "verified_on": "2026-12-29",
+      "evidence": "Caesar added days to 46 BCE so it contained 445 days; Sosigenes; 10-day Gregorian correction 1582; current Julian–Gregorian difference is 13 days."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#Квиз",
+      "#НовыйГод"
+    ]
+  },
+  "editorial_notes": "Quiz card; correct option index recorded in editorial notes of builder, explanation contains verified fact only."
+}

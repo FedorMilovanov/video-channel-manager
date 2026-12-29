@@ -1,0 +1,169 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-jumps",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "День, которого не было: как чинили календарь — в Риме, России и Самоа",
+  "lead": "Иногда календарь чинят так, что дни просто исчезают из имён дат. Это не магия: модель неба перестала совпадать с небом, и её пришлось править — с потерями.",
+  "icons_used": [
+    "🗓️",
+    "⏳",
+    "🌏"
+  ],
+  "sections": [
+    {
+      "section_id": "vopros",
+      "heading": "Вопрос: куда деваются дни при «ремонте» календаря?",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Календарь — договор между датами и сезонами. Когда договор врёт (новый год всё дальше от весны), его переписывают. Люди при этом никуда не исчезают: исчезают только <b>имена дат</b> в календаре."
+        }
+      ]
+    },
+    {
+      "section_id": "cezar",
+      "heading": "Рим, 46 год до н.э.: 445 дней",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "К I веку до н.э. римский гражданский календарь убежал от солнечного примерно на <b>три месяца</b>. Цезарь, по совету александрийского астронома Сосигена, ввёл солнечный год в 365¼ дня и <b>добавил дни в 46 год до н.э., чтобы тот содержал 445 дней</b> вместо обычных 365."
+        },
+        {
+          "type": "paragraph",
+          "html": "Здесь источники расходятся в формулировках: Britannica называет итоговую длину года — <b>445 дней</b>; популярная версия пишет, что Цезарь «добавил 90 дней». Разница — в способе подсчёта (високосный сдвиг и интеркалярный месяц старого календаря). Мы показываем оба числа и объясняем, почему они не противоречат друг другу по сути: год был растянут примерно на три месяца."
+        }
+      ]
+    },
+    {
+      "section_id": "rossiya",
+      "heading": "Россия, 1918: тринадцать суток одним декретом",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Россия жила по юлианскому календарю. Декрет о переходе на григорианский календарь был принят <b>24 января 1918 года по старому стилю</b>: после 31 января наступило сразу 14 февраля — <b>13 суток</b> разницы между стилями в XX веке. Год при этом не стал короче физически: просто сменились имена дней."
+        }
+      ]
+    },
+    {
+      "section_id": "samoa",
+      "heading": "Самоа, 2011: новый год раньше на день",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "31 декабря 2011 года Самоа и Токелау пропустили <b>30 декабря</b>: в полночь после 29 декабря наступило сразу 31-е. Страна переехала через линию перемены дат к Австралии и Новой Зеландии — туда, где её главные торговые партнёры, — и получила лишнюю пятницу для работы с ними. Работодателям при этом велели оплатить «пропущенный» день."
+        }
+      ]
+    },
+    {
+      "section_id": "granitsa",
+      "heading": "Граница",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "«Потерянные» дни — потерянные слова, а не потерянное время: сутки, сезоны и движение Земли никуда не девались. Меняется только то, как мы их называем."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Календарь — это модель неба; когда модель чинят, правят имена дат, а не само небо."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Encyclopaedia Britannica — Julian calendar — https://www.britannica.com/science/Julian-calendar",
+            "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions — https://www.history.com/articles/new-years",
+            "ПрофКалендарь — Новый год в России (вторичная сводка) — https://profcalendar.ru/novyy_god_v_rossii/",
+            "BBC News — Samoa and Tokelau skip a day (30.12.2011) — https://www.bbc.com/news/world-asia-16351377",
+            "Reuters — New Year’s Day to come early as Samoa leaps ahead (30.12.2011) — https://www.reuters.com/article/samoa-time/new-years-day-to-come-early-as-samoa-leaps-ahead-idINDEE7BT01120111230/"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [
+    {
+      "slot_id": "media-01",
+      "placement": {
+        "after": "lead",
+        "before": "vopros"
+      },
+      "depicts": "Схема-таймлайн из трёх панелей: 445 дней 46 до н.э., 13 суток 1918, 30.12.2011 Самоа.",
+      "purpose": "Один механизм — три ремонта: календарь чинят скачком имён дат.",
+      "preferred_source_type": "Собственная инфографика по данным статьи",
+      "copyright_provenance": "Собрать как текстовую схему в посте без внешних изображений.",
+      "caption": "Три ремонта календаря: Рим, Россия, Самоа — везде скачок имён дат."
+    }
+  ],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-britannica-julian",
+      "label": "Encyclopaedia Britannica — Julian calendar",
+      "url": "https://www.britannica.com/science/Julian-calendar",
+      "verified_on": "2026-12-29",
+      "evidence": "Caesar added days to 46 BCE so it contained 445 days; Sosigenes; 10-day Gregorian correction 1582; current Julian–Gregorian difference is 13 days."
+    },
+    {
+      "source_id": "src-history-new-years",
+      "label": "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions",
+      "url": "https://www.history.com/articles/new-years",
+      "verified_on": "2026-12-29",
+      "evidence": "Akitu ~4000 years ago, first new moon after vernal equinox, 11 ritual days; Caesar Jan 1 + Janus; medieval Mar 25 / Dec 25; Gregory XIII 1582; grapes for 12 months."
+    },
+    {
+      "source_id": "src-profcalendar-ny-russia",
+      "label": "ПрофКалендарь — Новый год в России (вторичная сводка)",
+      "url": "https://profcalendar.ru/novyy_god_v_rossii/",
+      "verified_on": "2026-12-29",
+      "evidence": "Decree dated 20.12.1699; 1918 decree 24.01 old style, after Jan 31 came Feb 14; Pravda 28.12.1935 Postyshev article; Old New Year is cultural tradition, not state holiday."
+    },
+    {
+      "source_id": "src-bbc-samoa-2011",
+      "label": "BBC News — Samoa and Tokelau skip a day (30.12.2011)",
+      "url": "https://www.bbc.com/news/world-asia-16351377",
+      "verified_on": "2026-12-29",
+      "evidence": "At midnight 29→31 December, skipping 30 December 2011, moved west across dateline to align with Australia/New Zealand; Tokelau followed."
+    },
+    {
+      "source_id": "src-reuters-samoa-2011",
+      "label": "Reuters — New Year’s Day to come early as Samoa leaps ahead (30.12.2011)",
+      "url": "https://www.reuters.com/article/samoa-time/new-years-day-to-come-early-as-samoa-leaps-ahead-idINDEE7BT01120111230/",
+      "verified_on": "2026-12-29",
+      "evidence": "Samoa moved timezone 24 hours ahead, effectively removing Friday 30 December 2011; workers for the missing day still paid."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#НовыйГод",
+      "#Календарь"
+    ]
+  },
+  "editorial_notes": "445 vs '90 extra days' discrepancy explicitly reconciled (Britannica total vs HISTORY phrasing). Samoa verified via BBC and Reuters."
+}

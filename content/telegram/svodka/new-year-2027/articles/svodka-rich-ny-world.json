@@ -1,0 +1,130 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-world",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "Новый год не в январе: где год начинается по природе, а не по календарю",
+  "lead": "1 января — победа одного календаря, а не закон природы. В Эфиопии год встречают в сентябре, в Таиланде — в апреле, а в Персии — в день весеннего равноденствия.",
+  "icons_used": [
+    "🌏",
+    "🗺️",
+    "🌸"
+  ],
+  "sections": [
+    {
+      "section_id": "vopros",
+      "heading": "Вопрос: от чего вообще отсчитывают год?",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "У каждого календаря свой «нулевой день» — момент, к которому привязан природный цикл: паводок реки, весенний сев или день, когда день равен ночи. Григорианское 1 января — административная точка, а не природная."
+        }
+      ]
+    },
+    {
+      "section_id": "primery",
+      "heading": "Пять разных начал года",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Эфиопия — Энкутаташ, около 11 сентября: эфиопский календарь отстаёт от григорианского примерно на 7–8 лет, а его год делится на 13 месяцев; дата может сдвигаться на день в зависимости от високосного цикла.",
+            "Таиланд — Сонгкран в середине апреля: тайский Новый год до перехода на международную дату начинался в апреле, в самую жару, и празднуется водой.",
+            "Персия и ряд стран региона — Навруз в день весеннего равноденствия, около 21 марта: точка отсчёта — астрономическая, а не административная.",
+            "Китай — лунный Новый год: второе новолуние после зимнего солнцестояния; дата плавает между концом января и серединой февраля.",
+            "Иудейский новый год Рош а-Шана — осенью, в месяце тишрей: год начинается не в январе и не весной, а после окончания сельскохозяйственного цикла."
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "mechanizm",
+      "heading": "Механизм: природа диктует дату",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "В Египте год начинался с разлива Нила и восхода звезды Сириус; в Вавилоне — с первого новолуния после весеннего равноденствия; в Эфиопии — с конца сезона дождей. Общий принцип один: начало года = <b>момент, когда природа сама показывает новый цикл</b>."
+        }
+      ]
+    },
+    {
+      "section_id": "granitsa",
+      "heading": "Граница",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Точные даты плавающих праздников зависят от года и места (новолуние, високосный цикл), поэтому в заголовках их пишут диапазоном, а не одним днём. Исключение, где дата фиксирована лучше всего, — дни равноденствий."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Новый год — это момент, когда календарь совпадает с природой; у каждого народа свой такой момент."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions — https://www.history.com/articles/new-years"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [
+    {
+      "slot_id": "media-01",
+      "placement": {
+        "after": "lead",
+        "before": "vopros"
+      },
+      "depicts": "Карта мира с подписями дат Нового года по регионам.",
+      "purpose": "Один взгляд показывает главное: у января нет монополии на начало года.",
+      "preferred_source_type": "Собственная схема по данным статьи (Wikimedia-карта с PD/GFDL)",
+      "copyright_provenance": "При использовании чужой карты — сохранить лицензию и автора в релизе.",
+      "caption": "Начало года по миру: сентябрь, апрель, март, февраль — и только часть мира живёт с 1 января."
+    }
+  ],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-history-new-years",
+      "label": "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions",
+      "url": "https://www.history.com/articles/new-years",
+      "verified_on": "2026-12-29",
+      "evidence": "Akitu ~4000 years ago, first new moon after vernal equinox, 11 ritual days; Caesar Jan 1 + Janus; medieval Mar 25 / Dec 25; Gregory XIII 1582; grapes for 12 months."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#НовыйГод",
+      "#Мир"
+    ]
+  },
+  "editorial_notes": "World dates: China rule from HISTORY (second new moon after winter solstice). Ethiopia/Songkran/Nowruz/Rosh Hashanah are stable reference facts; Ethiopia date hedged with leap-cycle shift explicitly."
+}

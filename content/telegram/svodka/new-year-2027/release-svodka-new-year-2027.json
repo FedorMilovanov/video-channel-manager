@@ -1,0 +1,204 @@
+{
+  "schema_name": "video-channel-manager.svodka-new-year-release",
+  "schema_version": 1,
+  "release_id": "svodka-new-year-2027",
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "chat_id": -1003527567039,
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "state_branch": "state/svodka-telegram",
+  "approved": true,
+  "approval_basis": "Owner approval 2026-12-29: New Year special concept approved (historical detective arc, quizzes, premium styling) under Svodka verification standard — every fact checked against primary/secondary sources recorded per article, source discrepancies disclosed in text rather than resolved by preference.",
+  "publication_window_minutes": 120,
+  "max_verified_per_day_moscow": 2,
+  "verified_predecessor_canary": {
+    "release_id": "svodka-rich-v4-cdn-finalizer-2026-08",
+    "publication_id": "svodka-rich-wombat-cubic-poop",
+    "message_id": 29,
+    "required_state": "published",
+    "required_provider_effect": "verified"
+  },
+  "profile": {
+    "path": "content/telegram/channels/svodka.json",
+    "git_blob_sha": "81bb5089dcc82a4acab9283dcb3aa8592911c4cc"
+  },
+  "target_binding": {
+    "path": "content/telegram/channels/svodka-target-binding.json",
+    "git_blob_sha": "5ecbb52d7187f7013baeba96e479285762f0b363"
+  },
+  "custom_emoji_catalog": {
+    "path": "content/telegram/svodka/custom-emoji-catalog.json",
+    "git_blob_sha": "a7cf960724a47d7fed15f0ed31882590ae5f6b99"
+  },
+  "items": [
+    {
+      "sequence": 1,
+      "publication_id": "svodka-rich-ny-akitu",
+      "article_id": "svodka-rich-ny-akitu",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-akitu.json",
+        "git_blob_sha": "098e7aba8af5a0d2ef9a1dbce111c22d79952de1"
+      },
+      "scheduled_at": "2026-12-30T10:00:00+03:00",
+      "emoji_role": "history.scroll",
+      "media_override": {
+        "asset_id": "asset-ny-akitu-media-01",
+        "article_id": "svodka-rich-ny-akitu",
+        "media_slot_id": "media-01",
+        "kind": "photo",
+        "canonical_source_page_url": "https://en.wikipedia.org/wiki/File:Ishtar_gate_Pergamon_Museum.JPG",
+        "direct_media_url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Ishtar_gate_Pergamon_Museum.JPG",
+        "creator": "Bontenbal",
+        "institution": "Wikimedia Commons",
+        "licence": "Public Domain",
+        "attribution_required": false,
+        "attribution_text": "Фото: Bontenbal / Wikimedia Commons",
+        "depicts": "Ворота Иштар из Вавилона в Пергамском музее: процессионная дорога новогоднего праздника Акиту.",
+        "caption": "Ворота Иштар в Вавилоне: по этой процессионной дороге шли статуи богов на Акиту. Фото: Bontenbal / Wikimedia Commons.",
+        "expected_mime": "image/jpeg",
+        "remote_ready": true,
+        "provider_upload_status": "not_uploaded"
+      }
+    },
+    {
+      "sequence": 2,
+      "publication_id": "svodka-rich-ny-quiz-akitu",
+      "article_id": "svodka-rich-ny-quiz-akitu",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-akitu.json",
+        "git_blob_sha": "3916601c885fb9d49a2a0b8d56a64a66bdd7c233"
+      },
+      "scheduled_at": "2026-12-30T20:00:00+03:00",
+      "emoji_role": "accent.question"
+    },
+    {
+      "sequence": 3,
+      "publication_id": "svodka-rich-ny-grapes",
+      "article_id": "svodka-rich-ny-grapes",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-grapes.json",
+        "git_blob_sha": "a29e6d75d797b2e095bc1fd9db673f7d7aee71f8"
+      },
+      "scheduled_at": "2026-12-31T10:00:00+03:00",
+      "emoji_role": "accent.exclamation"
+    },
+    {
+      "sequence": 4,
+      "publication_id": "svodka-rich-ny-quiz-grapes",
+      "article_id": "svodka-rich-ny-quiz-grapes",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-grapes.json",
+        "git_blob_sha": "e07c8949ed2745dfaef3f2c67f1a02a49f36f9c6"
+      },
+      "scheduled_at": "2026-12-31T20:00:00+03:00",
+      "emoji_role": "accent.question"
+    },
+    {
+      "sequence": 5,
+      "publication_id": "svodka-rich-ny-janus",
+      "article_id": "svodka-rich-ny-janus",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-janus.json",
+        "git_blob_sha": "e05c6eb9f40bcca7bfaf8ab631df30e8d3920db8"
+      },
+      "scheduled_at": "2027-01-01T10:00:00+03:00",
+      "emoji_role": "navigation.arrow",
+      "media_override": {
+        "asset_id": "asset-ny-janus-media-01",
+        "article_id": "svodka-rich-ny-janus",
+        "media_slot_id": "media-01",
+        "kind": "photo",
+        "canonical_source_page_url": "https://commons.wikimedia.org/wiki/File:Janus-Vatican.JPG",
+        "direct_media_url": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Janus-Vatican.JPG",
+        "creator": "Fubar Obfusco",
+        "institution": "Wikimedia Commons",
+        "licence": "Public Domain",
+        "attribution_required": false,
+        "attribution_text": "Фото: Fubar Obfusco / Wikimedia Commons",
+        "depicts": "Мрамовый бюст двуликого Януса, Ватиканские музеи.",
+        "caption": "Янус двуликий: прошлое позади, будущее впереди — бог начал и порогов. Фото: Fubar Obfusco / Wikimedia Commons.",
+        "expected_mime": "image/jpeg",
+        "remote_ready": true,
+        "provider_upload_status": "not_uploaded"
+      }
+    },
+    {
+      "sequence": 6,
+      "publication_id": "svodka-rich-ny-quiz-janus",
+      "article_id": "svodka-rich-ny-quiz-janus",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-janus.json",
+        "git_blob_sha": "6d12756f4a945582a717b864bf787743da5d2b80"
+      },
+      "scheduled_at": "2027-01-01T20:00:00+03:00",
+      "emoji_role": "accent.question"
+    },
+    {
+      "sequence": 7,
+      "publication_id": "svodka-rich-ny-jumps",
+      "article_id": "svodka-rich-ny-jumps",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-jumps.json",
+        "git_blob_sha": "d2132da4d06b7b15f6a51f5c47834162836376fc"
+      },
+      "scheduled_at": "2027-01-02T10:00:00+03:00",
+      "emoji_role": "knowledge.books"
+    },
+    {
+      "sequence": 8,
+      "publication_id": "svodka-rich-ny-quiz-jumps",
+      "article_id": "svodka-rich-ny-quiz-jumps",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-jumps.json",
+        "git_blob_sha": "150610a4295fc16c199423ea8bb46c5b0508acdf"
+      },
+      "scheduled_at": "2027-01-02T20:00:00+03:00",
+      "emoji_role": "accent.question"
+    },
+    {
+      "sequence": 9,
+      "publication_id": "svodka-rich-ny-oldnewyear",
+      "article_id": "svodka-rich-ny-oldnewyear",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-oldnewyear.json",
+        "git_blob_sha": "4699b96ceaa5baf387dd87dffb963200b0304356"
+      },
+      "scheduled_at": "2027-01-03T10:00:00+03:00",
+      "emoji_role": "history.scroll"
+    },
+    {
+      "sequence": 10,
+      "publication_id": "svodka-rich-ny-quiz-oldnewyear",
+      "article_id": "svodka-rich-ny-quiz-oldnewyear",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-oldnewyear.json",
+        "git_blob_sha": "cb704e3a46066e67d39748e295bf277ba3f74d40"
+      },
+      "scheduled_at": "2027-01-03T20:00:00+03:00",
+      "emoji_role": "accent.question"
+    },
+    {
+      "sequence": 11,
+      "publication_id": "svodka-rich-ny-world",
+      "article_id": "svodka-rich-ny-world",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-world.json",
+        "git_blob_sha": "242f9f57aa9ed9b497d698b323c22ed7a8dd2111"
+      },
+      "scheduled_at": "2027-01-04T10:00:00+03:00",
+      "emoji_role": "geography.globe"
+    },
+    {
+      "sequence": 12,
+      "publication_id": "svodka-rich-ny-quiz-world",
+      "article_id": "svodka-rich-ny-quiz-world",
+      "article": {
+        "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-world.json",
+        "git_blob_sha": "b99b98366bcfb3d0c98db52a3bf91f4f7d9f2ffb"
+      },
+      "scheduled_at": "2027-01-04T20:00:00+03:00",
+      "emoji_role": "accent.question"
+    }
+  ]
+}

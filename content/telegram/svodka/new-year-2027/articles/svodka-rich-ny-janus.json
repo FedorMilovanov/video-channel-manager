@@ -1,0 +1,143 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-janus",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "Янус: бог с двумя лицами, назначивший Новый год",
+  "lead": "Первый месяц года назван в честь бога, который смотрит в две стороны сразу. Но 1 января стало началом года не сразу и не по его воле: сначала была административная реформа, потом — календарь Цезаря.",
+  "icons_used": [
+    "🚪",
+    "🗿",
+    "🔑"
+  ],
+  "sections": [
+    {
+      "section_id": "rim",
+      "heading": "Рим: год начинался с марта, пока не вмешалась политика",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Ранний римский календарь имел <b>10 месяцев и 304 дня</b>, год начинался у весеннего равноденствия. Прибавление января и февраля приписывают царю Нуме Помпилию — это уже традиция, а не точно установленный факт."
+        },
+        {
+          "type": "paragraph",
+          "html": "В <b>153 году до н.э.</b> 1 января стало днём вступления в должность консулов — начало консульского года. Почему именно тогда, точно не известно: античный историк Ливий связывал перенос с восстанием в Испании, но современные историки этот мотив обсуждают. Мы не выдаём версию Ливия за доказанную причину."
+        }
+      ]
+    },
+    {
+      "section_id": "cezar",
+      "heading": "Цезарь закрепляет: 45 год до н.э.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Юлианская реформа Цезаря, введённая в действие в <b>45 году до н.э.</b>, сохранила 1 января как первый день года — отчасти в честь месяца Януса. Римляне встречали этот день жертвами Янусу, подарками и обещаниями: день начал ассоциироваться с новогодними обетами задолго до современных резолюций."
+        }
+      ]
+    },
+    {
+      "section_id": "yanus",
+      "heading": "Почему Янус — бог порогов",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<i>Янус</i> — двуликий бог начал, входов и порогов: одно лицо смотрит назад, в прошлое, другое — вперёд, в будущее. Ворота его храма в Риме открывали на время войны и закрывали в мирное время: дом бога буквально был механизмом «порога» между войной и миром."
+        }
+      ]
+    },
+    {
+      "section_id": "sredneveke",
+      "heading": "Средневековый откат и возврат",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "В средневековой Европе 1 января «сместили» религиозные даты: год начинали с Рождества (25 декабря) или с Благовещения (25 марта). Папа Григорий XIII в <b>1582 году</b> вернул 1 января григорианским календарём — тем, которым пользуется большинство стран сейчас."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Янус не назначал праздник — политику назначили дату, а бог порогов дал ей лицо."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions — https://www.history.com/articles/new-years",
+            "Brewtiful Living — History of New Year’s (Catalan tourism authority; VisitScotland refs) — https://www.brewtifulliving.com/culture/history-of-new-years-traditions",
+            "NPR — Why do we make New Year’s resolutions? (McCrossen) — https://www.npr.org/2025/12/31/nx-s1-5649767/new-years-resolutions-history"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [
+    {
+      "slot_id": "media-01",
+      "placement": {
+        "after": "lead",
+        "before": "rim"
+      },
+      "depicts": "Мрамовый бюст Януса с двумя лицами, Ватиканские музеи.",
+      "purpose": "Лицо бога порогов крупным планом объясняет, почему месяц назван в его честь: он смотрит в обе стороны сразу.",
+      "preferred_source_type": "Wikimedia Commons, Public Domain",
+      "copyright_provenance": "Фотография Fubar Obfusco, Public Domain (Wikimedia Commons, File:Janus-Vatican.JPG).",
+      "caption": "Янус двуликий: прошлое позади, будущее впереди — бог начал и порогов. Фото: Fubar Obfusco / Wikimedia Commons."
+    }
+  ],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-history-new-years",
+      "label": "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions",
+      "url": "https://www.history.com/articles/new-years",
+      "verified_on": "2026-12-29",
+      "evidence": "Akitu ~4000 years ago, first new moon after vernal equinox, 11 ritual days; Caesar Jan 1 + Janus; medieval Mar 25 / Dec 25; Gregory XIII 1582; grapes for 12 months."
+    },
+    {
+      "source_id": "src-brewtiful-history",
+      "label": "Brewtiful Living — History of New Year’s (Catalan tourism authority; VisitScotland refs)",
+      "url": "https://www.brewtifulliving.com/culture/history-of-new-years-traditions",
+      "verified_on": "2026-12-29",
+      "evidence": "Jan 1 consular year 153 BCE, reason debated (Livy/Spain link); grapes: late-19th-century reports vs 1909 surplus story; Hogmanay first-footing gifts coal/salt/food."
+    },
+    {
+      "source_id": "src-npr-resolutions",
+      "label": "NPR — Why do we make New Year’s resolutions? (McCrossen)",
+      "url": "https://www.npr.org/2025/12/31/nx-s1-5649767/new-years-resolutions-history",
+      "verified_on": "2026-12-29",
+      "evidence": "Babylonian promises to return borrowed equipment and pay debts; Romans first tied Jan 1 to resolutions (McCrossen); England Jan 1 only from 1752."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#НовыйГод",
+      "#Рим"
+    ]
+  },
+  "editorial_notes": "153 BCE reason explicitly marked debated (Livy/Spain link per Brewtiful & Oxford Classical Dictionary via Grig). Numa addition marked as tradition via HISTORY."
+}
