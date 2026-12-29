@@ -10,8 +10,8 @@ import secrets
 import socket
 import subprocess
 import threading
+import weakref
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -21,16 +21,47 @@ CLAIM_LEASE_SCHEMA = "video-channel-manager.telegram-dispatch-claim-lease"
 CLAIM_LEASE_VERSION = 2
 
 
-@dataclass(frozen=True)
 class _DispatchClaimCreation:
-    """Opaque process-local proof of one completed protected claim transaction."""
+    """Process-local, one-shot proof of one completed protected claim transaction.
 
-    commit: str
-    envelope_sha256: str
-    _token: str = field(repr=False, compare=False)
+    The object owns its consumption state; there is no caller-supplied string
+    token or commit-to-capability registry.  Identity authentication is handled
+    separately by the weak set below, so a forged object with a correct commit
+    is not a capability.
+    """
+
+    __slots__ = ("__weakref__", "_commit", "_envelope_sha256", "_consumed", "_lock")
+
+    def __init__(self, commit: str, envelope_sha256: str) -> None:
+        self._commit = commit
+        self._envelope_sha256 = envelope_sha256
+        self._consumed = False
+        self._lock = threading.Lock()
+
+    @property
+    def commit(self) -> str:
+        return self._commit
+
+    @property
+    def envelope_sha256(self) -> str:
+        return self._envelope_sha256
+
+    def __call__(self) -> str:
+        with self._lock:
+            if self._consumed:
+                raise ValueError("dispatch claim creation capability is unknown or already consumed")
+            self._consumed = True
+        return self._commit
+
+    def revoke(self) -> None:
+        with self._lock:
+            self._consumed = True
 
 
-_DISPATCH_CLAIM_CREATIONS: dict[str, _DispatchClaimCreation] = {}
+# Weak identity authentication only: genuine objects are added by the real
+# protected transaction, and dropping the last reference revokes the capability.
+# This is deliberately not a string-token or commit-keyed registry.
+_DISPATCH_CLAIM_CREATION_CAPABILITIES: weakref.WeakSet[_DispatchClaimCreation] = weakref.WeakSet()
 _DISPATCH_CLAIM_CREATION_LOCK = threading.Lock()
 
 
@@ -40,17 +71,17 @@ def _register_dispatch_claim_creation(commit: str, envelope_json: str) -> _Dispa
 
 
 def _consume_dispatch_claim_creation(creation: _DispatchClaimCreation, envelope_sha256: str) -> str:
-    """Consume a registered creation exactly once and verify its envelope."""
+    """Consume an identity-authenticated creation exactly once and verify its envelope."""
     if not isinstance(creation, _DispatchClaimCreation) or re.fullmatch(r"[0-9a-f]{64}", envelope_sha256) is None:
         raise ValueError("invalid dispatch claim creation capability")
     with _DISPATCH_CLAIM_CREATION_LOCK:
-        registered = _DISPATCH_CLAIM_CREATIONS.get(creation._token)
-        if registered is not creation:
+        if creation not in _DISPATCH_CLAIM_CREATION_CAPABILITIES:
             raise ValueError("dispatch claim creation capability is unknown or already consumed")
-        del _DISPATCH_CLAIM_CREATIONS[creation._token]
-    if registered.envelope_sha256 != envelope_sha256 or re.fullmatch(r"[0-9a-f]{40}", registered.commit) is None:
+        _DISPATCH_CLAIM_CREATION_CAPABILITIES.remove(creation)
+    committed = creation()
+    if creation.envelope_sha256 != envelope_sha256 or re.fullmatch(r"[0-9a-f]{40}", committed) is None:
         raise ValueError("dispatch claim creation capability does not match the exact claim")
-    return registered.commit
+    return committed
 
 
 def _discard_dispatch_claim_creation(creation: _DispatchClaimCreation) -> None:
@@ -58,8 +89,8 @@ def _discard_dispatch_claim_creation(creation: _DispatchClaimCreation) -> None:
     if not isinstance(creation, _DispatchClaimCreation):
         return
     with _DISPATCH_CLAIM_CREATION_LOCK:
-        if _DISPATCH_CLAIM_CREATIONS.get(creation._token) is creation:
-            del _DISPATCH_CLAIM_CREATIONS[creation._token]
+        _DISPATCH_CLAIM_CREATION_CAPABILITIES.discard(creation)
+    creation.revoke()
 
 
 def claim_lease_path(claim: Path) -> Path:
@@ -399,7 +430,7 @@ def _consume_dispatch_claim_with_creation(
     """Consume a real protected claim and return its one-shot capability.
 
     There is intentionally no standalone registration function accepting a
-    commit and envelope.  The capability is registered only after this
+    commit and envelope.  The capability is identity-authenticated only after this
     transaction has won and verified the protected claim with the real Git
     runner.  Replaying an existing claim therefore fails before a capability
     can be obtained, and a caller-supplied fake Git callback cannot mint one.
@@ -411,10 +442,9 @@ def _consume_dispatch_claim_with_creation(
     creation = _DispatchClaimCreation(
         commit=committed,
         envelope_sha256=hashlib.sha256(envelope_json.encode("utf-8")).hexdigest(),
-        _token=secrets.token_urlsafe(32),
     )
     with _DISPATCH_CLAIM_CREATION_LOCK:
-        _DISPATCH_CLAIM_CREATIONS[creation._token] = creation
+        _DISPATCH_CLAIM_CREATION_CAPABILITIES.add(creation)
     return creation
 
 

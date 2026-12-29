@@ -106,7 +106,6 @@ def test_forged_claim_creation_is_not_accepted_in_the_same_process():
     forged = _DispatchClaimCreation(
         commit="a" * 40,
         envelope_sha256=hashlib.sha256(ENVELOPE.encode("utf-8")).hexdigest(),
-        _token="forged-not-registered",
     )
     with pytest.raises(ValueError, match="unknown or already consumed"):
         _consume_dispatch_claim_creation(forged, forged.envelope_sha256)
@@ -155,7 +154,7 @@ def test_claim_creation_does_not_survive_process_restart(repository):
         "import sys\n"
         "from video_channel_manager.telegram_dispatch_claim import "
         "_DispatchClaimCreation, _consume_dispatch_claim_creation\n"
-        "creation = _DispatchClaimCreation(sys.argv[1], sys.argv[2], sys.argv[3])\n"
+        "creation = _DispatchClaimCreation(sys.argv[1], sys.argv[2])\n"
         "try:\n"
         "    _consume_dispatch_claim_creation(creation, sys.argv[2])\n"
         "except ValueError as exc:\n"
@@ -167,7 +166,7 @@ def test_claim_creation_does_not_survive_process_restart(repository):
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
     try:
         result = subprocess.run(
-            [sys.executable, "-c", program, creation.commit, envelope_sha256, creation._token],
+            [sys.executable, "-c", program, creation.commit, envelope_sha256],
             capture_output=True,
             text=True,
             timeout=15,

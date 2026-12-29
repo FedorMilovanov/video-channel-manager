@@ -922,7 +922,6 @@ def test_sequential_claimed_direct_transport_cannot_mint_replay_admission(
             creation = claims._DispatchClaimCreation(
                 commit=claim_commit,
                 envelope_sha256=hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest(),
-                _token="forged-existing-claim-witness",
             )
         else:
             try:
@@ -1136,7 +1135,6 @@ def test_private_admission_rejects_forged_creation(
     forged = _DispatchClaimCreation(
         commit="a" * 40,
         envelope_sha256=hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest(),
-        _token="forged-not-registered",
     )
     with pytest.raises(EditorialExecutionHold, match="claim-creation capability does not match"):
         transport._issue_quiz_dispatch_admission(

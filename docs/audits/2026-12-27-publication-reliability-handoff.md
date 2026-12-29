@@ -11,10 +11,12 @@ could reach mocked `sendPoll`.
 
 The current patch closes that path without changing the ordinary
 `consume_dispatch_claim() -> commit` contract. The quiz claim-creation path now
-returns a registered, process-local `_DispatchClaimCreation` only after the
-protected claim transaction and verified push using the real Git runner.
-Standalone registration is only a fail-closed compatibility stub and never
-registers a caller-supplied commit; direct creation attempts against an existing
+returns an identity-authenticated, process-local `_DispatchClaimCreation` with
+its own one-shot state only after the protected claim transaction and verified
+push using the real Git runner. A weak identity set authenticates genuine objects;
+there is no string-token or commit-keyed capability registry. Standalone
+registration is only a fail-closed compatibility stub and never registers a
+caller-supplied commit; direct creation attempts against an existing
 claim and forged capability objects fail closed. The public compatibility issuer
 is fail-closed and never mints;
 only the private issuer owned by the canonical send transaction consumes that
@@ -26,7 +28,7 @@ capability attempts, plus successful, mismatched, repeated, and revoked lifecycl
 
 Local code/test validation for this patch: **8518 passed, 6 skipped, 27 subtests
 passed**; statement coverage ratchet passed for **362/362 modules**, total
-**90.6902734923994%**. Ruff check/format (1744 files), mypy (362 source files),
+**90.69444444444444%**. Ruff check/format (1744 files), mypy (362 source files),
 compileall, pip check, and `git diff --check` passed. Hosted CI on the exact new
 head remains a separate required check. No real provider call, activation,
 protected-state mutation, or publication was performed.

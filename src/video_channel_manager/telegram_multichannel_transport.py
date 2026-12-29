@@ -68,7 +68,7 @@ def _issue_quiz_dispatch_admission(
     """Private issuer owned by the canonical persisted-claim send transaction.
 
     A commit returned by ``require_dispatch`` is durable evidence, not a
-    capability.  Only the private claim-creation transaction can register the
+    capability.  Only the private claim-creation transaction can authenticate the
     opaque object accepted here, and consuming it atomically revokes that
     object.  The envelope, release digest, series, and claim commit are bound
     before a single-use admission is created.
