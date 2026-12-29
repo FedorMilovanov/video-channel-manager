@@ -1488,6 +1488,46 @@ def test_inert_not_found_markup_does_not_corroborate_deletion(monkeypatch, marku
     assert m._public_widget(message_id=1596, timeout=1).status == "unknown"
 
 
+def test_public_widget_follows_same_host_redirect_to_error_document(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    def get(url, **kw):
+        calls.append((url, kw))
+        if len(calls) == 1:
+            return m.httpx.Response(
+                302,
+                headers={"location": "/lordchrist/1596?embed=1"},
+                request=m.httpx.Request("GET", url),
+            )
+        return m.httpx.Response(
+            200,
+            text='<div class="tgme_widget_message_error">Post not found</div>',
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    assert m._public_widget(message_id=1596, timeout=1).status == "not_found"
+    assert len(calls) == 2
+    assert calls[0][1]["headers"]["User-Agent"].startswith("Mozilla/5.0")
+
+
+def test_public_widget_refuses_cross_host_redirect(monkeypatch):
+    calls: list[str] = []
+
+    def get(url, **kw):
+        calls.append(url)
+        return m.httpx.Response(
+            302,
+            headers={"location": "https://example.com/lordchrist/1596?embed=1"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    assert m._public_widget(message_id=1596, timeout=1).status == "unknown"
+    assert len(calls) == 1
+
+
 def test_raw_text_and_template_end_tags_do_not_close_outer_widget():
     for inert in ("textarea", "template"):
         evidence = m._PublicWidgetEvidence("lordchrist/1701")
