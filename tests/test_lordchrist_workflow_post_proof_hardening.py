@@ -118,9 +118,9 @@ def test_lordchrist_provider_paths_require_exact_current_main_ci_before_mutation
     assert "Require current-main exact-SHA repository CI proof" in text
     assert "Re-prove current-main CI immediately before Telegram mutation" in text
     assert "Require exact current-main CI before historical state intent" in text
-    assert text.count("telegram_github_quality_gate") == 4
-    assert text.count("--workflow ci.yml") == 4
-    assert text.count('--sha "$GITHUB_SHA"') == 4
+    assert text.count("telegram_github_quality_gate") == 6
+    assert text.count("--workflow ci.yml") == 6
+    assert text.count('--sha "$GITHUB_SHA"') == 6
 
     initial_quality = text.index("Require current-main exact-SHA repository CI proof")
     preflight = text.index("Read-only bot and channel preflight")

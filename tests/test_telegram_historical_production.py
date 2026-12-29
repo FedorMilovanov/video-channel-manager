@@ -865,3 +865,172 @@ def test_historical_production_editorial_gate_and_release_validation_guards(tmp_
         core._validate_successor_binding(valid_succ_keys, rel_stub)
     with pytest.raises(ValueError, match="binding is invalid"):
         core._validate_successor_binding({**valid_succ_keys, "successor_cycle_id": "c1"}, rel_stub)
+
+
+def test_historical_resolve_pre_send_absent_cli_and_fail_closed_guards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import subprocess
+    from datetime import UTC
+
+    import video_channel_manager.telegram_historical_production as prod
+    import video_channel_manager.telegram_historical_production_core as core
+    from video_channel_manager.telegram_multichannel_transport import GenericTargetProof
+
+    release, queue, registry, profile_path, aux = prod.load_release(RELEASE_PATH, ROOT)
+    planned_dates = tuple(aux["planned_dates"])
+    state_root = tmp_path / "state_root"
+    rich_canary_ledger = state_root / core.RICH_CANARY_LEDGER_RELATIVE
+    rich_canary_ledger.parent.mkdir(parents=True, exist_ok=True)
+    rich_canary_ledger.write_text(
+        json.dumps(
+            {
+                "entries": {
+                    "canary-1": {
+                        "state": "published",
+                        "provider_effect": "verified",
+                        "published_at_utc": "2026-08-19T00:00:00Z",
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    legacy_ledger = state_root / core.LEGACY_LEDGER_RELATIVE
+    legacy_ledger.parent.mkdir(parents=True, exist_ok=True)
+    legacy_ledger.write_text(
+        json.dumps(
+            {
+                "entries": {
+                    "q-1": {
+                        "state": "published",
+                        "provider_effect": "verified",
+                        "published_at_utc": "2026-08-10T10:00:00Z",
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(core, "require_no_cross_track_unresolved_effects", lambda **_kw: {"clear": True})
+
+    ledger_path = state_root / core.HISTORICAL_LEDGER_RELATIVE
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    ledger = prod.load_ledger(ledger_path, release, queue, planned_dates, create=True)
+    core._write(ledger_path, ledger)
+
+    canary_id = str(release["canary_publication_id"])
+    document, _render = build_document(
+        ROOT, release, queue, registry, profile_path, Path(aux["target_binding_path"]), canary_id
+    )
+    now_canary = datetime.fromisoformat(str(release["canary_not_before_moscow"]))
+    target_proof = GenericTargetProof(
+        schema_name="video-channel-manager.telegram-generic-target-proof",
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username=document.target.channel_username,
+        profile_sha256=document.target.profile_sha256,
+        bot_id=document.target.bot_id,
+        bot_username=document.target.bot_username,
+        chat_id=document.target.chat_id,
+        chat_username=document.target.chat_username,
+        chat_title="LordChrist",
+        chat_type="channel",
+        member_status="administrator",
+        can_post_messages=True,
+        checked_at_utc=now_canary.astimezone(UTC),
+    )
+    target_path = tmp_path / "target-proof.json"
+    core._write(target_path, target_proof.model_dump(mode="json"))
+
+    intent, prepared_ledger, reason = prod.prepare(
+        ROOT,
+        state_root,
+        release,
+        queue,
+        registry,
+        profile_path,
+        Path(aux["target_binding_path"]),
+        Path(aux["legacy_profile_path"]),
+        planned_dates,
+        ledger,
+        target_path,
+        mode="manual_canary",
+        expected_publication_id=canary_id,
+        repository=core.REPOSITORY,
+        sha="b" * 40,
+        run_id="901",
+        attempt="1",
+        now=now_canary,
+    )
+    assert reason == "prepared" and intent is not None
+    core._write(ledger_path, prepared_ledger)
+    intent_path = tmp_path / "intent.json"
+    core._write(intent_path, intent)
+
+    evidence_dir = state_root / "content/telegram/lordchrist/historical-editorial/dispatches/901-1"
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    core._write(evidence_dir / "intent.json", intent)
+
+    subprocess.run(["git", "init", str(state_root)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(state_root), "config", "user.name", "t"], check=True)
+    subprocess.run(["git", "-C", str(state_root), "config", "user.email", "t@t"], check=True)
+    subprocess.run(["git", "-C", str(state_root), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(state_root), "commit", "-m", "intent"], check=True, capture_output=True)
+    intent_sha = subprocess.run(
+        ["git", "-C", str(state_root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    monkeypatch.setattr(core, "_require_target", lambda *_a, **_kw: None)
+    outcome_path = tmp_path / "outcome.json"
+    assert (
+        prod.main(
+            [
+                "resolve-pre-send-absent",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--ledger",
+                str(ledger_path),
+                "--intent",
+                str(intent_path),
+                "--target-proof",
+                str(target_path),
+                "--expected-intent-sha",
+                intent_sha,
+                "--evidence-dir",
+                str(evidence_dir),
+                "--outcome",
+                str(outcome_path),
+                "--error",
+                "CI reprove failed pre-send",
+            ]
+        )
+        == 0
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert out["state"] == "failed_no_effect"
+    assert out["provider_effect"] == "not_dispatched"
+    saved_outcome = json.loads(outcome_path.read_text(encoding="utf-8"))
+    assert saved_outcome["provider_effect"] == "not_dispatched"
+    assert saved_outcome["provider_call_count"] == 0
+    assert saved_outcome["mutation_request_count"] == 0
+
+    # Dirty checkout refuses a second resolution.
+    with pytest.raises(ValueError, match="dirty protected state checkout"):
+        core.resolve_pre_send_absent(
+            ROOT,
+            release,
+            queue,
+            registry,
+            profile_path,
+            Path(aux["target_binding_path"]),
+            prepared_ledger,
+            intent,
+            target_path,
+            expected_intent_sha=intent_sha,
+            evidence_dir=evidence_dir,
+            error="dirty",
+            now=now_canary,
+        )

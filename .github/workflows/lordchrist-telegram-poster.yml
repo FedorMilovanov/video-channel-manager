@@ -1172,10 +1172,63 @@ jobs:
             --release "$HISTORICAL_RELEASE_PATH" \
             --ledger .runtime/remote-historical-ledger.json > /dev/null
           echo "persisted=true" >> "$GITHUB_OUTPUT"
+          echo "evidence_rel_dir=$evidence_rel_dir" >> "$GITHUB_OUTPUT"
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Re-prove current-main CI immediately before historical Telegram mutation
+        id: historical_reprove
+        if: steps.historical_persist_intent.outputs.persisted == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTENT_SHA: ${{ steps.historical_persist_intent.outputs.intent_sha }}
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_github_quality_gate \
+            --workflow ci.yml \
+            --sha "$GITHUB_SHA"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ -n "$remote_sha" && "$remote_sha" == "$INTENT_SHA" ]] || {
+            echo "Shared LordChrist state moved before historical Telegram mutation." >&2
+            exit 3
+          }
+
+      - name: Resolve blocked pre-send historical intent as not dispatched
+        if: ${{ !cancelled() && steps.historical_persist_intent.outputs.persisted == 'true' && steps.historical_reprove.outcome != 'success' }}
+        shell: bash
+        env:
+          EVIDENCE_DIR: ${{ steps.historical_persist_intent.outputs.evidence_rel_dir }}
+          INTENT_SHA: ${{ steps.historical_persist_intent.outputs.intent_sha }}
+        run: |
+          set -euo pipefail
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ -n "$remote_sha" && "$remote_sha" == "$INTENT_SHA" ]] || {
+            echo "Shared LordChrist state moved before pre-send resolution; refusing state overwrite." >&2
+            exit 3
+          }
+          python -m video_channel_manager.telegram_historical_production resolve-pre-send-absent \
+            --release "$HISTORICAL_RELEASE_PATH" \
+            --ledger "$HISTORICAL_LEDGER_PATH" \
+            --intent "$HISTORICAL_INTENT_PATH" \
+            --target-proof "$HISTORICAL_TARGET_PROOF_PATH" \
+            --expected-intent-sha "$INTENT_SHA" \
+            --evidence-dir "$STATE_DIR/$EVIDENCE_DIR" \
+            --outcome "$HISTORICAL_OUTCOME_PATH" \
+            --error "Pre-send CI/state reprove aborted before any Telegram request"
+          cp -- "$HISTORICAL_OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" add -- "$HISTORICAL_LEDGER_RELATIVE_PATH" "$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" diff --cached --quiet && exit 3
+          git -C "$STATE_DIR" commit -m "Resolve pre-send historical intent for run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+          verify_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$verify_sha" ]] || exit 3
+          exit 3
 
       - name: Send exactly one historical rich message
         id: historical_send
-        if: steps.historical_persist_intent.outputs.persisted == 'true'
+        if: steps.historical_persist_intent.outputs.persisted == 'true' && steps.historical_reprove.outcome == 'success'
         shell: bash
         env:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
@@ -1221,7 +1274,7 @@ jobs:
             --outcome "$HISTORICAL_OUTCOME_PATH"
 
       - name: Persist exact historical Telegram result
-        if: ${{ !cancelled() && steps.historical_persist_intent.outputs.persisted == 'true' }}
+        if: ${{ !cancelled() && steps.historical_persist_intent.outputs.persisted == 'true' && steps.historical_reprove.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1536,10 +1589,63 @@ jobs:
             --release "$HISTORICAL_RELEASE_PATH" \
             --ledger .runtime/remote-historical-ledger.json > /dev/null
           echo "persisted=true" >> "$GITHUB_OUTPUT"
+          echo "evidence_rel_dir=$evidence_rel_dir" >> "$GITHUB_OUTPUT"
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Re-prove current-main CI immediately before historical Telegram mutation
+        id: historical_reprove
+        if: steps.historical_persist_intent.outputs.persisted == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTENT_SHA: ${{ steps.historical_persist_intent.outputs.intent_sha }}
+        run: |
+          set -euo pipefail
+          python -m video_channel_manager.telegram_github_quality_gate \
+            --workflow ci.yml \
+            --sha "$GITHUB_SHA"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ -n "$remote_sha" && "$remote_sha" == "$INTENT_SHA" ]] || {
+            echo "Shared LordChrist state moved before historical Telegram mutation." >&2
+            exit 3
+          }
+
+      - name: Resolve blocked pre-send historical intent as not dispatched
+        if: ${{ !cancelled() && steps.historical_persist_intent.outputs.persisted == 'true' && steps.historical_reprove.outcome != 'success' }}
+        shell: bash
+        env:
+          EVIDENCE_DIR: ${{ steps.historical_persist_intent.outputs.evidence_rel_dir }}
+          INTENT_SHA: ${{ steps.historical_persist_intent.outputs.intent_sha }}
+        run: |
+          set -euo pipefail
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ -n "$remote_sha" && "$remote_sha" == "$INTENT_SHA" ]] || {
+            echo "Shared LordChrist state moved before pre-send resolution; refusing state overwrite." >&2
+            exit 3
+          }
+          python -m video_channel_manager.telegram_historical_production resolve-pre-send-absent \
+            --release "$HISTORICAL_RELEASE_PATH" \
+            --ledger "$HISTORICAL_LEDGER_PATH" \
+            --intent "$HISTORICAL_INTENT_PATH" \
+            --target-proof "$HISTORICAL_TARGET_PROOF_PATH" \
+            --expected-intent-sha "$INTENT_SHA" \
+            --evidence-dir "$STATE_DIR/$EVIDENCE_DIR" \
+            --outcome "$HISTORICAL_OUTCOME_PATH" \
+            --error "Pre-send CI/state reprove aborted before any Telegram request"
+          cp -- "$HISTORICAL_OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" add -- "$HISTORICAL_LEDGER_RELATIVE_PATH" "$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" diff --cached --quiet && exit 3
+          git -C "$STATE_DIR" commit -m "Resolve pre-send historical intent for run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+          verify_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$verify_sha" ]] || exit 3
+          exit 3
 
       - name: Send exactly one historical rich message
         id: historical_send
-        if: steps.historical_persist_intent.outputs.persisted == 'true'
+        if: steps.historical_persist_intent.outputs.persisted == 'true' && steps.historical_reprove.outcome == 'success'
         shell: bash
         env:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
@@ -1585,7 +1691,7 @@ jobs:
             --outcome "$HISTORICAL_OUTCOME_PATH"
 
       - name: Persist exact historical Telegram result
-        if: ${{ !cancelled() && steps.historical_persist_intent.outputs.persisted == 'true' }}
+        if: ${{ !cancelled() && steps.historical_persist_intent.outputs.persisted == 'true' && steps.historical_reprove.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail

@@ -181,6 +181,26 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
         save_ledger(path, ledger)
         return {"stage": args.stage, "publication_id": args.publication_id, "state": entry["state"]}
 
+    if args.stage == "abort-page":
+        entry = _checked_entry(args, ledger, "page_dispatch_claimed")
+        _verified_payload(entry, payload)
+        if entry.get("provider_effect") != "unknown_until_reconciled" or any(
+            field in entry
+            for field in (
+                "telegraph_url",
+                "telegraph_path",
+                "telegraph_updated_at_utc",
+                "telegram_message_id",
+                "telegram_intent_at_utc",
+                "telegram_provider_effect",
+                "page_attempted_at_utc",
+            )
+        ):
+            raise RuntimeError("Page claim already contains dispatch evidence or mismatched effect; abort refused")
+        del ledger["entries"][args.publication_id]
+        save_ledger(path, ledger)
+        return {"stage": args.stage, "publication_id": args.publication_id, "state": "unclaimed"}
+
     if args.stage == "send-page":
         entry = _checked_entry(args, ledger, "page_dispatch_claimed")
         _verified_payload(entry, payload)
@@ -236,6 +256,26 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             telegram_provider_effect="unknown_until_reconciled",
             telegram_intent_at_utc=_now(),
         )
+        save_ledger(path, ledger)
+        return {"stage": args.stage, "publication_id": args.publication_id, "state": entry["state"]}
+
+    if args.stage == "abort-telegram":
+        entry = _checked_entry(args, ledger, "telegram_dispatch_claimed")
+        _verified_payload(entry, payload)
+        if (
+            entry.get("provider_effect") != "verified"
+            or entry.get("telegram_provider_effect") != "unknown_until_reconciled"
+            or not entry.get("telegraph_url")
+            or not entry.get("telegraph_path")
+            or any(
+                field in entry
+                for field in ("telegram_message_id", "telegram_published_at_utc", "telegram_attempted_at_utc")
+            )
+        ):
+            raise RuntimeError("Telegram claim already contains dispatch evidence or invalid state; abort refused")
+        entry["state"] = "page_published"
+        entry.pop("telegram_provider_effect", None)
+        entry.pop("telegram_intent_at_utc", None)
         save_ledger(path, ledger)
         return {"stage": args.stage, "publication_id": args.publication_id, "state": entry["state"]}
 
@@ -295,7 +335,10 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m video_channel_manager.lordchrist_telegraph_staged")
-    parser.add_argument("stage", choices=("prepare-page", "send-page", "prepare-telegram", "send-telegram"))
+    parser.add_argument(
+        "stage",
+        choices=("prepare-page", "abort-page", "send-page", "prepare-telegram", "abort-telegram", "send-telegram"),
+    )
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--queue", type=Path, default=DEFAULT_QUEUE_PATH)
     parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER_PATH)

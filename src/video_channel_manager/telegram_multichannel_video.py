@@ -163,6 +163,7 @@ def send_video_once(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=90, write=90, pool=15),
         transport=httpx.HTTPTransport(retries=MUTATION_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     adapter = _VideoMultipartClient(http_client, payload, media)
