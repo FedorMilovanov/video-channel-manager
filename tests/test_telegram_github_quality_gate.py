@@ -82,7 +82,7 @@ def test_quality_gate_accepts_only_completed_success_for_exact_main_sha() -> Non
             _run(id=94, event="pull_request"),
             _run(id=95, path=".github/workflows/ci.yml@main"),
             _run(id=101),
-        ]
+        ],
     }
 
     selected = select_successful_quality_run(payload, workflow_file=WORKFLOW, head_sha=SHA)
