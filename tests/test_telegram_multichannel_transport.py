@@ -891,3 +891,48 @@ def test_send_rich_media_message_once_media_bytes_mismatch_before_dispatch(
             send_rich_media_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
 
     assert requests == 0
+
+
+def test_render_rich_message_payload_paragraphizes_bare_newlines() -> None:
+    profile = _profile()
+    long_line = "Строфа гимна со словами. " * 200
+    payload = render_rich_message_payload(
+        profile,
+        publication_id="svodka-rich-paragraphize-test",
+        html_text=f"<b>Заголовок</b>\n{long_line}\n\n<i>Второй абзац</i>\n{long_line}",
+    )
+
+    assert payload.html_text.startswith("<p><b>Заголовок</b><br>")
+    assert "<p><i>Второй абзац</i><br>" in payload.html_text
+    assert payload.expected_plain_text.startswith("Заголовок\n")
+
+
+def test_send_rich_message_once_tolerates_telegram_symbol_normalization() -> None:
+    profile = _profile()
+    payload = render_rich_message_payload(
+        profile,
+        publication_id="svodka-rich-symbol-normalization-test",
+        html_text="<b>🎵 Гимн</b>\n\n" + ("<i>Строфа гимна со словами.</i> " * 300) + "\n\n━━━━━━━━━━━━━━━\n\n<b>Конец</b>",
+    )
+    returned = payload.expected_plain_text.replace("🎵", "", 1).replace("━" * 15, "", 1)
+    returned = returned.replace("\n\n", "", 1)
+    with _client(_rich_result(payload, text=returned), {}) as client:
+        receipt = send_rich_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
+
+    assert receipt.message_id == 79
+    assert receipt.provider_effect == "verified"
+
+
+def test_send_rich_message_once_word_substitution_is_still_may_exist() -> None:
+    profile = _profile()
+    payload = render_rich_message_payload(
+        profile,
+        publication_id="svodka-rich-word-substitution-test",
+        html_text="<b>🎵 Гимн</b>\n\n" + ("<i>Строфа гимна со словами.</i> " * 300),
+    )
+    returned = payload.expected_plain_text.replace("Строфа", "Другая", 1)
+    with _client(_rich_result(payload, text=returned), {}) as client:
+        with pytest.raises(TelegramApiError, match="rich text that differs") as err:
+            send_rich_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
+
+    assert err.value.provider_effect == "may_exist"

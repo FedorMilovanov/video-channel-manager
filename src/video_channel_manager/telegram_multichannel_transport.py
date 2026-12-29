@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -136,6 +137,32 @@ _RICH_MEDIA_IMG_RE = re.compile(r"<img\b[^>]*tg://photo\?id=[A-Za-z0-9_-]+[^>]*>
 
 def _strip_rich_media_tags(html_text: str) -> str:
     return _RICH_MEDIA_IMG_RE.sub("", html_text)
+
+
+def _paragraphize_rich_html(html_text: str) -> str:
+    """Structure bare-newline HTML into Telegram rich paragraphs.
+
+    Release HTML authored for plain-text style uses blank lines between
+    paragraphs and single newlines between lines. Telegram's rich HTML
+    renderer collapses bare newlines into spaces, producing a wall of text,
+    so blank-line chunks become ``<p>`` paragraphs and single newlines become
+    ``<br>``. HTML that already uses ``<p>``/``<br>`` is returned unchanged,
+    as is a chunk consisting of exactly one rich-media ``<img>`` reference.
+    """
+    folded = html_text.casefold()
+    if "<p" in folded or "<br" in folded:
+        return html_text
+    chunks = [chunk.strip("\n") for chunk in re.split(r"\n[ \t]*\n", html_text.replace("\r\n", "\n").strip())]
+    rendered: list[str] = []
+    for chunk in chunks:
+        if not chunk.strip():
+            continue
+        stripped = chunk.strip()
+        if _RICH_MEDIA_IMG_RE.fullmatch(stripped):
+            rendered.append(stripped)
+        else:
+            rendered.append("<p>" + chunk.replace("\n", "<br>") + "</p>")
+    return "\n".join(rendered)
 
 
 class GenericRichMediaMessagePayload(BaseModel):
@@ -379,6 +406,7 @@ def render_rich_message_payload(
     html_text: str,
 ) -> GenericRichMessagePayload:
     _validate_publication_id(profile, publication_id)
+    html_text = _paragraphize_rich_html(html_text)
     expected_plain_text, expected_entities = parse_telegram_html(html_text)
     if len(expected_plain_text) > 32768:
         raise ValueError("Telegram rich message exceeds 32768 plain-text characters")
@@ -435,6 +463,7 @@ def render_rich_media_message_payload(
     media: tuple[GenericRichMediaRef, ...],
 ) -> GenericRichMediaMessagePayload:
     _validate_publication_id(profile, publication_id)
+    html_text = _paragraphize_rich_html(html_text)
     references = [match.group("id") for match in _RICH_MEDIA_REFERENCE_RE.finditer(html_text)]
     media_ids = [ref.media_id for ref in media]
     if len(set(media_ids)) != len(media_ids) or sorted(references) != sorted(media_ids):
@@ -1056,7 +1085,18 @@ def _rich_visible_text(value: Any) -> str:
 
 
 def _normalize_visible_text(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
+    """Canonical visible text for rich-return verification.
+
+    Telegram may normalize emoji/symbol glyphs (custom-emoji entities,
+    divider runs) and line-break representation in the returned rich text,
+    so comparison drops So-category symbols, variation selectors and
+    joiners, then drops all whitespace. Content characters and their order
+    are still compared exactly: lost or substituted words fail verification.
+    """
+    kept = "".join(
+        ch for ch in text if unicodedata.category(ch) != "So" and ch not in "\ufe0f\u200d\u200c\u00ad"
+    )
+    return "".join(kept.split())
 
 
 def send_rich_message_once(
