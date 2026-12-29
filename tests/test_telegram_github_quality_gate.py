@@ -73,6 +73,7 @@ def test_current_main_ref_rejects_wrong_reference() -> None:
 
 def test_quality_gate_accepts_only_completed_success_for_exact_main_sha() -> None:
     payload = {
+        "total_count": 7,
         "workflow_runs": [
             _run(id=90, head_sha="2" * 40),
             _run(id=91, conclusion="failure"),
@@ -90,7 +91,7 @@ def test_quality_gate_accepts_only_completed_success_for_exact_main_sha() -> Non
 
 
 def test_quality_gate_normalizes_workflow_path_ref_suffix() -> None:
-    payload = {"workflow_runs": [_run(id=101, path=".github/workflows/svodka-quality.yml@refs/heads/main")]}
+    payload = {"total_count": 1, "workflow_runs": [_run(id=101, path=".github/workflows/svodka-quality.yml@refs/heads/main")]}
 
     selected = select_successful_quality_run(payload, workflow_file=WORKFLOW, head_sha=SHA)
 
@@ -98,7 +99,7 @@ def test_quality_gate_normalizes_workflow_path_ref_suffix() -> None:
 
 
 def test_quality_gate_accepts_plain_workflow_path_fallback() -> None:
-    payload = {"workflow_runs": [_run(id=101, path=".github/workflows/svodka-quality.yml")]}
+    payload = {"total_count": 1, "workflow_runs": [_run(id=101, path=".github/workflows/svodka-quality.yml")]}
 
     selected = select_successful_quality_run(payload, workflow_file=WORKFLOW, head_sha=SHA)
 
@@ -106,7 +107,7 @@ def test_quality_gate_accepts_plain_workflow_path_fallback() -> None:
 
 
 def test_quality_gate_accepts_manual_full_quality_for_same_sha() -> None:
-    payload = {"workflow_runs": [_run(id=102, event="workflow_dispatch")]}
+    payload = {"total_count": 1, "workflow_runs": [_run(id=102, event="workflow_dispatch")]}
 
     selected = select_successful_quality_run(payload, workflow_file=WORKFLOW, head_sha=SHA)
 
@@ -114,7 +115,7 @@ def test_quality_gate_accepts_manual_full_quality_for_same_sha() -> None:
 
 
 def test_quality_gate_rejects_when_exact_sha_has_no_valid_success() -> None:
-    payload = {"workflow_runs": [_run(head_sha="3" * 40), _run(conclusion="failure")]}
+    payload = {"total_count": 2, "workflow_runs": [_run(head_sha="3" * 40), _run(conclusion="failure")]}
 
     with pytest.raises(ValueError, match="exact current main SHA"):
         select_successful_quality_run(payload, workflow_file=WORKFLOW, head_sha=SHA)
@@ -131,8 +132,8 @@ def test_quality_gate_waits_for_exact_sha_success(monkeypatch: pytest.MonkeyPatc
             return _main_ref()
         run_reads += 1
         if run_reads == 1:
-            return {"workflow_runs": []}
-        return {"workflow_runs": [_run(id=777)]}
+            return {"total_count": 0, "workflow_runs": []}
+        return {"total_count": 1, "workflow_runs": [_run(id=777)]}
 
     monkeypatch.setattr(quality_gate, "_safe_github_json", fake_github_json)
     monkeypatch.setattr(quality_gate, "time", fake_time)
@@ -285,8 +286,12 @@ def test_quality_gate_http_json_and_parameter_validation(monkeypatch: pytest.Mon
         ({"repository": "../bad"}, "exact owner/repository"),
         ({"workflow_file": "../ci.yml"}, "exact workflow filename"),
         ({"token": "  "}, "read credentials"),
-        ({"wait_seconds": -1}, "non-negative"),
-        ({"poll_seconds": 0}, "positive"),
+        ({"wait_seconds": -1}, "finite and non-negative"),
+        ({"wait_seconds": float("inf")}, "finite and non-negative"),
+        ({"wait_seconds": float("nan")}, "finite and non-negative"),
+        ({"poll_seconds": 0}, "finite and positive"),
+        ({"poll_seconds": float("inf")}, "finite and positive"),
+        ({"poll_seconds": float("nan")}, "finite and positive"),
     ):
         params: dict[str, Any] = {
             "api_url": "https://api.github.test",
@@ -305,14 +310,14 @@ def test_quality_gate_http_json_and_parameter_validation(monkeypatch: pytest.Mon
 )
 def test_no_fallback_to_stale_green(newer):
     with pytest.raises(ValueError, match="exact current main SHA"):
-        select_successful_quality_run({"workflow_runs": [newer, _run()]}, workflow_file=WORKFLOW, head_sha=SHA)
+        select_successful_quality_run({"total_count": 2, "workflow_runs": [newer, _run()]}, workflow_file=WORKFLOW, head_sha=SHA)
 
 
 def test_successful_rerun_proves_only_its_own_attempt():
     latest = _run(run_attempt=2)
     assert (
         select_successful_quality_run(
-            {"workflow_runs": [latest, _run(conclusion="failure")]}, workflow_file=WORKFLOW, head_sha=SHA
+            {"total_count": 2, "workflow_runs": [latest, _run(conclusion="failure")]}, workflow_file=WORKFLOW, head_sha=SHA
         )
         == latest
     )
@@ -322,11 +327,14 @@ def test_successful_rerun_proves_only_its_own_attempt():
     "payload",
     [
         {"workflow_runs": [_run()], "total_count": 101},
-        {"workflow_runs": [_run(), None]},
-        {"workflow_runs": [_run(), _run()]},
-        {"workflow_runs": [_run(id=True)]},
-        {"workflow_runs": [_run(run_attempt="1")]},
-        {"workflow_runs": [_run(path=f".github/workflows/{WORKFLOW}@other")]},
+        {"workflow_runs": [_run()]},
+        {"workflow_runs": [_run()], "total_count": "1"},
+        {"workflow_runs": [_run()], "total_count": True},
+        {"workflow_runs": [_run(), None], "total_count": 2},
+        {"workflow_runs": [_run(), _run()], "total_count": 2},
+        {"workflow_runs": [_run(id=True)], "total_count": 1},
+        {"workflow_runs": [_run(run_attempt="1")], "total_count": 1},
+        {"workflow_runs": [_run(path=f".github/workflows/{WORKFLOW}@other")], "total_count": 1},
         {},
     ],
 )
@@ -342,7 +350,7 @@ def test_main_advances_during_successful_lookup(monkeypatch):
         if "/git/ref/" in url:
             return next(refs)
         assert "status=success" not in url and "branch=main" in url
-        return {"workflow_runs": [_run()]}
+        return {"total_count": 1, "workflow_runs": [_run()]}
 
     monkeypatch.setattr(quality_gate, "_safe_github_json", read)
     with pytest.raises(ValueError, match="no longer"):
