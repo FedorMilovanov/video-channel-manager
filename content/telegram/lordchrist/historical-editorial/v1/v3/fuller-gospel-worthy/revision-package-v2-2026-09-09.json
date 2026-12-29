@@ -12,7 +12,7 @@
   "live_eligible": false,
   "post": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/fuller-gospel-worthy/post.json",
-    "git_blob_sha": "f0364363934ab2e47937bc7c7a2a89df585a98ce"
+    "git_blob_sha": "f05e27318d412c0367fbea37d347489c324bf73e"
   },
   "verification": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/verification/fuller-gospel-worthy-v3-2026-09-08.json",
@@ -34,11 +34,11 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "22a884f74fca76b903c0ccd15fb2cf60cd0aa428"
+    "git_blob_sha": "8057c014e1e4c5928d88624a4383d2708a04e2a7"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
-    "git_blob_sha": "3e390af0fe91e9579b4d5cb3960ddd98f18c56b2"
+    "git_blob_sha": "4ca29aacf595b0ed85ae98deef3025001ce28ea7"
   },
   "archival_media": [
     {
@@ -46,22 +46,22 @@
       "slot": "hero",
       "source_id": "src-fuller-wellcome-1785",
       "acquisition_asset_id": "img-fuller-v3-gospel-worthy-1785-pr1",
-      "exhibit_kind": "primary_document_facsimile",
+      "exhibit_kind": "institutional_catalog_record",
       "accepted_file": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/fuller-gospel-worthy/media/fuller-v3-gospel-worthy-1785-pr1.png",
-        "git_blob_sha": "21a8070480475836114ca04f1c3de9078109156b"
+        "git_blob_sha": "43343f1d0a7903a8d5bb8cd3a6a8c99ef6385528"
       },
       "accepted_mime": "image/png",
-      "accepted_byte_length": 15567,
-      "accepted_width": 300,
-      "accepted_height": 391,
-      "accepted_sha256": "sha256:12557f8948b8bdc6af436e3a8b3adddd45f7f7d2b67c5832e799cdf4686f72bb",
+      "accepted_byte_length": 50209,
+      "accepted_width": 1600,
+      "accepted_height": 1000,
+      "accepted_sha256": "sha256:191f51d3f2ce58fe605f26428f70a00d25d21ce65ebaf95c6e22446ba1ca8a41",
       "placement_after": "title",
       "depicts": "Archival exhibit for src-fuller-wellcome-1785 derived from the exact pinned acquisition source.",
-      "purpose": "Show the exact bound historical document or a deterministic page rendering of that source.",
-      "claim_boundary": "The exhibit evidences only the bound source page and is not a reconstruction of events outside that document.",
-      "rights_basis": "Public-domain 1785 first edition. Wellcome and Folger identify the edition and ESTC T87556; Google Books supplies the page image from its digitization of the British Library original.",
-      "attribution_text": "Andrew Fuller, The Gospel of Christ Worthy of All Acceptation, Northampton, 1785; British Library original digitized by Google Books, edition cross-checked against Wellcome/Folger.",
+      "purpose": "Show the exact institutional catalogue record for the bound 18th-century work.",
+      "claim_boundary": "This is a rendered catalogue record, explicitly not a facsimile or reconstruction of the original title page.",
+      "rights_basis": "Wellcome Collection exposes the institutional catalogue record for the 1785 first edition (ESTC T87556) through its public Catalogue API; the rendered exhibit is explicitly a catalogue record and not a title-page scan.",
+      "attribution_text": "Wellcome Collection catalogue record ev8wpye6 for Andrew Fuller, The Gospel of Christ Worthy of All Acceptation, Northampton, 1785.",
       "transport_ready": false,
       "provider_write_performed": false
     },
@@ -82,8 +82,8 @@
       "accepted_sha256": "sha256:077275d8f4dae0fc7982ab0bdbed5dd9a0a5b9fe8bcdcb14bd072737d943b6e4",
       "placement_after": "evidence",
       "depicts": "Archival exhibit for src-fuller-taylor-wellcome-1786-v3 derived from the exact pinned acquisition source.",
-      "purpose": "Show the exact institutional catalogue record for the opposing 1786 work.",
-      "claim_boundary": "This is a rendered catalogue record, explicitly not a facsimile or reconstruction of the 1786 title page.",
+      "purpose": "Show the exact institutional catalogue record for the bound 18th-century work.",
+      "claim_boundary": "This is a rendered catalogue record, explicitly not a facsimile or reconstruction of the original title page.",
       "rights_basis": "Wellcome Collection exposes the institutional catalogue record through its public Catalogue API; the rendered exhibit is explicitly a catalogue record and not a facsimile of the 1786 title page.",
       "attribution_text": "Wellcome Collection catalogue record d2cy4t36 for Dan Taylor, Observations on Andrew Fuller, 1786.",
       "transport_ready": false,

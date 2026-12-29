@@ -91,13 +91,14 @@ def test_complete_v2_render_plan_is_exactly_sixteen_unique_assets() -> None:
     assert len({plan.asset_id for plan in _PLANS}) == 16
     assert len({plan.output_file_name for plan in _PLANS}) == 16
     assert sum(plan.transform == "pdf_page" for plan in _PLANS) == 6
-    assert sum(plan.transform == "identity_copy" for plan in _PLANS) == 8
-    assert sum(plan.transform == "json_record_card" for plan in _PLANS) == 1
+    assert sum(plan.transform == "identity_copy" for plan in _PLANS) == 7
+    assert sum(plan.transform == "json_record_card" for plan in _PLANS) == 2
     assert sum(plan.transform == "epub_html_card" for plan in _PLANS) == 1
 
 
 def test_complete_v2_render_plan_keeps_catalog_and_frus_semantically_distinct() -> None:
     by_id = {plan.asset_id: plan for plan in _PLANS}
+    assert by_id["img-fuller-v3-gospel-worthy-1785-pr1"].exhibit_kind == "institutional_catalog_record"
     assert by_id["img-fuller-v3-taylor-wellcome-catalog"].exhibit_kind == "institutional_catalog_record"
     assert by_id["img-stam-v3-frus-1934-epub"].exhibit_kind == "official_document_excerpt"
     assert by_id["img-stam-v3-frus-1934-epub"].archive_member == "OEBPS/d381.html"
@@ -232,6 +233,24 @@ def test_render_helpers_and_materialize_one_cover_all_transforms(
         target=card_out,
     ) == {"kind": "institutional_catalog_record", "record_id": "d2cy4t36"}
     assert card_out.is_file()
+
+    good_json_1785 = tmp_path / "wellcome-1785.json"
+    good_json_1785.write_bytes(
+        _json_bytes({"id": "ev8wpye6", "title": "The gospel of Christ worthy of all acceptation"})
+    )
+    card_out_1785 = tmp_path / "out/wellcome-1785.png"
+    assert _materialize_one(
+        RenderPlan(
+            "json-ok-1785",
+            "wellcome-1785.png",
+            "json_record_card",
+            "institutional_catalog_record",
+            title="Wellcome 1785",
+        ),
+        source=good_json_1785,
+        target=card_out_1785,
+    ) == {"kind": "institutional_catalog_record", "record_id": "ev8wpye6"}
+    assert card_out_1785.is_file()
 
     # Direct overflow coverage in _write_text_card (> 860px vertical break).
     _write_text_card(tmp_path / "tall.png", title="T", body="\n".join(["Long paragraph " * 15] * 40), footer="F")

@@ -107,8 +107,9 @@ _PLANS = (
     RenderPlan(
         "img-fuller-v3-gospel-worthy-1785-pr1",
         "fuller-v3-gospel-worthy-1785-pr1.png",
-        "identity_copy",
-        "primary_document_facsimile",
+        "json_record_card",
+        "institutional_catalog_record",
+        title="Wellcome Collection - Andrew Fuller, 1785",
     ),
     RenderPlan(
         "img-fuller-v3-taylor-wellcome-catalog",
@@ -285,7 +286,9 @@ def _render_json_record(source: Path, target: Path, *, title: str) -> dict[str, 
     value = _read_json(source)
     if not isinstance(value, dict):
         raise ValueError("institutional catalogue source must be a JSON object")
-    if value.get("id") != "d2cy4t36":
+    record_id = value.get("id")
+    year_by_id = {"ev8wpye6": "1785", "d2cy4t36": "1786"}
+    if record_id not in year_by_id:
         raise ValueError("Wellcome catalogue record identity differs")
     record_title = str(value.get("title") or "").strip()
     if not record_title:
@@ -293,10 +296,10 @@ def _render_json_record(source: Path, target: Path, *, title: str) -> dict[str, 
     _write_text_card(
         target,
         title=title,
-        body=f"Record ID: d2cy4t36\n\n{record_title}",
-        footer="Institutional catalogue record - not a facsimile of the 1786 title page.",
+        body=f"Record ID: {record_id}\n\n{record_title}",
+        footer=f"Institutional catalogue record - not a facsimile of the {year_by_id[record_id]} title page.",
     )
-    return {"kind": "institutional_catalog_record", "record_id": "d2cy4t36"}
+    return {"kind": "institutional_catalog_record", "record_id": str(record_id)}
 
 
 def _render_epub_excerpt(source: Path, target: Path, *, member: str, title: str) -> dict[str, object]:
@@ -398,8 +401,8 @@ def _purpose_for(kind: str) -> tuple[str, str]:
         )
     if kind == "institutional_catalog_record":
         return (
-            "Show the exact institutional catalogue record for the opposing 1786 work.",
-            "This is a rendered catalogue record, explicitly not a facsimile or reconstruction of the 1786 title page.",
+            "Show the exact institutional catalogue record for the bound 18th-century work.",
+            "This is a rendered catalogue record, explicitly not a facsimile or reconstruction of the original title page.",
         )
     if kind == "official_document_excerpt":
         return (
