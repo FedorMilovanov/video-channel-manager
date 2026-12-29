@@ -39,12 +39,12 @@
   ],
   "calendar_slots": [
     {
-      "scheduled_on": "2026-12-31",
+      "scheduled_on": "2027-01-01",
       "slot": "morning",
       "publication_id": "lordchrist-christmas-a18-alt"
     },
     {
-      "scheduled_on": "2026-12-31",
+      "scheduled_on": "2027-01-01",
       "slot": "evening",
       "publication_id": "lordchrist-christmas-a33-alt"
     }
