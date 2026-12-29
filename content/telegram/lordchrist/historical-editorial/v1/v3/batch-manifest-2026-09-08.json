@@ -46,7 +46,7 @@
       "red_team_topic": "judson",
       "post": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/judson-burmese-bible/post.json",
-        "git_blob_sha": "0d2d3ac51b2fa80c3b751e7ec345a24a10e7e65b"
+        "git_blob_sha": "8ea76e8428be5f311fdead7d60d17568c18658c5"
       },
       "verification": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/verification/judson-burmese-bible-v3-2026-09-08.json",
@@ -69,7 +69,7 @@
       "red_team_topic": "spurgeon_cholera",
       "post": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/spurgeon-cholera-1854/post.json",
-        "git_blob_sha": "f16dd99a1f00cd1c940bcd185acb08b5731559b8"
+        "git_blob_sha": "87ed2d2e5c1eac4843a18904ce2dc9c41f32fdf1"
       },
       "verification": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/verification/spurgeon-cholera-v3-2026-09-08.json",
@@ -92,7 +92,7 @@
       "red_team_topic": "carey",
       "post": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/carey-enquiry-missions/post.json",
-        "git_blob_sha": "07afe5003e05d67fa5cd4e1d30b4a7fedf16970c"
+        "git_blob_sha": "9c8b8066656a7752a1fe6a29b8b62398982c1aa5"
       },
       "verification": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/verification/carey-enquiry-missions-v3-2026-09-08.json",
@@ -115,7 +115,7 @@
       "red_team_topic": "fuller",
       "post": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/fuller-gospel-worthy/post.json",
-        "git_blob_sha": "829ad1f4ddaf19477b78354fdb2c3088affadd3f"
+        "git_blob_sha": "f0364363934ab2e47937bc7c7a2a89df585a98ce"
       },
       "verification": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/verification/fuller-gospel-worthy-v3-2026-09-08.json",
@@ -138,7 +138,7 @@
       "red_team_topic": "tyndale",
       "post": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/tyndale-new-testament-1526/post.json",
-        "git_blob_sha": "7428f0d2398c5ffcbce61af1c37a1cae00c24840"
+        "git_blob_sha": "fb36e7bd9c05d2956b32aa73ed937dfccdd55af1"
       },
       "verification": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/verification/tyndale-new-testament-1526-v3-2026-09-08.json",
@@ -161,7 +161,7 @@
       "red_team_topic": "stam",
       "post": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/stam-china-december-1934/post.json",
-        "git_blob_sha": "94072d6d3b05f6c04b87c4c6e09ecbe9204e6bad"
+        "git_blob_sha": "d59da01a03e48778bef4213c8e183d8ce80a2119"
       },
       "verification": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/verification/stam-china-december-1934-v3-2026-09-08.json",
@@ -184,7 +184,7 @@
       "red_team_topic": "sattler",
       "post": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/sattler-schleitheim-1527/post.json",
-        "git_blob_sha": "8c191fa5391fe7f85e35a33edd1f1c3b178bd6fb"
+        "git_blob_sha": "ecd3c1170613451ca653b4e00fc500dd84d8b870"
       },
       "verification": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/verification/sattler-schleitheim-1527-v3-2026-09-08.json",

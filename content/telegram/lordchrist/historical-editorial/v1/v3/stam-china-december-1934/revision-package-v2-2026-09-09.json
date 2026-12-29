@@ -12,7 +12,7 @@
   "live_eligible": false,
   "post": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/stam-china-december-1934/post.json",
-    "git_blob_sha": "94072d6d3b05f6c04b87c4c6e09ecbe9204e6bad"
+    "git_blob_sha": "d59da01a03e48778bef4213c8e183d8ce80a2119"
   },
   "verification": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/verification/stam-china-december-1934-v3-2026-09-08.json",
@@ -34,11 +34,11 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "9135f87375f07dbf99d2de254864031ec653e49a"
+    "git_blob_sha": "597265638f73691c37c65f50e68748e0019112f8"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
-    "git_blob_sha": "ef56deadf38964fcf67b2772aeb6cd640f098081"
+    "git_blob_sha": "3e390af0fe91e9579b4d5cb3960ddd98f18c56b2"
   },
   "archival_media": [
     {
@@ -73,13 +73,13 @@
       "exhibit_kind": "official_document_excerpt",
       "accepted_file": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/stam-china-december-1934/media/stam-v3-frus-d381-excerpt.png",
-        "git_blob_sha": "1ef8d580b2cbe5cf02d0593ec44cdd22e07635eb"
+        "git_blob_sha": "fad2fdd6521896b3107feb2bec82bed5fcb98bac"
       },
       "accepted_mime": "image/png",
-      "accepted_byte_length": 89453,
+      "accepted_byte_length": 87780,
       "accepted_width": 1600,
       "accepted_height": 1000,
-      "accepted_sha256": "sha256:717d25d20c9c697f795acae2fe1e9a37c7e70d50c6b862ad8f2b6bfd83c3c7d1",
+      "accepted_sha256": "sha256:7f6326a390ea546b0dcd80ab6ccfbcb417e4539c172bcd59fc129665c94395f3",
       "placement_after": "evidence",
       "depicts": "Archival exhibit for src-stam-frus-1934-v3 derived from the exact pinned acquisition source.",
       "purpose": "Show a bounded excerpt of the exact official diplomatic document tied to the historical chronology.",

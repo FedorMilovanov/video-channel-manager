@@ -12,7 +12,7 @@
   "live_eligible": false,
   "post": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/tyndale-new-testament-1526/post.json",
-    "git_blob_sha": "7428f0d2398c5ffcbce61af1c37a1cae00c24840"
+    "git_blob_sha": "fb36e7bd9c05d2956b32aa73ed937dfccdd55af1"
   },
   "verification": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/verification/tyndale-new-testament-1526-v3-2026-09-08.json",
@@ -34,11 +34,11 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "9135f87375f07dbf99d2de254864031ec653e49a"
+    "git_blob_sha": "597265638f73691c37c65f50e68748e0019112f8"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
-    "git_blob_sha": "ef56deadf38964fcf67b2772aeb6cd640f098081"
+    "git_blob_sha": "3e390af0fe91e9579b4d5cb3960ddd98f18c56b2"
   },
   "archival_media": [
     {
@@ -49,13 +49,13 @@
       "exhibit_kind": "critical_edition_facsimile",
       "accepted_file": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/tyndale-new-testament-1526/media/tyndale-v3-worms-1526-page-44.png",
-        "git_blob_sha": "c61bdead7589ec93c908cdae22e01452521c177e"
+        "git_blob_sha": "d1842c468bdb90ed2698897bf0f9eec198d2eb12"
       },
       "accepted_mime": "image/png",
-      "accepted_byte_length": 2293770,
-      "accepted_width": 1186,
+      "accepted_byte_length": 2227804,
+      "accepted_width": 1080,
       "accepted_height": 1755,
-      "accepted_sha256": "sha256:05eb3258f96cc6d69208e15dbbdf4c1b77b24fa970b0baecd9a5f0bd73a34450",
+      "accepted_sha256": "sha256:95be4282b497434ec66e602fc632a12c5cc2b299c2e7b0a83b0d805220cb4a11",
       "placement_after": "title",
       "depicts": "Archival exhibit for src-tyndale-worms-1526-v3 derived from the exact pinned acquisition source.",
       "purpose": "Show the exact bound historical document or a deterministic page rendering of that source.",

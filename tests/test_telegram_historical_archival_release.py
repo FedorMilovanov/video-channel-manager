@@ -533,3 +533,132 @@ def test_expected_cadence_dates_derives_monday_wednesday_saturday_sequence() -> 
         _expected_cadence_dates("28-12-2026", 8)
     with pytest.raises(ValueError, match="must start on Monday"):
         _expected_cadence_dates("2026-12-29", 8)
+
+
+def test_december_archival_ledger_migrates_safely_preserving_bunyan_1678(tmp_path: Path) -> None:
+    release, queue, _registry, _profile_path, aux = load_release(DECEMBER_RELEASE_PATH, ROOT)
+    pre_rewrite_sha = "sha256:55d5a5754f051401fe6c7c03069ab6bce954d4578ce8b0ec2b2ddb6984c0217f"
+    entries: dict[str, object] = {
+        EXPECTED_PUBLICATION_IDS[0]: {
+            "publication_id": EXPECTED_PUBLICATION_IDS[0],
+            "sequence": 1,
+            "scheduled_date_moscow": DECEMBER_DATES[0],
+            "state": "published",
+            "provider_effect": "verified",
+            "dispatch_mode": "scheduled",
+            "workflow_run_id": "52348155683",
+            "workflow_run_attempt": "1",
+            "github_sha": "5090727a8f6fb979428a9f7daba2b348c9726563",
+            "document_sha256": "sha256:0808f7049fe598db150eb3b65dd9ba18ffdd28140758a77ab9480fbbc162c165",
+            "intent_created_at_utc": "2026-12-28T17:44:57.668076+00:00",
+            "published_at_utc": "2026-12-28T17:45:04.100548+00:00",
+            "message_id": 1678,
+            "message_url": "https://t.me/lordchrist/1678",
+            "error": None,
+        }
+    }
+    for index, (publication_id, scheduled_date) in enumerate(
+        zip(EXPECTED_PUBLICATION_IDS[1:], DECEMBER_DATES[1:], strict=True),
+        start=2,
+    ):
+        entries[publication_id] = {
+            "publication_id": publication_id,
+            "sequence": index,
+            "scheduled_date_moscow": scheduled_date,
+            "state": "pending",
+            "provider_effect": "impossible",
+            "dispatch_mode": None,
+            "workflow_run_id": None,
+            "workflow_run_attempt": None,
+            "github_sha": None,
+            "document_sha256": None,
+            "intent_created_at_utc": None,
+            "published_at_utc": None,
+            "message_id": None,
+            "message_url": None,
+            "error": None,
+        }
+
+    successor_manifest = (
+        ROOT / "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-02-archival-successor/manifest.json"
+    )
+    from video_channel_manager.telegram_historical_bundle import materialize_historical_bundle
+
+    manifest, s_queue, s_reg, s_theo = materialize_historical_bundle(successor_manifest, repo_root=ROOT)
+    ledger_payload = {
+        "schema_name": "video-channel-manager.telegram-historical-production-ledger",
+        "schema_version": 1,
+        "release_id": release["release_id"],
+        "release_sha256": pre_rewrite_sha,
+        "owning_issue": 561,
+        "project_key": "lord-god-strength",
+        "channel_username": "@lordchrist",
+        "cycle_id": release["cycle_id"],
+        "canary_publication_id": release["canary_publication_id"],
+        "canary_verified_at_utc": "2026-09-10T11:42:41+00:00",
+        "successor_cycle_binding": {
+            "schema_name": "video-channel-manager.telegram-historical-successor-cycle-binding",
+            "schema_version": 1,
+            "current_release_id": release["release_id"],
+            "current_release_sha256": pre_rewrite_sha,
+            "current_cycle_id": release["cycle_id"],
+            "successor_cycle_id": manifest.cycle_id,
+            "successor_manifest_path": (
+                "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-02-archival-successor/manifest.json"
+            ),
+            "successor_manifest_git_blob_sha": production_core._blob(successor_manifest.read_bytes()),
+            "successor_queue_sha256": s_queue.digest,
+            "successor_source_registry_sha256": s_reg.digest,
+            "successor_theology_profile_sha256": s_theo.digest,
+            "verified_at_utc": "2026-12-28T17:17:54.361768+00:00",
+            "verified_by": "test",
+            "provider_write_performed": False,
+        },
+        "entries": entries,
+    }
+    ledger_path = tmp_path / "publication-ledger.json"
+    ledger_path.write_text(json.dumps(ledger_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    migrated = load_ledger(ledger_path, release, queue, tuple(aux["planned_dates"]))
+    assert migrated["release_sha256"] == production_core.release_digest(release)
+    assert migrated["successor_cycle_binding"]["current_release_sha256"] == production_core.release_digest(release)
+    assert migrated["entries"][EXPECTED_PUBLICATION_IDS[0]]["message_id"] == 1678
+    assert migrated["entries"][EXPECTED_PUBLICATION_IDS[0]]["state"] == "published"
+
+    decision = decide_scheduled(
+        ROOT,
+        release,
+        migrated,
+        EXPECTED_PUBLICATION_IDS,
+        tuple(aux["planned_dates"]),
+        now=datetime(2026, 12, 30, 19, 30, tzinfo=MOSCOW),
+    )
+    assert decision.active is True
+    assert decision.publication_id == EXPECTED_PUBLICATION_IDS[1]
+
+    # Fail closed if a pending slot was already mutated
+    ledger_payload["entries"][EXPECTED_PUBLICATION_IDS[1]]["state"] = "publishing"
+    ledger_path.write_text(json.dumps(ledger_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    with pytest.raises(ValueError, match="no longer safely migratable"):
+        load_ledger(ledger_path, release, queue, tuple(aux["planned_dates"]))
+
+
+def test_rewritten_archival_posts_2_to_8_have_clean_russian_prose() -> None:
+    import re
+
+    release, queue, registry, profile_path, aux = load_release(DECEMBER_RELEASE_PATH, ROOT)
+    forbidden = ("v3", "V3", "новый текст", "прежняя формула", "мы не утверждаем", "direct_quote", "evidence_boundary")
+    for post in queue.posts[1:]:
+        _doc, render = build_document(
+            ROOT,
+            release,
+            queue,
+            registry,
+            profile_path,
+            aux["target_binding_path"],
+            post.publication_id,
+        )
+        # Body text before collapsed sources block, stripping internal [media:img-...] placeholder tokens
+        body_text = re.sub(r"\[[^\]]*img-[^\]]+\]", "", render.visible_text.split("Источники", 1)[0])
+        for token in forbidden:
+            assert token not in body_text, f"{post.publication_id} leaked {token!r}"
