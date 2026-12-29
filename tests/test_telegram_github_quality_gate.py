@@ -91,7 +91,10 @@ def test_quality_gate_accepts_only_completed_success_for_exact_main_sha() -> Non
 
 
 def test_quality_gate_normalizes_workflow_path_ref_suffix() -> None:
-    payload = {"total_count": 1, "workflow_runs": [_run(id=101, path=".github/workflows/svodka-quality.yml@refs/heads/main")]}
+    payload = {
+        "total_count": 1,
+        "workflow_runs": [_run(id=101, path=".github/workflows/svodka-quality.yml@refs/heads/main")],
+    }
 
     selected = select_successful_quality_run(payload, workflow_file=WORKFLOW, head_sha=SHA)
 
@@ -310,14 +313,21 @@ def test_quality_gate_http_json_and_parameter_validation(monkeypatch: pytest.Mon
 )
 def test_no_fallback_to_stale_green(newer):
     with pytest.raises(ValueError, match="exact current main SHA"):
-        select_successful_quality_run({"total_count": 2, "workflow_runs": [newer, _run()]}, workflow_file=WORKFLOW, head_sha=SHA)
+        select_successful_quality_run(
+            {"total_count": 2, "workflow_runs": [newer, _run()]}, workflow_file=WORKFLOW, head_sha=SHA
+        )
 
 
 def test_successful_rerun_proves_only_its_own_attempt():
     latest = _run(run_attempt=2)
     assert (
         select_successful_quality_run(
-            {"total_count": 2, "workflow_runs": [latest, _run(conclusion="failure")]}, workflow_file=WORKFLOW, head_sha=SHA
+            {
+                "total_count": 2,
+                "workflow_runs": [latest, _run(conclusion="failure")],
+            },
+            workflow_file=WORKFLOW,
+            head_sha=SHA,
         )
         == latest
     )
