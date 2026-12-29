@@ -14,10 +14,11 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import httpx
 
@@ -40,6 +41,7 @@ from video_channel_manager.telegram_rich_provider import (
     TelegramRichOutcomeArchiveReceipt,
     TelegramRichProviderOutcome,
     TelegramRichTargetBinding,
+    _base_outcome,
     publish_rich_once,
 )
 from video_channel_manager.telegram_rich_renderer import render_rich_document
@@ -638,14 +640,109 @@ def apply_outcome(
     return updated
 
 
+def _git_run(repo_root: Path, args: Sequence[str]) -> str:
+    completed = subprocess.run(
+        ["git", "-C", str(repo_root), *args],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise ValueError(f"git command failed ({' '.join(args)}): {completed.stderr.strip()}")
+    return completed.stdout.strip()
+
+
+def resolve_pre_send_absent(
+    root: Path,
+    release: dict[str, Any],
+    ledger: dict[str, Any],
+    intent: dict[str, Any],
+    target_path: Path,
+    *,
+    expected_intent_sha: str,
+    evidence_dir: Path,
+    error: str,
+    git_runner: Callable[[Path, Sequence[str]], str] = _git_run,
+) -> tuple[TelegramRichProviderOutcome, dict[str, Any]]:
+    if intent.get("release_sha256") != release_digest(release) or intent.get("github_repository") != REPOSITORY:
+        raise ValueError("Svodka New Year pre-send intent differs from exact release")
+    resolved_evidence = evidence_dir.resolve()
+    state_root = Path(git_runner(resolved_evidence, ("rev-parse", "--show-toplevel"))).resolve()
+    try:
+        rel_evidence = resolved_evidence.relative_to(state_root).as_posix()
+    except ValueError as exc:
+        raise ValueError(f"evidence directory {resolved_evidence} is outside protected state {state_root}") from exc
+    for forbidden in ("outcome.json", "media-recheck.json"):
+        candidate = resolved_evidence / forbidden
+        if candidate.exists() or candidate.is_symlink():
+            raise ValueError(f"pre-send resolution refused: {forbidden} already exists at {resolved_evidence}")
+    if git_runner(state_root, ("status", "--porcelain=v1", "--untracked-files=all")):
+        raise ValueError("dirty protected state checkout; pre-send not_dispatched resolution refused")
+    if git_runner(state_root, ("rev-parse", "HEAD")) != expected_intent_sha:
+        raise ValueError("protected state HEAD differs from expected_intent_sha")
+    committed_files = {
+        line.strip()
+        for line in git_runner(
+            state_root, ("ls-tree", "-r", "--name-only", expected_intent_sha, "--", rel_evidence)
+        ).splitlines()
+        if line.strip()
+    }
+    expected_files = {
+        f"{rel_evidence}/intent.json",
+        f"{rel_evidence}/target-proof.json",
+        f"{rel_evidence}/media-proof.json",
+    }
+    if committed_files != expected_files:
+        raise ValueError(f"unexpected evidence files committed at {expected_intent_sha}: {sorted(committed_files)}")
+
+    item = _item(release, str(intent["publication_id"]))
+    document, render, _article = build_document(root, release, item)
+    if document.document_sha256 != intent.get("document_sha256") or render.render_sha256 != intent.get("render_sha256"):
+        raise ValueError("Svodka New Year document changed after durable intent")
+    proof = _proof(target_path)
+    _require_proof(proof, document)
+    if _sha(proof.model_dump(mode="json")) != intent.get("target_proof_sha256"):
+        raise ValueError("Svodka New Year target proof changed after durable intent")
+
+    outcome = _base_outcome(
+        document,
+        proof,
+        provider_effect="not_dispatched",
+        provider_call_count=0,
+        mutation_request_count=0,
+        dispatch_phase="before_request",
+        bot_identity_verification="not_checked",
+        credential_bot_id=None,
+        credential_bot_username=None,
+        exact_target_binding_verified=True,
+        error=error,
+        proves=(
+            "the exact immutable request document and expected response digests",
+            "pre-send quality or media-recheck gate aborted before any Telegram request",
+        ),
+    )
+    updated_ledger = apply_outcome(ledger, intent, outcome)
+    return outcome, updated_ledger
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser()
     sub = root.add_subparsers(dest="cmd", required=True)
-    for name in ("preview", "ensure-ledger", "select", "media-proof", "prepare", "send", "apply", "status"):
+    for name in (
+        "preview",
+        "ensure-ledger",
+        "select",
+        "media-proof",
+        "prepare",
+        "send",
+        "apply",
+        "resolve-pre-send-absent",
+        "status",
+    ):
         p = sub.add_parser(name)
         p.add_argument("--release", type=Path, required=True)
         p.add_argument("--root", type=Path, default=Path("."))
-        if name in {"ensure-ledger", "select", "prepare", "apply", "status"}:
+        if name in {"ensure-ledger", "select", "prepare", "apply", "resolve-pre-send-absent", "status"}:
             p.add_argument("--ledger", type=Path, required=True)
         if name in {"select", "media-proof", "prepare"}:
             p.add_argument("--publication-id", required=True)
@@ -668,6 +765,16 @@ def parser() -> argparse.ArgumentParser:
         if name == "apply":
             p.add_argument("--intent", type=Path, required=True)
             p.add_argument("--outcome", type=Path, required=True)
+        if name == "resolve-pre-send-absent":
+            p.add_argument("--intent", type=Path, required=True)
+            p.add_argument("--target-proof", type=Path, required=True)
+            p.add_argument("--outcome", type=Path, required=True)
+            p.add_argument("--expected-intent-sha", required=True)
+            p.add_argument("--evidence-dir", type=Path, required=True)
+            p.add_argument(
+                "--error",
+                default="Pre-send reproof or media-recheck failed before Telegram mutation; no sendRichMessage request was dispatched.",
+            )
     return root
 
 
@@ -790,6 +897,33 @@ def main(argv: Sequence[str] | None = None) -> int:
                 {
                     "publication_id": intent["publication_id"],
                     "state": cast(dict[str, dict[str, Any]], ledger["entries"])[str(intent["publication_id"])]["state"],
+                }
+            )
+        )
+        return 0
+    if args.cmd == "resolve-pre-send-absent":
+        intent = _read(args.intent)
+        outcome, updated_ledger = resolve_pre_send_absent(
+            args.root,
+            release,
+            ledger,
+            intent,
+            args.target_proof,
+            expected_intent_sha=str(args.expected_intent_sha),
+            evidence_dir=args.evidence_dir,
+            error=str(args.error),
+        )
+        args.outcome.parent.mkdir(parents=True, exist_ok=True)
+        args.outcome.write_bytes(outcome.archive_bytes)
+        _write(args.ledger, updated_ledger)
+        print(
+            json.dumps(
+                {
+                    "publication_id": intent["publication_id"],
+                    "state": cast(dict[str, dict[str, Any]], updated_ledger["entries"])[str(intent["publication_id"])][
+                        "state"
+                    ],
+                    "provider_effect": outcome.provider_effect,
                 }
             )
         )

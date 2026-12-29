@@ -720,6 +720,7 @@ def preflight_channel(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=30, write=30, pool=15),
         transport=httpx.HTTPTransport(retries=READ_ONLY_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     try:
@@ -986,6 +987,7 @@ def send_message_once(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15),
         transport=httpx.HTTPTransport(retries=MUTATION_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     try:
@@ -1079,6 +1081,7 @@ def send_rich_message_once(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15),
         transport=httpx.HTTPTransport(retries=MUTATION_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     try:
@@ -1197,6 +1200,7 @@ def send_rich_media_message_once(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=45, write=45, pool=15),
         transport=httpx.HTTPTransport(retries=MUTATION_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     adapter = _RichMediaMultipartClient(http_client, payload, media_by_id)
@@ -1303,6 +1307,7 @@ def send_poll_once(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15),
         transport=httpx.HTTPTransport(retries=MUTATION_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     try:
@@ -1429,6 +1434,7 @@ def send_photo_once(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=45, write=45, pool=15),
         transport=httpx.HTTPTransport(retries=MUTATION_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     adapter = _PhotoMultipartClient(http_client, payload, media)

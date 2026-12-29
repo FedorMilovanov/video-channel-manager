@@ -482,6 +482,12 @@ def test_legendary_poet_max_publication_lag_within_runtime_cap() -> None:
     [
         ("hymnsforgod-scheduled-poster.yml", "scheduled-publish", "reprove", "resolve-pre-send-absent"),
         ("hymnsforgod-scheduled-poster.yml", "manual-control", "reprove", "resolve-pre-send-absent"),
+        (
+            "hymnsforgod-silent-night-articles-poster.yml",
+            "silent-night-articles-control",
+            "reprove",
+            "resolve-pre-send-absent",
+        ),
         ("lordchrist-shorts4-publisher.yml", "four-video-single-writer", "reprove", "resolve-pre-send-absent"),
         ("milovi-telegram-feed-publisher.yml", "exact-control-plane", "reprove", "resolve-pre-send-absent"),
         ("legendary-poet-illustrated-quiz.yml", "exact-quiz", "reprove", "resolve-pre-send-absent"),
@@ -571,3 +577,36 @@ def test_historical_persist_result_uses_not_cancelled_instead_of_always(workflow
     cond = str(persist_step.get("if", ""))
     assert "!cancelled()" in cond
     assert "always()" not in cond
+
+
+def test_svodka_new_year_publisher_resolves_blocked_pre_send_intent_and_uses_not_cancelled() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / "svodka-new-year-publisher.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["control"]["steps"]
+
+    reprove_idx = next(i for i, s in enumerate(steps) if s.get("id") == "reprove")
+    recheck_idx = next(i for i, s in enumerate(steps) if s.get("id") == "recheck_media")
+    assert steps[reprove_idx].get("continue-on-error") is True
+    assert steps[recheck_idx].get("continue-on-error") is True
+    assert "steps.reprove.outcome == 'success'" in str(steps[recheck_idx].get("if", ""))
+
+    resolve_idx = next(
+        i for i, s in enumerate(steps) if s.get("name") == "Resolve blocked pre-send intent as not dispatched"
+    )
+    resolve_step = steps[resolve_idx]
+    resolve_if = str(resolve_step.get("if", ""))
+    assert "!cancelled()" in resolve_if
+    assert "always()" not in resolve_if
+    assert "steps.reprove.outcome != 'success'" in resolve_if
+    assert "steps.recheck_media.outcome != 'success'" in resolve_if
+    assert "svodka_new_year resolve-pre-send-absent" in resolve_step["run"]
+
+    send_idx = next(i for i, s in enumerate(steps) if s.get("id") == "send")
+    send_if = str(steps[send_idx].get("if", ""))
+    assert "steps.reprove.outcome == 'success'" in send_if
+    assert "steps.recheck_media.outcome == 'success'" in send_if
+    assert reprove_idx < recheck_idx < resolve_idx < send_idx
+
+    archive_step = next(s for s in steps if s.get("name") == "Archive outcome and apply terminal ledger state")
+    archive_if = str(archive_step.get("if", ""))
+    assert "!cancelled()" in archive_if
+    assert "always()" not in archive_if

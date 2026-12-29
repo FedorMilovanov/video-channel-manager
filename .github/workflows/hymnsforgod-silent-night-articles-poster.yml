@@ -277,7 +277,7 @@ jobs:
           [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
       - name: Resolve blocked pre-send intent as confirmed absent
-        if: inputs.operation == 'publish' && steps.persist_intent.outputs.persisted == 'true' && steps.reprove.outcome != 'success'
+        if: ${{ inputs.operation == 'publish' && !cancelled() && steps.persist_intent.outputs.persisted == 'true' && steps.reprove.outcome != 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -294,53 +294,14 @@ jobs:
             echo "missing persisted intent context; confirmed_absent resolution refused" >&2
             exit 3
           }
-          [[ ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.json" \
-            && ! -e "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/claim.meta.json" \
-            && ! -e "$STATE_DIR/$EVIDENCE_DIR/outcome.json" && ! -L "$STATE_DIR/$EVIDENCE_DIR/outcome.json" ]] || {
-            echo "dispatch claim, lease, or outcome already exists; pre-send confirmed_absent resolution is forbidden" >&2
-            exit 3
-          }
-          [[ -z "$(git -C "$STATE_DIR" status --porcelain=v1 --untracked-files=all)" ]] || {
-            echo "dirty protected state checkout; pre-send confirmed_absent resolution refused" >&2
-            exit 3
-          }
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$INTENT_SHA" ]] || {
-            echo "protected state HEAD differs from INTENT_SHA" >&2
-            exit 3
-          }
-          [[ "$(git -C "$STATE_DIR" ls-tree -r --name-only "$INTENT_SHA" -- "$EVIDENCE_DIR")" == "$EVIDENCE_DIR/dispatch.json" ]] || {
-            echo "unexpected evidence files committed at INTENT_SHA; pre-send confirmed_absent resolution refused" >&2
-            exit 3
-          }
           [[ "$INTENT_SHA" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
             echo "protected state remote changed since intent persistence; pre-send confirmed_absent resolution refused" >&2
             exit 4
           }
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          from video_channel_manager.telegram_evidence import parse_evidence
-          from video_channel_manager.telegram_multichannel_outcome import GenericProviderOutcome
-          from video_channel_manager.telegram_multichannel_state import GenericDispatchEnvelope
-
-          envelope = GenericDispatchEnvelope.model_validate(
-              parse_evidence(Path(os.environ["ENVELOPE_PATH"]).read_text(encoding="utf-8"))
-          )
-          outcome = GenericProviderOutcome(
-              schema_name="video-channel-manager.telegram-generic-provider-outcome",
-              schema_version=1,
-              publication_id=envelope.publication_id,
-              provider_payload_sha256=envelope.provider_payload_sha256,
-              intent_id=envelope.intent_id,
-              provider_effect="confirmed_absent",
-              retryable=True,
-              error="Pre-send exact-main/CI/intent reproof failed before Telegram send; no provider mutation was attempted.",
-              receipt=None,
-          )
-          Path(os.environ["OUTCOME_PATH"]).write_text(outcome.model_dump_json(indent=2) + "\n", encoding="utf-8")
-          PY
-          python -m video_channel_manager.telegram_multichannel_cli apply-outcome \
-            --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" --envelope "$ENVELOPE_PATH" --outcome "$OUTCOME_PATH"
+          python -m video_channel_manager.telegram_multichannel_cli resolve-pre-send-absent \
+            --profile "$PROFILE_PATH" --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
+            --envelope "$ENVELOPE_PATH" --outcome-output "$OUTCOME_PATH" \
+            --expected-intent-sha "$INTENT_SHA" --evidence-dir "$STATE_DIR/$EVIDENCE_DIR"
           cp "$OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
           git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$EVIDENCE_DIR/outcome.json"
           git -C "$STATE_DIR" commit -m "Resolve blocked HymnsForGod manual intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT [skip ci]"
