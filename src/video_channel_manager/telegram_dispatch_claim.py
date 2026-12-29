@@ -324,6 +324,56 @@ def consume_dispatch_claim(
     return committed
 
 
+def verify_unclaimed_pre_send_intent(
+    root: Path,
+    branch: str,
+    evidence_dir: Path,
+    expected_intent_sha: str,
+    git: Git,
+    *,
+    allowed_evidence_files: frozenset[str] = frozenset({"dispatch.json"}),
+) -> str:
+    """Prove no claim, lease, outcome, or concurrent remote mutation exists before confirmed_absent."""
+    root = root.resolve()
+    try:
+        evidence_rel = evidence_dir.relative_to(root).as_posix()
+    except ValueError as exc:
+        raise ValueError("dispatch evidence directory is outside its protected checkout") from exc
+    if evidence_dir.is_symlink() or evidence_dir.resolve() != evidence_dir:
+        raise ValueError("dispatch evidence directory is redirected or invalid")
+    if not re.fullmatch(r"[0-9a-f]{40}", expected_intent_sha):
+        raise ValueError("expected intent SHA must be a full 40-character hex commit id")
+    for forbidden in ("claim.json", "claim.meta.json", "outcome.json"):
+        candidate = evidence_dir / forbidden
+        if candidate.exists() or candidate.is_symlink():
+            raise ValueError(f"dispatch {forbidden} already exists; pre-send confirmed_absent resolution is forbidden")
+    if git(root, "status", "--porcelain=v1", "--untracked-files=all"):
+        raise ValueError("dirty protected state checkout; pre-send confirmed_absent resolution refused")
+    if git(root, "rev-parse", "HEAD") != expected_intent_sha:
+        raise ValueError("protected state HEAD differs from expected intent SHA")
+    if _remote_head(root, branch, git) != expected_intent_sha:
+        raise ValueError("protected state remote changed since intent persistence; confirmed_absent refused")
+
+    raw_tree = git(root, "ls-tree", "-r", "-z", "--name-only", expected_intent_sha, "--", evidence_rel)
+    prefix = f"{evidence_rel}/"
+    committed_names: set[str] = set()
+    for entry in raw_tree.split("\0"):
+        if not entry:
+            continue
+        if not entry.startswith(prefix):
+            raise ValueError("unexpected evidence path outside dispatch evidence directory")
+        committed_names.add(entry[len(prefix) :])
+
+    if committed_names & {"claim.json", "claim.meta.json", "outcome.json"}:
+        raise ValueError("committed claim, lease, or outcome blocks pre-send confirmed_absent resolution")
+    if "dispatch.json" not in committed_names:
+        raise ValueError("committed dispatch.json is missing at expected intent SHA")
+    unexpected = committed_names - allowed_evidence_files
+    if unexpected:
+        raise ValueError(f"unexpected evidence files committed at intent SHA: {sorted(unexpected)}")
+    return expected_intent_sha
+
+
 def dispatch_state_paths(
     project: str, branch: str, release_id: str, publication_id: str, run_id: str, run_attempt: str
 ) -> tuple[Path, Path]:

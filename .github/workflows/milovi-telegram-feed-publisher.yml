@@ -282,9 +282,12 @@ jobs:
             exit 3
           }
           echo "evidence_rel_dir=$evidence_rel_dir" >> "$GITHUB_OUTPUT"
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
 
       - name: Re-prove exact current main and quality immediately before mutation
-        if: inputs.operation == 'publish'
+        if: inputs.operation == 'publish' && steps.persist_intent.outputs.evidence_rel_dir != ''
+        id: reprove
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -301,9 +304,12 @@ jobs:
           python -m video_channel_manager.telegram_github_quality_gate \
             --workflow milovi-telegram-feed-quality.yml \
             --sha "$GITHUB_SHA"
+          [[ "${{ steps.persist_intent.outputs.intent_sha }}" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
 
       - name: Materialize exact reviewed photo bytes
-        if: inputs.operation == 'publish' && steps.gate.outputs.payload_kind == 'photo'
+        if: inputs.operation == 'publish' && steps.persist_intent.outputs.evidence_rel_dir != '' && steps.reprove.outcome == 'success' && steps.gate.outputs.payload_kind == 'photo'
+        id: materialize_photo
+        continue-on-error: true
         env:
           PUBLICATION_ID: ${{ inputs.publication_id }}
         shell: bash
@@ -348,7 +354,9 @@ jobs:
             --source .runtime/milovi-feed-source.webp
 
       - name: Materialize exact accepted video bytes
-        if: inputs.operation == 'publish' && steps.gate.outputs.payload_kind == 'video'
+        if: inputs.operation == 'publish' && steps.persist_intent.outputs.evidence_rel_dir != '' && steps.reprove.outcome == 'success' && steps.gate.outputs.payload_kind == 'video'
+        id: materialize_video
+        continue-on-error: true
         env:
           PUBLICATION_ID: ${{ inputs.publication_id }}
         shell: bash
@@ -403,8 +411,53 @@ jobs:
             --publication-id "$PUBLICATION_ID" \
             --source .runtime/milovi-feed-video.mp4
 
+      - name: Resolve blocked pre-send intent as confirmed absent
+        if: ${{ !cancelled() && inputs.operation == 'publish' && steps.persist_intent.outputs.evidence_rel_dir != '' && (steps.reprove.outcome != 'success' || (steps.gate.outputs.payload_kind == 'photo' && steps.materialize_photo.outcome != 'success') || (steps.gate.outputs.payload_kind == 'video' && steps.materialize_video.outcome != 'success')) }}
+        env:
+          PUBLICATION_ID: ${{ inputs.publication_id }}
+          INTENT_SHA: ${{ steps.persist_intent.outputs.intent_sha }}
+          EVIDENCE_DIR: ${{ steps.persist_intent.outputs.evidence_rel_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$INTENT_SHA" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
+            echo "protected state remote changed since intent persistence; pre-send confirmed_absent resolution refused" >&2
+            exit 4
+          }
+          python -m video_channel_manager.telegram_multichannel_cli resolve-pre-send-absent \
+            --profile "$PROFILE_PATH" \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}" \
+            --envelope "$ENVELOPE_PATH" \
+            --outcome-output "$OUTCOME_PATH" \
+            --expected-intent-sha "$INTENT_SHA" \
+            --evidence-dir "$STATE_DIR/$EVIDENCE_DIR" \
+            --allow-target-proof \
+            --error "Pre-send exact-main/CI/media gate failed before Telegram send; no provider mutation was attempted."
+          python -m video_channel_manager.milovi_telegram_feed sync-index \
+            --publication-id "$PUBLICATION_ID" \
+            --state-checkout "$STATE_DIR"
+          cp -- "$OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" add -- \
+            "${{ steps.gate.outputs.ledger_relative_path }}" \
+            "${{ steps.gate.outputs.index_relative_path }}" \
+            "$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" commit -m "Resolve blocked Milovi feed intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push --no-force origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || {
+            echo "remote state branch does not contain exact Milovi confirmed_absent outcome" >&2
+            exit 4
+          }
+          python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}"
+          echo "Pre-send gate failed before Telegram send; confirmed_absent outcome persisted." >&2
+          exit 3
+
       - name: Send exactly once through the canonical generic Telegram runtime
-        if: inputs.operation == 'publish'
+        if: inputs.operation == 'publish' && steps.persist_intent.outputs.evidence_rel_dir != '' && steps.reprove.outcome == 'success' && (steps.gate.outputs.payload_kind != 'photo' || steps.materialize_photo.outcome == 'success') && (steps.gate.outputs.payload_kind != 'video' || steps.materialize_video.outcome == 'success')
         id: send
         env:
           MILOVI_CAKE_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
@@ -426,7 +479,7 @@ jobs:
           }
 
       - name: Archive exact provider outcome before state mutation
-        if: inputs.operation == 'publish' && always() && steps.send.outputs.status != ''
+        if: ${{ !cancelled() && inputs.operation == 'publish' && steps.send.outputs.status != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: milovi-provider-outcome-${{ github.run_id }}-${{ github.run_attempt }}
@@ -436,7 +489,7 @@ jobs:
           include-hidden-files: true
 
       - name: Apply exact outcome and persist terminal or blocking state
-        if: inputs.operation == 'publish' && always() && steps.send.outputs.status != ''
+        if: ${{ !cancelled() && inputs.operation == 'publish' && steps.send.outputs.status != '' }}
         env:
           PUBLICATION_ID: ${{ inputs.publication_id }}
         shell: bash

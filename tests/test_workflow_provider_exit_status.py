@@ -475,3 +475,138 @@ def test_legendary_poet_max_publication_lag_within_runtime_cap() -> None:
         now=datetime.now(tz=UTC),
         max_lag_minutes=lag,
     )
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job_name", "gate_step_id", "resolver_token"),
+    [
+        ("hymnsforgod-scheduled-poster.yml", "scheduled-publish", "reprove", "resolve-pre-send-absent"),
+        ("hymnsforgod-scheduled-poster.yml", "manual-control", "reprove", "resolve-pre-send-absent"),
+        (
+            "hymnsforgod-silent-night-articles-poster.yml",
+            "silent-night-articles-control",
+            "reprove",
+            "resolve-pre-send-absent",
+        ),
+        ("lordchrist-shorts4-publisher.yml", "four-video-single-writer", "reprove", "resolve-pre-send-absent"),
+        ("milovi-telegram-feed-publisher.yml", "exact-control-plane", "reprove", "resolve-pre-send-absent"),
+        ("legendary-poet-illustrated-quiz.yml", "exact-quiz", "reprove", "resolve-pre-send-absent"),
+        ("lordchrist-quiz-series-04-poster.yml", "exact-control-plane", "reprove", "resolve-pre-send-absent"),
+        ("lordchrist-quote-v6-publisher.yml", "quote-v6", "final_quality", "verify_unclaimed_pre_send_intent"),
+        ("svodka-canary.yml", "canary", "reprove", "resolve-pre-send-absent"),
+        ("svodka-scheduled-publisher.yml", "publish-next", "reprove", "resolve-pre-send-absent"),
+    ],
+)
+def test_pre_send_reprove_failures_resolve_unclaimed_intents_as_confirmed_absent(
+    workflow_name: str,
+    job_name: str,
+    gate_step_id: str,
+    resolver_token: str,
+) -> None:
+    """Every protected pre-send workflow must resolve failed pre-send gates as confirmed_absent without always()."""
+    workflow = yaml.safe_load((WORKFLOWS / workflow_name).read_text(encoding="utf-8"))
+    steps = workflow["jobs"][job_name]["steps"]
+
+    gate_idx = next(i for i, step in enumerate(steps) if step.get("id") == gate_step_id)
+    assert steps[gate_idx].get("continue-on-error") is True
+
+    resolve_idx = next(
+        i for i, step in enumerate(steps) if step.get("name") == "Resolve blocked pre-send intent as confirmed absent"
+    )
+    resolve_step = steps[resolve_idx]
+    resolve_if = str(resolve_step.get("if", ""))
+    assert "!cancelled()" in resolve_if
+    assert "always()" not in resolve_if
+    assert f"steps.{gate_step_id}.outcome != 'success'" in resolve_if
+    assert resolver_token in resolve_step["run"]
+    assert "exit 3" in resolve_step["run"]
+
+    send_idx = next(i for i, step in enumerate(steps) if step.get("id") == "send")
+    send_if = str(steps[send_idx].get("if", ""))
+    assert f"steps.{gate_step_id}.outcome == 'success'" in send_if
+    assert gate_idx < resolve_idx < send_idx
+
+    if workflow_name == "milovi-telegram-feed-publisher.yml":
+        assert "milovi_telegram_feed sync-index" in resolve_step["run"]
+
+    for step in steps[send_idx + 1 :]:
+        assert "always()" not in str(step.get("if", ""))
+
+
+def test_lordchrist_telegram_poster_pre_send_resolution_uses_unclaimed_verifier_and_no_always_on_persist() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / "lordchrist-telegram-poster.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["publish-next"]["steps"]
+
+    gate_idx = next(i for i, s in enumerate(steps) if s.get("id") == "pre_send_quality")
+    assert steps[gate_idx].get("continue-on-error") is True
+
+    resolve_idx = next(
+        i for i, s in enumerate(steps) if s.get("name") == "Resolve blocked pre-send intent as confirmed absent"
+    )
+    resolve_step = steps[resolve_idx]
+    assert "!cancelled()" in str(resolve_step.get("if", ""))
+    assert "always()" not in str(resolve_step.get("if", ""))
+    assert "verify_unclaimed_pre_send_intent" in resolve_step["run"]
+    assert "confirmed_absent" in resolve_step["run"]
+
+    send_idx = next(i for i, s in enumerate(steps) if s.get("id") == "send")
+    assert "steps.pre_send_quality.outcome == 'success'" in str(steps[send_idx].get("if", ""))
+    assert gate_idx < resolve_idx < send_idx
+
+    persist_step = next(s for s in steps if s.get("id") == "persist_result")
+    assert "!cancelled()" in str(persist_step.get("if", ""))
+    assert "always()" not in str(persist_step.get("if", ""))
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job_name"),
+    [
+        ("lordchrist-telegram-poster.yml", "historical-rich"),
+        ("lordchrist-telegram-poster.yml", "historical-archival"),
+        ("lordchrist-historical-christmas-poster.yml", "historical-christmas"),
+        ("lordchrist-historical-archival-successor-poster.yml", "historical-archival-successor"),
+        ("lordchrist-historical-archival-successor-2-poster.yml", "historical-archival-successor-2"),
+        ("lordchrist-historical-christmas-successor-poster.yml", "historical-christmas-successor"),
+        ("lordchrist-historical-christmas-successor-2-poster.yml", "historical-christmas-successor-2"),
+    ],
+)
+def test_historical_persist_result_uses_not_cancelled_instead_of_always(workflow_name: str, job_name: str) -> None:
+    workflow = yaml.safe_load((WORKFLOWS / workflow_name).read_text(encoding="utf-8"))
+    steps = workflow["jobs"][job_name]["steps"]
+    persist_step = next(s for s in steps if s.get("name") == "Persist exact historical Telegram result")
+    cond = str(persist_step.get("if", ""))
+    assert "!cancelled()" in cond
+    assert "always()" not in cond
+
+
+def test_svodka_new_year_publisher_resolves_blocked_pre_send_intent_and_uses_not_cancelled() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / "svodka-new-year-publisher.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["control"]["steps"]
+
+    reprove_idx = next(i for i, s in enumerate(steps) if s.get("id") == "reprove")
+    recheck_idx = next(i for i, s in enumerate(steps) if s.get("id") == "recheck_media")
+    assert steps[reprove_idx].get("continue-on-error") is True
+    assert steps[recheck_idx].get("continue-on-error") is True
+    assert "steps.reprove.outcome == 'success'" in str(steps[recheck_idx].get("if", ""))
+
+    resolve_idx = next(
+        i for i, s in enumerate(steps) if s.get("name") == "Resolve blocked pre-send intent as not dispatched"
+    )
+    resolve_step = steps[resolve_idx]
+    resolve_if = str(resolve_step.get("if", ""))
+    assert "!cancelled()" in resolve_if
+    assert "always()" not in resolve_if
+    assert "steps.reprove.outcome != 'success'" in resolve_if
+    assert "steps.recheck_media.outcome != 'success'" in resolve_if
+    assert "svodka_new_year resolve-pre-send-absent" in resolve_step["run"]
+
+    send_idx = next(i for i, s in enumerate(steps) if s.get("id") == "send")
+    send_if = str(steps[send_idx].get("if", ""))
+    assert "steps.reprove.outcome == 'success'" in send_if
+    assert "steps.recheck_media.outcome == 'success'" in send_if
+    assert reprove_idx < recheck_idx < resolve_idx < send_idx
+
+    archive_step = next(s for s in steps if s.get("name") == "Archive outcome and apply terminal ledger state")
+    archive_if = str(archive_step.get("if", ""))
+    assert "!cancelled()" in archive_if
+    assert "always()" not in archive_if

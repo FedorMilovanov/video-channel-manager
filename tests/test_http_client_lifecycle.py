@@ -54,7 +54,7 @@ def test_vk_reader_creates_one_client_and_reuses_it_for_multiple_calls(
 
     def client_factory(**kwargs: Any) -> RecordingHttpClient:
         assert kwargs["timeout"] == 45.0
-        assert kwargs["follow_redirects"] is True
+        assert kwargs["follow_redirects"] is False
         assert kwargs["trust_env"] is False
         client = RecordingHttpClient()
         created.append(client)
@@ -193,5 +193,72 @@ def test_token_bearing_provider_clients_disable_trust_env_and_redirects(
 
     assert len(seen_owner_kwargs) == 2
     for kwargs in seen_owner_kwargs:
+        assert kwargs["trust_env"] is False
+        assert kwargs["follow_redirects"] is False
+
+
+def test_http_client_owner_defaults_follow_redirects_false_and_allows_explicit_opt_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[bool] = []
+
+    def client_factory(**kwargs: Any) -> RecordingHttpClient:
+        seen.append(kwargs["follow_redirects"])
+        return RecordingHttpClient()
+
+    monkeypatch.setattr(http_lifecycle_module.httpx, "Client", client_factory)
+
+    default_owner = HttpClientOwner()
+    default_owner._initialize_http_client(None, timeout=10.0)
+    default_owner.close()
+
+    opt_in_owner = HttpClientOwner()
+    opt_in_owner._initialize_http_client(None, timeout=10.0, follow_redirects=True)
+    opt_in_owner.close()
+
+    assert seen == [False, True]
+
+
+def test_vk_and_youtube_token_bearing_clients_disable_trust_env_and_redirects(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from video_channel_manager.platforms.youtube.models import InstalledClientConfig
+    from video_channel_manager.platforms.youtube.store import TokenStore
+    from video_channel_manager.youtube_release_provider import YouTubeReleaseProvider
+
+    seen_kwargs: list[dict[str, Any]] = []
+
+    def owner_factory(**kwargs: Any) -> RecordingHttpClient:
+        seen_kwargs.append(kwargs)
+        return RecordingHttpClient()
+
+    monkeypatch.setattr(http_lifecycle_module.httpx, "Client", owner_factory)
+
+    vk_store = _token_store(tmp_path / "vk")
+    yt_config = InstalledClientConfig(
+        client_id="client-id",
+        client_secret="client-secret",
+        auth_uri="https://accounts.google.com/o/oauth2/auth",
+        token_uri="https://oauth2.googleapis.com/token",
+        redirect_uris=("http://127.0.0.1/callback",),
+    )
+    yt_store = TokenStore(tmp_path / "yt")
+
+    clients = [
+        VkApiClient(token_store=vk_store, account_alias="synthetic-vk-lifecycle"),
+        VkVideoWriter(token_store=vk_store, account_alias="synthetic-vk-lifecycle"),
+        VkThumbnailWriter(token_store=vk_store, account_alias="synthetic-vk-lifecycle"),
+        YouTubeApiClient(client_config=yt_config, token_store=yt_store, account_alias="synthetic-yt"),
+        YouTubeCommentWriter(client_config=yt_config, token_store=yt_store, account_alias="synthetic-yt"),
+        YouTubeDescriptionWriter(client_config=yt_config, token_store=yt_store, account_alias="synthetic-yt"),
+        InstalledOAuthFlow(yt_config),
+        YouTubeReleaseProvider(client_config=yt_config, token_store=yt_store, account_alias="synthetic-yt"),
+    ]
+    for client in clients:
+        client.close()
+
+    assert len(seen_kwargs) == len(clients)
+    for kwargs in seen_kwargs:
         assert kwargs["trust_env"] is False
         assert kwargs["follow_redirects"] is False

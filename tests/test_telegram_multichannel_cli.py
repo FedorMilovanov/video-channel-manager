@@ -1278,3 +1278,224 @@ def test_process_crash_after_fake_provider_execution_keeps_remote_claim_and_bloc
             tmp_path / "second-outcome.json",
         )
     assert not (tmp_path / "second-outcome.json").exists()
+
+
+def test_resolve_pre_send_absent_transitions_unclaimed_intent_to_confirmed_absent(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    profile, release, ledger, envelope = _prepared_runtime(media_kind="photo")
+    root, _origin, ledger_path = _protected_runtime_checkout(monkeypatch, tmp_path, profile, ledger, envelope)
+    profile_path = tmp_path / "profile.json"
+    release_path = tmp_path / "release.json"
+    envelope_path = tmp_path / "envelope.json"
+    outcome_path = tmp_path / "outcome.json"
+    profile_path.write_text(profile.model_dump_json(), encoding="utf-8")
+    save_release(release_path, release)
+    envelope_path.write_text(envelope.model_dump_json(), encoding="utf-8")
+
+    _ledger_rel, evidence_rel = dispatch_state_paths(
+        profile.project_key,
+        profile.state_branch,
+        envelope.release_id,
+        envelope.publication_id,
+        envelope.workflow_run_id,
+        envelope.workflow_run_attempt,
+    )
+    intent_sha = _state_git(root, "rev-parse", "HEAD")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "resolve-pre-send-absent",
+            "--profile",
+            str(profile_path),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--outcome-output",
+            str(outcome_path),
+            "--expected-intent-sha",
+            intent_sha,
+            "--evidence-dir",
+            str(root / evidence_rel),
+            "--allow-target-proof",
+            "--error",
+            "Pre-send exact-main check failed.",
+        ],
+    )
+    assert main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report == {
+        "resolved": True,
+        "publication_id": envelope.publication_id,
+        "state": "pending",
+        "provider_effect": "confirmed_absent",
+    }
+
+    updated = load_ledger(ledger_path, release)
+    entry = updated.entries[envelope.publication_id]
+    assert entry.state == "pending"
+    assert entry.provider_effect == "confirmed_absent"
+    assert entry.intent_id is None
+    assert entry.last_error == "Pre-send exact-main check failed."
+    outcome = json.loads(outcome_path.read_text(encoding="utf-8"))
+    assert outcome["provider_effect"] == "confirmed_absent"
+    assert outcome["intent_id"] == envelope.intent_id
+
+
+def test_resolve_pre_send_absent_rejects_audio_legacy_noncanonical_and_tampered_commit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from video_channel_manager.telegram_multichannel_cli import _state_git
+
+    # 1. Refuses audio lane.
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    audio_profile, audio_release, audio_ledger, audio_envelope = _prepared_runtime(media_kind="audio")
+    audio_root, _origin, audio_ledger_path = _protected_runtime_checkout(
+        monkeypatch, audio_dir, audio_profile, audio_ledger, audio_envelope
+    )
+    audio_profile_path = tmp_path / "audio-profile.json"
+    audio_release_path = tmp_path / "audio-release.json"
+    audio_envelope_path = tmp_path / "audio-envelope.json"
+    audio_profile_path.write_text(audio_profile.model_dump_json(), encoding="utf-8")
+    save_release(audio_release_path, audio_release)
+    audio_envelope_path.write_text(audio_envelope.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "resolve-pre-send-absent",
+            "--profile",
+            str(audio_profile_path),
+            "--release",
+            str(audio_release_path),
+            "--ledger",
+            str(audio_ledger_path),
+            "--envelope",
+            str(audio_envelope_path),
+            "--outcome-output",
+            str(tmp_path / "audio-outcome.json"),
+            "--expected-intent-sha",
+            _state_git(audio_root, "rev-parse", "HEAD"),
+        ],
+    )
+    with pytest.raises(ValueError, match="non-audio lanes"):
+        main()
+
+    # 2. Refuses non-canonical evidence_dir, non-canonical ledger, and legacy intent.
+    photo_dir = tmp_path / "photo"
+    photo_dir.mkdir()
+    profile, release, ledger, envelope = _prepared_runtime(media_kind="photo")
+    root, _origin2, ledger_path = _protected_runtime_checkout(monkeypatch, photo_dir, profile, ledger, envelope)
+    profile_path = tmp_path / "profile.json"
+    release_path = tmp_path / "release.json"
+    envelope_path = tmp_path / "envelope.json"
+    profile_path.write_text(profile.model_dump_json(), encoding="utf-8")
+    save_release(release_path, release)
+    envelope_path.write_text(envelope.model_dump_json(), encoding="utf-8")
+    intent_sha = _state_git(root, "rev-parse", "HEAD")
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "resolve-pre-send-absent",
+            "--profile",
+            str(profile_path),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(ledger_path),
+            "--envelope",
+            str(envelope_path),
+            "--outcome-output",
+            str(tmp_path / "bad-evidence-outcome.json"),
+            "--expected-intent-sha",
+            intent_sha,
+            "--evidence-dir",
+            str(root / "wrong"),
+        ],
+    )
+    with pytest.raises(ValueError, match="canonical protected evidence directory"):
+        main()
+
+    wrong_ledger = root / "wrong-ledger.json"
+    wrong_ledger.write_text(ledger_path.read_text(encoding="utf-8"), encoding="utf-8")
+    _state_git(root, "add", "wrong-ledger.json")
+    _state_git(root, "commit", "--no-gpg-sign", "-m", "wrong ledger")
+    _state_git(root, "push", "origin", profile.state_branch)
+    wrong_sha = _state_git(root, "rev-parse", "HEAD")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "resolve-pre-send-absent",
+            "--profile",
+            str(profile_path),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(wrong_ledger),
+            "--envelope",
+            str(envelope_path),
+            "--outcome-output",
+            str(tmp_path / "bad-ledger-outcome.json"),
+            "--expected-intent-sha",
+            wrong_sha,
+        ],
+    )
+    with pytest.raises(ValueError, match="canonical protected ledger path"):
+        main()
+
+    # 3. Refuses legacy intent_id without protected-git-v1- prefix.
+    legacy_envelope = envelope.model_copy(update={"intent_id": "legacy-intent-0001"})
+    legacy_ledger = ledger.model_copy(
+        update={
+            "entries": {
+                **ledger.entries,
+                envelope.publication_id: ledger.entries[envelope.publication_id].model_copy(
+                    update={"intent_id": "legacy-intent-0001"}
+                ),
+            }
+        }
+    )
+    legacy_ledger_path = tmp_path / "legacy-ledger.json"
+    legacy_envelope_path = tmp_path / "legacy-envelope.json"
+    legacy_ledger_path.write_text(legacy_ledger.model_dump_json(), encoding="utf-8")
+    legacy_envelope_path.write_text(legacy_envelope.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "telegram_multichannel_cli",
+            "resolve-pre-send-absent",
+            "--profile",
+            str(profile_path),
+            "--release",
+            str(release_path),
+            "--ledger",
+            str(legacy_ledger_path),
+            "--envelope",
+            str(legacy_envelope_path),
+            "--outcome-output",
+            str(tmp_path / "legacy-outcome.json"),
+            "--expected-intent-sha",
+            intent_sha,
+        ],
+    )
+    with pytest.raises(ValueError, match="recovery-only"):
+        main()

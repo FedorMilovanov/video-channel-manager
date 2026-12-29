@@ -150,7 +150,7 @@ class VkApiClient(HttpClientOwner):
         self._initialize_http_client(
             http_client,
             timeout=45.0,
-            follow_redirects=True,
+            follow_redirects=False,
         )
         self.api_base_url = api_base_url.rstrip("/")
         self.max_attempts = max(1, max_attempts)

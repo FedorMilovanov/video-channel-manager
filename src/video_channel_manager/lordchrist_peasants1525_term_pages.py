@@ -163,6 +163,7 @@ def _find_one_owned_page(token: str, key: str) -> str:
             "https://api.telegra.ph/getPageList",
             data={"access_token": token, "offset": str(offset), "limit": "200"},
             timeout=25,
+            follow_redirects=False,
         )
         response.raise_for_status()
         data = response.json()
@@ -396,6 +397,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
                 "return_content": "false",
             },
             timeout=25,
+            follow_redirects=False,
         )
         response.raise_for_status()
         data = response.json()

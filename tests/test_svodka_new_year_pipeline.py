@@ -287,3 +287,104 @@ def test_bind_media_missing_slot_raises(release: dict) -> None:
     override = dict(release["items"][0]["media_override"])
     with pytest.raises(ValueError, match="missing from article"):
         ny._bind_item_media(article, override)
+
+
+def test_resolve_pre_send_absent_marks_not_dispatched_and_rejects_partial_evidence(
+    release: dict,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import subprocess
+
+    monkeypatch.setattr(ny, "datetime", _FixedDateTime)
+    monkeypatch.setattr(ny, "SvodkaNewYearMediaProofReader", _FakeReader)
+
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    subprocess.run(["git", "-C", str(state_dir), "init"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(state_dir), "config", "user.name", "test"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(state_dir), "config", "user.email", "test@example.com"], check=True, capture_output=True
+    )
+
+    ledger = new_ledger(release)
+    proof_path = _target_proof(tmp_path)
+    media = media_proof(ROOT, release, release["items"][0])
+    intent, ledger = prepare(
+        ROOT,
+        release,
+        ledger,
+        FIRST_ID,
+        proof_path,
+        media,
+        "FedorMilovanov/video-channel-manager",
+        "a" * 40,
+        "4242",
+        "1",
+    )
+
+    ledger_path = state_dir / "ledger.json"
+    ledger_path.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+    ev_dir = state_dir / "dispatches" / "4242-1"
+    ev_dir.mkdir(parents=True)
+    intent_path = ev_dir / "intent.json"
+    intent_path.write_text(json.dumps(intent, indent=2) + "\n", encoding="utf-8")
+    (ev_dir / "target-proof.json").write_text(proof_path.read_text(encoding="utf-8"), encoding="utf-8")
+    (ev_dir / "media-proof.json").write_text(json.dumps(media, indent=2) + "\n", encoding="utf-8")
+
+    subprocess.run(["git", "-C", str(state_dir), "add", "."], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(state_dir), "commit", "-m", "intent"], check=True, capture_output=True)
+    intent_sha = subprocess.run(
+        ["git", "-C", str(state_dir), "rev-parse", "HEAD"], check=True, text=True, capture_output=True
+    ).stdout.strip()
+
+    # Refuses if outcome.json already exists on disk.
+    outcome_disk = ev_dir / "outcome.json"
+    outcome_disk.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="already exists"):
+        ny.resolve_pre_send_absent(
+            ROOT,
+            release,
+            ledger,
+            intent,
+            proof_path,
+            expected_intent_sha=intent_sha,
+            evidence_dir=ev_dir,
+            error="pre-send failed",
+        )
+    outcome_disk.unlink()
+
+    # Happy path via CLI writes not_dispatched outcome and transitions ledger out of 'intent'.
+    out_file = tmp_path / "outcome.json"
+    rc = ny.main(
+        [
+            "resolve-pre-send-absent",
+            "--release",
+            str(RELEASE_PATH),
+            "--root",
+            str(ROOT),
+            "--ledger",
+            str(ledger_path),
+            "--intent",
+            str(intent_path),
+            "--target-proof",
+            str(proof_path),
+            "--outcome",
+            str(out_file),
+            "--expected-intent-sha",
+            intent_sha,
+            "--evidence-dir",
+            str(ev_dir),
+        ]
+    )
+    assert rc == 0
+    cli_out = json.loads(capsys.readouterr().out)
+    assert cli_out["state"] == "failed_no_effect"
+    assert cli_out["provider_effect"] == "not_dispatched"
+    saved_ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    assert saved_ledger["entries"][FIRST_ID]["state"] == "failed_no_effect"
+    assert saved_ledger["entries"][FIRST_ID]["provider_effect"] == "not_dispatched"
+    saved_outcome = json.loads(out_file.read_text(encoding="utf-8"))
+    assert saved_outcome["provider_effect"] == "not_dispatched"
+    assert saved_outcome["mutation_request_count"] == 0

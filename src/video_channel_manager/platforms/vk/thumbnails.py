@@ -74,7 +74,7 @@ class VkThumbnailWriter(HttpClientOwner):
         self._initialize_http_client(
             http_client,
             timeout=60.0,
-            follow_redirects=True,
+            follow_redirects=False,
         )
         self.api_base_url = api_base_url.rstrip("/")
         self.flood_control = VkCredentialFloodControl(token_store, self.account_alias)

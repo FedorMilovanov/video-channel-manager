@@ -1160,9 +1160,12 @@ jobs:
             exit 3
           }
           echo "evidence_rel_dir=$evidence_rel_dir" >> "$GITHUB_OUTPUT"
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
 
       - name: Re-prove exact current main and CI immediately before mutation
-        if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true'
+        if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true' && steps.persist_intent.outputs.evidence_rel_dir != ''
+        id: reprove
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -1177,9 +1180,49 @@ jobs:
             --workflow ci.yml \
             --sha "$GITHUB_SHA" \
             --wait-seconds 0
+          [[ "${{ steps.persist_intent.outputs.intent_sha }}" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+
+      - name: Resolve blocked pre-send intent as confirmed absent
+        if: ${{ !cancelled() && steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true' && steps.persist_intent.outputs.evidence_rel_dir != '' && steps.reprove.outcome != 'success' }}
+        env:
+          INTENT_SHA: ${{ steps.persist_intent.outputs.intent_sha }}
+          EVIDENCE_DIR: ${{ steps.persist_intent.outputs.evidence_rel_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$INTENT_SHA" == "$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]] || {
+            echo "protected state remote changed since intent persistence; pre-send confirmed_absent resolution refused" >&2
+            exit 4
+          }
+          python -m video_channel_manager.telegram_multichannel_cli resolve-pre-send-absent \
+            --profile "$PROFILE_PATH" \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}" \
+            --envelope "$ENVELOPE_PATH" \
+            --outcome-output "$OUTCOME_PATH" \
+            --expected-intent-sha "$INTENT_SHA" \
+            --evidence-dir "$STATE_DIR/$EVIDENCE_DIR" \
+            --allow-target-proof
+          cp -- "$OUTCOME_PATH" "$STATE_DIR/$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" add -- \
+            "${{ steps.gate.outputs.ledger_relative_path }}" \
+            "$EVIDENCE_DIR/outcome.json"
+          git -C "$STATE_DIR" commit -m "Resolve blocked lordchrist quiz series intent as confirmed absent $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+          local_sha="$(git -C "$STATE_DIR" rev-parse HEAD)"
+          git -C "$STATE_DIR" push --no-force origin "HEAD:$STATE_BRANCH"
+          remote_sha="$(git -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || {
+            echo "remote state branch does not contain exact lordchrist quiz series confirmed_absent outcome" >&2
+            exit 4
+          }
+          python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
+            --release "${{ steps.gate.outputs.release_path }}" \
+            --ledger "${{ steps.gate.outputs.ledger_path }}"
+          echo "Pre-send reproof failed before Telegram send; confirmed_absent outcome persisted." >&2
+          exit 3
 
       - name: Send exactly once through the canonical generic Telegram runtime
-        if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true'
+        if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true' && steps.persist_intent.outputs.evidence_rel_dir != '' && steps.reprove.outcome == 'success'
         id: send
         env:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
@@ -1201,7 +1244,7 @@ jobs:
           }
 
       - name: Archive exact provider outcome before state mutation
-        if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true' && always() && steps.send.outputs.status != ''
+        if: ${{ !cancelled() && steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true' && steps.send.outputs.status != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lordchrist-quiz-series-outcome-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1211,7 +1254,7 @@ jobs:
           include-hidden-files: true
 
       - name: Apply exact outcome and persist terminal or blocking state
-        if: steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true' && always() && steps.send.outputs.status != ''
+        if: ${{ !cancelled() && steps.gate.outputs.operation == 'publish' && steps.due.outputs.due == 'true' && steps.send.outputs.status != '' }}
         shell: bash
         run: |
           set -euo pipefail

@@ -327,7 +327,7 @@ jobs:
             --outcome "$HISTORICAL_OUTCOME_PATH"
 
       - name: Persist exact historical Telegram result
-        if: steps.historical_persist_intent.outputs.persisted == 'true' && always()
+        if: ${{ !cancelled() && steps.historical_persist_intent.outputs.persisted == 'true' }}
         shell: bash
         run: |
           set -euo pipefail

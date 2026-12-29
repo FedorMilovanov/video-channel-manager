@@ -60,7 +60,7 @@ class InstalledOAuthFlow(HttpClientOwner):
         self._initialize_http_client(
             http_client,
             timeout=30.0,
-            follow_redirects=True,
+            follow_redirects=False,
         )
         self.retry_policy = retry_policy or RetryPolicy()
         self.request_limiter = request_limiter or RequestRateLimiter(0.0)

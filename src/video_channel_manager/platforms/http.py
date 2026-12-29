@@ -311,7 +311,7 @@ class HttpClientOwner:
         http_client: httpx.Client | None,
         *,
         timeout: float | httpx.Timeout,
-        follow_redirects: bool = True,
+        follow_redirects: bool = False,
         trust_env: bool = False,
     ) -> None:
         if hasattr(self, "_http_client"):

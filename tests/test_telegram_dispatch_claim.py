@@ -17,6 +17,7 @@ from video_channel_manager.telegram_dispatch_claim import (
     describe_claim,
     dispatch_state_paths,
     verify_committed_dispatch_claim,
+    verify_unclaimed_pre_send_intent,
 )
 
 BRANCH = "state/test-telegram"
@@ -735,3 +736,118 @@ def test_a_lease_rewritten_before_the_commit_is_refused(repository) -> None:
 
     with pytest.raises(ValueError, match="lease differs from the recorded claimant"):
         consume(root, BRANCH, claim, ENVELOPE, tampering_runner)
+
+
+def _commit_unclaimed_intent(root: Path, evidence_rel: Path, files: dict[str, str]) -> str:
+    git(root, "config", "user.name", "Offline fixture")
+    git(root, "config", "user.email", "fixture@example.test")
+    evidence_dir = root / evidence_rel
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    for name, content in files.items():
+        (evidence_dir / name).write_text(content, encoding="utf-8")
+    git(root, "add", "--", evidence_rel.as_posix())
+    git(root, "commit", "--no-gpg-sign", "-m", "record unclaimed intent")
+    git(root, "push", "origin", BRANCH)
+    return git(root, "rev-parse", "HEAD")
+
+
+def test_verify_unclaimed_pre_send_intent_accepts_exact_dispatch_and_optional_target_proof(repository) -> None:
+    root = repository("clean")
+    evidence_rel = Path("content/telegram/test/dispatches/10-1")
+    sha = _commit_unclaimed_intent(
+        root,
+        evidence_rel,
+        {"dispatch.json": ENVELOPE + "\n", "target-proof.json": "{}\n"},
+    )
+    assert (
+        verify_unclaimed_pre_send_intent(
+            root,
+            BRANCH,
+            root / evidence_rel,
+            sha,
+            git,
+            allowed_evidence_files=frozenset({"dispatch.json", "target-proof.json"}),
+        )
+        == sha
+    )
+    with pytest.raises(ValueError, match="unexpected evidence files"):
+        verify_unclaimed_pre_send_intent(root, BRANCH, root / evidence_rel, sha, git)
+
+
+def test_verify_unclaimed_pre_send_intent_rejects_boundary_tampering_and_concurrency(
+    repository, tmp_path: Path
+) -> None:
+    root = repository("primary")
+    competitor = repository("competitor")
+    evidence_rel = Path("content/telegram/test/dispatches/20-1")
+    sha = _commit_unclaimed_intent(root, evidence_rel, {"dispatch.json": ENVELOPE + "\n"})
+    evidence_dir = root / evidence_rel
+
+    with pytest.raises(ValueError, match="outside its protected checkout"):
+        verify_unclaimed_pre_send_intent(root, BRANCH, tmp_path / "outside", sha, git)
+
+    link_dir = root / "content/telegram/test/dispatches/link"
+    link_dir.symlink_to(evidence_dir)
+    with pytest.raises(ValueError, match="redirected or invalid"):
+        verify_unclaimed_pre_send_intent(root, BRANCH, link_dir, sha, git)
+    link_dir.unlink()
+
+    with pytest.raises(ValueError, match="40-character hex"):
+        verify_unclaimed_pre_send_intent(root, BRANCH, evidence_dir, "not-a-sha", git)
+
+    (evidence_dir / "claim.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="already exists"):
+        verify_unclaimed_pre_send_intent(root, BRANCH, evidence_dir, sha, git)
+    (evidence_dir / "claim.json").unlink()
+
+    (evidence_dir / "stray.tmp").write_text("stray", encoding="utf-8")
+    with pytest.raises(ValueError, match="dirty protected state checkout"):
+        verify_unclaimed_pre_send_intent(root, BRANCH, evidence_dir, sha, git)
+    (evidence_dir / "stray.tmp").unlink()
+
+    with pytest.raises(ValueError, match="HEAD differs"):
+        verify_unclaimed_pre_send_intent(root, BRANCH, evidence_dir, "a" * 40, git)
+
+    # Simulate concurrent remote advance on competitor clone.
+    git(competitor, "config", "user.name", "Offline fixture")
+    git(competitor, "config", "user.email", "fixture@example.test")
+    git(competitor, "pull", "--ff-only", "origin", BRANCH)
+    (competitor / "concurrent.txt").write_text("concurrent\n", encoding="utf-8")
+    git(competitor, "add", "concurrent.txt")
+    git(competitor, "commit", "--no-gpg-sign", "-m", "concurrent advance")
+    git(competitor, "push", "origin", BRANCH)
+    with pytest.raises(ValueError, match="remote changed"):
+        verify_unclaimed_pre_send_intent(root, BRANCH, evidence_dir, sha, git)
+
+
+@pytest.mark.parametrize("forbidden", ["claim.json", "claim.meta.json", "outcome.json"])
+def test_verify_unclaimed_pre_send_intent_rejects_committed_or_missing_dispatch(repository, forbidden: str) -> None:
+    root = repository("committed-forbidden")
+    evidence_rel = Path("content/telegram/test/dispatches/30-1")
+    sha = _commit_unclaimed_intent(
+        root,
+        evidence_rel,
+        {"dispatch.json": ENVELOPE + "\n", forbidden: "{}\n"},
+    )
+    with pytest.raises(ValueError, match=r"already exists|blocks pre-send"):
+        verify_unclaimed_pre_send_intent(
+            root,
+            BRANCH,
+            root / evidence_rel,
+            sha,
+            git,
+            allowed_evidence_files=frozenset({"dispatch.json", forbidden}),
+        )
+
+    root2 = repository("missing-dispatch")
+    evidence_rel2 = Path("content/telegram/test/dispatches/31-1")
+    sha2 = _commit_unclaimed_intent(root2, evidence_rel2, {"target-proof.json": "{}\n"})
+    with pytest.raises(ValueError, match=r"committed dispatch\.json is missing"):
+        verify_unclaimed_pre_send_intent(
+            root2,
+            BRANCH,
+            root2 / evidence_rel2,
+            sha2,
+            git,
+            allowed_evidence_files=frozenset({"dispatch.json", "target-proof.json"}),
+        )

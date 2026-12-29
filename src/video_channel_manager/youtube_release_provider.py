@@ -215,7 +215,7 @@ class YouTubeReleaseProvider(HttpClientOwner):
         self._quota_guard = ProjectQuotaGuard.for_client(
             getattr(token_store, "data_dir", None), client_config.client_id, self.account_alias
         )
-        self._initialize_http_client(http_client, timeout=90.0, follow_redirects=True)
+        self._initialize_http_client(http_client, timeout=90.0, follow_redirects=False)
         self.api_base_url = api_base_url.rstrip("/")
         self.upload_api_base_url = upload_api_base_url.rstrip("/")
         self.retry_policy = retry_policy or RetryPolicy()
