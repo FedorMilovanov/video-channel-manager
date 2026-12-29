@@ -1253,6 +1253,73 @@ def test_deletion_requires_exact_owner_evidence_and_unambiguous_widget(monkeypat
         m._prove_owner_deletion({**entry, "publication_id": "different"}, root)
 
 
+def test_deletion_accepts_anchored_web_preview_absence(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+    assert entry["deleted_telegram_message_id"] == 1596
+    control = '<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>'
+    neighbors = (
+        '<div class="tgme_widget_message" data-post="lordchrist/1590">before</div>'
+        '<div class="tgme_widget_message" data-post="lordchrist/1595">after</div>'
+    )
+
+    def get(url, **kwargs):
+        if "/1595?" in url:
+            return m.httpx.Response(
+                200,
+                text=control,
+                headers={"content-type": "text/html"},
+                request=m.httpx.Request("GET", url),
+            )
+        if url.endswith("/1596?embed=1"):
+            return m.httpx.Response(
+                302,
+                headers={"location": "/s/lordchrist/1596"},
+                request=m.httpx.Request("GET", url),
+            )
+        if "/s/lordchrist/1596" in url:
+            return m.httpx.Response(
+                200,
+                text=neighbors,
+                headers={"content-type": "text/html"},
+                request=m.httpx.Request("GET", url),
+            )
+        raise AssertionError(url)  # pragma: no cover
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    m._prove_owner_deletion(entry, root)
+
+
+def test_deletion_rejects_unanchored_preview_absence(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+
+    def get(url, **kwargs):
+        if "/1595?" in url:
+            return m.httpx.Response(
+                200,
+                text='<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>',
+                headers={"content-type": "text/html"},
+                request=m.httpx.Request("GET", url),
+            )
+        if url.endswith("/1596?embed=1"):
+            return m.httpx.Response(
+                302,
+                headers={"location": "/s/lordchrist"},
+                request=m.httpx.Request("GET", url),
+            )
+        return m.httpx.Response(
+            200,
+            text='<div class="tgme_widget_message" data-post="lordchrist/1590">before</div>',
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    with pytest.raises(RuntimeError, match="visibility unknown"):
+        m._prove_owner_deletion(entry, root)
+
+
 def test_deletion_control_message_falls_back_when_1595_unavailable(monkeypatch) -> None:
     root = Path(__file__).resolve().parents[1]
     entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
