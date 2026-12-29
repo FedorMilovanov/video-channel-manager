@@ -257,7 +257,20 @@
       "telegram_chat_id": -1001295216957,
       "telegram_message_id": 1596,
       "telegram_link_preview_large_media": true,
-      "telegram_published_at_utc": "2026-11-05T04:12:17.385883+00:00"
+      "telegram_published_at_utc": "2026-11-05T04:12:17.385883+00:00",
+      "scheduled_reissue": {
+        "state": "claimed",
+        "provider_effect": "may_exist_until_reconciled",
+        "run_id": "52503473146",
+        "run_attempt": 1,
+        "github_sha": "d680bf6f185cd29efbb0e1d4b28eff9db71d37ff",
+        "scheduled_on_moscow": "2026-12-29",
+        "original_deleted_message_id": 1596,
+        "source_article_sha256": "sha256:fb21d27b0893b8367ddd969830e42faa86877d56da7a0fdba825ef00a75f33f8",
+        "telegraph_url": "https://telegra.ph/Lyutnya-mirozdaniya-kak-vrazhduyushchie-stihii-solnce-i-okean-sluzhat-odnomu-domu-11-05",
+        "claimed_at_moscow": "2026-12-29T13:43:23.019355+03:00",
+        "binding_git_blob_sha": "0adfa2583a43321862c9bff0384455e0c1a660b6"
+      }
     },
     "lordchrist-telegraph-charnock-07": {
       "publication_id": "lordchrist-telegraph-charnock-07",
