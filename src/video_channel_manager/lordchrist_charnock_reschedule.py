@@ -16,6 +16,7 @@ import re
 import shutil
 import tempfile
 import time
+import urllib.parse
 from dataclasses import replace
 from datetime import date, datetime
 from html.parser import HTMLParser
@@ -1091,8 +1092,26 @@ class _PublicWidgetEvidence(HTMLParser):
 
 
 def _public_widget(*, message_id: int, timeout: int) -> _PublicWidgetEvidence:
-    response = httpx.get(f"https://t.me/lordchrist/{message_id}?embed=1", timeout=timeout, follow_redirects=False)
-    response.raise_for_status()
+    url = f"https://t.me/lordchrist/{message_id}?embed=1"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/148 Safari/537.36",
+    }
+    response = httpx.get(url, timeout=timeout, follow_redirects=False, headers=headers)
+    # Telegram serves the deleted-post embed to non-browser clients as a
+    # same-host redirect instead of the error document. Follow at most three
+    # t.me hops manually so the strict parser still judges only the final
+    # embed HTML; cross-host or excessive redirects stay unfed (unknown).
+    for _ in range(3):
+        if response.status_code not in (301, 302, 303, 307, 308):
+            break
+        target = urllib.parse.urljoin(url, response.headers.get("location") or "")
+        parsed = urllib.parse.urlparse(target)
+        if parsed.scheme != "https" or parsed.hostname != "t.me":
+            break
+        url = target
+        response = httpx.get(url, timeout=timeout, follow_redirects=False, headers=headers)
+    if response.status_code not in (301, 302, 303, 307, 308):
+        response.raise_for_status()
     evidence = _PublicWidgetEvidence(f"lordchrist/{message_id}")
     if response.status_code == 200 and "text/html" in response.headers.get("content-type", "").casefold():
         evidence.feed(response.text)
