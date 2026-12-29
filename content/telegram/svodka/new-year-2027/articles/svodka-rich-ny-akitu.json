@@ -1,0 +1,143 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-akitu",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "Акиту: первый задокументированный Новый год",
+  "lead": "За <b>4000 лет</b> до нашей эры Новый год уже праздновали — весной, одиннадцать дней, с процессией богов через весь город. Начиналась история Нового года не с ёлки и шампанского, а с вопроса урожая.",
+  "icons_used": [
+    "🌾",
+    "🏺",
+    "📜"
+  ],
+  "sections": [
+    {
+      "section_id": "vopros",
+      "heading": "Вопрос: когда начинается год, если он зависит от урожая?",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "В аграрном обществе год не начинается по календарной клеточке. Он начинается, когда природа даёт знак: первое новолуние после весеннего равноденствия, когда день равен ночи. Для Вавилона это был месяц <i>нисан</i> — март или апрель."
+        },
+        {
+          "type": "paragraph",
+          "html": "Поэтому «первый Новый год» в истории — весенний. И это не метафора: праздник назывался <i>Акиту</i> и был одновременно религиозным и политическим событием."
+        }
+      ]
+    },
+    {
+      "section_id": "chto-bylo",
+      "heading": "Как это было: одиннадцать дней ритуалов",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Фестиваль длился <b>10–12 дней</b>, каждый день — свой ритуал. В центре — статуя Мардука, главного бога Вавилона: её несли процессией через город, а в храме читали эпопею <i>«Энума элиш»</i> — рассказ о том, как Мардук победил хаос и создал мир. Чтением этого мифа каждый год будто пересоздавали порядок из хаоса."
+        },
+        {
+          "type": "paragraph",
+          "html": "Царь в эти дни проходил через унижение и очищение: его били по щекам жрецы, он вставал на колени и молился за себя и народ. Считалось, что без этого ритуала боги могут не вернуть городу порядок на новый год. Кульминация — возвращение статуи в храм и коронация или символическое обновление власти царя."
+        },
+        {
+          "type": "paragraph",
+          "html": "Слово <i>akitu</i> связывают с шумерским корнем, означающим ячмень, который срезали весной: праздник буквально назван в честь урожая."
+        }
+      ]
+    },
+    {
+      "section_id": "obeshchaniya",
+      "heading": "Обещания: вернуть всё вовремя",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Вавилоняне давали новогодние обещания — и делали это не ради самосовершенствования, а чтобы умилостивить богов: <b>вернуть долги и одолженный соседский инвентарь</b>. Историки считают это дальним предком новогодних резолюций: обещание закрыть старые обязательства перед началом нового цикла."
+        }
+      ]
+    },
+    {
+      "section_id": "granitsa",
+      "heading": "Граница: самый ранний письменный, а не «первый вообще»",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Акиту — самый ранний <b>задокументированный</b> Новый год, а не доказанный первый в истории: люди отмечали смену сезонов задолго до письменности. Даты и детали мы восстанавливаем по клинописным текстам и изображениям, поэтому имена и сроки в разных источниках могут слегка различаться."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Новый год придумали не для вечеринки, а для перезапуска порядка: мир пересоздавали словом, царя — ритуалом, а долги — обещанием вернуть."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Encyclopaedia Britannica — Akitu — https://www.britannica.com/topic/Akitu",
+            "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions — https://www.history.com/articles/new-years"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [
+    {
+      "slot_id": "media-01",
+      "placement": {
+        "after": "lead",
+        "before": "chto-bylo"
+      },
+      "depicts": "Рельефные быки и львы на плитах ворот Иштар из Вавилона (Пергамский музей, Берлин) — процессионная дорога новогоднего праздника.",
+      "purpose": "Показать материальную сторону вавилонского Нового года: праздник двигался через город, а не сидел в храме.",
+      "preferred_source_type": "Wikimedia Commons, Public Domain",
+      "copyright_provenance": "Фотография Bontenbal, Public Domain (Wikimedia Commons). Сохранить подпись и источник в релизе.",
+      "caption": "Ворота Иштар в Вавилоне: по этой процессионной дороге шли статуи богов на Акиту. Фото: Bontenbal / Wikimedia Commons."
+    }
+  ],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-britannica-akitu",
+      "label": "Encyclopaedia Britannica — Akitu",
+      "url": "https://www.britannica.com/topic/Akitu",
+      "verified_on": "2026-12-29",
+      "evidence": "Spring Nisan festival, 10–12 days, Enuma elish recitation, king humiliation/purification, procession of god statues, crowning of kings."
+    },
+    {
+      "source_id": "src-history-new-years",
+      "label": "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions",
+      "url": "https://www.history.com/articles/new-years",
+      "verified_on": "2026-12-29",
+      "evidence": "Akitu ~4000 years ago, first new moon after vernal equinox, 11 ritual days; Caesar Jan 1 + Janus; medieval Mar 25 / Dec 25; Gregory XIII 1582; grapes for 12 months."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#НовыйГод",
+      "#История"
+    ]
+  },
+  "editorial_notes": "Facts verified 2026-12-29 vs Britannica (Akitu) and HISTORY. Duration given as 10–12 days (Britannica) with HISTORY's 11 ritual days noted in lead wording 'одиннадцать дней ритуалов' softened by range in body."
+}

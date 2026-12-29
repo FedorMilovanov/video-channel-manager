@@ -1,0 +1,145 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-grapes",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "12 виноградин под куранты: откуда взялась главная новогодняя примета Испании",
+  "lead": "В полночь на площади Пуэрта-дель-Соль в Мадриде люди успевают съесть <b>12 виноградин</b> — по одной на каждый удар курантов. Одна виноградина — один месяц удачи. Но откуда взялся обычай, источники рассказывают по-разному.",
+  "icons_used": [
+    "🍇",
+    "🕛",
+    "🔔"
+  ],
+  "sections": [
+    {
+      "section_id": "vopros",
+      "heading": "Вопрос: почему именно виноград и почему ровно двенадцать?",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Ответ на «почему двенадцать» простой: <b>двенадцать месяцев года</b>. Каждая виноградина, съеденная под удар курантов, — это пожелание удачи на свой месяц. Не успел за двенадцать ударов — примета не сработала, поэтому испанцы тренируются заранее."
+        }
+      ]
+    },
+    {
+      "section_id": "dve-versii",
+      "heading": "Две версии происхождения — мы не выбираем удобную",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<b>Версия первая, популярная:</b> в <b>1909 году</b> в Испании был избыток винограда, и производители придумали, как его продать: учить страну есть виноград в новогоднюю полночь."
+        },
+        {
+          "type": "paragraph",
+          "html": "<b>Версия вторая, документальная:</b> каталонское туристическое ведомство отмечает, что сообщения о новогоднем поедании винограда встречаются уже в <b>конце XIX века</b> — то есть обычай старше «урожайной» истории. Скорее всего, избыток 1909 года не изобрёл ритуал, а сделал уже существующий массовым."
+        },
+        {
+          "type": "paragraph",
+          "html": "Честный вывод источников: точное происхождение неизвестно, а обе версии стоит показывать рядом — маркетинг объясняет распространение, но не само изобретение."
+        }
+      ]
+    },
+    {
+      "section_id": "drugie-pokazateli",
+      "heading": "Что делают в других странах в ту же полночь",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Дания — разбивают тарелки о двери соседей: чем больше осколков, тем крепче отношения.",
+            "Шотландия (Хогманай) — first-footing: первый гость после полуночи приносит уголь (тепло), соль и еду (достаток) и виски (здоровье).",
+            "Греция — разрезают василопита, сладкий новогодний пирог, в который запечена монета: кому достанется кусок с монетой — удача.",
+            "Италия — чечевица за новогодним столом: по форме она напоминает мелкие монеты и «обещает» достаток."
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "granitsa",
+      "heading": "Граница",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Все эти обычаи — пожелания, упакованные в действие. Они не предсказывают будущее; они показывают, что именно люди в каждой культуре считают удачей: деньги, тепло, дружбу или полный круг года."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "12 ударов — 12 месяцев: испанцы превратили полночь в список пожеланий, который можно съесть."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions — https://www.history.com/articles/new-years",
+            "Brewtiful Living — History of New Year’s (Catalan tourism authority; VisitScotland refs) — https://www.brewtifulliving.com/culture/history-of-new-years-traditions"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [
+    {
+      "slot_id": "media-01",
+      "placement": {
+        "after": "lead",
+        "before": "vopros"
+      },
+      "depicts": "Часы на площади Пуэрта-дель-Соль в Мадриде в канун Нового года, толпа с виноградом.",
+      "purpose": "Показать место ритуала: куранты, о которых идёт речь, — это часы Пуэрта-дель-Соль.",
+      "preferred_source_type": "Wikimedia Commons, свободная лицензия с атрибуцией",
+      "copyright_provenance": "Подобрать файл с явной лицензией и сохранить автора в релизе; если лицензия не подтверждается — пост выходит без фото.",
+      "caption": "Куранты Пуэрта-дель-Соль: двенадцать ударов — дедлайн для двенадцати виноградин."
+    }
+  ],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-history-new-years",
+      "label": "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions",
+      "url": "https://www.history.com/articles/new-years",
+      "verified_on": "2026-12-29",
+      "evidence": "Akitu ~4000 years ago, first new moon after vernal equinox, 11 ritual days; Caesar Jan 1 + Janus; medieval Mar 25 / Dec 25; Gregory XIII 1582; grapes for 12 months."
+    },
+    {
+      "source_id": "src-brewtiful-history",
+      "label": "Brewtiful Living — History of New Year’s (Catalan tourism authority; VisitScotland refs)",
+      "url": "https://www.brewtifulliving.com/culture/history-of-new-years-traditions",
+      "verified_on": "2026-12-29",
+      "evidence": "Jan 1 consular year 153 BCE, reason debated (Livy/Spain link); grapes: late-19th-century reports vs 1909 surplus story; Hogmanay first-footing gifts coal/salt/food."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#НовыйГод",
+      "#Испания"
+    ]
+  },
+  "editorial_notes": "Grape origin discrepancy kept explicit per Svodka standard: 1909 surplus story vs late-19th-century reports (Catalan tourism authority via Brewtiful). Denmark/Scotland/Greece details from Brewtiful (VisitScotland refs) and HISTORY (lentils/ring cakes)."
+}

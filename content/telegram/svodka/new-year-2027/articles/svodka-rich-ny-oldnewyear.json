@@ -1,0 +1,144 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-oldnewyear",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "Почему старый Новый год приходит 14 января",
+  "lead": "Два Новых года в одной стране — не ошибка. Это след одного указа 1699 года и одной реформы 1918-го, между которыми Россия <b>218 лет</b> жила по другому календарю.",
+  "icons_used": [
+    "🎄",
+    "❄️",
+    "📜"
+  ],
+  "sections": [
+    {
+      "section_id": "ukaz",
+      "heading": "Указ, который перенёс праздник",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "20 декабря 1699 года Пётр I издал указ: с 1 января начинать 1700 год от Рождества Христова. Дословно: <i>«Ныне от Рождества Христова доходит тысяча шестисот девяносто девятый год, а с будущего января с 1-ого числа настанет новый 1700 год купно и новый столетний век»</i>."
+        },
+        {
+          "type": "quote",
+          "html": "Ныне от Рождества Христова доходит тысяча шестисот девяносто девятый год, а с будущего января с 1-ого числа настанет новый 1700 год купно и новый столетний век",
+          "attribution": "Именной указ Петра I, 1699 (цитата по научной библиотеке СПбГУ)"
+        },
+        {
+          "type": "paragraph",
+          "html": "Велено было украшать дома сосновыми, еловыми и можжевеловыми ветвями; поскольку обычай был внове, образцы наряженных деревьев выставили в московском Гостином дворе. Праздник встречали пушечной пальбой, фейерверком и кострами из смоляных бочек в ночи с 1 по 7 января."
+        }
+      ]
+    },
+    {
+      "section_id": "pochemu-14",
+      "heading": "Почему именно 14 января",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Пётр сменил точку отсчёта лет, но <b>не календарь</b>: Россия осталась на юлианском. В 1918 году страна перешла на григорианский: после 31 января наступило 14 февраля. Разница между стилями в XX–XXI веках — <b>13 суток</b>. Поэтому 1 января по старому стилю — это 14 января по современному календарю: так родился старый Новый год в ночь с 13 на 14 января."
+        },
+        {
+          "type": "paragraph",
+          "html": "Церковь григорианскую реформу не приняла: православное Рождество осталось 7 января по новому стилю, и Рождество по-прежнему предшествует Новому году по старому."
+        }
+      ]
+    },
+    {
+      "section_id": "elka",
+      "heading": "Ёлка с перерывом в полтора века",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "После смерти Петра о нарядных деревьях скоро забыли: символом Нового года ёлка стала лишь в <b>1830–1840-е годы</b>. В советские годы праздник отменяли как «буржуазный», а ёлку вернули только в 1935-м — после статьи Павла Постышева в «Правде» с призывом организовать детям хорошую ёлку. Тогда же к празднику пришли Дед Мороз со Снегурочкой, мандарины и бой курантов."
+        }
+      ]
+    },
+    {
+      "section_id": "granitsa",
+      "heading": "Граница",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Старый Новый год — культурная традиция, а не второй государственный праздник с отдельным выходным. Его дата — арифметика двух календарей, а не спор о том, какой из них «правильный»: для астрономии оба считают одни сутки."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "14 января — это 1 января, отставшее на 13 суток: праздник остался, а календарь вокруг него сменился."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Научная библиотека СПбГУ — выставка «Новый год и Рождество» — https://library.spbu.ru/ru/novosti/299-vystavka-novyj-god-i-rozhdestvo.html",
+            "ПрофКалендарь — Новый год в России (вторичная сводка) — https://profcalendar.ru/novyy_god_v_rossii/"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [
+    {
+      "slot_id": "media-01",
+      "placement": {
+        "after": "lead",
+        "before": "ukaz"
+      },
+      "depicts": "Портрет Петра I начала XVIII века или указ 1699 года (скан).",
+      "purpose": "Показать автора переноса праздника и эпохи, в.dataset которой он действовал.",
+      "preferred_source_type": "Wikimedia Commons, Public Domain (портреты Петра I)",
+      "copyright_provenance": "Выбрать файл с PD-статусом и сохранить автора/источник в релизе.",
+      "caption": "Пётр I: в 1699-м он перенёс Новый год на 1 января, но календарь не тронул."
+    }
+  ],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-spbu-library-exhibition",
+      "label": "Научная библиотека СПбГУ — выставка «Новый год и Рождество»",
+      "url": "https://library.spbu.ru/ru/novosti/299-vystavka-novyj-god-i-rozhdestvo.html",
+      "verified_on": "2026-12-29",
+      "evidence": "Peter I 1699 decree quoted verbatim; conifer branches, samples in Gostiny Dvor, tar-barrel fires Jan 1–7; 1918 switch and 13 days; tree forgotten after Peter, symbol in 1830s–40s; Postyshev 1935."
+    },
+    {
+      "source_id": "src-profcalendar-ny-russia",
+      "label": "ПрофКалендарь — Новый год в России (вторичная сводка)",
+      "url": "https://profcalendar.ru/novyy_god_v_rossii/",
+      "verified_on": "2026-12-29",
+      "evidence": "Decree dated 20.12.1699; 1918 decree 24.01 old style, after Jan 31 came Feb 14; Pravda 28.12.1935 Postyshev article; Old New Year is cultural tradition, not state holiday."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#НовыйГод",
+      "#История"
+    ]
+  },
+  "editorial_notes": "Peter decree quoted verbatim from SPbU scientific library exhibition page. 1918 dates from SPbU + Profcalendar (secondary, flagged in label). Postyshev 1935 year from SPbU; exact 28.12 date in concept doc only, article says 1935."
+}
