@@ -23,7 +23,10 @@ from video_channel_manager.telegram_editorial_hold import (
 )
 from video_channel_manager.telegram_dispatch_claim import (
     REMOTE_CLAIM_INTENT_PREFIX,
+    DispatchClaimCreation,
+    _discard_dispatch_claim_creation,
     consume_dispatch_claim,
+    consume_dispatch_claim_with_creation,
     describe_claim,
     dispatch_state_paths,
     verify_unclaimed_pre_send_intent,
@@ -799,7 +802,9 @@ def _consume_protected_generic_intent(
     ledger_path: Path,
     ledger: GenericPublicationLedger,
     envelope: GenericDispatchEnvelope,
-) -> str:
+    *,
+    with_creation: bool = False,
+) -> str | DispatchClaimCreation:
     # Old unresolved intents predate durable consumption evidence. They are
     # recovery-only: absence of a claim file cannot prove absence of a POST.
     if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
@@ -834,7 +839,7 @@ def _consume_protected_generic_intent(
     if committed_ledger != ledger or committed_dispatch != envelope:
         raise ValueError("Telegram dispatch differs from committed ledger or envelope")
     verify_persisted_intent(release, committed_ledger, committed_dispatch)
-    return consume_dispatch_claim(
+    claim_args = (
         root,
         profile.state_branch,
         root / evidence_rel / "claim.json",
@@ -842,6 +847,9 @@ def _consume_protected_generic_intent(
         base,
         _state_git,
     )
+    if with_creation:
+        return consume_dispatch_claim_with_creation(*claim_args)
+    return consume_dispatch_claim(*claim_args)
 
 
 def _send_persisted_once(
@@ -886,31 +894,55 @@ def _send_persisted_once(
         if intent_path.is_symlink() or _load_model(intent_path, GenericDispatchEnvelope) != envelope:
             raise ValueError("audio dispatch differs from the committed intent envelope")
     claim_commit: str | None = None
+    claim_creation: DispatchClaimCreation | None = None
     if state_root is None:
-        claim_commit = _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
-    claim.parent.mkdir(parents=True, exist_ok=True)
+        if quiz_execution is None:
+            # Keep the original call shape for non-quiz adapters and mocks.
+            claim_result = _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
+        else:
+            claim_result = _consume_protected_generic_intent(
+                profile,
+                release,
+                ledger_path,
+                ledger,
+                envelope,
+                with_creation=True,
+            )
+        if isinstance(claim_result, DispatchClaimCreation):
+            claim_creation = claim_result
+            claim_commit = claim_result.commit
+        else:
+            claim_commit = claim_result
     try:
-        with claim.open("x", encoding="utf-8", newline="\n") as handle:
-            handle.write(envelope.model_dump_json() + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-    except FileExistsError as exc:
-        raise ValueError("Telegram intent already claimed; reconcile existing outcome, never resend") from exc
+        claim.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with claim.open("x", encoding="utf-8", newline="\n") as handle:
+                handle.write(envelope.model_dump_json() + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+        except FileExistsError as exc:
+            raise ValueError("Telegram intent already claimed; reconcile existing outcome, never resend") from exc
 
-    # Audio claims must win the remote non-forced update before dispatch.
-    # An interrupted or losing process retains its claim and cannot send again.
-    if state_root is not None:
-        _persist_remote_audio_state(state_root, profile, "claim", claim)
+        # Audio claims must win the remote non-forced update before dispatch.
+        # An interrupted or losing process retains its claim and cannot send again.
+        if state_root is not None:
+            _persist_remote_audio_state(state_root, profile, "claim", claim)
+    except BaseException:
+        if claim_creation is not None:
+            _discard_dispatch_claim_creation(claim_creation)
+        raise
 
     dispatch_admission: str | None = None
     try:
         if quiz_execution is not None:
-            if claim_commit is None:
+            if claim_commit is None or claim_creation is None:
                 raise EditorialExecutionHold("sequential QUIZ dispatch requires the exact protected claim commit")
+            # Only the canonical transaction returned this process-local
+            # capability after its protected claim commit and verified push.
             dispatch_admission = issue_quiz_dispatch_admission(
                 quiz_execution=quiz_execution,
                 envelope=envelope,
-                claim_commit=claim_commit,
+                claim_creation=claim_creation,
             )
 
         if quiz_execution is None:
@@ -937,6 +969,8 @@ def _send_persisted_once(
         _write_atomic_outcome(outcome_path, outcome)
         return outcome
     finally:
+        if claim_creation is not None:
+            _discard_dispatch_claim_creation(claim_creation)
         if dispatch_admission is not None:
             # A mocked adapter, freshness return, crash, or validation error must
             # not leave a capability that a later call in this process can reuse.

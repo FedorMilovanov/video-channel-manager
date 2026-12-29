@@ -24,6 +24,10 @@ from video_channel_manager.telegram_editorial_hold import (
     QuizRolloutExecution,
     require_quiz_target_not_held,
 )
+from video_channel_manager.telegram_dispatch_claim import (
+    DispatchClaimCreation,
+    _consume_dispatch_claim_creation,
+)
 from video_channel_manager.telegram_html_entities import (
     GenericMessageEntity,
     message_entities_match,
@@ -42,7 +46,7 @@ _PREVIEWABLE_URL_RE = re.compile(r"(?i)(?:https?://|www\.)\S+")
 
 @dataclass(frozen=True)
 class _QuizDispatchAdmission:
-    """Process-local capability for one already-committed protected claim."""
+    """Process-local, single-use send capability for one protected claim."""
 
     series_id: str
     release_digest: str
@@ -58,22 +62,35 @@ def issue_quiz_dispatch_admission(
     *,
     quiz_execution: QuizRolloutExecution,
     envelope: GenericDispatchEnvelope,
-    claim_commit: str,
+    claim_creation: DispatchClaimCreation | None = None,
+    claim_commit: str | None = None,
 ) -> str:
-    """Issue an opaque send capability after the protected claim is committed.
+    """Issue a send capability only from a completed protected claim transaction.
 
-    This capability is deliberately process-local.  It is not serialized into
-    an envelope, receipt, claim, or outcome, so a crash or a new process cannot
-    reconstruct it from durable evidence.
+    A commit returned by ``require_dispatch`` is durable evidence, not a
+    capability.  Only ``consume_dispatch_claim_with_creation`` can register the
+    opaque object accepted here, and consuming it atomically revokes that
+    object.  The envelope, release digest, series, and claim commit are bound
+    before a single-use admission is created.
     """
-    if re.fullmatch(r"[0-9a-f]{40}", claim_commit) is None:
-        raise ValueError("quiz dispatch admission requires the exact claim commit")
+    if claim_commit is not None or not isinstance(claim_creation, DispatchClaimCreation):
+        raise EditorialExecutionHold("sequential QUIZ dispatch requires a claim-creation capability")
+    envelope_sha256 = hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest()
+    try:
+        committed = _consume_dispatch_claim_creation(claim_creation, envelope_sha256)
+    except ValueError as exc:
+        raise EditorialExecutionHold("sequential QUIZ dispatch claim-creation capability does not match") from exc
+    if (
+        quiz_execution.release_digest != envelope.release_digest
+        or envelope.release_id != f"{quiz_execution.series_id}-v1"
+    ):
+        raise EditorialExecutionHold("sequential QUIZ dispatch claim-creation capability does not match")
     token = secrets.token_urlsafe(32)
     admission = _QuizDispatchAdmission(
         series_id=quiz_execution.series_id,
         release_digest=quiz_execution.release_digest,
-        envelope_sha256=hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest(),
-        claim_commit=claim_commit,
+        envelope_sha256=envelope_sha256,
+        claim_commit=committed,
     )
     with _QUIZ_DISPATCH_ADMISSION_LOCK:
         _QUIZ_DISPATCH_ADMISSIONS[token] = admission

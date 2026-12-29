@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -11,9 +12,12 @@ from threading import Barrier
 import pytest
 
 from video_channel_manager.telegram_dispatch_claim import (
+    _consume_dispatch_claim_creation,
+    _discard_dispatch_claim_creation,
     claim_lease_document,
     claim_lease_path,
     consume_dispatch_claim,
+    consume_dispatch_claim_with_creation,
     describe_claim,
     dispatch_state_paths,
     verify_committed_dispatch_claim,
@@ -71,6 +75,39 @@ def test_fresh_clone_and_stale_clone_cannot_consume_existing_claim(repository):
         consume(fresh, BRANCH, fresh / CLAIM, ENVELOPE, git)
     with pytest.raises(ValueError, match="exact current remote state"):
         consume(stale, BRANCH, stale / CLAIM, ENVELOPE, git)
+
+
+def test_claim_creation_capability_is_transaction_bound_and_one_shot(repository):
+    root = repository("first")
+    creation = consume_dispatch_claim_with_creation(
+        root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), git
+    )
+    commit = git(root, "rev-parse", "HEAD")
+    envelope_sha256 = hashlib.sha256(ENVELOPE.encode("utf-8")).hexdigest()
+    assert _consume_dispatch_claim_creation(creation, envelope_sha256) == commit
+    with pytest.raises(ValueError, match="unknown or already consumed"):
+        _consume_dispatch_claim_creation(creation, envelope_sha256)
+
+
+def test_claim_creation_capability_mismatch_is_consumed_and_fail_closed(repository):
+    root = repository("first")
+    creation = consume_dispatch_claim_with_creation(
+        root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), git
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        _consume_dispatch_claim_creation(creation, "0" * 64)
+    with pytest.raises(ValueError, match="unknown or already consumed"):
+        _consume_dispatch_claim_creation(creation, hashlib.sha256(ENVELOPE.encode("utf-8")).hexdigest())
+
+
+def test_unused_claim_creation_can_be_revoked_without_authorizing_send(repository):
+    root = repository("first")
+    creation = consume_dispatch_claim_with_creation(
+        root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), git
+    )
+    _discard_dispatch_claim_creation(creation)
+    with pytest.raises(ValueError, match="unknown or already consumed"):
+        _consume_dispatch_claim_creation(creation, hashlib.sha256(ENVELOPE.encode("utf-8")).hexdigest())
 
 
 def test_two_clean_clones_racing_for_one_claim_have_one_winner(repository):

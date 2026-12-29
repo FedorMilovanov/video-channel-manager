@@ -1,6 +1,32 @@
 # Publication reliability handoff — PR #1394 inventory
 
-## Final recheck — 2026-12-28 (supersedes the historical ref notes below)
+## Current persisted-claim replay fix (supersedes the earlier final recheck for this patch)
+
+The earlier final recheck below is historical evidence for the previous patch,
+not a verdict on the current replay fix. On the previous delivered head
+`ebec8c5b177667f14140d4fce492520393e764fa`, an isolated provider-free regression
+reproduced the reported chain: an existing protected claim with no outcome,
+a commit returned by `require_dispatch()`, and a newly minted direct admission
+could reach mocked `sendPoll`.
+
+The current patch closes that path without changing the ordinary
+`consume_dispatch_claim() -> commit` contract. The quiz claim-creation path now
+returns a registered, process-local `DispatchClaimCreation` only after the
+protected claim transaction and verified push. The public admission issuer
+rejects a bare commit, atomically consumes that creation once, and binds the
+series, release digest, envelope, and claim commit into a single-use admission.
+Unused creations and admissions are revoked during cleanup. Direct regressions
+cover the real protected-claim/absent-outcome witness with zero MockTransport
+calls, plus successful, mismatched, repeated, and revoked creation lifecycle.
+
+Local code/test validation for this patch: **8505 passed, 6 skipped, 27 subtests
+passed**; statement coverage ratchet passed for **362/362 modules**, total
+**90.6920007109043%**. Ruff check/format (1744 files), mypy (362 source files),
+compileall, pip check, and `git diff --check` passed. Hosted CI on the exact new
+head remains a separate required check. No real provider call, activation,
+protected-state mutation, or publication was performed.
+
+## Final recheck — 2026-12-28 (historical; superseded for the current replay fix)
 
 - Delivery base is current `main` `c94c49f5af817b65e8e5bbe67ab57a8e48a220df`.
   PR #1452 is merged at that commit; #1451 and #1453 were not edited.

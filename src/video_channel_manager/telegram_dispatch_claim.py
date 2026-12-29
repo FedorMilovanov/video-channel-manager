@@ -8,7 +8,9 @@ import os
 import re
 import secrets
 import socket
+import threading
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -16,6 +18,55 @@ Git = Callable[..., str]
 REMOTE_CLAIM_INTENT_PREFIX = "protected-git-v1-"
 CLAIM_LEASE_SCHEMA = "video-channel-manager.telegram-dispatch-claim-lease"
 CLAIM_LEASE_VERSION = 2
+
+
+@dataclass(frozen=True)
+class DispatchClaimCreation:
+    """Opaque process-local proof of one completed protected claim transaction."""
+
+    commit: str
+    envelope_sha256: str
+    _token: str = field(repr=False, compare=False)
+
+
+_DISPATCH_CLAIM_CREATIONS: dict[str, DispatchClaimCreation] = {}
+_DISPATCH_CLAIM_CREATION_LOCK = threading.Lock()
+
+
+def _register_dispatch_claim_creation(commit: str, envelope_json: str) -> DispatchClaimCreation:
+    if re.fullmatch(r"[0-9a-f]{40}", commit) is None:
+        raise ValueError("claim creation requires the exact claim commit")
+    creation = DispatchClaimCreation(
+        commit=commit,
+        envelope_sha256=hashlib.sha256(envelope_json.encode("utf-8")).hexdigest(),
+        _token=secrets.token_urlsafe(32),
+    )
+    with _DISPATCH_CLAIM_CREATION_LOCK:
+        _DISPATCH_CLAIM_CREATIONS[creation._token] = creation
+    return creation
+
+
+def _consume_dispatch_claim_creation(creation: DispatchClaimCreation, envelope_sha256: str) -> str:
+    """Consume a registered creation exactly once and verify its envelope."""
+    if not isinstance(creation, DispatchClaimCreation) or re.fullmatch(r"[0-9a-f]{64}", envelope_sha256) is None:
+        raise ValueError("invalid dispatch claim creation capability")
+    with _DISPATCH_CLAIM_CREATION_LOCK:
+        registered = _DISPATCH_CLAIM_CREATIONS.get(creation._token)
+        if registered is not creation:
+            raise ValueError("dispatch claim creation capability is unknown or already consumed")
+        del _DISPATCH_CLAIM_CREATIONS[creation._token]
+    if registered.envelope_sha256 != envelope_sha256 or re.fullmatch(r"[0-9a-f]{40}", registered.commit) is None:
+        raise ValueError("dispatch claim creation capability does not match the exact claim")
+    return registered.commit
+
+
+def _discard_dispatch_claim_creation(creation: DispatchClaimCreation) -> None:
+    """Revoke an unused creation when its caller cannot issue an admission."""
+    if not isinstance(creation, DispatchClaimCreation):
+        return
+    with _DISPATCH_CLAIM_CREATION_LOCK:
+        if _DISPATCH_CLAIM_CREATIONS.get(creation._token) is creation:
+            del _DISPATCH_CLAIM_CREATIONS[creation._token]
 
 
 def claim_lease_path(claim: Path) -> Path:
@@ -322,6 +373,19 @@ def consume_dispatch_claim(
     if _remote_head(root, branch, git) != committed or git(root, "rev-parse", "HEAD") != committed:
         raise ValueError("remote dispatch claim was not verified; reconcile before retrying")
     return committed
+
+
+def consume_dispatch_claim_with_creation(
+    root: Path, branch: str, claim: Path, envelope_json: str, expected_head: str, git: Git
+) -> DispatchClaimCreation:
+    """Consume a claim and return its private, one-shot creation capability.
+
+    The ordinary ``consume_dispatch_claim`` API still returns only the commit.
+    This variant is for the canonical quiz transaction, which must prove that
+    the same process won the protected claim before issuing a provider send.
+    """
+    committed = consume_dispatch_claim(root, branch, claim, envelope_json, expected_head, git)
+    return _register_dispatch_claim_creation(committed, envelope_json)
 
 
 def verify_unclaimed_pre_send_intent(
