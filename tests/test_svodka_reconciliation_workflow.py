@@ -114,3 +114,5 @@ def test_skipped_send_recovery_never_reopens_a_consumed_intent() -> None:
     remote_check = workflow.index('[[ "$remote_before" == "$parent_sha" ]]', resolve)
     push = workflow.index('git -C "$STATE_DIR" push origin "HEAD:$STATE_BRANCH"', resolve)
     assert remote_check < push
+    assert "urllib.request.ProxyHandler({})" in workflow
+    assert "_NoRedirectHandler" in workflow
