@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "lordchrist-quiz-s05-leviticus12-two-birds-insight",
+  "provider_payload_sha256": "sha256:630054fc34d72b2d18ad74a3cc755e2281446bdb24b4463a715d5f15370b79b4",
+  "intent_id": "protected-git-v1-1bcbea1d6c9a91588a9f0e07a762d8c0",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "lordchrist-quiz-s05-leviticus12-two-birds-insight",
+    "provider_payload_sha256": "sha256:630054fc34d72b2d18ad74a3cc755e2281446bdb24b4463a715d5f15370b79b4",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "message_id": 1680,
+    "message_url": "https://t.me/lordchrist/1680",
+    "verified_at_utc": "2026-12-29T12:15:23.401280Z",
+    "provider_effect": "verified"
+  }
+}
