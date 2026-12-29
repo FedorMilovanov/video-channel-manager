@@ -12,7 +12,7 @@
   "live_eligible": false,
   "post": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/spurgeon-cholera-1854/post.json",
-    "git_blob_sha": "f16dd99a1f00cd1c940bcd185acb08b5731559b8"
+    "git_blob_sha": "87ed2d2e5c1eac4843a18904ce2dc9c41f32fdf1"
   },
   "verification": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/verification/spurgeon-cholera-v3-2026-09-08.json",
@@ -34,11 +34,11 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "9135f87375f07dbf99d2de254864031ec653e49a"
+    "git_blob_sha": "22a884f74fca76b903c0ccd15fb2cf60cd0aa428"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
-    "git_blob_sha": "ef56deadf38964fcf67b2772aeb6cd640f098081"
+    "git_blob_sha": "3e390af0fe91e9579b4d5cb3960ddd98f18c56b2"
   },
   "archival_media": [
     {
@@ -49,13 +49,13 @@
       "exhibit_kind": "archival_portrait",
       "accepted_file": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/spurgeon-cholera-1854/media/spurgeon-cholera-v3-hero-nlw-4671161.jpg",
-        "git_blob_sha": "01936c9143731accfccba877e84c33b11ef5d916"
+        "git_blob_sha": "a40e9cf9a77dad4a88c8b4f59d5e7d4cb5239d0c"
       },
       "accepted_mime": "image/jpeg",
-      "accepted_byte_length": 264910,
+      "accepted_byte_length": 297099,
       "accepted_width": 1200,
-      "accepted_height": 2014,
-      "accepted_sha256": "sha256:a7cdc68b7b09e57133faed8b33641057e0c0c18ac4436b3064d4fab405847be9",
+      "accepted_height": 1820,
+      "accepted_sha256": "sha256:814e33e4f8d4ca256a81394d0cfb45fa4c6fc802d59563dbe47746750cf91d8e",
       "placement_after": "title",
       "depicts": "Archival exhibit for src-image-spurgeon-nlw derived from the exact pinned acquisition source.",
       "purpose": "Identify the historical person using an attributed archival portrait.",
@@ -73,13 +73,13 @@
       "exhibit_kind": "contextual_historical_map",
       "accepted_file": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/spurgeon-cholera-1854/media/spurgeon-cholera-v3-snow-map-wellcome-l0072142.jpg",
-        "git_blob_sha": "69a044991b95235e414c8f81ee679724a6c10581"
+        "git_blob_sha": "d8e1d4935c461abfd5d5dd2a1a576c5c7bb73d40"
       },
       "accepted_mime": "image/jpeg",
-      "accepted_byte_length": 7164259,
-      "accepted_width": 5777,
-      "accepted_height": 7749,
-      "accepted_sha256": "sha256:248dca60304a3eef769011e0eae200885f1817fa9bb0885cafcbbffa8f449b47",
+      "accepted_byte_length": 915455,
+      "accepted_width": 2086,
+      "accepted_height": 2800,
+      "accepted_sha256": "sha256:4a6d5463c2b2454fcd5df1123190f8735c70e6e516f706af464a59d282fcdb0b",
       "placement_after": "evidence",
       "depicts": "Archival exhibit for src-john-snow-cholera-plan-v3 derived from the exact pinned acquisition source.",
       "purpose": "Show the documented historical geographic context without reconstructing an unstated scene.",

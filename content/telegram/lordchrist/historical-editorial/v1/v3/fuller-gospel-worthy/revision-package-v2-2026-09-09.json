@@ -12,7 +12,7 @@
   "live_eligible": false,
   "post": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/fuller-gospel-worthy/post.json",
-    "git_blob_sha": "829ad1f4ddaf19477b78354fdb2c3088affadd3f"
+    "git_blob_sha": "f0364363934ab2e47937bc7c7a2a89df585a98ce"
   },
   "verification": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/verification/fuller-gospel-worthy-v3-2026-09-08.json",
@@ -34,11 +34,11 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "9135f87375f07dbf99d2de254864031ec653e49a"
+    "git_blob_sha": "22a884f74fca76b903c0ccd15fb2cf60cd0aa428"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
-    "git_blob_sha": "ef56deadf38964fcf67b2772aeb6cd640f098081"
+    "git_blob_sha": "3e390af0fe91e9579b4d5cb3960ddd98f18c56b2"
   },
   "archival_media": [
     {
@@ -73,13 +73,13 @@
       "exhibit_kind": "institutional_catalog_record",
       "accepted_file": {
         "path": "content/telegram/lordchrist/historical-editorial/v1/v3/fuller-gospel-worthy/media/fuller-v3-taylor-wellcome-catalog-record.png",
-        "git_blob_sha": "be05ad54ceb65d809ec2a4b24d7db6fcb8b031c6"
+        "git_blob_sha": "46548b9192bf13a06e970c081dc5ebee37ce4925"
       },
       "accepted_mime": "image/png",
-      "accepted_byte_length": 70628,
+      "accepted_byte_length": 69846,
       "accepted_width": 1600,
       "accepted_height": 1000,
-      "accepted_sha256": "sha256:edc8acc29a8082669e4f4df1395543a75734e9870424ac1fe0c6b3a0d901ebcd",
+      "accepted_sha256": "sha256:077275d8f4dae0fc7982ab0bdbed5dd9a0a5b9fe8bcdcb14bd072737d943b6e4",
       "placement_after": "evidence",
       "depicts": "Archival exhibit for src-fuller-taylor-wellcome-1786-v3 derived from the exact pinned acquisition source.",
       "purpose": "Show the exact institutional catalogue record for the opposing 1786 work.",

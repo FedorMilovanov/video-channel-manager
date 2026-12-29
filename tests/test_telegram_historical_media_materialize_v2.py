@@ -48,9 +48,20 @@ def _install_fake_pil(monkeypatch: pytest.MonkeyPatch) -> None:
             assert expand is True
             return self
 
-        def save(self, target: Path, *, format: str = "PNG", optimize: bool = False) -> None:
-            assert format == "PNG"
-            Path(target).write_bytes(png)
+        def crop(self, box: tuple[int, int, int, int]) -> "FakeImageObj":
+            return self
+
+        def copy(self) -> "FakeImageObj":
+            return self
+
+        def thumbnail(self, size: tuple[int, int], resample: object = None) -> None:
+            return None
+
+        def save(
+            self, target: Path, *, format: str = "PNG", optimize: bool = False, quality: int | None = None
+        ) -> None:
+            assert format in {"PNG", "JPEG"}
+            Path(target).write_bytes(_jpeg_bytes(1600, 1000) if format == "JPEG" else png)
 
     class FakeDrawObj:
         def text(self, xy: tuple[int, int], text: str, *, fill: tuple[int, int, int], font: object) -> None:
@@ -60,6 +71,7 @@ def _install_fake_pil(monkeypatch: pytest.MonkeyPatch) -> None:
     image_mod = types.ModuleType("PIL.Image")
     draw_mod = types.ModuleType("PIL.ImageDraw")
     font_mod = types.ModuleType("PIL.ImageFont")
+    image_mod.Resampling = SimpleNamespace(LANCZOS="LANCZOS")  # type: ignore[attr-defined]
     image_mod.open = lambda path: FakeImageObj()  # type: ignore[attr-defined]
     image_mod.new = lambda mode, size, color: FakeImageObj()  # type: ignore[attr-defined]
     draw_mod.Draw = lambda img: FakeDrawObj()  # type: ignore[attr-defined]
@@ -158,6 +170,40 @@ def test_render_helpers_and_materialize_one_cover_all_transforms(
     assert pdf_meta["rotation_degrees_clockwise"] == 90
     assert pdf_out.is_file()
     assert not pdf_out.with_name("page-raw.png").exists()
+
+    # 2b. identity_copy + pdf_page with crop/resize/jpeg_quality
+    cropped_jpg = tmp_path / "out/cropped.jpg"
+    crop_meta = _materialize_one(
+        RenderPlan(
+            "jpg-crop",
+            "cropped.jpg",
+            "identity_copy",
+            "archival_portrait",
+            crop_box=(0, 0, 100, 100),
+            max_dimension=80,
+            jpeg_quality=88,
+        ),
+        source=src_img,
+        target=cropped_jpg,
+    )
+    assert crop_meta == {"kind": "identity_copy", "crop_box": [0, 0, 100, 100], "max_dimension": 80, "jpeg_quality": 88}
+    assert cropped_jpg.is_file()
+
+    cropped_pdf = tmp_path / "out/pdf-crop.png"
+    pdf_crop_meta = _materialize_one(
+        RenderPlan(
+            "pdf-crop",
+            "pdf-crop.png",
+            "pdf_page",
+            "critical_edition_facsimile",
+            page=44,
+            crop_box=(0, 0, 1080, 1755),
+        ),
+        source=src_img,
+        target=cropped_pdf,
+    )
+    assert pdf_crop_meta["crop_box"] == [0, 0, 1080, 1755]
+    assert mat._ascii_safe_card_text("FRUS 1934 — Chargé ‘Stam’…") == "FRUS 1934 - Charge 'Stam'..."
 
     # 3. json_record_card + validation errors
     bad_json = tmp_path / "bad.json"
