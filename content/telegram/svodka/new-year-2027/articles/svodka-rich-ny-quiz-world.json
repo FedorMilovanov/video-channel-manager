@@ -1,0 +1,104 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-quiz-world",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "В какой стране Новый год наступает 11 сентября?",
+  "lead": "В этой стране год отстаёт от григорианского на семь-восемь лет — и начинается осенью.",
+  "icons_used": [
+    "❓",
+    "🎯",
+    "🤔"
+  ],
+  "sections": [
+    {
+      "section_id": "vopros",
+      "heading": "Вопрос",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "В какой стране Новый год наступает 11 сентября?"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Эфиопия",
+            "Таиланд",
+            "Иран",
+            "Китай"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Подсказка: ответ — в цифрах и датах, а не в ощущениях. Подумайте, что именно измеряет каждый вариант."
+        }
+      ]
+    },
+    {
+      "section_id": "otvet",
+      "heading": "Ответ: Эфиопия",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<b>Эфиопия</b>: Энкутаташ отмечают около <b>11 сентября</b> по григорианскому календарю (дата может сдвигаться на день из-за високосного цикла эфиопского календаря). Таиланд встречал год в апреле на Сонгкран, Иран — в Навруз у весеннего равноденствия, а Китай — по лунному календарю в конце января или феврале."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Запомните это число или имя — оно и есть ответ."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions — https://www.history.com/articles/new-years"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-history-new-years",
+      "label": "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions",
+      "url": "https://www.history.com/articles/new-years",
+      "verified_on": "2026-12-29",
+      "evidence": "Akitu ~4000 years ago, first new moon after vernal equinox, 11 ritual days; Caesar Jan 1 + Janus; medieval Mar 25 / Dec 25; Gregory XIII 1582; grapes for 12 months."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#Квиз",
+      "#НовыйГод"
+    ]
+  },
+  "editorial_notes": "Quiz card; correct option index recorded in editorial notes of builder, explanation contains verified fact only."
+}

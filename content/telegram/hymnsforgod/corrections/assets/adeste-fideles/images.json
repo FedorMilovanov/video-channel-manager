@@ -1,0 +1,30 @@
+{
+  "schema_name": "video-channel-manager.hymnsforgod-correction-images",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-adeste-fideles",
+  "purpose": "Varied images bound into the sealed rich-media hymn post (preparation manifest; binding truth is the sealed payload media tuple).",
+  "images": [
+    {
+      "media_id": "adeste-01-goulding-1799",
+      "file": "content/telegram/hymnsforgod/corrections/assets/adeste-fideles/01-goulding-1799.jpg",
+      "prepared_file_sha256": "sha256:7927c6fa4d7b35769e359114b84508df207c67dc91858d536b7c063ca4684f98",
+      "depicts": "Title page of Adeste Fideles sheet music, Goulding & Co., London, ca. 1799",
+      "date": "ca. 1799",
+      "holder": "Hymnology Archive scan",
+      "source_url": "https://www.hymnologyarchive.com/adeste-fideles",
+      "credit_line": "Goulding & Co. edition via Hymnology Archive",
+      "license_note": "Digitization of an 18th-century public-domain print; credit carried in caption. Verify rights before commercial reuse."
+    },
+    {
+      "media_id": "adeste-02-earliest-version",
+      "file": "content/telegram/hymnsforgod/corrections/assets/adeste-fideles/02-earliest-version.jpg",
+      "prepared_file_sha256": "sha256:a9e379801d22173040534023395464632ddc777fafaf50e308c6cbd43148f073",
+      "depicts": "Earliest version of Adeste fideles (early manuscript/print witness)",
+      "date": "18th century",
+      "holder": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Adeste,_fideles_(earliest_version).jpg",
+      "credit_line": "Adeste, fideles (earliest version) via Wikimedia Commons",
+      "license_note": "Commons file; credit carried in caption. Verify the file license page before commercial reuse."
+    }
+  ]
+}

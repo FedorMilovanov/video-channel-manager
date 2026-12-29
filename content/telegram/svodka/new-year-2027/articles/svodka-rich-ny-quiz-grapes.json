@@ -1,0 +1,112 @@
+{
+  "schema_name": "video-channel-manager.svodka-rich-article",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "channel_username": "@deep_info_life",
+  "channel_title": "СВОДКА",
+  "article_id": "svodka-rich-ny-quiz-grapes",
+  "revision": "new-year-2027",
+  "status": "reviewed_owner_approved_2026-12-29",
+  "provider_writes_authorized": false,
+  "premium_emoji_dependency": false,
+  "predecessor": null,
+  "title": "Зачем в Испании едят 12 виноградин под куранты?",
+  "lead": "Успеть съесть двенадцать штук за двенадцать ударов — это спорт. Но смысл у ритуала арифметический.",
+  "icons_used": [
+    "❓",
+    "🎯",
+    "🤔"
+  ],
+  "sections": [
+    {
+      "section_id": "vopros",
+      "heading": "Вопрос",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Зачем в Испании едят 12 виноградин под куранты?"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "По одной виноградине на каждый месяц года",
+            "По числу апостолов в новогодней процессии",
+            "Двенадцать дней — половина рождественского поста",
+            "Столько виноградин помещается в ладони ровно"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Подсказка: ответ — в цифрах и датах, а не в ощущениях. Подумайте, что именно измеряет каждый вариант."
+        }
+      ]
+    },
+    {
+      "section_id": "otvet",
+      "heading": "Ответ: По одной виноградине на каждый месяц года",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждая виноградина — <b>один месяц предстоящего года</b>: двенадцать ударов курантов на Пуэрта-дель-Соль — двенадцать пожеланий удачи, по одному на месяц. Откуда взялся обычай, точно не известно: популярная версия винит избыток урожая 1909 года, но сообщения о ритуале есть уже с конца XIX века."
+        }
+      ]
+    },
+    {
+      "section_id": "vyvod",
+      "heading": "Вывод одним предложением",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Запомните это число или имя — оно и есть ответ."
+        }
+      ]
+    },
+    {
+      "section_id": "istochniki",
+      "heading": "Источники",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Каждое утверждение ниже сверено с этими источниками; где источники расходятся, мы показываем оба варианта, а не выбираем удобный."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions — https://www.history.com/articles/new-years",
+            "Brewtiful Living — History of New Year’s (Catalan tourism authority; VisitScotland refs) — https://www.brewtifulliving.com/culture/history-of-new-years-traditions"
+          ]
+        }
+      ]
+    }
+  ],
+  "quotes": [],
+  "media_slots": [],
+  "footnotes": [],
+  "sources": [
+    {
+      "source_id": "src-history-new-years",
+      "label": "HISTORY — New Year’s: Eve, Day, Traditions & Resolutions",
+      "url": "https://www.history.com/articles/new-years",
+      "verified_on": "2026-12-29",
+      "evidence": "Akitu ~4000 years ago, first new moon after vernal equinox, 11 ritual days; Caesar Jan 1 + Janus; medieval Mar 25 / Dec 25; Gregory XIII 1582; grapes for 12 months."
+    },
+    {
+      "source_id": "src-brewtiful-history",
+      "label": "Brewtiful Living — History of New Year’s (Catalan tourism authority; VisitScotland refs)",
+      "url": "https://www.brewtifulliving.com/culture/history-of-new-years-traditions",
+      "verified_on": "2026-12-29",
+      "evidence": "Jan 1 consular year 153 BCE, reason debated (Livy/Spain link); grapes: late-19th-century reports vs 1909 surplus story; Hogmanay first-footing gifts coal/salt/food."
+    }
+  ],
+  "footer": {
+    "tagline": "Сводка — сводим факты, а не мнения 😎",
+    "hashtags": [
+      "#Сводка",
+      "#Квиз",
+      "#НовыйГод"
+    ]
+  },
+  "editorial_notes": "Quiz card; correct option index recorded in editorial notes of builder, explanation contains verified fact only."
+}

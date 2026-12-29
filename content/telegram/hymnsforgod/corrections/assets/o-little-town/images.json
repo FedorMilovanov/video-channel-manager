@@ -1,0 +1,30 @@
+{
+  "schema_name": "video-channel-manager.hymnsforgod-correction-images",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-o-little-town",
+  "purpose": "Varied images bound into the sealed rich-media hymn post (preparation manifest; binding truth is the sealed payload media tuple).",
+  "images": [
+    {
+      "media_id": "o-little-town-01-brooks-manuscript",
+      "file": "content/telegram/hymnsforgod/corrections/assets/o-little-town/01-brooks-manuscript.jpg",
+      "prepared_file_sha256": "sha256:6b0a636c2b1ef8bc25c76f5ab804965382d82a09a6bb14252226762d130c49bd",
+      "depicts": "Phillips Brooks manuscript fragment of O Little Town of Bethlehem (first lines)",
+      "date": "1868",
+      "holder": "via Wikimedia Commons / Wikipedia",
+      "source_url": "https://en.wikipedia.org/wiki/O_Little_Town_of_Bethlehem",
+      "credit_line": "Phillips Brooks manuscript via Wikipedia",
+      "license_note": "Digitization of a public-domain manuscript via Wikipedia; credit carried in caption. Verify rights before commercial reuse."
+    },
+    {
+      "media_id": "o-little-town-02-nativity-interior",
+      "file": "content/telegram/hymnsforgod/corrections/assets/o-little-town/02-nativity-interior.jpg",
+      "prepared_file_sha256": "sha256:a10e91bc437e0da5082111b373a2fa557c5903072d809828d49d04d665a39955",
+      "depicts": "Interior of the Church of the Nativity, Bethlehem",
+      "date": "photograph 2010 (Commons category)",
+      "holder": "Wikimedia Commons",
+      "source_url": "https://commons.wikimedia.org/wiki/Category:Church_of_the_Nativity_(Bethlehem)_-_interior",
+      "credit_line": "Church of the Nativity interior via Wikimedia Commons",
+      "license_note": "Commons photograph; credit carried in caption. Verify the file license before commercial reuse."
+    }
+  ]
+}

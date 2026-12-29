@@ -22,6 +22,7 @@ SKIP_EXPIRED_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/svodka-skip-expired
 SCHEDULED_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/svodka-scheduled-publisher.yml"
 RECONCILE_SKIPPED_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/svodka-reconcile-skipped-send.yml"
 RECONCILE_OUTCOME_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/svodka-reconcile-provider-outcome.yml"
+NEW_YEAR_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/svodka-new-year-publisher.yml"
 PROFILE_PATH = REPOSITORY_ROOT / "content/telegram/channels/svodka.json"
 BINDING_PATH = REPOSITORY_ROOT / "content/telegram/channels/svodka-target-binding.json"
 QUEUE_PATH = REPOSITORY_ROOT / "content/telegram/svodka/draft-14-posts-2026-08.json"
@@ -34,7 +35,9 @@ RELEASE_STATE_WRITER_WORKFLOWS = (
     RECONCILE_SKIPPED_WORKFLOW,
     RECONCILE_OUTCOME_WORKFLOW,
 )
-STATE_WRITER_WORKFLOWS = RELEASE_STATE_WRITER_WORKFLOWS
+# The New Year lane uses its own sealed release file (no legacy approval materialization)
+# but shares the serialized svodka-telegram-publisher writer lock.
+STATE_WRITER_WORKFLOWS = RELEASE_STATE_WRITER_WORKFLOWS + (NEW_YEAR_WORKFLOW,)
 
 
 def _workflow(path: Path) -> str:

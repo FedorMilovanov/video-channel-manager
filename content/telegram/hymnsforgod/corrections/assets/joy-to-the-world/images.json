@@ -1,0 +1,19 @@
+{
+  "schema_name": "video-channel-manager.hymnsforgod-correction-images",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-joy-to-the-world",
+  "purpose": "Varied images bound into the sealed rich-media hymn post (preparation manifest; binding truth is the sealed payload media tuple).",
+  "images": [
+    {
+      "media_id": "joy-01-watts-portrait",
+      "file": "content/telegram/hymnsforgod/corrections/assets/joy-to-the-world/01-watts-portrait.jpg",
+      "prepared_file_sha256": "sha256:c82907dc22060985aaa3b3ca5352963b126a3c56a37d55948b674db330b21331",
+      "depicts": "Portrait of Isaac Watts, hymn text author (1719, on Psalm 98)",
+      "date": "18th century portrait",
+      "holder": "via Wikipedia / Wikimedia Commons",
+      "source_url": "https://en.wikipedia.org/wiki/Joy_to_the_World",
+      "credit_line": "Isaac Watts portrait via Wikipedia",
+      "license_note": "Public-domain portrait via Wikipedia; credit carried in caption."
+    }
+  ]
+}

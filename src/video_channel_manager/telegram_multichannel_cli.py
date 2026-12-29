@@ -50,6 +50,8 @@ from video_channel_manager.telegram_multichannel_transport import (
     GenericMessagePayload,
     GenericPhotoPayload,
     GenericPollPayload,
+    GenericRichMediaMessagePayload,
+    GenericRichMessagePayload,
     GenericTargetProof,
     LocalMediaUnavailable,
     TelegramApiError,
@@ -57,6 +59,8 @@ from video_channel_manager.telegram_multichannel_transport import (
     send_message_once,
     send_photo_once,
     send_poll_once,
+    send_rich_message_once,
+    send_rich_media_message_once,
 )
 from video_channel_manager.telegram_multichannel_audio import GenericAudioPayload, send_audio_once
 from video_channel_manager.telegram_multichannel_video import GenericVideoPayload, send_video_once
@@ -404,7 +408,11 @@ def _send_exact_payload(
         # Crossing the adapter boundary may already have caused a remote
         # effect, even when the adapter ultimately raises ValueError.
         provider_invoked = True
-        if isinstance(item.payload, GenericMessagePayload):
+        if isinstance(item.payload, GenericRichMediaMessagePayload):
+            receipt = send_rich_media_message_once(profile, envelope.target, item.payload, token=token, now=now)
+        elif isinstance(item.payload, GenericRichMessagePayload):
+            receipt = send_rich_message_once(profile, envelope.target, item.payload, token=token, now=now)
+        elif isinstance(item.payload, GenericMessagePayload):
             receipt = send_message_once(profile, envelope.target, item.payload, token=token, now=now)
         elif isinstance(item.payload, GenericPollPayload):
             receipt = send_poll_once(profile, envelope.target, item.payload, token=token, now=now)
