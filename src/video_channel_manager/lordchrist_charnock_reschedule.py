@@ -1154,22 +1154,44 @@ def _prove_owner_deletion(entry: dict[str, Any], repo_root: Path) -> None:
         raise RuntimeError("Known-good channel readback unavailable; cannot corroborate original deletion")
     evidence = _public_widget(message_id=entry["deleted_telegram_message_id"], timeout=15)
     status = evidence.status
-    if status == "visible":
+    target_post = f"lordchrist/{entry['deleted_telegram_message_id']}"
+    if status == "visible" or target_post in evidence.posts:
         raise RuntimeError("Original Telegram message is still visible; refuse duplicate release")
     if status != "not_found":
-        # The embed endpoint redirects deleted posts to the anchored web
-        # preview (/s/<channel>/<id>) for non-browser transports. That page
-        # renders the chronological neighborhood; absence of the exact
-        # target among rendered posts, with controls visible above and the
-        # exact manifest pin, corroborates deletion. Anything else fails
-        # closed as unknown.
+        # The embed endpoint serves deleted posts to non-browser transports
+        # as an anchored web preview (/s/<channel>/<id>), an inline preview
+        # at the embed URL, or an error document whose wording may vary.
+        # Absence of the exact target among rendered posts (anchored/inline
+        # previews render the chronological neighborhood), or explicit
+        # not-found error text with no posts, corroborates deletion —
+        # alongside the visible controls above and the exact manifest pin.
+        # Anything else fails closed as unknown.
         deleted_id = entry["deleted_telegram_message_id"]
-        anchored_preview = (
-            evidence.final_path == f"/s/lordchrist/{deleted_id}"
-            and bool(evidence.posts)
-            and f"lordchrist/{deleted_id}" not in evidence.posts
+        normalized_path = evidence.final_path.rstrip("/")
+        preview_absence = (
+            bool(evidence.posts)
+            and target_post not in evidence.posts
+            and (normalized_path == f"/s/lordchrist/{deleted_id}" or normalized_path == f"/lordchrist/{deleted_id}")
         )
-        if not anchored_preview:
+        explicit_error_absence = (
+            not evidence.posts
+            and bool(evidence.errors)
+            and all("not found" in error.casefold() for error in evidence.errors)
+        )
+        if not (preview_absence or explicit_error_absence):
+            print(
+                "charnock-deletion-proof-diagnostic "
+                + json.dumps(
+                    {
+                        "status": status,
+                        "final_path": evidence.final_path,
+                        "posts_sample": evidence.posts[:10],
+                        "errors": evidence.errors[:5],
+                    },
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
             raise RuntimeError("Original Telegram visibility unknown; do not infer deletion")
 
 
