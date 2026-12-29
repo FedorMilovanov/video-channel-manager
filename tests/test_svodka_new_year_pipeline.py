@@ -388,3 +388,15 @@ def test_resolve_pre_send_absent_marks_not_dispatched_and_rejects_partial_eviden
     saved_outcome = json.loads(out_file.read_text(encoding="utf-8"))
     assert saved_outcome["provider_effect"] == "not_dispatched"
     assert saved_outcome["mutation_request_count"] == 0
+
+
+def test_svodka_new_year_git_run_enforces_timeout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import subprocess
+
+    def _timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 60
+        raise subprocess.TimeoutExpired(["git", "status"], 60)
+
+    monkeypatch.setattr(ny.subprocess, "run", _timeout)
+    with pytest.raises(ValueError, match="git command timed out"):
+        ny._git_run(tmp_path, ["status"])
