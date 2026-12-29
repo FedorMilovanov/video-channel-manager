@@ -1320,6 +1320,51 @@ def test_deletion_rejects_unanchored_preview_absence(monkeypatch):
         m._prove_owner_deletion(entry, root)
 
 
+def test_deletion_rejects_target_among_preview_neighbors(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+    html = (
+        '<div class="tgme_widget_message" data-post="lordchrist/1596">target</div>'
+        '<div class="tgme_widget_message" data-post="lordchrist/1595">neighbor</div>'
+    )
+
+    def get(url, **kwargs):
+        text = (
+            html if "/1596?" in url else ('<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>')
+        )
+        return m.httpx.Response(
+            200,
+            text=text,
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    with pytest.raises(RuntimeError, match="still visible"):
+        m._prove_owner_deletion(entry, root)
+
+
+def test_deletion_accepts_explicit_error_wording_variant(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+
+    def get(url, **kwargs):
+        text = (
+            '<div class="tgme_widget_message_error">Post not found.</div>'
+            if "/1596?" in url
+            else '<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>'
+        )
+        return m.httpx.Response(
+            200,
+            text=text,
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    m._prove_owner_deletion(entry, root)
+
+
 def test_deletion_control_message_falls_back_when_1595_unavailable(monkeypatch) -> None:
     root = Path(__file__).resolve().parents[1]
     entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
