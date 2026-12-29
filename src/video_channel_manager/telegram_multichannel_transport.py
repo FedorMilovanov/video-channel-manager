@@ -25,7 +25,7 @@ from video_channel_manager.telegram_editorial_hold import (
     require_quiz_target_not_held,
 )
 from video_channel_manager.telegram_dispatch_claim import (
-    DispatchClaimCreation,
+    _DispatchClaimCreation,
     _consume_dispatch_claim_creation,
 )
 from video_channel_manager.telegram_html_entities import (
@@ -58,22 +58,22 @@ _QUIZ_DISPATCH_ADMISSIONS: dict[str, _QuizDispatchAdmission] = {}
 _QUIZ_DISPATCH_ADMISSION_LOCK = threading.Lock()
 
 
-def issue_quiz_dispatch_admission(
+def _issue_quiz_dispatch_admission(
     *,
     quiz_execution: QuizRolloutExecution,
     envelope: GenericDispatchEnvelope,
-    claim_creation: DispatchClaimCreation | None = None,
+    claim_creation: _DispatchClaimCreation | None = None,
     claim_commit: str | None = None,
 ) -> str:
-    """Issue a send capability only from a completed protected claim transaction.
+    """Private issuer owned by the canonical persisted-claim send transaction.
 
     A commit returned by ``require_dispatch`` is durable evidence, not a
-    capability.  Only ``consume_dispatch_claim_with_creation`` can register the
+    capability.  Only the private claim-creation transaction can register the
     opaque object accepted here, and consuming it atomically revokes that
     object.  The envelope, release digest, series, and claim commit are bound
     before a single-use admission is created.
     """
-    if claim_commit is not None or not isinstance(claim_creation, DispatchClaimCreation):
+    if claim_commit is not None or not isinstance(claim_creation, _DispatchClaimCreation):
         raise EditorialExecutionHold("sequential QUIZ dispatch requires a claim-creation capability")
     envelope_sha256 = hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest()
     try:
@@ -95,6 +95,24 @@ def issue_quiz_dispatch_admission(
     with _QUIZ_DISPATCH_ADMISSION_LOCK:
         _QUIZ_DISPATCH_ADMISSIONS[token] = admission
     return token
+
+
+def issue_quiz_dispatch_admission(
+    *,
+    quiz_execution: QuizRolloutExecution,
+    envelope: GenericDispatchEnvelope,
+    claim_creation: object | None = None,
+    claim_commit: str | None = None,
+) -> str:
+    """Keep the old public entry point fail-closed; minting is private.
+
+    General callers must not be able to obtain a fresh send capability from a
+    durable claim witness.  The canonical transaction uses the private issuer
+    above; this compatibility entry point never mints or consumes a capability.
+    """
+    raise EditorialExecutionHold(
+        "sequential QUIZ dispatch requires a private claim-creation capability; public admission issuance is disabled"
+    )
 
 
 def discard_quiz_dispatch_admission(token: str) -> None:

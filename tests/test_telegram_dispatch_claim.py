@@ -17,7 +17,7 @@ from video_channel_manager.telegram_dispatch_claim import (
     claim_lease_document,
     claim_lease_path,
     consume_dispatch_claim,
-    consume_dispatch_claim_with_creation,
+    _consume_dispatch_claim_with_creation,
     describe_claim,
     dispatch_state_paths,
     verify_committed_dispatch_claim,
@@ -79,7 +79,7 @@ def test_fresh_clone_and_stale_clone_cannot_consume_existing_claim(repository):
 
 def test_claim_creation_capability_is_transaction_bound_and_one_shot(repository):
     root = repository("first")
-    creation = consume_dispatch_claim_with_creation(
+    creation = _consume_dispatch_claim_with_creation(
         root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), git
     )
     commit = git(root, "rev-parse", "HEAD")
@@ -91,7 +91,7 @@ def test_claim_creation_capability_is_transaction_bound_and_one_shot(repository)
 
 def test_claim_creation_capability_mismatch_is_consumed_and_fail_closed(repository):
     root = repository("first")
-    creation = consume_dispatch_claim_with_creation(
+    creation = _consume_dispatch_claim_with_creation(
         root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), git
     )
     with pytest.raises(ValueError, match="does not match"):
@@ -102,12 +102,46 @@ def test_claim_creation_capability_mismatch_is_consumed_and_fail_closed(reposito
 
 def test_unused_claim_creation_can_be_revoked_without_authorizing_send(repository):
     root = repository("first")
-    creation = consume_dispatch_claim_with_creation(
+    creation = _consume_dispatch_claim_with_creation(
         root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), git
     )
     _discard_dispatch_claim_creation(creation)
     with pytest.raises(ValueError, match="unknown or already consumed"):
         _consume_dispatch_claim_creation(creation, hashlib.sha256(ENVELOPE.encode("utf-8")).hexdigest())
+
+
+def test_claim_creation_does_not_survive_process_restart(repository):
+    root = repository("first")
+    creation = _consume_dispatch_claim_with_creation(
+        root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), git
+    )
+    envelope_sha256 = hashlib.sha256(ENVELOPE.encode("utf-8")).hexdigest()
+    program = (
+        "import sys\n"
+        "from video_channel_manager.telegram_dispatch_claim import "
+        "_DispatchClaimCreation, _consume_dispatch_claim_creation\n"
+        "creation = _DispatchClaimCreation(sys.argv[1], sys.argv[2], sys.argv[3])\n"
+        "try:\n"
+        "    _consume_dispatch_claim_creation(creation, sys.argv[2])\n"
+        "except ValueError as exc:\n"
+        "    assert 'unknown or already consumed' in str(exc)\n"
+        "else:\n"
+        "    raise AssertionError('creation survived process restart')\n"
+    )
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
+    try:
+        result = subprocess.run(
+            [sys.executable, "-c", program, creation.commit, envelope_sha256, creation._token],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+            env=env,
+        )
+    finally:
+        _discard_dispatch_claim_creation(creation)
+    assert result.returncode == 0, result.stderr
 
 
 def test_two_clean_clones_racing_for_one_claim_have_one_winner(repository):

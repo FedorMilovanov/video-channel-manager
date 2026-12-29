@@ -23,10 +23,10 @@ from video_channel_manager.telegram_editorial_hold import (
 )
 from video_channel_manager.telegram_dispatch_claim import (
     REMOTE_CLAIM_INTENT_PREFIX,
-    DispatchClaimCreation,
+    _DispatchClaimCreation,
     _discard_dispatch_claim_creation,
+    _consume_dispatch_claim_with_creation,
     consume_dispatch_claim,
-    consume_dispatch_claim_with_creation,
     describe_claim,
     dispatch_state_paths,
     verify_unclaimed_pre_send_intent,
@@ -63,8 +63,8 @@ from video_channel_manager.telegram_multichannel_transport import (
     GenericTargetProof,
     LocalMediaUnavailable,
     TelegramApiError,
+    _issue_quiz_dispatch_admission,
     discard_quiz_dispatch_admission,
-    issue_quiz_dispatch_admission,
     preflight_channel,
     send_message_once,
     send_photo_once,
@@ -804,7 +804,7 @@ def _consume_protected_generic_intent(
     envelope: GenericDispatchEnvelope,
     *,
     with_creation: bool = False,
-) -> str | DispatchClaimCreation:
+) -> str | _DispatchClaimCreation:
     # Old unresolved intents predate durable consumption evidence. They are
     # recovery-only: absence of a claim file cannot prove absence of a POST.
     if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
@@ -848,7 +848,7 @@ def _consume_protected_generic_intent(
         _state_git,
     )
     if with_creation:
-        return consume_dispatch_claim_with_creation(*claim_args)
+        return _consume_dispatch_claim_with_creation(*claim_args)
     return consume_dispatch_claim(*claim_args)
 
 
@@ -894,7 +894,7 @@ def _send_persisted_once(
         if intent_path.is_symlink() or _load_model(intent_path, GenericDispatchEnvelope) != envelope:
             raise ValueError("audio dispatch differs from the committed intent envelope")
     claim_commit: str | None = None
-    claim_creation: DispatchClaimCreation | None = None
+    claim_creation: _DispatchClaimCreation | None = None
     if state_root is None:
         if quiz_execution is None:
             # Keep the original call shape for non-quiz adapters and mocks.
@@ -908,7 +908,7 @@ def _send_persisted_once(
                 envelope,
                 with_creation=True,
             )
-        if isinstance(claim_result, DispatchClaimCreation):
+        if isinstance(claim_result, _DispatchClaimCreation):
             claim_creation = claim_result
             claim_commit = claim_result.commit
         else:
@@ -939,7 +939,7 @@ def _send_persisted_once(
                 raise EditorialExecutionHold("sequential QUIZ dispatch requires the exact protected claim commit")
             # Only the canonical transaction returned this process-local
             # capability after its protected claim commit and verified push.
-            dispatch_admission = issue_quiz_dispatch_admission(
+            dispatch_admission = _issue_quiz_dispatch_admission(
                 quiz_execution=quiz_execution,
                 envelope=envelope,
                 claim_creation=claim_creation,

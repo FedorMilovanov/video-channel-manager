@@ -969,7 +969,10 @@ def test_quiz_dispatch_admission_is_single_use_and_exactly_bound(
     from dataclasses import replace
 
     from video_channel_manager import telegram_multichannel_transport as transport
-    from video_channel_manager.telegram_dispatch_claim import _register_dispatch_claim_creation
+    from video_channel_manager.telegram_dispatch_claim import (
+        _discard_dispatch_claim_creation,
+        _register_dispatch_claim_creation,
+    )
 
     _state, _quiz_dir, _runtime, execution, _ledger_path, envelope, _target, _profile = _prepare_s06_offline_intent(
         sequential_rollout
@@ -978,9 +981,9 @@ def test_quiz_dispatch_admission_is_single_use_and_exactly_bound(
 
     def issue(*, candidate_envelope=envelope, candidate_commit=claim_commit) -> str:
         # Unit-fixture registration isolates admission lifecycle checks.  The
-        # production registration path is consume_dispatch_claim_with_creation.
+        # production registration path is the private claim transaction variant.
         creation = _register_dispatch_claim_creation(candidate_commit, candidate_envelope.model_dump_json())
-        return transport.issue_quiz_dispatch_admission(
+        return transport._issue_quiz_dispatch_admission(
             quiz_execution=execution,
             envelope=candidate_envelope,
             claim_creation=creation,
@@ -997,6 +1000,23 @@ def test_quiz_dispatch_admission_is_single_use_and_exactly_bound(
 
     with pytest.raises(EditorialExecutionHold, match="claim-creation capability"):
         transport.issue_quiz_dispatch_admission(quiz_execution=execution, envelope=envelope, claim_commit=claim_commit)
+    public_creation = _register_dispatch_claim_creation(claim_commit, envelope.model_dump_json())
+    with pytest.raises(EditorialExecutionHold, match="public admission issuance is disabled"):
+        transport.issue_quiz_dispatch_admission(
+            quiz_execution=execution, envelope=envelope, claim_creation=public_creation
+        )
+    _discard_dispatch_claim_creation(public_creation)
+    repeated_creation = _register_dispatch_claim_creation(claim_commit, envelope.model_dump_json())
+    first_token = transport._issue_quiz_dispatch_admission(
+        quiz_execution=execution, envelope=envelope, claim_creation=repeated_creation
+    )
+    with pytest.raises(EditorialExecutionHold, match="claim-creation capability does not match"):
+        transport._issue_quiz_dispatch_admission(
+            quiz_execution=execution, envelope=envelope, claim_creation=repeated_creation
+        )
+    transport._consume_quiz_dispatch_admission(
+        token=first_token, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+    )
     with pytest.raises(ValueError, match="exact claim commit"):
         _register_dispatch_claim_creation("not-a-commit", envelope.model_dump_json())
 
@@ -1025,7 +1045,7 @@ def test_quiz_dispatch_admission_is_single_use_and_exactly_bound(
     ):
         creation = _register_dispatch_claim_creation(claim_commit, candidate_envelope.model_dump_json())
         with pytest.raises(EditorialExecutionHold, match="claim-creation capability does not match"):
-            transport.issue_quiz_dispatch_admission(
+            transport._issue_quiz_dispatch_admission(
                 quiz_execution=wrong_context,
                 envelope=candidate_envelope,
                 claim_creation=creation,

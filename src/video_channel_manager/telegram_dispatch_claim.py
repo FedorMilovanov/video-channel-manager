@@ -21,7 +21,7 @@ CLAIM_LEASE_VERSION = 2
 
 
 @dataclass(frozen=True)
-class DispatchClaimCreation:
+class _DispatchClaimCreation:
     """Opaque process-local proof of one completed protected claim transaction."""
 
     commit: str
@@ -29,14 +29,14 @@ class DispatchClaimCreation:
     _token: str = field(repr=False, compare=False)
 
 
-_DISPATCH_CLAIM_CREATIONS: dict[str, DispatchClaimCreation] = {}
+_DISPATCH_CLAIM_CREATIONS: dict[str, _DispatchClaimCreation] = {}
 _DISPATCH_CLAIM_CREATION_LOCK = threading.Lock()
 
 
-def _register_dispatch_claim_creation(commit: str, envelope_json: str) -> DispatchClaimCreation:
+def _register_dispatch_claim_creation(commit: str, envelope_json: str) -> _DispatchClaimCreation:
     if re.fullmatch(r"[0-9a-f]{40}", commit) is None:
         raise ValueError("claim creation requires the exact claim commit")
-    creation = DispatchClaimCreation(
+    creation = _DispatchClaimCreation(
         commit=commit,
         envelope_sha256=hashlib.sha256(envelope_json.encode("utf-8")).hexdigest(),
         _token=secrets.token_urlsafe(32),
@@ -46,9 +46,9 @@ def _register_dispatch_claim_creation(commit: str, envelope_json: str) -> Dispat
     return creation
 
 
-def _consume_dispatch_claim_creation(creation: DispatchClaimCreation, envelope_sha256: str) -> str:
+def _consume_dispatch_claim_creation(creation: _DispatchClaimCreation, envelope_sha256: str) -> str:
     """Consume a registered creation exactly once and verify its envelope."""
-    if not isinstance(creation, DispatchClaimCreation) or re.fullmatch(r"[0-9a-f]{64}", envelope_sha256) is None:
+    if not isinstance(creation, _DispatchClaimCreation) or re.fullmatch(r"[0-9a-f]{64}", envelope_sha256) is None:
         raise ValueError("invalid dispatch claim creation capability")
     with _DISPATCH_CLAIM_CREATION_LOCK:
         registered = _DISPATCH_CLAIM_CREATIONS.get(creation._token)
@@ -60,9 +60,9 @@ def _consume_dispatch_claim_creation(creation: DispatchClaimCreation, envelope_s
     return registered.commit
 
 
-def _discard_dispatch_claim_creation(creation: DispatchClaimCreation) -> None:
+def _discard_dispatch_claim_creation(creation: _DispatchClaimCreation) -> None:
     """Revoke an unused creation when its caller cannot issue an admission."""
-    if not isinstance(creation, DispatchClaimCreation):
+    if not isinstance(creation, _DispatchClaimCreation):
         return
     with _DISPATCH_CLAIM_CREATION_LOCK:
         if _DISPATCH_CLAIM_CREATIONS.get(creation._token) is creation:
@@ -375,9 +375,9 @@ def consume_dispatch_claim(
     return committed
 
 
-def consume_dispatch_claim_with_creation(
+def _consume_dispatch_claim_with_creation(
     root: Path, branch: str, claim: Path, envelope_json: str, expected_head: str, git: Git
-) -> DispatchClaimCreation:
+) -> _DispatchClaimCreation:
     """Consume a claim and return its private, one-shot creation capability.
 
     The ordinary ``consume_dispatch_claim`` API still returns only the commit.
