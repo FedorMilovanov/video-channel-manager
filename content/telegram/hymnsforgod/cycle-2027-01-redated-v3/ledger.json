@@ -31,7 +31,7 @@
     "hymnsforgod-adeste-fideles": {
       "publication_id": "hymnsforgod-adeste-fideles",
       "provider_payload_sha256": "sha256:6df27d1fb15a111658714db70983376c07f74bd06173a0069fc09afab5764dea",
-      "state": "dispatching",
+      "state": "unknown",
       "provider_effect": "may_exist",
       "intent_id": "protected-git-v1-7e7cb70da31469854fc8a9a283c1c104",
       "dispatch_mode": "manual",
@@ -47,7 +47,7 @@
       "actual_chat_username": "hymnsforgod",
       "bot_id": 8716602202,
       "bot_username": "preaching_mp3_bot",
-      "last_error": null
+      "last_error": "Telegram returned rich text that differs from the exact provider payload"
     },
     "hymnsforgod-hark-herald-angels": {
       "publication_id": "hymnsforgod-hark-herald-angels",

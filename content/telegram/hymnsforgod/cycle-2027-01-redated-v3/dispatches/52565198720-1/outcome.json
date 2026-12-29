@@ -1,0 +1,11 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-adeste-fideles",
+  "provider_payload_sha256": "sha256:6df27d1fb15a111658714db70983376c07f74bd06173a0069fc09afab5764dea",
+  "intent_id": "protected-git-v1-7e7cb70da31469854fc8a9a283c1c104",
+  "provider_effect": "may_exist",
+  "retryable": false,
+  "error": "Telegram returned rich text that differs from the exact provider payload",
+  "receipt": null
+}
