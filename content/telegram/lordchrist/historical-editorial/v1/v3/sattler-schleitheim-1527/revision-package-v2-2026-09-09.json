@@ -34,7 +34,7 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "597265638f73691c37c65f50e68748e0019112f8"
+    "git_blob_sha": "22a884f74fca76b903c0ccd15fb2cf60cd0aa428"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
@@ -84,7 +84,7 @@
       "depicts": "Archival exhibit for src-sattler-bucer-capito-letter-v3 derived from the exact pinned acquisition source.",
       "purpose": "Show the exact bound historical document or a deterministic page rendering of that source.",
       "claim_boundary": "The exhibit evidences only the bound source page and is not a reconstruction of events outside that document.",
-      "rights_basis": "Electronic Capito Project edition of Sattler's Letter 316 (1526/27), public-domain primary text; acquired from the Wayback Machine raw capture of 2026-12-28 because capito.iterpubs.org intermittently returns 415 to CI runners and had no prior capture.",
+      "rights_basis": "Electronic Capito Project edition of Sattler's Letter 316 (1526/27), public-domain primary text published directly at capito.iterpubs.org.",
       "attribution_text": "Iter / Electronic Capito Project, Letter 316: Michael Sattler to Martin Bucer and Wolfgang Capito, c. 1526-1527.",
       "transport_ready": false,
       "provider_write_performed": false
