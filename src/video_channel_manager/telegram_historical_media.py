@@ -419,7 +419,6 @@ def _fetch_asset(
 def _build_acquisition_client() -> httpx.Client:
     return httpx.Client(
         follow_redirects=True,
-        trust_env=False,
         timeout=httpx.Timeout(30.0, connect=15.0),
         headers={"User-Agent": _ACQUISITION_USER_AGENT, "Accept": _ACQUISITION_ACCEPT},
     )
