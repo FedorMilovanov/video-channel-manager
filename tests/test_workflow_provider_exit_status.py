@@ -691,3 +691,15 @@ def test_lordchrist_telegraph_poster_aborts_blocked_pre_send_claims_and_uses_not
     assert "always()" not in str(persist_tg.get("if", ""))
     assert "!cancelled()" in str(upload_step.get("if", ""))
     assert "always()" not in str(upload_step.get("if", ""))
+
+
+def test_lordchrist_charnock_rich_archives_outcome_with_not_cancelled() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / "lordchrist-telegram-poster.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["charnock-rich"]["steps"]
+    send_step = next(s for s in steps if s.get("id") == "rich_send")
+    archive_step = next(s for s in steps if s.get("name") == "Archive rich-article outcome before job exit")
+
+    assert "exit_code=" in send_step["run"]
+    assert "!cancelled()" in str(archive_step.get("if", ""))
+    assert "always()" not in str(archive_step.get("if", ""))
+    assert "steps.rich_send.outputs.exit_code != ''" in str(archive_step.get("if", ""))

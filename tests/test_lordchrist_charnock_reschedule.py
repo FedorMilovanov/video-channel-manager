@@ -1720,3 +1720,38 @@ def test_barrier_delay_cannot_push_charnock_send_past_window(monkeypatch, tmp_pa
     with pytest.raises(RuntimeError, match="send window expired before provider POST"):
         m.execute(args)
     assert calls == ["check", "check"] and original["scheduled_reissue"]["state"] == "claimed"
+
+
+def test_abort_prepare_clears_unattempted_claim_and_refuses_attempted_or_foreign_claim(monkeypatch, tmp_path):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    writes: list[dict] = []
+    monkeypatch.setattr(m, "save_ledger", lambda _p, data: writes.append(copy.deepcopy(data)))
+
+    # Foreign run_id is refused.
+    foreign_args = copy.deepcopy(args)
+    foreign_args.stage = "abort-prepare"
+    foreign_args.run_id = "other-run"
+    with pytest.raises(RuntimeError, match="Reissue intent/reviewed payload drift; fail closed"):
+        m.execute(foreign_args)
+    assert not writes
+
+    # Already-sent state is refused.
+    original["scheduled_reissue"]["state"] = "sent"
+    args.stage = "abort-prepare"
+    with pytest.raises(RuntimeError, match="claim identity or state mismatch"):
+        m.execute(args)
+    assert not writes
+    original["scheduled_reissue"]["state"] = "claimed"
+
+    # Claim with dispatch evidence is refused.
+    original["scheduled_reissue"]["new_message_id"] = 9999
+    with pytest.raises(RuntimeError, match="dispatch outcome evidence already exists"):
+        m.execute(args)
+    assert not writes
+
+    # Valid unattempted claim is cleanly rolled back.
+    original["scheduled_reissue"].pop("new_message_id")
+    result = m.execute(args)
+    assert result == {"stage": "aborted_pre_send", "publication_id": ARTICLE}
+    assert "scheduled_reissue" not in original
+    assert len(writes) == 1
