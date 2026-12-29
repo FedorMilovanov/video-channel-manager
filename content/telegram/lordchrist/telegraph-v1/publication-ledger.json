@@ -259,8 +259,8 @@
       "telegram_link_preview_large_media": true,
       "telegram_published_at_utc": "2026-11-05T04:12:17.385883+00:00",
       "scheduled_reissue": {
-        "state": "sent",
-        "provider_effect": "verified_by_api",
+        "state": "verified",
+        "provider_effect": "verified",
         "run_id": "52503473146",
         "run_attempt": 1,
         "github_sha": "d680bf6f185cd29efbb0e1d4b28eff9db71d37ff",
@@ -272,7 +272,8 @@
         "binding_git_blob_sha": "0adfa2583a43321862c9bff0384455e0c1a660b6",
         "new_message_id": 1679,
         "sent_at_moscow": "2026-12-29T13:43:30.803536+03:00",
-        "presentation_status": "matched"
+        "presentation_status": "matched",
+        "verified_at_moscow": "2026-12-29T13:43:42.603726+03:00"
       }
     },
     "lordchrist-telegraph-charnock-07": {
