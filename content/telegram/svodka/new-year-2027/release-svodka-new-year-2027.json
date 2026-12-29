@@ -38,7 +38,7 @@
       "article_id": "svodka-rich-ny-akitu",
       "article": {
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-akitu.json",
-        "git_blob_sha": "098e7aba8af5a0d2ef9a1dbce111c22d79952de1"
+        "git_blob_sha": "2ab7806742c988a982e175eb5bfc49b85d470320"
       },
       "scheduled_at": "2026-12-30T10:00:00+03:00",
       "emoji_role": "history.scroll",
@@ -67,7 +67,7 @@
       "article_id": "svodka-rich-ny-quiz-akitu",
       "article": {
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-akitu.json",
-        "git_blob_sha": "3916601c885fb9d49a2a0b8d56a64a66bdd7c233"
+        "git_blob_sha": "9791769e3f98de1e6d21aca9d08b59ca3d3bb139"
       },
       "scheduled_at": "2026-12-30T20:00:00+03:00",
       "emoji_role": "accent.question"
@@ -89,7 +89,7 @@
       "article_id": "svodka-rich-ny-quiz-grapes",
       "article": {
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-grapes.json",
-        "git_blob_sha": "e07c8949ed2745dfaef3f2c67f1a02a49f36f9c6"
+        "git_blob_sha": "c11c2a6f0d4633517a590c59b93a2922815da280"
       },
       "scheduled_at": "2026-12-31T20:00:00+03:00",
       "emoji_role": "accent.question"
@@ -129,7 +129,7 @@
       "article_id": "svodka-rich-ny-quiz-janus",
       "article": {
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-janus.json",
-        "git_blob_sha": "6d12756f4a945582a717b864bf787743da5d2b80"
+        "git_blob_sha": "f91ccbb98bbe4c5979329010f856365b5d487f68"
       },
       "scheduled_at": "2027-01-01T20:00:00+03:00",
       "emoji_role": "accent.question"
@@ -151,7 +151,7 @@
       "article_id": "svodka-rich-ny-quiz-jumps",
       "article": {
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-jumps.json",
-        "git_blob_sha": "150610a4295fc16c199423ea8bb46c5b0508acdf"
+        "git_blob_sha": "9339a564035230e94e8646d1e2fb62c4f63fbfd1"
       },
       "scheduled_at": "2027-01-02T20:00:00+03:00",
       "emoji_role": "accent.question"
@@ -162,7 +162,7 @@
       "article_id": "svodka-rich-ny-oldnewyear",
       "article": {
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-oldnewyear.json",
-        "git_blob_sha": "4699b96ceaa5baf387dd87dffb963200b0304356"
+        "git_blob_sha": "37de456664c5ff7e806ae95e1fe70c52d726fdc0"
       },
       "scheduled_at": "2027-01-03T10:00:00+03:00",
       "emoji_role": "history.scroll"
@@ -173,7 +173,7 @@
       "article_id": "svodka-rich-ny-quiz-oldnewyear",
       "article": {
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-oldnewyear.json",
-        "git_blob_sha": "cb704e3a46066e67d39748e295bf277ba3f74d40"
+        "git_blob_sha": "4da6cbaf32e82802c3a8c5e2e7d128353fdc29ab"
       },
       "scheduled_at": "2027-01-03T20:00:00+03:00",
       "emoji_role": "accent.question"
@@ -195,7 +195,7 @@
       "article_id": "svodka-rich-ny-quiz-world",
       "article": {
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-world.json",
-        "git_blob_sha": "b99b98366bcfb3d0c98db52a3bf91f4f7d9f2ffb"
+        "git_blob_sha": "d95cde991008894a77723da9ab210d9cf3092785"
       },
       "scheduled_at": "2027-01-04T20:00:00+03:00",
       "emoji_role": "accent.question"
