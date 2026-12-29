@@ -404,6 +404,8 @@ def test_acquire_retries_transient_upstream_status(tmp_path, monkeypatch: pytest
 
 
 def test_committed_v2_manifest_bindings_match_repo_blobs() -> None:
+    from pathlib import Path
+
     from video_channel_manager.telegram_historical_media_v2 import _load_manifest_v2
 
     root = Path(__file__).resolve().parents[1]
