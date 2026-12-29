@@ -1011,9 +1011,10 @@ class _PublicWidgetEvidence(HTMLParser):
         re.IGNORECASE,
     )
 
-    def __init__(self, expected_post: str) -> None:
+    def __init__(self, expected_post: str, final_path: str = "") -> None:
         super().__init__(convert_charrefs=True)
         self.expected_post = expected_post
+        self.final_path = final_path
         self.stack: list[tuple[str, bool, bool, bool]] = []
         self.posts: list[str] = []
         self.links: set[str] = set()
@@ -1112,7 +1113,7 @@ def _public_widget(*, message_id: int, timeout: int) -> _PublicWidgetEvidence:
         response = httpx.get(url, timeout=timeout, follow_redirects=False, headers=headers)
     if response.status_code not in (301, 302, 303, 307, 308):
         response.raise_for_status()
-    evidence = _PublicWidgetEvidence(f"lordchrist/{message_id}")
+    evidence = _PublicWidgetEvidence(f"lordchrist/{message_id}", final_path=urllib.parse.urlparse(url).path)
     if response.status_code == 200 and "text/html" in response.headers.get("content-type", "").casefold():
         evidence.feed(response.text)
         evidence.close()
@@ -1151,11 +1152,25 @@ def _prove_owner_deletion(entry: dict[str, Any], repo_root: Path) -> None:
     )
     if not _any_control_message_visible(control_ids):
         raise RuntimeError("Known-good channel readback unavailable; cannot corroborate original deletion")
-    status = _public_widget(message_id=entry["deleted_telegram_message_id"], timeout=15).status
+    evidence = _public_widget(message_id=entry["deleted_telegram_message_id"], timeout=15)
+    status = evidence.status
     if status == "visible":
         raise RuntimeError("Original Telegram message is still visible; refuse duplicate release")
     if status != "not_found":
-        raise RuntimeError("Original Telegram visibility unknown; do not infer deletion")
+        # The embed endpoint redirects deleted posts to the anchored web
+        # preview (/s/<channel>/<id>) for non-browser transports. That page
+        # renders the chronological neighborhood; absence of the exact
+        # target among rendered posts, with controls visible above and the
+        # exact manifest pin, corroborates deletion. Anything else fails
+        # closed as unknown.
+        deleted_id = entry["deleted_telegram_message_id"]
+        anchored_preview = (
+            evidence.final_path == f"/s/lordchrist/{deleted_id}"
+            and bool(evidence.posts)
+            and f"lordchrist/{deleted_id}" not in evidence.posts
+        )
+        if not anchored_preview:
+            raise RuntimeError("Original Telegram visibility unknown; do not infer deletion")
 
 
 def _prove_new_public_post(*, message_id: int, telegraph_url: str) -> None:
