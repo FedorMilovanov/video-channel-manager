@@ -662,3 +662,16 @@ def test_video_prepare_acquisition_reuse_and_validation_guards(
             repository_root=root,
             output_root=root / "w1",
         )
+
+
+def test_vk_video_prepare_yt_dlp_version_enforces_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+    import video_channel_manager.wave_engine.vk_video_prepare as vvp
+
+    def _timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 30
+        raise subprocess.TimeoutExpired(["yt-dlp", "--version"], 30)
+
+    monkeypatch.setattr(vvp.subprocess, "run", _timeout)
+    with pytest.raises(VkVideoPreparationError, match="yt-dlp --version timed out"):
+        vvp._yt_dlp_version("yt-dlp")
