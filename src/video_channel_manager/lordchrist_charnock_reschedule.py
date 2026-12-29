@@ -1426,6 +1426,27 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
     ):
         raise RuntimeError("Reissue intent/reviewed payload drift; fail closed")
 
+    if args.stage == "abort-prepare":
+        if not isinstance(receipt, dict):
+            raise RuntimeError("No durable reissue intent to abort")
+        if (
+            receipt.get("state") != "claimed"
+            or receipt.get("provider_effect") != "may_exist_until_reconciled"
+            or receipt.get("run_id") != args.run_id
+            or type(receipt.get("run_attempt")) is not int
+            or receipt.get("run_attempt") != 1
+            or receipt.get("github_sha") != args.github_sha
+        ):
+            raise RuntimeError("Pre-send Charnock abort refused: claim identity or state mismatch")
+        if any(
+            field in receipt
+            for field in ("new_message_id", "sent_at_moscow", "verified_at_moscow", "presentation_status")
+        ):
+            raise RuntimeError("Pre-send Charnock abort refused: dispatch outcome evidence already exists")
+        original.pop("scheduled_reissue", None)
+        save_ledger(ledger_path, ledger)
+        return {"stage": "aborted_pre_send", "publication_id": args.publication_id}
+
     if args.stage == "send":
         if receipt.get("state") != "claimed":
             raise RuntimeError("Send-once already attempted; no replay")
@@ -1555,7 +1576,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m video_channel_manager.lordchrist_charnock_reschedule")
-    parser.add_argument("stage", choices=("preview", "prepare", "send", "verify", "reconcile"))
+    parser.add_argument("stage", choices=("preview", "prepare", "abort-prepare", "send", "verify", "reconcile"))
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--ledger", type=Path, required=True)
     parser.add_argument("--publication-id", required=True)
