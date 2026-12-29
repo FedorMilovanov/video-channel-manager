@@ -65,7 +65,7 @@ def test_sole_scheduled_reissue_preserves_immutable_approval_and_no_backfill() -
     assert "require_v4_eligible_item(approved)" in data
     assert "require_v4_release" not in data
     assert "rights_receipt" not in data and "editorial_receipt" not in data
-    assert "LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256" in data
+    assert "APPROVED_CALENDAR_V4_SHA256: f2a645f6349ea424b833716c0279c7cc0ec2af3113f7bd48d053b4f49e85548f" in data
     assert "scheduled_reissue_preflight_status(state,approved)" in data
     assert "APPROVED_MANIFEST_SHA256" in data
     assert 'RECOVERY_CALENDAR_VERSION: "4"' in data
