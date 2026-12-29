@@ -34,7 +34,7 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "8057c014e1e4c5928d88624a4383d2708a04e2a7"
+    "git_blob_sha": "44ebb174ffa2425555f5a26fa307eb35df4fa271"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",

@@ -401,3 +401,14 @@ def test_acquire_retries_transient_upstream_status(tmp_path, monkeypatch: pytest
     assert receipt.asset_count == 16
     # First epub asset needed 3 attempts (403, 403, 200); the rest succeeded at once.
     assert attempts["epub"] == 10
+
+
+def test_committed_v2_manifest_bindings_match_repo_blobs() -> None:
+    from video_channel_manager.telegram_historical_media_v2 import _load_manifest_v2
+
+    root = Path(__file__).resolve().parents[1]
+    manifest_path = (
+        root / "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json"
+    )
+    manifest = _load_manifest_v2(manifest_path, repo_root=root)
+    assert len(manifest.assets) == 16

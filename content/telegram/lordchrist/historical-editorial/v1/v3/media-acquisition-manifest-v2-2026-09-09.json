@@ -10,7 +10,7 @@
   "live_eligible": false,
   "batch_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/batch-manifest-2026-09-08.json",
-    "git_blob_sha": "c4c7cad0742b551b033cd935230c5c10645697c7"
+    "git_blob_sha": "fe47160ce6817de100cbafdac7edd7e41f2fa928"
   },
   "assets": [
     {
