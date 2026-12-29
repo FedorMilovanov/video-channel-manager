@@ -845,11 +845,10 @@ def _consume_protected_generic_intent(
         root / evidence_rel / "claim.json",
         envelope.model_dump_json(),
         base,
-        _state_git,
     )
     if with_creation:
         return _consume_dispatch_claim_with_creation(*claim_args)
-    return consume_dispatch_claim(*claim_args)
+    return consume_dispatch_claim(*claim_args, _state_git)
 
 
 def _send_persisted_once(

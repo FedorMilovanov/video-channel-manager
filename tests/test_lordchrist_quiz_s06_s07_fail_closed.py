@@ -870,6 +870,7 @@ def test_sequential_claimed_direct_transport_cannot_replay_without_admission(
 def test_sequential_claimed_direct_transport_cannot_mint_replay_admission(
     sequential_rollout: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from video_channel_manager import telegram_dispatch_claim as claims
     from video_channel_manager import telegram_multichannel_cli as cli
     from video_channel_manager import telegram_multichannel_transport as transport
     from video_channel_manager.telegram_multichannel_state import load_ledger
@@ -893,10 +894,7 @@ def test_sequential_claimed_direct_transport_cannot_mint_replay_admission(
         calls.append(request)
         return httpx.Response(500, request=request)
 
-    def attempt_replay(client: httpx.Client) -> None:
-        admission = transport.issue_quiz_dispatch_admission(
-            quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
-        )
+    def send_with_admission(client: httpx.Client, admission: str) -> None:
         send_poll_once(
             profile,
             target,
@@ -909,9 +907,40 @@ def test_sequential_claimed_direct_transport_cannot_mint_replay_admission(
             dispatch_admission=admission,
         )
 
+    def attempt_public_replay(client: httpx.Client) -> None:
+        admission = transport.issue_quiz_dispatch_admission(
+            quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+        )
+        send_with_admission(client, admission)
+
+    def attempt_private_replay(client: httpx.Client) -> None:
+        # On the vulnerable head this direct registration accepts the durable
+        # commit and reaches sendPoll.  On the fixed head it is absent, so a
+        # forged object is used and the private issuer must reject it too.
+        register = getattr(claims, "_register_dispatch_claim_creation", None)
+        if register is None:
+            creation = claims._DispatchClaimCreation(
+                commit=claim_commit,
+                envelope_sha256=hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest(),
+                _token="forged-existing-claim-witness",
+            )
+        else:
+            try:
+                creation = register(claim_commit, envelope.model_dump_json())
+            except ValueError as exc:
+                raise EditorialExecutionHold("standalone claim registration is disabled") from exc
+        admission = transport._issue_quiz_dispatch_admission(
+            quiz_execution=execution,
+            envelope=envelope,
+            claim_creation=creation,
+        )
+        send_with_admission(client, admission)
+
     with httpx.Client(transport=httpx.MockTransport(unexpected_http)) as client:
         with pytest.raises(EditorialExecutionHold):
-            attempt_replay(client)
+            attempt_public_replay(client)
+        with pytest.raises(EditorialExecutionHold):
+            attempt_private_replay(client)
     assert calls == []
     assert not local_result.exists()
 
@@ -963,33 +992,40 @@ def test_sequential_dispatch_claim_fail_closed_branches(
         execution.require_dispatch(envelope=envelope, payload=runtime.items[0].payload, target=target)
 
 
+def _consume_s06_creation(
+    sequential_rollout: tuple[Path, Path],
+) -> tuple[GenericReleaseQueue, QuizRolloutExecution, Path, object, object, object, object]:
+    from video_channel_manager import telegram_multichannel_cli as cli
+    from video_channel_manager.telegram_dispatch_claim import _DispatchClaimCreation
+    from video_channel_manager.telegram_multichannel_state import load_ledger
+
+    _state, _quiz_dir, runtime, execution, ledger_path, envelope, target, profile = _prepare_s06_offline_intent(
+        sequential_rollout
+    )
+    creation = cli._consume_protected_generic_intent(
+        profile,
+        runtime,
+        ledger_path,
+        load_ledger(ledger_path, runtime),
+        envelope,
+        with_creation=True,
+    )
+    assert isinstance(creation, _DispatchClaimCreation)
+    return runtime, execution, ledger_path, envelope, target, profile, creation
+
+
 def test_quiz_dispatch_admission_is_single_use_and_exactly_bound(
     sequential_rollout: tuple[Path, Path],
 ) -> None:
-    from dataclasses import replace
-
     from video_channel_manager import telegram_multichannel_transport as transport
-    from video_channel_manager.telegram_dispatch_claim import (
-        _discard_dispatch_claim_creation,
-        _register_dispatch_claim_creation,
+
+    _runtime, execution, _ledger_path, envelope, _target, _profile, creation = _consume_s06_creation(sequential_rollout)
+    claim_commit = creation.commit
+    token = transport._issue_quiz_dispatch_admission(
+        quiz_execution=execution,
+        envelope=envelope,
+        claim_creation=creation,
     )
-
-    _state, _quiz_dir, _runtime, execution, _ledger_path, envelope, _target, _profile = _prepare_s06_offline_intent(
-        sequential_rollout
-    )
-    claim_commit = "a" * 40
-
-    def issue(*, candidate_envelope=envelope, candidate_commit=claim_commit) -> str:
-        # Unit-fixture registration isolates admission lifecycle checks.  The
-        # production registration path is the private claim transaction variant.
-        creation = _register_dispatch_claim_creation(candidate_commit, candidate_envelope.model_dump_json())
-        return transport._issue_quiz_dispatch_admission(
-            quiz_execution=execution,
-            envelope=candidate_envelope,
-            claim_creation=creation,
-        )
-
-    token = issue()
     transport._consume_quiz_dispatch_admission(
         token=token, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
     )
@@ -998,64 +1034,115 @@ def test_quiz_dispatch_admission_is_single_use_and_exactly_bound(
             token=token, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
         )
 
-    with pytest.raises(EditorialExecutionHold, match="claim-creation capability"):
-        transport.issue_quiz_dispatch_admission(quiz_execution=execution, envelope=envelope, claim_commit=claim_commit)
-    public_creation = _register_dispatch_claim_creation(claim_commit, envelope.model_dump_json())
+    # The public compatibility entry point never mints, even if handed an
+    # object that looks like a creation capability.
     with pytest.raises(EditorialExecutionHold, match="public admission issuance is disabled"):
-        transport.issue_quiz_dispatch_admission(
-            quiz_execution=execution, envelope=envelope, claim_creation=public_creation
+        transport.issue_quiz_dispatch_admission(quiz_execution=execution, envelope=envelope, claim_commit=claim_commit)
+    with pytest.raises(EditorialExecutionHold, match="public admission issuance is disabled"):
+        transport.issue_quiz_dispatch_admission(quiz_execution=execution, envelope=envelope, claim_creation=object())
+    with pytest.raises(EditorialExecutionHold, match="claim-creation capability does not match"):
+        transport._issue_quiz_dispatch_admission(
+            quiz_execution=execution,
+            envelope=envelope,
+            claim_creation=creation,
         )
-    _discard_dispatch_claim_creation(public_creation)
-    repeated_creation = _register_dispatch_claim_creation(claim_commit, envelope.model_dump_json())
-    first_token = transport._issue_quiz_dispatch_admission(
-        quiz_execution=execution, envelope=envelope, claim_creation=repeated_creation
+
+
+def test_quiz_dispatch_admission_can_be_revoked_without_provider_use(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    from video_channel_manager import telegram_multichannel_transport as transport
+
+    _runtime, execution, _ledger_path, envelope, _target, _profile, creation = _consume_s06_creation(sequential_rollout)
+    token = transport._issue_quiz_dispatch_admission(
+        quiz_execution=execution,
+        envelope=envelope,
+        claim_creation=creation,
+    )
+    transport.discard_quiz_dispatch_admission(token)
+    with pytest.raises(EditorialExecutionHold, match="does not match the verified claim"):
+        transport._consume_quiz_dispatch_admission(
+            token=token,
+            quiz_execution=execution,
+            envelope=envelope,
+            claim_commit=creation.commit,
+        )
+
+
+@pytest.mark.parametrize("binding", ["execution", "release", "envelope", "commit"])
+def test_quiz_dispatch_admission_rejects_wrong_binding(sequential_rollout: tuple[Path, Path], binding: str) -> None:
+    from dataclasses import replace
+
+    from video_channel_manager import telegram_multichannel_transport as transport
+
+    _runtime, execution, _ledger_path, envelope, _target, _profile, creation = _consume_s06_creation(sequential_rollout)
+    token = transport._issue_quiz_dispatch_admission(
+        quiz_execution=execution,
+        envelope=envelope,
+        claim_creation=creation,
+    )
+    candidate_execution = execution
+    candidate_envelope = envelope
+    candidate_commit = creation.commit
+    if binding == "execution":
+        candidate_execution = replace(execution, series_id="lordchrist-quiz-series-07")
+    elif binding == "release":
+        candidate_execution = replace(execution, release_digest="sha256:" + "1" * 64)
+    elif binding == "envelope":
+        candidate_envelope = envelope.model_copy(update={"release_digest": "sha256:" + "2" * 64})
+    else:
+        candidate_commit = "b" * 40
+    with pytest.raises(EditorialExecutionHold, match="does not match the verified claim"):
+        transport._consume_quiz_dispatch_admission(
+            token=token,
+            quiz_execution=candidate_execution,
+            envelope=candidate_envelope,
+            claim_commit=candidate_commit,
+        )
+
+
+@pytest.mark.parametrize("mismatch", ["execution", "release", "envelope"])
+def test_quiz_dispatch_admission_issuer_rejects_mismatch(sequential_rollout: tuple[Path, Path], mismatch: str) -> None:
+    from dataclasses import replace
+
+    from video_channel_manager import telegram_multichannel_transport as transport
+
+    _runtime, execution, _ledger_path, envelope, _target, _profile, creation = _consume_s06_creation(sequential_rollout)
+    candidate_execution = execution
+    candidate_envelope = envelope
+    if mismatch == "execution":
+        candidate_execution = replace(execution, series_id="lordchrist-quiz-series-07")
+    elif mismatch == "release":
+        candidate_execution = replace(execution, release_digest="sha256:" + "1" * 64)
+    else:
+        candidate_envelope = envelope.model_copy(update={"release_digest": "sha256:" + "2" * 64})
+    with pytest.raises(EditorialExecutionHold, match="claim-creation capability does not match"):
+        transport._issue_quiz_dispatch_admission(
+            quiz_execution=candidate_execution,
+            envelope=candidate_envelope,
+            claim_creation=creation,
+        )
+
+
+def test_private_admission_rejects_forged_creation(
+    sequential_rollout: tuple[Path, Path],
+) -> None:
+    from video_channel_manager import telegram_multichannel_transport as transport
+    from video_channel_manager.telegram_dispatch_claim import _DispatchClaimCreation
+
+    _state, _quiz_dir, _runtime, execution, _ledger_path, envelope, _target, _profile = _prepare_s06_offline_intent(
+        sequential_rollout
+    )
+    forged = _DispatchClaimCreation(
+        commit="a" * 40,
+        envelope_sha256=hashlib.sha256(envelope.model_dump_json().encode("utf-8")).hexdigest(),
+        _token="forged-not-registered",
     )
     with pytest.raises(EditorialExecutionHold, match="claim-creation capability does not match"):
         transport._issue_quiz_dispatch_admission(
-            quiz_execution=execution, envelope=envelope, claim_creation=repeated_creation
-        )
-    transport._consume_quiz_dispatch_admission(
-        token=first_token, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
-    )
-    with pytest.raises(ValueError, match="exact claim commit"):
-        _register_dispatch_claim_creation("not-a-commit", envelope.model_dump_json())
-
-    wrong_execution = replace(execution, series_id="lordchrist-quiz-series-07")
-    wrong_release = replace(execution, release_digest="sha256:" + "1" * 64)
-    wrong_envelope = envelope.model_copy(update={"release_digest": "sha256:" + "2" * 64})
-    for wrong_context, candidate_envelope, candidate_commit in (
-        (wrong_execution, envelope, claim_commit),
-        (wrong_release, envelope, claim_commit),
-        (execution, wrong_envelope, claim_commit),
-        (execution, envelope, "b" * 40),
-    ):
-        candidate = issue()
-        with pytest.raises(EditorialExecutionHold, match="does not match the verified claim"):
-            transport._consume_quiz_dispatch_admission(
-                token=candidate,
-                quiz_execution=wrong_context,
-                envelope=candidate_envelope,
-                claim_commit=candidate_commit,
-            )
-
-    for wrong_context, candidate_envelope in (
-        (wrong_execution, envelope),
-        (wrong_release, envelope),
-        (execution, wrong_envelope),
-    ):
-        creation = _register_dispatch_claim_creation(claim_commit, candidate_envelope.model_dump_json())
-        with pytest.raises(EditorialExecutionHold, match="claim-creation capability does not match"):
-            transport._issue_quiz_dispatch_admission(
-                quiz_execution=wrong_context,
-                envelope=candidate_envelope,
-                claim_creation=creation,
-            )
-
-    unconsumed = issue()
-    transport.discard_quiz_dispatch_admission(unconsumed)
-    with pytest.raises(EditorialExecutionHold, match="does not match the verified claim"):
-        transport._consume_quiz_dispatch_admission(
-            token=unconsumed, quiz_execution=execution, envelope=envelope, claim_commit=claim_commit
+            quiz_execution=execution,
+            envelope=envelope,
+            claim_creation=forged,
         )
 
 

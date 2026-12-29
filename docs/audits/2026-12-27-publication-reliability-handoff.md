@@ -11,18 +11,22 @@ could reach mocked `sendPoll`.
 
 The current patch closes that path without changing the ordinary
 `consume_dispatch_claim() -> commit` contract. The quiz claim-creation path now
-returns a registered, process-local `DispatchClaimCreation` only after the
-protected claim transaction and verified push. The public compatibility issuer
-is fail-closed and never mints; only the private issuer owned by the canonical
-send transaction consumes that creation once and binds the series, release
-digest, envelope, and claim commit into a single-use admission. Unused creations
-and admissions are revoked during cleanup. Direct regressions
-cover the real protected-claim/absent-outcome witness with zero MockTransport
-calls, plus successful, mismatched, repeated, and revoked creation lifecycle.
+returns a registered, process-local `_DispatchClaimCreation` only after the
+protected claim transaction and verified push using the real Git runner.
+Standalone registration is only a fail-closed compatibility stub and never
+registers a caller-supplied commit; direct creation attempts against an existing
+claim and forged capability objects fail closed. The public compatibility issuer
+is fail-closed and never mints;
+only the private issuer owned by the canonical send transaction consumes that
+creation once and binds the series, release digest, envelope, and claim commit
+into a single-use admission. Unused creations and admissions are revoked during
+cleanup. Direct regressions cover the real protected-claim/absent-outcome witness
+with zero MockTransport calls, including direct private registration/forged
+capability attempts, plus successful, mismatched, repeated, and revoked lifecycle.
 
-Local code/test validation for this patch: **8506 passed, 6 skipped, 27 subtests
+Local code/test validation for this patch: **8518 passed, 6 skipped, 27 subtests
 passed**; statement coverage ratchet passed for **362/362 modules**, total
-**90.69391711769933%**. Ruff check/format (1744 files), mypy (362 source files),
+**90.6902734923994%**. Ruff check/format (1744 files), mypy (362 source files),
 compileall, pip check, and `git diff --check` passed. Hosted CI on the exact new
 head remains a separate required check. No real provider call, activation,
 protected-state mutation, or publication was performed.

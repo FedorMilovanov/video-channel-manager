@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import socket
+import subprocess
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -34,16 +35,8 @@ _DISPATCH_CLAIM_CREATION_LOCK = threading.Lock()
 
 
 def _register_dispatch_claim_creation(commit: str, envelope_json: str) -> _DispatchClaimCreation:
-    if re.fullmatch(r"[0-9a-f]{40}", commit) is None:
-        raise ValueError("claim creation requires the exact claim commit")
-    creation = _DispatchClaimCreation(
-        commit=commit,
-        envelope_sha256=hashlib.sha256(envelope_json.encode("utf-8")).hexdigest(),
-        _token=secrets.token_urlsafe(32),
-    )
-    with _DISPATCH_CLAIM_CREATION_LOCK:
-        _DISPATCH_CLAIM_CREATIONS[creation._token] = creation
-    return creation
+    """Fail-closed compatibility stub; never register a caller-supplied claim."""
+    raise ValueError("standalone dispatch claim creation is disabled; complete a protected claim transaction")
 
 
 def _consume_dispatch_claim_creation(creation: _DispatchClaimCreation, envelope_sha256: str) -> str:
@@ -375,17 +368,54 @@ def consume_dispatch_claim(
     return committed
 
 
-def _consume_dispatch_claim_with_creation(
-    root: Path, branch: str, claim: Path, envelope_json: str, expected_head: str, git: Git
-) -> _DispatchClaimCreation:
-    """Consume a claim and return its private, one-shot creation capability.
+def _system_git(root: Path, *args: str) -> str:
+    """Run the real Git transaction used to establish capability provenance.
 
-    The ordinary ``consume_dispatch_claim`` API still returns only the commit.
-    This variant is for the canonical quiz transaction, which must prove that
-    the same process won the protected claim before issuing a provider send.
+    Capability creation deliberately does not accept a caller-supplied Git
+    callback: a simulated commit or push response must never become send
+    authority.  The ordinary low-level API keeps its injectable runner for
+    isolated transaction tests, but returns only a commit.
     """
-    committed = consume_dispatch_claim(root, branch, claim, envelope_json, expected_head, git)
-    return _register_dispatch_claim_creation(committed, envelope_json)
+    try:
+        result = subprocess.run(
+            ["git", "-c", "core.longpaths=true", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError("dispatch claim Git operation unavailable; reconcile before retrying") from exc
+    if result.returncode != 0:
+        raise ValueError(f"dispatch claim Git {args[0]} failed; reconcile before retrying")
+    return result.stdout.strip()
+
+
+def _consume_dispatch_claim_with_creation(
+    root: Path, branch: str, claim: Path, envelope_json: str, expected_head: str, git: Git | None = None
+) -> _DispatchClaimCreation:
+    """Consume a real protected claim and return its one-shot capability.
+
+    There is intentionally no standalone registration function accepting a
+    commit and envelope.  The capability is registered only after this
+    transaction has won and verified the protected claim with the real Git
+    runner.  Replaying an existing claim therefore fails before a capability
+    can be obtained, and a caller-supplied fake Git callback cannot mint one.
+    The legacy ``git`` argument is accepted only for call-shape compatibility
+    and is deliberately ignored; it is never a source of provenance.
+    """
+    del git
+    committed = consume_dispatch_claim(root, branch, claim, envelope_json, expected_head, _system_git)
+    creation = _DispatchClaimCreation(
+        commit=committed,
+        envelope_sha256=hashlib.sha256(envelope_json.encode("utf-8")).hexdigest(),
+        _token=secrets.token_urlsafe(32),
+    )
+    with _DISPATCH_CLAIM_CREATION_LOCK:
+        _DISPATCH_CLAIM_CREATIONS[creation._token] = creation
+    return creation
 
 
 def verify_unclaimed_pre_send_intent(

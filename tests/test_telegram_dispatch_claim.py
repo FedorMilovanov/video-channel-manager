@@ -12,6 +12,7 @@ from threading import Barrier
 import pytest
 
 from video_channel_manager.telegram_dispatch_claim import (
+    _DispatchClaimCreation,
     _consume_dispatch_claim_creation,
     _discard_dispatch_claim_creation,
     claim_lease_document,
@@ -75,6 +76,40 @@ def test_fresh_clone_and_stale_clone_cannot_consume_existing_claim(repository):
         consume(fresh, BRANCH, fresh / CLAIM, ENVELOPE, git)
     with pytest.raises(ValueError, match="exact current remote state"):
         consume(stale, BRANCH, stale / CLAIM, ENVELOPE, git)
+
+
+def test_existing_claim_cannot_be_registered_through_private_creation_transaction(repository):
+    root = repository("first")
+    consume(root, BRANCH, root / CLAIM, ENVELOPE, git)
+    # A witness of an already committed claim is not a new transaction.  The
+    # private creation path must use the real Git transaction and fail before
+    # returning any capability, even when called directly.
+    with pytest.raises(ValueError, match="already claimed"):
+        _consume_dispatch_claim_with_creation(root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), git)
+
+
+def test_private_creation_ignores_a_simulated_git_callback(repository):
+    root = repository("first")
+
+    def simulated_git(_root: Path, *_args: str) -> str:
+        return "a" * 40
+
+    creation = _consume_dispatch_claim_with_creation(
+        root, BRANCH, root / CLAIM, ENVELOPE, git(root, "rev-parse", "HEAD"), simulated_git
+    )
+    assert creation.commit == git(root, "rev-parse", "HEAD")
+    assert creation.commit != "a" * 40
+    _discard_dispatch_claim_creation(creation)
+
+
+def test_forged_claim_creation_is_not_accepted_in_the_same_process():
+    forged = _DispatchClaimCreation(
+        commit="a" * 40,
+        envelope_sha256=hashlib.sha256(ENVELOPE.encode("utf-8")).hexdigest(),
+        _token="forged-not-registered",
+    )
+    with pytest.raises(ValueError, match="unknown or already consumed"):
+        _consume_dispatch_claim_creation(forged, forged.envelope_sha256)
 
 
 def test_claim_creation_capability_is_transaction_bound_and_one_shot(repository):
