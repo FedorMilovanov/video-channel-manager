@@ -974,12 +974,16 @@ def apply(
 
 
 def _git_run(repo_root: Path, args: Sequence[str]) -> str:
-    completed = subprocess.run(
-        ["git", "-C", str(repo_root), *args],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(repo_root), *args],
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"git command timed out ({' '.join(args)})") from exc
     if completed.returncode != 0:
         raise ValueError(f"git command failed ({' '.join(args)}): {completed.stderr.strip()}")
     return completed.stdout.strip()

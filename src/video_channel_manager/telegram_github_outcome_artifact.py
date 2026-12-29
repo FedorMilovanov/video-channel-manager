@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -416,7 +417,18 @@ def download_verified_provider_outcome(
     )
     outcome_bytes = verify_provider_outcome_archive(archive_bytes, proof)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(outcome_bytes)
+    with tempfile.NamedTemporaryFile(
+        mode="wb",
+        dir=output.parent,
+        prefix=f".{output.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as tmp:
+        tmp_path = Path(tmp.name)
+        tmp.write(outcome_bytes)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp_path, output)
 
 
 def validate_recovered_outcome(

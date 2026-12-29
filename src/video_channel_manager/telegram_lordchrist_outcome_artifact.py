@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,6 +17,7 @@ from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_lordchrist_outcome import LordchristProviderOutcome
 from video_channel_manager.telegram_models import DispatchEnvelope
 from video_channel_manager.telegram_state import load_dispatch, save_model
@@ -92,7 +94,7 @@ def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     try:
         with opener.open(request, timeout=30) as response:
-            payload = json.load(response)
+            payload = json.load(response, object_pairs_hook=unique_json_object)
     except Exception as exc:
         raise RuntimeError(f"GitHub Lordchrist outcome proof unavailable: {type(exc).__name__}") from exc
     if not isinstance(payload, dict):
@@ -416,7 +418,18 @@ def main() -> int:
     args.proof_output.parent.mkdir(parents=True, exist_ok=True)
     save_model(args.proof_output, proof)
     args.outcome_output.parent.mkdir(parents=True, exist_ok=True)
-    args.outcome_output.write_bytes(outcome_bytes)
+    with tempfile.NamedTemporaryFile(
+        mode="wb",
+        dir=args.outcome_output.parent,
+        prefix=f".{args.outcome_output.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as tmp:
+        tmp_path = Path(tmp.name)
+        tmp.write(outcome_bytes)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp_path, args.outcome_output)
     print(
         json.dumps(
             {

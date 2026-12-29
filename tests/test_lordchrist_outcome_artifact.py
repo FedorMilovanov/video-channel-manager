@@ -523,3 +523,11 @@ def test_lordchrist_outcome_artifact_safe_github_json_guards(monkeypatch: pytest
     )
     with pytest.raises(RuntimeError, match="proof unavailable: HTTPError"):
         artifact_module._safe_github_json("https://api.github.test/x", token="t")
+
+    monkeypatch.setattr(
+        artifact_module.urllib.request,
+        "build_opener",
+        _make_builder(_Opener(b'{"ok": 1, "ok": 2}')),
+    )
+    with pytest.raises(RuntimeError, match="proof unavailable: ValueError"):
+        artifact_module._safe_github_json("https://api.github.test/x", token="t")
