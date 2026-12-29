@@ -91,23 +91,44 @@ def test_fetch_builds_exact_compare_url(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_safe_request_returns_object(monkeypatch: pytest.MonkeyPatch) -> None:
     payload = _compare("identical", 0, 0)
-    monkeypatch.setattr(
-        lineage.urllib.request, "urlopen", lambda req, timeout=30: io.BytesIO(json.dumps(payload).encode())
-    )
+    seen_handlers: list[tuple[type, ...]] = []
+
+    class _Opener:
+        def open(self, req, timeout=30):
+            return io.BytesIO(json.dumps(payload).encode())
+
+    def _build(*handlers):
+        seen_handlers.append(tuple(type(h) for h in handlers))
+        return _Opener()
+
+    monkeypatch.setattr(lineage.urllib.request, "build_opener", _build)
     assert lineage._safe_github_json("https://api.github.com/test", token="token") == payload
+    assert seen_handlers == [(lineage.urllib.request.ProxyHandler, lineage._NoRedirectHandler)]
 
 
 def test_safe_request_wraps_network_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(req, timeout=30):
-        raise OSError("offline")
+    class _Opener:
+        def open(self, req, timeout=30):
+            raise OSError("offline")
 
-    monkeypatch.setattr(lineage.urllib.request, "urlopen", fail)
+    monkeypatch.setattr(lineage.urllib.request, "build_opener", lambda *_h: _Opener())
     with pytest.raises(MainLineageError, match="request failed: offline"):
         lineage._safe_github_json("https://api.github.com/test", token="token")
 
 
+def test_safe_request_refuses_redirects(monkeypatch: pytest.MonkeyPatch) -> None:
+    handler = lineage._NoRedirectHandler()
+    req = lineage.urllib.request.Request("https://api.github.com/test")
+    with pytest.raises(lineage.urllib.error.HTTPError, match="refused redirect"):
+        handler.redirect_request(req, None, 302, "Found", {}, "https://evil.example/steal")
+
+
 def test_fetch_rejects_non_object_payload(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(lineage.urllib.request, "urlopen", lambda req, timeout=30: io.BytesIO(b"[1]"))
+    class _Opener:
+        def open(self, req, timeout=30):
+            return io.BytesIO(b"[1]")
+
+    monkeypatch.setattr(lineage.urllib.request, "build_opener", lambda *_h: _Opener())
     with pytest.raises(MainLineageError, match="non-object"):
         lineage.fetch_main_lineage(
             api_url="https://api.github.com",
@@ -170,9 +191,12 @@ def test_module_entrypoint_returns_diagnostic_zero(
 ) -> None:
     payload = _compare("ahead", 1, 0)
     monkeypatch.setattr(sys, "argv", ["github_main_lineage", "--sha", SHA, "--token", "test-token"])
-    monkeypatch.setattr(
-        lineage.urllib.request, "urlopen", lambda req, timeout=30: io.BytesIO(json.dumps(payload).encode())
-    )
+
+    class _Opener:
+        def open(self, req, timeout=30):
+            return io.BytesIO(json.dumps(payload).encode())
+
+    monkeypatch.setattr(lineage.urllib.request, "build_opener", lambda *_h: _Opener())
     with pytest.raises(SystemExit, match="0"):
         runpy.run_path(str(Path(lineage.__file__)), run_name="__main__")
     assert '"diagnostic_only": true' in capsys.readouterr().out

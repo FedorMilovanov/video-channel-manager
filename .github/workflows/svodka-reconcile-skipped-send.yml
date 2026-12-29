@@ -220,6 +220,10 @@ jobs:
           run_id = os.environ["SOURCE_RUN_ID"]
           attempt = int(os.environ["SOURCE_RUN_ATTEMPT"])
 
+          class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  raise urllib.error.HTTPError(req.full_url, code, f"refused redirect ({msg})", headers, fp)
+
           def github_json(url: str) -> dict:
               request = urllib.request.Request(
                   url,
@@ -230,7 +234,8 @@ jobs:
                       "User-Agent": "video-channel-manager-svodka-reconciler",
                   },
               )
-              with urllib.request.urlopen(request, timeout=30) as response:
+              opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
+              with opener.open(request, timeout=30) as response:
                   return json.load(response)
 
           run = github_json(f"{api}/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}")

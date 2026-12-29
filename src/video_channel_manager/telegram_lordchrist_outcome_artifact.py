@@ -89,8 +89,9 @@ def _require_https_url(url: str, *, purpose: str = "API") -> str:
 def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
     _require_https_url(url)
     request = urllib.request.Request(url, headers=_github_headers(token))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with opener.open(request, timeout=30) as response:
             payload = json.load(response)
     except Exception as exc:
         raise RuntimeError(f"GitHub Lordchrist outcome proof unavailable: {type(exc).__name__}") from exc
@@ -109,7 +110,7 @@ def _bounded_read(response: Any, *, max_bytes: int) -> bytes:
 def _safe_github_bytes(url: str, *, token: str, max_bytes: int) -> bytes:
     _require_https_url(url)
     request = urllib.request.Request(url, headers=_github_headers(token))
-    opener = urllib.request.build_opener(_NoRedirect())
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     try:
         with opener.open(request, timeout=30) as response:
             return _bounded_read(response, max_bytes=max_bytes)

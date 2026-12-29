@@ -369,8 +369,10 @@ def test_lordchrist_artifact_cli_entrypoint_runs_without_network(
             return None
 
     class _RedirectingOpener:
-        def open(self, request: urllib.request.Request, timeout: int) -> None:
-            raise artifact_ref.redirect_error(request, storage_url)
+        def open(self, request: urllib.request.Request, timeout: int = 30) -> _JsonResponse:
+            if request.full_url.endswith("/zip"):
+                raise artifact_ref.redirect_error(request, storage_url)
+            return fake_urlopen(request, timeout)
 
     def fake_urlopen(request: urllib.request.Request, timeout: int = 30) -> _JsonResponse:
         url = request.full_url
