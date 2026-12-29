@@ -70,7 +70,7 @@ jobs:
       REVIEWED_PUBLICATION_ID: ${{ inputs.publication_id }}
       RECOVERY_DISPATCH_CONFIRM: ${{ inputs.confirm }}
       RECOVERY_CALENDAR_VERSION: "4"
-      APPROVED_CALENDAR_V4_SHA256: ${{ vars.LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256 }}
+      APPROVED_CALENDAR_V4_SHA256: f2a645f6349ea424b833716c0279c7cc0ec2af3113f7bd48d053b4f49e85548f
     steps:
       - name: Checkout current main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
