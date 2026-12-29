@@ -195,6 +195,7 @@ jobs:
 
       - name: Persist and verify claimed Telegraph intent before public mutation
         if: inputs.action == 'publish'
+        id: persist_page_claim
         shell: bash
         run: |
           set -euo pipefail
@@ -212,9 +213,59 @@ jobs:
           git -C "$state_dir" push origin HEAD:state/lordchrist-telegram
           remote_sha="$(git -C "$state_dir" ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
           [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Re-prove current main and claimed Telegraph intent
+        if: inputs.action == 'publish' && steps.persist_page_claim.outputs.intent_sha != ''
+        id: reprove_page
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTENT_SHA: ${{ steps.persist_page_claim.outputs.intent_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+          local_sha="$(git -C .state/lordchrist rev-parse HEAD)"
+          remote_sha="$(git -C .state/lordchrist ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
+          [[ "$local_sha" == "$INTENT_SHA" && "$local_sha" == "$remote_sha" ]] || exit 3
+
+      - name: Resolve blocked Telegraph pre-send claim
+        if: ${{ inputs.action == 'publish' && !cancelled() && steps.persist_page_claim.outputs.intent_sha != '' && steps.reprove_page.outcome != 'success' }}
+        shell: bash
+        env:
+          PYTHONPATH: src
+          PUBLICATION_ID: ${{ inputs.publication_id }}
+          MEDIA_BASE_URL: "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}"
+          LEDGER_PATH: ".state/lordchrist/content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
+          INTENT_SHA: ${{ steps.persist_page_claim.outputs.intent_sha }}
+        run: |
+          set -euo pipefail
+          state_dir=.state/lordchrist
+          [[ -z "$(git -C "$state_dir" status --porcelain=v1 --untracked-files=all)" ]] || {
+            echo "dirty protected state checkout; pre-send Telegraph abort refused" >&2
+            exit 3
+          }
+          [[ "$(git -C "$state_dir" rev-parse HEAD)" == "$INTENT_SHA" ]] || exit 3
+          [[ "$INTENT_SHA" == "$(git -C "$state_dir" ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)" ]] || exit 4
+          python -m video_channel_manager.lordchrist_telegraph_staged abort-page \
+            --publication-id "$PUBLICATION_ID" --media-base-url "$MEDIA_BASE_URL" \
+            --ledger "$LEDGER_PATH" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --github-sha "$GITHUB_SHA"
+          git -C "$state_dir" add -- content/telegram/lordchrist/telegraph-v1/publication-ledger.json
+          git -C "$state_dir" commit -m "Abort blocked Telegraph pre-send claim for run $GITHUB_RUN_ID/1"
+          local_sha="$(git -C "$state_dir" rev-parse HEAD)"
+          git -C "$state_dir" push --no-force origin HEAD:refs/heads/state/lordchrist-telegram
+          remote_sha="$(git -C "$state_dir" ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 4
+          echo "Pre-send reproof failed before Telegraph createPage; unclaimed state restored." >&2
+          exit 3
 
       - name: Send exactly one claimed Telegraph page
-        if: inputs.action == 'publish'
+        if: inputs.action == 'publish' && steps.reprove_page.outcome == 'success'
+        id: send_page
         shell: bash
         env:
           PYTHONPATH: src
@@ -225,33 +276,39 @@ jobs:
           LORDCHRIST_TELEGRAPH_ACCESS_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAPH_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
-          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
-          local_sha="$(git -C .state/lordchrist rev-parse HEAD)"
-          remote_sha="$(git -C .state/lordchrist ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
-          [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          set +e
           python -m video_channel_manager.lordchrist_telegraph_staged send-page \
             --publication-id "$PUBLICATION_ID" --media-base-url "$MEDIA_BASE_URL" \
             --ledger "$LEDGER_PATH" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
             --github-sha "$GITHUB_SHA" > artifacts/page-receipt.json
+          status=$?
+          set -e
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          [[ "$status" == "0" ]] || exit "$status"
 
       - name: Persist and verify Telegraph receipt before Telegram preparation
-        if: inputs.action == 'publish'
+        if: ${{ inputs.action == 'publish' && !cancelled() && steps.send_page.outputs.exit_code != '' }}
         shell: bash
+        env:
+          SEND_EXIT: ${{ steps.send_page.outputs.exit_code }}
         run: |
           set -euo pipefail
           state_dir=.state/lordchrist
           git -C "$state_dir" add -- content/telegram/lordchrist/telegraph-v1/publication-ledger.json
-          git -C "$state_dir" diff --cached --quiet && exit 3
+          if git -C "$state_dir" diff --cached --quiet; then
+            [[ "$SEND_EXIT" == "0" ]] && exit 3
+            exit "$SEND_EXIT"
+          fi
           git -C "$state_dir" commit -m "Record verified Telegraph page receipt for run $GITHUB_RUN_ID/1"
           local_sha="$(git -C "$state_dir" rev-parse HEAD)"
           git -C "$state_dir" push origin HEAD:state/lordchrist-telegram
           remote_sha="$(git -C "$state_dir" ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
           [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          [[ "$SEND_EXIT" == "0" ]] || exit "$SEND_EXIT"
 
       - name: Prepare durable Telegram dispatch claim
-        if: inputs.action == 'publish'
+        if: inputs.action == 'publish' && steps.send_page.outputs.exit_code == '0'
         shell: bash
         env:
           PYTHONPATH: src
@@ -268,6 +325,7 @@ jobs:
 
       - name: Persist and verify Telegram dispatch claim before public mutation
         if: inputs.action == 'publish'
+        id: persist_telegram_claim
         shell: bash
         run: |
           set -euo pipefail
@@ -279,9 +337,59 @@ jobs:
           git -C "$state_dir" push origin HEAD:state/lordchrist-telegram
           remote_sha="$(git -C "$state_dir" ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
           [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          echo "intent_sha=$local_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Re-prove current main and claimed Telegram dispatch
+        if: inputs.action == 'publish' && steps.persist_telegram_claim.outputs.intent_sha != ''
+        id: reprove_telegram
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTENT_SHA: ${{ steps.persist_telegram_claim.outputs.intent_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
+          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
+          local_sha="$(git -C .state/lordchrist rev-parse HEAD)"
+          remote_sha="$(git -C .state/lordchrist ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
+          [[ "$local_sha" == "$INTENT_SHA" && "$local_sha" == "$remote_sha" ]] || exit 3
+
+      - name: Resolve blocked Telegram pre-send claim
+        if: ${{ inputs.action == 'publish' && !cancelled() && steps.persist_telegram_claim.outputs.intent_sha != '' && steps.reprove_telegram.outcome != 'success' }}
+        shell: bash
+        env:
+          PYTHONPATH: src
+          PUBLICATION_ID: ${{ inputs.publication_id }}
+          MEDIA_BASE_URL: "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}"
+          LEDGER_PATH: ".state/lordchrist/content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
+          INTENT_SHA: ${{ steps.persist_telegram_claim.outputs.intent_sha }}
+        run: |
+          set -euo pipefail
+          state_dir=.state/lordchrist
+          [[ -z "$(git -C "$state_dir" status --porcelain=v1 --untracked-files=all)" ]] || {
+            echo "dirty protected state checkout; pre-send Telegram abort refused" >&2
+            exit 3
+          }
+          [[ "$(git -C "$state_dir" rev-parse HEAD)" == "$INTENT_SHA" ]] || exit 3
+          [[ "$INTENT_SHA" == "$(git -C "$state_dir" ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)" ]] || exit 4
+          python -m video_channel_manager.lordchrist_telegraph_staged abort-telegram \
+            --publication-id "$PUBLICATION_ID" --media-base-url "$MEDIA_BASE_URL" \
+            --ledger "$LEDGER_PATH" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --github-sha "$GITHUB_SHA"
+          git -C "$state_dir" add -- content/telegram/lordchrist/telegraph-v1/publication-ledger.json
+          git -C "$state_dir" commit -m "Abort blocked Telegram pre-send claim for run $GITHUB_RUN_ID/1"
+          local_sha="$(git -C "$state_dir" rev-parse HEAD)"
+          git -C "$state_dir" push --no-force origin HEAD:refs/heads/state/lordchrist-telegram
+          remote_sha="$(git -C "$state_dir" ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
+          [[ "$local_sha" == "$remote_sha" ]] || exit 4
+          echo "Pre-send reproof failed before Telegram send; page_published state preserved." >&2
+          exit 3
 
       - name: Send exactly one claimed Telegram post
-        if: inputs.action == 'publish'
+        if: inputs.action == 'publish' && steps.reprove_telegram.outcome == 'success'
+        id: send_telegram
         shell: bash
         env:
           PYTHONPATH: src
@@ -292,33 +400,39 @@ jobs:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         run: |
           set -euo pipefail
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 3
-          python -m video_channel_manager.telegram_github_quality_gate --workflow ci.yml --sha "$GITHUB_SHA"
-          local_sha="$(git -C .state/lordchrist rev-parse HEAD)"
-          remote_sha="$(git -C .state/lordchrist ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
-          [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          set +e
           python -m video_channel_manager.lordchrist_telegraph_staged send-telegram \
             --publication-id "$PUBLICATION_ID" --media-base-url "$MEDIA_BASE_URL" \
             --ledger "$LEDGER_PATH" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
             --github-sha "$GITHUB_SHA" > artifacts/telegram-receipt.json
+          status=$?
+          set -e
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          [[ "$status" == "0" ]] || exit "$status"
 
       - name: Persist verified terminal Telegram receipt
-        if: inputs.action == 'publish'
+        if: ${{ inputs.action == 'publish' && !cancelled() && steps.send_telegram.outputs.exit_code != '' }}
         shell: bash
+        env:
+          SEND_EXIT: ${{ steps.send_telegram.outputs.exit_code }}
         run: |
           set -euo pipefail
           state_dir=.state/lordchrist
           git -C "$state_dir" add -- content/telegram/lordchrist/telegraph-v1/publication-ledger.json
-          git -C "$state_dir" diff --cached --quiet && exit 3
+          if git -C "$state_dir" diff --cached --quiet; then
+            [[ "$SEND_EXIT" == "0" ]] && exit 3
+            exit "$SEND_EXIT"
+          fi
           git -C "$state_dir" commit -m "Verify terminal Telegram receipt for run $GITHUB_RUN_ID/1"
           local_sha="$(git -C "$state_dir" rev-parse HEAD)"
           git -C "$state_dir" push origin HEAD:state/lordchrist-telegram
           remote_sha="$(git -C "$state_dir" ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
           [[ "$local_sha" == "$remote_sha" ]] || exit 3
+          [[ "$SEND_EXIT" == "0" ]] || exit "$SEND_EXIT"
 
       - name: Upload preview / receipt artifacts
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lordchrist-telegraph-${{ github.run_id }}-${{ github.run_attempt }}

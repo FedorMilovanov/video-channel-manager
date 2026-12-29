@@ -1278,6 +1278,7 @@ def _proof_page(entry: dict[str, Any], payload: Any) -> None:
     response = httpx.get(
         f"https://api.telegra.ph/getPage/{path}?return_content=true",
         timeout=20,
+        follow_redirects=False,
     )
     response.raise_for_status()
     document = response.json()
