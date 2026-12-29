@@ -27,6 +27,10 @@ Before changing provider-facing, workflow, state, release, or artifact code, rea
 
 When the owner says `SHORTOREZ`, provides a video URL for finished-language editorial cutting, or asks to repeat the MacArthur «Божья воля» cutting workflow, **first read [docs/operations/shortorez-chat-workflow.md](docs/operations/shortorez-chat-workflow.md)**. This is a **direct chat-agent workflow through the authorized computer**, NOT the Telegram `/mode` `SHORTS FACTORY MAX`, a new translation job, or automatic platform publication. Reuse existing source-bound renderers, keep the selected source's audible language, and cover all worthwhile semantic units without a fixed five-Short limit. The separate [SHORTOREZ platform routing](docs/operations/shortorez-publication-routing.md) is a provider-inert follow-on, not the media editor.
 
+### Telegram Premium / Custom Emoji routing
+
+For cross-project Telegram editorial work involving Premium/Custom Emoji, first consult [the shared editorial rules](docs/operations/telegram-custom-emoji-editorial.md) and [the owner collection registry](docs/operations/telegram-custom-emoji-registry.json). Use is optional and project-specific contracts take precedence. Keep the shared owner collection separate from the Svodka-specific 67-ID verified catalog. Never infer sender eligibility or live rendering from registry membership; follow the documented capability gates and do not send a test post without explicit authorization.
+
 ### @lordchrist content routing
 
 For any task that researches, drafts, edits, formats, or hands off Telegram content for `@lordchrist` / «Господь Бог — Сила Моя», read `content/telegram/lordchrist/AGENTS.md` before using any old draft or example. That local contract routes to the current rich-editorial, quotation, and Android copy/paste standards and defines their precedence. Research drafts are evidence inputs, not presentation authority.
