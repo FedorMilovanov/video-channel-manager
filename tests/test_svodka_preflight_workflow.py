@@ -89,7 +89,7 @@ def test_svodka_quality_workflow_is_full_read_only_verification() -> None:
     assert "tests/test_telegram_github_quality_gate.py" in workflow
     assert "tests/test_telegram_github_outcome_artifact.py" in workflow
     assert "tests/test_telegram_publication_freshness.py" in workflow
-    assert "for sequence in $(seq 1 14)" in workflow
+    assert "for sequence in $(seq 1 10)" in workflow
     assert "svodka-review-candidate" in workflow
 
 
