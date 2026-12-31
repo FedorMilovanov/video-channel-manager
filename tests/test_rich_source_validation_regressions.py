@@ -163,3 +163,47 @@ def test_archived_canary_rejects_incomplete_attachment_set_before_dispatch() -> 
     with pytest.raises(ValueError, match="one-to-one onto the reviewed attachment set"):
         canary._replace_source_urls_with_attachments(payload, incomplete)
     assert payload["blocks"][0]["media"] == "https://assets.example.invalid/calvin.jpg"
+
+
+def test_rich_evidence_canonicalizes_telegram_normalization() -> None:
+    """Telegram strips block_id, merges plain text segments, and may return
+    bare-URL segments structured or flattened; evidence digests must match
+    (regression: NY akitu run 52947381732 landed may_exist on a live post)."""
+    from video_channel_manager.telegram_rich_provider import _rich_evidence_sha256
+
+    expected = {
+        "blocks": [
+            {"type": "heading", "block_id": "h1", "size": 1, "text": ["📜", " ", "Title"]},
+            {"type": "paragraph", "block_id": "p1", "text": "Source — https://example.com/a"},
+            {
+                "type": "paragraph",
+                "block_id": "p2",
+                "text": ["Body ", {"type": "italic", "text": "word"}, " tail"],
+            },
+        ]
+    }
+    returned = {
+        "blocks": [
+            {"type": "heading", "size": 1, "text": "📜 Title"},
+            {
+                "type": "paragraph",
+                "text": [
+                    "Source — ",
+                    {"type": "url", "text": "https://example.com/a", "url": "https://example.com/a"},
+                ],
+            },
+            {
+                "type": "paragraph",
+                "text": ["Body ", {"type": "italic", "text": "word"}, " tail"],
+            },
+        ]
+    }
+    assert _rich_evidence_sha256(expected, ()) == _rich_evidence_sha256(returned, ())
+
+
+def test_rich_evidence_still_detects_text_tampering() -> None:
+    from video_channel_manager.telegram_rich_provider import _rich_evidence_sha256
+
+    expected = {"blocks": [{"type": "paragraph", "block_id": "p1", "text": ["Hello ", "world"]}]}
+    tampered = {"blocks": [{"type": "paragraph", "text": "Hello mars"}]}
+    assert _rich_evidence_sha256(expected, ()) != _rich_evidence_sha256(tampered, ())

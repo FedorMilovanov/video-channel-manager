@@ -182,12 +182,39 @@ def _normalized_rich_evidence(value: dict[str, Any], provider_assigned_media_pat
     normalized = copy.deepcopy(value)
     selected_paths = frozenset(provider_assigned_media_paths)
 
+    def coalesce_segments(segments: list[Any]) -> list[Any]:
+        # Telegram merges adjacent plain-string text segments into one string
+        # (and unwraps single-segment text); mirror that canonical form here.
+        coalesced: list[Any] = []
+        for raw_segment in segments:
+            segment = raw_segment
+            if (
+                isinstance(segment, dict)
+                and segment.get("type") == "url"
+                and isinstance(segment.get("text"), str)
+                and segment.get("url") == segment["text"]
+            ):
+                # A bare-URL link segment carries no anchor beyond its target;
+                # Telegram may return it structured or merged into plain text.
+                segment = segment["text"]
+            if isinstance(segment, str) and coalesced and isinstance(coalesced[-1], str):
+                coalesced[-1] += segment
+            else:
+                coalesced.append(segment)
+        return coalesced
+
     def walk(candidate: Any, path: str) -> None:
         if isinstance(candidate, dict):
+            # block_id is a local-only identifier; Telegram never echoes it.
+            candidate.pop("block_id", None)
             block_type = candidate.get("type")
             media_field = _MEDIA_BLOCK_FIELDS.get(block_type) if isinstance(block_type, str) else None
             if path in selected_paths and media_field is not None and media_field in candidate:
                 candidate[media_field] = _provider_assigned_file_evidence(str(block_type), candidate[media_field])
+            text_value = candidate.get("text")
+            if isinstance(text_value, list):
+                segments = coalesce_segments(text_value)
+                candidate["text"] = segments[0] if len(segments) == 1 and isinstance(segments[0], str) else segments
             for key, child in candidate.items():
                 walk(child, f"{path}/{key}")
         elif isinstance(candidate, list):
