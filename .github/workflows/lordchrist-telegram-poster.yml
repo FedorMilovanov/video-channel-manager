@@ -24,7 +24,15 @@ on:
   schedule:
     # Historical archival successor (owner-approved 2026-12-26): the eight
     # remaining cycle-02 v3 publications, Mon/Wed/Sat 19:17 Europe/Moscow.
+    # Extra pre-fire attempts absorb measured GitHub cron delivery lag; the
+    # archival admission stays inert outside the 19:17-21:17 MSK freshness
+    # window, so early/late triggers never send out of slot.
+    - cron: "2 16 * * 1,3,6"
     - cron: "17 16 * * 1,3,6"
+    - cron: "32 16 * * 1,3,6"
+    - cron: "47 16 * * 1,3,6"
+    - cron: "17 17 * * 1,3,6"
+    - cron: "47 17 * * 1,3,6"
   # The retired quote-v4 lane and the v3 media canary job stay manual-only;
   # scheduled admission is bound to the exact historical-archival job below.
 
