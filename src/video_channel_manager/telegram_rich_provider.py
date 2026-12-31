@@ -461,6 +461,46 @@ def _validate_returned_file(value: Any, *, required_numeric: tuple[str, ...]) ->
             raise ValueError(f"returned rich media has invalid {field_name}")
 
 
+_LITERAL_HTML_TAG_RE = re.compile(
+    r"<\s*/?\s*(?:b|strong|i|em|u|s|strike|code|a|tg-emoji|tg-spoiler|blockquote|mark|sub|sup|br)\b",
+    re.IGNORECASE,
+)
+
+
+def _reject_literal_html_text(blocks: Any) -> None:
+    """Block-form RichText strings are plain text: Telegram never parses HTML
+    inside them, so a literal formatting tag would be published verbatim
+    (NY akitu msg30 shipped ``<b>`` as visible text). Fail closed instead.
+    ``pre`` / ``mathematical_expression`` subtrees carry literal code/math
+    and are exempt."""
+
+    def check_text(value: Any) -> None:
+        if isinstance(value, str):
+            if _LITERAL_HTML_TAG_RE.search(value):
+                raise ValueError("rich block text contains a literal HTML formatting tag")
+        elif isinstance(value, list):
+            for segment in value:
+                check_text(segment)
+        elif isinstance(value, dict):
+            inner = value.get("text")
+            if isinstance(inner, (str, list)):
+                check_text(inner)
+
+    def walk(node: Any, *, literal_subtree: bool) -> None:
+        if isinstance(node, dict):
+            literal = literal_subtree or node.get("type") in {"pre", "mathematical_expression"}
+            for key, child in node.items():
+                if not literal and key in {"text", "summary", "credit"}:
+                    check_text(child)
+                else:
+                    walk(child, literal_subtree=literal)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child, literal_subtree=literal_subtree)
+
+    walk(blocks, literal_subtree=False)
+
+
 def _validate_input_rich_message(value: dict[str, Any]) -> None:
     allowed = {"html", "markdown", "blocks", "media", "is_rtl", "skip_entity_detection"}
     unexpected = set(value) - allowed
@@ -478,6 +518,7 @@ def _validate_input_rich_message(value: dict[str, Any]) -> None:
         raise ValueError("InputRichMessage blocks must be a non-empty list")
     else:
         _validate_block_tree(value["blocks"], outgoing=True)
+        _reject_literal_html_text(value["blocks"])
 
     for flag in ("is_rtl", "skip_entity_detection"):
         if flag in value and not isinstance(value[flag], bool):
@@ -529,6 +570,7 @@ def _validate_expected_rich_message(value: dict[str, Any]) -> None:
     if not isinstance(value.get("blocks"), list) or not value["blocks"]:
         raise ValueError("expected RichMessage must contain a non-empty blocks list")
     _validate_block_tree(value["blocks"], outgoing=False)
+    _reject_literal_html_text(value["blocks"])
     if "is_rtl" in value and not isinstance(value["is_rtl"], bool):
         raise ValueError("expected RichMessage is_rtl must be a boolean")
     _canonical_json(value)

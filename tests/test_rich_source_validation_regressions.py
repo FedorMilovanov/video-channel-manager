@@ -207,3 +207,19 @@ def test_rich_evidence_still_detects_text_tampering() -> None:
     expected = {"blocks": [{"type": "paragraph", "block_id": "p1", "text": ["Hello ", "world"]}]}
     tampered = {"blocks": [{"type": "paragraph", "text": "Hello mars"}]}
     assert _rich_evidence_sha256(expected, ()) != _rich_evidence_sha256(tampered, ())
+
+
+def test_provider_rejects_literal_html_in_block_text() -> None:
+    """Fail closed: literal HTML tags inside block-form RichText strings
+    would be published verbatim by Telegram (akitu msg30). Pre/code
+    subtrees carry literal text and stay exempt."""
+    import pytest
+
+    from video_channel_manager.telegram_rich_provider import _reject_literal_html_text
+
+    with pytest.raises(ValueError, match="literal HTML"):
+        _reject_literal_html_text([{"type": "paragraph", "text": "Уже <b>4000 лет</b> назад"}])
+    with pytest.raises(ValueError, match="literal HTML"):
+        _reject_literal_html_text([{"type": "paragraph", "text": ["ok ", {"type": "bold", "text": "x <i>y</i>"}]}])
+    _reject_literal_html_text([{"type": "pre", "text": "<b>literal code</b>"}])
+    _reject_literal_html_text([{"type": "paragraph", "text": [{"type": "bold", "text": "clean"}]}])

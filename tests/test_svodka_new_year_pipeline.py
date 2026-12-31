@@ -459,3 +459,17 @@ def test_cli_media_proof_and_send_dispatch_without_ledger(tmp_path: Path, monkey
         )
         == 0
     )
+
+
+def test_build_document_has_no_literal_html_and_premium_digit_glyphs(release: dict) -> None:
+    """Regression: NY rich documents must never carry literal HTML tags in
+    block text (Telegram renders them verbatim), and numbered section
+    headings use premium-style circled digit glyphs, not flat keycaps."""
+    item = next(entry for entry in release["items"] if entry["publication_id"] == FIRST_ID)
+    document, _render, _article = ny.build_document(ROOT, release, item)
+    serialized = json.dumps(document.input_rich_message, ensure_ascii=False)
+    assert "<b>" not in serialized
+    assert "<i>" not in serialized
+    assert '"bold"' in serialized
+    assert "❶" in serialized
+    assert "1️⃣" not in serialized

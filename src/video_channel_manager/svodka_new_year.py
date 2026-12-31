@@ -119,6 +119,19 @@ def _target(root: Path, release: dict[str, Any]) -> TelegramRichTargetBinding:
     )
 
 
+_PREMIUM_DIGIT_GLYPHS = {
+    1: "❶",
+    2: "❷",
+    3: "❸",
+    4: "❹",
+    5: "❺",
+    6: "❻",
+    7: "❼",
+    8: "❽",
+    9: "❾",
+}
+
+
 def _prepend(text: RichTextContent, *prefix: RichTextNode) -> RichTextContent:
     rest = text if isinstance(text, tuple) else (text,)
     return cast(RichTextContent, tuple(prefix) + rest)
@@ -140,8 +153,12 @@ def _decorate(article: RichArticleDocument, catalog_path: Path, role: str) -> Ri
             section += 1
             if section > 9:
                 raise ValueError("more than nine numbered sections")
-            item = catalog.item_for_digit(section, style="primary")
-            digit = item.fallback_emoji
+            catalog.item_for_digit(section, style="primary")  # digit must exist in the catalog
+            # Premium custom-emoji digit IDs exist in the catalog, but the Bot
+            # API only allows custom_emoji entities from bots with a Fragment
+            # username, and this channel bot has none. Emit the premium-style
+            # heavy circled Unicode digit instead of the flat keycap fallback.
+            digit = _PREMIUM_DIGIT_GLYPHS[section]
             blocks.append(block.model_copy(update={"text": _prepend(block.text, digit, " ")}))
         else:
             blocks.append(block)

@@ -201,7 +201,7 @@ def _block_quote(block_id: str, html: str, attribution: str) -> RichBlockPullQuo
     text = _parse_inline_html(html)
     if not text:
         raise SvodkaRichLoadError(f"quote block {block_id} has no visible text")
-    credit: RichTextContent | None = attribution if attribution else None
+    credit: RichTextContent | None = _parse_inline_html(attribution) if attribution else None
     return RichBlockPullQuote(block_id=block_id, text=text, credit=credit)
 
 
@@ -212,7 +212,7 @@ def _block_list(block_id: str, items: list[str], *, ordered: bool) -> RichBlockL
             raise SvodkaRichLoadError(f"list block {block_id} contains an empty item")
         rich_items.append(
             RichListItem(
-                blocks=(RichBlockParagraph(block_id=f"{block_id}-item-{index}", text=item),),
+                blocks=(RichBlockParagraph(block_id=f"{block_id}-item-{index}", text=_parse_inline_html(item)),),
                 label_type="1" if ordered else None,
             )
         )
@@ -224,11 +224,11 @@ def _build_blocks(payload: dict[str, Any]) -> tuple[object, ...]:
     title = payload.get("title")
     if not isinstance(title, str) or not title.strip():
         raise SvodkaRichLoadError("rich-v1 record has no title")
-    blocks.append(RichBlockHeading(block_id="h-title", text=title, size=1))
+    blocks.append(RichBlockHeading(block_id="h-title", text=_parse_inline_html(title), size=1))
 
     lead = payload.get("lead")
     if isinstance(lead, str) and lead.strip():
-        blocks.append(RichBlockParagraph(block_id="p-lead", text=lead))
+        blocks.append(RichBlockParagraph(block_id="p-lead", text=_parse_inline_html(lead)))
 
     sections = payload.get("sections")
     if not isinstance(sections, list) or not sections:
@@ -241,7 +241,7 @@ def _build_blocks(payload: dict[str, Any]) -> tuple[object, ...]:
             raise SvodkaRichLoadError("rich-v1 section has no section_id")
         heading = section.get("heading")
         if isinstance(heading, str) and heading.strip():
-            blocks.append(RichBlockHeading(block_id=f"h-{section_id}", text=heading, size=2))
+            blocks.append(RichBlockHeading(block_id=f"h-{section_id}", text=_parse_inline_html(heading), size=2))
         section_blocks = section.get("blocks")
         if not isinstance(section_blocks, list):
             raise SvodkaRichLoadError(f"section {section_id} has no blocks")
@@ -277,7 +277,7 @@ def _build_blocks(payload: dict[str, Any]) -> tuple[object, ...]:
         tagline = footer.get("tagline")
         hashtags = footer.get("hashtags")
         if isinstance(tagline, str) and tagline.strip():
-            blocks.append(RichBlockParagraph(block_id="p-footer", text=tagline))
+            blocks.append(RichBlockParagraph(block_id="p-footer", text=_parse_inline_html(tagline)))
         if isinstance(hashtags, list) and hashtags:
             hashtag_nodes: list[RichTextNode] = ["\n"]
             for index, raw_tag in enumerate(hashtags):
