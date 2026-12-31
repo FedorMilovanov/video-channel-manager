@@ -25,8 +25,8 @@ RECONCILE_OUTCOME_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/svodka-reconci
 NEW_YEAR_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/svodka-new-year-publisher.yml"
 PROFILE_PATH = REPOSITORY_ROOT / "content/telegram/channels/svodka.json"
 BINDING_PATH = REPOSITORY_ROOT / "content/telegram/channels/svodka-target-binding.json"
-QUEUE_PATH = REPOSITORY_ROOT / "content/telegram/svodka/draft-14-posts-2026-08.json"
-APPROVAL_PATH = REPOSITORY_ROOT / "content/telegram/svodka/release-approval-2026-08.json"
+QUEUE_PATH = REPOSITORY_ROOT / "content/telegram/svodka/august-tail/draft-10-august-tail.json"
+APPROVAL_PATH = REPOSITORY_ROOT / "content/telegram/svodka/august-tail/release-approval.json"
 
 RELEASE_STATE_WRITER_WORKFLOWS = (
     SKIP_EXPIRED_WORKFLOW,
@@ -45,7 +45,7 @@ def _workflow(path: Path) -> str:
 
 
 def _assert_materialized_release_contract(workflow: str) -> None:
-    assert "release-approval-2026-08.json" in workflow
+    assert "august-tail/release-approval.json" in workflow
     assert "video_channel_manager.svodka_approval_cli" in workflow
     assert '--approval "$APPROVAL_PATH"' in workflow
     assert "RELEASE_PATH: .runtime/svodka-approved-release.json" in workflow
@@ -110,7 +110,7 @@ def test_canary_is_exact_fresh_manual_dispatch_with_durable_intent_first() -> No
     assert "CANARY:$REQUESTED_PUBLICATION_ID:$REQUESTED_DIGEST" in workflow
     _assert_materialized_release_contract(workflow)
     _assert_dual_current_main_quality(workflow)
-    assert "MAX_PUBLICATION_LAG_MINUTES: 120" in workflow
+    assert "MAX_PUBLICATION_LAG_MINUTES: 360" in workflow
     assert "Require fresh strict-next canary window" in workflow
     assert "telegram_publication_freshness next" in workflow
     assert '--publication-id "$REQUESTED_PUBLICATION_ID"' in workflow
@@ -170,7 +170,7 @@ def test_legacy_scheduler_is_manual_recovery_only_and_still_fail_closed() -> Non
     assert 'entry.dispatch_mode == "manual"' in workflow
     assert 'entry.provider_effect == "verified"' in workflow
     assert "steps.canary.outputs.ready == 'true'" in workflow
-    assert "MAX_PUBLICATION_LAG_MINUTES: 120" in workflow
+    assert "MAX_PUBLICATION_LAG_MINUTES: 360" in workflow
     assert "telegram_publication_freshness next" in workflow
     assert "steps.freshness.outputs.fresh == 'true'" in workflow
 
