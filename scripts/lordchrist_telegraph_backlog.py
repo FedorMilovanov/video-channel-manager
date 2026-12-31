@@ -290,11 +290,44 @@ def _unavailable_lane(reason: str) -> dict[str, Any]:
     return {"source_status": reason}
 
 
+def _historical_expiry_note(row: dict[str, Any], today: date) -> bool:
+    """An elapsed date with an operator note stays blocked, never a skip or authority to replay."""
+    stamp = row.get("scheduled_date_moscow")
+    note = row.get("error")
+    if not isinstance(stamp, str) or not isinstance(note, str):
+        return False
+    try:
+        day = date.fromisoformat(stamp)
+    except ValueError:
+        return False
+    if day >= today or stamp != day.isoformat() or not note.startswith(f"slot_expired_no_backfill: {stamp} 19:17 MSK "):
+        return False
+    identity = {"publication_id", "sequence", "scheduled_date_moscow", "state", "provider_effect", "error"}
+    evidence = {
+        "dispatch_mode",
+        "workflow_run_id",
+        "workflow_run_attempt",
+        "github_sha",
+        "document_sha256",
+        "intent_created_at_utc",
+        "published_at_utc",
+        "message_id",
+        "message_url",
+    }
+    # Neither a partial row nor a new field implying an attempt may be hidden by the note.
+    return (
+        _positive_int(row.get("sequence"))
+        and row.keys() == identity | evidence
+        and all(row[name] is None for name in evidence)
+    )
+
+
 def _summarize_entries_dict(
     entries: dict[str, Any],
     *,
     channel: str,
     retired_publication_ids: frozenset[str] = frozenset(),
+    archival_day: date | None = None,
 ) -> dict[str, Any]:
     counts = dict.fromkeys(("published", "pending", "skipped", "blocked", "ambiguous", "retired"), 0)
     diagnostics: dict[str, str] = {}
@@ -308,6 +341,7 @@ def _summarize_entries_dict(
     review_ids: list[str] = []
     unknown_ids: list[str] = []
     expired_skips: list[str] = []
+    annotated_expirations: list[str] = []
     pending_dates: list[str] = []
     pending_undated = 0
     for pid, entry in entries.items():
@@ -371,7 +405,11 @@ def _summarize_entries_dict(
             if latest is None or stamp > latest:
                 latest = stamp
         elif state == "pending" and effect == "impossible":
-            if entry.get("message_id") is not None or entry.get("message_url") is not None:
+            if archival_day is not None and _historical_expiry_note(entry, archival_day):
+                counts["blocked"] += 1
+                review_ids.append(pid)
+                annotated_expirations.append(pid)
+            elif entry.get("message_id") is not None or entry.get("message_url") is not None:
                 counts["ambiguous"] += 1
                 diagnostics[pid] = "pending_receipt_has_provider_identity"
             elif any(
@@ -451,6 +489,7 @@ def _summarize_entries_dict(
         "published_messages": published_ids,
         "published_dates_moscow": sorted(published_dates),
         "expired_skips": expired_skips,
+        **({"annotated_expirations": annotated_expirations} if annotated_expirations else {}),
         "source_status": "invalid_entries" if diagnostics else "complete",
         "diagnostics": diagnostics,
         "latest_published_on_moscow": latest.astimezone(MOSCOW).date().isoformat() if latest else None,
@@ -810,7 +849,12 @@ def _lane_summary(
         if recorded is not None:
             for pid in recorded - entries.keys():
                 entries[pid] = None
-    stats = _summarize_entries_dict(entries, channel=channel, retired_publication_ids=retired_publication_ids)
+    stats = _summarize_entries_dict(
+        entries,
+        channel=channel,
+        retired_publication_ids=retired_publication_ids,
+        archival_day=today if path == HISTORICAL_LEDGER_PATH and channel == "@lordchrist" else None,
+    )
     if path == MILOVI_FEED_INDEX_PATH:
         if recorded is None:
             stats["source_status"] = "inventory_unavailable"
@@ -2338,7 +2382,7 @@ def _render_lane(label: str, stats: dict[str, Any]) -> str:
     last = stats.get("latest_published_on_moscow") or "-"
     retired_note = f", retired={stats['retired']}" if stats.get("retired") else ""
     diagnostics = stats.get("diagnostics", {})
-    for field in ("review_ids", "unknown_ids"):
+    for field in ("review_ids", "unknown_ids", "annotated_expirations"):
         if stats.get(field):
             lifecycle_note += f", {field}={','.join(stats[field])}"
     detail = f", invalid_ids={','.join(sorted(diagnostics))}" if diagnostics else ""

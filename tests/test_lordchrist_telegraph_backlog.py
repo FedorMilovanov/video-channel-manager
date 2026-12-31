@@ -2167,3 +2167,63 @@ def test_live_charnock_recovery_respects_v4_and_retains_hold():
         assert row["report_calendar_version"] == 4
     assert calendar["lordchrist-telegraph-charnock-13"]["report_calendar_version"] == 3
     assert "report_calendar_version" not in calendar["lordchrist-telegraph-charnock-09"]
+
+
+def test_archival_expiry_note_is_a_hold_not_a_receipt_or_a_resend(tmp_path, monkeypatch):
+    row = dict(
+        publication_id="archival",
+        sequence=2,
+        scheduled_date_moscow="2026-12-30",
+        state="pending",
+        provider_effect="impossible",
+        dispatch_mode=None,
+        workflow_run_id=None,
+        workflow_run_attempt=None,
+        github_sha=None,
+        document_sha256=None,
+        intent_created_at_utc=None,
+        published_at_utc=None,
+        message_id=None,
+        message_url=None,
+        error="slot_expired_no_backfill: 2026-12-30 19:17 MSK window missed",
+    )
+    schema = "video-channel-manager.telegram-historical-production-ledger"
+    doc = dict(
+        schema_name=schema,
+        schema_version=1,
+        project_key="lord-god-strength",
+        channel_username="@lordchrist",
+        entries={"archival": row},
+    )
+    monkeypatch.setattr(backlog, "_read_optional_json_from_ref", lambda *_: doc)
+
+    def inspect_note(path=backlog.HISTORICAL_LEDGER_PATH, today=date(2027, 1, 1)):
+        return backlog._lane_summary(
+            tmp_path, "HEAD", path, project="lord-god-strength", channel="@lordchrist", schema=schema, today=today
+        )
+
+    result = inspect_note()
+    assert result["blocked"] == 1 and result["published"] == result["pending"] == result["skipped"] == 0
+    assert result["review_ids"] == result["annotated_expirations"] == ["archival"]
+    assert result["ambiguous"] == 0 and result["source_status"] == "complete"
+    assert row["state"] == "pending"
+    assert "annotated_expirations=archival" in backlog._render_lane("historical", result)
+    assert inspect_note(path=backlog.SHORTS_V1_LEDGER_PATH)["ambiguous"] == 1
+    assert inspect_note(today=date(2026, 12, 30))["ambiguous"] == 1
+    for change in (
+        {"sequence": True},
+        {"workflow_run_id": "1"},
+        {"document_sha256": "a"},
+        {"message_url": "unexpected"},
+        {"published_at_utc": "2026-12-30T16:30:00Z"},
+        {"intent_id": "new evidence"},
+        {"scheduled_date_moscow": "2026-12-29"},
+        {"scheduled_date_moscow": "bad-date"},
+        {"scheduled_date_moscow": None},
+        {"error": "timeout"},
+        {"provider_effect": "may_exist"},
+    ):
+        doc["entries"]["archival"] = {**row, **change}
+        assert inspect_note()["ambiguous"] == 1, change
+    doc["entries"]["archival"] = {k: v for k, v in row.items() if k != "workflow_run_attempt"}
+    assert inspect_note()["ambiguous"] == 1
