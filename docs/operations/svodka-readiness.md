@@ -11,8 +11,8 @@ Last reviewed: 2026-08-11 after PR #301 on `main@bca9a5de29b4c5480db4cdd7c1f09af
 - canonical pilot queue: `content/telegram/svodka/draft-14-posts-2026-08.json`
 - canonical release id: `svodka-pilot-2026-08`
 - canonical review candidate artifact: `svodka-review-candidate`
-- approval receipt: `content/telegram/svodka/release-approval-2026-08.json`
-- approved release digest: `sha256:959a42e914acedc6969550ba842a12d1a2b174c940497d8a98f4ab8e2e63cdce`
+- approval receipt: `content/telegram/svodka/august-tail/release-approval.json`
+- approved release digest: `sha256:f76bab7ec21de89599a9176cdd5b84ecadb12ac3504e3db916d9fc5a952d385b`
 - state branch: `state/svodka-telegram`
 - publication ledger path on the state branch: `content/telegram/svodka/publication-ledger.json`
 - current profile gate: see [`channel-write-authority.json`](channel-write-authority.json) (the flag is compared with the profile by a test, so this page does not restate it)
