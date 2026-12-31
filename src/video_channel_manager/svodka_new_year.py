@@ -827,7 +827,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     # media-proof and send carry no --ledger argument; only load the ledger
     # for commands that bind one (regression: publish lane died here).
-    ledger: dict[str, Any] = {}
+    ledger = {}
     if args.cmd not in {"media-proof", "send"}:
         ledger = load_ledger(args.ledger, release)
     if args.cmd == "status":
