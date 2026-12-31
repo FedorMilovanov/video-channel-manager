@@ -9,8 +9,8 @@
     "svodka-rich-ny-akitu": {
       "publication_id": "svodka-rich-ny-akitu",
       "scheduled_at": "2026-12-30T10:00:00+03:00",
-      "state": "intent",
-      "provider_effect": "impossible",
+      "state": "may_exist",
+      "provider_effect": "may_exist",
       "dispatch_mode": "manual",
       "workflow_run_id": "52947381732",
       "workflow_run_attempt": "1",
@@ -18,7 +18,7 @@
       "message_id": null,
       "message_url": null,
       "published_at_utc": null,
-      "error": null
+      "error": "Telegram did not return the complete exact rich structure required by the expected document"
     },
     "svodka-rich-ny-quiz-akitu": {
       "publication_id": "svodka-rich-ny-quiz-akitu",
