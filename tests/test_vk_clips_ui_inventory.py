@@ -427,3 +427,81 @@ def test_playwright_probe_scroll_loop_and_cli_roundtrip(tmp_path: Path, monkeypa
     )
     assert clips_ui_inventory.main() == 2
     assert json.loads(err_out.read_text(encoding="utf-8"))["status"] == "failed_before_inventory"
+
+
+def test_ui_routes_do_not_turn_foreign_recommendations_or_tracking_into_clips():
+    hrefs = [
+        "https://vk.com/clip-777_5?ref=clip-68859909_191",
+        "https://outside.invalid/clip-68859909_192",
+        "https://vk.com/clip-68859909_0",
+        "https://vk.com/clip-68859909_193extra",
+        "https://vk.com/query#clip-68859909_194",
+        "https://vk.com/?z=clip-68859909_195&z=clip-68859909_196",
+        "https://vk.com@outside.invalid/clip-68859909_197",
+        "https://[broken/clip-68859909_198",
+        "/clip-68859909_199?z=clip-68859909_200",
+        "https://m.vk.com/clips?z=clip-68859909_201%2Ffeed&track=secret",
+        "https://vkvideo.ru/@milovi_cake/clip-68859909_202/",
+        "https://vk.ru/clips?z=not-a-clip",
+    ]
+    records: dict[str, dict[str, Any]] = {}
+    foreign: set[str] = set()
+    clips_ui_inventory._merge_dom_rows(
+        [None, *({"href": href} for href in hrefs)],
+        owner_id=MILOVI_OWNER_ID,
+        target_records=records,
+        foreign_remote_ids=foreign,
+    )
+    assert set(records) == {"-68859909_199", "-68859909_201", "-68859909_202"}
+    assert foreign == {"-777_5"}
+    assert "secret" not in repr(records)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"owner_id": -777},
+        {"remote_id": "-68859909_fake"},
+        {"remote_id": "-68859909_10"},
+        {"video_id": True},
+        {"video_id": 0},
+        {"type": "video"},
+        {"is_native_clip": False},
+    ],
+)
+def test_inconsistent_rows_cannot_inflate_the_coverage_counter(monkeypatch, change):
+    row = clips_ui_inventory._new_record(owner_id=MILOVI_OWNER_ID, video_id=9)
+    monkeypatch.setattr(clips_ui_inventory, "_run_playwright_probe", lambda **_: {"clips": [{**row, **change}]})
+    with pytest.raises(ValueError, match="browser probe"):
+        build_vk_clips_ui_inventory(
+            project_key="milovi-cake", community_id=MILOVI_COMMUNITY_ID, owner_id=MILOVI_OWNER_ID
+        )
+
+
+@pytest.mark.parametrize("clips", [None, [None], "duplicate"])
+def test_probe_requires_distinct_visible_rows(monkeypatch, clips):
+    if clips == "duplicate":
+        row = clips_ui_inventory._new_record(owner_id=MILOVI_OWNER_ID, video_id=9)
+        clips = [row, row.copy()]
+    monkeypatch.setattr(clips_ui_inventory, "_run_playwright_probe", lambda **_: {"clips": clips})
+    with pytest.raises(ValueError, match="browser probe"):
+        build_vk_clips_ui_inventory(
+            project_key="milovi-cake", community_id=MILOVI_COMMUNITY_ID, owner_id=MILOVI_OWNER_ID
+        )
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"community_id": 777},
+        {"owner_id": -777},
+        {"required_remote_ids": ["-68859909_０１１"]},
+        {"required_remote_ids": ["-68859909_09"]},
+        {"required_remote_ids": [KNOWN_SHREK_CLIP, KNOWN_SHREK_CLIP]},
+    ],
+)
+def test_bad_identity_is_rejected_before_browsing(monkeypatch, overrides):
+    args = dict(project_key="milovi-cake", community_id=MILOVI_COMMUNITY_ID, owner_id=MILOVI_OWNER_ID)
+    monkeypatch.setattr(clips_ui_inventory, "_run_playwright_probe", lambda **_: pytest.fail("unexpected browser"))
+    with pytest.raises(ValueError):
+        build_vk_clips_ui_inventory(**(args | overrides))
