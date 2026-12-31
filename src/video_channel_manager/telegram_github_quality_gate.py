@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import time
@@ -64,7 +65,7 @@ def select_successful_quality_run(
 
     # Never fall back to an older green proof while a newer run is red or
     # unfinished. A rerun keeps its id; its attempt is part of the proof.
-    total = payload.get("total_count", len(runs))
+    total = payload.get("total_count")
     if type(total) is not int or total != len(runs):
         raise ValueError("incomplete GitHub quality run inventory")
     expected_path = f".github/workflows/{workflow_file}"
@@ -116,10 +117,10 @@ def require_successful_quality_run(
         raise ValueError("quality gate requires an exact workflow filename")
     if not token.strip():
         raise ValueError("quality gate requires GitHub Actions read credentials")
-    if wait_seconds < 0:
-        raise ValueError("quality gate wait_seconds must be non-negative")
-    if poll_seconds <= 0:
-        raise ValueError("quality gate poll_seconds must be positive")
+    if not math.isfinite(wait_seconds) or wait_seconds < 0:
+        raise ValueError("quality gate wait_seconds must be finite and non-negative")
+    if not math.isfinite(poll_seconds) or poll_seconds <= 0:
+        raise ValueError("quality gate poll_seconds must be finite and positive")
 
     main_ref_url = f"{api_url.rstrip('/')}/repos/{repository}/git/ref/heads/main"
     encoded_workflow = urllib.parse.quote(workflow_file, safe="")
