@@ -1,5 +1,7 @@
 """Offline checks for the optional editorial inventory. No Telegram credentials required."""
 
+import gzip
+import hashlib
 import json
 import re
 from datetime import date
@@ -64,3 +66,35 @@ def test_public_previews_match_exact_pack_and_id() -> None:
         assert row["usage_ru"].strip()
         assert row["evidence"] == "public_pack_listing_and_id_matched_thumbnail"
         assert row["bot_api_verified"] is False
+
+
+def test_original_emoji_artwork_is_complete_and_separate_from_telegram_ids() -> None:
+    root = REGISTRY.parent / "telegram-emoji-art/ink-and-lyre"
+    index = json.loads((root / "index.json").read_text(encoding="utf-8"))
+    assert index["status"] == "unpublished"
+    assert index["provider_write_performed"] is False
+    assert "custom_emoji_id" not in json.dumps(index)
+    formats = {"line": "tgs", "cut": "tgs", "duet": "tgs", "animated": "webm", "static": "webp"}
+    assert set(index["styles"]) == set(formats)
+    assert len({item["key"] for item in index["items"]}) == len(index["items"]) > 0
+    digests = set()
+    for item in index["items"]:
+        assert set(item["files"]) == set(formats)
+        for style, version in item["files"].items():
+            ext = formats[style]
+            key = re.escape(item["key"])
+            assert re.fullmatch(rf"{style}/[0-9]+-{key}\.{ext}", version["path"])
+            data = (root / version["path"]).read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            assert digest == version["sha256"] and digest not in digests
+            digests.add(digest)
+            if ext == "tgs":
+                assert len(data) <= 64 * 1024
+                doc = json.loads(gzip.decompress(data))
+                assert (doc["w"], doc["h"], doc["fr"]) == (512, 512, 60)
+                assert 0 < doc["op"] - doc["ip"] <= 3 * doc["fr"]
+                assert not doc["assets"] and all(layer["ty"] == 4 for layer in doc["layers"])
+            elif ext == "webm":
+                assert data.startswith(b"\x1a\x45\xdf\xa3") and len(data) <= 256 * 1024
+            else:
+                assert data.startswith(b"RIFF") and data[8:12] == b"WEBP"
