@@ -16,6 +16,7 @@ import re
 import shutil
 import tempfile
 import time
+import urllib.parse
 from dataclasses import replace
 from datetime import date, datetime
 from html.parser import HTMLParser
@@ -1010,9 +1011,10 @@ class _PublicWidgetEvidence(HTMLParser):
         re.IGNORECASE,
     )
 
-    def __init__(self, expected_post: str) -> None:
+    def __init__(self, expected_post: str, final_path: str = "") -> None:
         super().__init__(convert_charrefs=True)
         self.expected_post = expected_post
+        self.final_path = final_path
         self.stack: list[tuple[str, bool, bool, bool]] = []
         self.posts: list[str] = []
         self.links: set[str] = set()
@@ -1091,9 +1093,27 @@ class _PublicWidgetEvidence(HTMLParser):
 
 
 def _public_widget(*, message_id: int, timeout: int) -> _PublicWidgetEvidence:
-    response = httpx.get(f"https://t.me/lordchrist/{message_id}?embed=1", timeout=timeout, follow_redirects=False)
-    response.raise_for_status()
-    evidence = _PublicWidgetEvidence(f"lordchrist/{message_id}")
+    url = f"https://t.me/lordchrist/{message_id}?embed=1"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/148 Safari/537.36",
+    }
+    response = httpx.get(url, timeout=timeout, follow_redirects=False, headers=headers)
+    # Telegram serves the deleted-post embed to non-browser clients as a
+    # same-host redirect instead of the error document. Follow at most three
+    # t.me hops manually so the strict parser still judges only the final
+    # embed HTML; cross-host or excessive redirects stay unfed (unknown).
+    for _ in range(3):
+        if response.status_code not in (301, 302, 303, 307, 308):
+            break
+        target = urllib.parse.urljoin(url, response.headers.get("location") or "")
+        parsed = urllib.parse.urlparse(target)
+        if parsed.scheme != "https" or parsed.hostname != "t.me":
+            break
+        url = target
+        response = httpx.get(url, timeout=timeout, follow_redirects=False, headers=headers)
+    if response.status_code not in (301, 302, 303, 307, 308):
+        response.raise_for_status()
+    evidence = _PublicWidgetEvidence(f"lordchrist/{message_id}", final_path=urllib.parse.urlparse(url).path)
     if response.status_code == 200 and "text/html" in response.headers.get("content-type", "").casefold():
         evidence.feed(response.text)
         evidence.close()
@@ -1132,11 +1152,47 @@ def _prove_owner_deletion(entry: dict[str, Any], repo_root: Path) -> None:
     )
     if not _any_control_message_visible(control_ids):
         raise RuntimeError("Known-good channel readback unavailable; cannot corroborate original deletion")
-    status = _public_widget(message_id=entry["deleted_telegram_message_id"], timeout=15).status
-    if status == "visible":
+    evidence = _public_widget(message_id=entry["deleted_telegram_message_id"], timeout=15)
+    status = evidence.status
+    target_post = f"lordchrist/{entry['deleted_telegram_message_id']}"
+    if status == "visible" or target_post in evidence.posts:
         raise RuntimeError("Original Telegram message is still visible; refuse duplicate release")
     if status != "not_found":
-        raise RuntimeError("Original Telegram visibility unknown; do not infer deletion")
+        # The embed endpoint serves deleted posts to non-browser transports
+        # as an anchored web preview (/s/<channel>/<id>), an inline preview
+        # at the embed URL, or an error document whose wording may vary.
+        # Absence of the exact target among rendered posts (anchored/inline
+        # previews render the chronological neighborhood), or explicit
+        # not-found error text with no posts, corroborates deletion —
+        # alongside the visible controls above and the exact manifest pin.
+        # Anything else fails closed as unknown.
+        deleted_id = entry["deleted_telegram_message_id"]
+        normalized_path = evidence.final_path.rstrip("/")
+        preview_absence = (
+            bool(evidence.posts)
+            and target_post not in evidence.posts
+            and (normalized_path == f"/s/lordchrist/{deleted_id}" or normalized_path == f"/lordchrist/{deleted_id}")
+        )
+        explicit_error_absence = (
+            not evidence.posts
+            and bool(evidence.errors)
+            and all("not found" in error.casefold() for error in evidence.errors)
+        )
+        if not (preview_absence or explicit_error_absence):
+            print(
+                "charnock-deletion-proof-diagnostic "
+                + json.dumps(
+                    {
+                        "status": status,
+                        "final_path": evidence.final_path,
+                        "posts_sample": evidence.posts[:10],
+                        "errors": evidence.errors[:5],
+                    },
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
+            raise RuntimeError("Original Telegram visibility unknown; do not infer deletion")
 
 
 def _prove_new_public_post(*, message_id: int, telegraph_url: str) -> None:
@@ -1278,6 +1334,7 @@ def _proof_page(entry: dict[str, Any], payload: Any) -> None:
     response = httpx.get(
         f"https://api.telegra.ph/getPage/{path}?return_content=true",
         timeout=20,
+        follow_redirects=False,
     )
     response.raise_for_status()
     document = response.json()
@@ -1425,6 +1482,27 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
     ):
         raise RuntimeError("Reissue intent/reviewed payload drift; fail closed")
 
+    if args.stage == "abort-prepare":
+        if not isinstance(receipt, dict):
+            raise RuntimeError("No durable reissue intent to abort")
+        if (
+            receipt.get("state") != "claimed"
+            or receipt.get("provider_effect") != "may_exist_until_reconciled"
+            or receipt.get("run_id") != args.run_id
+            or type(receipt.get("run_attempt")) is not int
+            or receipt.get("run_attempt") != 1
+            or receipt.get("github_sha") != args.github_sha
+        ):
+            raise RuntimeError("Pre-send Charnock abort refused: claim identity or state mismatch")
+        if any(
+            field in receipt
+            for field in ("new_message_id", "sent_at_moscow", "verified_at_moscow", "presentation_status")
+        ):
+            raise RuntimeError("Pre-send Charnock abort refused: dispatch outcome evidence already exists")
+        original.pop("scheduled_reissue", None)
+        save_ledger(ledger_path, ledger)
+        return {"stage": "aborted_pre_send", "publication_id": args.publication_id}
+
     if args.stage == "send":
         if receipt.get("state") != "claimed":
             raise RuntimeError("Send-once already attempted; no replay")
@@ -1554,7 +1632,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m video_channel_manager.lordchrist_charnock_reschedule")
-    parser.add_argument("stage", choices=("preview", "prepare", "send", "verify", "reconcile"))
+    parser.add_argument("stage", choices=("preview", "prepare", "abort-prepare", "send", "verify", "reconcile"))
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--ledger", type=Path, required=True)
     parser.add_argument("--publication-id", required=True)

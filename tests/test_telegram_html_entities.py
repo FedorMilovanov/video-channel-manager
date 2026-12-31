@@ -88,3 +88,16 @@ def test_message_entities_match_rejects_custom_emoji_id_drift() -> None:
     ]
 
     assert message_entities_match(expected, actual) is False
+
+
+def test_parse_telegram_html_supports_paragraphs_and_br() -> None:
+    plain, entities = parse_telegram_html("<p><b>one</b></p><p>two<br>three</p>")
+
+    assert plain == "one\n\ntwo\nthree\n\n"
+    assert [(entity.type, entity.offset, entity.length) for entity in entities] == [("bold", 0, 3)]
+
+
+def test_parse_telegram_html_supports_self_closing_br() -> None:
+    plain, _ = parse_telegram_html("one<br/>two")
+
+    assert plain == "one\ntwo"

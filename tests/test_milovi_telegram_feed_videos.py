@@ -230,3 +230,5 @@ def test_permanent_writer_keeps_one_send_and_payload_aware_video_materialization
     assert text.count("telegram_multichannel_cli send-once") == 1
     assert "schedule:" not in text
     assert "cron:" not in text
+    assert text.count("urllib.request.ProxyHandler({})") == 2
+    assert text.count("_NoRedirectHandler") >= 4

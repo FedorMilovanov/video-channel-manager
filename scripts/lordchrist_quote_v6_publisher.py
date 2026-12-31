@@ -2758,7 +2758,11 @@ def _telegram_send_client() -> Any:
     """Own one bounded HTTP client per single-attempt Telegram send."""
     import httpx
 
-    return httpx.Client(timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15), trust_env=False)
+    return httpx.Client(
+        timeout=httpx.Timeout(connect=15, read=45, write=30, pool=15),
+        follow_redirects=False,
+        trust_env=False,
+    )
 
 
 def _send_committed_batch(

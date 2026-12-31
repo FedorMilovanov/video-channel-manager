@@ -31,7 +31,7 @@ from video_channel_manager.telegram_multichannel_transport import GenericTargetP
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_PATH = ROOT / "content/telegram/svodka/new-year-2027/release-svodka-new-year-2027.json"
 FIRST_ID = "svodka-rich-ny-akitu"
-FIRST_SCHEDULED = datetime.fromisoformat("2026-12-30T10:00:00+03:00")
+FIRST_SCHEDULED = datetime.fromisoformat("2026-12-31T10:00:00+03:00")
 IN_WINDOW = FIRST_SCHEDULED + timedelta(minutes=10)
 
 
@@ -388,3 +388,15 @@ def test_resolve_pre_send_absent_marks_not_dispatched_and_rejects_partial_eviden
     saved_outcome = json.loads(out_file.read_text(encoding="utf-8"))
     assert saved_outcome["provider_effect"] == "not_dispatched"
     assert saved_outcome["mutation_request_count"] == 0
+
+
+def test_svodka_new_year_git_run_enforces_timeout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import subprocess
+
+    def _timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 60
+        raise subprocess.TimeoutExpired(["git", "status"], 60)
+
+    monkeypatch.setattr(ny.subprocess, "run", _timeout)
+    with pytest.raises(ValueError, match="git command timed out"):
+        ny._git_run(tmp_path, ["status"])

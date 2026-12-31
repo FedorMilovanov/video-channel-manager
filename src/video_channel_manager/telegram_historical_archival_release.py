@@ -494,6 +494,13 @@ def build_archival_document(
         append_placement(section.section_id)
     append_placement("evidence")
     blocks.append(RichBlockParagraph(block_id="p-pastoral-application", text=post.theology_review.editorial_evaluation))
+    if post.theology_review.scripture_refs:
+        blocks.append(
+            RichBlockParagraph(
+                block_id="p-scripture-refs",
+                text=f"Писание: {', '.join(post.theology_review.scripture_refs)}",
+            )
+        )
     append_placement("theology")
     expected_media_ids = tuple(str(record["asset_id"]) for record in records)
     if tuple(placed) != expected_media_ids:

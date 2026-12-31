@@ -14,12 +14,25 @@ from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 TELEGRAPH_PAGE = "Rabstvo-svobody-11-11"
 AUTH_URL_PATTERN = re.compile(r"https://edit\.telegra\.ph/auth/[A-Za-z0-9_-]{8,256}\Z")
 MAX_API_RESPONSE_BYTES = 65_536
 _ALLOWED_API_HOSTS = frozenset({"api.telegra.ph", "api.telegram.org"})
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> Request | None:
+        raise HTTPError(req.full_url, code, f"refused redirect ({msg})", headers, fp)
 
 
 def post_form(url: str, fields: Mapping[str, str]) -> dict[str, Any]:
@@ -38,8 +51,9 @@ def post_form(url: str, fields: Mapping[str, str]) -> dict[str, Any]:
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
+    opener = build_opener(ProxyHandler({}), _NoRedirectHandler())
     try:
-        with urlopen(request, timeout=12) as response:
+        with opener.open(request, timeout=12) as response:
             data = response.read(MAX_API_RESPONSE_BYTES + 1)
     except (HTTPError, URLError, TimeoutError, OSError, ValueError):
         # Telegram Bot API URLs contain a token in their path. Never include

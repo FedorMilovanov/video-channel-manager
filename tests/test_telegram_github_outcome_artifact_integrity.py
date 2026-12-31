@@ -152,8 +152,9 @@ def test_artifact_redirect_sends_token_only_to_github_api(
             raise redirect_error(request, storage_url)
 
     def fake_build_opener(*handlers: object) -> RedirectingOpener:
-        assert len(handlers) == 1
-        assert handlers[0].__class__.__name__ == "_NoRedirect"
+        assert len(handlers) == 2
+        assert isinstance(handlers[0], urllib.request.ProxyHandler)
+        assert handlers[1].__class__.__name__ == "_NoRedirect"
         return RedirectingOpener()
 
     def fake_urlopen(request: urllib.request.Request, timeout: int) -> BytesResponse:

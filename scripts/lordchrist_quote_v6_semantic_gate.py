@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from collections.abc import Callable
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from video_channel_manager.telegram_evidence import unique_json_object
 
@@ -48,6 +48,19 @@ class SemanticApprovalHold(ValueError):
     """Incomplete or unverifiable meaning/source/rights approval: do not send."""
 
 
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> Request | None:
+        raise HTTPError(req.full_url, code, f"refused redirect ({msg})", headers, fp)
+
+
 def _get_json(url: str, token: str) -> Any:
     if not url.startswith(_GITHUB + "/"):
         raise SemanticApprovalHold("unexpected GitHub evidence endpoint")
@@ -61,8 +74,9 @@ def _get_json(url: str, token: str) -> Any:
         },
         method="GET",
     )
+    opener = build_opener(ProxyHandler({}), _NoRedirectHandler())
     try:
-        with urlopen(request, timeout=12) as response:
+        with opener.open(request, timeout=12) as response:
             return json.load(response, object_pairs_hook=unique_json_object)
     except (HTTPError, URLError, TimeoutError, ValueError) as exc:
         raise SemanticApprovalHold("independent GitHub review readback unavailable") from exc

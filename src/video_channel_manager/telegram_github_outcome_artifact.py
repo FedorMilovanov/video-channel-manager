@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -116,7 +117,7 @@ def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
     # urllib's default redirect handler copies Authorization even across hosts.
     # API proof is canonical and needs no redirects; reject them rather than
     # forwarding the GitHub token to an untrusted Location.
-    opener = urllib.request.build_opener(_NoRedirect())
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     try:
         with opener.open(request, timeout=30) as response:
             payload = json.load(response, object_pairs_hook=unique_json_object)
@@ -137,7 +138,7 @@ def _bounded_read(response: Any, *, max_bytes: int) -> bytes:
 def _safe_github_bytes(url: str, *, token: str, max_bytes: int) -> bytes:
     _require_https_url(url)
     request = urllib.request.Request(url, headers=_github_headers(token))
-    opener = urllib.request.build_opener(_NoRedirect())
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     try:
         with opener.open(request, timeout=30) as response:
             return _bounded_read(response, max_bytes=max_bytes)
@@ -416,7 +417,18 @@ def download_verified_provider_outcome(
     )
     outcome_bytes = verify_provider_outcome_archive(archive_bytes, proof)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(outcome_bytes)
+    with tempfile.NamedTemporaryFile(
+        mode="wb",
+        dir=output.parent,
+        prefix=f".{output.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as tmp:
+        tmp_path = Path(tmp.name)
+        tmp.write(outcome_bytes)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp_path, output)
 
 
 def validate_recovered_outcome(

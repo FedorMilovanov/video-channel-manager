@@ -453,7 +453,10 @@ def create_audio_samples(
             duration_seconds=duration_seconds,
             output_path=output_path,
         )
-        completed = subprocess.run(command, check=False)
+        try:
+            completed = subprocess.run(command, check=False, timeout=180)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"ffmpeg sample timed out at {point}") from exc
         if completed.returncode != 0:
             raise RuntimeError(f"ffmpeg sample failed at {point} with exit code {completed.returncode}")
         if not output_path.is_file():

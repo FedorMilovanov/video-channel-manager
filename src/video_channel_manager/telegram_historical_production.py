@@ -66,6 +66,8 @@ _ORIGINAL_APPLY = _core.apply
 _LEGACY_V2_RELEASE_ID = "lordchrist-history-cycle-2026-09-14-human-v2-live-v1"
 _LEGACY_V2_CYCLE_ID = "history-cycle-2026-09-14-v2"
 _LEGACY_V2_CANARY_ID = "lordchrist-history-spurgeon-down-grade-1887-v2"
+_ARCHIVAL_DEC_2026_RELEASE_ID = "lordchrist-history-cycle-2026-12-v3-archival-live-v1"
+_ARCHIVAL_DEC_2026_PRE_REWRITE_SHA256 = "sha256:55d5a5754f051401fe6c7c03069ab6bce954d4578ce8b0ec2b2ddb6984c0217f"
 _LEGACY_V2_RECURRING_IDS = (
     "lordchrist-history-bunyan-bedford-prison-v2",
     "lordchrist-history-judson-burmese-bible-v2",
@@ -283,6 +285,71 @@ def _safe_archival_ledger_migration(
         return None
 
     raw = _release_payload(path, Path("."))
+    if (
+        raw.get("release_id") == _ARCHIVAL_DEC_2026_RELEASE_ID
+        and release.get("release_id") == _ARCHIVAL_DEC_2026_RELEASE_ID
+        and raw.get("release_sha256") == _ARCHIVAL_DEC_2026_PRE_REWRITE_SHA256
+        and release_digest(release) != _ARCHIVAL_DEC_2026_PRE_REWRITE_SHA256
+    ):
+        entries = raw.get("entries")
+        if (
+            raw.get("schema_name") != _core.LEDGER_SCHEMA
+            or raw.get("schema_version") != 1
+            or raw.get("owning_issue") != OWNING_ISSUE
+            or raw.get("project_key") != PROJECT
+            or raw.get("channel_username") != CHANNEL
+            or raw.get("cycle_id") != release["cycle_id"]
+            or raw.get("canary_publication_id") != release["canary_publication_id"]
+            or not isinstance(entries, dict)
+            or tuple(entries) != _archival.EXPECTED_PUBLICATION_IDS
+        ):
+            raise ValueError("archival historical December ledger header differs from exact predecessor")
+        bunyan_id = _archival.EXPECTED_PUBLICATION_IDS[0]
+        bunyan_row = entries[bunyan_id]
+        if (
+            not isinstance(bunyan_row, dict)
+            or bunyan_row.get("publication_id") != bunyan_id
+            or bunyan_row.get("sequence") != 1
+            or bunyan_row.get("scheduled_date_moscow") != planned_dates[0]
+            or bunyan_row.get("state") != "published"
+            or bunyan_row.get("provider_effect") != "verified"
+            or bunyan_row.get("message_id") != 1678
+        ):
+            raise ValueError("archival historical December ledger Bunyan publication differs from message 1678")
+        for index, publication_id in enumerate(_archival.EXPECTED_PUBLICATION_IDS[1:], start=1):
+            row = entries[publication_id]
+            if not isinstance(row, dict) or (
+                row.get("publication_id") != publication_id
+                or row.get("sequence") != index + 1
+                or row.get("scheduled_date_moscow") != planned_dates[index]
+                or row.get("state") != "pending"
+                or row.get("provider_effect") != "impossible"
+                or row.get("dispatch_mode") is not None
+                or row.get("workflow_run_id") is not None
+                or row.get("workflow_run_attempt") is not None
+                or row.get("github_sha") is not None
+                or row.get("document_sha256") is not None
+                or row.get("intent_created_at_utc") is not None
+                or row.get("published_at_utc") is not None
+                or row.get("message_id") is not None
+                or row.get("message_url") is not None
+            ):
+                raise ValueError("archival historical December pending entry is no longer safely migratable")
+        new_digest = release_digest(release)
+        migrated = dict(raw)
+        migrated["release_sha256"] = new_digest
+        successor = raw.get("successor_cycle_binding")
+        if successor is not None:
+            if (
+                not isinstance(successor, dict)
+                or successor.get("current_release_sha256") != _ARCHIVAL_DEC_2026_PRE_REWRITE_SHA256
+            ):
+                raise ValueError("archival historical December successor binding digest mismatch")
+            migrated_successor = dict(successor)
+            migrated_successor["current_release_sha256"] = new_digest
+            migrated["successor_cycle_binding"] = migrated_successor
+        _core._validate_successor_binding(migrated.get("successor_cycle_binding"), release)
+        return migrated
     if raw.get("release_id") == release.get("release_id"):
         return None
     if (

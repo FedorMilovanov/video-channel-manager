@@ -90,7 +90,15 @@ fi
 # invocation cannot bypass it, and receipt-only reconciliation remains open.
 stage prepare
 persist "prepare"
-current_main_ci
+if ! current_main_ci; then
+  pre_send_local="$(git -C "$state_dir" rev-parse HEAD)"
+  pre_send_remote="$(git ls-remote origin refs/heads/state/lordchrist-telegram | cut -f1)"
+  if [[ -n "$pre_send_remote" && "$pre_send_local" == "$pre_send_remote" ]]; then
+    stage abort-prepare
+    persist "abort-prepare"
+  fi
+  exit 3
+fi
 receipt_dir=".runtime/charnock-receipts"
 mkdir -p "$receipt_dir"
 receipt_file="$receipt_dir/${PUBLICATION_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"

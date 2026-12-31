@@ -13,32 +13,32 @@
     "queue_digest": "sha256:74efeb933fcff23d8504bda97f5128a43cdee10274467e06c544d7cb3eb2a89d",
     "slots": [
       {
-        "scheduled_on": "2026-12-28",
+        "scheduled_on": "2026-12-29",
         "slot": "morning",
         "publication_id": "lordchrist-christmas-a25"
       },
       {
-        "scheduled_on": "2026-12-28",
+        "scheduled_on": "2026-12-29",
         "slot": "evening",
         "publication_id": "lordchrist-christmas-a17"
       },
       {
-        "scheduled_on": "2026-12-29",
+        "scheduled_on": "2026-12-30",
         "slot": "morning",
         "publication_id": "lordchrist-christmas-a09"
       },
       {
-        "scheduled_on": "2026-12-29",
+        "scheduled_on": "2026-12-30",
         "slot": "evening",
         "publication_id": "lordchrist-christmas-a52-alt"
       },
       {
-        "scheduled_on": "2026-12-30",
+        "scheduled_on": "2026-12-31",
         "slot": "morning",
         "publication_id": "lordchrist-christmas-a13"
       },
       {
-        "scheduled_on": "2026-12-30",
+        "scheduled_on": "2026-12-31",
         "slot": "evening",
         "publication_id": "lordchrist-christmas-a50"
       }

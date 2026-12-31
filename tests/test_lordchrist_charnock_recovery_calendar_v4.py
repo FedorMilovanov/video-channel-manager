@@ -14,7 +14,7 @@ import pytest
 from video_channel_manager import lordchrist_charnock_reschedule as m
 
 ROOT = Path(__file__).resolve().parents[1]
-FUTURE_DATES = ("2026-12-22", "2026-12-25", "2026-12-29", "2027-01-01", "2027-01-05", "2027-01-08")
+FUTURE_DATES = ("2027-01-12", "2027-01-15", "2026-12-29", "2027-01-01", "2027-01-05", "2027-01-08")
 
 
 def _copy_contract(root: Path) -> dict:

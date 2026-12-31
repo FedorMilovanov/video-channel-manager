@@ -393,7 +393,7 @@ def test_publisher_append_batch_transitions_protected_ledger_once(
     # Append config derives from the publisher track spec (no _TRACKS entry).
     proposal = _load(ROOT / publisher.V11_PROPOSAL_PATH)
     appendix_rows = []
-    for offset, (scheduled_on, slot) in enumerate((("2026-12-31", "morning"), ("2026-12-31", "evening"))):
+    for offset, (scheduled_on, slot) in enumerate((("2027-01-01", "morning"), ("2027-01-01", "evening"))):
         appendix_rows.append(
             {
                 **proposal["posts"][offset],

@@ -402,3 +402,54 @@ def test_failed_serialization_preserves_previous_ledger(execution):
     with pytest.raises(ValueError):
         save_ledger(execution.ledger, {"broken": float("nan")})
     assert execution.ledger.read_bytes() == before
+
+
+def test_abort_page_and_abort_telegram_revert_unattempted_claims_only(execution: argparse.Namespace) -> None:
+    execution.stage = "prepare-page"
+    assert staged.execute(execution)["state"] == "page_dispatch_claimed"
+
+    # Aborting before any Telegraph HTTP call removes the unclaimed entry.
+    execution.stage = "abort-page"
+    assert staged.execute(execution)["state"] == "unclaimed"
+    assert PUB_ID not in json.loads(execution.ledger.read_text(encoding="utf-8"))["entries"]
+
+    # If page_attempted_at_utc was already recorded, abort-page refuses to erase evidence.
+    execution.stage = "prepare-page"
+    staged.execute(execution)
+    ledger = json.loads(execution.ledger.read_text(encoding="utf-8"))
+    ledger["entries"][PUB_ID]["page_attempted_at_utc"] = "2026-12-29T00:00:00+00:00"
+    execution.ledger.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+    execution.stage = "abort-page"
+    with pytest.raises(RuntimeError, match="abort refused"):
+        staged.execute(execution)
+
+    # Set up page_published -> prepare-telegram -> abort-telegram preserves Telegraph receipt.
+    ledger["entries"][PUB_ID] = {
+        **ledger["entries"][PUB_ID],
+        "state": "page_published",
+        "provider_effect": "verified",
+        "telegraph_url": "https://telegra.ph/test-page-01",
+        "telegraph_path": "test-page-01",
+        "telegraph_updated_at_utc": "2026-12-29T00:00:01+00:00",
+    }
+    ledger["entries"][PUB_ID].pop("page_attempted_at_utc", None)
+    execution.ledger.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+
+    execution.stage = "prepare-telegram"
+    assert staged.execute(execution)["state"] == "telegram_dispatch_claimed"
+    execution.stage = "abort-telegram"
+    assert staged.execute(execution)["state"] == "page_published"
+    restored = json.loads(execution.ledger.read_text(encoding="utf-8"))["entries"][PUB_ID]
+    assert restored["state"] == "page_published"
+    assert restored["telegraph_url"] == "https://telegra.ph/test-page-01"
+    assert "telegram_provider_effect" not in restored
+
+    # If telegram_attempted_at_utc was recorded, abort-telegram refuses.
+    execution.stage = "prepare-telegram"
+    staged.execute(execution)
+    ledger = json.loads(execution.ledger.read_text(encoding="utf-8"))
+    ledger["entries"][PUB_ID]["telegram_attempted_at_utc"] = "2026-12-29T00:01:00+00:00"
+    execution.ledger.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+    execution.stage = "abort-telegram"
+    with pytest.raises(RuntimeError, match="abort refused"):
+        staged.execute(execution)

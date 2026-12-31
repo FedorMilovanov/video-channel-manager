@@ -12,7 +12,7 @@
   "live_eligible": false,
   "post": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/bunyan-bedford-prison/post.json",
-    "git_blob_sha": "bc6c391298f226fc46ff0fc2746aa3dca98ce4ef"
+    "git_blob_sha": "32a602668b824222424911b4065d6d8702b817c5"
   },
   "verification": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/verification/bunyan-bedford-prison-v3-2026-09-08.json",
@@ -34,11 +34,11 @@
   ],
   "acquisition_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-acquisition-manifest-v2-2026-09-09.json",
-    "git_blob_sha": "9135f87375f07dbf99d2de254864031ec653e49a"
+    "git_blob_sha": "44ebb174ffa2425555f5a26fa307eb35df4fa271"
   },
   "render_receipt": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/media-render-receipt-v2-2026-09-09.json",
-    "git_blob_sha": "ef56deadf38964fcf67b2772aeb6cd640f098081"
+    "git_blob_sha": "4ca29aacf595b0ed85ae98deef3025001ce28ea7"
   },
   "archival_media": [
     {
