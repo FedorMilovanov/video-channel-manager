@@ -81,7 +81,6 @@ def test_all_state_writers_share_lossless_serialization_contract() -> None:
         _assert_materialized_release_contract(_workflow(path))
 
 
-
 def test_new_year_publisher_has_no_unreviewed_state_initialization_path() -> None:
     workflow = _workflow(NEW_YEAR_WORKFLOW)
 
@@ -93,6 +92,7 @@ def test_new_year_publisher_has_no_unreviewed_state_initialization_path() -> Non
     assert "ensure-ledger" not in workflow
     assert 'assert op in {"validate", "publish"}' in workflow
     assert "reviewed state recovery and digest rebind are required" in workflow
+
 
 def test_custom_emoji_capability_canary_is_retired_from_executable_workflows() -> None:
     assert not CUSTOM_EMOJI_CANARY_WORKFLOW.exists()
