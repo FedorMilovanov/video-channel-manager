@@ -254,7 +254,9 @@ class SvodkaNewYearMediaProofReader(HttpClientOwner):
         result = execute_http_request(
             lambda: self._http_client.get(
                 url,
-                headers={"User-Agent": "video-channel-manager-svodka-new-year/1"},
+                headers={
+                    "User-Agent": "VideoChannelManager/1.0 (+https://github.com/FedorMilovanov/video-channel-manager) svodka-new-year-media-proof"
+                },
             ),
             provider="https-media",
             operation=HttpOperationClass.SAFE_READ,

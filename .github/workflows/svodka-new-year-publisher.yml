@@ -2,7 +2,7 @@ name: Svodka New Year 2027 publisher (manual lane)
 
 # Manual one-shot lane for the reviewed Svodka New Year special
 # (content/telegram/svodka/new-year-2027/release-svodka-new-year-2027.json,
-# digest sha256:44707787cf54a4c5158fb43e19815e2aebf099440fc606699460fc049029c3f0).
+# digest sha256:aefe7d0e2c59aa89795f6ac92f8286b8769449018e3b1a927f4ee7b4295d622c).
 # Serialized through the svodka-telegram-publisher writer lock per
 # .github/workflows/AGENTS.md. State lives on state/svodka-telegram under
 # content/telegram/svodka/rich-new-year-ledger.json; the verified v4 wombat
@@ -46,7 +46,7 @@ jobs:
     env:
       PYTHONPATH: src
       RELEASE_PATH: content/telegram/svodka/new-year-2027/release-svodka-new-year-2027.json
-      RELEASE_DIGEST: sha256:44707787cf54a4c5158fb43e19815e2aebf099440fc606699460fc049029c3f0
+      RELEASE_DIGEST: sha256:aefe7d0e2c59aa89795f6ac92f8286b8769449018e3b1a927f4ee7b4295d622c
       PROFILE_PATH: content/telegram/channels/svodka.json
       STATE_BRANCH: state/svodka-telegram
       STATE_DIR: .state/svodka
