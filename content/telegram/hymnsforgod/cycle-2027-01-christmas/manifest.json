@@ -27,17 +27,17 @@
     {
       "publication_id": "hymnsforgod-o-little-town",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-o-little-town.json",
-      "sha256": "sha256:94f09363807e15206bf8185326bbafb61369c6a40b92fd07761fb411a7c5e578"
+      "sha256": "sha256:55622dddd538781471fde999b6ff3690343371a6124dd78d169ab9fe41d8ab2f"
     },
     {
       "publication_id": "hymnsforgod-angels-we-have-heard",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-angels-we-have-heard.json",
-      "sha256": "sha256:eb25a7d70210c66f2ae0349232e408d515f0aec22e9d129698a63f47b0c6a964"
+      "sha256": "sha256:869ce9ec47e45eced9893af315f50a1fa6f95d92e9f8cb02d2d15d9ed4cf178b"
     },
     {
       "publication_id": "hymnsforgod-joy-to-the-world",
       "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/posts/hymnsforgod-joy-to-the-world.json",
-      "sha256": "sha256:f917c6a46b18a9fb8d6a98c72e08acaefc08a5d9e5731656a081c36f1fe6c1fc"
+      "sha256": "sha256:71205167434e28028de89e6bcaf1faee6d7edca318c13a1b37ab130c7e67cf32"
     }
   ],
   "big_articles": [
@@ -53,11 +53,13 @@
   ],
   "release": {
     "path": "content/telegram/hymnsforgod/cycle-2027-01-christmas/release-2027.json",
-    "digest": "sha256:fa9fb7f33adba9bc13011f0991ee0964faa335146bd5f32acda7a7e70686b142",
-    "candidate_digest": "sha256:eac3938b1b910b4c918e3a722265075122e6099a21f4fa577c50ae2d34ce1c04",
+    "digest": "sha256:6e07c7d3e404a167d4af43f397bf5bf9f0d3b4091ec4b12e74f8132aca5fbc6f",
+    "candidate_digest": "sha256:325bd049622d053738cef7c4534cb83fa9ea0b9b5b184b8b95646970278c5cf0",
     "poster_workflow": ".github/workflows/hymnsforgod-scheduled-poster.yml",
     "first_publication_id": "hymnsforgod-silent-night-1818",
-    "first_slot_msk": "2026-12-28T19:30:00+03:00",
-    "note": "Authorized by the agent under MAX SOLO; first send is the manual canary, then scheduled lane. Re-dated 2026-12-27: original 2027-01-07 first slot made the canary window unreachable (window opens at slot start); all six slots shifted to daily 19:30 MSK from 2026-12-27. Fact-corrected and re-authorized 2026-12-27 after the external audit corrections report; fresh ledger initialization required for this corrected release. Re-dated +1 day on 2026-12-27 evening: the 2026-12-27 first slot crossed its 360-minute freshness deadline (22:30Z) while merge/CI completed, so all six slots shifted to 2026-12-28..2027-01-02 to preserve every post; the pre-correction and 2026-12-27 digests must not be dispatched; fresh ledger required for this digest. Protected-state ledger for this digest lives under cycle-2027-01-redated-v2/; the earlier redated state dir holds the superseded-digest ledger and never dispatched. Re-sealed 2026-12-28 after the CRIT-004 red-team review of the cycle (Research PR #705, SUNY_HYMNS dossier §4.1–§4.22): 21 text corrections across the six posts + 4 in the big article; release rebuilt with scripts/rebuild_hymnsforgod_cycle_release.py, which reproduces the previous seal byte for byte (--verify). The superseded digest sha256:08307a7517bad86390724362dee796483712245cb0fd87e9cf5946b369dcd038 must not be dispatched; a fresh ledger is required for the new digest. Three sentence-level defects introduced by the first application of these corrections were found by the follow-up self-check and repaired before this seal: the Madan (1760) attribution of «With th' angelic host proclaim», the silent-night scoring clause, and the article's seven-stanza sentence. Freshness: the poster refuses a slot whose authorization is older than 360 minutes, so re-authorize (or re-date) before the first dispatch if this merges early."
+    "first_slot_msk": "2026-12-29T19:30:00+03:00",
+    "note": "Owner approved the three January 2027 revisions. The original first three payloads are frozen. Migrate the existing redated-v3 journal under the shared writer lock. No fresh initialization, replays or backfill.",
+    "predecessor_digest": "sha256:fa9fb7f33adba9bc13011f0991ee0964faa335146bd5f32acda7a7e70686b142",
+    "approved_tail_candidate_digest": "sha256:97cb0577d19c6456a0475cf46c26fd49174027d57f18b04dc282a2ad917bcd93"
   }
 }

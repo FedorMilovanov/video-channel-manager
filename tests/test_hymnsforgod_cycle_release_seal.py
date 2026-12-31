@@ -71,7 +71,7 @@ def test_january_review_is_an_unsigned_tail_not_a_replacement():
     from video_channel_manager.telegram_multichannel_state import initialize_ledger
 
     tool = load_tool()
-    base = tool.load_release(tool.LIVE_RELEASE)
+    base = tool.load_release(tool.TAIL_REVIEW_DIR / "predecessor-2026-12-28.json")
     candidate = tool.build_tail_review()
     assert candidate.release_id != base.release_id
     assert not candidate.release_authorized
@@ -96,7 +96,13 @@ def test_january_review_is_an_unsigned_tail_not_a_replacement():
     assert "И собравшиеся превыше" not in town and "Эммануил" in town
     assert "десять строф" in angels and "три строфы" in angels
     assert "Псалом 97:8" in joy and "Псалом 98" in joy and "1387" not in joy
-    assert tool.load_release(tool.LIVE_RELEASE).digest == tool.PREDECESSOR_DIGEST
+    assert base.digest == tool.PREDECESSOR_DIGEST
+    live = tool.load_release(tool.LIVE_RELEASE)
+    assert live.items[:3] == base.items[:3]
+    assert candidate.candidate_digest() == "sha256:97cb0577d19c6456a0475cf46c26fd49174027d57f18b04dc282a2ad917bcd93"
+    assert live.release_authorized and live.digest != base.digest
+    for new, approved in zip(live.items[3:], candidate.items, strict=True):
+        assert new.payload == approved.payload and new.scheduled_at == approved.scheduled_at
 
 
 def test_january_review_cli_cannot_write_or_authorize(capsys, monkeypatch, tmp_path):
@@ -109,6 +115,9 @@ def test_january_review_cli_cannot_write_or_authorize(capsys, monkeypatch, tmp_p
         with pytest.raises(SystemExit) as exc:
             tool.main(["--review-tail", flag])
         assert exc.value.code == 2
+    (tmp_path / "predecessor-2026-12-28.json").write_bytes(
+        (tool.TAIL_REVIEW_DIR / "predecessor-2026-12-28.json").read_bytes()
+    )
     monkeypatch.setattr(tool, "TAIL_REVIEW_DIR", tmp_path)
     with pytest.raises(ValueError, match="inventory"):
         tool.build_tail_review()

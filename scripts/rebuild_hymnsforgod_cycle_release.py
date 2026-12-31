@@ -118,11 +118,16 @@ def build_items(base_release: dict, redate_days: int = 0) -> list[dict]:
         publication_id = item["publication_id"]
         raw = paths[publication_id].read_bytes()
         post = json.loads(raw)
-        html_text = post["telegram_html_text"].replace("<br>", "\n")
+        html_text = post["telegram_html_text"]
+        if "<p>" not in html_text:
+            html_text = html_text.replace("<br>", "\n")
         media_specs = post.get("telegram_rich_media") or []
         if media_specs:
             media = tuple(
-                rich_media_ref_from_path(spec["media_id"], spec["media_path"], root=ROOT) for spec in media_specs
+                rich_media_ref_from_path(spec["media_id"], spec["media_path"], root=ROOT).model_copy(
+                    update={"media_path": spec["media_path"]}
+                )
+                for spec in media_specs
             )
             payload = render_rich_media_message_payload(
                 profile, publication_id=publication_id, html_text=html_text, media=media
@@ -184,7 +189,7 @@ def build_tail_review() -> GenericReleaseQueue:
     This candidate cannot initialize a ledger. Activation needs an explicit reviewed transition
     with a fresh check of the protected predecessor. Never replace the live file in place.
     """
-    base = load_release(LIVE_RELEASE)
+    base = load_release(TAIL_REVIEW_DIR / "predecessor-2026-12-28.json")
     if base.digest != PREDECESSOR_DIGEST or tuple(i.publication_id for i in base.items[3:]) != TAIL_IDS:
         raise ValueError("review snapshot no longer matches the original six-card release")
     if TAIL_REVIEW_DIR.is_symlink() or {p.stem for p in TAIL_REVIEW_DIR.glob("*.html")} != set(TAIL_IDS):
