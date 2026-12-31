@@ -9,15 +9,15 @@
     "svodka-rich-ny-akitu": {
       "publication_id": "svodka-rich-ny-akitu",
       "scheduled_at": "2026-12-31T10:00:00+03:00",
-      "state": "intent",
-      "provider_effect": "impossible",
+      "state": "published",
+      "provider_effect": "verified",
       "dispatch_mode": "manual",
       "workflow_run_id": "52951136472",
       "workflow_run_attempt": "1",
       "document_sha256": "sha256:2e67acadabb893678cd3041d587b85a0acfa8028f32d0eccc89b0c65a63d911b",
-      "message_id": null,
-      "message_url": null,
-      "published_at_utc": null,
+      "message_id": 31,
+      "message_url": "https://t.me/deep_info_life/31",
+      "published_at_utc": "2026-12-31T10:50:41.870426+00:00",
       "error": null
     },
     "svodka-rich-ny-quiz-akitu": {
