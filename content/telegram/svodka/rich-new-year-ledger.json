@@ -8,21 +8,21 @@
   "entries": {
     "svodka-rich-ny-akitu": {
       "publication_id": "svodka-rich-ny-akitu",
-      "scheduled_at": "2026-12-30T10:00:00+03:00",
-      "state": "may_exist",
-      "provider_effect": "may_exist",
+      "scheduled_at": "2026-12-31T10:00:00+03:00",
+      "state": "published",
+      "provider_effect": "verified",
       "dispatch_mode": "manual",
       "workflow_run_id": "52947381732",
       "workflow_run_attempt": "1",
       "document_sha256": "sha256:02d21dc24c01924ceed49ac20b29eeeb8aa01f759f21bb4d0e6c1302a6656d31",
-      "message_id": null,
-      "message_url": null,
-      "published_at_utc": null,
-      "error": "Telegram did not return the complete exact rich structure required by the expected document"
+      "message_id": 30,
+      "message_url": "https://t.me/deep_info_life/30",
+      "published_at_utc": "2026-12-31T10:23:32+00:00",
+      "error": null
     },
     "svodka-rich-ny-quiz-akitu": {
       "publication_id": "svodka-rich-ny-quiz-akitu",
-      "scheduled_at": "2026-12-30T20:00:00+03:00",
+      "scheduled_at": "2026-12-31T20:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -36,7 +36,7 @@
     },
     "svodka-rich-ny-grapes": {
       "publication_id": "svodka-rich-ny-grapes",
-      "scheduled_at": "2026-12-31T10:00:00+03:00",
+      "scheduled_at": "2027-01-01T10:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -50,7 +50,7 @@
     },
     "svodka-rich-ny-quiz-grapes": {
       "publication_id": "svodka-rich-ny-quiz-grapes",
-      "scheduled_at": "2026-12-31T20:00:00+03:00",
+      "scheduled_at": "2027-01-01T20:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -64,7 +64,7 @@
     },
     "svodka-rich-ny-janus": {
       "publication_id": "svodka-rich-ny-janus",
-      "scheduled_at": "2027-01-01T10:00:00+03:00",
+      "scheduled_at": "2027-01-02T10:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -78,7 +78,7 @@
     },
     "svodka-rich-ny-quiz-janus": {
       "publication_id": "svodka-rich-ny-quiz-janus",
-      "scheduled_at": "2027-01-01T20:00:00+03:00",
+      "scheduled_at": "2027-01-02T20:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -92,7 +92,7 @@
     },
     "svodka-rich-ny-jumps": {
       "publication_id": "svodka-rich-ny-jumps",
-      "scheduled_at": "2027-01-02T10:00:00+03:00",
+      "scheduled_at": "2027-01-03T10:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -106,7 +106,7 @@
     },
     "svodka-rich-ny-quiz-jumps": {
       "publication_id": "svodka-rich-ny-quiz-jumps",
-      "scheduled_at": "2027-01-02T20:00:00+03:00",
+      "scheduled_at": "2027-01-03T20:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -120,7 +120,7 @@
     },
     "svodka-rich-ny-oldnewyear": {
       "publication_id": "svodka-rich-ny-oldnewyear",
-      "scheduled_at": "2027-01-03T10:00:00+03:00",
+      "scheduled_at": "2027-01-04T10:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -134,7 +134,7 @@
     },
     "svodka-rich-ny-quiz-oldnewyear": {
       "publication_id": "svodka-rich-ny-quiz-oldnewyear",
-      "scheduled_at": "2027-01-03T20:00:00+03:00",
+      "scheduled_at": "2027-01-04T20:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -148,7 +148,7 @@
     },
     "svodka-rich-ny-world": {
       "publication_id": "svodka-rich-ny-world",
-      "scheduled_at": "2027-01-04T10:00:00+03:00",
+      "scheduled_at": "2027-01-05T10:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
@@ -162,7 +162,7 @@
     },
     "svodka-rich-ny-quiz-world": {
       "publication_id": "svodka-rich-ny-quiz-world",
-      "scheduled_at": "2027-01-04T20:00:00+03:00",
+      "scheduled_at": "2027-01-05T20:00:00+03:00",
       "state": "pending",
       "provider_effect": "impossible",
       "dispatch_mode": null,
