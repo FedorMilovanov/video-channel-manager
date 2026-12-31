@@ -173,6 +173,63 @@ def build_release(
     return GenericReleaseQueue.model_validate(authorized)
 
 
+TAIL_REVIEW_DIR = LIVE_RELEASE.parent.parent / "cycle-2027-01-review"
+PREDECESSOR_DIGEST = "sha256:fa9fb7f33adba9bc13011f0991ee0964faa335146bd5f32acda7a7e70686b142"
+TAIL_IDS = ("hymnsforgod-o-little-town", "hymnsforgod-angels-we-have-heard", "hymnsforgod-joy-to-the-world")
+
+
+def build_tail_review() -> GenericReleaseQueue:
+    """Render the three January drafts offline, preserving the existing seal and all historical IDs.
+
+    This candidate cannot initialize a ledger. Activation needs an explicit reviewed transition
+    with a fresh check of the protected predecessor. Never replace the live file in place.
+    """
+    base = load_release(LIVE_RELEASE)
+    if base.digest != PREDECESSOR_DIGEST or tuple(i.publication_id for i in base.items[3:]) != TAIL_IDS:
+        raise ValueError("review snapshot no longer matches the original six-card release")
+    if TAIL_REVIEW_DIR.is_symlink() or {p.stem for p in TAIL_REVIEW_DIR.glob("*.html")} != set(TAIL_IDS):
+        raise ValueError("unexpected review inventory")
+    profile = TelegramChannelProfile.model_validate(load_json(PROFILE_PATH))
+    items = []
+    for sequence, item in enumerate(base.items[3:], start=1):
+        path = TAIL_REVIEW_DIR / (item.publication_id + ".html")
+        if path.is_symlink():
+            raise ValueError("redirected review article")
+        raw = path.read_bytes()
+        html_text = raw.decode("utf-8").strip()
+        media = tuple(
+            rich_media_ref_from_path(m.media_id, m.media_path, root=ROOT).model_copy(
+                update={"media_path": m.media_path}
+            )
+            for m in item.payload.media
+        )
+        if media != item.payload.media:
+            raise ValueError("review media no longer matches the original")
+        payload = render_rich_media_message_payload(
+            profile, publication_id=item.publication_id, html_text=html_text, media=media
+        )
+        items.append(
+            dict(
+                sequence=sequence,
+                publication_id=item.publication_id,
+                scheduled_at=item.scheduled_at,
+                source_sha256=sha256_bytes(raw),
+                payload=payload,
+            )
+        )
+    doc = base.model_dump(mode="json", include=set(BOOKKEEPING))
+    doc.update(
+        release_id="hymns-cycle-2027-01-tail-review-v1",
+        items=items,
+        release_authorized=False,
+        reviewed_publication_id=None,
+        reviewed_candidate_sha256=None,
+        reviewed_by=None,
+        reviewed_at=None,
+    )
+    return GenericReleaseQueue.model_validate(doc)
+
+
 def verify() -> int:
     """Rebuild the committed releases from the committed posts and compare."""
     failures = 0
@@ -226,6 +283,9 @@ def parse_redate(value: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--review-tail", action="store_true", help="print the unsigned January candidate to stdout only"
+    )
     parser.add_argument("--verify", action="store_true", help="compare a rebuild with what is committed")
     parser.add_argument("--write", action="store_true", help="rewrite the release files and manifest digests")
     parser.add_argument("--authorize", action="store_true", help="re-seal as an authorized release")
@@ -234,6 +294,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--redate", type=parse_redate, default=0, help="shift every slot, e.g. +1d")
     args = parser.parse_args(argv)
 
+    if args.review_tail:
+        if args.write or args.verify or args.authorize or args.reviewed_by or args.reviewed_at or args.redate:
+            parser.error("--review-tail is a standalone read-only operation")
+        print(build_tail_review().model_dump_json(indent=2))
+        return 0
     if args.verify:
         return verify()
     if not args.write and not args.authorize:

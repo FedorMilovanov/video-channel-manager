@@ -64,3 +64,54 @@ def test_manifest_digests_track_the_release() -> None:
         source_by_id = {item.publication_id: item.source_sha256 for item in queue.items}
         for entry in manifest["posts"]:
             assert entry["sha256"] == source_by_id[entry["publication_id"]], entry["publication_id"]
+
+
+def test_january_review_is_an_unsigned_tail_not_a_replacement():
+    import pytest
+    from video_channel_manager.telegram_multichannel_state import initialize_ledger
+
+    tool = load_tool()
+    base = tool.load_release(tool.LIVE_RELEASE)
+    candidate = tool.build_tail_review()
+    assert candidate.release_id != base.release_id
+    assert not candidate.release_authorized
+    assert candidate.reviewed_by is None and candidate.reviewed_candidate_sha256 is None
+    with pytest.raises(ValueError, match="authorized"):
+        initialize_ledger(candidate)
+    assert len(candidate.items) == 3
+    for new, old, count in zip(candidate.items, base.items[3:], (5, 3, 4), strict=True):
+        assert (new.publication_id, new.scheduled_at) == (old.publication_id, old.scheduled_at)
+        assert new.payload.media == old.payload.media
+        assert new.payload.provider_payload_sha256 != old.payload.provider_payload_sha256
+        html = new.payload.html_text
+        originals = re.findall(r"<p><b>🕯 [IV]+</b><br><i>(.*?)</i>", old.payload.html_text)
+        assert len(originals) == count
+        assert [s for s in re.findall(r"<p><i>(.*?)</i></p>", html) if s in originals] == originals
+        assert len(re.findall(r"<p><b>[IV]+ · ", html)) == count
+        assert "━━" not in html and "📶" not in html
+        assert html.count("<img ") == len(old.payload.media)
+        assert html.count('<a href="https://') >= 2
+        assert all(len(re.sub(r"<[^>]*>", "", line)) <= 360 for line in html.splitlines())
+    town, angels, joy = [item.payload.expected_plain_text for item in candidate.items]
+    assert "И собравшиеся превыше" not in town and "Эммануил" in town
+    assert "десять строф" in angels and "три строфы" in angels
+    assert "Псалом 97:8" in joy and "Псалом 98" in joy and "1387" not in joy
+    assert tool.load_release(tool.LIVE_RELEASE).digest == tool.PREDECESSOR_DIGEST
+
+
+def test_january_review_cli_cannot_write_or_authorize(capsys, monkeypatch, tmp_path):
+    import pytest
+
+    tool = load_tool()
+    assert tool.main(["--review-tail"]) == 0
+    assert json.loads(capsys.readouterr().out)["release_authorized"] is False
+    for flag in ["--write", "--verify", "--authorize"]:
+        with pytest.raises(SystemExit) as exc:
+            tool.main(["--review-tail", flag])
+        assert exc.value.code == 2
+    monkeypatch.setattr(tool, "TAIL_REVIEW_DIR", tmp_path)
+    with pytest.raises(ValueError, match="inventory"):
+        tool.build_tail_review()
+    monkeypatch.setattr(tool, "PREDECESSOR_DIGEST", "sha256:" + "0" * 64)
+    with pytest.raises(ValueError, match="original"):
+        tool.build_tail_review()
