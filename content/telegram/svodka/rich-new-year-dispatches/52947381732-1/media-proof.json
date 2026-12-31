@@ -1,0 +1,17 @@
+{
+  "schema_name": "video-channel-manager.svodka-new-year-media-proof",
+  "schema_version": 1,
+  "release_sha256": "sha256:aefe7d0e2c59aa89795f6ac92f8286b8769449018e3b1a927f4ee7b4295d622c",
+  "publication_id": "svodka-rich-ny-akitu",
+  "checked_at_utc": "2026-12-31T10:23:25.420492+00:00",
+  "items": [
+    {
+      "media_id": "asset-ny-akitu-media-01",
+      "url": "https://raw.githubusercontent.com/FedorMilovanov/video-channel-manager/main/content/telegram/svodka/new-year-2027/media/asset-ny-akitu-media-01.jpg",
+      "content_type": "image/jpeg",
+      "content_length": 214544,
+      "content_sha256": "sha256:e425e45fa09ba9933a165333608d2736e616fce35b3b191900357027ad18f3ff"
+    }
+  ],
+  "provider_write_performed": false
+}

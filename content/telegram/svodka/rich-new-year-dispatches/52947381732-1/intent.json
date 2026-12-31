@@ -1,0 +1,35 @@
+{
+  "schema_name": "video-channel-manager.svodka-new-year-intent",
+  "schema_version": 1,
+  "release_sha256": "sha256:aefe7d0e2c59aa89795f6ac92f8286b8769449018e3b1a927f4ee7b4295d622c",
+  "publication_id": "svodka-rich-ny-akitu",
+  "dispatch_mode": "manual",
+  "github_repository": "FedorMilovanov/video-channel-manager",
+  "github_sha": "91cb8e3e3e378ec2c485e6a09df2f19af04e1dc0",
+  "workflow_run_id": "52947381732",
+  "workflow_run_attempt": "1",
+  "document_sha256": "sha256:02d21dc24c01924ceed49ac20b29eeeb8aa01f759f21bb4d0e6c1302a6656d31",
+  "render_sha256": "sha256:4c208eb0d0f9f24bca7090f3601736b5ade2ece8f5fddcce1ac073b2d8e9b8d9",
+  "target_proof_sha256": "sha256:33f5eacfb18ae496ce1a2eb2c987cdc04f777760dd84666eb17b6b49ae143c09",
+  "media_proof": {
+    "schema_name": "video-channel-manager.svodka-new-year-media-proof",
+    "schema_version": 1,
+    "release_sha256": "sha256:aefe7d0e2c59aa89795f6ac92f8286b8769449018e3b1a927f4ee7b4295d622c",
+    "publication_id": "svodka-rich-ny-akitu",
+    "checked_at_utc": "2026-12-31T10:23:25.420492+00:00",
+    "items": [
+      {
+        "media_id": "asset-ny-akitu-media-01",
+        "url": "https://raw.githubusercontent.com/FedorMilovanov/video-channel-manager/main/content/telegram/svodka/new-year-2027/media/asset-ny-akitu-media-01.jpg",
+        "content_type": "image/jpeg",
+        "content_length": 214544,
+        "content_sha256": "sha256:e425e45fa09ba9933a165333608d2736e616fce35b3b191900357027ad18f3ff"
+      }
+    ],
+    "provider_write_performed": false
+  },
+  "created_at_utc": "2026-12-31T10:23:26.017232+00:00",
+  "mutation_request_limit": 1,
+  "automatic_retry_allowed": false,
+  "blind_retry_allowed": false
+}
