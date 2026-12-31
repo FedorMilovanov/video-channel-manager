@@ -435,6 +435,8 @@ def test_activate_future_v2_cutover_and_cli_round_trip(
                 str(state_root),
                 "--confirm",
                 confirm,
+                "--as-of",
+                "2026-12-28T16:00:00+00:00",
             ]
         )
         == 0
