@@ -254,7 +254,9 @@ class SvodkaNewYearMediaProofReader(HttpClientOwner):
         result = execute_http_request(
             lambda: self._http_client.get(
                 url,
-                headers={"User-Agent": "video-channel-manager-svodka-new-year/1"},
+                headers={
+                    "User-Agent": "VideoChannelManager/1.0 (+https://github.com/FedorMilovanov/video-channel-manager) svodka-new-year-media-proof"
+                },
             ),
             provider="https-media",
             operation=HttpOperationClass.SAFE_READ,
@@ -825,7 +827,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    ledger = load_ledger(args.ledger, release)
+    # media-proof and send carry no --ledger argument; only load the ledger
+    # for commands that bind one (regression: publish lane died here).
+    ledger = {}
+    if args.cmd not in {"media-proof", "send"}:
+        ledger = load_ledger(args.ledger, release)
     if args.cmd == "status":
         counts: dict[str, int] = {}
         for entry in cast(dict[str, dict[str, Any]], ledger["entries"]).values():

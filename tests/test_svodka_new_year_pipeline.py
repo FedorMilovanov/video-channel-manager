@@ -400,3 +400,62 @@ def test_svodka_new_year_git_run_enforces_timeout(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(ny.subprocess, "run", _timeout)
     with pytest.raises(ValueError, match="git command timed out"):
         ny._git_run(tmp_path, ["status"])
+
+
+def test_cli_media_proof_and_send_dispatch_without_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: media-proof/send parsers have no --ledger; main must not touch args.ledger."""
+
+    def _fake_media_proof(root: Path, release: dict, item: dict, expected: dict | None = None) -> dict:
+        return {"items": [{"media_id": "x"}], "publication_id": item["publication_id"]}
+
+    monkeypatch.setattr(ny, "media_proof", _fake_media_proof)
+    out = tmp_path / "proof.json"
+    assert (
+        ny.main(
+            [
+                "media-proof",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--publication-id",
+                FIRST_ID,
+                "--output",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(out.read_text(encoding="utf-8"))["publication_id"] == FIRST_ID
+
+    def _fake_send(
+        root: Path, release: dict, intent: dict, target_path: Path, recheck: dict, outcome_path: Path, token: str
+    ):
+        return SimpleNamespace(provider_effect="verified", message_id=4242)
+
+    monkeypatch.setattr(ny, "send", _fake_send)
+    intent_path = tmp_path / "intent.json"
+    intent_path.write_text("{}", encoding="utf-8")
+    recheck_path = tmp_path / "recheck.json"
+    recheck_path.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("SVODKA_TELEGRAM_BOT_TOKEN", "test-token")
+    assert (
+        ny.main(
+            [
+                "send",
+                "--release",
+                str(RELEASE_PATH),
+                "--root",
+                str(ROOT),
+                "--intent",
+                str(intent_path),
+                "--target-proof",
+                str(tmp_path / "target.json"),
+                "--media-recheck",
+                str(recheck_path),
+                "--outcome",
+                str(tmp_path / "outcome.json"),
+            ]
+        )
+        == 0
+    )
