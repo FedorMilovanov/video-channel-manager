@@ -1,0 +1,11 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "hymnsforgod-hark-herald-angels",
+  "provider_payload_sha256": "sha256:6b3fc62b85fb3823f8b5f1f671e467dbc56060f8d44a86b95853d2e03eab39cc",
+  "intent_id": "protected-git-v1-d384cb35424ac169594d37b7025d86b5",
+  "provider_effect": "may_exist",
+  "retryable": false,
+  "error": "Telegram returned rich text that differs from the exact provider payload",
+  "receipt": null
+}

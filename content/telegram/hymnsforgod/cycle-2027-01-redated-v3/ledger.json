@@ -52,7 +52,7 @@
     "hymnsforgod-hark-herald-angels": {
       "publication_id": "hymnsforgod-hark-herald-angels",
       "provider_payload_sha256": "sha256:6b3fc62b85fb3823f8b5f1f671e467dbc56060f8d44a86b95853d2e03eab39cc",
-      "state": "dispatching",
+      "state": "unknown",
       "provider_effect": "may_exist",
       "intent_id": "protected-git-v1-d384cb35424ac169594d37b7025d86b5",
       "dispatch_mode": "scheduled",
@@ -68,7 +68,7 @@
       "actual_chat_username": "hymnsforgod",
       "bot_id": 8716602202,
       "bot_username": "preaching_mp3_bot",
-      "last_error": null
+      "last_error": "Telegram returned rich text that differs from the exact provider payload"
     },
     "hymnsforgod-o-little-town": {
       "publication_id": "hymnsforgod-o-little-town",
