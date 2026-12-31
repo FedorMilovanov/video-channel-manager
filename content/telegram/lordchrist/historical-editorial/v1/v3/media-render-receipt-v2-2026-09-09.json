@@ -157,16 +157,17 @@
       "publication_id": "lordchrist-history-fuller-gospel-worthy-v3",
       "slot": "hero",
       "source_asset_id": "img-fuller-v3-gospel-worthy-1785-pr1",
-      "source_sha256": "sha256:12557f8948b8bdc6af436e3a8b3adddd45f7f7d2b67c5832e799cdf4686f72bb",
+      "source_sha256": "sha256:9a383e6438cdd548736a8b9d519124760e9b2080229584489e61713adcfecb51",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/fuller-gospel-worthy/media/fuller-v3-gospel-worthy-1785-pr1.png",
       "transform": {
-        "kind": "identity_copy"
+        "kind": "institutional_catalog_record",
+        "record_id": "ev8wpye6"
       },
-      "sha256": "sha256:12557f8948b8bdc6af436e3a8b3adddd45f7f7d2b67c5832e799cdf4686f72bb",
-      "byte_length": 15567,
+      "sha256": "sha256:191f51d3f2ce58fe605f26428f70a00d25d21ce65ebaf95c6e22446ba1ca8a41",
+      "byte_length": 50209,
       "mime": "image/png",
-      "width": 300,
-      "height": 391
+      "width": 1600,
+      "height": 1000
     },
     {
       "publication_id": "lordchrist-history-fuller-gospel-worthy-v3",

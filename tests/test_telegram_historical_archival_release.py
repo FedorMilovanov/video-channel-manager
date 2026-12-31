@@ -647,8 +647,17 @@ def test_rewritten_archival_posts_2_to_8_have_clean_russian_prose() -> None:
     import re
 
     release, queue, registry, profile_path, aux = load_release(DECEMBER_RELEASE_PATH, ROOT)
-    forbidden = ("v3", "V3", "новый текст", "прежняя формула", "мы не утверждаем", "direct_quote", "evidence_boundary")
-    for post in queue.posts[1:]:
+    forbidden = (
+        "v3",
+        "V3",
+        "новый текст",
+        "новом тексте",
+        "прежняя формула",
+        "мы не утверждаем",
+        "direct_quote",
+        "evidence_boundary",
+    )
+    for post in queue.posts:
         _doc, render = build_document(
             ROOT,
             release,
@@ -659,6 +668,8 @@ def test_rewritten_archival_posts_2_to_8_have_clean_russian_prose() -> None:
             post.publication_id,
         )
         # Body text before collapsed sources block, stripping internal [media:img-...] placeholder tokens
-        body_text = re.sub(r"\[[^\]]*img-[^\]]+\]", "", render.visible_text.split("Источники", 1)[0])
+        body_text = re.sub(r"\[[^\]]*img-[^\]]+\]", "", render.visible_text.rsplit("Источники", 1)[0])
         for token in forbidden:
             assert token not in body_text, f"{post.publication_id} leaked {token!r}"
+        expected_refs = f"Писание: {', '.join(post.theology_review.scripture_refs)}"
+        assert expected_refs in body_text, f"{post.publication_id} missing scripture refs"

@@ -10,7 +10,7 @@
   "live_eligible": false,
   "batch_manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/v3/batch-manifest-2026-09-08.json",
-    "git_blob_sha": "c4c7cad0742b551b033cd935230c5c10645697c7"
+    "git_blob_sha": "fe47160ce6817de100cbafdac7edd7e41f2fa928"
   },
   "assets": [
     {
@@ -147,14 +147,14 @@
       "slot": "hero",
       "source_id": "src-fuller-wellcome-1785",
       "source_page_url": "https://content.www.wellcomecollection.org/works/ev8wpye6",
-      "acquisition_page_url": "https://books.google.com/books?id=UfRhAAAAcAAJ&pg=PR1&source=gbs_selected_pages",
-      "download_url": "https://books.google.com/books/content?id=UfRhAAAAcAAJ&pg=PR1&img=1&zoom=2&hl=en",
-      "expected_upstream_sha1": "bc6a3a797b93ed6aa75aa73b206e1582bbd9496d",
-      "expected_source_mime": "image/png",
-      "output_file_name": "fuller-v3-gospel-worthy-1785-pr1.png",
-      "rights_basis": "Public-domain 1785 first edition. Wellcome and Folger identify the edition and ESTC T87556; Google Books supplies the page image from its digitization of the British Library original.",
-      "attribution_text": "Andrew Fuller, The Gospel of Christ Worthy of All Acceptation, Northampton, 1785; British Library original digitized by Google Books, edition cross-checked against Wellcome/Folger.",
-      "acquisition_kind": "direct_image",
+      "acquisition_page_url": "https://api.wellcomecollection.org/catalogue/v2/works/ev8wpye6",
+      "download_url": "https://api.wellcomecollection.org/catalogue/v2/works/ev8wpye6",
+      "expected_upstream_sha1": "a9eba029322ccffb74e5524126510956adc65d63",
+      "expected_source_mime": "application/json",
+      "output_file_name": "fuller-v3-gospel-worthy-1785.json",
+      "rights_basis": "Wellcome Collection exposes the institutional catalogue record for the 1785 first edition (ESTC T87556) through its public Catalogue API; the rendered exhibit is explicitly a catalogue record and not a title-page scan.",
+      "attribution_text": "Wellcome Collection catalogue record ev8wpye6 for Andrew Fuller, The Gospel of Christ Worthy of All Acceptation, Northampton, 1785.",
+      "acquisition_kind": "direct_json",
       "provider_write_performed": false
     },
     {
