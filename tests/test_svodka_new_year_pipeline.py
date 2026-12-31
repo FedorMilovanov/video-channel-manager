@@ -186,6 +186,12 @@ def test_apply_outcome_verified_may_exist_and_failed(
         intent, ledger = _intent_and_ledger(release, tmp_path, monkeypatch)
         outcome = SimpleNamespace(
             provider_effect=effect,
+            publication_id=intent["publication_id"],
+            project_key=ny.PROJECT,
+            channel_username=ny.CHANNEL,
+            expected_chat_id=ny.CHAT_ID,
+            expected_bot_id=ny.BOT_ID,
+            target_proof_sha256=intent["target_proof_sha256"],
             document_sha256=intent["document_sha256"],
             message_id=42 if effect == "verified" else None,
             message_url="https://t.me/deep_info_life/42" if effect == "verified" else None,
@@ -473,3 +479,86 @@ def test_build_document_has_no_literal_html_and_premium_digit_glyphs(release: di
     assert '"bold"' in serialized
     assert "❶" in serialized
     assert "1️⃣" not in serialized
+
+
+def test_expiry_commits_only_with_exact_intent_after_proof(release, tmp_path, monkeypatch):
+    monkeypatch.setattr(ny, "SvodkaNewYearMediaProofReader", _FakeReader)
+    now = datetime.fromisoformat(release["items"][2]["scheduled_at"]) + timedelta(minutes=2)
+    monkeypatch.setitem(globals(), "IN_WINDOW", now)
+    monkeypatch.setattr(ny, "datetime", _FixedDateTime)
+    ledger = new_ledger(release)
+    skip = tuple(item["publication_id"] for item in release["items"][:2])
+    fresh = release["items"][2]
+    target = _target_proof(tmp_path)
+    proof = media_proof(ROOT, release, fresh)
+    args = (ROOT, release, ledger, fresh["publication_id"], target, proof, ny.REPOSITORY, "a" * 40, "5544")
+    with pytest.raises(ValueError, match="fresh run"):
+        prepare(*args, "2", skip_expired=skip)
+    with pytest.raises(ValueError, match="intent inputs"):
+        prepare(*args[:5], {}, *args[6:], "1", skip_expired=skip)
+    assert ledger == new_ledger(release)
+    intent, updated = prepare(*args, "1", skip_expired=skip)
+    assert intent["expired_without_dispatch"] == list(skip)
+    for pid in skip:
+        row = updated["entries"][pid]
+        assert row["state"] == "skipped" and row["provider_effect"] == "impossible"
+        assert row["workflow_run_id"] is None and "before dispatch" in row["error"]
+    assert updated["entries"][fresh["publication_id"]]["state"] == "intent"
+    with pytest.raises(ValueError, match="durable blocker"):
+        ny.select(release, updated, fresh["publication_id"], now=now)
+
+
+def test_clock_closes_after_intent_records_no_dispatch(release, tmp_path, monkeypatch):
+    intent, ledger = _intent_and_ledger(release, tmp_path, monkeypatch)
+    monkeypatch.setitem(globals(), "IN_WINDOW", FIRST_SCHEDULED + timedelta(hours=6))
+    monkeypatch.setattr(
+        ny, "HttpxTelegramRichMutationProvider", lambda **kwargs: pytest.fail("provider must stay inert")
+    )
+    result = tmp_path / "outcome.json"
+    outcome = ny.send(ROOT, release, intent, tmp_path / "target-proof.json", intent["media_proof"], result, "unused")
+    assert outcome.provider_effect == "not_dispatched"
+    assert outcome.provider_call_count == outcome.mutation_request_count == 0
+    assert ny.TelegramRichProviderOutcome.model_validate_json(result.read_bytes()) == outcome
+    assert ny.apply_outcome(ledger, intent, outcome)["entries"][FIRST_ID]["state"] == "failed_no_effect"
+
+
+def test_skip_requires_exact_manual_confirmation_and_same_args_at_both_gates():
+    import yaml
+
+    path = ROOT / ".github/workflows/svodka-new-year-publisher.yml"
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert set(doc[True]) == {"workflow_dispatch"}
+    job = doc["jobs"]["control"]
+    assert job["concurrency"]["group"] == "svodka-telegram-publisher"
+    assert "inputs.skip_expired" in job["env"]["SKIP_EXPIRED"]
+    steps = [step.get("run", "") for step in job["steps"]]
+    assert sum('--skip-expired "$SKIP_EXPIRED"' in s for s in steps) == 2
+    assert any(":SKIP:{skips}" in s and "confirm != expected" in s for s in steps)
+
+
+def test_receipt_must_match_exact_run_and_target(release, tmp_path, monkeypatch):
+    intent, ledger = _intent_and_ledger(release, tmp_path, monkeypatch)
+    proof = ny._proof(tmp_path / "target-proof.json")
+    doc = ny.build_document(ROOT, release, release["items"][0])[0]
+    outcome = ny._base_outcome(
+        doc,
+        proof,
+        provider_effect="not_dispatched",
+        provider_call_count=0,
+        mutation_request_count=0,
+        dispatch_phase="before_request",
+        bot_identity_verification="not_checked",
+        credential_bot_id=None,
+        credential_bot_username=None,
+        exact_target_binding_verified=True,
+        error="expired",
+        proves=("outside window", "no call"),
+    )
+    for data in [
+        dict(intent, workflow_run_id="other"),
+        dict(intent, release_sha256="changed"),
+        dict(intent, target_proof_sha256="changed"),
+    ]:
+        with pytest.raises(ValueError, match="no exact durable intent"):
+            ny.apply(ledger, data, outcome)
+    assert ledger["entries"][FIRST_ID]["state"] == "intent"

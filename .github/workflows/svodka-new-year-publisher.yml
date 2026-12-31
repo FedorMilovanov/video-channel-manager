@@ -25,8 +25,12 @@ on:
         description: Exact publication_id (publish only)
         required: false
         type: string
+      skip_expired:
+        description: Optional exact comma-separated untouched expired predecessor IDs in release order
+        required: false
+        type: string
       confirm:
-        description: "PUBLISH:<publication_id>:<release digest>"
+        description: "PUBLISH:<publication_id>:<release digest> plus :SKIP:<exact list> only when skipping"
         required: false
         type: string
 
@@ -60,6 +64,7 @@ jobs:
       EXPECTED_CHAT_ID: -1003527567039
       EXPECTED_BOT_ID: 8716602202
       EXPECTED_BOT_USERNAME: preaching_mp3_bot
+      SKIP_EXPIRED: ${{ inputs.skip_expired }}
       OPERATION: ${{ inputs.operation }}
       CONFIRMATION: ${{ inputs.confirm }}
     steps:
@@ -99,9 +104,14 @@ jobs:
           assert profile.channel_username == "@deep_info_life"
           op, confirm = os.environ["OPERATION"], os.environ.get("CONFIRMATION", "")
           pub = os.environ.get("PUBLICATION_ID", "")
+          skips = os.environ.get("SKIP_EXPIRED", "")
+          if skips and op != "publish":
+              raise ValueError("skips require an exact manual publication")
           if op == "publish":
               assert pub and any(i["publication_id"] == pub for i in release["items"]), pub
-              assert confirm == f"PUBLISH:{pub}:" + sys.argv[2], confirm
+              expected = f"PUBLISH:{pub}:" + sys.argv[2] + (f":SKIP:{skips}" if skips else "")
+              if confirm != expected:
+                  raise ValueError("confirmation differs from requested publication and skip list")
           assert op in {"validate", "publish"}
           print("valid:", op, sys.argv[2])
           PY
@@ -191,7 +201,7 @@ jobs:
           [[ -e "$LEDGER_PATH" ]] || { echo "New Year ledger missing; reviewed state recovery and digest rebind are required" >&2; exit 2; }
           python -m video_channel_manager.svodka_new_year select \
             --release "$RELEASE_PATH" --root . --ledger "$LEDGER_PATH" \
-            --publication-id "$PUBLICATION_ID" > .runtime/selection.json
+            --skip-expired "$SKIP_EXPIRED" --publication-id "$PUBLICATION_ID" > .runtime/selection.json
           python - <<'PY'
           import json
           data = json.load(open(".runtime/selection.json", encoding="utf-8"))
@@ -233,7 +243,7 @@ jobs:
           set -euo pipefail
           python -m video_channel_manager.svodka_new_year prepare \
             --release "$RELEASE_PATH" --root . --ledger "$LEDGER_PATH" \
-            --publication-id "$PUBLICATION_ID" \
+            --skip-expired "$SKIP_EXPIRED" --publication-id "$PUBLICATION_ID" \
             --target-proof "$TARGET_PROOF_PATH" --media-proof "$MEDIA_PROOF_PATH" \
             --github-repository "$GITHUB_REPOSITORY" --github-sha "$GITHUB_SHA" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
