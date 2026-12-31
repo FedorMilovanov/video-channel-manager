@@ -58,7 +58,7 @@
       "published_at_utc": null,
       "message_id": null,
       "message_url": null,
-      "error": null
+      "error": "slot_expired_no_backfill: 2026-12-30 19:17 MSK window missed (sandbox timer idle-freeze + GitHub cron delay); manual dispatch 52874489230 closed as no-op outside window; cadence forbids date-shift; entry stays pending because archival v2->v3 migration shim requires untouched pending rows; scheduled lane is date-indexed and never revisits this date; owner directive 2026-12-31: transfer-or-close, lose nothing silently"
     },
     "lordchrist-history-spurgeon-cholera-1854-v3": {
       "publication_id": "lordchrist-history-spurgeon-cholera-1854-v3",
