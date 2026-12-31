@@ -1,0 +1,39 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quote-batch-queue",
+  "schema_version": 1,
+  "release_id": "lordchrist-quote-v10-christmas-2026",
+  "project_key": "lord-god-strength",
+  "channel_username": "@lordchrist",
+  "predecessor_queue_digest": "sha256:74efeb933fcff23d8504bda97f5128a43cdee10274467e06c544d7cb3eb2a89d",
+  "predecessor_ledger_sha256": "sha256:68d6496f6ea648589ba3c54c982939a9c9394f5e76999763e76199f56acc8c10",
+  "release_state": "provider_inert_candidate",
+  "provider_writes_authorized": false,
+  "posts": [
+    {
+      "publication_id": "lordchrist-christmas-a18-alt",
+      "research_id": "A18",
+      "sequence": 1,
+      "author": "Чарльз Сперджен",
+      "work": "Рождение Христа",
+      "source_url": "https://www.spurgeon.org/sermons/the-birth-of-christ",
+      "source_span_sha256": "sha256:0e6b55a664fa47057cdaae9682a13577cf2fb969992791c77e54ea60c8818941",
+      "translation_sha256": "sha256:8a989748d358f51e9341578d28b2b2879a25c78995e7754436e7b1c0dcb913f1",
+      "html_text": "Вот Его имя — «Бог с нами»: Бог с нами через Своё воплощение. Ибо величественный Творец мира ходил по этой земле; Тот, Кто создал десять тысяч светил, каждое из которых могущественнее и обширнее земли, стал обитателем этого крошечного атома. Тот, Кто был от вечности до вечности, пришёл в этот мир времени и встал на узком перешейке между двумя безбрежными морями. «Бог с нами»: Он не утратил этого имени; Иисус носил это имя на земле и носит его теперь на небесах. <b>И сейчас Он — «Бог с нами».</b>\n\n<i>— Чарльз Сперджен, «Рождение Христа».</i>\n\n#Сперджен #БогСНами #Воплощение",
+      "preview_html_sha256": "sha256:13907b2ce2ab70267604046facb82acdb6850c87f05cf88d4351f29435091dfc",
+      "format_code": "А"
+    },
+    {
+      "publication_id": "lordchrist-christmas-a33-alt",
+      "research_id": "A33",
+      "sequence": 2,
+      "author": "Чарльз Сперджен",
+      "work": "Иисус",
+      "source_url": "https://www.spurgeon.org/sermons/jesus",
+      "source_span_sha256": "sha256:47064fb9b725bb66ddd6c93f86ac9ae3a04c8ead23687c39221a13ae0a6cecae",
+      "translation_sha256": "sha256:adfa5317fa303c9fdf9626c742408392d77772764b59b14557f489e8ec9446ea",
+      "html_text": "Воистину, братья, Он — Иисус, Спаситель, потому что Он — Эммануил, Бог с нами; и, родившись и став таким образом Эммануилом, воплощённым Богом, Он тем самым стал Иисусом, Спасителем. Сойдя с небес на землю и приняв нашу природу, Он перекинул мост через пропасть между Богом и человеком, через которую иначе не было бы моста; пострадав в этой человеческой природе и придав Своим страданиям бесконечную действенность через Свою божественную природу, <b>Он устранил то, что погубило бы нас, и принёс нам вечную жизнь и спасение.</b>\n\n<i>— Чарльз Сперджен, «Иисус».</i>\n\n#Сперджен #Воплощение #Спасение",
+      "preview_html_sha256": "sha256:9df5bf512034e0f0dca0a3d4b8edf40d3d6d606d5044a9d7342647417924261c",
+      "format_code": "А"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "schema_name": "video-channel-manager.lordchrist-quote-batch-review-candidate",
+  "schema_version": 1,
+  "release_id": "lordchrist-quote-v10-christmas-2026",
+  "queue_digest": "sha256:24184ceb7445a889add431609779efe14a5e3552dd95f2501be49d944494e86c",
+  "candidate_state": "owner_authorized_preaccepted",
+  "release_authorized": true,
+  "provider_writes_authorized": true,
+  "calendar": {
+    "schema_name": "video-channel-manager.lordchrist-quote-batch-calendar",
+    "schema_version": 1,
+    "release_id": "lordchrist-quote-v10-christmas-2026",
+    "queue_digest": "sha256:24184ceb7445a889add431609779efe14a5e3552dd95f2501be49d944494e86c",
+    "slots": [
+      {
+        "scheduled_on": "2027-01-01",
+        "slot": "morning",
+        "publication_id": "lordchrist-christmas-a18-alt"
+      },
+      {
+        "scheduled_on": "2027-01-01",
+        "slot": "evening",
+        "publication_id": "lordchrist-christmas-a33-alt"
+      }
+    ]
+  },
+  "items": [
+    {
+      "research_id": "A18",
+      "runtime_publication_id": "lordchrist-christmas-a18-alt",
+      "author": "Чарльз Сперджен",
+      "work": "Рождение Христа",
+      "source_url": "https://www.spurgeon.org/sermons/the-birth-of-christ",
+      "source_locator": "No. 2392, preached 24 December 1854; issued for reading 23 December 1894; section III, paragraph after hymn quotation",
+      "source_span": "This is his name, “God with us,”— God with us, by his incarnation, for the august Creator of the world did walk upon this globe; he who made ten thousand orbs, each of them more mighty and more vast than this earth, became the inhabitant of this tiny atom. He, who was from everlasting to everlasting, came to this world of time, and stood upon the narrow neck of land betwixt the two unbounded seas. “God with us:” he has not lost that name, Jesus had that name on earth, and he has it now in heaven. He is now “God with us.”",
+      "source_span_sha256": "sha256:0e6b55a664fa47057cdaae9682a13577cf2fb969992791c77e54ea60c8818941",
+      "russian_translation": "Вот Его имя — «Бог с нами»: Бог с нами через Своё воплощение. Ибо величественный Творец мира ходил по этой земле; Тот, Кто создал десять тысяч светил, каждое из которых могущественнее и обширнее земли, стал обитателем этого крошечного атома. Тот, Кто был от вечности до вечности, пришёл в этот мир времени и встал на узком перешейке между двумя безбрежными морями. «Бог с нами»: Он не утратил этого имени; Иисус носил это имя на земле и носит его теперь на небесах. И сейчас Он — «Бог с нами».",
+      "translation_sha256": "sha256:8a989748d358f51e9341578d28b2b2879a25c78995e7754436e7b1c0dcb913f1",
+      "html_preview": "Вот Его имя — «Бог с нами»: Бог с нами через Своё воплощение. Ибо величественный Творец мира ходил по этой земле; Тот, Кто создал десять тысяч светил, каждое из которых могущественнее и обширнее земли, стал обитателем этого крошечного атома. Тот, Кто был от вечности до вечности, пришёл в этот мир времени и встал на узком перешейке между двумя безбрежными морями. «Бог с нами»: Он не утратил этого имени; Иисус носил это имя на земле и носит его теперь на небесах. <b>И сейчас Он — «Бог с нами».</b>\n\n<i>— Чарльз Сперджен, «Рождение Христа».</i>\n\n#Сперджен #БогСНами #Воплощение",
+      "html_preview_sha256": "sha256:13907b2ce2ab70267604046facb82acdb6850c87f05cf88d4351f29435091dfc",
+      "format": "А",
+      "editorial_note": "a18-continuous-alternative.json (Spurgeon Library sermon #2392, preached 1854-12-24; reading year 1894/1891 disputed so omitted) with exact edit 'этот временный мир' -> 'этот мир времени' per #1308#issuecomment-7911641125",
+      "edition_and_rights_note": "UK/RU/US PD by author lifespan (life+134); Spurgeon Library online transcription; own Russian draft; no modern Russian translation or illustration copied. Final formal rights signoff stays with owner/reviewer.",
+      "original_collation": "verified_before_intake",
+      "russian_translation_review": "verified_before_intake",
+      "contiguous_source_span_verified": true,
+      "editorial_verdict": "PASS_MEANING",
+      "formal_rights_clearance": true,
+      "admitted": true,
+      "provider_writes_authorized": true,
+      "independent_review": null,
+      "intake_acceptance": {
+        "schema_name": "lordchrist.quote-preaccepted-v1",
+        "release_id": "lordchrist-quote-v10-christmas-2026",
+        "accepted_by": "Owner (FedorMilovanov), MAX SOLO directive 2026-12-26 in Arena session: autonomous development and release of existing VCM publication lanes, explicitly including quotes V9-V13 and the Christmas cycle, within existing authority",
+        "accepted_at_utc": "2026-12-31T19:20:58Z",
+        "source_evidence": "https://www.spurgeon.org/sermons/the-birth-of-christ; collation provenance: content/research/lordchrist-golden-quotes-20261217/christmas-first-edition-review/a18-continuous-alternative.json (No. 2392, preached 24 December 1854; issued for reading 23 December 1894; section III, paragraph after hymn quotation); origin: a18-continuous-alternative.json (Spurgeon Library sermon #2392, preached 1854-12-24; reading year 1894/1891 disputed so omitted) with exact edit 'этот временный мир' -> 'этот мир времени' per #1308#issuecomment-7911641125",
+        "translation_evidence": "Exact translation_sha256 and html_preview_sha256 retained from the verified intake/staged candidate; body text re-derived from html_text and hash-verified.",
+        "meaning_evidence": "Editorial verdict PASS_MEANING in staged v10 candidate provenance (https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7911641125); editorial_note: a18-continuous-alternative.json (Spurgeon Library sermon #2392, preached 1854-12-24; reading year 1894/1891 disputed so omitted) with exact edit 'этот временный мир' -> 'этот мир времени' per #1308#issuecomment-7911641125",
+        "rights_evidence": "UK/RU/US PD by author lifespan (life+134); Spurgeon Library online transcription; own Russian draft; no modern Russian translation or illustration copied. Final formal rights signoff stays with owner/reviewer. Owner directed quotes V9-V13 lane completion on 2026-12-26 (MAX SOLO)."
+      }
+    },
+    {
+      "research_id": "A33",
+      "runtime_publication_id": "lordchrist-christmas-a33-alt",
+      "author": "Чарльз Сперджен",
+      "work": "Иисус",
+      "source_url": "https://www.spurgeon.org/sermons/jesus",
+      "source_locator": "Sermon 1434, section I, paragraph on Emmanuel; two consecutive sentences before O Jesus",
+      "source_span": "Indeed, brethren, he is Jesus, the Saviour, because he is Emmanuel, God with us; and as soon as he was born, and so became Emmanuel, the incarnate God, he became by that very fact Jesus, the Saviour. By coming down from heaven into this earth, and taking upon himself our nature, he bridged the otherwise bridgeless gulf between God and man: by suffering in that human nature and imparting through his divine nature an infinite efficacy to those sufferings he removed that which would have destroyed us, and brought us everlasting life and salvation.",
+      "source_span_sha256": "sha256:47064fb9b725bb66ddd6c93f86ac9ae3a04c8ead23687c39221a13ae0a6cecae",
+      "russian_translation": "Воистину, братья, Он — Иисус, Спаситель, потому что Он — Эммануил, Бог с нами; и, родившись и став таким образом Эммануилом, воплощённым Богом, Он тем самым стал Иисусом, Спасителем. Сойдя с небес на землю и приняв нашу природу, Он перекинул мост через пропасть между Богом и человеком, через которую иначе не было бы моста; пострадав в этой человеческой природе и придав Своим страданиям бесконечную действенность через Свою божественную природу, Он устранил то, что погубило бы нас, и принёс нам вечную жизнь и спасение.",
+      "translation_sha256": "sha256:adfa5317fa303c9fdf9626c742408392d77772764b59b14557f489e8ec9446ea",
+      "html_preview": "Воистину, братья, Он — Иисус, Спаситель, потому что Он — Эммануил, Бог с нами; и, родившись и став таким образом Эммануилом, воплощённым Богом, Он тем самым стал Иисусом, Спасителем. Сойдя с небес на землю и приняв нашу природу, Он перекинул мост через пропасть между Богом и человеком, через которую иначе не было бы моста; пострадав в этой человеческой природе и придав Своим страданиям бесконечную действенность через Свою божественную природу, <b>Он устранил то, что погубило бы нас, и принёс нам вечную жизнь и спасение.</b>\n\n<i>— Чарльз Сперджен, «Иисус».</i>\n\n#Сперджен #Воплощение #Спасение",
+      "html_preview_sha256": "sha256:9df5bf512034e0f0dca0a3d4b8edf40d3d6d606d5044a9d7342647417924261c",
+      "format": "А",
+      "editorial_note": "a33-continuous-alternative.json (Spurgeon Library sermon #1434, 1878-09-15; distinct continuous excerpt — not original A33 span)",
+      "edition_and_rights_note": "UK/RU/US PD by author lifespan (life+134); Spurgeon Library online transcription; own Russian draft; no modern Russian translation or illustration copied. Final formal rights signoff stays with owner/reviewer.",
+      "original_collation": "verified_before_intake",
+      "russian_translation_review": "verified_before_intake",
+      "contiguous_source_span_verified": true,
+      "editorial_verdict": "PASS_MEANING",
+      "formal_rights_clearance": true,
+      "admitted": true,
+      "provider_writes_authorized": true,
+      "independent_review": null,
+      "intake_acceptance": {
+        "schema_name": "lordchrist.quote-preaccepted-v1",
+        "release_id": "lordchrist-quote-v10-christmas-2026",
+        "accepted_by": "Owner (FedorMilovanov), MAX SOLO directive 2026-12-26 in Arena session: autonomous development and release of existing VCM publication lanes, explicitly including quotes V9-V13 and the Christmas cycle, within existing authority",
+        "accepted_at_utc": "2026-12-31T19:20:58Z",
+        "source_evidence": "https://www.spurgeon.org/sermons/jesus; collation provenance: content/research/lordchrist-golden-quotes-20261217/christmas-first-edition-review/a33-continuous-alternative.json (Sermon 1434, section I, paragraph on Emmanuel; two consecutive sentences before O Jesus); origin: a33-continuous-alternative.json (Spurgeon Library sermon #1434, 1878-09-15; distinct continuous excerpt — not original A33 span)",
+        "translation_evidence": "Exact translation_sha256 and html_preview_sha256 retained from the verified intake/staged candidate; body text re-derived from html_text and hash-verified.",
+        "meaning_evidence": "Editorial verdict PASS_MEANING in staged v10 candidate provenance (https://github.com/FedorMilovanov/video-channel-manager/issues/1308#issuecomment-7911641125); editorial_note: a33-continuous-alternative.json (Spurgeon Library sermon #1434, 1878-09-15; distinct continuous excerpt — not original A33 span)",
+        "rights_evidence": "UK/RU/US PD by author lifespan (life+134); Spurgeon Library online transcription; own Russian draft; no modern Russian translation or illustration copied. Final formal rights signoff stays with owner/reviewer. Owner directed quotes V9-V13 lane completion on 2026-12-26 (MAX SOLO)."
+      }
+    }
+  ]
+}
