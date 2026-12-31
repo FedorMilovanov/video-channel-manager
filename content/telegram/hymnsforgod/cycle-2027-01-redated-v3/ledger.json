@@ -31,8 +31,8 @@
     "hymnsforgod-adeste-fideles": {
       "publication_id": "hymnsforgod-adeste-fideles",
       "provider_payload_sha256": "sha256:e71ba6699c6f895a3c4f31ac97c98bc6efb18c12e213b66db205a7fb7ef57db9",
-      "state": "unknown",
-      "provider_effect": "may_exist",
+      "state": "published",
+      "provider_effect": "verified",
       "intent_id": "protected-git-v1-7e7cb70da31469854fc8a9a283c1c104",
       "dispatch_mode": "manual",
       "workflow_run_id": "52565198720",
@@ -40,14 +40,14 @@
       "github_sha": "358a4a39aa616fbed425980dc25ed451b51659a3",
       "github_workflow_sha": "358a4a39aa616fbed425980dc25ed451b51659a3",
       "attempted_at_utc": "2026-12-29T16:35:48.315338Z",
-      "published_at_utc": null,
-      "message_id": null,
-      "message_url": null,
+      "published_at_utc": "2026-12-29T16:35:48.315338Z",
+      "message_id": 194,
+      "message_url": "https://t.me/hymnsforgod/194",
       "actual_chat_id": -1001272107432,
       "actual_chat_username": "hymnsforgod",
       "bot_id": 8716602202,
       "bot_username": "preaching_mp3_bot",
-      "last_error": "Telegram returned rich text that differs from the exact provider payload"
+      "last_error": null
     },
     "hymnsforgod-hark-herald-angels": {
       "publication_id": "hymnsforgod-hark-herald-angels",
