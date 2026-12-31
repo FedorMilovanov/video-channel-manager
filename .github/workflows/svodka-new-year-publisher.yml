@@ -2,7 +2,7 @@ name: Svodka New Year 2027 publisher (manual lane)
 
 # Manual one-shot lane for the reviewed Svodka New Year special
 # (content/telegram/svodka/new-year-2027/release-svodka-new-year-2027.json,
-# digest sha256:b4c5c9a934fe246f0cca762502fc7f8e8b3c39b9b1ff84acf5908ea0b1ba6fe8).
+# digest sha256:aefe7d0e2c59aa89795f6ac92f8286b8769449018e3b1a927f4ee7b4295d622c).
 # Serialized through the svodka-telegram-publisher writer lock per
 # .github/workflows/AGENTS.md. State lives on state/svodka-telegram under
 # content/telegram/svodka/rich-new-year-ledger.json; the verified v4 wombat
@@ -14,20 +14,19 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate the exact release, initialize durable state, or publish one exact article once
+        description: Validate the exact release or publish one exact article once
         required: true
         default: validate
         type: choice
         options:
           - validate
-          - initialize-state
           - publish
       publication_id:
         description: Exact publication_id (publish only)
         required: false
         type: string
       confirm:
-        description: "INITIALIZE:<release digest> or PUBLISH:<publication_id>:<release digest>"
+        description: "PUBLISH:<publication_id>:<release digest>"
         required: false
         type: string
 
@@ -47,7 +46,7 @@ jobs:
     env:
       PYTHONPATH: src
       RELEASE_PATH: content/telegram/svodka/new-year-2027/release-svodka-new-year-2027.json
-      RELEASE_DIGEST: sha256:b4c5c9a934fe246f0cca762502fc7f8e8b3c39b9b1ff84acf5908ea0b1ba6fe8
+      RELEASE_DIGEST: sha256:aefe7d0e2c59aa89795f6ac92f8286b8769449018e3b1a927f4ee7b4295d622c
       PROFILE_PATH: content/telegram/channels/svodka.json
       STATE_BRANCH: state/svodka-telegram
       STATE_DIR: .state/svodka
@@ -100,12 +99,10 @@ jobs:
           assert profile.channel_username == "@deep_info_life"
           op, confirm = os.environ["OPERATION"], os.environ.get("CONFIRMATION", "")
           pub = os.environ.get("PUBLICATION_ID", "")
-          if op == "initialize-state":
-              assert confirm == "INITIALIZE:" + sys.argv[2], confirm
-          elif op == "publish":
+          if op == "publish":
               assert pub and any(i["publication_id"] == pub for i in release["items"]), pub
               assert confirm == f"PUBLISH:{pub}:" + sys.argv[2], confirm
-          assert op in {"validate", "initialize-state", "publish"}
+          assert op in {"validate", "publish"}
           print("valid:", op, sys.argv[2])
           PY
 
@@ -166,29 +163,6 @@ jobs:
           echo "STATE_BASE=$state_sha" >> "$GITHUB_ENV"
           echo "LEDGER_PATH=$STATE_DIR/$LEDGER_RELATIVE_PATH" >> "$GITHUB_ENV"
 
-      - name: Initialize exact New Year ledger without provider access
-        if: inputs.operation == 'initialize-state'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          git_state() {
-            local auth
-            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-            echo "::add-mask::$auth" >&2
-            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
-          }
-          [[ ! -e "$STATE_DIR/$LEDGER_RELATIVE_PATH" ]]
-          python -m video_channel_manager.svodka_new_year ensure-ledger \
-            --release "$RELEASE_PATH" --root . --ledger "$LEDGER_PATH"
-          [[ "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
-          git -C "$STATE_DIR" add -- "$LEDGER_RELATIVE_PATH"
-          git -C "$STATE_DIR" commit -m "Initialize exact Svodka New Year ledger [skip ci]"
-          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
-
       - name: Require verified predecessor canary message 29
         if: inputs.operation == 'publish'
         shell: bash
@@ -214,7 +188,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ -e "$LEDGER_PATH" ]] || { echo "New Year ledger missing; run initialize-state first" >&2; exit 2; }
+          [[ -e "$LEDGER_PATH" ]] || { echo "New Year ledger missing; reviewed state recovery and digest rebind are required" >&2; exit 2; }
           python -m video_channel_manager.svodka_new_year select \
             --release "$RELEASE_PATH" --root . --ledger "$LEDGER_PATH" \
             --publication-id "$PUBLICATION_ID" > .runtime/selection.json

@@ -6,8 +6,8 @@ The owner selected the first six future Tue/Fri slots at 12:05 Moscow, **includi
 
 | Order | Publication | Moscow date | Day |
 | ---: | --- | --- | --- |
-| 1 | `lordchrist-telegraph-charnock-11` | 2026-12-22 | Tuesday |
-| 2 | `lordchrist-telegraph-charnock-12` | 2026-12-25 | Friday |
+| 1 | `lordchrist-telegraph-charnock-11` | 2027-01-12 | Tuesday |
+| 2 | `lordchrist-telegraph-charnock-12` | 2027-01-15 | Friday |
 | 3 | `lordchrist-telegraph-charnock-06` | 2026-12-29 | Tuesday |
 | 4 | `lordchrist-telegraph-charnock-07` | 2027-01-01 | Friday |
 | 5 | `lordchrist-telegraph-charnock-08` | 2027-01-05 | Tuesday |
@@ -25,7 +25,7 @@ The V4 file therefore has `calendar_status=scheduled`, binds the six identities 
 2. Before each slot, check the selected date against the **current** editorial queue and a freshly read protected ledger for conflicts. The 19 December snapshot above is not a substitute for this live preflight.
 3. Keep each `source_binding_git_blob_sha` matched to the exact pinned V3 source calendar. If source bytes or V3 bindings change, prepare and review a new V4 source pin rather than editing historical V3 evidence.
 4. Treat existing queue readiness as the completed rights/editorial intake for these already-queued items; do not ask for or synthesize new per-slot receipt references. The live writer must still find the same item `ready`, on its bound queue date, with the exact article and cover blobs. Any status or source/hash drift stops execution and requires the normal queue-intake review before a new attempt.
-5. The current V4 file SHA-256 is `812b0510b1ef67fbe914a9062bde00374923aa5cc5c3a3a101d87fe67cf79189`; the historical manifest SHA-256 is `13f3716d5dffc32291ac3c9ee12f82591389bcb5154e7ecf0a534741c6b960fd`. These are reference digests, not approvals. Before execution, a protected review must separately authorize `LORDCHRIST_CHARNOCK_RECOVERY_V4_ENABLED=true` and `LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256=<exact V4 file SHA-256>`, plus the existing `LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256=<exact manifest SHA-256>`. Any byte change requires recomputing and reviewing the candidate digest. V4 approval is separate from the retired V3 digest; this PR does not inspect or change live GitHub variables.
+5. The current V4 file SHA-256 is `f2a645f6349ea424b833716c0279c7cc0ec2af3113f7bd48d053b4f49e85548f`; the historical manifest SHA-256 is `13f3716d5dffc32291ac3c9ee12f82591389bcb5154e7ecf0a534741c6b960fd`. These are reference digests, not approvals. Before execution, a protected review must separately authorize `LORDCHRIST_CHARNOCK_RECOVERY_V4_ENABLED=true` and `LORDCHRIST_CHARNOCK_RECOVERY_V4_SHA256=<exact V4 file SHA-256>`, plus the existing `LORDCHRIST_CHARNOCK_RECOVERY_MANIFEST_SHA256=<exact manifest SHA-256>`. Any byte change requires recomputing and reviewing the candidate digest. V4 approval is separate from the retired V3 digest; this PR does not inspect or change live GitHub variables.
 6. Keep the exact selected date, current `main`/CI proof, actual protected ledger, source/media and public-page checks, shared `lordchrist-telegram-publisher` concurrency lock, durable intent, and no-replay receipt checks. The writer may make one Telegram send attempt only in 12:05–13:59 Moscow on that exact date. Redundant same-date cron attempts absorb a run only when they arrive in-window; none authorizes next-day catch-up.
 7. Verify the resulting `scheduled_reissue` receipt and public readback before counting an item complete. Reconcile acknowledged sends by their exact durable receipt; never send again to resolve ambiguity.
 

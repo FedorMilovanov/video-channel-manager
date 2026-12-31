@@ -769,7 +769,7 @@ def test_active_v7_dispatch_blocks_pending_entry_with_prior_run_metadata(tmp_pat
     ("lane_name", "now_msk"),
     [
         ("quote-batch", datetime(2026, 12, 20, 20, 5, tzinfo=MSK)),
-        ("charnock-v4", datetime(2026, 12, 22, 12, 10, tzinfo=MSK)),
+        ("charnock-v4", datetime(2027, 1, 12, 12, 10, tzinfo=MSK)),
     ],
 )
 def test_lost_post_response_persists_uncertain_intent_and_blocks_next_tick(

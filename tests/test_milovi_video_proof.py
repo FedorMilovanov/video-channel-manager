@@ -482,3 +482,24 @@ def test_workflow_proves_in_both_jobs_and_can_never_write() -> None:
     # A failed proof still ships its report, otherwise the next difference is unreadable.
     assert text.count("if: always()") == 2
     assert text.count("video-rebuild-proof.json") == 2
+
+
+def test_milovi_video_proof_git_enforces_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+    import video_channel_manager.milovi_telegram_video_proof as proof_mod
+
+    def _timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 120
+        raise subprocess.TimeoutExpired(["git", "status"], 120)
+
+    monkeypatch.setattr(proof_mod.subprocess, "run", _timeout)
+    with pytest.raises(proof_mod.ProofFailure, match="timed out"):
+        proof_mod._git(["status"])
+
+    def _blob_timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 30
+        raise subprocess.TimeoutExpired(["git", "rev-parse"], 30)
+
+    monkeypatch.setattr(proof_mod.subprocess, "run", _blob_timeout)
+    with pytest.raises(proof_mod.ProofFailure, match="timed out"):
+        proof_mod._blob_in_commit("refs/heads/main", "a.mp4")

@@ -296,9 +296,14 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
-          import hashlib,json,os,urllib.request
+          import hashlib,json,os,re,tempfile,urllib.error,urllib.request
           from pathlib import Path
           from video_channel_manager.telegram_multichannel_release import load_release
+
+          class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  raise urllib.error.HTTPError(req.full_url, code, f"Unexpected HTTP redirect ({code})", headers, fp)
+
           release=load_release(Path(os.environ["RELEASE"]))
           manifest=json.loads(Path(os.environ["MANIFEST"]).read_text(encoding="utf-8"))
           pid=os.environ["PUBLICATION_ID"]
@@ -311,12 +316,17 @@ jobs:
           expected_sha,folder=pins[os.environ["WAVE"]]
           if manifest["source_evidence_commit"]!=expected_sha or entry["artifact_commit"]!=expected_sha:
               raise SystemExit("Source commit drift")
+          if re.fullmatch(r"[0-9a-f]{40}",entry["artifact_commit"]) is None:
+              raise SystemExit("Source commit must be a 40-char lowercase SHA")
           if entry["artifact_path"]!="artifacts/lordchrist-telegram/"+folder+"/"+pid+".mp4":
               raise SystemExit("Media source path does not exactly match immutable publication identity")
           url="https://raw.githubusercontent.com/FedorMilovanov/video-channel-manager/"+entry["artifact_commit"]+"/"+entry["artifact_path"]
           request=urllib.request.Request(url,headers={"User-Agent":"VCM-Lordchrist-Shorts/1"})
-          with urllib.request.urlopen(request,timeout=80) as res:
-              data=res.read()
+          opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),_NoRedirectHandler())
+          with opener.open(request,timeout=80) as res:
+              data=res.read(item.payload.media_byte_size+1)
+          if len(data)>item.payload.media_byte_size:
+              raise SystemExit("Downloaded media exceeds reviewed byte count")
           if len(data)!=item.payload.media_byte_size or "sha256:"+hashlib.sha256(data).hexdigest()!=item.payload.media_sha256:
               raise SystemExit("Downloaded media digest or byte count differs from reviewed video")
           gitblob=hashlib.sha1(b"blob "+str(len(data)).encode("ascii")+b"\0"+data).hexdigest()
@@ -326,7 +336,12 @@ jobs:
           if dest.name!=item.payload.media_filename or not str(dest).startswith(".runtime/lordchrist-shorts-"+os.environ["WAVE"]+"/"):
               raise SystemExit("Media destination differs from immutable payload")
           dest.parent.mkdir(parents=True,exist_ok=True)
-          dest.write_bytes(data)
+          with tempfile.NamedTemporaryFile(mode="wb",dir=dest.parent,prefix=f".{dest.name}.",suffix=".tmp",delete=False) as tmp:
+              tmp_path=Path(tmp.name)
+              tmp.write(data)
+              tmp.flush()
+              os.fsync(tmp.fileno())
+          os.replace(tmp_path,dest)
           print("Verified exact video bytes",pid,len(data))
           PY
 

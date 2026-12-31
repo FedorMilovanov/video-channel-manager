@@ -610,3 +610,96 @@ def test_svodka_new_year_publisher_resolves_blocked_pre_send_intent_and_uses_not
     archive_if = str(archive_step.get("if", ""))
     assert "!cancelled()" in archive_if
     assert "always()" not in archive_if
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job_name"),
+    [
+        ("lordchrist-telegram-poster.yml", "historical-rich"),
+        ("lordchrist-telegram-poster.yml", "historical-archival"),
+        ("lordchrist-historical-christmas-poster.yml", "historical-christmas"),
+        ("lordchrist-historical-archival-successor-poster.yml", "historical-archival-successor"),
+        ("lordchrist-historical-archival-successor-2-poster.yml", "historical-archival-successor-2"),
+        ("lordchrist-historical-christmas-successor-poster.yml", "historical-christmas-successor"),
+        ("lordchrist-historical-christmas-successor-2-poster.yml", "historical-christmas-successor-2"),
+    ],
+)
+def test_historical_telegram_jobs_reprove_and_resolve_pre_send_absent(workflow_name: str, job_name: str) -> None:
+    workflow = yaml.safe_load((WORKFLOWS / workflow_name).read_text(encoding="utf-8"))
+    steps = workflow["jobs"][job_name]["steps"]
+
+    persist_idx = next(i for i, s in enumerate(steps) if s.get("id") == "historical_persist_intent")
+    reprove_idx = next(i for i, s in enumerate(steps) if s.get("id") == "historical_reprove")
+    resolve_idx = next(
+        i
+        for i, s in enumerate(steps)
+        if s.get("name") == "Resolve blocked pre-send historical intent as not dispatched"
+    )
+    send_idx = next(i for i, s in enumerate(steps) if s.get("id") == "historical_send")
+    persist_result_idx = next(
+        i for i, s in enumerate(steps) if s.get("name") == "Persist exact historical Telegram result"
+    )
+    assert persist_idx < reprove_idx < resolve_idx < send_idx < persist_result_idx
+
+    assert steps[reprove_idx].get("continue-on-error") is True
+    assert "telegram_github_quality_gate" in steps[reprove_idx]["run"]
+    assert "intent_sha" in steps[persist_idx]["run"]
+    assert "evidence_rel_dir" in steps[persist_idx]["run"]
+
+    resolve_if = str(steps[resolve_idx].get("if", ""))
+    assert "!cancelled()" in resolve_if
+    assert "always()" not in resolve_if
+    assert "steps.historical_reprove.outcome != 'success'" in resolve_if
+    assert "resolve-pre-send-absent" in steps[resolve_idx]["run"]
+    assert "push --no-force" in steps[resolve_idx]["run"]
+
+    send_if = str(steps[send_idx].get("if", ""))
+    assert "steps.historical_reprove.outcome == 'success'" in send_if
+
+    result_if = str(steps[persist_result_idx].get("if", ""))
+    assert "!cancelled()" in result_if
+    assert "always()" not in result_if
+    assert "steps.historical_reprove.outcome == 'success'" in result_if
+
+
+def test_lordchrist_telegraph_poster_aborts_blocked_pre_send_claims_and_uses_not_cancelled() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / "lordchrist-telegraph-poster.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["telegraph-publish"]["steps"]
+
+    reprove_page = next(s for s in steps if s.get("id") == "reprove_page")
+    abort_page = next(s for s in steps if s.get("name") == "Resolve blocked Telegraph pre-send claim")
+    send_page = next(s for s in steps if s.get("id") == "send_page")
+    reprove_tg = next(s for s in steps if s.get("id") == "reprove_telegram")
+    abort_tg = next(s for s in steps if s.get("name") == "Resolve blocked Telegram pre-send claim")
+    send_tg = next(s for s in steps if s.get("id") == "send_telegram")
+    persist_tg = next(s for s in steps if s.get("name") == "Persist verified terminal Telegram receipt")
+    upload_step = next(s for s in steps if s.get("name") == "Upload preview / receipt artifacts")
+
+    assert reprove_page.get("continue-on-error") is True
+    assert reprove_tg.get("continue-on-error") is True
+    assert "!cancelled()" in str(abort_page.get("if", ""))
+    assert "abort-page" in abort_page["run"]
+    assert "push --no-force" in abort_page["run"]
+    assert "steps.reprove_page.outcome == 'success'" in str(send_page.get("if", ""))
+    assert "exit_code=" in send_page["run"]
+    assert "!cancelled()" in str(abort_tg.get("if", ""))
+    assert "abort-telegram" in abort_tg["run"]
+    assert "push --no-force" in abort_tg["run"]
+    assert "steps.reprove_telegram.outcome == 'success'" in str(send_tg.get("if", ""))
+    assert "exit_code=" in send_tg["run"]
+    assert "!cancelled()" in str(persist_tg.get("if", ""))
+    assert "always()" not in str(persist_tg.get("if", ""))
+    assert "!cancelled()" in str(upload_step.get("if", ""))
+    assert "always()" not in str(upload_step.get("if", ""))
+
+
+def test_lordchrist_charnock_rich_archives_outcome_with_not_cancelled() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / "lordchrist-telegram-poster.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["charnock-rich"]["steps"]
+    send_step = next(s for s in steps if s.get("id") == "rich_send")
+    archive_step = next(s for s in steps if s.get("name") == "Archive rich-article outcome before job exit")
+
+    assert "exit_code=" in send_step["run"]
+    assert "!cancelled()" in str(archive_step.get("if", ""))
+    assert "always()" not in str(archive_step.get("if", ""))
+    assert "steps.rich_send.outputs.exit_code != ''" in str(archive_step.get("if", ""))

@@ -135,8 +135,8 @@ def test_svodka_manual_and_scheduled_recovery_share_the_same_explicit_limit() ->
     scheduled_workflow = SCHEDULED_WORKFLOW_PATH.read_text(encoding="utf-8")
     cli = CLI_PATH.read_text(encoding="utf-8")
 
-    assert "MAX_PUBLICATION_LAG_MINUTES: 120" in skip_workflow
-    assert "MAX_PUBLICATION_LAG_MINUTES: 120" in scheduled_workflow
+    assert "MAX_PUBLICATION_LAG_MINUTES: 360" in skip_workflow
+    assert "MAX_PUBLICATION_LAG_MINUTES: 360" in scheduled_workflow
     assert "telegram_multichannel_cli skip-expired" in skip_workflow
     assert "telegram_multichannel_cli skip-expired" in scheduled_workflow
     assert "max_lag_minutes = _configured_max_publication_lag_minutes()" in cli

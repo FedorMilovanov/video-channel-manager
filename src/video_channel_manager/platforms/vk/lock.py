@@ -285,8 +285,9 @@ def _git_output(args: tuple[str, ...], *, cwd: Path) -> str:
             capture_output=True,
             text=True,
             encoding="utf-8",
+            timeout=30,
         )
-    except OSError as exc:
+    except (OSError, subprocess.TimeoutExpired) as exc:
         raise VkWriteError(
             f"Cannot verify Issue #323 repository execution identity: git unavailable: {exc}",
             method="local.execution_identity",

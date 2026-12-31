@@ -381,3 +381,16 @@ def test_vk_lock_edge_cases_and_issue323_git_guards(
         operation="milovi-issue-323-live-resume",
     )
     assert identity is not None and identity["worktree"] == "clean"
+
+
+def test_vk_lock_git_output_enforces_timeout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+    import video_channel_manager.platforms.vk.lock as lock_mod
+
+    def _timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 30
+        raise subprocess.TimeoutExpired(["git", "status"], 30)
+
+    monkeypatch.setattr(lock_mod.subprocess, "run", _timeout)
+    with pytest.raises(VkWriteError, match="git unavailable"):
+        lock_mod._git_output(("status",), cwd=tmp_path)

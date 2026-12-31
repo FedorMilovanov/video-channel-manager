@@ -588,3 +588,35 @@ def test_active_release_revalidates_exact_json_types_after_success(monkeypatch, 
     path.write_text(json.dumps(release), encoding="utf-8")
     with pytest.raises(ValueError, match="release"):
         publisher.active_release_and_queue(tmp_path)
+
+
+def test_get_json_refuses_redirects_and_ambient_proxies(monkeypatch) -> None:
+    from urllib.error import HTTPError
+    from urllib.request import ProxyHandler, Request
+    from scripts import lordchrist_quote_v6_semantic_gate as gate
+
+    seen: list[tuple[type, ...]] = []
+
+    class _Opener:
+        def open(self, req: Request, timeout: int = 12):
+            raise HTTPError(req.full_url, 302, "Found", None, None)
+
+    def _build(*handlers: object) -> _Opener:
+        seen.append(tuple(type(h) for h in handlers))
+        return _Opener()
+
+    monkeypatch.setattr(gate, "build_opener", _build)
+    with pytest.raises(SemanticApprovalHold, match="review readback unavailable"):
+        gate._get_json(f"{gate._GITHUB}/pulls/1148", "tok")
+    assert seen == [(ProxyHandler, gate._NoRedirectHandler)]
+
+    handler = gate._NoRedirectHandler()
+    with pytest.raises(HTTPError, match="refused redirect"):
+        handler.redirect_request(
+            Request(f"{gate._GITHUB}/pulls/1148"),
+            None,
+            302,
+            "Found",
+            {},
+            "https://evil.example/steal",
+        )

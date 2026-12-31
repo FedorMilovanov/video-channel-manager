@@ -277,3 +277,9 @@ def test_workflow_repository_file_paths_exist() -> None:
     assert referenced, "expected the workflow to reference committed content files"
     for relative in referenced:
         assert (ROOT / relative).is_file(), f"workflow references missing repository file: {relative}"
+
+
+def test_apply_journal_upload_guards_against_cancellation_without_always() -> None:
+    _prepare, apply = _job_sections()
+    assert "always()" not in apply
+    assert "!cancelled()" in apply

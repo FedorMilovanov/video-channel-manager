@@ -901,8 +901,10 @@ def test_json_proof_rejects_redirect_instead_of_forwarding_github_token(monkeypa
             )
 
     def build(*handlers: Any) -> RedirectOpener:
-        assert len(handlers) == 1 and isinstance(handlers[0], outcome_artifact._NoRedirect)
-        assert handlers[0].redirect_request(None, None, 302, "redirect", {}, "https://other.invalid/") is None
+        assert len(handlers) == 2
+        assert isinstance(handlers[0], outcome_artifact.urllib.request.ProxyHandler)
+        assert isinstance(handlers[1], outcome_artifact._NoRedirect)
+        assert handlers[1].redirect_request(None, None, 302, "redirect", {}, "https://other.invalid/") is None
         return RedirectOpener()
 
     monkeypatch.setattr(outcome_artifact.urllib.request, "build_opener", build)

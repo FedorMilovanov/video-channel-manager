@@ -53,29 +53,29 @@ def test_publication_is_not_eligible_before_its_exact_slot() -> None:
     assert decision.reason == "publication_not_due"
 
 
-def test_publication_is_eligible_inside_two_hour_grace() -> None:
+def test_publication_is_eligible_inside_six_hour_grace() -> None:
     release = _release()
     first = release.items[0]
 
     decision = publication_freshness(
         release,
         first.publication_id,
-        now=datetime(2026, 8, 9, 9, 29, 59, tzinfo=UTC),
+        now=datetime(2026, 8, 9, 13, 29, 59, tzinfo=UTC),
     )
 
     assert decision.eligible is True
     assert decision.reason == "publication_fresh"
-    assert decision.deadline_utc == datetime(2026, 8, 9, 9, 30, tzinfo=UTC)
+    assert decision.deadline_utc == datetime(2026, 8, 9, 13, 30, tzinfo=UTC)
 
 
-def test_publication_is_rejected_at_two_hour_deadline() -> None:
+def test_publication_is_rejected_at_six_hour_deadline() -> None:
     release = _release()
     first = release.items[0]
 
     decision = publication_freshness(
         release,
         first.publication_id,
-        now=datetime(2026, 8, 9, 9, 30, tzinfo=UTC),
+        now=datetime(2026, 8, 9, 13, 30, tzinfo=UTC),
     )
 
     assert decision.eligible is False
@@ -113,19 +113,19 @@ def test_evening_run_skips_missed_morning_then_sees_evening_as_fresh() -> None:
     assert decision.reason == "publication_fresh"
 
 
-def test_final_evening_item_still_expires_after_two_hours_not_midnight() -> None:
+def test_final_evening_item_deadline_is_capped_by_window_end() -> None:
     release = _release()
     final = release.items[-1]
 
     decision = publication_freshness(
         release,
         final.publication_id,
-        now=datetime(2026, 8, 15, 18, 30, tzinfo=UTC),
+        now=datetime(2026, 8, 15, 21, 0, tzinfo=UTC),
     )
 
     assert decision.eligible is False
     assert decision.reason == "publication_too_stale"
-    assert decision.deadline_utc == datetime(2026, 8, 15, 18, 30, tzinfo=UTC)
+    assert decision.deadline_utc == datetime(2026, 8, 15, 21, 0, tzinfo=UTC)
 
 
 def test_next_freshness_rejects_requested_item_that_is_not_strict_next() -> None:
