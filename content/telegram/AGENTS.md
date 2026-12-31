@@ -1,5 +1,10 @@
 # Telegram content agent instructions
 
+Open the applicable contract in full before editing. A nested file may fall outside the automatic instruction budget.
+
+- For `@lordchrist`, read [the channel rules](lordchrist/AGENTS.md).
+- For a native quiz, also read [the quiz rules](lordchrist/quiz/AGENTS.md). Check the specific release and current ledger before interpreting any dated hold. Drafting never authorizes sending.
+
 Live Telegram interpretation is [`docs/operations/current-state.md`](../../docs/operations/current-state.md). This file is a historical overlay for Telegram/Svodka work requested on 2026-08-08. It does not reopen Svodka, authorize writes, or override current-state.
 
 For historical Svodka provenance, read before changing content or activation artifacts:

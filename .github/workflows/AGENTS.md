@@ -1,6 +1,6 @@
 # GitHub Actions Telegram workflow instructions
 
-These instructions supplement the repository-root `AGENTS.md` for workflow files in `.github/workflows/`.
+These instructions supplement the repository-root `AGENTS.md` for workflow files in `.github/workflows/`. Open this file through the final section before editing. Automatic instruction loading may omit the Milovi safeguards below.
 
 ## Shared Telegram bot is intentional
 
