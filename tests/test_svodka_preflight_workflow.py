@@ -10,7 +10,7 @@ PREFLIGHT_WORKFLOW_PATH = REPOSITORY_ROOT / ".github/workflows/svodka-telegram-p
 QUALITY_WORKFLOW_PATH = REPOSITORY_ROOT / ".github/workflows/svodka-quality.yml"
 PROFILE_PATH = REPOSITORY_ROOT / "content/telegram/channels/svodka.json"
 BINDING_PATH = REPOSITORY_ROOT / "content/telegram/channels/svodka-target-binding.json"
-CANONICAL_RELEASE_ID = "svodka-pilot-2026-08"
+CANONICAL_RELEASE_ID = "svodka-august-tail-2026"
 
 
 def test_svodka_target_binding_is_exact_and_profile_bound() -> None:
@@ -96,7 +96,7 @@ def test_svodka_quality_workflow_is_full_read_only_verification() -> None:
 def test_svodka_quality_rejects_rollout_candidate_drift_from_approval_receipt() -> None:
     workflow = QUALITY_WORKFLOW_PATH.read_text(encoding="utf-8")
 
-    assert "APPROVAL_PATH: content/telegram/svodka/release-approval-2026-08.json" in workflow
+    assert "APPROVAL_PATH: content/telegram/svodka/august-tail/release-approval.json" in workflow
     assert "load_svodka_release_approval" in workflow
     assert "candidate.digest == approval.candidate_sha256" in workflow
     assert "Build exact target-bound rollout candidate" in workflow
