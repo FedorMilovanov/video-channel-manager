@@ -70,9 +70,9 @@ jobs:
       PYTHONPATH: src
       PROFILE_PATH: content/telegram/channels/svodka.json
       BINDING_PATH: content/telegram/channels/svodka-target-binding.json
-      QUEUE_PATH: content/telegram/svodka/draft-14-posts-2026-08.json
+      QUEUE_PATH: content/telegram/svodka/august-tail/draft-10-august-tail.json
       CANDIDATE_PATH: .runtime/svodka-review-candidate.json
-      RELEASE_ID: svodka-pilot-2026-08
+      RELEASE_ID: svodka-august-tail-2026
     steps:
       - name: Check out candidate branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,11 +114,11 @@ jobs:
 
           release = load_release(Path(os.environ["CANDIDATE_PATH"]))
           assert release.release_authorized is False
-          assert len(release.items) == 14
-          assert release.items[0].scheduled_at.isoformat() == "2026-08-10T10:30:00+03:00"
-          assert release.items[4].publication_id == "svodka-2026-august-total-solar-eclipse"
-          assert release.items[4].scheduled_at.isoformat() == "2026-08-12T10:30:00+03:00"
-          assert release.items[-1].scheduled_at.isoformat() == "2026-08-16T19:30:00+03:00"
+          assert len(release.items) == 10
+          assert release.items[0].publication_id == "svodka-moon-recedes-38-mm-year"
+          assert release.items[0].scheduled_at.isoformat() == "2026-12-31T18:00:00+03:00"
+          assert release.items[-1].publication_id == "svodka-dolphins-social-memory-whistles"
+          assert release.items[-1].scheduled_at.isoformat() == "2027-01-05T12:00:00+03:00"
           assert release.chat_id == -1003527567039
           assert release.bot_id == 8716602202
           assert release.bot_username == "preaching_mp3_bot"

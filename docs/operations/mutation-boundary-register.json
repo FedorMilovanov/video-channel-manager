@@ -21,6 +21,48 @@
     ".github/workflows/hymnsforgod-silent-night-articles-poster.yml",
     ".github/workflows/svodka-new-year-publisher.yml"
   ],
+  "orchestrator_callers": [
+    {
+      "orchestrator_id": "svodka.new_year_2027",
+      "source_file": "src/video_channel_manager/svodka_new_year.py",
+      "module": "video_channel_manager.svodka_new_year",
+      "workflow": ".github/workflows/svodka-new-year-publisher.yml",
+      "delegates_to_boundaries": [
+        "telegram.rich_message.send"
+      ],
+      "owning_tests": [
+        "tests/test_svodka_new_year.py",
+        "tests/test_svodka_new_year_pipeline.py"
+      ]
+    },
+    {
+      "orchestrator_id": "lordchrist.telegraph.staged",
+      "source_file": "src/video_channel_manager/lordchrist_telegraph_staged.py",
+      "module": "video_channel_manager.lordchrist_telegraph_staged",
+      "workflow": ".github/workflows/lordchrist-telegraph-poster.yml",
+      "delegates_to_boundaries": [
+        "telegraph.lordchrist.page.publish",
+        "telegram.lordchrist.telegraph_post.send"
+      ],
+      "owning_tests": [
+        "tests/test_lordchrist_telegraph_staged.py"
+      ]
+    },
+    {
+      "orchestrator_id": "lordchrist.charnock.reschedule",
+      "source_file": "src/video_channel_manager/lordchrist_charnock_reschedule.py",
+      "module": "video_channel_manager.lordchrist_charnock_reschedule",
+      "workflow": ".github/workflows/lordchrist-charnock-scheduled-reissue.yml",
+      "shell_dispatcher": "scripts/lordchrist_charnock_reschedule.sh",
+      "delegates_to_boundaries": [
+        "telegram.lordchrist.telegraph_post.send"
+      ],
+      "owning_tests": [
+        "tests/test_charnock_historical_reissue_fail_closed.py",
+        "tests/test_lordchrist_charnock_receipt_durability.py"
+      ]
+    }
+  ],
   "baseline_commit": "0f3062212745def6775b80b59085fede3ce68d48",
   "boundaries": [
     {

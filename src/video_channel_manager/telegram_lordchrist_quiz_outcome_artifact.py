@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import tempfile
 import urllib.parse
 import zipfile
 from datetime import UTC, datetime
@@ -243,8 +244,20 @@ def download_verified_provider_outcome(
         raise ValueError("proved provider-outcome artifact is unexpectedly large")
     archive_url = f"{api_url.rstrip('/')}/repos/{repository}/actions/artifacts/{proof.artifact_id}/zip"
     archive_bytes = _safe_github_bytes(archive_url, token=token, max_bytes=MAX_OUTCOME_ARCHIVE_BYTES)
+    outcome_bytes = verify_provider_outcome_archive(archive_bytes, proof)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(verify_provider_outcome_archive(archive_bytes, proof))
+    with tempfile.NamedTemporaryFile(
+        mode="wb",
+        dir=output.parent,
+        prefix=f".{output.name}.",
+        suffix=".tmp",
+        delete=False,
+    ) as tmp:
+        tmp_path = Path(tmp.name)
+        tmp.write(outcome_bytes)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp_path, output)
 
 
 def parser() -> argparse.ArgumentParser:

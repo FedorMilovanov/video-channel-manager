@@ -229,3 +229,106 @@ sys.exit(0)
     assert post_send.is_file()
     assert json.loads(receipt.read_text(encoding="utf-8"))["message_id"] == 9999
     assert json.loads(post_send.read_text(encoding="utf-8"))["entries"][0]["new_message_id"] == 9999
+
+
+def test_charnock_reschedule_aborts_prepare_when_pre_send_ci_reproof_fails(tmp_path: Path) -> None:
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+
+    seed = tmp_path / "seed"
+    subprocess.run(["git", "init", str(seed)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(seed), "config", "user.name", "t"], check=True)
+    subprocess.run(["git", "-C", str(seed), "config", "user.email", "t@t"], check=True)
+    ledger_rel = "content/telegram/lordchrist/telegraph-v1/publication-ledger.json"
+    (seed / Path(ledger_rel).parent).mkdir(parents=True, exist_ok=True)
+    (seed / ledger_rel).write_text(json.dumps({"entries": []}), encoding="utf-8")
+    subprocess.run(["git", "-C", str(seed), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(seed), "commit", "-m", "init"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(seed), "push", str(bare), "HEAD:refs/heads/state/lordchrist-telegram"],
+        check=True,
+        capture_output=True,
+    )
+    main_sha = subprocess.run(
+        ["git", "-C", str(seed), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    subprocess.run(["git", "-C", str(seed), "push", str(bare), "HEAD:refs/heads/main"], check=True, capture_output=True)
+
+    runner = tmp_path / "runner"
+    subprocess.run(["git", "clone", str(bare), str(runner)], check=True, capture_output=True)
+    (runner / "scripts").mkdir(parents=True, exist_ok=True)
+    (runner / "scripts" / "lordchrist_charnock_reschedule.sh").write_text(
+        (ROOT / "scripts" / "lordchrist_charnock_reschedule.sh").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "gh").write_text(f"#!/usr/bin/env bash\necho '{main_sha}'\n", encoding="utf-8")
+    os.chmod(bin_dir / "gh", 0o755)
+    counter_file = tmp_path / "gate_calls.txt"
+    (bin_dir / "python").write_text(
+        f"""#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+counter = Path({str(counter_file)!r})
+if "telegram_github_quality_gate" in " ".join(args):
+    n = int(counter.read_text()) if counter.exists() else 0
+    counter.write_text(str(n + 1))
+    sys.exit(0 if n == 0 else 1)
+if "lordchrist_charnock_reschedule" in " ".join(args):
+    stage = args[2]
+    ledger_path = Path(".state/lordchrist/{ledger_rel}")
+    data = json.loads(ledger_path.read_text())
+    if stage == "prepare":
+        data["entries"].append({{"publication_id": "charnock-10", "state": "claimed"}})
+        ledger_path.write_text(json.dumps(data))
+    elif stage == "abort-prepare":
+        data["entries"].clear()
+        ledger_path.write_text(json.dumps(data))
+    elif stage == "send":
+        raise SystemExit("send must not execute after failed pre-send reproof")
+sys.exit(0)
+""",
+        encoding="utf-8",
+    )
+    os.chmod(bin_dir / "python", 0o755)
+
+    env = os.environ.copy()
+    env.update(
+        {
+            "PATH": f"{bin_dir}:{env['PATH']}",
+            "GITHUB_RUN_ID": "9003",
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_EVENT_NAME": "schedule",
+            "GITHUB_REPOSITORY": "FedorMilovanov/video-channel-manager",
+            "GITHUB_SHA": main_sha,
+            "PUBLICATION_ID": "charnock-10",
+            "LEDGER_PATH": f".state/lordchrist/{ledger_rel}",
+            "RECOVERY_MODE": "send",
+            "RECOVERY_READBACK_ONLY": "false",
+        }
+    )
+    proc = subprocess.run(
+        ["bash", "scripts/lordchrist_charnock_reschedule.sh"],
+        cwd=runner,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 3
+
+    verify = tmp_path / "verify"
+    subprocess.run(
+        ["git", "clone", "-b", "state/lordchrist-telegram", str(bare), str(verify)],
+        check=True,
+        capture_output=True,
+    )
+    assert json.loads((verify / ledger_rel).read_text(encoding="utf-8"))["entries"] == []

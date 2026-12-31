@@ -879,3 +879,32 @@ def test_shorts_models_fail_closed_validation_guards() -> None:
             items=(),
         )
     assert hb_item.youtube_video_id == vid
+
+
+def test_lordchrist_shorts_subprocess_helpers_enforce_timeout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import subprocess
+    import video_channel_manager.lordchrist_shorts as shorts_mod
+
+    def _timeout_30(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 30
+        raise subprocess.TimeoutExpired(["ffmpeg"], 30)
+
+    monkeypatch.setattr(shorts_mod.subprocess, "run", _timeout_30)
+    with pytest.raises(ValueError, match="required tool unavailable"):
+        shorts_mod._tool_version("ffmpeg")
+
+    def _timeout_60(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 60
+        raise subprocess.TimeoutExpired(["ffprobe"], 60)
+
+    monkeypatch.setattr(shorts_mod.subprocess, "run", _timeout_60)
+    with pytest.raises(ValueError, match="ffprobe failed"):
+        shorts_mod.ffprobe_media(tmp_path / "x.mp4")
+
+    def _timeout_600(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 600
+        raise subprocess.TimeoutExpired(["ffmpeg"], 600)
+
+    monkeypatch.setattr(shorts_mod.subprocess, "run", _timeout_600)
+    with pytest.raises(ValueError, match="ffmpeg conversion failed"):
+        shorts_mod.run_ffmpeg(["ffmpeg", "-version"])

@@ -345,8 +345,8 @@ def test_create_audio_samples_persists_single_audio_contract(tmp_path: Path, mon
     monkeypatch.setattr(resi_watch_module.shutil, "which", lambda _tool: "tool.exe")
     monkeypatch.setattr(resi_watch_module, "probe_audio_stream_count", lambda _url: 1)
 
-    def fake_run(command: list[str], *, check: bool) -> subprocess.CompletedProcess[str]:
-        assert check is False
+    def fake_run(command: list[str], *, check: bool, timeout: int | None = None) -> subprocess.CompletedProcess[str]:
+        assert check is False and timeout == 180
         Path(command[-1]).write_bytes(b"x" * 5000)
         return subprocess.CompletedProcess(args=command, returncode=0)
 
@@ -372,13 +372,31 @@ def test_create_audio_samples_rejects_header_only_or_premature_sample(
     monkeypatch.setattr(resi_watch_module.shutil, "which", lambda _tool: "tool.exe")
     monkeypatch.setattr(resi_watch_module, "probe_audio_stream_count", lambda _url: 1)
 
-    def fake_run(command: list[str], *, check: bool) -> subprocess.CompletedProcess[str]:
-        assert check is False
+    def fake_run(command: list[str], *, check: bool, timeout: int | None = None) -> subprocess.CompletedProcess[str]:
+        assert check is False and timeout == 180
         Path(command[-1]).write_bytes(b"tiny")
         return subprocess.CompletedProcess(args=command, returncode=0)
 
     monkeypatch.setattr(resi_watch_module.subprocess, "run", fake_run)
     with pytest.raises(RuntimeError, match="empty or too small"):
+        create_audio_samples(
+            RU_NEW,
+            points=["90:00"],
+            duration_seconds=45,
+            output_dir=tmp_path / "samples",
+        )
+
+
+def test_create_audio_samples_enforces_timeout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(resi_watch_module.shutil, "which", lambda _tool: "tool.exe")
+    monkeypatch.setattr(resi_watch_module, "probe_audio_stream_count", lambda _url: 1)
+
+    def _timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 180
+        raise subprocess.TimeoutExpired(["ffmpeg"], 180)
+
+    monkeypatch.setattr(resi_watch_module.subprocess, "run", _timeout)
+    with pytest.raises(RuntimeError, match="ffmpeg sample timed out"):
         create_audio_samples(
             RU_NEW,
             points=["90:00"],

@@ -21,10 +21,10 @@ jobs:
       PYTHONPATH: src
       PROFILE_PATH: content/telegram/channels/svodka.json
       BINDING_PATH: content/telegram/channels/svodka-target-binding.json
-      QUEUE_PATH: content/telegram/svodka/draft-14-posts-2026-08.json
-      APPROVAL_PATH: content/telegram/svodka/release-approval-2026-08.json
+      QUEUE_PATH: content/telegram/svodka/august-tail/draft-10-august-tail.json
+      APPROVAL_PATH: content/telegram/svodka/august-tail/release-approval.json
       CANDIDATE_PATH: .runtime/svodka-review-candidate.json
-      RELEASE_ID: svodka-pilot-2026-08
+      RELEASE_ID: svodka-august-tail-2026
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -266,7 +266,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for sequence in $(seq 1 14); do
+          for sequence in $(seq 1 10); do
             python -m video_channel_manager.telegram_channel_cli preview-svodka \
               --profile "$PROFILE_PATH" --queue "$QUEUE_PATH" --sequence "$sequence" >/dev/null
           done
@@ -293,11 +293,11 @@ jobs:
           approval = load_svodka_release_approval(Path(os.environ["APPROVAL_PATH"]))
           assert candidate.release_authorized is False
           assert candidate.release_id == os.environ["RELEASE_ID"]
-          assert len(candidate.items) == 14
-          assert candidate.items[0].scheduled_at.isoformat() == "2026-08-10T10:30:00+03:00"
-          assert candidate.items[4].publication_id == "svodka-2026-august-total-solar-eclipse"
-          assert candidate.items[4].scheduled_at.isoformat() == "2026-08-12T10:30:00+03:00"
-          assert candidate.items[-1].scheduled_at.isoformat() == "2026-08-16T19:30:00+03:00"
+          assert len(candidate.items) == 10
+          assert candidate.items[0].scheduled_at.isoformat() == "2026-12-31T18:00:00+03:00"
+          assert candidate.items[4].publication_id == "svodka-sunflower-tracking-myth"
+          assert candidate.items[4].scheduled_at.isoformat() == "2027-01-02T18:00:00+03:00"
+          assert candidate.items[-1].scheduled_at.isoformat() == "2027-01-05T12:00:00+03:00"
           assert candidate.chat_id == -1003527567039
           assert candidate.bot_id == 8716602202
           assert candidate.bot_username == "preaching_mp3_bot"

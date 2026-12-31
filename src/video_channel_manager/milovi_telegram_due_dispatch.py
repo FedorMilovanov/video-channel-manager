@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from video_channel_manager.milovi_telegram_feed import validate_bundle
+from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_multichannel_release import load_release
 from video_channel_manager.telegram_multichannel_video import GenericVideoPayload
 
@@ -99,15 +100,19 @@ def dispatch_decision(ledger: dict[str, Any], index: dict[str, Any], *, event: s
 
 
 def _state_object(path: str) -> dict[str, Any]:
-    completed = subprocess.run(
-        ["git", "show", f"FETCH_HEAD:{path}"],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="strict",
-    )
-    value = json.loads(completed.stdout)
+    try:
+        completed = subprocess.run(
+            ["git", "show", f"FETCH_HEAD:{path}"],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="strict",
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"git show timed out for durable state file {path}") from exc
+    value = json.loads(completed.stdout, object_pairs_hook=unique_json_object)
     if not isinstance(value, dict):
         raise ValueError(f"durable state file {path} is not an object")
     return value

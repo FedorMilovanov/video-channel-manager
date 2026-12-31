@@ -173,6 +173,7 @@ def probe_research_channel_post(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=30, write=30, pool=15),
         transport=httpx.HTTPTransport(retries=2),
+        follow_redirects=False,
         trust_env=False,
     )
     try:

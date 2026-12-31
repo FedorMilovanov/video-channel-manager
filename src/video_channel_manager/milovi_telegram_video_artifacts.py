@@ -48,13 +48,17 @@ def _sha256_file(path: Path) -> str:
 
 
 def _run(argv: list[str], *, cwd: Path | None = None) -> str:
-    completed = subprocess.run(
-        argv,
-        cwd=cwd,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    try:
+        completed = subprocess.run(
+            argv,
+            cwd=cwd,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"command timed out: {argv[0]}") from exc
     return completed.stdout.strip()
 
 
@@ -400,7 +404,10 @@ def build_all(
         if output_path.exists():
             raise ValueError(f"refusing to overwrite existing output: {output_path}")
         argv = conversion_argv(source_path, output_path, source_has_audio=True)
-        subprocess.run(argv, check=True)
+        try:
+            subprocess.run(argv, check=True, timeout=600)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError(f"ffmpeg timed out converting {media_id}") from exc
         output_probe = _normalized_probe(_probe(output_path))
         _validate_output(source_probe, output_probe, output_path)
 

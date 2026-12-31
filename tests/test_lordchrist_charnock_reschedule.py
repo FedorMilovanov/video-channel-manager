@@ -1253,6 +1253,118 @@ def test_deletion_requires_exact_owner_evidence_and_unambiguous_widget(monkeypat
         m._prove_owner_deletion({**entry, "publication_id": "different"}, root)
 
 
+def test_deletion_accepts_anchored_web_preview_absence(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+    assert entry["deleted_telegram_message_id"] == 1596
+    control = '<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>'
+    neighbors = (
+        '<div class="tgme_widget_message" data-post="lordchrist/1590">before</div>'
+        '<div class="tgme_widget_message" data-post="lordchrist/1595">after</div>'
+    )
+
+    def get(url, **kwargs):
+        if "/1595?" in url:
+            return m.httpx.Response(
+                200,
+                text=control,
+                headers={"content-type": "text/html"},
+                request=m.httpx.Request("GET", url),
+            )
+        if url.endswith("/1596?embed=1"):
+            return m.httpx.Response(
+                302,
+                headers={"location": "/s/lordchrist/1596"},
+                request=m.httpx.Request("GET", url),
+            )
+        if "/s/lordchrist/1596" in url:
+            return m.httpx.Response(
+                200,
+                text=neighbors,
+                headers={"content-type": "text/html"},
+                request=m.httpx.Request("GET", url),
+            )
+        raise AssertionError(url)  # pragma: no cover
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    m._prove_owner_deletion(entry, root)
+
+
+def test_deletion_rejects_unanchored_preview_absence(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+
+    def get(url, **kwargs):
+        if "/1595?" in url:
+            return m.httpx.Response(
+                200,
+                text='<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>',
+                headers={"content-type": "text/html"},
+                request=m.httpx.Request("GET", url),
+            )
+        if url.endswith("/1596?embed=1"):
+            return m.httpx.Response(
+                302,
+                headers={"location": "/s/lordchrist"},
+                request=m.httpx.Request("GET", url),
+            )
+        return m.httpx.Response(
+            200,
+            text='<div class="tgme_widget_message" data-post="lordchrist/1590">before</div>',
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    with pytest.raises(RuntimeError, match="visibility unknown"):
+        m._prove_owner_deletion(entry, root)
+
+
+def test_deletion_rejects_target_among_preview_neighbors(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+    html = (
+        '<div class="tgme_widget_message" data-post="lordchrist/1596">target</div>'
+        '<div class="tgme_widget_message" data-post="lordchrist/1595">neighbor</div>'
+    )
+
+    def get(url, **kwargs):
+        text = (
+            html if "/1596?" in url else ('<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>')
+        )
+        return m.httpx.Response(
+            200,
+            text=text,
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    with pytest.raises(RuntimeError, match="still visible"):
+        m._prove_owner_deletion(entry, root)
+
+
+def test_deletion_accepts_explicit_error_wording_variant(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
+
+    def get(url, **kwargs):
+        text = (
+            '<div class="tgme_widget_message_error">Post not found.</div>'
+            if "/1596?" in url
+            else '<div class="tgme_widget_message" data-post="lordchrist/1595">control</div>'
+        )
+        return m.httpx.Response(
+            200,
+            text=text,
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    m._prove_owner_deletion(entry, root)
+
+
 def test_deletion_control_message_falls_back_when_1595_unavailable(monkeypatch) -> None:
     root = Path(__file__).resolve().parents[1]
     entry = json.loads((root / m.MANIFEST).read_text(encoding="utf-8"))["items"][0]
@@ -1488,6 +1600,46 @@ def test_inert_not_found_markup_does_not_corroborate_deletion(monkeypatch, marku
     assert m._public_widget(message_id=1596, timeout=1).status == "unknown"
 
 
+def test_public_widget_follows_same_host_redirect_to_error_document(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    def get(url, **kw):
+        calls.append((url, kw))
+        if len(calls) == 1:
+            return m.httpx.Response(
+                302,
+                headers={"location": "/lordchrist/1596?embed=1"},
+                request=m.httpx.Request("GET", url),
+            )
+        return m.httpx.Response(
+            200,
+            text='<div class="tgme_widget_message_error">Post not found</div>',
+            headers={"content-type": "text/html"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    assert m._public_widget(message_id=1596, timeout=1).status == "not_found"
+    assert len(calls) == 2
+    assert calls[0][1]["headers"]["User-Agent"].startswith("Mozilla/5.0")
+
+
+def test_public_widget_refuses_cross_host_redirect(monkeypatch):
+    calls: list[str] = []
+
+    def get(url, **kw):
+        calls.append(url)
+        return m.httpx.Response(
+            302,
+            headers={"location": "https://example.com/lordchrist/1596?embed=1"},
+            request=m.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(m.httpx, "get", get)
+    assert m._public_widget(message_id=1596, timeout=1).status == "unknown"
+    assert len(calls) == 1
+
+
 def test_raw_text_and_template_end_tags_do_not_close_outer_widget():
     for inert in ("textarea", "template"):
         evidence = m._PublicWidgetEvidence("lordchrist/1701")
@@ -1680,3 +1832,38 @@ def test_barrier_delay_cannot_push_charnock_send_past_window(monkeypatch, tmp_pa
     with pytest.raises(RuntimeError, match="send window expired before provider POST"):
         m.execute(args)
     assert calls == ["check", "check"] and original["scheduled_reissue"]["state"] == "claimed"
+
+
+def test_abort_prepare_clears_unattempted_claim_and_refuses_attempted_or_foreign_claim(monkeypatch, tmp_path):
+    args, _ledger, original, _ = setup(monkeypatch, tmp_path, existing_reissue="claimed")
+    writes: list[dict] = []
+    monkeypatch.setattr(m, "save_ledger", lambda _p, data: writes.append(copy.deepcopy(data)))
+
+    # Foreign run_id is refused.
+    foreign_args = copy.deepcopy(args)
+    foreign_args.stage = "abort-prepare"
+    foreign_args.run_id = "other-run"
+    with pytest.raises(RuntimeError, match="Reissue intent/reviewed payload drift; fail closed"):
+        m.execute(foreign_args)
+    assert not writes
+
+    # Already-sent state is refused.
+    original["scheduled_reissue"]["state"] = "sent"
+    args.stage = "abort-prepare"
+    with pytest.raises(RuntimeError, match="claim identity or state mismatch"):
+        m.execute(args)
+    assert not writes
+    original["scheduled_reissue"]["state"] = "claimed"
+
+    # Claim with dispatch evidence is refused.
+    original["scheduled_reissue"]["new_message_id"] = 9999
+    with pytest.raises(RuntimeError, match="dispatch outcome evidence already exists"):
+        m.execute(args)
+    assert not writes
+
+    # Valid unattempted claim is cleanly rolled back.
+    original["scheduled_reissue"].pop("new_message_id")
+    result = m.execute(args)
+    assert result == {"stage": "aborted_pre_send", "publication_id": ARTICLE}
+    assert "scheduled_reissue" not in original
+    assert len(writes) == 1

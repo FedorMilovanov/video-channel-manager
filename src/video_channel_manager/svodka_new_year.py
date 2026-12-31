@@ -3,7 +3,7 @@
 Generalized from the retired one-shot successor machinery (svodka_rich_production
 + svodka_rich_successor_v4, removed in the 2026-11-30 audit) for one reviewed
 release: 12 sequential items (6 articles + 6 quiz cards), manual dispatch of
-the exact strict-next publication inside its 120-minute window, durable intent
+the exact strict-next publication inside its 360-minute window, durable intent
 before the single sendRichMessage mutation, zero blind retry. Provider-free
 commands (preview/ensure-ledger/select/media-proof/status) never touch Telegram.
 """
@@ -58,7 +58,7 @@ RELEASE_ID = "svodka-new-year-2027"
 RELEASE_SCHEMA = "video-channel-manager.svodka-new-year-release"
 LEDGER_SCHEMA = "video-channel-manager.svodka-new-year-ledger"
 EXPECTED_ITEM_COUNT = 12
-WINDOW_MINUTES = 120
+WINDOW_MINUTES = 360
 DAILY_LIMIT = 2
 PREDECESSOR_RELEASE_ID = "svodka-rich-v4-cdn-finalizer-2026-08"
 PREDECESSOR_PUBLICATION_ID = "svodka-rich-wombat-cubic-poop"
@@ -119,6 +119,19 @@ def _target(root: Path, release: dict[str, Any]) -> TelegramRichTargetBinding:
     )
 
 
+_PREMIUM_DIGIT_GLYPHS = {
+    1: "❶",
+    2: "❷",
+    3: "❸",
+    4: "❹",
+    5: "❺",
+    6: "❻",
+    7: "❼",
+    8: "❽",
+    9: "❾",
+}
+
+
 def _prepend(text: RichTextContent, *prefix: RichTextNode) -> RichTextContent:
     rest = text if isinstance(text, tuple) else (text,)
     return cast(RichTextContent, tuple(prefix) + rest)
@@ -140,8 +153,12 @@ def _decorate(article: RichArticleDocument, catalog_path: Path, role: str) -> Ri
             section += 1
             if section > 9:
                 raise ValueError("more than nine numbered sections")
-            item = catalog.item_for_digit(section, style="primary")
-            digit = item.fallback_emoji
+            catalog.item_for_digit(section, style="primary")  # digit must exist in the catalog
+            # Premium custom-emoji digit IDs exist in the catalog, but the Bot
+            # API only allows custom_emoji entities from bots with a Fragment
+            # username, and this channel bot has none. Emit the premium-style
+            # heavy circled Unicode digit instead of the flat keycap fallback.
+            digit = _PREMIUM_DIGIT_GLYPHS[section]
             blocks.append(block.model_copy(update={"text": _prepend(block.text, digit, " ")}))
         else:
             blocks.append(block)
@@ -254,7 +271,9 @@ class SvodkaNewYearMediaProofReader(HttpClientOwner):
         result = execute_http_request(
             lambda: self._http_client.get(
                 url,
-                headers={"User-Agent": "video-channel-manager-svodka-new-year/1"},
+                headers={
+                    "User-Agent": "VideoChannelManager/1.0 (+https://github.com/FedorMilovanov/video-channel-manager) svodka-new-year-media-proof"
+                },
             ),
             provider="https-media",
             operation=HttpOperationClass.SAFE_READ,
@@ -641,12 +660,16 @@ def apply_outcome(
 
 
 def _git_run(repo_root: Path, args: Sequence[str]) -> str:
-    completed = subprocess.run(
-        ["git", "-C", str(repo_root), *args],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(repo_root), *args],
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"git command timed out ({' '.join(args)})") from exc
     if completed.returncode != 0:
         raise ValueError(f"git command failed ({' '.join(args)}): {completed.stderr.strip()}")
     return completed.stdout.strip()
@@ -821,7 +844,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    ledger = load_ledger(args.ledger, release)
+    # media-proof and send carry no --ledger argument; only load the ledger
+    # for commands that bind one (regression: publish lane died here).
+    ledger = {}
+    if args.cmd not in {"media-proof", "send"}:
+        ledger = load_ledger(args.ledger, release)
     if args.cmd == "status":
         counts: dict[str, int] = {}
         for entry in cast(dict[str, dict[str, Any]], ledger["entries"]).values():

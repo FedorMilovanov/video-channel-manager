@@ -55,7 +55,7 @@
   "replenishment_guard_remaining": 1,
   "manifest": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/cycles/2027-02-archival-successor/manifest.json",
-    "git_blob_sha": "b515a94a8b11ffead43226587117c835e63ba748"
+    "git_blob_sha": "206fc57496f4aabb41aa323b5dfad4fccf1a172d"
   },
   "second_pass_verification": {
     "path": "content/telegram/lordchrist/historical-editorial/v1/verification/second-pass-archival-successor-2026-12-27.json",
