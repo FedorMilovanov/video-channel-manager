@@ -4,7 +4,7 @@ The [shared registry](telegram-custom-emoji-registry.json) is an optional editor
 
 ## Choosing an icon
 
-Pick one useful cue per section at most. Start with the heading alone. If an icon helps, match the subject and keep a consistent visual style. The six blue outlines from [tgmacicons](https://t.me/addemoji/tgmacicons) work together. The white archive box from [TgAndroidIcons](https://t.me/addemoji/TgAndroidIcons) needs a contrasting background.
+Pick one useful cue per section at most. Start with the heading alone. If an icon helps, match the subject and keep a consistent visual style. The blue outlines from [tgmacicons](https://t.me/addemoji/tgmacicons) work together. The white archive box from [TgAndroidIcons](https://t.me/addemoji/TgAndroidIcons) needs a contrasting background.
 
 | Heading or context | Registry key | When to use it |
 | --- | --- | --- |
@@ -15,6 +15,16 @@ Pick one useful cue per section at most. Start with the heading alone. If an ico
 | Содержание | `PIN` | A pinned index or navigation aid |
 | Готово | `CHECK_CIRCLE` | A confirmed result only |
 | Из архива | `ARCHIVE` | Historical documents on a dark background |
+| Дата встречи | `CALENDAR` | Укажите день, время и часовой пояс встречи. |
+| Архивная фотография | `PHOTO` | Подпишите место съёмки, год и имя фотографа. |
+| Первоисточник | `SOURCE` | Дайте ссылку на оригинальное издание или полный текст. |
+| Об авторе текста | `AUTHOR` | Отделите имя автора слов от имени переводчика. |
+| Материалы к занятию | `STUDY` | Соберите вопросы и отрывки для самостоятельного чтения. |
+| Для размышления | `IDEA` | Выделите один вопрос к прочитанному отрывку. |
+| Место встречи | `LOCATION` | Добавьте адрес и ориентир для тех, кто придёт впервые. |
+| Скачать ноты | `DOWNLOAD` | Укажите формат и размер файла рядом с прямой ссылкой. |
+| Хронология | `TIMELINE` | Покажите, в каком порядке появились текст, мелодия и перевод. |
+| Смотреть запись | `VIDEO` | Дайте ссылку на полную видеозапись исполнения. |
 
 For a hymn post, «История гимна» and «Слушать запись» already work as plain text. If the history section is hard to find, try one book beside its heading. Leave the lyrics and attribution clean.
 
@@ -33,7 +43,7 @@ VCM already contains a separate Svodka-specific catalog at `content/telegram/svo
 
 The six BiblicalBot entries come from owner-supplied Bot API message entities. Their numeric IDs are preserved exactly, but the supplied updates report 🌟 as the entity fallback. Artwork inspection and live rendering have not been independently verified. Every entry therefore remains `render_verified: false`.
 
-The public entries were matched by decimal ID between [TGDirectory](https://telegramchannels.io/telegram-chat-id/custom-emoji-id) and the pack previews linked in the registry. The fallback is the glyph reported in the listing. It can differ visually from the artwork. For example, `NOTES` shows two connected notes but the listed fallback is 🎵. Only static thumbnails were inspected. Animation, sender eligibility and Telegram client rendering remain untested.
+For entries with a `listing_url`, the ID and fallback come from the public pack table at that link. Each thumbnail was inspected separately at the exact ID in `preview_url`. These two views come from one catalog. Earlier public entries were cross-checked with [TGDirectory](https://telegramchannels.io/telegram-chat-id/custom-emoji-id). The fallback is the glyph reported in the listing. It can differ visually from the artwork. For example, `NOTES` shows two connected notes but the listed fallback is 🎵. Only static thumbnails were inspected. Animation, sender eligibility and Telegram client rendering remain untested.
 
 ## Rendering and capability gates
 
