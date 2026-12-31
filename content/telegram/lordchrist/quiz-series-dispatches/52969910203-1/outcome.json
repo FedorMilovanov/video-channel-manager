@@ -1,0 +1,23 @@
+{
+  "schema_name": "video-channel-manager.telegram-generic-provider-outcome",
+  "schema_version": 1,
+  "publication_id": "lordchrist-quiz-s05-galatians4-romans8-abba",
+  "provider_payload_sha256": "sha256:ee0274c24b28c296b64e589195b9b178ae0c2b6c0c6497b3ef52326c71427495",
+  "intent_id": "protected-git-v1-4bd1686c848ea24ce186e34aced9d679",
+  "provider_effect": "verified",
+  "retryable": false,
+  "error": null,
+  "receipt": {
+    "schema_name": "video-channel-manager.telegram-generic-send-receipt",
+    "schema_version": 1,
+    "project_key": "lord-god-strength",
+    "publication_id": "lordchrist-quiz-s05-galatians4-romans8-abba",
+    "provider_payload_sha256": "sha256:ee0274c24b28c296b64e589195b9b178ae0c2b6c0c6497b3ef52326c71427495",
+    "chat_id": -1001295216957,
+    "chat_username": "lordchrist",
+    "message_id": 1687,
+    "message_url": "https://t.me/lordchrist/1687",
+    "verified_at_utc": "2026-12-31T13:06:52.894087Z",
+    "provider_effect": "verified"
+  }
+}
