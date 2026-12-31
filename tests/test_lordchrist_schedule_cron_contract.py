@@ -51,7 +51,14 @@ def test_expired_historical_v2_cycle_is_superseded_by_scheduled_archival_success
 
     # The only cron in this workflow is the owner-approved archival successor
     # lane: Mon/Wed/Sat 19:17 Europe/Moscow = 16:17 UTC.
-    assert _workflow_crons() == ["17 16 * * 1,3,6"]
+    assert _workflow_crons() == [
+        "2 16 * * 1,3,6",
+        "17 16 * * 1,3,6",
+        "32 16 * * 1,3,6",
+        "47 16 * * 1,3,6",
+        "17 17 * * 1,3,6",
+        "47 17 * * 1,3,6",
+    ]
     assert "workflow_dispatch:" in workflow
     assert release["backfill_policy"] == "none"
     assert max(release["scheduled_dates_moscow"]) == "2026-10-03"
@@ -90,7 +97,14 @@ def test_historical_rich_job_is_manual_only_for_the_exact_canary() -> None:
     historical = _job_condition("historical-rich")
     publish_next = _job_condition("publish-next")
 
-    assert _workflow_crons() == ["17 16 * * 1,3,6"]
+    assert _workflow_crons() == [
+        "2 16 * * 1,3,6",
+        "17 16 * * 1,3,6",
+        "32 16 * * 1,3,6",
+        "47 16 * * 1,3,6",
+        "17 17 * * 1,3,6",
+        "47 17 * * 1,3,6",
+    ]
     assert "github.event_name == 'workflow_dispatch'" in historical
     assert "github.event_name == 'schedule'" not in historical
     assert "inputs.action == 'publish'" in historical
