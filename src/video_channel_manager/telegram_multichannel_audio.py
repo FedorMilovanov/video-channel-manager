@@ -253,6 +253,7 @@ def send_audio_once(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=100, write=100, pool=15),
         transport=httpx.HTTPTransport(retries=MUTATION_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     adapter = _AudioMultipartClient(http_client, payload, audio, thumbnail)

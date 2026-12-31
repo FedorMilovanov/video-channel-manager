@@ -53,14 +53,23 @@ class _TelegramHtmlEntityParser(HTMLParser):
         self.entities: list[GenericMessageEntity] = []
         self._utf16_offset = 0
         self._stack: list[tuple[str, GenericMessageEntityType, int, str | None, str | None]] = []
+        self._tail = ""
 
     @staticmethod
     def _utf16_length(value: str) -> int:
         return len(value.encode("utf-16-le")) // 2
 
+    def _append_text(self, value: str) -> None:
+        self.parts.append(value)
+        self._utf16_offset += self._utf16_length(value)
+        self._tail = (self._tail + value)[-2:]
+
+    def _append_paragraph_break(self) -> None:
+        if self.parts and self._tail != "\n\n":
+            self._append_text("\n\n")
+
     def handle_data(self, data: str) -> None:
-        self.parts.append(data)
-        self._utf16_offset += self._utf16_length(data)
+        self._append_text(data)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         normalized = tag.casefold()
@@ -82,10 +91,21 @@ class _TelegramHtmlEntityParser(HTMLParser):
                 raise ValueError("Telegram custom emoji tag requires a numeric emoji-id")
             self._stack.append((normalized, "custom_emoji", self._utf16_offset, None, emoji_id))
             return
+        if normalized == "p":
+            self._append_paragraph_break()
+            return
+        if normalized == "br":
+            self._append_text("\n")
+            return
         raise ValueError(f"unsupported Telegram HTML tag: <{tag}>")
 
     def handle_endtag(self, tag: str) -> None:
         normalized = tag.casefold()
+        if normalized == "p":
+            self._append_paragraph_break()
+            return
+        if normalized == "br":
+            return
         expected_group = {
             "b": {"b", "strong"},
             "strong": {"b", "strong"},
@@ -114,6 +134,15 @@ class _TelegramHtmlEntityParser(HTMLParser):
                 custom_emoji_id=custom_emoji_id,
             )
         )
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        normalized = tag.casefold()
+        if normalized == "br":
+            self._append_text("\n")
+        elif normalized == "p":
+            self._append_paragraph_break()
+        else:
+            super().handle_startendtag(tag, attrs)
 
     def close(self) -> None:
         super().close()

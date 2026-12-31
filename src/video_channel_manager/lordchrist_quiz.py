@@ -1830,6 +1830,7 @@ def main(argv: list[str] | None = None) -> int:
     activate_future_v2.add_argument("--series-id", required=True)
     activate_future_v2.add_argument("--state-checkout", type=Path, required=True)
     activate_future_v2.add_argument("--confirm", required=True)
+    activate_future_v2.add_argument("--as-of", default=None)
 
     sub.add_parser("check-sequential-continuation")
 
@@ -1921,7 +1922,12 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "select-future-runtime":
         print(select_future_series_runtime(args.series_id, args.state_checkout))
     elif args.command == "activate-future-v2-cutover":
-        migrated = activate_future_series_v2_cutover(args.series_id, args.state_checkout, confirm=args.confirm)
+        migrated = activate_future_series_v2_cutover(
+            args.series_id,
+            args.state_checkout,
+            confirm=args.confirm,
+            as_of=datetime.fromisoformat(args.as_of) if args.as_of else None,
+        )
         print(json.dumps({"release_id": migrated.release_id, "release_digest": migrated.release_digest}))
     elif args.command == "check-sequential-continuation":
         print(json.dumps(check_sequential_continuation(), ensure_ascii=False, indent=2))

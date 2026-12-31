@@ -80,13 +80,17 @@ def _copy_exact(source: Path, destination: Path) -> Path:
 
 
 def _yt_dlp_version(executable: str) -> str:
-    completed = subprocess.run(
-        [executable, "--version"],
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
+    try:
+        completed = subprocess.run(
+            [executable, "--version"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise VkVideoPreparationError("yt-dlp --version timed out") from exc
     if completed.returncode != 0:
         raise VkVideoPreparationError("yt-dlp --version failed")
     return completed.stdout.strip().splitlines()[0].strip()
@@ -109,32 +113,36 @@ def _acquire_media(
     result_path = acquisition_directory / f"{source_id}.json"
     output_template = str(media_directory / f"{source_id}.%(ext)s")
 
-    completed = subprocess.run(
-        [
-            yt_dlp,
-            "--no-playlist",
-            "--no-progress",
-            "--newline",
-            "--format",
-            "bv*+ba/b",
-            "--format-sort",
-            "vcodec:h264,acodec:aac",
-            "--merge-output-format",
-            "mp4",
-            "--remux-video",
-            "mp4",
-            "--output",
-            output_template,
-            "--print-to-file",
-            "after_move:filepath",
-            str(proof_path),
-            f"https://www.youtube.com/watch?v={source_id}",
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
+    try:
+        completed = subprocess.run(
+            [
+                yt_dlp,
+                "--no-playlist",
+                "--no-progress",
+                "--newline",
+                "--format",
+                "bv*+ba/b",
+                "--format-sort",
+                "vcodec:h264,acodec:aac",
+                "--merge-output-format",
+                "mp4",
+                "--remux-video",
+                "mp4",
+                "--output",
+                output_template,
+                "--print-to-file",
+                "after_move:filepath",
+                str(proof_path),
+                f"https://www.youtube.com/watch?v={source_id}",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=900,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise VkVideoPreparationError(f"yt-dlp timed out for {source_id}") from exc
     if completed.returncode != 0:
         stderr = completed.stderr.strip()[-2000:]
         raise VkVideoPreparationError(f"yt-dlp failed for {source_id}: {stderr}")

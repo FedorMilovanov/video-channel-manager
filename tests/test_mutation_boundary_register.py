@@ -765,3 +765,24 @@ def test_youtube_release_classified_write_is_discovered_by_method_and_resource()
         ("youtube_release_api:POST:thumbnails.set", "snippet.py", "YouTubeReleaseProvider.thumbnail")
     ]
     assert visitor.violations == []
+
+
+def test_orchestrator_callers_reference_valid_modules_workflows_and_boundaries() -> None:
+    payload = _load_register()
+    callers = payload.get("orchestrator_callers")
+    assert isinstance(callers, list) and len(callers) >= 3
+    boundary_ids = {item["boundary_id"] for item in payload["boundaries"]}
+    seen_ids: set[str] = set()
+    for caller in callers:
+        caller_id = caller["orchestrator_id"]
+        assert caller_id not in seen_ids
+        seen_ids.add(caller_id)
+        assert (ROOT / caller["source_file"]).is_file()
+        assert (ROOT / caller["workflow"]).is_file()
+        importlib.import_module(caller["module"])
+        if "shell_dispatcher" in caller:
+            assert (ROOT / caller["shell_dispatcher"]).is_file()
+        assert caller["delegates_to_boundaries"]
+        assert set(caller["delegates_to_boundaries"]) <= boundary_ids
+        for test_rel in caller["owning_tests"]:
+            assert (ROOT / test_rel).is_file()

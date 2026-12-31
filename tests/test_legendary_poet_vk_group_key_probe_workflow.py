@@ -83,3 +83,12 @@ def test_group_key_probe_is_read_only_and_never_prints_the_secret() -> None:
     assert "upload-artifact" not in text
     assert "group key secret is EMPTY in this context" in text
     assert "secret is present (value hidden)" in text
+
+
+def test_group_key_probe_uses_post_body_without_redirects_or_proxies() -> None:
+    text = _workflow_text()
+    assert 'method="POST"' in text
+    assert "data=body" in text
+    assert '?" + urllib.parse.urlencode' not in text
+    assert "urllib.request.ProxyHandler({})" in text
+    assert "_NoRedirectHandler" in text

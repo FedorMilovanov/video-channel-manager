@@ -51,6 +51,19 @@ def _reject_unsafe_url(url: str) -> None:
         raise MainLineageError("main lineage diagnostic refuses a query or fragment")
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        raise urllib.error.HTTPError(req.full_url, code, f"refused redirect ({msg})", headers, fp)
+
+
 def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
     _reject_unsafe_url(url)
     if not token.strip() or any(
@@ -65,8 +78,9 @@ def _safe_github_json(url: str, *, token: str) -> dict[str, Any]:
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with opener.open(request, timeout=30) as response:
             payload = json.loads(response.read())
     except (OSError, ValueError, urllib.error.URLError) as exc:
         raise MainLineageError(f"main lineage diagnostic request failed: {exc}") from exc

@@ -798,8 +798,8 @@ def _sha256(path: Path) -> str:
 
 def _tool_version(tool: str) -> str:
     try:
-        completed = subprocess.run([tool, "-version"], check=True, capture_output=True, text=True)
-    except (OSError, subprocess.CalledProcessError) as exc:
+        completed = subprocess.run([tool, "-version"], check=True, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"required tool unavailable: {tool}") from exc
     first_line = completed.stdout.splitlines()
     return first_line[0].strip() if first_line else tool
@@ -814,8 +814,9 @@ def ffprobe_media(path: Path) -> dict[str, Any]:
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=60,
         )
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"ffprobe failed for {path}: {exc}") from exc
     try:
         payload = json.loads(completed.stdout)
@@ -828,8 +829,8 @@ def ffprobe_media(path: Path) -> dict[str, Any]:
 
 def run_ffmpeg(argv: list[str]) -> None:
     try:
-        subprocess.run(argv, check=True)
-    except (OSError, subprocess.CalledProcessError) as exc:
+        subprocess.run(argv, check=True, timeout=600)
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"ffmpeg conversion failed: {exc}") from exc
 
 

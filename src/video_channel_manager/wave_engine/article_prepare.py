@@ -384,14 +384,18 @@ def _materialize_jpeg(
             "2",
             str(output_path),
         ]
-        completed = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=False,
-        )
+        try:
+            completed = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+                timeout=60,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ArticlePreparationError("ffmpeg image conversion timed out") from exc
         if completed.returncode != 0:
             raise ArticlePreparationError(f"ffmpeg image conversion failed: {completed.stderr.strip()}")
     jpeg = output_path.read_bytes()

@@ -20,7 +20,7 @@ from video_channel_manager.telegram_multichannel_state import (
     verify_ledger_against_release,
 )
 
-DEFAULT_MAX_LAG_MINUTES = 120
+DEFAULT_MAX_LAG_MINUTES = 360
 
 
 @dataclass(frozen=True)
