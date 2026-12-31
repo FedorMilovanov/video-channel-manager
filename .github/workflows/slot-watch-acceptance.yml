@@ -33,6 +33,8 @@ on:
       - src/video_channel_manager/domain/enums.py
       - src/video_channel_manager/domain/models.py
       - src/video_channel_manager/editorial/_bible_trainer_links.py
+      - src/video_channel_manager/lordchrist_queue_snapshot.py
+      - src/video_channel_manager/lordchrist_quote_batch.py
       - src/video_channel_manager/lordchrist_quiz.py
       - src/video_channel_manager/lordchrist_quiz_review_provenance.py
       - src/video_channel_manager/lordchrist_quiz_trainer.py

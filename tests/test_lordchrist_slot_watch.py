@@ -142,7 +142,7 @@ def test_active_batch_is_never_reported_as_legacy_complete(monkeypatch, tmp_path
     monkeypatch.setattr(watch, "_batch_activation_present", BATCH_ACTIVATION_PRESENT)
     monkeypatch.setattr(watch, "_get", lambda _path: pytest.fail("legacy ledger must not be read"))
     result = watch.observe("quote", SHA, NOW)
-    assert result == {"status": "unknown", "reason": "active quote batch is not supported by this observer"}
+    assert result == {"status": "unknown", "reason": "invalid or incomplete quote batch evidence"}
     assert watch.incomplete(result)
 
 
@@ -563,7 +563,9 @@ def test_active_series05_slot_watch_observes_live_window_and_receipt(monkeypatch
     monkeypatch.setattr(watch, "_active_quiz_series_id", ACTIVE_QUIZ_SERIES_ID)
     assert watch._active_quiz_series_id() == "lordchrist-quiz-series-05"
 
-    release = watch.load_release(watch.ROOT / "content/telegram/lordchrist/quiz/lordchrist-quiz-series-05-runtime.json")
+    release = watch.load_release(
+        watch.ROOT / "content/telegram/lordchrist/quiz/lordchrist-quiz-series-05-v2-runtime.json"
+    )
     ledger = watch.generic.initialize_ledger(release)
 
     def get(path: str) -> str:
@@ -611,4 +613,62 @@ def test_active_series05_slot_watch_observes_live_window_and_receipt(monkeypatch
     next_day = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
     row_slot2 = watch.observe("quiz", SHA, next_day)
     assert row_slot2["publication_id"] == release.items[1].publication_id
-    assert row_slot2["status"] == "not_due"
+    assert row_slot2["status"] == "grace"
+
+
+def test_slot_watch_advances_to_bound_protected_quiz_only_after_terminal_main(monkeypatch):
+    monkeypatch.setattr(watch, "_active_quiz_series_id", ACTIVE_QUIZ_SERIES_ID)
+    directory = watch.ROOT / watch.DIRECTORY / "quiz"
+    now = datetime(2027, 1, 1, 4, tzinfo=UTC)
+    first, second = [
+        watch.load_release(directory / f"lordchrist-quiz-series-{v}-runtime.json") for v in ("05-v2", "06")
+    ]
+    old, active = map(watch.generic.initialize_ledger, (first, second))
+    watch.generic.skip_expired_pending(first, old, now=now)
+    pointer = json.loads((directory / "active-series.json").read_text(encoding="utf-8"))
+    pointer.update(series_id="lordchrist-quiz-series-06", release_digest=active.release_digest)
+
+    def get(path):
+        assert SHA in path
+        if path.startswith("git/trees/"):
+            return json.dumps(
+                {
+                    "truncated": False,
+                    "tree": [
+                        {
+                            "path": str((watch.DIRECTORY / "quiz/active-series.json").as_posix()),
+                            "mode": "100644",
+                            "type": "blob",
+                        }
+                    ],
+                }
+            )
+        if "active-series" in path:
+            return json.dumps(pointer)
+        return old.model_dump_json() if "05-ledger" in path else active.model_dump_json()
+
+    monkeypatch.setattr(watch, "_get", get)
+    result = watch.observe("quiz", SHA, now)
+    assert result["release_id"] == second.release_id
+    assert result["publication_id"] == second.items[0].publication_id
+    assert result["status"] == "not_due"
+    pointer["release_digest"] = first.digest
+    with pytest.raises(ValueError, match="activation digest"):
+        watch.observe("quiz", SHA, now)
+    old.release_digest = second.digest
+    with pytest.raises(ValueError, match="main quiz"):
+        watch.observe("quiz", SHA, now)
+
+
+@pytest.mark.parametrize(
+    "tree",
+    [
+        [],
+        {"truncated": True, "tree": []},
+        {"truncated": False, "tree": [{"path": "content/telegram/lordchrist/bad", "mode": "120000", "type": "blob"}]},
+    ],
+)
+def test_slot_watch_rejects_incomplete_state_tree(tree, monkeypatch):
+    monkeypatch.setattr(watch, "_get", lambda path: json.dumps(tree))
+    with pytest.raises(ValueError):
+        watch._state_files(SHA)

@@ -511,7 +511,7 @@ def test_real_repository_without_ledger_is_inert_and_does_not_invent_publication
 
 
 def test_canonical_backlog_uses_v3_dates_and_preserves_legacy_09() -> None:
-    calendar = backlog.load_report_calendar(backlog.ROOT / backlog.MANIFEST_PATH, backlog.ROOT)
+    calendar = backlog.load_report_calendar(backlog.ROOT / backlog.MANIFEST_PATH, backlog.ROOT, version=3)
     dates = {
         6: "2026-12-08",
         7: "2026-12-11",
@@ -703,7 +703,7 @@ def test_summarize_channel_lanes_counts_published_pending_blocked_and_ambiguous(
 
     monkeypatch.setattr(backlog, "_read_optional_json_from_ref", read)
     summary = backlog.summarize_channel_lanes(tmp_path, "state")
-    assert len(summary) == 8
+    assert set(summary) == {key for key, *_ in backlog._CHANNEL_LANES}
     q = summary["quote_v6"]
     assert (q["published"], q["pending"], q["skipped"], q["blocked"], q["ambiguous"]) == (1, 1, 1, 1, 5)
     assert q["entry_count"] == 9
@@ -1273,7 +1273,7 @@ def test_unknown_retirement_authority_never_releases_calendar_capacity(tmp_path)
 
 @pytest.fixture
 def original_v3_receipts():
-    calendar = backlog.load_report_calendar(backlog.ROOT / backlog.MANIFEST_PATH, backlog.ROOT)
+    calendar = backlog.load_report_calendar(backlog.ROOT / backlog.MANIFEST_PATH, backlog.ROOT, version=3)
     return {
         pid: dict(
             publication_id=pid,
@@ -1303,6 +1303,7 @@ def _review_plan(ledger, **kwargs):
         start=today,
         gap_days=2,
         ledger_entries=ledger,
+        calendar_version=3,
         **kwargs,
     )
 
@@ -1392,7 +1393,7 @@ def test_daily_lifecycle_and_slot_history_survive_a_finished_calendar(tmp_path, 
     plan = _plan(tmp_path, channel_lanes=lanes)
     assert "lifecycle_review=unknown" in backlog.render(plan)
     view = backlog.build_lifecycle_view(backlog.ROOT, plan, today=today)
-    assert len(view["queues"]) == 26
+    assert len(view["queues"]) == 40
     by_key = {q["report_key"]: q for q in view["queues"]}
     assert by_key["quiz_s04"]["consistency"] == "recovery_open"
     assert by_key["quiz_s04"]["pending"] == 0
@@ -1477,7 +1478,7 @@ def test_corrupt_secondary_platform_does_not_hide_telegram(tmp_path, bad):
     reg.write_bytes((backlog.ROOT / backlog.REGISTRY_PATH).read_bytes())
     plan = _plan(tmp_path)
     rows = plan["queue_lifecycle"]["queues"]
-    assert len(rows) == 26
+    assert len(rows) == 40
     assert next(q for q in rows if q["platform"] == "instagram")["pending"] is None
     assert "lifecycle_review=unknown" not in backlog.render(plan)
 
@@ -2147,5 +2148,22 @@ def test_unmonitored_reported_lane_appears_in_review_lanes(tmp_path) -> None:
     assert view["source_status"] == "complete"
     assert "lordchrist-quote-v6" in view["review_lanes"]
     assert "lordchrist-quiz-s04" in view["review_lanes"]
-    # Lanes intentionally without a report_key (e.g. quiz_s05) do not pollute review_lanes.
-    assert "lordchrist-quiz-s05" not in view["review_lanes"]
+    assert "lordchrist-quiz-s05" in view["review_lanes"]
+    assert "lordchrist-quiz-s04-recovery" not in view["review_lanes"]
+
+
+def test_live_charnock_recovery_respects_v4_and_retains_hold():
+    calendar = backlog.load_report_calendar(backlog.ROOT / backlog.MANIFEST_PATH, backlog.ROOT)
+    for n, day in [
+        (6, "2026-12-29"),
+        (7, "2027-01-01"),
+        (8, "2027-01-05"),
+        (10, "2027-01-08"),
+        (11, "2027-01-12"),
+        (12, "2027-01-15"),
+    ]:
+        row = calendar[f"lordchrist-telegraph-charnock-{n:02}"]
+        assert row["scheduled_on_moscow"] == day
+        assert row["report_calendar_version"] == 4
+    assert calendar["lordchrist-telegraph-charnock-13"]["report_calendar_version"] == 3
+    assert "report_calendar_version" not in calendar["lordchrist-telegraph-charnock-09"]
