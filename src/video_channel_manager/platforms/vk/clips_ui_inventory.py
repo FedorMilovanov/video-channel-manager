@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from collections.abc import Iterable, Sequence
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from video_channel_manager.editorial._project_profiles import PROJECT_VK_COMMUNITY_IDS
 
@@ -20,7 +20,7 @@ MILOVI_COMMUNITY_ID = 68859909
 MILOVI_OWNER_ID = -68859909
 MILOVI_PUBLIC_CLIPS_URL = "https://vkvideo.ru/@milovi_cake/clips"
 
-_CLIP_TOKEN_RE = re.compile(r"clip(-?\d+)_(\d+)", flags=re.IGNORECASE)
+_CLIP_TOKEN_RE = re.compile(r"clip(-?[1-9][0-9]{0,18})_([1-9][0-9]{0,18})", flags=re.IGNORECASE)
 _BLOCK_HINTS = (
     "captcha",
     "робот",
@@ -108,8 +108,7 @@ def _normalize_required_remote_ids(values: Sequence[str], *, owner_id: int) -> l
         value = raw.strip()
         if not value.startswith(expected_prefix):
             raise ValueError(f"required Clip ID does not belong to exact Milovi owner: {value}")
-        suffix = value[len(expected_prefix) :]
-        if not suffix.isdigit() or int(suffix) <= 0:
+        if not _CLIP_TOKEN_RE.fullmatch(f"clip{value}"):
             raise ValueError(f"invalid required Clip ID: {value}")
         normalized.append(value)
     if len(normalized) != len(set(normalized)):
@@ -194,6 +193,30 @@ def _merge_record(
             record["observed_href_paths"].append(safe_href)
 
 
+def _clip_from_href(href: str) -> tuple[int, int] | None:
+    """Read one VK route. Tracking text and fragments never identify a second clip."""
+    try:
+        route = urlsplit(href)
+    except ValueError:
+        return None
+    if route.netloc or route.scheme:
+        if route.scheme not in ("", "http", "https") or route.username is not None:
+            return None
+        host = route.hostname or ""
+        if not any(host == domain or host.endswith("." + domain) for domain in ("vk.com", "vk.ru", "vkvideo.ru")):
+            return None
+    # A direct permalink takes precedence over any unrelated overlay in its query.
+    token = route.path.rstrip("/").rsplit("/", 1)[-1]
+    direct = _CLIP_TOKEN_RE.fullmatch(token)
+    if direct:
+        return int(direct[1]), int(direct[2])
+    overlays = parse_qs(route.query, keep_blank_values=True).get("z", [])
+    if len(overlays) != 1:
+        return None
+    overlay = _CLIP_TOKEN_RE.fullmatch(overlays[0].split("/", 1)[0])
+    return (int(overlay[1]), int(overlay[2])) if overlay else None
+
+
 def _merge_dom_rows(
     rows: object,
     *,
@@ -207,24 +230,25 @@ def _merge_dom_rows(
         if not isinstance(row, dict):
             continue
         href = str(row.get("href") or "")
-        for match in _CLIP_TOKEN_RE.finditer(href):
-            candidate_owner = int(match.group(1))
-            video_id = int(match.group(2))
-            remote_id = f"{candidate_owner}_{video_id}"
-            if candidate_owner != owner_id:
-                foreign_remote_ids.add(remote_id)
-                continue
-            title = row.get("title") or row.get("aria") or row.get("text") or row.get("context") or ""
-            description = row.get("context") or ""
-            _merge_record(
-                target_records,
-                owner_id=candidate_owner,
-                video_id=video_id,
-                source="dom_clip_href",
-                title=title,
-                description=description,
-                href=href,
-            )
+        identity = _clip_from_href(href)
+        if identity is None:
+            continue
+        candidate_owner, video_id = identity
+        remote_id = f"{candidate_owner}_{video_id}"
+        if candidate_owner != owner_id:
+            foreign_remote_ids.add(remote_id)
+            continue
+        title = row.get("title") or row.get("aria") or row.get("text") or row.get("context") or ""
+        description = row.get("context") or ""
+        _merge_record(
+            target_records,
+            owner_id=candidate_owner,
+            video_id=video_id,
+            source="dom_clip_href",
+            title=title,
+            description=description,
+            href=href,
+        )
 
 
 def _merge_network_payload(
@@ -512,11 +536,24 @@ def build_vk_clips_ui_inventory(
     clips = probe.get("clips")
     if not isinstance(clips, list):
         raise ValueError("browser probe returned no clip list")
-    remote_ids = [str(item.get("remote_id") or "") for item in clips if isinstance(item, dict)]
+    remote_ids: list[str] = []
+    for item in clips:
+        if not isinstance(item, dict):
+            raise ValueError("browser probe returned a malformed clip row")
+        video_id = _int_value(item.get("video_id"))
+        if _int_value(item.get("owner_id")) != owner_id:
+            raise ValueError("browser probe normalized a foreign Clip into the Milovi target set")
+        if (
+            video_id is None
+            or video_id <= 0
+            or item.get("remote_id") != f"{owner_id}_{video_id}"
+            or item.get("is_native_clip") is not True
+            or item.get("type") != "short_video"
+        ):
+            raise ValueError("browser probe returned inconsistent Clip identity")
+        remote_ids.append(item["remote_id"])
     if len(remote_ids) != len(set(remote_ids)):
         raise ValueError("browser probe returned duplicate exact-owner Clip IDs")
-    if any(not remote_id.startswith(f"{owner_id}_") for remote_id in remote_ids):
-        raise ValueError("browser probe normalized a foreign Clip into the Milovi target set")
     observed = set(remote_ids)
     required_found = [remote_id for remote_id in required if remote_id in observed]
     required_missing = [remote_id for remote_id in required if remote_id not in observed]
