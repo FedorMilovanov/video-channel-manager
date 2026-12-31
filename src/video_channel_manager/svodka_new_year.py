@@ -825,7 +825,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 0
-    ledger = load_ledger(args.ledger, release)
+    # media-proof and send carry no --ledger argument; only load the ledger
+    # for commands that bind one (regression: publish lane died here).
+    ledger = {}
+    if args.cmd not in {"media-proof", "send"}:
+        ledger = load_ledger(args.ledger, release)
     if args.cmd == "status":
         counts: dict[str, int] = {}
         for entry in cast(dict[str, dict[str, Any]], ledger["entries"]).values():
