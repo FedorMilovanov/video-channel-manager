@@ -93,38 +93,113 @@ def test_select_enforces_window_strict_next_and_wrong_id(release: dict) -> None:
         select(release, ledger, FIRST_ID, now=FIRST_SCHEDULED + timedelta(minutes=361))
 
 
+def _verified(ledger, pid, when, mid):
+    ledger["entries"][pid].update(
+        state="published",
+        provider_effect="verified",
+        dispatch_mode="manual",
+        workflow_run_id=str(9000 + mid),
+        workflow_run_attempt="1",
+        document_sha256="sha256:" + "a" * 64,
+        message_id=mid,
+        message_url=f"https://t.me/deep_info_life/{mid}",
+        published_at_utc=when.astimezone(UTC).isoformat(),
+    )
+
+
 def test_select_enforces_daily_limit(release: dict) -> None:
     ledger = new_ledger(release)
-    # Simulate both Dec-31 slots already published that morning; selecting the
-    # grapes article inside its own window must then refuse on the daily cap
-    # scenario is instead exercised on Dec 30: two published today, then the
-    # evening quiz is strict-next but the cap is already used.
-    entries = ledger["entries"]
-    entries[FIRST_ID]["state"] = "published"
-    entries[FIRST_ID]["published_at_utc"] = (FIRST_SCHEDULED + timedelta(minutes=6)).astimezone(UTC).isoformat()
     quiz_id = "svodka-rich-ny-quiz-akitu"
-    # Pretend the quiz also already published today (state only, for the cap).
-    entries[quiz_id]["state"] = "published"
-    entries[quiz_id]["published_at_utc"] = (FIRST_SCHEDULED + timedelta(hours=10)).astimezone(UTC).isoformat()
     grapes_id = "svodka-rich-ny-grapes"
-    grapes_scheduled = datetime.fromisoformat("2027-01-01T10:00:00+03:00")
-    # On Dec 31 the cap resets (new Moscow day), so this must succeed:
-    item = select(release, ledger, grapes_id, now=grapes_scheduled + timedelta(minutes=5))
-    assert item is not None
-    # But with two published *today* (Dec 31), a third same-day select refuses.
-    ledger2 = new_ledger(release)
-    e2 = ledger2["entries"]
-    e2[FIRST_ID]["state"] = "published"
-    e2[FIRST_ID]["published_at_utc"] = "2027-01-01T07:06:00+00:00"
-    e2[quiz_id]["state"] = "published"
-    e2[quiz_id]["published_at_utc"] = "2027-01-01T08:06:00+00:00"
-    # strict-next is grapes, but pretend grapes was already attempted today by
-    # using the quiz slot instead: make grapes the second published and quiz
-    # the strict next via sequence surgery is artificial; instead directly
-    # verify the cap branch with a same-day strict-next item:
-    e2[quiz_id]["state"] = "published"
+    grapes = datetime.fromisoformat(release["items"][2]["scheduled_at"])
+    now = grapes + timedelta(minutes=5)
+    _verified(ledger, FIRST_ID, FIRST_SCHEDULED + timedelta(minutes=5), 31)
+    _verified(ledger, quiz_id, FIRST_SCHEDULED + timedelta(hours=10), 32)
+    assert select(release, ledger, grapes_id, now=now) is not None
+    # Fabricate two already recorded sends on the same Moscow day.
+    _verified(ledger, FIRST_ID, grapes - timedelta(hours=2), 31)
+    _verified(ledger, quiz_id, grapes - timedelta(hours=1), 32)
     with pytest.raises(ValueError, match="daily verified limit"):
-        select(release, ledger2, grapes_id, now=grapes_scheduled + timedelta(minutes=5))
+        select(release, ledger, grapes_id, now=now)
+
+
+def test_select_allows_only_a_named_expired_pristine_prefix_without_writing(release):
+    ledger = new_ledger(release)
+    _verified(ledger, FIRST_ID, FIRST_SCHEDULED + timedelta(hours=2), 31)
+    quiz, grapes = [i["publication_id"] for i in release["items"][1:3]]
+    when = datetime.fromisoformat(release["items"][2]["scheduled_at"])
+    before = json.dumps(ledger)
+    assert select(release, ledger, grapes, now=when, skip_expired=(quiz,)) == release["items"][2]
+    for wrong in [(), (FIRST_ID,), (quiz, quiz), (grapes,), (quiz, grapes)]:
+        with pytest.raises(ValueError):
+            select(release, ledger, grapes, now=when, skip_expired=wrong)
+    for wrong_time in [
+        when - timedelta(hours=9),
+        when - timedelta(seconds=1),
+        when + timedelta(hours=6),
+        when.replace(tzinfo=None),
+    ]:
+        with pytest.raises(ValueError):
+            select(release, ledger, grapes, now=wrong_time, skip_expired=(quiz,))
+    assert before == json.dumps(ledger)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"workflow_run_id": "7"},
+        {"state": "may_exist", "provider_effect": "may_exist"},
+        {"provider_effect": "verified"},
+        {"message_id": 19},
+        {"publication_id": "foreign"},
+        {"scheduled_at": "bogus"},
+        {"state": "skipped"},
+        {"state": "intent"},
+        {"error": "past attempt"},
+        {"state": "failed_no_effect"},
+    ],
+)
+def test_previously_touched_or_unbound_predecessor_cannot_be_skipped(release, damage):
+    ledger = new_ledger(release)
+    ledger["entries"][FIRST_ID].update(damage)
+    with pytest.raises(ValueError):
+        select(
+            release,
+            ledger,
+            release["items"][1]["publication_id"],
+            now=FIRST_SCHEDULED + timedelta(hours=10),
+            skip_expired=(FIRST_ID,),
+        )
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"message_id": True},
+        {"message_url": "https://t.me/elsewhere/31"},
+        {"provider_effect": "may_exist"},
+        {"workflow_run_attempt": "2"},
+        {"published_at_utc": "2028-01-02T00:00:00Z"},
+    ],
+)
+def test_invalid_publication_never_advances_the_queue(release, damage):
+    ledger = new_ledger(release)
+    _verified(ledger, FIRST_ID, FIRST_SCHEDULED, 31)
+    ledger["entries"][FIRST_ID].update(damage)
+    with pytest.raises(ValueError, match="receipt"):
+        select(release, ledger, release["items"][1]["publication_id"], now=FIRST_SCHEDULED + timedelta(hours=10))
+
+
+def test_channel_and_json_drift_refused(release, tmp_path):
+    p = tmp_path / "ledger.json"
+    ledger = new_ledger(release)
+    ledger["channel_username"] = "@lordchrist"
+    p.write_text(json.dumps(ledger), encoding="utf-8")
+    with pytest.raises(ValueError, match="wrong channel"):
+        load_ledger(p, release)
+    p.write_text('{"schema_version":1,' + json.dumps(ledger)[1:], encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_ledger(p, release)
 
 
 def test_tampered_article_blob_is_rejected(release: dict, tmp_path: Path) -> None:

@@ -14,6 +14,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -26,6 +27,7 @@ from video_channel_manager.platforms.http import HttpClientOwner, HttpOperationC
 from video_channel_manager.svodka_rich_loader import load_svodka_rich_article
 from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_custom_emoji_catalog import load_custom_emoji_catalog
+from video_channel_manager.telegram_evidence import parse_evidence
 from video_channel_manager.telegram_multichannel_transport import GenericTargetProof
 from video_channel_manager.telegram_rich_models import (
     RichArticleDocument,
@@ -78,7 +80,7 @@ def _blob(data: bytes) -> str:
 
 
 def _read(path: Path) -> dict[str, Any]:
-    value = json.loads(path.read_text(encoding="utf-8"))
+    value = parse_evidence(path.read_text(encoding="utf-8"))
     if not isinstance(value, dict):
         raise ValueError(f"JSON root must be object: {path}")
     return value
@@ -225,9 +227,27 @@ def apply(ledger: dict[str, Any], intent: dict[str, Any], outcome: TelegramRichP
         entry["state"] != "intent"
         or entry["document_sha256"] != intent.get("document_sha256")
         or outcome.document_sha256 != intent.get("document_sha256")
+        or intent.get("release_sha256") != ledger.get("release_sha256")
+        or any(
+            entry.get(key) != intent.get(key)
+            for key in ("publication_id", "workflow_run_id", "workflow_run_attempt", "dispatch_mode")
+        )
+        or outcome.publication_id != entry["publication_id"]
+        or outcome.project_key != PROJECT
+        or outcome.channel_username != CHANNEL
+        or outcome.expected_chat_id != CHAT_ID
+        or outcome.expected_bot_id != BOT_ID
+        or outcome.target_proof_sha256 != intent.get("target_proof_sha256")
     ):
         raise ValueError("outcome has no exact durable intent")
     if outcome.provider_effect == "verified":
+        if (
+            type(outcome.message_id) is not int
+            or outcome.message_id <= 0
+            or outcome.message_url != f"https://t.me/{CHAT_USERNAME}/{outcome.message_id}"
+            or any(row.get("message_id") == outcome.message_id for row in ledger["entries"].values())
+        ):
+            raise ValueError("unbound or duplicate Svodka New Year message")
         entry.update(
             {
                 "state": "published",
@@ -437,27 +457,95 @@ def new_ledger(release: dict[str, Any]) -> dict[str, Any]:
 
 def load_ledger(path: Path, release: dict[str, Any], *, create: bool = False) -> dict[str, Any]:
     ledger = new_ledger(release) if create and not path.exists() else _read(path)
+    _validate_inventory(release, ledger)
+    return ledger
+
+
+def _validate_inventory(release: dict[str, Any], ledger: dict[str, Any]) -> None:
     if ledger.get("release_id") != RELEASE_ID or ledger.get("release_sha256") != release_digest(release):
         raise ValueError("Svodka New Year ledger is bound to another release")
     expected = [str(item["publication_id"]) for item in cast(list[dict[str, Any]], release["items"])]
     entries = ledger.get("entries")
     if not isinstance(entries, dict) or list(entries) != expected:
         raise ValueError("Svodka New Year ledger entries differ from release")
-    return ledger
+    if (
+        ledger.get("schema_name") != LEDGER_SCHEMA
+        or type(ledger.get("schema_version")) is not int
+        or ledger["schema_version"] != 1
+        or ledger.get("project_key") != PROJECT
+        or ledger.get("channel_username") != CHANNEL
+    ):
+        raise ValueError("Svodka New Year ledger has the wrong channel or schema")
+    for item in release["items"]:
+        entry = entries[item["publication_id"]]
+        if not isinstance(entry, dict) or any(entry.get(k) != item[k] for k in ("publication_id", "scheduled_at")):
+            raise ValueError("ledger row differs from the release identity or schedule")
 
 
-def _strict_next(release: dict[str, Any], ledger: dict[str, Any]) -> dict[str, Any] | None:
+def _expired_row(template: dict[str, Any]) -> dict[str, Any]:
+    deadline = datetime.fromisoformat(template["scheduled_at"]) + timedelta(minutes=WINDOW_MINUTES)
+    return dict(
+        template,
+        state="skipped",
+        error=f"publication window expired at {deadline.astimezone(UTC).isoformat()} before dispatch",
+    )
+
+
+def _strict_next(
+    release: dict[str, Any], ledger: dict[str, Any], current: datetime, skip_expired: tuple[str, ...]
+) -> dict[str, Any] | None:
+    """Preview an exact expired prefix. No implicit skip and no mutation during selection."""
+    _validate_inventory(release, ledger)
     entries = cast(dict[str, dict[str, Any]], ledger["entries"])
+    templates = new_ledger(release)["entries"]
+    seen: set[int] = set()
+    index = 0
+    candidate = None
     for item in cast(list[dict[str, Any]], release["items"]):
-        entry = entries[str(item["publication_id"])]
-        if entry["state"] == "published":
+        pid = str(item["publication_id"])
+        entry = entries[pid]
+        template = templates[pid]
+        if (candidate is not None or index) and entry != template:
+            raise ValueError(f"non-contiguous queue history at {pid}")
+        if entry == template:
+            if index < len(skip_expired):
+                if skip_expired[index] != pid:
+                    raise ValueError("skip-expired must name the exact oldest pending prefix in order")
+                if current < datetime.fromisoformat(item["scheduled_at"]) + timedelta(minutes=WINDOW_MINUTES):
+                    raise ValueError(f"cannot skip unexpired slot {pid}")
+                index += 1
+                continue
+            if candidate is None:
+                candidate = item
             continue
-        if entry["state"] in {"intent", "may_exist", "failed_no_effect"}:
-            raise ValueError(f"durable blocker: {item['publication_id']}/{entry['state']}")
-        if entry["state"] != "pending":
-            raise ValueError(f"unexpected Svodka New Year state: {entry['state']}")
-        return item
-    return None
+        if entry == _expired_row(template):
+            if current < datetime.fromisoformat(item["scheduled_at"]) + timedelta(minutes=WINDOW_MINUTES):
+                raise ValueError("skip evidence predates expiry")
+            continue
+        if entry.get("state") == "published":
+            mid = entry.get("message_id")
+            stamp = datetime.fromisoformat(str(entry.get("published_at_utc")))
+            if (
+                entry.get("provider_effect") != "verified"
+                or type(mid) is not int
+                or mid <= 0
+                or mid in seen
+                or entry.get("message_url") != f"https://t.me/{CHAT_USERNAME}/{mid}"
+                or stamp.utcoffset() is None
+                or stamp > current
+                or entry.get("dispatch_mode") != "manual"
+                or not re.fullmatch(r"[1-9][0-9]*", str(entry.get("workflow_run_id")))
+                or entry.get("workflow_run_attempt") != "1"
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", str(entry.get("document_sha256")))
+                or entry.get("error") is not None
+            ):
+                raise ValueError("invalid or duplicate Svodka New Year receipt")
+            seen.add(mid)
+            continue
+        raise ValueError(f"durable blocker: {pid}/{entry.get('state')}")
+    if index != len(skip_expired) or (index and candidate is None):
+        raise ValueError("skips require an exact remaining live slot")
+    return candidate
 
 
 def select(
@@ -465,8 +553,13 @@ def select(
     ledger: dict[str, Any],
     publication_id: str,
     now: datetime | None = None,
+    *,
+    skip_expired: tuple[str, ...] = (),
 ) -> dict[str, Any] | None:
-    item = _strict_next(release, ledger)
+    observed = now or datetime.now(tz=UTC)
+    if observed.utcoffset() is None:
+        raise ValueError("publication timestamp must be timezone aware")
+    item = _strict_next(release, ledger, observed, skip_expired)
     if item is None:
         return None
     if publication_id != item["publication_id"]:
@@ -474,7 +567,7 @@ def select(
             f"manual publication_id mismatch: requested {publication_id}, strict next is {item['publication_id']}"
         )
     scheduled = datetime.fromisoformat(str(item["scheduled_at"]))
-    current = (now or datetime.now(tz=UTC)).astimezone(scheduled.tzinfo)
+    current = observed.astimezone(scheduled.tzinfo)
     if current < scheduled:
         raise ValueError(f"publication window does not open until {item['scheduled_at']}")
     if current >= scheduled + timedelta(minutes=WINDOW_MINUTES):
@@ -563,8 +656,12 @@ def prepare(
     sha: str,
     run_id: str,
     attempt: str,
+    *,
+    skip_expired: tuple[str, ...] = (),
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    item = select(release, ledger, publication_id)
+    if attempt != "1" or not re.fullmatch(r"[1-9][0-9]*", run_id) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("Svodka New Year dispatch requires a fresh run")
+    item = select(release, ledger, publication_id, skip_expired=skip_expired)
     if item is None:
         raise ValueError("no eligible Svodka New Year publication")
     document, render, _article = build_document(root, release, item)
@@ -591,10 +688,15 @@ def prepare(
         "target_proof_sha256": _sha(target.model_dump(mode="json")),
         "media_proof": proof_media,
         "created_at_utc": datetime.now(tz=UTC).isoformat(),
+        "expired_without_dispatch": list(skip_expired),
         "mutation_request_limit": 1,
         "automatic_retry_allowed": False,
         "blind_retry_allowed": False,
     }
+    # Persist expiry and one new intent in the same serialized state commit.
+    select(release, ledger, publication_id, skip_expired=skip_expired)
+    for pid in skip_expired:
+        ledger["entries"][pid] = _expired_row(ledger["entries"][pid])
     entry = cast(dict[str, dict[str, Any]], ledger["entries"])[str(item["publication_id"])]
     entry.update(
         {
@@ -634,6 +736,26 @@ def send(
     if _sha(proof.model_dump(mode="json")) != intent.get("target_proof_sha256"):
         raise ValueError("Svodka New Year target proof changed after durable intent")
     profile = load_channel_profile(_verify(root, cast(dict[str, Any], release["profile"])))
+    scheduled = datetime.fromisoformat(item["scheduled_at"])
+    current = datetime.now(tz=UTC)
+    if not scheduled <= current < scheduled + timedelta(minutes=WINDOW_MINUTES):
+        # The clock may cross a boundary during the final proof/media recheck.
+        outcome = _base_outcome(
+            document,
+            proof,
+            provider_effect="not_dispatched",
+            provider_call_count=0,
+            mutation_request_count=0,
+            dispatch_phase="before_request",
+            bot_identity_verification="not_checked",
+            credential_bot_id=None,
+            credential_bot_username=None,
+            exact_target_binding_verified=True,
+            error="outside publication window after durable intent",
+            proves=("the approved publication window is closed", "no provider request was attempted"),
+        )
+        _write(outcome_path, outcome.model_dump(mode="json"))
+        return outcome
     provider = HttpxTelegramRichMutationProvider(token=token)
     try:
         archived = publish_rich_once(
@@ -769,6 +891,8 @@ def parser() -> argparse.ArgumentParser:
             p.add_argument("--ledger", type=Path, required=True)
         if name in {"select", "media-proof", "prepare"}:
             p.add_argument("--publication-id", required=True)
+        if name in {"select", "prepare"}:
+            p.add_argument("--skip-expired", default="", help="Exact ordered comma-separated expired publication IDs")
         if name == "media-proof":
             p.add_argument("--expected", type=Path)
             p.add_argument("--output", type=Path, required=True)
@@ -855,12 +979,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             counts[str(entry["state"])] = counts.get(str(entry["state"]), 0) + 1
         print(json.dumps({"release_id": RELEASE_ID, "release_sha256": release_digest(release), "states": counts}))
         return 0
+    skip_ids = tuple(args.skip_expired.split(",")) if getattr(args, "skip_expired", "") else ()
     if args.cmd == "select":
-        selected_item = select(release, ledger, str(args.publication_id))
+        selected_item = select(release, ledger, str(args.publication_id), skip_expired=skip_ids)
         print(
             json.dumps(
                 {
                     "eligible": selected_item is not None,
+                    "expired_without_dispatch": list(skip_ids),
                     "publication_id": args.publication_id if selected_item else None,
                     "dispatch_mode": "manual" if selected_item else None,
                 }
@@ -895,6 +1021,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             str(args.github_sha),
             str(args.run_id),
             str(args.run_attempt),
+            skip_expired=skip_ids,
         )
         _write(args.intent_output, intent)
         _write(args.ledger, ledger)
