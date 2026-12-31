@@ -40,7 +40,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-akitu.json",
         "git_blob_sha": "2ab7806742c988a982e175eb5bfc49b85d470320"
       },
-      "scheduled_at": "2026-12-30T10:00:00+03:00",
+      "scheduled_at": "2026-12-31T10:00:00+03:00",
       "emoji_role": "history.scroll",
       "media_override": {
         "asset_id": "asset-ny-akitu-media-01",
@@ -69,7 +69,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-akitu.json",
         "git_blob_sha": "9791769e3f98de1e6d21aca9d08b59ca3d3bb139"
       },
-      "scheduled_at": "2026-12-30T20:00:00+03:00",
+      "scheduled_at": "2026-12-31T20:00:00+03:00",
       "emoji_role": "accent.question"
     },
     {
@@ -80,7 +80,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-grapes.json",
         "git_blob_sha": "a29e6d75d797b2e095bc1fd9db673f7d7aee71f8"
       },
-      "scheduled_at": "2026-12-31T10:00:00+03:00",
+      "scheduled_at": "2027-01-01T10:00:00+03:00",
       "emoji_role": "accent.exclamation"
     },
     {
@@ -91,7 +91,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-grapes.json",
         "git_blob_sha": "c11c2a6f0d4633517a590c59b93a2922815da280"
       },
-      "scheduled_at": "2026-12-31T20:00:00+03:00",
+      "scheduled_at": "2027-01-01T20:00:00+03:00",
       "emoji_role": "accent.question"
     },
     {
@@ -102,7 +102,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-janus.json",
         "git_blob_sha": "e05c6eb9f40bcca7bfaf8ab631df30e8d3920db8"
       },
-      "scheduled_at": "2027-01-01T10:00:00+03:00",
+      "scheduled_at": "2027-01-02T10:00:00+03:00",
       "emoji_role": "navigation.arrow",
       "media_override": {
         "asset_id": "asset-ny-janus-media-01",
@@ -131,7 +131,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-janus.json",
         "git_blob_sha": "f91ccbb98bbe4c5979329010f856365b5d487f68"
       },
-      "scheduled_at": "2027-01-01T20:00:00+03:00",
+      "scheduled_at": "2027-01-02T20:00:00+03:00",
       "emoji_role": "accent.question"
     },
     {
@@ -142,7 +142,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-jumps.json",
         "git_blob_sha": "d2132da4d06b7b15f6a51f5c47834162836376fc"
       },
-      "scheduled_at": "2027-01-02T10:00:00+03:00",
+      "scheduled_at": "2027-01-03T10:00:00+03:00",
       "emoji_role": "knowledge.books"
     },
     {
@@ -153,7 +153,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-jumps.json",
         "git_blob_sha": "9339a564035230e94e8646d1e2fb62c4f63fbfd1"
       },
-      "scheduled_at": "2027-01-02T20:00:00+03:00",
+      "scheduled_at": "2027-01-03T20:00:00+03:00",
       "emoji_role": "accent.question"
     },
     {
@@ -164,7 +164,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-oldnewyear.json",
         "git_blob_sha": "37de456664c5ff7e806ae95e1fe70c52d726fdc0"
       },
-      "scheduled_at": "2027-01-03T10:00:00+03:00",
+      "scheduled_at": "2027-01-04T10:00:00+03:00",
       "emoji_role": "history.scroll"
     },
     {
@@ -175,7 +175,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-oldnewyear.json",
         "git_blob_sha": "4da6cbaf32e82802c3a8c5e2e7d128353fdc29ab"
       },
-      "scheduled_at": "2027-01-03T20:00:00+03:00",
+      "scheduled_at": "2027-01-04T20:00:00+03:00",
       "emoji_role": "accent.question"
     },
     {
@@ -186,7 +186,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-world.json",
         "git_blob_sha": "242f9f57aa9ed9b497d698b323c22ed7a8dd2111"
       },
-      "scheduled_at": "2027-01-04T10:00:00+03:00",
+      "scheduled_at": "2027-01-05T10:00:00+03:00",
       "emoji_role": "geography.globe"
     },
     {
@@ -197,7 +197,7 @@
         "path": "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-quiz-world.json",
         "git_blob_sha": "d95cde991008894a77723da9ab210d9cf3092785"
       },
-      "scheduled_at": "2027-01-04T20:00:00+03:00",
+      "scheduled_at": "2027-01-05T20:00:00+03:00",
       "emoji_role": "accent.question"
     }
   ]

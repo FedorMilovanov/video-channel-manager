@@ -12,7 +12,7 @@
   "bot_id": 8716602202,
   "bot_username": "preaching_mp3_bot",
   "release_authorized": true,
-  "reviewed_candidate_sha256": "sha256:2887cc708023e24b99326076e5db8fa227da3c5ed706692f70b789fd253fac79",
+  "reviewed_candidate_sha256": "sha256:eac3938b1b910b4c918e3a722265075122e6099a21f4fa577c50ae2d34ce1c04",
   "reviewed_publication_id": null,
   "reviewed_by": "arena-hymns-rich-media-photos-20261228",
   "reviewed_at": "2026-12-28T22:23:06.723218Z",
@@ -20,7 +20,7 @@
     {
       "sequence": 1,
       "publication_id": "hymnsforgod-silent-night-1818",
-      "scheduled_at": "2026-12-28T19:30:00+03:00",
+      "scheduled_at": "2026-12-29T19:30:00+03:00",
       "source_sha256": "sha256:cf7fc91e0229c4ad8b332dc5931a522625fb847bf818c2e3e9a8223873811d8f",
       "payload": {
         "schema_name": "video-channel-manager.telegram-generic-message-payload",
@@ -89,7 +89,7 @@
     {
       "sequence": 2,
       "publication_id": "hymnsforgod-adeste-fideles",
-      "scheduled_at": "2026-12-29T19:30:00+03:00",
+      "scheduled_at": "2026-12-30T19:30:00+03:00",
       "source_sha256": "sha256:d28cc1f9f410ae49d8859ad65e1cb5a50a907cfe9989d4f19f064a42e0619982",
       "payload": {
         "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
@@ -343,7 +343,7 @@
     {
       "sequence": 3,
       "publication_id": "hymnsforgod-hark-herald-angels",
-      "scheduled_at": "2026-12-30T19:30:00+03:00",
+      "scheduled_at": "2026-12-31T19:30:00+03:00",
       "source_sha256": "sha256:3b3b1d66d7afc74686583618e3d7a2f3b4fbe307cc5625302f62466646101f0c",
       "payload": {
         "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
@@ -523,7 +523,7 @@
     {
       "sequence": 4,
       "publication_id": "hymnsforgod-o-little-town",
-      "scheduled_at": "2026-12-31T19:30:00+03:00",
+      "scheduled_at": "2027-01-01T19:30:00+03:00",
       "source_sha256": "sha256:94f09363807e15206bf8185326bbafb61369c6a40b92fd07761fb411a7c5e578",
       "payload": {
         "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
@@ -753,7 +753,7 @@
     {
       "sequence": 5,
       "publication_id": "hymnsforgod-angels-we-have-heard",
-      "scheduled_at": "2027-01-01T19:30:00+03:00",
+      "scheduled_at": "2027-01-02T19:30:00+03:00",
       "source_sha256": "sha256:eb25a7d70210c66f2ae0349232e408d515f0aec22e9d129698a63f47b0c6a964",
       "payload": {
         "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
@@ -945,7 +945,7 @@
     {
       "sequence": 6,
       "publication_id": "hymnsforgod-joy-to-the-world",
-      "scheduled_at": "2027-01-02T19:30:00+03:00",
+      "scheduled_at": "2027-01-03T19:30:00+03:00",
       "source_sha256": "sha256:f917c6a46b18a9fb8d6a98c72e08acaefc08a5d9e5731656a081c36f1fe6c1fc",
       "payload": {
         "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
