@@ -3,7 +3,7 @@
 Generalized from the retired one-shot successor machinery (svodka_rich_production
 + svodka_rich_successor_v4, removed in the 2026-11-30 audit) for one reviewed
 release: 12 sequential items (6 articles + 6 quiz cards), manual dispatch of
-the exact strict-next publication inside its 120-minute window, durable intent
+the exact strict-next publication inside its 360-minute window, durable intent
 before the single sendRichMessage mutation, zero blind retry. Provider-free
 commands (preview/ensure-ledger/select/media-proof/status) never touch Telegram.
 """
@@ -58,7 +58,7 @@ RELEASE_ID = "svodka-new-year-2027"
 RELEASE_SCHEMA = "video-channel-manager.svodka-new-year-release"
 LEDGER_SCHEMA = "video-channel-manager.svodka-new-year-ledger"
 EXPECTED_ITEM_COUNT = 12
-WINDOW_MINUTES = 120
+WINDOW_MINUTES = 360
 DAILY_LIMIT = 2
 PREDECESSOR_RELEASE_ID = "svodka-rich-v4-cdn-finalizer-2026-08"
 PREDECESSOR_PUBLICATION_ID = "svodka-rich-wombat-cubic-poop"

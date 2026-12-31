@@ -85,12 +85,12 @@ def test_select_enforces_window_strict_next_and_wrong_id(release: dict) -> None:
     # Wrong publication id: strict-next wins.
     with pytest.raises(ValueError, match="strict next is"):
         select(release, ledger, "svodka-rich-ny-grapes", now=FIRST_SCHEDULED + timedelta(minutes=5))
-    # Inside the 120-minute window: eligible.
+    # Inside the 360-minute window: eligible.
     item = select(release, ledger, FIRST_ID, now=FIRST_SCHEDULED + timedelta(minutes=5))
     assert item is not None and item["publication_id"] == FIRST_ID
     # After the window: expired.
     with pytest.raises(ValueError, match="window expired"):
-        select(release, ledger, FIRST_ID, now=FIRST_SCHEDULED + timedelta(minutes=121))
+        select(release, ledger, FIRST_ID, now=FIRST_SCHEDULED + timedelta(minutes=361))
 
 
 def test_select_enforces_daily_limit(release: dict) -> None:

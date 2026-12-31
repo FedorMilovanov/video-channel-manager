@@ -10,7 +10,7 @@
   "state_branch": "state/svodka-telegram",
   "approved": true,
   "approval_basis": "Owner approval 2026-12-29: New Year special concept approved (historical detective arc, quizzes, premium styling) under Svodka verification standard — every fact checked against primary/secondary sources recorded per article, source discrepancies disclosed in text rather than resolved by preference.",
-  "publication_window_minutes": 120,
+  "publication_window_minutes": 360,
   "max_verified_per_day_moscow": 2,
   "verified_predecessor_canary": {
     "release_id": "svodka-rich-v4-cdn-finalizer-2026-08",
