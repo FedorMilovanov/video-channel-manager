@@ -377,7 +377,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: silent-night-articles-outcome-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .runtime/hymns-outcome.json
+          path: .runtime/silent-night-outcome.json
           if-no-files-found: error
           retention-days: 30
           include-hidden-files: true
