@@ -652,3 +652,36 @@ def test_every_declared_executor_is_a_workflow_that_exists() -> None:
     missing = [path for path in declared if not (ROOT / path).is_file()]
     assert missing == []
     assert all(path.startswith(".github/workflows/") and path.endswith(".yml") for path in declared)
+
+
+@pytest.mark.parametrize(
+    ("source", "expected_reason"),
+    [
+        ("not_activated", "no activation in the inspected trees"),
+        ("activation_without_ledger", "activation present, awaiting first ledger, receipts unknown"),
+    ],
+)
+def test_quote_before_first_ledger_cannot_imply_receipts_or_drain(source, expected_reason):
+    registry = load_registry(ROOT)
+    quote = next(queue for queue in registry.queues if queue.report_key == "quote_v10")
+    assert quote.activation_path and quote.release_id
+    observation = {"source_status": source, "planned_count": 2, "published": 2, "pending": 0}
+    status = evaluate_queue(quote, observation, today=TODAY)
+    assert status.consistency == "inventory_only"
+    assert status.reasons == (expected_reason,)
+    assert status.published is None and status.pending is None and status.unknown is None
+    assert status.observed_state == source
+    # The same incomplete source on a lane without an activation contract stays unreadable.
+    assert evaluate_queue(_declaration(), observation, today=TODAY).consistency == DRIFT_UNREADABLE
+
+
+def test_calendar_receipts_alone_do_not_close_a_reissue_queue():
+    status = evaluate_queue(
+        _declaration(),
+        dict.fromkeys(("pending", "skipped", "blocked", "unknown", "ambiguous"), 0)
+        | {"source_status": "complete", "runtime_status": "calendar_owned", "entry_count": 1, "published": 1},
+        today=TODAY,
+    )
+    assert status.consistency == "inventory_only"
+    assert status.published == 1 and status.pending == 0
+    assert "calendar" in status.reasons[0]
