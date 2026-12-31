@@ -79,13 +79,20 @@
       "source_sha256": "sha256:a7cdc68b7b09e57133faed8b33641057e0c0c18ac4436b3064d4fab405847be9",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/spurgeon-cholera-1854/media/spurgeon-cholera-v3-hero-nlw-4671161.jpg",
       "transform": {
-        "kind": "identity_copy"
+        "kind": "identity_copy",
+        "crop_box": [
+          0,
+          0,
+          1200,
+          1820
+        ],
+        "jpeg_quality": 92
       },
-      "sha256": "sha256:a7cdc68b7b09e57133faed8b33641057e0c0c18ac4436b3064d4fab405847be9",
-      "byte_length": 264910,
+      "sha256": "sha256:814e33e4f8d4ca256a81394d0cfb45fa4c6fc802d59563dbe47746750cf91d8e",
+      "byte_length": 297099,
       "mime": "image/jpeg",
       "width": 1200,
-      "height": 2014
+      "height": 1820
     },
     {
       "publication_id": "lordchrist-history-spurgeon-cholera-1854-v3",
@@ -94,13 +101,21 @@
       "source_sha256": "sha256:248dca60304a3eef769011e0eae200885f1817fa9bb0885cafcbbffa8f449b47",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/spurgeon-cholera-1854/media/spurgeon-cholera-v3-snow-map-wellcome-l0072142.jpg",
       "transform": {
-        "kind": "identity_copy"
+        "kind": "identity_copy",
+        "crop_box": [
+          95,
+          130,
+          5690,
+          7640
+        ],
+        "max_dimension": 2800,
+        "jpeg_quality": 88
       },
-      "sha256": "sha256:248dca60304a3eef769011e0eae200885f1817fa9bb0885cafcbbffa8f449b47",
-      "byte_length": 7164259,
+      "sha256": "sha256:4a6d5463c2b2454fcd5df1123190f8735c70e6e516f706af464a59d282fcdb0b",
+      "byte_length": 915455,
       "mime": "image/jpeg",
-      "width": 5777,
-      "height": 7749
+      "width": 2086,
+      "height": 2800
     },
     {
       "publication_id": "lordchrist-history-carey-enquiry-missions-v3",
@@ -142,16 +157,17 @@
       "publication_id": "lordchrist-history-fuller-gospel-worthy-v3",
       "slot": "hero",
       "source_asset_id": "img-fuller-v3-gospel-worthy-1785-pr1",
-      "source_sha256": "sha256:12557f8948b8bdc6af436e3a8b3adddd45f7f7d2b67c5832e799cdf4686f72bb",
+      "source_sha256": "sha256:9a383e6438cdd548736a8b9d519124760e9b2080229584489e61713adcfecb51",
       "path": "content/telegram/lordchrist/historical-editorial/v1/v3/fuller-gospel-worthy/media/fuller-v3-gospel-worthy-1785-pr1.png",
       "transform": {
-        "kind": "identity_copy"
+        "kind": "institutional_catalog_record",
+        "record_id": "ev8wpye6"
       },
-      "sha256": "sha256:12557f8948b8bdc6af436e3a8b3adddd45f7f7d2b67c5832e799cdf4686f72bb",
-      "byte_length": 15567,
+      "sha256": "sha256:191f51d3f2ce58fe605f26428f70a00d25d21ce65ebaf95c6e22446ba1ca8a41",
+      "byte_length": 50209,
       "mime": "image/png",
-      "width": 300,
-      "height": 391
+      "width": 1600,
+      "height": 1000
     },
     {
       "publication_id": "lordchrist-history-fuller-gospel-worthy-v3",
@@ -163,8 +179,8 @@
         "kind": "institutional_catalog_record",
         "record_id": "d2cy4t36"
       },
-      "sha256": "sha256:edc8acc29a8082669e4f4df1395543a75734e9870424ac1fe0c6b3a0d901ebcd",
-      "byte_length": 70628,
+      "sha256": "sha256:077275d8f4dae0fc7982ab0bdbed5dd9a0a5b9fe8bcdcb14bd072737d943b6e4",
+      "byte_length": 69846,
       "mime": "image/png",
       "width": 1600,
       "height": 1000
@@ -179,12 +195,18 @@
         "kind": "pdf_page_render",
         "pdf_page_1_based": 44,
         "dpi": 180,
-        "rotation_degrees_clockwise": 0
+        "rotation_degrees_clockwise": 0,
+        "crop_box": [
+          0,
+          0,
+          1080,
+          1755
+        ]
       },
-      "sha256": "sha256:05eb3258f96cc6d69208e15dbbdf4c1b77b24fa970b0baecd9a5f0bd73a34450",
-      "byte_length": 2293770,
+      "sha256": "sha256:95be4282b497434ec66e602fc632a12c5cc2b299c2e7b0a83b0d805220cb4a11",
+      "byte_length": 2227804,
       "mime": "image/png",
-      "width": 1186,
+      "width": 1080,
       "height": 1755
     },
     {
@@ -230,8 +252,8 @@
         "kind": "official_document_excerpt",
         "epub_member": "OEBPS/d381.html"
       },
-      "sha256": "sha256:717d25d20c9c697f795acae2fe1e9a37c7e70d50c6b862ad8f2b6bfd83c3c7d1",
-      "byte_length": 89453,
+      "sha256": "sha256:7f6326a390ea546b0dcd80ab6ccfbcb417e4539c172bcd59fc129665c94395f3",
+      "byte_length": 87780,
       "mime": "image/png",
       "width": 1600,
       "height": 1000

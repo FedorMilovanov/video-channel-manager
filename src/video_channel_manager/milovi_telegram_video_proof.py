@@ -147,14 +147,18 @@ def _json(path: Path) -> dict[str, Any]:
 
 
 def _git(argv: Sequence[str], *, cwd: Path | None = None) -> str:
-    completed = subprocess.run(
-        ["git", *argv],
-        cwd=cwd,
-        check=False,
-        capture_output=True,
-        text=True,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )
+    try:
+        completed = subprocess.run(
+            ["git", *argv],
+            cwd=cwd,
+            check=False,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            timeout=120,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ProofFailure(f"git {' '.join(argv)} timed out") from exc
     if completed.returncode != 0:
         message = completed.stderr.strip() or completed.stdout.strip() or "no output"
         raise ProofFailure(f"git {' '.join(argv)} failed: {message}")
@@ -194,14 +198,18 @@ def fetch_accepted_commit(commit: str, *, remote: str = "origin", cwd: Path | No
 
 
 def _blob_in_commit(pointer: str, path: str, *, cwd: Path | None = None) -> str | None:
-    completed = subprocess.run(
-        ["git", "rev-parse", f"{pointer}:{path}"],
-        cwd=cwd,
-        check=False,
-        capture_output=True,
-        text=True,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", f"{pointer}:{path}"],
+            cwd=cwd,
+            check=False,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ProofFailure(f"git rev-parse timed out for {pointer}:{path}") from exc
     if completed.returncode != 0:
         return None
     return completed.stdout.strip()

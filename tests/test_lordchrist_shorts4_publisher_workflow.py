@@ -57,3 +57,11 @@ def test_no_scheduler_can_forge_first_manual_canary() -> None:
     assert "mode=scheduled" in text
     assert "sendVideo" in text
     assert "provider" in text.lower()
+
+
+def test_shorts4_materialization_uses_isolated_opener_bounded_read_and_atomic_replace() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "urllib.request.ProxyHandler({})" in text
+    assert "_NoRedirectHandler" in text
+    assert "res.read(item.payload.media_byte_size+1)" in text
+    assert "os.replace(tmp_path,dest)" in text

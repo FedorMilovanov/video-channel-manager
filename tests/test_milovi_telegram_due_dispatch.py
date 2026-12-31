@@ -148,3 +148,23 @@ def test_due_dispatch_input_guards_state_object_and_cli_main(
     printed = __import__("json").loads(capsys.readouterr().out)
     assert printed["should_dispatch"] is False
     assert printed["provider_write_performed"] is False
+
+
+def test_due_dispatch_state_object_enforces_timeout_and_unique_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    def _timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 30
+        raise subprocess.TimeoutExpired(["git", "show"], 30)
+
+    monkeypatch.setattr(due.subprocess, "run", _timeout)
+    with pytest.raises(ValueError, match="timed out"):
+        due._state_object(due.LEDGER_PATH)
+
+    monkeypatch.setattr(
+        due.subprocess,
+        "run",
+        lambda *_a, **_kw: type("Completed", (), {"stdout": '{"a": 1, "a": 2}'})(),
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        due._state_object(due.LEDGER_PATH)

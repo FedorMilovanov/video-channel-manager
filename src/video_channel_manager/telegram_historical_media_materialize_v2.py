@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import textwrap
+import unicodedata
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,6 +42,9 @@ class RenderPlan:
     rotation_clockwise: int = 0
     archive_member: str | None = None
     title: str | None = None
+    crop_box: tuple[int, int, int, int] | None = None
+    max_dimension: int | None = None
+    jpeg_quality: int | None = None
 
 
 _PLANS = (
@@ -74,12 +78,17 @@ _PLANS = (
         "spurgeon-cholera-v3-hero-nlw-4671161.jpg",
         "identity_copy",
         "archival_portrait",
+        crop_box=(0, 0, 1200, 1820),
+        jpeg_quality=92,
     ),
     RenderPlan(
         "img-spurgeon-cholera-v3-snow-map-archive",
         "spurgeon-cholera-v3-snow-map-wellcome-l0072142.jpg",
         "identity_copy",
         "contextual_historical_map",
+        crop_box=(95, 130, 5690, 7640),
+        max_dimension=2800,
+        jpeg_quality=88,
     ),
     RenderPlan(
         "img-carey-v3-enquiry-source-pdf",
@@ -98,15 +107,16 @@ _PLANS = (
     RenderPlan(
         "img-fuller-v3-gospel-worthy-1785-pr1",
         "fuller-v3-gospel-worthy-1785-pr1.png",
-        "identity_copy",
-        "primary_document_facsimile",
+        "json_record_card",
+        "institutional_catalog_record",
+        title="Wellcome Collection - Andrew Fuller, 1785",
     ),
     RenderPlan(
         "img-fuller-v3-taylor-wellcome-catalog",
         "fuller-v3-taylor-wellcome-catalog-record.png",
         "json_record_card",
         "institutional_catalog_record",
-        title="Wellcome Collection — Dan Taylor, 1786",
+        title="Wellcome Collection - Dan Taylor, 1786",
     ),
     RenderPlan(
         "img-tyndale-v3-worms-source-pdf",
@@ -114,6 +124,7 @@ _PLANS = (
         "pdf_page",
         "critical_edition_facsimile",
         page=44,
+        crop_box=(0, 0, 1080, 1755),
     ),
     RenderPlan(
         "img-tyndale-v3-prison-letter-demaus-pdf",
@@ -135,7 +146,7 @@ _PLANS = (
         "epub_html_card",
         "official_document_excerpt",
         archive_member="OEBPS/d381.html",
-        title="U.S. Department of State FRUS 1934 — Document 381",
+        title="U.S. Department of State FRUS 1934 - Document 381",
     ),
     RenderPlan(
         "img-sattler-v3-schleitheim-bsb-00001",
@@ -209,8 +220,25 @@ def _plain_html(value: str) -> str:
     return " ".join(html.unescape(without_tags).split())
 
 
+def _ascii_safe_card_text(value: str) -> str:
+    normalized = (
+        value.replace("—", "-")
+        .replace("–", "-")
+        .replace("’", "'")
+        .replace("‘", "'")
+        .replace("“", '"')
+        .replace("”", '"')
+        .replace("…", "...")
+    )
+    return unicodedata.normalize("NFKD", normalized).encode("ascii", "ignore").decode("ascii")
+
+
 def _write_text_card(target: Path, *, title: str, body: str, footer: str) -> None:
     from PIL import Image, ImageDraw, ImageFont
+
+    title = _ascii_safe_card_text(title)
+    body = _ascii_safe_card_text(body)
+    footer = _ascii_safe_card_text(footer)
 
     target.parent.mkdir(parents=True, exist_ok=True)
     image = Image.new("RGB", (1600, 1000), (255, 255, 255))
@@ -233,11 +261,34 @@ def _write_text_card(target: Path, *, title: str, body: str, footer: str) -> Non
     image.save(target, format="PNG", optimize=False)
 
 
+def _postprocess_image(
+    target: Path,
+    *,
+    crop_box: tuple[int, int, int, int] | None,
+    max_dimension: int | None,
+    jpeg_quality: int | None,
+) -> None:
+    if crop_box is None and max_dimension is None and jpeg_quality is None:
+        return
+    from PIL import Image
+
+    with Image.open(target) as image:
+        processed = image.crop(crop_box) if crop_box is not None else image.copy()
+        if max_dimension is not None:
+            processed.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
+        if target.suffix.casefold() in {".jpg", ".jpeg"}:
+            processed.save(target, format="JPEG", quality=jpeg_quality or 90, optimize=True)
+        else:
+            processed.save(target, format="PNG", optimize=False)
+
+
 def _render_json_record(source: Path, target: Path, *, title: str) -> dict[str, object]:
     value = _read_json(source)
     if not isinstance(value, dict):
         raise ValueError("institutional catalogue source must be a JSON object")
-    if value.get("id") != "d2cy4t36":
+    record_id = value.get("id")
+    year_by_id = {"ev8wpye6": "1785", "d2cy4t36": "1786"}
+    if record_id not in year_by_id:
         raise ValueError("Wellcome catalogue record identity differs")
     record_title = str(value.get("title") or "").strip()
     if not record_title:
@@ -245,10 +296,10 @@ def _render_json_record(source: Path, target: Path, *, title: str) -> dict[str, 
     _write_text_card(
         target,
         title=title,
-        body=f"Record ID: d2cy4t36\n\n{record_title}",
-        footer="Institutional catalogue record — not a facsimile of the 1786 title page.",
+        body=f"Record ID: {record_id}\n\n{record_title}",
+        footer=f"Institutional catalogue record - not a facsimile of the {year_by_id[record_id]} title page.",
     )
-    return {"kind": "institutional_catalog_record", "record_id": "d2cy4t36"}
+    return {"kind": "institutional_catalog_record", "record_id": str(record_id)}
 
 
 def _render_epub_excerpt(source: Path, target: Path, *, member: str, title: str) -> dict[str, object]:
@@ -280,17 +331,39 @@ def _materialize_one(
     if plan.transform == "identity_copy":
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(source.read_bytes())
-        return {"kind": "identity_copy"}
+        _postprocess_image(
+            target,
+            crop_box=plan.crop_box,
+            max_dimension=plan.max_dimension,
+            jpeg_quality=plan.jpeg_quality,
+        )
+        meta: dict[str, object] = {"kind": "identity_copy"}
+        if plan.crop_box is not None:
+            meta["crop_box"] = list(plan.crop_box)
+        if plan.max_dimension is not None:
+            meta["max_dimension"] = plan.max_dimension
+        if plan.jpeg_quality is not None:
+            meta["jpeg_quality"] = plan.jpeg_quality
+        return meta
     if plan.transform == "pdf_page":
         if plan.page is None:
             raise ValueError(f"PDF plan has no page: {plan.asset_id}")
         _render_pdf_page(source, target, page=plan.page, rotation_clockwise=plan.rotation_clockwise)
-        return {
+        _postprocess_image(
+            target,
+            crop_box=plan.crop_box,
+            max_dimension=plan.max_dimension,
+            jpeg_quality=plan.jpeg_quality,
+        )
+        meta = {
             "kind": "pdf_page_render",
             "pdf_page_1_based": plan.page,
             "dpi": 180,
             "rotation_degrees_clockwise": plan.rotation_clockwise,
         }
+        if plan.crop_box is not None:
+            meta["crop_box"] = list(plan.crop_box)
+        return meta
     if plan.transform == "json_record_card":
         if plan.title is None:
             raise ValueError(f"JSON card plan has no title: {plan.asset_id}")
@@ -328,8 +401,8 @@ def _purpose_for(kind: str) -> tuple[str, str]:
         )
     if kind == "institutional_catalog_record":
         return (
-            "Show the exact institutional catalogue record for the opposing 1786 work.",
-            "This is a rendered catalogue record, explicitly not a facsimile or reconstruction of the 1786 title page.",
+            "Show the exact institutional catalogue record for the bound 18th-century work.",
+            "This is a rendered catalogue record, explicitly not a facsimile or reconstruction of the original title page.",
         )
     if kind == "official_document_excerpt":
         return (

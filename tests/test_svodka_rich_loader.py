@@ -180,3 +180,28 @@ def test_loader_rejects_unsupported_html_tag() -> None:
         bad.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         with pytest.raises(SvodkaRichLoadError, match="unsupported editorial HTML tag"):
             load_svodka_rich_article(bad)
+
+
+def test_lead_list_and_heading_html_parse_into_segments() -> None:
+    """Regression (NY akitu msg30): lead/list/heading fields carried raw
+    editorial HTML into RichText strings, and Telegram published the tags
+    as visible text. Every editorial text field must parse into segments."""
+    document = load_svodka_rich_article(
+        ROOT / "content/telegram/svodka/new-year-2027/articles/svodka-rich-ny-akitu.json"
+    )
+    paragraphs = [block for block in document.blocks if isinstance(block, RichBlockParagraph)]
+    lead = next(block for block in paragraphs if block.block_id == "p-lead")
+    fragments = lead.text if isinstance(lead.text, tuple) else (lead.text,)
+    assert any(isinstance(fragment, RichTextBold) and "4000 лет назад" in fragment.text for fragment in fragments)
+
+    def strings(value: object) -> list[str]:
+        if isinstance(value, str):
+            return [value]
+        if isinstance(value, tuple):
+            return [text for item in value for text in strings(item)]
+        text = getattr(value, "text", None)
+        return strings(text) if text is not None else []
+
+    for block in document.blocks:
+        for text in strings(getattr(block, "text", "")):
+            assert "<b>" not in text and "<i>" not in text, block.block_id

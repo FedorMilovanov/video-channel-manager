@@ -396,8 +396,10 @@ def test_contract_validation_and_build_all_cli_offline(
             return json.dumps(_raw_probe(format_name="mov,mp4,m4a", video_codec="h264", audio_codec="aac"))
         raise AssertionError(f"unexpected _run call: {argv}")
 
-    def fake_subprocess_run(argv: list[str], check: bool = False) -> subprocess.CompletedProcess[str]:
-        assert argv[0] == "ffmpeg" and check is True
+    def fake_subprocess_run(
+        argv: list[str], check: bool = False, timeout: int | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        assert argv[0] == "ffmpeg" and check is True and timeout == 600
         out_mp4 = Path(argv[-1])
         out_mp4.write_bytes(b"synthetic-mp4-" + out_mp4.name.encode("ascii"))
         return subprocess.CompletedProcess(argv, 0, "", "")
@@ -431,3 +433,15 @@ def test_contract_validation_and_build_all_cli_offline(
     # Re-running against populated output_dir refuses to overwrite existing outputs.
     with pytest.raises(ValueError, match="refusing to overwrite existing output"):
         mtva.build_all(source_checkout=source_checkout, output_dir=out_dir, evidence_path=evidence_file)
+
+
+def test_milovi_video_artifacts_run_enforces_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    def _timeout(*_a: object, **kw: object) -> object:
+        assert kw.get("timeout") == 60
+        raise subprocess.TimeoutExpired(["git"], 60)
+
+    monkeypatch.setattr(mtva.subprocess, "run", _timeout)
+    with pytest.raises(ValueError, match="timed out"):
+        mtva._run(["git", "status"])

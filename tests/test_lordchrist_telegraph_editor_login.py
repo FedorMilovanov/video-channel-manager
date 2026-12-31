@@ -155,3 +155,35 @@ def test_post_form_rejects_disallowed_scheme_host_or_credentials(unsafe_url: str
 
     with pytest.raises(RuntimeError, match="allowed HTTPS host"):
         post_form(unsafe_url, {"access_token": "unused"})
+
+
+def test_post_form_refuses_redirects_and_ambient_proxies(monkeypatch: pytest.MonkeyPatch) -> None:
+    from urllib.error import HTTPError
+    from urllib.request import ProxyHandler, Request
+    from scripts import lordchrist_telegraph_editor_login as mod
+
+    seen: list[tuple[type, ...]] = []
+
+    class _Opener:
+        def open(self, req: Request, timeout: int = 12):
+            raise HTTPError(req.full_url, 302, "Found", None, None)
+
+    def _build(*handlers: object) -> _Opener:
+        seen.append(tuple(type(h) for h in handlers))
+        return _Opener()
+
+    monkeypatch.setattr(mod, "build_opener", _build)
+    with pytest.raises(RuntimeError, match="request failed; no secrets logged"):
+        mod.post_form("https://api.telegra.ph/getAccountInfo", {"access_token": "secret"})
+    assert seen == [(ProxyHandler, mod._NoRedirectHandler)]
+
+    handler = mod._NoRedirectHandler()
+    with pytest.raises(HTTPError, match="refused redirect"):
+        handler.redirect_request(
+            Request("https://api.telegra.ph/getAccountInfo"),
+            None,
+            307,
+            "Temporary Redirect",
+            {},
+            "https://evil.example/steal",
+        )

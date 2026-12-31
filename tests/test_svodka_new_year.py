@@ -30,7 +30,7 @@ from video_channel_manager.telegram_target_binding import load_target_binding
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_PATH = ROOT / "content/telegram/svodka/new-year-2027/release-svodka-new-year-2027.json"
 FIRST_ID = "svodka-rich-ny-akitu"
-FIRST_SCHEDULED = datetime.fromisoformat("2026-12-30T10:00:00+03:00")
+FIRST_SCHEDULED = datetime.fromisoformat("2026-12-31T10:00:00+03:00")
 
 
 @pytest.fixture(scope="module")
@@ -85,12 +85,12 @@ def test_select_enforces_window_strict_next_and_wrong_id(release: dict) -> None:
     # Wrong publication id: strict-next wins.
     with pytest.raises(ValueError, match="strict next is"):
         select(release, ledger, "svodka-rich-ny-grapes", now=FIRST_SCHEDULED + timedelta(minutes=5))
-    # Inside the 120-minute window: eligible.
+    # Inside the 360-minute window: eligible.
     item = select(release, ledger, FIRST_ID, now=FIRST_SCHEDULED + timedelta(minutes=5))
     assert item is not None and item["publication_id"] == FIRST_ID
     # After the window: expired.
     with pytest.raises(ValueError, match="window expired"):
-        select(release, ledger, FIRST_ID, now=FIRST_SCHEDULED + timedelta(minutes=121))
+        select(release, ledger, FIRST_ID, now=FIRST_SCHEDULED + timedelta(minutes=361))
 
 
 def test_select_enforces_daily_limit(release: dict) -> None:
@@ -107,7 +107,7 @@ def test_select_enforces_daily_limit(release: dict) -> None:
     entries[quiz_id]["state"] = "published"
     entries[quiz_id]["published_at_utc"] = (FIRST_SCHEDULED + timedelta(hours=10)).astimezone(UTC).isoformat()
     grapes_id = "svodka-rich-ny-grapes"
-    grapes_scheduled = datetime.fromisoformat("2026-12-31T10:00:00+03:00")
+    grapes_scheduled = datetime.fromisoformat("2027-01-01T10:00:00+03:00")
     # On Dec 31 the cap resets (new Moscow day), so this must succeed:
     item = select(release, ledger, grapes_id, now=grapes_scheduled + timedelta(minutes=5))
     assert item is not None
@@ -115,9 +115,9 @@ def test_select_enforces_daily_limit(release: dict) -> None:
     ledger2 = new_ledger(release)
     e2 = ledger2["entries"]
     e2[FIRST_ID]["state"] = "published"
-    e2[FIRST_ID]["published_at_utc"] = "2026-12-31T07:06:00+00:00"
+    e2[FIRST_ID]["published_at_utc"] = "2027-01-01T07:06:00+00:00"
     e2[quiz_id]["state"] = "published"
-    e2[quiz_id]["published_at_utc"] = "2026-12-31T08:06:00+00:00"
+    e2[quiz_id]["published_at_utc"] = "2027-01-01T08:06:00+00:00"
     # strict-next is grapes, but pretend grapes was already attempted today by
     # using the quiz slot instead: make grapes the second published and quiz
     # the strict next via sequence surgery is artificial; instead directly

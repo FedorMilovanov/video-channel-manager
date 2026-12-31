@@ -28,7 +28,7 @@ CANARY_WORKFLOW = ROOT / ".github/workflows/svodka-canary.yml"
 READINESS_PATH = ROOT / "docs/operations/svodka-readiness.md"
 AUTHORITY_PATH = ROOT / "docs/operations/channel-write-authority.json"
 MAX_LAG_MINUTES = 120
-APPROVED_RELEASE_DIGEST = "sha256:959a42e914acedc6969550ba842a12d1a2b174c940497d8a98f4ab8e2e63cdce"
+APPROVED_RELEASE_DIGEST = "sha256:f76bab7ec21de89599a9176cdd5b84ecadb12ac3504e3db916d9fc5a952d385b"
 
 
 def _release():
@@ -255,7 +255,7 @@ def test_explicit_prepare_recovery_fails_without_exact_manual_bound(monkeypatch)
 def test_existing_canary_workflow_supplies_exact_identity_and_bound_before_durable_intent() -> None:
     workflow = CANARY_WORKFLOW.read_text(encoding="utf-8")
 
-    assert "MAX_PUBLICATION_LAG_MINUTES: 120" in workflow
+    assert "MAX_PUBLICATION_LAG_MINUTES: 360" in workflow
     assert "telegram_publication_freshness next" in workflow
     assert '--publication-id "$REQUESTED_PUBLICATION_ID"' in workflow
     assert workflow.count("--recover-stale-predecessors") == 2
@@ -274,7 +274,7 @@ def test_readiness_document_tracks_current_activation_state_and_explicit_recover
     readiness = READINESS_PATH.read_text(encoding="utf-8")
 
     assert "activation-armed but not yet canary-proven" in readiness
-    assert "content/telegram/svodka/release-approval-2026-08.json" in readiness
+    assert "content/telegram/svodka/august-tail/release-approval.json" in readiness
     assert APPROVED_RELEASE_DIGEST in readiness
     # The readiness page used to restate the mutable profile flag in prose, and on 2026-10-22 it
     # still said 14/14 `pending` after every window had expired into `skipped`. The page now cites

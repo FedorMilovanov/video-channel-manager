@@ -1,0 +1,12 @@
+{
+  "schema_name": "video-channel-manager.svodka-release-approval",
+  "schema_version": 1,
+  "project_key": "svodka",
+  "release_id": "svodka-august-tail-2026",
+  "candidate_sha256": "sha256:8df084eb1bb8bd55a5ed41af1ada9de3fcbf961c56127d9c4091b55876892c45",
+  "approved_release_sha256": "sha256:f76bab7ec21de89599a9176cdd5b84ecadb12ac3504e3db916d9fc5a952d385b",
+  "reviewed_by": "FedorMilovanov / owner directive 2026-12-31 (August wave now, not after NY)",
+  "reviewed_at": "2026-12-31T09:44:02.461345+00:00",
+  "owning_issue": 235,
+  "provider_write_scope": "exact manual canary then canary-gated scheduled pilot only"
+}

@@ -34,6 +34,7 @@ def discover_channel_target(
     http_client = client or httpx.Client(
         timeout=httpx.Timeout(connect=15, read=30, write=30, pool=15),
         transport=httpx.HTTPTransport(retries=READ_ONLY_TRANSPORT_RETRIES),
+        follow_redirects=False,
         trust_env=False,
     )
     try:

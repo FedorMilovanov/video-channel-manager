@@ -322,8 +322,9 @@ def test_artifact_redirect_sends_token_only_to_github_api(monkeypatch: pytest.Mo
             raise redirect_error(request, storage_url)
 
     def fake_build_opener(*handlers: object) -> RedirectingOpener:
-        assert len(handlers) == 1
-        assert handlers[0].__class__.__name__ == "_NoRedirect"
+        assert len(handlers) == 2
+        assert isinstance(handlers[0], urllib.request.ProxyHandler)
+        assert handlers[1].__class__.__name__ == "_NoRedirect"
         return RedirectingOpener()
 
     def fake_urlopen(request: urllib.request.Request, timeout: int) -> BytesResponse:
@@ -471,24 +472,62 @@ def test_lordchrist_outcome_artifact_safe_github_json_guards(monkeypatch: pytest
         def __exit__(self, *args: object) -> None:
             return None
 
-    monkeypatch.setattr(
-        artifact_module.urllib.request,
-        "urlopen",
-        lambda req, timeout=30: _JsonResp(b'{"ok": 1}'),
-    )
-    assert artifact_module._safe_github_json("https://api.github.test/x", token="t") == {"ok": 1}
+    class _Opener:
+        def __init__(self, payload: bytes | None = None, *, error: Exception | None = None) -> None:
+            self._payload = payload
+            self._error = error
+
+        def open(self, req: object, timeout: int = 30) -> _JsonResp:
+            if self._error is not None:
+                raise self._error
+            assert self._payload is not None
+            return _JsonResp(self._payload)
+
+    seen_handlers: list[tuple[type, ...]] = []
+
+    def _make_builder(opener: _Opener):
+        def _build(*handlers: object) -> _Opener:
+            seen_handlers.append(tuple(type(h) for h in handlers))
+            return opener
+
+        return _build
 
     monkeypatch.setattr(
         artifact_module.urllib.request,
-        "urlopen",
-        lambda req, timeout=30: _JsonResp(b"[1]"),
+        "build_opener",
+        _make_builder(_Opener(b'{"ok": 1}')),
+    )
+    assert artifact_module._safe_github_json("https://api.github.test/x", token="t") == {"ok": 1}
+    assert seen_handlers[-1] == (artifact_module.urllib.request.ProxyHandler, artifact_module._NoRedirect)
+
+    monkeypatch.setattr(
+        artifact_module.urllib.request,
+        "build_opener",
+        _make_builder(_Opener(b"[1]")),
     )
     with pytest.raises(RuntimeError, match="non-object response"):
         artifact_module._safe_github_json("https://api.github.test/x", token="t")
 
-    def _boom(req: object, timeout: int = 30) -> object:
-        raise OSError("boom")
-
-    monkeypatch.setattr(artifact_module.urllib.request, "urlopen", _boom)
+    monkeypatch.setattr(
+        artifact_module.urllib.request,
+        "build_opener",
+        _make_builder(_Opener(error=OSError("boom"))),
+    )
     with pytest.raises(RuntimeError, match="proof unavailable"):
+        artifact_module._safe_github_json("https://api.github.test/x", token="t")
+
+    monkeypatch.setattr(
+        artifact_module.urllib.request,
+        "build_opener",
+        _make_builder(_Opener(error=urllib.error.HTTPError("https://api.github.test/x", 302, "Found", None, None))),
+    )
+    with pytest.raises(RuntimeError, match="proof unavailable: HTTPError"):
+        artifact_module._safe_github_json("https://api.github.test/x", token="t")
+
+    monkeypatch.setattr(
+        artifact_module.urllib.request,
+        "build_opener",
+        _make_builder(_Opener(b'{"ok": 1, "ok": 2}')),
+    )
+    with pytest.raises(RuntimeError, match="proof unavailable: ValueError"):
         artifact_module._safe_github_json("https://api.github.test/x", token="t")

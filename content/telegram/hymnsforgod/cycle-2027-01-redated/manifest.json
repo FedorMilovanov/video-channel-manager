@@ -53,8 +53,8 @@
   ],
   "release": {
     "path": "content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json",
-    "digest": "sha256:b9fc78b6c91f524722f7d73e2d673b51be265a4ad652116b5903d225dea4f981",
-    "candidate_digest": "sha256:71d643db804a3aff0823950db123257b6c80324de3149bba896b425a384779ab",
+    "digest": "sha256:fa9fb7f33adba9bc13011f0991ee0964faa335146bd5f32acda7a7e70686b142",
+    "candidate_digest": "sha256:eac3938b1b910b4c918e3a722265075122e6099a21f4fa577c50ae2d34ce1c04",
     "poster_workflow": ".github/workflows/hymnsforgod-scheduled-poster.yml",
     "first_publication_id": "hymnsforgod-silent-night-1818",
     "first_slot_msk": "2026-12-28T19:30:00+03:00",

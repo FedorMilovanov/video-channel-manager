@@ -103,6 +103,7 @@ def validate_page(key: str, url: str) -> bool:
             "https://api.telegra.ph/getPage/" + path,
             params={"return_content": "true"},
             timeout=25,
+            follow_redirects=False,
         )
         response.raise_for_status()
         data = response.json()
