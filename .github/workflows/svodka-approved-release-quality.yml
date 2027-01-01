@@ -81,6 +81,8 @@ jobs:
           assert release.release_id == "svodka-august-tail-2026"
           assert release.items[0].publication_id == "svodka-moon-recedes-38-mm-year"
           assert release.items[0].scheduled_at.isoformat() == "2026-12-31T18:00:00+03:00"
+          assert release.items[4].publication_id == "svodka-sunflower-tracking-myth"
+          assert release.items[4].scheduled_at.isoformat() == "2027-01-02T18:00:00+03:00"
           assert release.items[-1].publication_id == "svodka-dolphins-social-memory-whistles"
           assert release.items[-1].scheduled_at.isoformat() == "2027-01-05T12:00:00+03:00"
           print(f"candidate_digest={approval.candidate_sha256}")
