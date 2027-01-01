@@ -522,11 +522,17 @@ def test_historical_production_cli_and_guard_prepare_send_apply_lifecycle(
     core._write(intent_path, intent)
     core._write(ledger_path, updated_ledger)
 
-    # Refresh target_proof timestamp to current wall clock for CLI send
-    fresh_target = target_proof.model_copy(update={"checked_at_utc": datetime.now(tz=UTC)})
-    core._write(target_path, fresh_target.model_dump(mode="json"))
-    intent_fresh = {**intent, "target_proof_sha256": core._sha(fresh_target.model_dump(mode="json"))}
-    core._write(intent_path, intent_fresh)
+    # Exercise the historical canary at its original time, including the last
+    # check after getMe. Never make an expired release current by refreshing its target.
+    from unittest.mock import patch
+    import video_channel_manager.telegram_rich_provider as rich
+
+    class CanaryClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now_canary.astimezone(tz)
+
+    # Keep the original target and exact intent.
 
     class StubHistProvider:
         def __init__(self, **_kw: object) -> None:
@@ -566,24 +572,25 @@ def test_historical_production_cli_and_guard_prepare_send_apply_lifecycle(
 
     monkeypatch.setattr(core, "HttpxTelegramRichMutationProvider", StubHistProvider)
     outcome_path = tmp_path / "outcome.json"
-    assert (
-        prod.main(
-            [
-                "send",
-                "--release",
-                str(RELEASE_PATH),
-                "--root",
-                str(ROOT),
-                "--intent",
-                str(intent_path),
-                "--target-proof",
-                str(target_path),
-                "--outcome",
-                str(outcome_path),
-            ]
+    with patch.object(core, "datetime", CanaryClock), patch.object(rich, "datetime", CanaryClock):
+        assert (
+            prod.main(
+                [
+                    "send",
+                    "--release",
+                    str(RELEASE_PATH),
+                    "--root",
+                    str(ROOT),
+                    "--intent",
+                    str(intent_path),
+                    "--target-proof",
+                    str(target_path),
+                    "--outcome",
+                    str(outcome_path),
+                ]
+            )
+            == 0
         )
-        == 0
-    )
     capsys.readouterr()
 
     assert (
@@ -611,11 +618,11 @@ def test_historical_production_cli_and_guard_prepare_send_apply_lifecycle(
     outcome_model = core.TelegramRichProviderOutcome.model_validate_json(outcome_path.read_text(encoding="utf-8"))
     ledger_v = new_ledger(release, queue, tuple(aux["planned_dates"]))
     ledger_v["entries"][canary_id]["state"] = "intent"
-    ledger_v["entries"][canary_id]["document_sha256"] = intent_fresh["document_sha256"]
+    ledger_v["entries"][canary_id]["document_sha256"] = intent["document_sha256"]
     core.apply(
         ledger_v,
         release,
-        intent_fresh,
+        intent,
         outcome_model.model_copy(
             update={
                 "provider_effect": "verified",
@@ -629,11 +636,11 @@ def test_historical_production_cli_and_guard_prepare_send_apply_lifecycle(
 
     ledger_f = new_ledger(release, queue, tuple(aux["planned_dates"]))
     ledger_f["entries"][canary_id]["state"] = "intent"
-    ledger_f["entries"][canary_id]["document_sha256"] = intent_fresh["document_sha256"]
+    ledger_f["entries"][canary_id]["document_sha256"] = intent["document_sha256"]
     core.apply(
         ledger_f,
         release,
-        intent_fresh,
+        intent,
         outcome_model.model_copy(update={"provider_effect": "impossible", "error": None}),
     )
     assert ledger_f["entries"][canary_id]["state"] == "failed_no_effect"

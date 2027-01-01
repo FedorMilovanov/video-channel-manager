@@ -3591,7 +3591,15 @@ def test_missed_planned_slot_never_catches_up_on_a_later_slot_or_day(slots, miss
 
 @pytest.mark.parametrize(
     ("trigger", "hour"),
-    [("23 7 * * *", 10), ("23 12 * * *", 15), ("23 17 * * *", 20)],
+    [
+        ("23 7 * * *", 10),
+        ("23 12 * * *", 15),
+        ("23 17 * * *", 20),
+        ("31 23 * * *", 10),
+        ("19 0 * * *", 10),
+        ("31 9 * * *", 20),
+        ("47 10 * * *", 20),
+    ],
 )
 def test_backup_trigger_admits_only_its_open_batch_slot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trigger: str, hour: int
@@ -3620,7 +3628,9 @@ def test_backup_trigger_admits_only_its_open_batch_slot(
     ]
 
 
-@pytest.mark.parametrize("trigger", ["23 12 * * *", "0 17 * * *", "23 17 * * *"])
+@pytest.mark.parametrize(
+    "trigger", ["23 12 * * *", "0 17 * * *", "23 17 * * *", "31 23 * * *", "19 0 * * *", "31 9 * * *", "47 10 * * *"]
+)
 def test_new_batch_only_triggers_do_not_activate_legacy_v6(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trigger: str
 ) -> None:
@@ -4876,3 +4886,54 @@ def test_append_preview_blocks_unknown_and_out_of_order_receipts() -> None:
     ledger.entries[second.publication_id] = receipt
     with pytest.raises(ValueError, match="unresolved or out-of-order"):
         preview_quote_batch_append(old_queue, old_calendar, ledger, new_queue, new_calendar)
+
+
+@pytest.mark.parametrize(
+    "trigger, hour", [("31 23 * * *", 20), ("19 0 * * *", 9), ("31 9 * * *", 10), ("47 10 * * *", 15)]
+)
+def test_long_delay_probe_cannot_prepare_or_open_another_slot(tmp_path, monkeypatch, trigger, hour):
+    import runpy
+    import yaml
+    from scripts import lordchrist_quote_v6_publisher as publisher
+    from video_channel_manager.lordchrist_quote_batch import batch_trigger_matches
+
+    workflow = yaml.safe_load((ROOT / ".github/workflows/lordchrist-quote-v6-publisher.yml").read_text())
+    step = next(s for s in workflow["jobs"]["scheduled-admission"]["steps"] if s.get("id") == "admission")
+    script = tmp_path / "admission.py"
+    script.write_text(step["run"].split("python - <<'PY'\n", 1)[1].split("\nPY", 1)[0])
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("TRIGGER_SCHEDULE", trigger)
+    now = datetime(2027, 1, 2, hour, 15, tzinfo=MSK)
+    monkeypatch.setattr(publisher, "utc_now", lambda: now)
+    for name in ("successor_preparation", "preview_batch_schedule", "dispatch_release_and_queue"):
+        monkeypatch.setattr(publisher, name, lambda *_a, **_kw: pytest.fail("off-window probe must stop immediately"))
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_path(str(script))
+    assert exited.value.code == 0
+    assert output.read_text().splitlines() == ["requires_writer=false"]
+    slot = publisher.resolve_quote_slot(now)
+    assert slot is None or not batch_trigger_matches(trigger, slot)
+
+
+def test_quote_trigger_coverage_under_long_scheduler_lag():
+    from video_channel_manager.lordchrist_quote_batch import (
+        CANONICAL_BATCH_SCHEDULE_CRONS,
+        batch_trigger_matches,
+        quote_slot_window,
+    )
+
+    # Constant delay scenarios, not a delivery guarantee. Include ticks from
+    # the previous UTC date and reserve five minutes for the existing gate.
+    day = date(2027, 1, 2)
+    for slot in ("morning", "evening"):
+        start, end = quote_slot_window(day, slot)
+        for minutes in range(375, 496):
+            times = []
+            for trigger in CANONICAL_BATCH_SCHEDULE_CRONS:
+                if not batch_trigger_matches(trigger, slot):
+                    continue
+                minute, hour = map(int, trigger.split()[:2])
+                tick = datetime(2027, 1, 2, hour, minute, tzinfo=UTC) + timedelta(minutes=minutes)
+                times.extend((tick - timedelta(days=1), tick))
+            assert any(start <= tick < end - timedelta(minutes=5) for tick in times), (minutes, slot)

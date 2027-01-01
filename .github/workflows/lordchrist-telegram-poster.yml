@@ -24,17 +24,14 @@ on:
   schedule:
     # Historical archival successor (owner-approved 2026-12-26): the eight
     # remaining cycle-02 v3 publications, Mon/Wed/Sat 19:17 Europe/Moscow.
-    # Extra pre-fire attempts absorb measured GitHub cron delivery lag; the
-    # archival admission stays inert outside the 19:17-21:17 MSK freshness
-    # window, so early/late triggers never send out of slot.
-    - cron: "2 16 * * 1,3,6"
+    # Six UTC ticks, including two in-window checks for normal delivery.
+    # A late tick may only run the exact current Moscow date at 19:17..21:17.
+    - cron: "31 9 * * 1,3,6"
+    - cron: "13 11 * * 1,3,6"
+    - cron: "53 12 * * 1,3,6"
+    - cron: "35 14 * * 1,3,6"
     - cron: "17 16 * * 1,3,6"
-    - cron: "32 16 * * 1,3,6"
-    - cron: "47 16 * * 1,3,6"
     - cron: "17 17 * * 1,3,6"
-    - cron: "47 17 * * 1,3,6"
-  # The retired quote-v4 lane and the v3 media canary job stay manual-only;
-  # scheduled admission is bound to the exact historical-archival job below.
 
 permissions:
   actions: read
@@ -1376,17 +1373,25 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Filter scheduled article dates before setup and CI wait
+        id: calendar
+        shell: bash
+        run: python3 -m video_channel_manager.lordchrist_article_windows
+
       - name: Set up Python
+        if: steps.calendar.outputs.check == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
       - name: Install minimal Telegram runtime
+        if: steps.calendar.outputs.check == 'true'
         shell: bash
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/telegram-publisher.txt
 
       - name: Resolve exact historical execution mode
+        if: steps.calendar.outputs.check == 'true'
         id: historical_intent
         shell: bash
         env:
@@ -1428,6 +1433,7 @@ jobs:
           echo "expected_publication_id=$expected_publication_id" >> "$GITHUB_OUTPUT"
 
       - name: Validate exact historical release provider-free
+        if: steps.calendar.outputs.check == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -1435,6 +1441,7 @@ jobs:
             --release "$HISTORICAL_RELEASE_PATH"
 
       - name: Require exact current-main CI before historical state intent
+        if: steps.calendar.outputs.check == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1444,6 +1451,7 @@ jobs:
             --sha "$GITHUB_SHA"
 
       - name: Read-only historical Telegram target proof
+        if: steps.calendar.outputs.check == 'true'
         shell: bash
         env:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
@@ -1455,6 +1463,7 @@ jobs:
             --output "$HISTORICAL_TARGET_PROOF_PATH"
 
       - name: Check out shared LordChrist state read-only
+        if: steps.calendar.outputs.check == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: state/lordchrist-telegram
@@ -1463,6 +1472,7 @@ jobs:
           persist-credentials: false
 
       - name: Require initialized exact historical ledger and cross-track safety
+        if: steps.calendar.outputs.check == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -1479,6 +1489,7 @@ jobs:
             --ledger "$HISTORICAL_LEDGER_PATH"
 
       - name: Enable shared LordChrist state writer
+        if: steps.calendar.outputs.check == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: state/lordchrist-telegram
@@ -1487,6 +1498,7 @@ jobs:
           persist-credentials: true
 
       - name: Prepare one exact historical rich intent
+        if: steps.calendar.outputs.check == 'true'
         id: historical_prepare
         shell: bash
         run: |

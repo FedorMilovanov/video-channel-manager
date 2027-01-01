@@ -52,12 +52,12 @@ def test_expired_historical_v2_cycle_is_superseded_by_scheduled_archival_success
     # The only cron in this workflow is the owner-approved archival successor
     # lane: Mon/Wed/Sat 19:17 Europe/Moscow = 16:17 UTC.
     assert _workflow_crons() == [
-        "2 16 * * 1,3,6",
+        "31 9 * * 1,3,6",
+        "13 11 * * 1,3,6",
+        "53 12 * * 1,3,6",
+        "35 14 * * 1,3,6",
         "17 16 * * 1,3,6",
-        "32 16 * * 1,3,6",
-        "47 16 * * 1,3,6",
         "17 17 * * 1,3,6",
-        "47 17 * * 1,3,6",
     ]
     assert "workflow_dispatch:" in workflow
     assert release["backfill_policy"] == "none"
@@ -98,12 +98,12 @@ def test_historical_rich_job_is_manual_only_for_the_exact_canary() -> None:
     publish_next = _job_condition("publish-next")
 
     assert _workflow_crons() == [
-        "2 16 * * 1,3,6",
+        "31 9 * * 1,3,6",
+        "13 11 * * 1,3,6",
+        "53 12 * * 1,3,6",
+        "35 14 * * 1,3,6",
         "17 16 * * 1,3,6",
-        "32 16 * * 1,3,6",
-        "47 16 * * 1,3,6",
         "17 17 * * 1,3,6",
-        "47 17 * * 1,3,6",
     ]
     assert "github.event_name == 'workflow_dispatch'" in historical
     assert "github.event_name == 'schedule'" not in historical
@@ -129,7 +129,7 @@ def test_historical_christmas_workflow_is_the_scheduled_christmas_lane() -> None
     workflow_path = ROOT / ".github/workflows/lordchrist-historical-christmas-poster.yml"
     workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
     triggers = workflow[True]
-    assert triggers["schedule"] == [{"cron": "17 16 * * 1,3,6"}]
+    assert triggers["schedule"] == [{"cron": "53 9 * * 1,3,6"}, {"cron": "17 16 * * 1,3,6"}]
     jobs = workflow["jobs"]
     assert list(jobs) == ["historical-christmas"]
     env = jobs["historical-christmas"]["env"]

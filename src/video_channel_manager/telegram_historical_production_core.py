@@ -7,12 +7,13 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from collections.abc import Callable, Sequence
 from zoneinfo import ZoneInfo
 
+from video_channel_manager.lordchrist_article_windows import historical_intent_window, historical_window
 from video_channel_manager.lordchrist_cross_track_effect_guard import require_no_cross_track_unresolved_effects
 from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_historical_bundle import materialize_historical_bundle
@@ -645,15 +646,13 @@ def decide_scheduled(
         return ScheduledDecision(False, None, "no_historical_slot_today")
     index = planned_dates.index(today)
     publication_id = publication_ids[index]
-    scheduled = datetime.combine(current.date(), time(19, 17), tzinfo=MOSCOW)
-    age = current - scheduled
     schedule = release["schedule"]
-    if not isinstance(schedule, dict):
+    if not isinstance(schedule, dict) or schedule.get("freshness_minutes") != 120:
         raise ValueError("historical release schedule is invalid")
-    freshness = timedelta(minutes=int(schedule["freshness_minutes"]))
-    if age < timedelta(0):
+    scheduled, end = historical_window(today)
+    if current < scheduled:
         return ScheduledDecision(False, publication_id, "slot_not_started")
-    if age > freshness:
+    if current > end:
         return ScheduledDecision(False, publication_id, "slot_expired_no_backfill")
     raw = _entry(ledger, publication_id)
     if raw["state"] == "published" and raw.get("provider_effect") == "verified":
@@ -910,6 +909,7 @@ def send(
     if _sha(target.model_dump(mode="json")) != intent.get("target_proof_sha256"):
         raise ValueError("historical target proof changed after durable intent")
     profile = load_channel_profile(profile_path)
+    window = historical_intent_window(release, intent)
     provider = HttpxTelegramRichMutationProvider(token=token)
     try:
         archived = publish_rich_once(
@@ -919,6 +919,7 @@ def send(
             _Archiver(outcome_path),
             profile=profile,
             state_mutation=None,
+            dispatch_window=window,
         )
     finally:
         provider.close()

@@ -754,7 +754,7 @@ def test_v9_send_primitive_is_one_claimed_attempt_with_fresh_complete_gates(
         "GITHUB_WORKFLOW_SHA": "b" * 40,
         "GITHUB_REPOSITORY": "FedorMilovanov/video-channel-manager",
         "LORDCHRIST_TELEGRAM_BOT_TOKEN": "fixture",
-        "BATCH_TRIGGER_SCHEDULE": next(iter(publisher.CANONICAL_BATCH_SCHEDULE_CRONS)),
+        "BATCH_TRIGGER_SCHEDULE": "0 7 * * *",
     }.items():
         monkeypatch.setenv(key, value)
     gates, provider_calls = [], []
