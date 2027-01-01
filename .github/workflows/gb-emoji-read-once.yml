@@ -1,0 +1,55 @@
+name: GB public emoji inventory
+on:
+  push:
+    branches: ['emoji/gb-read-20270101-2152']
+permissions: {}
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Read public packs only
+        env:
+          BOT: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request as u, urllib.parse as p, time, sys, pathlib, concurrent.futures as cf
+          def read(method, **params):
+              for i in range(3):
+                  try:
+                      url='https://api.telegram.org/'+('bot' if params else 'file/bot')+os.environ['BOT']+'/'+method
+                      with u.urlopen(url,p.urlencode(params).encode() if params else None,timeout=15) as f:
+                          data=f.read()
+                      return json.loads(data)['result'] if params else data
+                  except Exception:
+                      time.sleep(2**i)
+              return None
+          root=pathlib.Path('public');root.mkdir()
+          rows=[]; thumbs=[]
+          for name in ['GBMoveEmoji','BibleLife_by_fStikBot']:
+              pack=read('getStickerSet',name=name)
+              if not pack or pack['name'].lower()!=name.lower() or pack['sticker_type']!='custom_emoji': sys.exit('Cannot verify '+name)
+              print(name,len(pack['stickers']))
+              for pos,s in enumerate(pack['stickers'],1):
+                  uid=s['custom_emoji_id']
+                  assert uid.isdecimal()
+                  fmt='webm' if s['is_video'] else 'tgs' if s['is_animated'] else 'webp'
+                  rows.append(dict(set_name=name,position=pos,custom_emoji_id=uid,format=fmt,fallback_emoji=s.get('emoji')))
+                  thumbs.append((uid,s if fmt=='webp' else s.get('thumbnail')))
+          def save(pair):
+              uid,t=pair
+              if not t:return
+              f=read('getFile',file_id=t['file_id'])
+              if f:
+                  data=read(f['file_path'])
+                  if data and data.startswith((b'RIFF',b'\x89PNG',b'\xff\xd8')):(root/(uid+'.img')).write_bytes(data)
+          with cf.ThreadPoolExecutor(4) as ex:list(ex.map(save,thumbs))
+          (root/'inventory.json').write_text(json.dumps(rows))
+          print('Previews',len(list(root.glob('*.img'))))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gb-public-emoji
+          path: public/
+          retention-days: 1
+
