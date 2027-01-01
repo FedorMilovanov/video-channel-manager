@@ -2,7 +2,7 @@
 
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -165,3 +165,26 @@ def test_transition_is_inside_one_writer_before_telegram():
             assert job["steps"].index(migration) < job["steps"].index(intent)
         else:
             assert migration["if"] == "inputs.operation == 'reconcile-january'"
+
+
+def test_january_ticks_cover_delays_without_more_events_or_later_deadlines():
+    workflow = yaml.safe_load((ROOT / ".github/workflows/hymnsforgod-scheduled-poster.yml").read_text())
+    events = workflow.get("on", workflow.get(True))["schedule"]
+    assert len(events) == 9
+    ticks = []
+    for event in events:
+        minute, hour, *calendar = event["cron"].split()
+        assert calendar == ["*", "*", "*"]
+        ticks.append(DUE.replace(hour=int(hour), minute=int(minute)))
+    assert DUE + timedelta(minutes=1) in ticks
+    release = jan.load_release(LIVE)
+    assert [item.scheduled_at.astimezone(UTC) for item in release.items[3:]] == [
+        DUE + timedelta(days=day) for day in range(3)
+    ]
+    # A sensitivity check, not an SLA. Reserve ten minutes for the writer.
+    # All three days share the same daily UTC triggers and freshness limit.
+    lag = int(workflow["jobs"]["scheduled-admission"]["env"]["MAX_PUBLICATION_LAG_MINUTES"])
+    assert lag == 360
+    for minutes in range(12 * 60 + 1):
+        arrival = timedelta(minutes=minutes)
+        assert any(DUE <= t + arrival < DUE + timedelta(minutes=lag - 10) for t in ticks), minutes
