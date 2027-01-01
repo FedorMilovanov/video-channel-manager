@@ -2,6 +2,8 @@
 
 This file is the first stop for any agent asked to research, draft, revise, format, or hand off Telegram content for `@lordchrist` / «Господь Бог — Сила Моя».
 
+For optional custom emoji in permitted L1 section markers and announcements, read [EMOJI.md](EMOJI.md) before choosing a marker. Keep L2 emoji-free.
+
 ## Read order
 
 Before writing a rich/explanatory/theological post, read these files in order:
