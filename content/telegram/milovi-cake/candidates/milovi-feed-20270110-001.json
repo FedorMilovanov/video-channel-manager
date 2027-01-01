@@ -1,0 +1,43 @@
+{
+  "schema_name": "video-channel-manager.milovi-telegram-next-publication-candidate",
+  "schema_version": 3,
+  "project_key": "milovi-cake",
+  "owning_issue": 809,
+  "status": "provider_inert_exact_candidate",
+  "publication_authorized": false,
+  "execution_authorized": false,
+  "provider_mutation_allowed": false,
+  "publication_id": "milovi-feed-20270110-001",
+  "scheduled_at": "2027-01-10T19:00:00+03:00",
+  "timezone": "Europe/Moscow",
+  "operation": "sendVideo",
+  "media_id": "v02-muted",
+  "variant_media_id": "v02-muted",
+  "audio_removed": true,
+  "caption": "Золотые подтёки\n\nУ этого торта две стороны. Сверху видны золотистая поверхность и белые завитки, а сбоку — тёмные подтёки разной длины и тонкая фактура крема.\n\nДругие работы Milovi Cake — https://milovicake.ru/\n\n#MiloviCake #ПраздничныйТорт #ТортыСПб",
+  "caption_sha256": "sha256:23988be51df8ff7b5740fc3f4f0a6bfe4e9e18d389dbbd0bc173081b4cea7679",
+  "source": {
+    "repository": "FedorMilovanov/Milovi_Cake",
+    "gallery_commit": "0456427e10266bde9544f0680a475af477b0c878",
+    "gallery_blob_sha1": "63abde1e044b767ef556d868401a57475a1b28dd",
+    "title": "Видео: фактурный торт с золотом",
+    "description": "Авторский праздничный торт с объёмным декором и золотыми акцентами",
+    "parent_sha256": "sha256:6f8134e728476cc3d867236459091de7645dfa600a0b49dcb42588a05dae7409"
+  },
+  "accepted_video": {
+    "artifact_ref": "agent/milovi-video-muted15-80ee7f9fea",
+    "artifact_commit": "9331af0c6015404bfda0cd2c6392066b78dc68b3",
+    "artifact_path": "artifacts/milovi-telegram/video-muted15/milovi-v02-muted.mp4",
+    "artifact_git_blob_sha1": "2b0c70797252653a16d4208c09c2455df980fdf6",
+    "artifact_sha256": "sha256:b37ec688a7ce57b07ae89ba84a615cf5aa3db6d809a27d366751da8f3c750050",
+    "artifact_byte_size": 3594103,
+    "provenance_sha256": "sha256:c62a03c876dfee047f39890d8837056a95f96d2f2a34062db7e5fa5f83ef31ba"
+  },
+  "editorial_guards": {
+    "source_visual_rights_verified": true,
+    "historical_duplicate_reconciliation_required": false,
+    "human_release_approval_required": false
+  },
+  "dispatched_to_provider": false,
+  "source_publication_id": "milovi-feed-20261109-001"
+}
