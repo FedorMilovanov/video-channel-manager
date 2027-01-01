@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "scope": "optional_draft_section_headings",
+  "max_per_draft": 1,
+  "targets": {
+    "@lordchrist": {
+      "project": "gb",
+      "sections": [
+        {
+          "key": "info",
+          "headings": [
+            "Справка",
+            "Об авторе",
+            "Об авторе гимна"
+          ],
+          "unicode": "ℹ️"
+        },
+        {
+          "key": "study",
+          "headings": [
+            "Разбор текста",
+            "В контексте"
+          ],
+          "unicode": "🔎"
+        },
+        {
+          "key": "ask",
+          "headings": [
+            "Вопросы для обсуждения",
+            "Вопрос читателю"
+          ],
+          "unicode": "❓"
+        },
+        {
+          "key": "history",
+          "headings": [
+            "История гимна",
+            "Историческая справка"
+          ],
+          "unicode": "🕰️"
+        },
+        {
+          "key": "word",
+          "headings": [
+            "Читать главу",
+            "К чтению"
+          ],
+          "unicode": "📖"
+        },
+        {
+          "key": "hymn",
+          "headings": [
+            "Слушать гимн",
+            "Музыка"
+          ],
+          "unicode": "🎵"
+        },
+        {
+          "key": "pulpit",
+          "headings": [
+            "Слушать проповедь"
+          ],
+          "unicode": "🎙️"
+        },
+        {
+          "key": "church",
+          "headings": [
+            "Воскресное собрание"
+          ],
+          "unicode": "⛪"
+        },
+        {
+          "key": "note",
+          "headings": [
+            "Примечание к переводу",
+            "Примечания"
+          ],
+          "unicode": "📝"
+        }
+      ]
+    },
+    "@thelegendarypoet": {
+      "project": "tlp",
+      "sections": [
+        {
+          "key": "premiere",
+          "headings": [
+            "Смотреть клип",
+            "Премьера"
+          ],
+          "unicode": "🎬"
+        },
+        {
+          "key": "record",
+          "headings": [
+            "Слушать запись",
+            "Версии записи"
+          ],
+          "unicode": "🎶"
+        },
+        {
+          "key": "voice",
+          "headings": [
+            "Авторское чтение",
+            "Слушать стихотворение"
+          ],
+          "unicode": "🎙️"
+        },
+        {
+          "key": "inkwell",
+          "headings": [
+            "Из черновиков",
+            "Об авторе"
+          ],
+          "unicode": "🪶"
+        },
+        {
+          "key": "guitar",
+          "headings": [
+            "Акустическая версия"
+          ],
+          "unicode": "🎸"
+        },
+        {
+          "key": "hood",
+          "headings": [
+            "За кулисами"
+          ],
+          "unicode": "🎭"
+        },
+        {
+          "key": "neva",
+          "headings": [
+            "Петербургский цикл"
+          ],
+          "unicode": "🌙"
+        },
+        {
+          "key": "leaf",
+          "headings": [
+            "Осенний цикл"
+          ],
+          "unicode": "🍁"
+        },
+        {
+          "key": "blizzard",
+          "headings": [
+            "Зимний цикл"
+          ],
+          "unicode": "❄️"
+        }
+      ]
+    }
+  }
+}

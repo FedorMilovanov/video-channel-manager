@@ -10,11 +10,11 @@ For SHORTOREZ/Q&A Russian vertical Shorts **when the operator selected Manrope 0
 
 ## Read order
 Before changing provider-facing, workflow, state, release, or artifact code, read only the sources relevant to the task, in this order:
-
 1. `docs/operations/current-state.md` — current operational interpretation and provider boundaries.
 2. `docs/operations/project-identity-registry.md` — canonical project/provider identities.
 3. The exact owning issue for the requested scope.
 4. The relevant runbook/contract, especially (for personal Telegram Stories research, documentary photos, design, caption or manual handoff, first read [docs/operations/telegram-premium-stories.md](docs/operations/telegram-premium-stories.md); local-only, not an @lordchrist target or publication authority):
+   - For new @lordchrist and @thelegendarypoet Telegram drafts, check the [section emoji guide](docs/operations/telegram-custom-emoji-editorial.md) and [shared registry](docs/operations/telegram-custom-emoji-registry.json). Apply only useful, permitted cues. Respect emoji-free series and never change queued posts here.
    - `docs/operations/operational-artifact-standard.md`
    - `docs/operations/operational-package-acceptance.md`
    - `docs/operations/retirement-registry-v1.json`

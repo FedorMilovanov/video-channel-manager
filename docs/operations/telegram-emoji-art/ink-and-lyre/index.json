@@ -1,0 +1,278 @@
+{
+  "schema_name": "video-channel-manager.telegram-emoji-artwork",
+  "schema_version": 1,
+  "title": "Перо и лира",
+  "created_on": "2027-01-01",
+  "status": "unpublished",
+  "provider_write_performed": false,
+  "styles": {
+    "line": "Линия",
+    "cut": "Оттиск",
+    "duet": "Дуэт",
+    "animated": "Эмаль · блик",
+    "static": "Эмаль · статика"
+  },
+  "items": [
+    {
+      "key": "quill",
+      "title": "Перо",
+      "role": "Автор",
+      "example": "Слова и перевод",
+      "suggested_emoji": "🪶",
+      "files": {
+        "line": {
+          "path": "line/01-quill.tgs",
+          "sha256": "74050f23178d2ca7709929c34bc088929aa6559de65dd479dcd2f4c4c05dd8b1"
+        },
+        "cut": {
+          "path": "cut/01-quill.tgs",
+          "sha256": "d6424035235bce836ab5372308b2ca67edb62e42e7ed71866b5a959ee8d5534c"
+        },
+        "duet": {
+          "path": "duet/01-quill.tgs",
+          "sha256": "e8174d9fa8ab5ebc58b740b51a0569ccc61a8bf35fa451746e9b5181b0638b07"
+        },
+        "animated": {
+          "path": "animated/01-quill.webm",
+          "sha256": "56813d2fb60611299df66cb340e3dddd84e39b353af3d18256206c1b5b711884"
+        },
+        "static": {
+          "path": "static/01-quill.webp",
+          "sha256": "cfa6c5ef93ea56818162da85635fd9f58f0f9732132fb10b676d1f6dd7a5c9ac"
+        }
+      }
+    },
+    {
+      "key": "scroll",
+      "title": "Свиток",
+      "role": "История",
+      "example": "История гимна",
+      "suggested_emoji": "📜",
+      "files": {
+        "line": {
+          "path": "line/02-scroll.tgs",
+          "sha256": "2ce2fac046132f28df320a55cad1bd82e93dc6996cc103be0b7f9c88ae4d2003"
+        },
+        "cut": {
+          "path": "cut/02-scroll.tgs",
+          "sha256": "9e8b1f35c2bf7bcfd0bfc9986759c4443d043647f1fff39d033a4cd8dd913645"
+        },
+        "duet": {
+          "path": "duet/02-scroll.tgs",
+          "sha256": "43fa2c22a39d143899fa546cdce8235dc54ccd3120f17ccc4c9f365d94ff32c6"
+        },
+        "animated": {
+          "path": "animated/02-scroll.webm",
+          "sha256": "94120e99629cd29d9b90163137ad43f33b144f00bf1ddbb4158f9990181d9c45"
+        },
+        "static": {
+          "path": "static/02-scroll.webp",
+          "sha256": "54fdac32da1a613ae353492b02b4b687f9b7a0e7d80be7785fcccbbb41f40095"
+        }
+      }
+    },
+    {
+      "key": "book",
+      "title": "Открытая книга",
+      "role": "Чтение",
+      "example": "Читать полностью",
+      "suggested_emoji": "📖",
+      "files": {
+        "line": {
+          "path": "line/03-book.tgs",
+          "sha256": "6f15e8ce518f7ce8a1a4974792b5189ad2b6e95b42801ed0d17cf647a542c50e"
+        },
+        "cut": {
+          "path": "cut/03-book.tgs",
+          "sha256": "6b56bd67e1034c3e59b94ccc5847acfd01b220e511398275fed553e313c09456"
+        },
+        "duet": {
+          "path": "duet/03-book.tgs",
+          "sha256": "9bda6032d6b8e78efc8b01ae25a030d8b3c23e57bd025a1c003fc7ea24902aa5"
+        },
+        "animated": {
+          "path": "animated/03-book.webm",
+          "sha256": "dff0da201a022b2f34a2decbadb02df3af252f2cb15eb7d1634f364ddec7ba63"
+        },
+        "static": {
+          "path": "static/03-book.webp",
+          "sha256": "9ed22428f72d68170e88b12a162fa1f9558f31c721b50470d977683237895694"
+        }
+      }
+    },
+    {
+      "key": "lyre",
+      "title": "Лира",
+      "role": "Поэзия",
+      "example": "Поэтический текст",
+      "suggested_emoji": "🎼",
+      "files": {
+        "line": {
+          "path": "line/04-lyre.tgs",
+          "sha256": "f73afc583824853a88cd30642364e3a40f2fe1599e7c7b17551220088e2eb5ec"
+        },
+        "cut": {
+          "path": "cut/04-lyre.tgs",
+          "sha256": "200cf6a822d8a191b00ba6d7d0ea8c66df7267be9f1e4e9cfc6c5147c1ca6547"
+        },
+        "duet": {
+          "path": "duet/04-lyre.tgs",
+          "sha256": "deca5b69d7b0979094f4b75c7e8ffb2f5072feae5eb408bfad759e0879828154"
+        },
+        "animated": {
+          "path": "animated/04-lyre.webm",
+          "sha256": "9c0dc5b118039ed0857a199ce17c5dba48c48f70d00906fa724188f23b065de9"
+        },
+        "static": {
+          "path": "static/04-lyre.webp",
+          "sha256": "3867f68c8a361dfcc520b199ec8e712a88daf68e8b439a1ff5978119abcf2d92"
+        }
+      }
+    },
+    {
+      "key": "violin",
+      "title": "Скрипка",
+      "role": "Исполнение",
+      "example": "Инструментальная версия",
+      "suggested_emoji": "🎻",
+      "files": {
+        "line": {
+          "path": "line/05-violin.tgs",
+          "sha256": "87c006792d6171ade2b208c44279e8ea60e4cf850ce21a9d65671a5f6755b8a9"
+        },
+        "cut": {
+          "path": "cut/05-violin.tgs",
+          "sha256": "6612506347505dcb05393e1ff0cf31b2d354251f03d8d62354fd94569c724519"
+        },
+        "duet": {
+          "path": "duet/05-violin.tgs",
+          "sha256": "c566671f8ac3529c0a616d957b8218d1bfaf3f00e61b5c8239c394295def6336"
+        },
+        "animated": {
+          "path": "animated/05-violin.webm",
+          "sha256": "a219c188d914d58805af78ac524fe86ff9c5686ad439da99a75fa2ebe2c7bbea"
+        },
+        "static": {
+          "path": "static/05-violin.webp",
+          "sha256": "cff9b0f233980e2a978ba8741e7aa1cf926aa46f20c337e6c708254fd5bfcade"
+        }
+      }
+    },
+    {
+      "key": "notes",
+      "title": "Ноты",
+      "role": "Музыка",
+      "example": "Мелодия и аранжировка",
+      "suggested_emoji": "🎵",
+      "files": {
+        "line": {
+          "path": "line/06-notes.tgs",
+          "sha256": "822ed9d5481abf4c1f994713f5964293e5954f77aa3d03596366e017b77d701f"
+        },
+        "cut": {
+          "path": "cut/06-notes.tgs",
+          "sha256": "9e57ba4070de003c007f0e1add59fa774fb243379a4822ee11c9f4f3359345af"
+        },
+        "duet": {
+          "path": "duet/06-notes.tgs",
+          "sha256": "f81afd37231eeb5bc49cda7798fe3a7d002881fa9a01ef0d653e31df52967a40"
+        },
+        "animated": {
+          "path": "animated/06-notes.webm",
+          "sha256": "b3106951bcd60747389b6a757cdf3707f964748f04c8d0089fbb8c5689402d65"
+        },
+        "static": {
+          "path": "static/06-notes.webp",
+          "sha256": "1638ec197607842459559a284e8f0aee458667f9316dce11c192ca8bda361025"
+        }
+      }
+    },
+    {
+      "key": "trumpet",
+      "title": "Труба",
+      "role": "Анонс",
+      "example": "Праздничное исполнение",
+      "suggested_emoji": "🎺",
+      "files": {
+        "line": {
+          "path": "line/07-trumpet.tgs",
+          "sha256": "1ce061d0cd4ea8450dd9550f3c55aa15a7b59cbcae8c981f97a19b8ef0cc1bf2"
+        },
+        "cut": {
+          "path": "cut/07-trumpet.tgs",
+          "sha256": "70a8484e15904b8019382d05a235b2a455d63b151e9b9a84419a985db15236cb"
+        },
+        "duet": {
+          "path": "duet/07-trumpet.tgs",
+          "sha256": "37ff54395ebdabab9c00dc62ad64808b515b73d05aa3411f2f0b239cce62b8c2"
+        },
+        "animated": {
+          "path": "animated/07-trumpet.webm",
+          "sha256": "74205acf3131fdcc0b2e24c74106c7f2cd3ef6267b4f7891f0791ec388ded03b"
+        },
+        "static": {
+          "path": "static/07-trumpet.webp",
+          "sha256": "514ab09251917ab965a0cd756d8f7b081302b75bde8fba22f6fed8cf43df3b64"
+        }
+      }
+    },
+    {
+      "key": "bible",
+      "title": "Библия",
+      "role": "Писание",
+      "example": "Место Писания",
+      "suggested_emoji": "📕",
+      "files": {
+        "line": {
+          "path": "line/08-bible.tgs",
+          "sha256": "b9a0e16c1778e5798ac9e931cd8c814c3b0ff1967d5f2d25b2290c358cc2ae67"
+        },
+        "cut": {
+          "path": "cut/08-bible.tgs",
+          "sha256": "0e1ec7da95b55bbd7748f696e0e859b08ff36bc6ef83198ada277d11cb0e68d6"
+        },
+        "duet": {
+          "path": "duet/08-bible.tgs",
+          "sha256": "94c4b46b9bb84638a39b5ff963e957193b1aeafd2b719833f05032a999df67d7"
+        },
+        "animated": {
+          "path": "animated/08-bible.webm",
+          "sha256": "4ebd8005392052c737bdca43cca445533b97c6fed7fb0b7226835c7e032155f2"
+        },
+        "static": {
+          "path": "static/08-bible.webp",
+          "sha256": "ac24281aa11f56344414f6bc722bd1f1894d99d8472fa9b1f387a59c51191245"
+        }
+      }
+    },
+    {
+      "key": "seal",
+      "title": "Печать",
+      "role": "Подборка",
+      "example": "Выбор редакции",
+      "suggested_emoji": "⭐",
+      "files": {
+        "line": {
+          "path": "line/09-seal.tgs",
+          "sha256": "1a087ea7d954b7373bfc6084f6728369862f473efd5974c97a7daf5b6a3c7457"
+        },
+        "cut": {
+          "path": "cut/09-seal.tgs",
+          "sha256": "1a3a10d8c1df5c3150e629d0bb99d1e340310a3b7b569b8a1e46f4b38e21141d"
+        },
+        "duet": {
+          "path": "duet/09-seal.tgs",
+          "sha256": "14e39eebb4393e024dd68af4907598d00009657dacac31c19fecb0b703b5f258"
+        },
+        "animated": {
+          "path": "animated/09-seal.webm",
+          "sha256": "11d0f96300cdacd75c9a12c6770850fddf5aa2056234d61d664b914a51a87a3b"
+        },
+        "static": {
+          "path": "static/09-seal.webp",
+          "sha256": "5ac787907e639c378e170b679f2305cb82b39144da5f1817c3b5ceafe5c25dc9"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,645 @@
+{
+  "schema_name": "video-channel-manager.telegram-emoji-artwork",
+  "schema_version": 1,
+  "title": "Дуэт · 02",
+  "created_on": "2027-01-01",
+  "status": "unpublished",
+  "provider_write_performed": false,
+  "style": "Дуэт",
+  "projects": {
+    "gb": "Господь Бог — Сила Моя",
+    "tlp": "The Legendary Poet"
+  },
+  "items": [
+    {
+      "key": "amen",
+      "project": "gb",
+      "title": "Аминь",
+      "role": "Вера",
+      "example": "Аминь. Да будет так.",
+      "suggested_emoji": "🙏",
+      "files": {
+        "duet": {
+          "path": "gb/01-amen.tgs",
+          "sha256": "6c7233dd1013d40f15bf34bf8cfc1282fc2a0393af2890b36fb6956abbe154c4",
+          "bytes": 906
+        }
+      }
+    },
+    {
+      "key": "prayer",
+      "project": "gb",
+      "title": "Молюсь",
+      "role": "Вера",
+      "example": "Буду молиться о вас.",
+      "suggested_emoji": "🙏",
+      "files": {
+        "duet": {
+          "path": "gb/02-prayer.tgs",
+          "sha256": "c089ccae1332783d10c73445745e83a5cefec84a208dc111b196d8d17ffb4121",
+          "bytes": 826
+        }
+      }
+    },
+    {
+      "key": "dawn",
+      "project": "gb",
+      "title": "Крест на рассвете",
+      "role": "Вера",
+      "example": "Христос воскрес!",
+      "suggested_emoji": "✝️",
+      "files": {
+        "duet": {
+          "path": "gb/03-dawn.tgs",
+          "sha256": "152a9b7fda18170b36d9f4ff18eeaf5f3900468792b79465c23be03fa296dcd8",
+          "bytes": 800
+        }
+      }
+    },
+    {
+      "key": "grace",
+      "project": "gb",
+      "title": "Сердце с крестом",
+      "role": "Вера",
+      "example": "Благодарю Господа за вас.",
+      "suggested_emoji": "❤️",
+      "files": {
+        "duet": {
+          "path": "gb/04-grace.tgs",
+          "sha256": "288ffe7844100acec5fddba8e3d0b28c2e3b926568f8de120637f05543c6e24b",
+          "bytes": 620
+        }
+      }
+    },
+    {
+      "key": "word",
+      "project": "gb",
+      "title": "Слово",
+      "role": "Вера",
+      "example": "Откроем Евангелие от Иоанна.",
+      "suggested_emoji": "📖",
+      "files": {
+        "duet": {
+          "path": "gb/05-word.tgs",
+          "sha256": "3cb862ba219e103ea694e75de0a2b22608adc0cd6450409c018f635e8ed1f026",
+          "bytes": 806
+        }
+      }
+    },
+    {
+      "key": "peace",
+      "project": "gb",
+      "title": "Голубь мира",
+      "role": "Вера",
+      "example": "Мир вам!",
+      "suggested_emoji": "🕊️",
+      "files": {
+        "duet": {
+          "path": "gb/06-peace.tgs",
+          "sha256": "70112ad54e42ca342bb6e926e847696b2078be40ed66ad1713f969166c710594",
+          "bytes": 1013
+        }
+      }
+    },
+    {
+      "key": "info",
+      "project": "gb",
+      "title": "Справка",
+      "role": "Разбор",
+      "example": "Коротко об авторе гимна.",
+      "suggested_emoji": "ℹ️",
+      "files": {
+        "duet": {
+          "path": "gb/07-info.tgs",
+          "sha256": "fe39a36293346f093f72463e7075d83a935886785c9009479532eb550e92c300",
+          "bytes": 743
+        }
+      }
+    },
+    {
+      "key": "study",
+      "project": "gb",
+      "title": "Разбор текста",
+      "role": "Разбор",
+      "example": "Что означает это слово в контексте?",
+      "suggested_emoji": "🔎",
+      "files": {
+        "duet": {
+          "path": "gb/08-study.tgs",
+          "sha256": "13b9ced5a4a7e249b7dc5a2a8fbf8d50e8472e59838993894221d3b8ce7d38e1",
+          "bytes": 820
+        }
+      }
+    },
+    {
+      "key": "ask",
+      "project": "gb",
+      "title": "Вопрос",
+      "role": "Разбор",
+      "example": "Что вы заметили в этом отрывке?",
+      "suggested_emoji": "❓",
+      "files": {
+        "duet": {
+          "path": "gb/09-ask.tgs",
+          "sha256": "4a44964b66522d4b3726a79fcb06beef89051003f45c2ebaf73de8efb27e345e",
+          "bytes": 682
+        }
+      }
+    },
+    {
+      "key": "quotation",
+      "project": "gb",
+      "title": "Цитата",
+      "role": "Разбор",
+      "example": "Из письма Чарльза Сперджена",
+      "suggested_emoji": "💬",
+      "files": {
+        "duet": {
+          "path": "gb/10-quotation.tgs",
+          "sha256": "2e35e80cdf76ec1800788127161dca657cc0aba02c15f327c064c06a2354aa03",
+          "bytes": 564
+        }
+      }
+    },
+    {
+      "key": "history",
+      "project": "gb",
+      "title": "История",
+      "role": "Разбор",
+      "example": "Как появился этот гимн",
+      "suggested_emoji": "🕰️",
+      "files": {
+        "duet": {
+          "path": "gb/11-history.tgs",
+          "sha256": "d0f7b6844d5fc64df16388447e5c5661f678f4f3e575d2b887960a94d07beb3a",
+          "bytes": 667
+        }
+      }
+    },
+    {
+      "key": "save",
+      "project": "gb",
+      "title": "Сохранить",
+      "role": "Разбор",
+      "example": "Оставлю эту главу для перечитывания.",
+      "suggested_emoji": "🔖",
+      "files": {
+        "duet": {
+          "path": "gb/12-save.tgs",
+          "sha256": "49fad05214e627bc9cbfa9dec00dcd02a0b381051f158870cded02bb2d3a8105",
+          "bytes": 595
+        }
+      }
+    },
+    {
+      "key": "thanks",
+      "project": "gb",
+      "title": "Благодарю",
+      "role": "Реакции",
+      "example": "Спасибо за вашу помощь!",
+      "suggested_emoji": "🧡",
+      "files": {
+        "duet": {
+          "path": "gb/13-thanks.tgs",
+          "sha256": "0faf40673c6e7e9fd48f23a79da34a282ec9c6510ca7c4a12ed7e03cab170981",
+          "bytes": 831
+        }
+      }
+    },
+    {
+      "key": "agree",
+      "project": "gb",
+      "title": "Согласен",
+      "role": "Реакции",
+      "example": "Поддерживаю.",
+      "suggested_emoji": "👍",
+      "files": {
+        "duet": {
+          "path": "gb/14-agree.tgs",
+          "sha256": "0eceb6a46ae3f854193e277efa761dcddd2bfc87ee4c4b248f889f6268bc184e",
+          "bytes": 725
+        }
+      }
+    },
+    {
+      "key": "care",
+      "project": "gb",
+      "title": "Я рядом",
+      "role": "Реакции",
+      "example": "Помню о тебе.",
+      "suggested_emoji": "💛",
+      "files": {
+        "duet": {
+          "path": "gb/15-care.tgs",
+          "sha256": "40edf3d53cf32049192caa2a6f30905f46799c1e42e74ef0a3c3327bcadfe811",
+          "bytes": 629
+        }
+      }
+    },
+    {
+      "key": "olive",
+      "project": "gb",
+      "title": "Мир вам",
+      "role": "Реакции",
+      "example": "Пусть в доме будет мир.",
+      "suggested_emoji": "🌿",
+      "files": {
+        "duet": {
+          "path": "gb/16-olive.tgs",
+          "sha256": "5e7e3d6a35706c8e2f76045b6b15d462c4945de58662711d9cd371d7773180b5",
+          "bytes": 743
+        }
+      }
+    },
+    {
+      "key": "joy",
+      "project": "gb",
+      "title": "Радуюсь",
+      "role": "Реакции",
+      "example": "Радуюсь вместе с вами!",
+      "suggested_emoji": "😊",
+      "files": {
+        "duet": {
+          "path": "gb/17-joy.tgs",
+          "sha256": "2cba2dcd05a5caad8ee08b22882e1f042078333e716b6956febb28d702244844",
+          "bytes": 874
+        }
+      }
+    },
+    {
+      "key": "praise",
+      "project": "gb",
+      "title": "Слава Богу",
+      "role": "Реакции",
+      "example": "Слава Богу за добрую весть!",
+      "suggested_emoji": "🙌",
+      "files": {
+        "duet": {
+          "path": "gb/18-praise.tgs",
+          "sha256": "c787b3cece7960a9c1b22fb04021d3a0a6d85b1c4ba66b8dc42c67968b1d9312",
+          "bytes": 869
+        }
+      }
+    },
+    {
+      "key": "light",
+      "project": "gb",
+      "title": "Сияние",
+      "role": "Символы",
+      "example": "Взирая на Христа",
+      "suggested_emoji": "✝️",
+      "files": {
+        "duet": {
+          "path": "gb/19-light.tgs",
+          "sha256": "38628819dd4215c7625d055a4877c965c464f5c68b4913e7f0043d02ad8e8e8c",
+          "bytes": 690
+        }
+      }
+    },
+    {
+      "key": "fish",
+      "project": "gb",
+      "title": "Ихтис",
+      "role": "Символы",
+      "example": "Первые христиане",
+      "suggested_emoji": "🐟",
+      "files": {
+        "duet": {
+          "path": "gb/20-fish.tgs",
+          "sha256": "76c6f704a78f2dd04963c5c61443580b0d2f6c7ad4661e2bd3467e596ed463d8",
+          "bytes": 720
+        }
+      }
+    },
+    {
+      "key": "calvary",
+      "project": "gb",
+      "title": "Голгофа",
+      "role": "Символы",
+      "example": "Страсти Христовы",
+      "suggested_emoji": "✝️",
+      "files": {
+        "duet": {
+          "path": "gb/21-calvary.tgs",
+          "sha256": "12137bdb4a5372fe48edc2fc89f7a36cd604f8a9bed985efb382bb9bc816b2df",
+          "bytes": 763
+        }
+      }
+    },
+    {
+      "key": "hope",
+      "project": "gb",
+      "title": "Надежда",
+      "role": "Символы",
+      "example": "Надежда для души",
+      "suggested_emoji": "⚓",
+      "files": {
+        "duet": {
+          "path": "gb/22-hope.tgs",
+          "sha256": "51673ad8de18d3d04daddb9c06143ce0cba67bcadd1e72bb8c2ba2cced2509b9",
+          "bytes": 666
+        }
+      }
+    },
+    {
+      "key": "church",
+      "project": "gb",
+      "title": "Церковь",
+      "role": "Символы",
+      "example": "Воскресное собрание",
+      "suggested_emoji": "⛪",
+      "files": {
+        "duet": {
+          "path": "gb/23-church.tgs",
+          "sha256": "96df2c1b48b06092a24a0d96e9db2c9e1426fa029cfd0b3f8cfd14ce4eb756c1",
+          "bytes": 821
+        }
+      }
+    },
+    {
+      "key": "pulpit",
+      "project": "gb",
+      "title": "Проповедь",
+      "role": "Символы",
+      "example": "Слушать проповедь",
+      "suggested_emoji": "🎙️",
+      "files": {
+        "duet": {
+          "path": "gb/24-pulpit.tgs",
+          "sha256": "cf74e063558706806b6262cdb8d2d06019d03232639ea86f5802bf83362ecbef",
+          "bytes": 1048
+        }
+      }
+    },
+    {
+      "key": "gb",
+      "project": "gb",
+      "title": "ГБ",
+      "role": "Рубрики",
+      "example": "Господь Бог — Сила Моя",
+      "suggested_emoji": "📖",
+      "files": {
+        "duet": {
+          "path": "gb/25-gb.tgs",
+          "sha256": "b2f8a2b3fabff4c376d01308dde002ffb000cff62ca99cf7bbeeaa5eb2201ed5",
+          "bytes": 626
+        }
+      }
+    },
+    {
+      "key": "shield",
+      "project": "gb",
+      "title": "Щит веры",
+      "role": "Рубрики",
+      "example": "Облекитесь во всеоружие Божие.",
+      "suggested_emoji": "🛡️",
+      "files": {
+        "duet": {
+          "path": "gb/26-shield.tgs",
+          "sha256": "910feb3141c3d4b1e07563dd2d7a0e03f1410947d61b7c3f9803b8c135d0e4bd",
+          "bytes": 775
+        }
+      }
+    },
+    {
+      "key": "lamp",
+      "project": "gb",
+      "title": "Светильник",
+      "role": "Рубрики",
+      "example": "Слово Твоё — светильник ноге моей.",
+      "suggested_emoji": "🪔",
+      "files": {
+        "duet": {
+          "path": "gb/27-lamp.tgs",
+          "sha256": "f25993b9169aa6bb18432530c58594ffccfb90fcf3841eb8e5e9ff8655c71d87",
+          "bytes": 740
+        }
+      }
+    },
+    {
+      "key": "hymn",
+      "project": "gb",
+      "title": "Псалом",
+      "role": "Рубрики",
+      "example": "Споём этот псалом вместе.",
+      "suggested_emoji": "🎵",
+      "files": {
+        "duet": {
+          "path": "gb/28-hymn.tgs",
+          "sha256": "ed0e420b4bc158a13cd9ebbbdae18d9de45f5b53c97840cfb4a78b9d0b5ee341",
+          "bytes": 715
+        }
+      }
+    },
+    {
+      "key": "note",
+      "project": "gb",
+      "title": "Примечание",
+      "role": "Рубрики",
+      "example": "Примечание к переводу",
+      "suggested_emoji": "📝",
+      "files": {
+        "duet": {
+          "path": "gb/29-note.tgs",
+          "sha256": "a5232bb5ce3309d53d1a6ce678e057007fce054d0b98e81b136c21c01f1a2de2",
+          "bytes": 689
+        }
+      }
+    },
+    {
+      "key": "growth",
+      "project": "gb",
+      "title": "Плод",
+      "role": "Рубрики",
+      "example": "Как растёт вера?",
+      "suggested_emoji": "🌱",
+      "files": {
+        "duet": {
+          "path": "gb/30-growth.tgs",
+          "sha256": "573a1b79d9a01b1e5dd8dabb41cc89d1b37da6ddb3b0bed49c28de163c4c6b1e",
+          "bytes": 657
+        }
+      }
+    },
+    {
+      "key": "hood",
+      "project": "tlp",
+      "title": "Легендарный поэт",
+      "role": "Символы",
+      "example": "За кулисами «Легендарного поэта»",
+      "suggested_emoji": "🎭",
+      "files": {
+        "duet": {
+          "path": "tlp/01-hood.tgs",
+          "sha256": "71979f56abc8c7c7e1b2f8e01848aaadadcb618fb50a494cafc951f2a00fdae8",
+          "bytes": 1074
+        }
+      }
+    },
+    {
+      "key": "inkwell",
+      "project": "tlp",
+      "title": "Перо и чернила",
+      "role": "Символы",
+      "example": "Из черновиков поэта",
+      "suggested_emoji": "🪶",
+      "files": {
+        "duet": {
+          "path": "tlp/02-inkwell.tgs",
+          "sha256": "e852515f9d9bfe79bc48dc8386b9ea58b7577415d701ce1022f32c647ec0fa5c",
+          "bytes": 883
+        }
+      }
+    },
+    {
+      "key": "guitar",
+      "project": "tlp",
+      "title": "Гитара Есенина",
+      "role": "Музыка",
+      "example": "Сергей Есенин. «Клён ты мой опавший»",
+      "suggested_emoji": "🎸",
+      "files": {
+        "duet": {
+          "path": "tlp/03-guitar.tgs",
+          "sha256": "2c739921a3205d86733a1b06674528272133a28db86c0b6230a75ecf2c8ec457",
+          "bytes": 1033
+        }
+      }
+    },
+    {
+      "key": "raven",
+      "project": "tlp",
+      "title": "Ворон",
+      "role": "Символы",
+      "example": "Письмо из замка",
+      "suggested_emoji": "🐦‍⬛",
+      "files": {
+        "duet": {
+          "path": "tlp/04-raven.tgs",
+          "sha256": "f84f8002d48016081d6c783cd028fd6cfd99b48e531517318243b2292fdc888a",
+          "bytes": 959
+        }
+      }
+    },
+    {
+      "key": "voice",
+      "project": "tlp",
+      "title": "Голос поэта",
+      "role": "Музыка",
+      "example": "Послушайте, как звучит эта строка.",
+      "suggested_emoji": "🎙️",
+      "files": {
+        "duet": {
+          "path": "tlp/05-voice.tgs",
+          "sha256": "11813bf96186389751688d2de19f522011c58082960ca2b484bc157eb2ef4338",
+          "bytes": 785
+        }
+      }
+    },
+    {
+      "key": "leaf",
+      "project": "tlp",
+      "title": "Клён",
+      "role": "Символы",
+      "example": "Осенний цикл",
+      "suggested_emoji": "🍁",
+      "files": {
+        "duet": {
+          "path": "tlp/06-leaf.tgs",
+          "sha256": "d0bbade298fad0608f953554e2a5b2ebfd8377aaf3d95c680b29f60adb2321d4",
+          "bytes": 725
+        }
+      }
+    },
+    {
+      "key": "castle",
+      "project": "tlp",
+      "title": "Замок",
+      "role": "Сцены",
+      "example": "Ворота замка открыты.",
+      "suggested_emoji": "🏰",
+      "files": {
+        "duet": {
+          "path": "tlp/07-castle.tgs",
+          "sha256": "94b6522a95b90603f01f550b2df9fdd179a1f569b2de554099c250c6735cf5d6",
+          "bytes": 1058
+        }
+      }
+    },
+    {
+      "key": "blizzard",
+      "project": "tlp",
+      "title": "Метель",
+      "role": "Сцены",
+      "example": "Зимняя дорога",
+      "suggested_emoji": "❄️",
+      "files": {
+        "duet": {
+          "path": "tlp/08-blizzard.tgs",
+          "sha256": "c4e5b8b658c7c4759c8d9f54862a5d8b21897e33a3e90e8761667e738e36c9c0",
+          "bytes": 893
+        }
+      }
+    },
+    {
+      "key": "record",
+      "project": "tlp",
+      "title": "Винил",
+      "role": "Музыка",
+      "example": "Новая аранжировка",
+      "suggested_emoji": "🎶",
+      "files": {
+        "duet": {
+          "path": "tlp/09-record.tgs",
+          "sha256": "b78fb9b9102c928c890e7bf082197abb265308be36c71aa4e1fb6b615d8b49b4",
+          "bytes": 777
+        }
+      }
+    },
+    {
+      "key": "train",
+      "project": "tlp",
+      "title": "Паровоз",
+      "role": "Сцены",
+      "example": "Стихи в дороге",
+      "suggested_emoji": "🚂",
+      "files": {
+        "duet": {
+          "path": "tlp/10-train.tgs",
+          "sha256": "644bed216ee7acae0bdf9300773bf5ba21919f69b72f270e2e7e5a63a79a5889",
+          "bytes": 1339
+        }
+      }
+    },
+    {
+      "key": "neva",
+      "project": "tlp",
+      "title": "Ночь на Неве",
+      "role": "Сцены",
+      "example": "Белые ночи Петербурга",
+      "suggested_emoji": "🌙",
+      "files": {
+        "duet": {
+          "path": "tlp/11-neva.tgs",
+          "sha256": "1ae824a362429879d63565f347538057d967e9037f5c9a291b978c316fa4a89d",
+          "bytes": 1015
+        }
+      }
+    },
+    {
+      "key": "premiere",
+      "project": "tlp",
+      "title": "Премьера",
+      "role": "Музыка",
+      "example": "Смотреть клип целиком",
+      "suggested_emoji": "🎬",
+      "files": {
+        "duet": {
+          "path": "tlp/12-premiere.tgs",
+          "sha256": "ecf56f91e4a9fd57b028a6870e3db98f1e20bac9cc1b9217c0c5003ef7713606",
+          "bytes": 747
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "scope": "user_linked_telegram_packs",
+  "source_status": "public_catalog_snapshot",
+  "checked_on": "2027-01-01",
+  "provider_write_performed": false,
+  "sender_eligibility_verified": false,
+  "bot_api_verified": false,
+  "sets": [
+    {
+      "project": "tlp",
+      "kind": "custom_emoji",
+      "short_name": "TheLegendaryPoet",
+      "title": "The Legendary Poet",
+      "url": "https://t.me/addemoji/TheLegendaryPoet",
+      "management_verified": false,
+      "source": "https://telegram-bot-ui.hlixli.com/api/emoji-pack/TheLegendaryPoet",
+      "source_generated": "2026-11-25",
+      "entries": [
+        {
+          "custom_emoji_id": "5201873679482402140",
+          "fallback": "🪚",
+          "format": "video"
+        }
+      ]
+    },
+    {
+      "project": "gb",
+      "kind": "custom_emoji",
+      "short_name": "BibleLife_by_fStikBot",
+      "title": "BiblicalBot :: @fStikBot",
+      "url": "https://t.me/addemoji/BibleLife_by_fStikBot",
+      "management_verified": false,
+      "source": "https://telegram-bot-ui.hlixli.com/api/emoji-pack/BibleLife_by_fStikBot",
+      "source_generated": "2026-11-25",
+      "entries": [
+        {
+          "custom_emoji_id": "5255722562100425643",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5255799605223780087",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5388876461060945292",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5386713335142053853",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5386504608321403932",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5386513584803054052",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5388927390783141065",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5386730287377972308",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5388752869082036746",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5388684471727844456",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5386648760308760257",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5386564536000084277",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5386544371128631976",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5388588182856040085",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5429446249692559517",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5283043763898328413",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5282749678897631303",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5283055583648323465",
+          "fallback": "🌟",
+          "format": "static"
+        },
+        {
+          "custom_emoji_id": "5283180056095527519",
+          "fallback": "🌟",
+          "format": "static"
+        }
+      ]
+    },
+    {
+      "project": "tlp",
+      "kind": "regular",
+      "short_name": "TheLegendaryPort",
+      "title": "TheLegendaryPoet",
+      "url": "https://t.me/addstickers/TheLegendaryPort",
+      "management_verified": false
+    }
+  ]
+}
