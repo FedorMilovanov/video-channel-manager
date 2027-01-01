@@ -10,7 +10,7 @@
     "lordchrist-quiz-s06-chronography-354": {
       "publication_id": "lordchrist-quiz-s06-chronography-354",
       "provider_payload_sha256": "sha256:0b2d0552fe0e1acc7c90b45c97aabb4c8a5a8f2fbf9e31c637f7b833186b413f",
-      "state": "pending",
+      "state": "skipped",
       "provider_effect": "impossible",
       "intent_id": null,
       "dispatch_mode": null,
@@ -26,7 +26,7 @@
       "actual_chat_username": null,
       "bot_id": null,
       "bot_username": null,
-      "last_error": null
+      "last_error": "publication freshness deadline expired at 2027-01-01T18:00:00+00:00 before dispatch"
     },
     "lordchrist-quiz-s06-micah-david-shepherd": {
       "publication_id": "lordchrist-quiz-s06-micah-david-shepherd",
