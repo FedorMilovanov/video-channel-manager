@@ -408,3 +408,22 @@ is implemented on `main`, and the admitted package is named above. Code presence
 green CI and mock tests do not prove protected-ledger initialization, an
 in-window dispatch, a provider outcome or public delivery; any delivery claim
 requires the exact verified protected receipt and public Telegram readback.
+
+## Historical articles and the shared publisher
+
+The archival checks at 09:31, 11:13, 12:53, 14:35, 16:17 and 17:17 UTC
+share a single Moscow publication window from 19:17 through 21:17 on
+the exact release date. The Christmas and subsequent calendars check
+at 09:53 and 16:17 UTC. The early check accommodates the 31 December
+lag sample. It cannot move an article to another date.
+
+After checkout the scheduled job reads its own release dates before
+installing dependencies, polling CI or looking up the Telegram target.
+The Christmas canary has a separate date. Use the paired recurring IDs
+and dates. For Charnock, the same filter preserves daily receipt review
+and leaves the final 12:05–13:59 gate to the existing writer.
+The lock still covers checkout. A skipped check is not a delivery.
+
+Historical sends recheck the release window before and after the bot
+identity lookup. If it closes, inspect the archived zero-mutation outcome
+and the ledger. Do not retry expired or ambiguous items.

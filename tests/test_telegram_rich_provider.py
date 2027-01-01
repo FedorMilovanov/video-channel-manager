@@ -964,3 +964,36 @@ def test_rich_provider_block_tree_table_map_media_and_multipart_guards() -> None
     ):
         with pytest.raises(ValueError, match=match):
             rp._validate_expected_rich_message(bad_exp)
+
+
+@pytest.mark.parametrize(
+    ("offsets", "identity_calls", "writes"), [([-1], 0, 0), ([61], 0, 0), ([0, 61], 1, 0), ([0, 60], 1, 1)]
+)
+def test_window_rechecked_after_identity_and_outcome_archived(monkeypatch, offsets, identity_calls, writes):
+    from datetime import timedelta
+    from video_channel_manager import telegram_rich_provider as rich
+
+    clock = iter(offsets)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return (NOW + timedelta(seconds=next(clock))).astimezone(tz)
+
+    document, target = _document(), _target()
+    provider = FakeProvider(_telegram_response())
+    archiver = FakeArchiver()
+    monkeypatch.setattr(rich, "datetime", Clock)
+    archived = publish_rich_once(
+        document,
+        target,
+        provider,
+        archiver,
+        profile=PROFILE,
+        now=NOW,
+        dispatch_window=(NOW, NOW + timedelta(minutes=1)),
+    )
+    assert len(provider.identity_calls) == identity_calls
+    assert len(provider.calls) == archived.outcome.mutation_request_count == writes
+    assert archived.outcome.provider_effect == ("verified" if writes else "not_dispatched")
+    assert archiver.archived == [archived.outcome.archive_bytes]

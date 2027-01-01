@@ -22,17 +22,17 @@ def test_only_charnock_reissue_owns_tuesday_friday_midday_schedule() -> None:
     # The only crons in the poster are the owner-directed historical-archival lane
     # (Mon/Wed/Sat 19:17 MSK), pre-fired 6x per slot day against measured GitHub
     # cron lag; admission stays inert outside the slot window. The Christmas lane
-    # owns the identical single cron in its own workflow. Neither is a Charnock
+    # has its own morning probe and on-time tick. Neither is a Charnock
     # midday owner.
     assert _cron_triggers("lordchrist-telegram-poster.yml") == [
-        "2 16 * * 1,3,6",
+        "31 9 * * 1,3,6",
+        "13 11 * * 1,3,6",
+        "53 12 * * 1,3,6",
+        "35 14 * * 1,3,6",
         "17 16 * * 1,3,6",
-        "32 16 * * 1,3,6",
-        "47 16 * * 1,3,6",
         "17 17 * * 1,3,6",
-        "47 17 * * 1,3,6",
     ]
-    assert _cron_triggers("lordchrist-historical-christmas-poster.yml") == ["17 16 * * 1,3,6"]
+    assert _cron_triggers("lordchrist-historical-christmas-poster.yml") == ["53 9 * * 1,3,6", "17 16 * * 1,3,6"]
     all_midday_owners = {
         workflow.name
         for workflow in WORKFLOWS.glob("lordchrist-*.yml")

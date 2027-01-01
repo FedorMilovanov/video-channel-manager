@@ -1391,6 +1391,7 @@ def _dispatch_rich_once(
     *,
     now: datetime,
     timeout: TelegramRichRequestTimeout,
+    dispatch_window: tuple[datetime, datetime] | None = None,
 ) -> TelegramRichProviderOutcome:
     preflight_error, bot_verification, write_gate_verified = _preflight_error(document, profile, target, now=now)
     if preflight_error is not None:
@@ -1411,6 +1412,21 @@ def _dispatch_rich_once(
                 "no provider method was called",
                 "the local exact target or bot precondition failed closed",
             ),
+        )
+
+    if dispatch_window is not None and not dispatch_window[0] <= datetime.now(UTC) <= dispatch_window[1]:
+        return _base_outcome(
+            document,
+            target,
+            provider_effect="not_dispatched",
+            provider_call_count=0,
+            mutation_request_count=0,
+            dispatch_phase="before_request",
+            bot_identity_verification="not_checked",
+            credential_bot_id=None,
+            credential_bot_username=None,
+            error="Outside the approved publication window before identity verification",
+            proves=("No provider method was called.",),
         )
 
     try:
@@ -1471,6 +1487,19 @@ def _dispatch_rich_once(
             ),
         )
 
+    # Identity verification can outlive the window. Re-read the real clock
+    # here, even if the request had a recent target proof when it was prepared.
+    if dispatch_window is not None and not dispatch_window[0] <= datetime.now(UTC) <= dispatch_window[1]:
+        return _base_outcome(
+            document,
+            target,
+            provider_effect="not_dispatched",
+            provider_call_count=0,
+            mutation_request_count=0,
+            dispatch_phase="before_request",
+            error="Publication window closed during identity verification",
+            proves=("The bot identity matched. No Telegram mutation was dispatched.",),
+        )
     try:
         response = provider.send_rich_message(
             chat_id=document.target.chat_id,
@@ -1547,6 +1576,7 @@ def publish_rich_once(
     state_mutation: RichStateMutation | None = None,
     now: datetime | None = None,
     timeout: TelegramRichRequestTimeout | None = None,
+    dispatch_window: tuple[datetime, datetime] | None = None,
 ) -> ArchivedTelegramRichOutcome:
     """Dispatch at most one rich mutation, archive its exact outcome, then mutate state.
 
@@ -1565,6 +1595,7 @@ def publish_rich_once(
         provider,
         now=effective_now,
         timeout=effective_timeout,
+        dispatch_window=dispatch_window,
     )
     archive_receipt = archiver.archive(outcome.archive_bytes, outcome_sha256=outcome.outcome_sha256)
     archived = ArchivedTelegramRichOutcome(outcome=outcome, archive=archive_receipt)
