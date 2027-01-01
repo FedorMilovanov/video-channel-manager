@@ -20,7 +20,11 @@ from video_channel_manager.lordchrist_quiz_preflight import (
 )
 from video_channel_manager.telegram_channel_profile import load_channel_profile
 from video_channel_manager.telegram_dispatch_claim import dispatch_state_paths
-from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_editorial_hold import (
+    SEQUENTIAL_ROLLOUT_SERIES_IDS,
+    QuizRolloutExecution,
+    require_execution_not_held,
+)
 from video_channel_manager.telegram_multichannel_cli import (
     _preflight_release_target,
     _remote_state_head,
@@ -133,7 +137,19 @@ def dispatch_future_quiz(
         _, release = quiz._load_series_bundle(series_id)
     if release.digest != proof.release_digest or release.release_id not in {f"{series_id}-v1", f"{series_id}-v2"}:
         raise ValueError("quiz release changed after preflight")
-    require_execution_not_held(release)
+    quiz_execution = None
+    if series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+        if release.release_id != f"{series_id}-v1":
+            raise ValueError("sequential S06/S07 execution requires the exact v1 release")
+        quiz_execution = QuizRolloutExecution(
+            series_id=series_id,
+            release_digest=release_digest,
+            activation_path=resolved_activation,
+            state_checkout=root,
+        )
+        require_execution_not_held(release, quiz_execution=quiz_execution)
+    else:
+        require_execution_not_held(release)
     profile = load_channel_profile(quiz.PROFILE_PATH)
     target = _preflight_release_target(profile, release, quiz.BINDING_PATH)
     if outcome_path.exists() or outcome_path.is_symlink() or outcome_path.resolve().is_relative_to(root):
@@ -170,20 +186,41 @@ def dispatch_future_quiz(
     if not due.eligible or due.publication_id != publication_id:
         raise ValueError("quiz slot is no longer fresh strict-next")
     if recover_stale_predecessors:
-        skip_expired_pending_by_freshness(release, ledger, now=now, max_lag_minutes=360)
-    prepared = prepare_next(
-        profile,
-        release,
-        ledger,
-        run_id=run_id,
-        run_attempt=run_attempt,
-        github_sha=current,
-        github_workflow_sha=workflow_sha,
-        mode=dispatch_mode,
-        target=target,
-        expected_publication_id=publication_id if dispatch_mode == "manual" else None,
-        now=now,
-    )
+        if quiz_execution is None:
+            skip_expired_pending_by_freshness(release, ledger, now=now, max_lag_minutes=360)
+        else:
+            skip_expired_pending_by_freshness(
+                release, ledger, now=now, max_lag_minutes=360, quiz_execution=quiz_execution
+            )
+    if quiz_execution is None:
+        prepared = prepare_next(
+            profile,
+            release,
+            ledger,
+            run_id=run_id,
+            run_attempt=run_attempt,
+            github_sha=current,
+            github_workflow_sha=workflow_sha,
+            mode=dispatch_mode,
+            target=target,
+            expected_publication_id=publication_id if dispatch_mode == "manual" else None,
+            now=now,
+        )
+    else:
+        prepared = prepare_next(
+            profile,
+            release,
+            ledger,
+            run_id=run_id,
+            run_attempt=run_attempt,
+            github_sha=current,
+            github_workflow_sha=workflow_sha,
+            mode=dispatch_mode,
+            target=target,
+            expected_publication_id=publication_id if dispatch_mode == "manual" else None,
+            now=now,
+            quiz_execution=quiz_execution,
+        )
     if prepared.envelope is None:
         raise ValueError(f"quiz intent was not prepared: {prepared.reason}")
     envelope = prepared.envelope
@@ -205,7 +242,12 @@ def dispatch_future_quiz(
     verify_preflight_intent_binding(proof, release, load_ledger(ledger_path, release), envelope)
     if _remote_state_head(runtime, "main") != current:
         raise ValueError("main advanced after quiz intent; reconcile without replay")
-    outcome = _send_persisted_once(profile, release, ledger_path, envelope, outcome_path)
+    if quiz_execution is None:
+        outcome = _send_persisted_once(profile, release, ledger_path, envelope, outcome_path)
+    else:
+        outcome = _send_persisted_once(
+            profile, release, ledger_path, envelope, outcome_path, quiz_execution=quiz_execution
+        )
     # The protected claim has already won before the adapter; a lost outcome or
     # failed state push is an incident, not permission for another provider call.
     ledger = load_ledger(ledger_path, release)

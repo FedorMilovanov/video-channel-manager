@@ -13,9 +13,9 @@ from video_channel_manager.telegram_multichannel_release import load_release
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = REPOSITORY_ROOT / "content/telegram/channels/svodka.json"
-QUEUE_PATH = REPOSITORY_ROOT / "content/telegram/svodka/draft-14-posts-2026-08.json"
+QUEUE_PATH = REPOSITORY_ROOT / "content/telegram/svodka/august-tail/draft-10-august-tail.json"
 BINDING_PATH = REPOSITORY_ROOT / "content/telegram/channels/svodka-target-binding.json"
-APPROVAL_PATH = REPOSITORY_ROOT / "content/telegram/svodka/release-approval-2026-08.json"
+APPROVAL_PATH = REPOSITORY_ROOT / "content/telegram/svodka/august-tail/release-approval.json"
 
 
 def test_exact_review_receipt_materializes_authorized_release(tmp_path: Path) -> None:
@@ -36,10 +36,13 @@ def test_exact_review_receipt_materializes_authorized_release(tmp_path: Path) ->
     assert release.digest == approval.approved_release_sha256
     assert release.reviewed_candidate_sha256 == approval.candidate_sha256
     assert release.release_authorized is True
-    assert len(release.items) == 14
-    assert release.items[4].publication_id == "svodka-2026-august-total-solar-eclipse"
-    assert release.items[4].scheduled_at.isoformat() == "2026-08-12T10:30:00+03:00"
-    assert release.items[5].publication_id == "svodka-octopus-three-hearts-blue-blood"
+    assert release.release_id == "svodka-august-tail-2026"
+    assert len(release.items) == 10
+    assert release.items[0].publication_id == "svodka-moon-recedes-38-mm-year"
+    assert release.items[0].scheduled_at.isoformat() == "2026-12-31T18:00:00+03:00"
+    assert release.items[1].publication_id == "svodka-octopus-three-hearts-blue-blood"
+    assert release.items[-1].publication_id == "svodka-dolphins-social-memory-whistles"
+    assert release.items[-1].scheduled_at.isoformat() == "2027-01-05T12:00:00+03:00"
 
 
 def test_stale_candidate_receipt_fails_closed(tmp_path: Path) -> None:
@@ -102,7 +105,7 @@ def test_svodka_approval_cli_main_and_validation_guards(
     assert "provider_write_performed=false" in out
 
     naive_payload = json.loads(APPROVAL_PATH.read_text(encoding="utf-8"))
-    naive_payload["reviewed_at"] = "2026-08-08T10:00:00"
+    naive_payload["reviewed_at"] = "2026-12-31T09:44:02"
     naive_path = tmp_path / "naive-approval.json"
     naive_path.write_text(json.dumps(naive_payload), encoding="utf-8")
     with pytest.raises(ValueError, match="timezone-aware"):

@@ -15,9 +15,17 @@ from pydantic import BaseModel, ValidationError
 
 from video_channel_manager.telegram_evidence import unique_json_object
 from video_channel_manager.telegram_channel_profile import TelegramChannelProfile, load_channel_profile
-from video_channel_manager.telegram_editorial_hold import require_execution_not_held
+from video_channel_manager.telegram_editorial_hold import (
+    SEQUENTIAL_ROLLOUT_RELEASE_IDS,
+    EditorialExecutionHold,
+    QuizRolloutExecution,
+    require_execution_not_held,
+)
 from video_channel_manager.telegram_dispatch_claim import (
     REMOTE_CLAIM_INTENT_PREFIX,
+    _DispatchClaimCreation,
+    _discard_dispatch_claim_creation,
+    _consume_dispatch_claim_with_creation,
     consume_dispatch_claim,
     describe_claim,
     dispatch_state_paths,
@@ -55,6 +63,8 @@ from video_channel_manager.telegram_multichannel_transport import (
     GenericTargetProof,
     LocalMediaUnavailable,
     TelegramApiError,
+    _issue_quiz_dispatch_admission,
+    discard_quiz_dispatch_admission,
     preflight_channel,
     send_message_once,
     send_photo_once,
@@ -93,6 +103,8 @@ def parser() -> argparse.ArgumentParser:
     skip_expired = sub.add_parser("skip-expired")
     skip_expired.add_argument("--release", type=Path, required=True)
     skip_expired.add_argument("--ledger", type=Path, required=True)
+    skip_expired.add_argument("--quiz-state-checkout", type=Path)
+    skip_expired.add_argument("--quiz-activation-path", type=Path)
 
     prepare = sub.add_parser("prepare")
     prepare.add_argument("--profile", type=Path, required=True)
@@ -309,6 +321,7 @@ def _recover_expired_before_exact_manual_prepare(
     expected_publication_id: str | None,
     recover_stale_predecessors: bool = False,
     now: datetime | None = None,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> tuple[str, ...]:
     """Apply bounded stale predecessors only under an explicit exact-manual opt-in.
 
@@ -324,11 +337,19 @@ def _recover_expired_before_exact_manual_prepare(
     max_lag_minutes = _configured_max_publication_lag_minutes()
     if max_lag_minutes is None:
         raise ValueError("stale predecessor recovery requires MAX_PUBLICATION_LAG_MINUTES")
+    if quiz_execution is None:
+        return skip_expired_pending_by_freshness(
+            release,
+            ledger,
+            now=now,
+            max_lag_minutes=max_lag_minutes,
+        )
     return skip_expired_pending_by_freshness(
         release,
         ledger,
         now=now,
         max_lag_minutes=max_lag_minutes,
+        quiz_execution=quiz_execution,
     )
 
 
@@ -379,10 +400,15 @@ def _send_exact_payload(
     envelope: GenericDispatchEnvelope,
     *,
     now: datetime | None = None,
+    quiz_execution: QuizRolloutExecution | None = None,
+    dispatch_admission: str | None = None,
 ) -> GenericProviderOutcome:
     # A prior intent may already have had an effect; HOLD must not fabricate
     # a no-effect outcome that would clear the conservative may_exist state.
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     provider_invoked = False
     try:
         _require_runtime_profile(profile, release)
@@ -415,7 +441,19 @@ def _send_exact_payload(
         elif isinstance(item.payload, GenericMessagePayload):
             receipt = send_message_once(profile, envelope.target, item.payload, token=token, now=now)
         elif isinstance(item.payload, GenericPollPayload):
-            receipt = send_poll_once(profile, envelope.target, item.payload, token=token, now=now)
+            if quiz_execution is None:
+                receipt = send_poll_once(profile, envelope.target, item.payload, token=token, now=now)
+            else:
+                receipt = send_poll_once(
+                    profile,
+                    envelope.target,
+                    item.payload,
+                    token=token,
+                    now=now,
+                    quiz_execution=quiz_execution,
+                    dispatch_envelope=envelope,
+                    dispatch_admission=dispatch_admission,
+                )
         elif isinstance(item.payload, GenericPhotoPayload):
             receipt = send_photo_once(profile, envelope.target, item.payload, token=token, now=now)
         elif isinstance(item.payload, GenericVideoPayload):
@@ -425,6 +463,9 @@ def _send_exact_payload(
         else:
             provider_invoked = False
             raise ValueError("unsupported generic Telegram provider payload")
+    except EditorialExecutionHold:
+        # A late HOLD is not a provider outcome and never clears may_exist state.
+        raise
     except TelegramApiError as exc:
         effect = _provider_effect(exc)
         retryable = exc.retryable if effect in {"not_dispatched", "confirmed_absent"} else False
@@ -761,7 +802,9 @@ def _consume_protected_generic_intent(
     ledger_path: Path,
     ledger: GenericPublicationLedger,
     envelope: GenericDispatchEnvelope,
-) -> None:
+    *,
+    with_creation: bool = False,
+) -> str | _DispatchClaimCreation:
     # Old unresolved intents predate durable consumption evidence. They are
     # recovery-only: absence of a claim file cannot prove absence of a POST.
     if not envelope.intent_id.startswith(REMOTE_CLAIM_INTENT_PREFIX):
@@ -796,14 +839,16 @@ def _consume_protected_generic_intent(
     if committed_ledger != ledger or committed_dispatch != envelope:
         raise ValueError("Telegram dispatch differs from committed ledger or envelope")
     verify_persisted_intent(release, committed_ledger, committed_dispatch)
-    consume_dispatch_claim(
+    claim_args = (
         root,
         profile.state_branch,
         root / evidence_rel / "claim.json",
         envelope.model_dump_json(),
         base,
-        _state_git,
     )
+    if with_creation:
+        return _consume_dispatch_claim_with_creation(*claim_args)
+    return consume_dispatch_claim(*claim_args, _state_git)
 
 
 def _send_persisted_once(
@@ -812,9 +857,14 @@ def _send_persisted_once(
     ledger_path: Path,
     envelope: GenericDispatchEnvelope,
     outcome_path: Path,
+    *,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> GenericProviderOutcome:
     """Consume a persisted intent once on its canonical protected state ref."""
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     _require_runtime_profile(profile, release)
     _require_release_target(release, envelope.target)
     ledger_path = ledger_path.resolve()
@@ -842,34 +892,88 @@ def _send_persisted_once(
             raise ValueError("audio dispatch requires the exact committed intent envelope")
         if intent_path.is_symlink() or _load_model(intent_path, GenericDispatchEnvelope) != envelope:
             raise ValueError("audio dispatch differs from the committed intent envelope")
+    claim_commit: str | None = None
+    claim_creation: _DispatchClaimCreation | None = None
     if state_root is None:
-        _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
-    claim.parent.mkdir(parents=True, exist_ok=True)
+        if quiz_execution is None:
+            # Keep the original call shape for non-quiz adapters and mocks.
+            claim_result = _consume_protected_generic_intent(profile, release, ledger_path, ledger, envelope)
+        else:
+            claim_result = _consume_protected_generic_intent(
+                profile,
+                release,
+                ledger_path,
+                ledger,
+                envelope,
+                with_creation=True,
+            )
+        if isinstance(claim_result, _DispatchClaimCreation):
+            claim_creation = claim_result
+            claim_commit = claim_result.commit
+        else:
+            claim_commit = claim_result
     try:
-        with claim.open("x", encoding="utf-8", newline="\n") as handle:
-            handle.write(envelope.model_dump_json() + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-    except FileExistsError as exc:
-        raise ValueError("Telegram intent already claimed; reconcile existing outcome, never resend") from exc
+        claim.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with claim.open("x", encoding="utf-8", newline="\n") as handle:
+                handle.write(envelope.model_dump_json() + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+        except FileExistsError as exc:
+            raise ValueError("Telegram intent already claimed; reconcile existing outcome, never resend") from exc
 
-    # Audio claims must win the remote non-forced update before dispatch.
-    # An interrupted or losing process retains its claim and cannot send again.
-    if state_root is not None:
-        _persist_remote_audio_state(state_root, profile, "claim", claim)
-    outcome = _send_exact_payload(profile, release, ledger, envelope)
-    if outcome.intent_id != envelope.intent_id:
-        raise ValueError("new Telegram outcome is not bound to the consumed intent")
-    # Persist the canonical result before exporting it to the workflow handoff.
-    _write_atomic_outcome(result_path, outcome)
-    if state_root is not None:
-        # The immutable result and its ledger transition become visible together.
-        # If commit/push fails, retain the local result and the remote claim.
-        apply_provider_outcome(ledger, envelope, outcome)
-        save_ledger(ledger_path, ledger, expected_revision=ledger_revision)
-        _persist_remote_audio_state(state_root, profile, "outcome", result_path, ledger_path)
-    _write_atomic_outcome(outcome_path, outcome)
-    return outcome
+        # Audio claims must win the remote non-forced update before dispatch.
+        # An interrupted or losing process retains its claim and cannot send again.
+        if state_root is not None:
+            _persist_remote_audio_state(state_root, profile, "claim", claim)
+    except BaseException:
+        if claim_creation is not None:
+            _discard_dispatch_claim_creation(claim_creation)
+        raise
+
+    dispatch_admission: str | None = None
+    try:
+        if quiz_execution is not None:
+            if claim_commit is None or claim_creation is None:
+                raise EditorialExecutionHold("sequential QUIZ dispatch requires the exact protected claim commit")
+            # Only the canonical transaction returned this process-local
+            # capability after its protected claim commit and verified push.
+            dispatch_admission = _issue_quiz_dispatch_admission(
+                quiz_execution=quiz_execution,
+                envelope=envelope,
+                claim_creation=claim_creation,
+            )
+
+        if quiz_execution is None:
+            outcome = _send_exact_payload(profile, release, ledger, envelope)
+        else:
+            outcome = _send_exact_payload(
+                profile,
+                release,
+                ledger,
+                envelope,
+                quiz_execution=quiz_execution,
+                dispatch_admission=dispatch_admission,
+            )
+        if outcome.intent_id != envelope.intent_id:
+            raise ValueError("new Telegram outcome is not bound to the consumed intent")
+        # Persist the canonical result before exporting it to the workflow handoff.
+        _write_atomic_outcome(result_path, outcome)
+        if state_root is not None:
+            # The immutable result and its ledger transition become visible together.
+            # If commit/push fails, retain the local result and the remote claim.
+            apply_provider_outcome(ledger, envelope, outcome)
+            save_ledger(ledger_path, ledger, expected_revision=ledger_revision)
+            _persist_remote_audio_state(state_root, profile, "outcome", result_path, ledger_path)
+        _write_atomic_outcome(outcome_path, outcome)
+        return outcome
+    finally:
+        if claim_creation is not None:
+            _discard_dispatch_claim_creation(claim_creation)
+        if dispatch_admission is not None:
+            # A mocked adapter, freshness return, crash, or validation error must
+            # not leave a capability that a later call in this process can reuse.
+            discard_quiz_dispatch_admission(dispatch_admission)
 
 
 def main() -> int:
@@ -916,18 +1020,43 @@ def main() -> int:
 
     if args.command == "skip-expired":
         release = load_release(args.release)
-        require_execution_not_held(release)
+        if (args.quiz_state_checkout is None) != (args.quiz_activation_path is None):
+            raise ValueError("quiz stale-skip requires both state checkout and activation path")
+        quiz_execution = None
+        if args.quiz_state_checkout is not None and args.quiz_activation_path is not None:
+            if release.release_id not in SEQUENTIAL_ROLLOUT_RELEASE_IDS:
+                raise ValueError("quiz stale-skip context is restricted to exact S06/S07 v1 releases")
+            quiz_execution = QuizRolloutExecution(
+                series_id=release.release_id.removesuffix("-v1"),
+                release_digest=release.digest,
+                activation_path=args.quiz_activation_path,
+                state_checkout=args.quiz_state_checkout,
+            )
+        if quiz_execution is None:
+            require_execution_not_held(release)
+        else:
+            require_execution_not_held(release, quiz_execution=quiz_execution)
         if not release.release_authorized:
             raise ValueError("stale-publication skipping requires an authorized immutable release")
         ledger, ledger_revision = load_ledger_snapshot(args.ledger, release)
         max_lag_minutes = _configured_max_publication_lag_minutes()
         if max_lag_minutes is None:
-            skipped = skip_expired_pending(release, ledger)
+            if quiz_execution is None:
+                skipped = skip_expired_pending(release, ledger)
+            else:
+                skipped = skip_expired_pending(release, ledger, quiz_execution=quiz_execution)
+        elif quiz_execution is None:
+            skipped = skip_expired_pending_by_freshness(
+                release,
+                ledger,
+                max_lag_minutes=max_lag_minutes,
+            )
         else:
             skipped = skip_expired_pending_by_freshness(
                 release,
                 ledger,
                 max_lag_minutes=max_lag_minutes,
+                quiz_execution=quiz_execution,
             )
         if skipped:
             save_ledger(args.ledger, ledger, expected_revision=ledger_revision)

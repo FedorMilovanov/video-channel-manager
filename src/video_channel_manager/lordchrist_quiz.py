@@ -31,7 +31,9 @@ from video_channel_manager.telegram_editorial_hold import (
     EDITORIAL_HOLD_SERIES_IDS,
     RETIRED_ONE_OFF_IDS,
     RETIRED_SERIES_IDS,
+    SEQUENTIAL_ROLLOUT_SERIES_IDS,
     SERIES04_SUCCESSOR_CANDIDATE_DIGEST,
+    QuizRolloutExecution,
     require_execution_not_held,
     require_not_historical_quiz,
 )
@@ -780,6 +782,7 @@ def validate_series(
     require_release_authorized: bool = False,
     require_execution_authorized: bool = False,
     release_version: int = 1,
+    quiz_execution: QuizRolloutExecution | None = None,
 ) -> dict[str, object]:
     profile = load_channel_profile(PROFILE_PATH)
     binding = load_target_binding(BINDING_PATH, profile)
@@ -815,7 +818,10 @@ def validate_series(
     if require_execution_authorized and series_id in RETIRED_SERIES_IDS:
         raise ValueError("retired quiz series is historical evidence only; execution forbidden")
     if require_execution_authorized:
-        require_execution_not_held(release)
+        if quiz_execution is None:
+            require_execution_not_held(release)
+        else:
+            require_execution_not_held(release, quiz_execution=quiz_execution)
     if require_execution_authorized and not profile.provider_writes_authorized:
         raise ValueError("quiz channel profile is write-disabled")
     return {
@@ -1095,9 +1101,19 @@ def _select_future_series_runtime_path(series_id: str, state_checkout: Path) -> 
 
 
 def select_future_series_runtime(series_id: str, state_checkout: Path) -> Path:
-    """Select the immutable v1 or v2 release for a future series by its durable ledger."""
+    """Select a future runtime; sequential content checks stay read-only here."""
     path = _select_future_series_runtime_path(series_id, state_checkout)
-    require_execution_not_held(load_quiz_release(path))
+    release = load_quiz_release(path)
+    if series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+        # Selection is also used by read-only admission/history. Execution is
+        # authorized only later with the explicit sequential context.
+        validate_series(
+            series_id,
+            require_release_authorized=True,
+            release_version=2 if release.release_id == f"{series_id}-v2" else 1,
+        )
+    else:
+        require_execution_not_held(release)
     return path
 
 
@@ -1123,7 +1139,9 @@ def preview_future_series_v2_cutover(
     if as_of.tzinfo is None or as_of.utcoffset() is None:
         raise ValueError("future quiz v2 preview timestamp must be timezone-aware")
 
-    validate_series(series_id, require_execution_authorized=True, release_version=1)
+    # Preview is read-only: require reviewed content, not permission to execute.
+    # Activation separately preserves its v1 and v2 execution-authorization gates.
+    validate_series(series_id, require_release_authorized=True, release_version=1)
     _, old = _load_series_bundle(series_id, release_version=1)
     ledger = _parse_quiz_ledger(ledger_snapshot)
     verify_ledger_against_release(ledger, old)
@@ -1230,6 +1248,9 @@ def activate_future_series_v2_cutover(
     if v2_runtime_file.is_symlink() or not v2_runtime_file.is_file():
         raise ValueError("separately authorized future v2 runtime is required")
     v2_series = load_quiz_series(v2_spec_file)
+    # Preserve activation's original v1 execution gate; only the standalone
+    # read-only preview is exempt from execution authorization.
+    validate_series(series_id, require_execution_authorized=True, release_version=1)
     candidate, projected = preview_future_series_v2_cutover(
         series_id,
         raw,
@@ -1429,6 +1450,13 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
                 raise ValueError("quiz history contains an unresolved provider effect")
             if old_id == predecessor and entry.state not in {"published", "skipped"}:
                 raise ValueError("quiz immediate predecessor is not terminal")
+            if (
+                old_id.startswith("lordchrist-quiz-series-")
+                and int(old_id.rsplit("-", 1)[-1]) >= 5
+                and entry.state not in {"published", "skipped"}
+            ):
+                # S05→S06→S07 is a chain, not just an immediate-parent check.
+                raise ValueError(f"quiz predecessor chain is not terminal: {old_id}")
             if not isinstance(item.payload, GenericPollPayload) or item.payload.poll_type != "quiz":
                 raise ValueError("quiz historical item is not a native quiz")
             question = " ".join(unicodedata.normalize("NFKC", item.payload.question).casefold().split())
@@ -1438,9 +1466,14 @@ def check_future_quiz_history(series_id: str, release: GenericReleaseQueue, stat
                 raise ValueError("quiz successor repeats a held or skipped historical question")
 
 
-def series_state_init(series_id: str, state_checkout: Path) -> Path:
+def series_state_init(
+    series_id: str, state_checkout: Path, *, quiz_execution: QuizRolloutExecution | None = None
+) -> Path:
     _, release = _load_series_bundle(series_id)
-    require_execution_not_held(release)
+    if quiz_execution is None:
+        require_execution_not_held(release)
+    else:
+        require_execution_not_held(release, quiz_execution=quiz_execution)
     if re.fullmatch(r"lordchrist-quiz-series-(0[5-9]|[1-9][0-9])", series_id) and (
         release.channel_username.casefold() == "@lordchrist" or release.chat_id == -1001295216957
     ):
@@ -1451,7 +1484,10 @@ def series_state_init(series_id: str, state_checkout: Path) -> Path:
             release = load_quiz_release(select_series04_runtime(state_checkout))
         load_ledger(ledger_path, release)
         return ledger_path
-    ledger: GenericPublicationLedger = initialize_ledger(release)
+    if quiz_execution is None:
+        ledger: GenericPublicationLedger = initialize_ledger(release)
+    else:
+        ledger = initialize_ledger(release, quiz_execution=quiz_execution)
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
     ledger_path.write_text(ledger.model_dump_json(indent=2) + "\n", encoding="utf-8")
     return ledger_path

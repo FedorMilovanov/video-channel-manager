@@ -19,6 +19,7 @@ from typing import Any
 
 from video_channel_manager import lordchrist_quiz as quiz
 from video_channel_manager.telegram_evidence import parse_evidence
+from video_channel_manager.telegram_editorial_hold import SEQUENTIAL_ROLLOUT_SERIES_IDS, QuizRolloutExecution
 from video_channel_manager.telegram_multichannel_release import GenericReleaseQueue
 from video_channel_manager.telegram_multichannel_state import (
     GenericDispatchEnvelope,
@@ -231,12 +232,38 @@ def preflight_future_quiz(
     return QuizPreflight(series_id, release_digest, publication_id, source_main_sha)
 
 
+def _is_local_quiz_dispatch_cache_file(root: Path, relative: str) -> bool:
+    """Recognize only the non-Git local claim/outcome cache used by the CLI.
+
+    The canonical claim and outcome live in protected Git evidence.  The generic
+    runtime additionally keeps a hidden local cache beside its ledger for
+    restart/reconciliation.  That cache is deliberately untracked, but it is not
+    protected state and must never make an otherwise exact checkout look dirty.
+    Every other untracked path remains a fail-closed condition.
+    """
+    path = Path(relative)
+    if path.is_absolute() or ".." in path.parts or (root / path).is_symlink():
+        return False
+    try:
+        relative_to_quiz = path.relative_to(Path("content/telegram/lordchrist/quiz"))
+    except ValueError:
+        return False
+    if len(relative_to_quiz.parts) != 2:
+        return False
+    directory, filename = relative_to_quiz.parts
+    if re.fullmatch(r"\.lordchrist-quiz-[a-z0-9-]+-ledger\.json\.dispatch-claims", directory) is None:
+        return False
+    return re.fullmatch(r"[0-9a-f]{64}(?:\.outcome)?\.json", filename) is not None
+
+
 def verify_quiz_state_checkout(state_checkout: Path, series_id: str) -> str:
-    """Witness the exact clean canonical Git state before QUIZ history checks.
+    """Witness the exact canonical Git state before QUIZ history checks.
 
     This is read-only and does not establish the shared writer lock, prevent a
     later remote advance, or grant execution authority. The receiver must hold
     the existing lock and use a non-forced protected state update for any write.
+    The CLI's hidden local dispatch cache is excluded only by its exact path
+    shape; tracked changes and every other untracked path still fail closed.
     """
     from video_channel_manager.telegram_multichannel_cli import _remote_state_head, _require_state_origin, _state_git
 
@@ -248,7 +275,13 @@ def verify_quiz_state_checkout(state_checkout: Path, series_id: str) -> str:
     if Path(_state_git(root, "rev-parse", "--show-toplevel")).resolve() != root:
         raise ValueError("quiz state checkout must be the Git root")
     _require_state_origin(root)
-    if _state_git(root, "status", "--porcelain=v1", "--untracked-files=all"):
+    status = _state_git(root, "status", "--porcelain=v1", "--untracked-files=all")
+    unexpected = [
+        line
+        for line in status.splitlines()
+        if not line.startswith("?? ") or not _is_local_quiz_dispatch_cache_file(root, line[3:])
+    ]
+    if unexpected:
         raise ValueError("quiz state checkout must be clean")
     head = _state_git(root, "rev-parse", "HEAD")
     if not _SHA.fullmatch(head) or head != _remote_state_head(root, "state/lordchrist-telegram"):
@@ -498,7 +531,16 @@ def register_future_quiz_protected(
     _, release = quiz._load_series_bundle(series_id)
     if release.digest != preview.release_digest or release.release_id != f"{preview.series_id}-v1":
         raise ValueError("quiz registration release changed after preview")
-    ledger = initialize_ledger(release)  # Keeps the existing execution HOLD.
+    if series_id in SEQUENTIAL_ROLLOUT_SERIES_IDS:
+        quiz_execution = QuizRolloutExecution(
+            series_id=series_id,
+            release_digest=release_digest,
+            activation_path=activation_path,
+            state_checkout=state_checkout,
+        )
+        ledger = initialize_ledger(release, quiz_execution=quiz_execution)
+    else:
+        ledger = initialize_ledger(release)  # Keeps the existing execution HOLD.
     if _remote_state_head(runtime, "main") != current:
         raise ValueError("quiz registration main advanced after review")
     if verify_quiz_state_checkout(state_checkout, series_id) != base:

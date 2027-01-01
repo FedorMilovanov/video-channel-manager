@@ -294,9 +294,12 @@ jobs:
           assert candidate.release_authorized is False
           assert candidate.release_id == os.environ["RELEASE_ID"]
           assert len(candidate.items) == 10
+          assert candidate.items[0].publication_id == "svodka-moon-recedes-38-mm-year"
           assert candidate.items[0].scheduled_at.isoformat() == "2026-12-31T18:00:00+03:00"
+          assert candidate.items[1].publication_id == "svodka-octopus-three-hearts-blue-blood"
           assert candidate.items[4].publication_id == "svodka-sunflower-tracking-myth"
           assert candidate.items[4].scheduled_at.isoformat() == "2027-01-02T18:00:00+03:00"
+          assert candidate.items[-1].publication_id == "svodka-dolphins-social-memory-whistles"
           assert candidate.items[-1].scheduled_at.isoformat() == "2027-01-05T12:00:00+03:00"
           assert candidate.chat_id == -1003527567039
           assert candidate.bot_id == 8716602202

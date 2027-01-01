@@ -8,6 +8,9 @@ import os
 import re
 import secrets
 import socket
+import subprocess
+import threading
+import weakref
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -16,6 +19,78 @@ Git = Callable[..., str]
 REMOTE_CLAIM_INTENT_PREFIX = "protected-git-v1-"
 CLAIM_LEASE_SCHEMA = "video-channel-manager.telegram-dispatch-claim-lease"
 CLAIM_LEASE_VERSION = 2
+
+
+class _DispatchClaimCreation:
+    """Process-local, one-shot proof of one completed protected claim transaction.
+
+    The object owns its consumption state; there is no caller-supplied string
+    token or commit-to-capability registry.  Identity authentication is handled
+    separately by the weak set below, so a forged object with a correct commit
+    is not a capability.
+    """
+
+    __slots__ = ("__weakref__", "_commit", "_envelope_sha256", "_consumed", "_lock")
+
+    def __init__(self, commit: str, envelope_sha256: str) -> None:
+        self._commit = commit
+        self._envelope_sha256 = envelope_sha256
+        self._consumed = False
+        self._lock = threading.Lock()
+
+    @property
+    def commit(self) -> str:
+        return self._commit
+
+    @property
+    def envelope_sha256(self) -> str:
+        return self._envelope_sha256
+
+    def __call__(self) -> str:
+        with self._lock:
+            if self._consumed:
+                raise ValueError("dispatch claim creation capability is unknown or already consumed")
+            self._consumed = True
+        return self._commit
+
+    def revoke(self) -> None:
+        with self._lock:
+            self._consumed = True
+
+
+# Weak identity authentication only: genuine objects are added by the real
+# protected transaction, and dropping the last reference revokes the capability.
+# This is deliberately not a string-token or commit-keyed registry.
+_DISPATCH_CLAIM_CREATION_CAPABILITIES: weakref.WeakSet[_DispatchClaimCreation] = weakref.WeakSet()
+_DISPATCH_CLAIM_CREATION_LOCK = threading.Lock()
+
+
+def _register_dispatch_claim_creation(commit: str, envelope_json: str) -> _DispatchClaimCreation:
+    """Fail-closed compatibility stub; never register a caller-supplied claim."""
+    raise ValueError("standalone dispatch claim creation is disabled; complete a protected claim transaction")
+
+
+def _consume_dispatch_claim_creation(creation: _DispatchClaimCreation, envelope_sha256: str) -> str:
+    """Consume an identity-authenticated creation exactly once and verify its envelope."""
+    if not isinstance(creation, _DispatchClaimCreation) or re.fullmatch(r"[0-9a-f]{64}", envelope_sha256) is None:
+        raise ValueError("invalid dispatch claim creation capability")
+    with _DISPATCH_CLAIM_CREATION_LOCK:
+        if creation not in _DISPATCH_CLAIM_CREATION_CAPABILITIES:
+            raise ValueError("dispatch claim creation capability is unknown or already consumed")
+        _DISPATCH_CLAIM_CREATION_CAPABILITIES.remove(creation)
+    committed = creation()
+    if creation.envelope_sha256 != envelope_sha256 or re.fullmatch(r"[0-9a-f]{40}", committed) is None:
+        raise ValueError("dispatch claim creation capability does not match the exact claim")
+    return committed
+
+
+def _discard_dispatch_claim_creation(creation: _DispatchClaimCreation) -> None:
+    """Revoke an unused creation when its caller cannot issue an admission."""
+    if not isinstance(creation, _DispatchClaimCreation):
+        return
+    with _DISPATCH_CLAIM_CREATION_LOCK:
+        _DISPATCH_CLAIM_CREATION_CAPABILITIES.discard(creation)
+    creation.revoke()
 
 
 def claim_lease_path(claim: Path) -> Path:
@@ -322,6 +397,55 @@ def consume_dispatch_claim(
     if _remote_head(root, branch, git) != committed or git(root, "rev-parse", "HEAD") != committed:
         raise ValueError("remote dispatch claim was not verified; reconcile before retrying")
     return committed
+
+
+def _system_git(root: Path, *args: str) -> str:
+    """Run the real Git transaction used to establish capability provenance.
+
+    Capability creation deliberately does not accept a caller-supplied Git
+    callback: a simulated commit or push response must never become send
+    authority.  The ordinary low-level API keeps its injectable runner for
+    isolated transaction tests, but returns only a commit.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "-c", "core.longpaths=true", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError("dispatch claim Git operation unavailable; reconcile before retrying") from exc
+    if result.returncode != 0:
+        raise ValueError(f"dispatch claim Git {args[0]} failed; reconcile before retrying")
+    return result.stdout.strip()
+
+
+def _consume_dispatch_claim_with_creation(
+    root: Path, branch: str, claim: Path, envelope_json: str, expected_head: str, git: Git | None = None
+) -> _DispatchClaimCreation:
+    """Consume a real protected claim and return its one-shot capability.
+
+    There is intentionally no standalone registration function accepting a
+    commit and envelope.  The capability is identity-authenticated only after this
+    transaction has won and verified the protected claim with the real Git
+    runner.  Replaying an existing claim therefore fails before a capability
+    can be obtained, and a caller-supplied fake Git callback cannot mint one.
+    The legacy ``git`` argument is accepted only for call-shape compatibility
+    and is deliberately ignored; it is never a source of provenance.
+    """
+    del git
+    committed = consume_dispatch_claim(root, branch, claim, envelope_json, expected_head, _system_git)
+    creation = _DispatchClaimCreation(
+        commit=committed,
+        envelope_sha256=hashlib.sha256(envelope_json.encode("utf-8")).hexdigest(),
+    )
+    with _DISPATCH_CLAIM_CREATION_LOCK:
+        _DISPATCH_CLAIM_CREATION_CAPABILITIES.add(creation)
+    return creation
 
 
 def verify_unclaimed_pre_send_intent(

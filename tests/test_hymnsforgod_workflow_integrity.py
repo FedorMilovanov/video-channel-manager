@@ -38,6 +38,19 @@ def _step(job_name: str, step_name: str) -> dict:
     raise AssertionError(f"step not found: {job_name}: {step_name}")
 
 
+def test_silent_night_outcome_artifact_uses_configured_path() -> None:
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/hymnsforgod-silent-night-articles-poster.yml").read_text(encoding="utf-8")
+    )
+    job = workflow["jobs"]["silent-night-articles-control"]
+    archive = next(
+        step for step in job["steps"] if step.get("name") == "Archive provider outcome before state transition"
+    )
+
+    assert archive["with"]["path"] == job["env"]["OUTCOME_PATH"]
+    assert archive["with"]["if-no-files-found"] == "error"
+
+
 def _write_exe(path: Path, body: str) -> None:
     path.write_text(body, encoding="utf-8")
     path.chmod(0o755)

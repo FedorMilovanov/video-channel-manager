@@ -1284,3 +1284,18 @@ def test_registration_helpers_reject_non_future_series(tmp_path: Path) -> None:
         require_tracked_future_source(tmp_path, "lordchrist-quiz-series-04", tmp_path / "active.json")
     with pytest.raises(ValueError, match="exact future series"):
         _require_pristine_future_registration(tmp_path, "lordchrist-quiz-series-04")
+
+
+def test_local_quiz_dispatch_cache_path_is_narrow(tmp_path: Path) -> None:
+    from video_channel_manager.lordchrist_quiz_preflight import _is_local_quiz_dispatch_cache_file
+
+    directory = "content/telegram/lordchrist/quiz/.lordchrist-quiz-series-06-ledger.json.dispatch-claims"
+    claim = f"{directory}/{'a' * 64}.json"
+    outcome = f"{directory}/{'b' * 64}.outcome.json"
+    assert _is_local_quiz_dispatch_cache_file(tmp_path, claim)
+    assert _is_local_quiz_dispatch_cache_file(tmp_path, outcome)
+    assert not _is_local_quiz_dispatch_cache_file(tmp_path, f"/tmp/{claim}")
+    assert not _is_local_quiz_dispatch_cache_file(tmp_path, f"../{claim}")
+    assert not _is_local_quiz_dispatch_cache_file(tmp_path, "content/telegram/lordchrist/quiz/other.json")
+    assert not _is_local_quiz_dispatch_cache_file(tmp_path, f"{directory}/not-a-claim.json")
+    assert not _is_local_quiz_dispatch_cache_file(tmp_path, f"{directory}/extra/{'a' * 64}.json")
