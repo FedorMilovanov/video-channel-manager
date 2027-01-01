@@ -7,6 +7,10 @@ import re
 from datetime import date
 from pathlib import Path
 
+import pytest
+
+from video_channel_manager.telegram_custom_emoji_catalog import suggest_draft_heading
+from video_channel_manager.telegram_rich_models import RichBlockHeading, iter_text_fragments
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = ROOT / "docs/operations/telegram-custom-emoji-registry.json"
@@ -131,3 +135,83 @@ def test_duet_project_collections_are_distinct_unpublished_vector_loops() -> Non
         assert not doc["assets"] and doc["layers"]
         assert all(layer["ty"] == 4 and layer["shapes"] for layer in doc["layers"])
     assert listed == {path.relative_to(root).as_posix() for path in root.rglob("*.tgs")}
+
+
+CUES = REGISTRY.parent / "telegram-emoji-art/duet-2/draft-cues.json"
+
+
+def test_heading_suggestions_use_only_matching_artwork_and_plain_text() -> None:
+    data = json.loads(CUES.read_text(encoding="utf-8"))
+    index = json.loads(CUES.with_name("index.json").read_text(encoding="utf-8"))
+    artwork = {(row["project"], row["key"]): row["suggested_emoji"] for row in index["items"]}
+    assert "custom_emoji_id" not in json.dumps(data)
+    assert set(data["targets"]) == {"@lordchrist", "@thelegendarypoet"}
+    for channel, rules in data["targets"].items():
+        project = rules["project"]
+        seen: set[str] = set()
+        for row in rules["sections"]:
+            assert row["unicode"] == artwork[project, row["key"]]
+            for label in row["headings"]:
+                assert label.strip() and label not in seen
+                seen.add(label)
+                cue = suggest_draft_heading(
+                    CUES, channel=channel, headings=("О книге", label, "Об авторе"), format_allows_emoji=True
+                )
+                assert cue is not None and cue.index == 1
+                assert cue.artwork_key == f"{project}/{row['key']}"
+                block = RichBlockHeading(block_id="test", text=cue.unicode_heading, size=2)
+                assert "".join(iter_text_fragments(block.text)) == f"{row['unicode']} {label}"
+                assert "custom_emoji" not in block.model_dump_json()
+        assert seen
+
+
+def test_heading_suggestions_fail_closed_and_never_rewrite_prose(tmp_path: Path) -> None:
+    labels = ("Об авторе",)
+    assert suggest_draft_heading(CUES, channel="@lordchrist", headings=labels) is None
+    assert suggest_draft_heading(CUES, channel="@other", headings=labels, format_allows_emoji=True) is None
+    assert (
+        suggest_draft_heading(
+            CUES, channel="@lordchrist", headings=labels, format_allows_emoji=True, already_marked=True
+        )
+        is None
+    )
+    assert (
+        suggest_draft_heading(
+            CUES,
+            channel="@lordchrist",
+            headings=("Об авторе говорят", "ℹ️ Об авторе", "Смотреть клип"),
+            format_allows_emoji=True,
+        )
+        is None
+    )
+    invalid = tmp_path / "wrong.json"
+    invalid.write_text(
+        CUES.read_text(encoding="utf-8").replace('"project": "gb"', '"project": "tlp"'), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="unexpected editorial cue scope"):
+        suggest_draft_heading(invalid, channel="@lordchrist", headings=labels, format_allows_emoji=True)
+
+
+def test_owner_packs_separate_regular_stickers_from_inline_emoji() -> None:
+    data = json.loads((REGISTRY.parent / "telegram-owner-packs.json").read_text(encoding="utf-8"))
+    assert not data["sender_eligibility_verified"] and not data["bot_api_verified"]
+    assert not data["provider_write_performed"]
+    packs = {item["short_name"]: item for item in data["sets"]}
+    assert set(packs) == {"TheLegendaryPort", "TheLegendaryPoet", "BibleLife_by_fStikBot"}
+    assert packs["TheLegendaryPort"]["kind"] == "regular" and "entries" not in packs["TheLegendaryPort"]
+    ids: set[str] = set()
+    for name, pack in packs.items():
+        assert not pack["management_verified"]
+        assert pack["project"] == ("gb" if name == "BibleLife_by_fStikBot" else "tlp")
+        route = "addstickers" if name == "TheLegendaryPort" else "addemoji"
+        assert pack["url"] == f"https://t.me/{route}/{name}"
+        if route == "addemoji":
+            assert pack["kind"] == "custom_emoji" and pack["entries"]
+            for row in pack["entries"]:
+                value = row["custom_emoji_id"]
+                assert re.fullmatch(r"[1-9][0-9]{9,21}", value) and value not in ids
+                ids.add(value)
+    owner = packs["BibleLife_by_fStikBot"]
+    assert _registry()["owner_collection"]["pack_url"] == owner["url"]
+    fallback = {row["custom_emoji_id"]: row["fallback"] for row in owner["entries"]}
+    assert all(fallback[value] == "🌟" for value in OWNER_IDS.values())

@@ -9,6 +9,47 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 
+class DraftHeadingCue(BaseModel):
+    """One optional editing suggestion. An artwork key is never a Telegram ID."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    index: int
+    artwork_key: str
+    unicode_heading: str
+
+
+def suggest_draft_heading(
+    cues_path: Path,
+    *,
+    channel: str,
+    headings: tuple[str, ...],
+    format_allows_emoji: bool = False,
+    already_marked: bool = False,
+) -> DraftHeadingCue | None:
+    """Match only author-supplied section headings in an eligible, unapproved draft."""
+    if not format_allows_emoji or already_marked or channel not in {"@lordchrist", "@thelegendarypoet"}:
+        return None
+    cues = json.loads(cues_path.read_text(encoding="utf-8"))
+    project = "gb" if channel == "@lordchrist" else "tlp"
+    if (
+        cues["schema_version"] != 1
+        or cues["scope"] != "optional_draft_section_headings"
+        or cues["max_per_draft"] != 1
+        or cues["targets"][channel]["project"] != project
+    ):
+        raise ValueError("unexpected editorial cue scope")
+    for index, heading in enumerate(headings):
+        for row in cues["targets"][channel]["sections"]:
+            if heading in row["headings"]:
+                return DraftHeadingCue(
+                    index=index,
+                    artwork_key=f"{project}/{row['key']}",
+                    unicode_heading=f"{row['unicode']} {heading}",
+                )
+    return None
+
+
 class CustomEmojiCatalogItem(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -161,10 +202,12 @@ def build_capability_canary_html(catalog: SvodkaCustomEmojiCatalog) -> str:
 __all__ = [
     "CustomEmojiCatalogItem",
     "CustomEmojiNumberSet",
+    "DraftHeadingCue",
     "SvodkaCustomEmojiCatalog",
     "build_capability_canary_html",
     "load_custom_emoji_catalog",
     "render_custom_emoji",
     "render_digit",
     "render_role",
+    "suggest_draft_heading",
 ]

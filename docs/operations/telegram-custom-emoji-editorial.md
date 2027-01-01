@@ -2,6 +2,12 @@
 
 The [shared registry](telegram-custom-emoji-registry.json) is an optional editorial reference. The project’s contract takes precedence. Leave emoji-free formats unchanged.
 
+## Existing owner packs
+
+Use the [owner pack inventory](telegram-owner-packs.json) to distinguish the three links supplied by the owner. The [TLP sticker set](https://t.me/addstickers/TheLegendaryPort) contains regular stickers. The [TLP emoji set](https://t.me/addemoji/TheLegendaryPoet) and [BiblicalBot](https://t.me/addemoji/BibleLife_by_fStikBot) are inline emoji sets. The catalog snapshot lists 1 and 19 emoji respectively. It is not a live count. All six original owner IDs match BiblicalBot. The inventory is for comparison and deduplication only. A matching name, ID, or fallback does not authorize writes.
+
+Do not create a replacement set, upload via the shared posting bot, or assume edit rights from a public link. An authenticated owner or the creating bot must manage the appropriate set. Never merge regular stickers into the inline registry.
+
 ## Original artwork awaiting Telegram IDs
 
 [Перо и лира](telegram-emoji-art/ink-and-lyre/index.json) contains nine motifs. Each has three native vector animations ([Линия](telegram-emoji-art/ink-and-lyre/line), [Оттиск](telegram-emoji-art/ink-and-lyre/cut), [Дуэт](telegram-emoji-art/ink-and-lyre/duet)) plus an enamel version in [animated WebM](telegram-emoji-art/ink-and-lyre/animated) and [static WebP](telegram-emoji-art/ink-and-lyre/static). Choose one visual treatment for a post. The vector files use 512 × 512 at 60 fps for 2.4 seconds. The enamel files use 100 × 100, with silent video at 30 fps for 2.8 seconds.
@@ -9,6 +15,30 @@ The [shared registry](telegram-custom-emoji-registry.json) is an optional editor
 [Дуэт · 02](telegram-emoji-art/duet-2/index.json) adds two sets of native 2.4-second loops. The [ГБ folder](telegram-emoji-art/duet-2/gb) includes reactions, editorial cues and symbols of faith. [The Legendary Poet](telegram-emoji-art/duet-2/tlp) includes the hood, raven, maple leaf, music and film motifs. Look up the project and intended use before choosing a sign. Portraits based on the owner’s production art stay in the private preview package.
 
 All files are unpublished editorial assets. The suggested Unicode associations are for review only. The index records local file digests and contains no Telegram IDs. Only after a separately authorized upload can a confirmed Telegram ID, pack and actual fallback enter the shared registry. Never pass a local key or file hash to a renderer as an ID. See [Telegram’s emoji specifications](https://core.telegram.org/stickers).
+
+## Drafts for @lordchrist and @thelegendarypoet
+
+When preparing a **new draft**, consult the channel and series rules first. Never decorate emoji-free formats (including «Чарнок»), Scripture, poetry, lyrics, quotations, source lines or author credits. Never edit approved, queued or sent material through this step.
+
+1. For a draft that permits emoji, pass only eligible section headings in reading order to `suggest_draft_heading`. Use the [channel map](telegram-emoji-art/duet-2/draft-cues.json). Set `already_marked=True` if a sign already serves this purpose. Skip the suggestion whenever the heading reads better on its own.
+2. Apply at most one suggestion from this map to the draft. The same heading may need a different symbol by channel. For example, «Об авторе» suggests ℹ️ for ГБ and 🪶 for The Legendary Poet. Keep the heading text unchanged. If plain Unicode is unsuitable, omit the sign. Do not send raw markup to the reader.
+3. Keep the artwork key in editorial notes only. Both collections currently lack Telegram IDs. A custom entity requires a separately verified link from the exact artwork to its Telegram set, numeric string ID and actual fallback, plus eligibility for the sender, destination and message format. Do not infer identity from array order, file name or fallback glyph. The shared bot’s Svodka check is not sufficient evidence for either channel.
+4. After registration, match each uploaded file to its exact returned sticker, verify it with `getCustomEmojiStickers`, and record separate ID and rendering evidence. Only a supported sender can use the existing rich-text custom emoji node. Keep the guarded release workflow unchanged.
+
+From the checkout, a drafting agent can review a suggestion offline:
+
+```python
+from pathlib import Path
+from video_channel_manager.telegram_custom_emoji_catalog import suggest_draft_heading
+
+proposal = suggest_draft_heading(
+    Path("docs/operations/telegram-emoji-art/duet-2/draft-cues.json"),
+    channel="@lordchrist",
+    headings=("О книге", "Об авторе", "Слушать гимн"),
+    format_allows_emoji=True,
+)
+# proposal.index == 1, proposal.unicode_heading == "ℹ️ Об авторе"
+```
 
 ## Choosing an icon
 
@@ -49,7 +79,7 @@ For a hymn post, «История гимна» and «Слушать запись
 
 VCM already contains a separate Svodka-specific catalog at `content/telegram/svodka/custom-emoji-catalog.json`. It contains 67 IDs harvested from four public channel exemplars and validated through Telegram Bot API `getCustomEmojiStickers`. Its source scope, role mapping and historical verification must remain intact. This shared owner registry is a separate cross-project collection. Do not merge, overwrite or relabel the Svodka catalog.
 
-The six BiblicalBot entries come from owner-supplied Bot API message entities. Their numeric IDs are preserved exactly, but the supplied updates report 🌟 as the entity fallback. Artwork inspection and live rendering have not been independently verified. Every entry therefore remains `render_verified: false`.
+The six BiblicalBot entries come from owner-supplied Bot API message entities. Their numeric IDs are preserved exactly, but the supplied updates report 🌟 as the entity fallback. Their IDs and reported fallback match the listed pack. Individual client rendering has not been independently verified. Every entry therefore remains `render_verified: false`.
 
 For entries with a `listing_url`, the ID and fallback come from the public pack table at that link. Each thumbnail was inspected separately at the exact ID in `preview_url`. These two views come from one catalog. Earlier public entries were cross-checked with [TGDirectory](https://telegramchannels.io/telegram-chat-id/custom-emoji-id). The fallback is the glyph reported in the listing. It can differ visually from the artwork. For example, `NOTES` shows two connected notes but the listed fallback is 🎵. Only static thumbnails were inspected. Animation, sender eligibility and Telegram client rendering remain untested.
 

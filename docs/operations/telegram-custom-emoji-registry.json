@@ -5,7 +5,7 @@
   "owner_collection": {
     "key": "owner-biblicalbot-collection",
     "label": "BiblicalBot — owner-supplied collection",
-    "pack_url": null,
+    "pack_url": "https://t.me/addemoji/BibleLife_by_fStikBot",
     "evidence_scope": "Six custom_emoji entities copied from owner-supplied Telegram Bot API update JSON."
   },
   "public_packs": [
