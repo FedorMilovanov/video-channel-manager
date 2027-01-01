@@ -938,3 +938,57 @@ def test_send_rich_message_once_word_substitution_is_still_may_exist() -> None:
             send_rich_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
 
     assert err.value.provider_effect == "may_exist"
+
+
+def test_rich_media_preserves_plain_siblings_and_nested_inline_text(tmp_path, monkeypatch):
+    profile = _profile()
+    payload, _ = _rich_media_payload(profile, tmp_path, monkeypatch)
+    plain = payload.expected_plain_text
+    response = _rich_result(payload)
+    response["result"]["rich_message"]["blocks"] = [
+        {
+            "type": "paragraph",
+            "text": [
+                plain[:4],
+                {
+                    "type": "bold",
+                    "text": [plain[4:8], {"type": "url", "url": "https://example.org", "text": plain[8:11]}],
+                },
+                plain[11:],
+            ],
+        },
+        {"type": "photo", "photo": [{"file_id": "opaque"}]},
+    ]
+    with _client(response) as client:
+        receipt = send_rich_media_message_once(
+            profile, _target(profile), payload, token="test-token", client=client, now=NOW
+        )
+    assert receipt.message_id == 79
+    assert receipt.provider_effect == "verified"
+
+
+@pytest.mark.parametrize("extra", ["unreviewed-text", {"type": "unknown"}, None, 123])
+def test_rich_mismatch_preserves_only_unverified_identity_not_text(extra):
+    profile = _profile()
+    payload = _rich_payload(profile)
+    response = _rich_result(payload)
+    response["result"]["rich_message"]["blocks"][0]["text"].append(extra)
+    with _client(response) as client, pytest.raises(TelegramApiError, match="unverified_message_id=79") as err:
+        send_rich_message_once(profile, _target(profile), payload, token="test-token", client=client, now=NOW)
+    assert err.value.provider_effect == "may_exist"
+    assert not err.value.retryable
+    assert "unreviewed-text" not in str(err.value)
+    if isinstance(extra, str):
+        assert "returned_sha256=" in str(err.value)
+
+
+def test_wrong_chat_never_yields_rich_reconciliation_id():
+    profile = _profile()
+    response = _rich_result(_rich_payload(profile))
+    response["result"]["chat"]["id"] = CHAT_ID - 1
+    with _client(response) as client, pytest.raises(TelegramApiError) as err:
+        send_rich_message_once(
+            profile, _target(profile), _rich_payload(profile), token="test-token", client=client, now=NOW
+        )
+    assert "unverified_message_id" not in str(err.value)
+    assert err.value.provider_effect == "may_exist"

@@ -75,7 +75,7 @@ def test_scheduled_admission_compares_in_state_release_not_ledger(tmp_path: Path
         f"""#!{sys.executable}
 import json, os, sys
 if len(sys.argv) >= 3 and sys.argv[1] == "-m" and sys.argv[2] == "video_channel_manager.telegram_publication_freshness":
-    print(json.dumps({{"requires_writer": True, "eligible": True, "publication_id": {release.items[0].publication_id!r}}}))
+    print(os.environ.get("TEST_ADMISSION") or json.dumps({{"requires_writer": True, "reconciliation_required": False, "eligible": True, "publication_id": {release.items[0].publication_id!r}}}))
     raise SystemExit(0)
 os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
 """,
@@ -104,6 +104,26 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
     )
     assert ok.returncode == 0, ok.stderr + ok.stdout
     assert "requires_writer=true" in out_file.read_text(encoding="utf-8")
+
+    for action, error in [
+        ({"requires_writer": True, "reconciliation_required": True}, "requires receipt reconciliation"),
+        (
+            {"requires_writer": True, "reconciliation_required": False, "reason": "publication_too_stale"},
+            "slot expired",
+        ),
+        ({"requires_writer": "true"}, "invalid scheduled admission"),
+    ]:
+        out_file.write_text("", encoding="utf-8")
+        blocked = subprocess.run(
+            ["bash", "-e", "-c", script],
+            cwd=ROOT,
+            env={**run_env, "TEST_ADMISSION": json.dumps(action)},
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert blocked.returncode != 0 and error in blocked.stderr
+        assert "requires_writer=true" not in out_file.read_text(encoding="utf-8")
 
     # Negative control: mutated in-state release copy must return requires_writer=false.
     in_state_release.write_text("{}\n", encoding="utf-8")
