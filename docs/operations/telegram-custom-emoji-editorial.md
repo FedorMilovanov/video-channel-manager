@@ -6,6 +6,8 @@ The [shared registry](telegram-custom-emoji-registry.json) is an optional editor
 
 [Перо и лира](telegram-emoji-art/ink-and-lyre/index.json) contains nine motifs. Each has three native vector animations ([Линия](telegram-emoji-art/ink-and-lyre/line), [Оттиск](telegram-emoji-art/ink-and-lyre/cut), [Дуэт](telegram-emoji-art/ink-and-lyre/duet)) plus an enamel version in [animated WebM](telegram-emoji-art/ink-and-lyre/animated) and [static WebP](telegram-emoji-art/ink-and-lyre/static). Choose one visual treatment for a post. The vector files use 512 × 512 at 60 fps for 2.4 seconds. The enamel files use 100 × 100, with silent video at 30 fps for 2.8 seconds.
 
+[Дуэт · 02](telegram-emoji-art/duet-2/index.json) adds two sets of native 2.4-second loops. The [ГБ folder](telegram-emoji-art/duet-2/gb) includes reactions, editorial cues and symbols of faith. [The Legendary Poet](telegram-emoji-art/duet-2/tlp) includes the hood, raven, maple leaf, music and film motifs. Look up the project and intended use before choosing a sign. Portraits based on the owner’s production art stay in the private preview package.
+
 All files are unpublished editorial assets. The suggested Unicode associations are for review only. The index records local file digests and contains no Telegram IDs. Only after a separately authorized upload can a confirmed Telegram ID, pack and actual fallback enter the shared registry. Never pass a local key or file hash to a renderer as an ID. See [Telegram’s emoji specifications](https://core.telegram.org/stickers).
 
 ## Choosing an icon

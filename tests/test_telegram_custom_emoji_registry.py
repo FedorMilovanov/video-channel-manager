@@ -98,3 +98,36 @@ def test_original_emoji_artwork_is_complete_and_separate_from_telegram_ids() -> 
                 assert data.startswith(b"\x1a\x45\xdf\xa3") and len(data) <= 256 * 1024
             else:
                 assert data.startswith(b"RIFF") and data[8:12] == b"WEBP"
+
+
+def test_duet_project_collections_are_distinct_unpublished_vector_loops() -> None:
+    root = REGISTRY.parent / "telegram-emoji-art/duet-2"
+    index = json.loads((root / "index.json").read_text(encoding="utf-8"))
+    assert index["status"] == "unpublished"
+    assert index["provider_write_performed"] is False
+    assert "custom_emoji_id" not in json.dumps(index)
+    assert {row["project"] for row in index["items"]} == set(index["projects"]) == {"gb", "tlp"}
+    seen = set()
+    hashes = set()
+    listed = set()
+    for row in index["items"]:
+        project, key = row["project"], row["key"]
+        assert re.fullmatch(r"[a-z]+(?:-[a-z]+)*", key)
+        assert (project, key) not in seen
+        seen.add((project, key))
+        assert all(row[field].strip() for field in ("title", "role", "example", "suggested_emoji"))
+        file = row["files"]["duet"]
+        assert re.fullmatch(rf"{project}/[0-9]+-{key}\.tgs", file["path"])
+        listed.add(file["path"])
+        data = (root / file["path"]).read_bytes()
+        assert len(data) == file["bytes"] <= 64 * 1024
+        digest = hashlib.sha256(data).hexdigest()
+        assert digest == file["sha256"] and digest not in hashes
+        hashes.add(digest)
+        doc = json.loads(gzip.decompress(data))
+        assert (doc["tgs"], doc["w"], doc["h"], doc["fr"]) == (1, 512, 512, 60)
+        assert doc["nm"] == f"{project}-{key}"
+        assert 0 < doc["op"] - doc["ip"] <= 3 * doc["fr"]
+        assert not doc["assets"] and doc["layers"]
+        assert all(layer["ty"] == 4 and layer["shapes"] for layer in doc["layers"])
+    assert listed == {path.relative_to(root).as_posix() for path in root.rglob("*.tgs")}
