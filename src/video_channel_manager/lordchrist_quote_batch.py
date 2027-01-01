@@ -73,14 +73,29 @@ QUOTE_SLOT_CRONS: dict[ScheduledSlot, frozenset[str]] = {
     "midday": frozenset({"0 12 * * *", "23 12 * * *"}),
     "evening": frozenset({"0 17 * * *", "23 17 * * *"}),
 }
-# Exact canonical schedule expressions declared in lordchrist-quote-v6-publisher.yml.
-# Separates trigger provenance (event came from this workflow's schedule) from live
-# slot eligibility (resolve_quote_slot(now) + require_quote_send_window + calendar),
-# so a +6h delayed cron landing inside an open slot is not falsely discarded.
+# Delayed regular ticks evaluate the currently open, reviewed card. Additional
+# probes for long scheduler lag are narrower and cannot cross into another slot.
+BATCH_WINDOW_PROBES: dict[str, ScheduledSlot] = {
+    "31 23 * * *": "morning",
+    "19 0 * * *": "morning",
+    "31 9 * * *": "evening",
+    "47 10 * * *": "evening",
+}
 CANONICAL_BATCH_SCHEDULE_CRONS: frozenset[str] = frozenset().union(
     *QUOTE_SLOT_CRONS.values(),
     {"7 1 * * *", "37 3 * * *", "13 5 * * *", "0 10 * * *"},
+    BATCH_WINDOW_PROBES,
 )
+
+
+def batch_trigger_matches(trigger: str | None, slot: ScheduledSlot) -> bool:
+    """Check provenance and scope only. The live calendar and state still decide eligibility."""
+    return (
+        trigger is not None
+        and trigger in CANONICAL_BATCH_SCHEDULE_CRONS
+        and BATCH_WINDOW_PROBES.get(trigger, slot) == slot
+    )
+
 
 _SLOT_ORDER: tuple[ScheduledSlot, ...] = ("morning", "midday", "evening")
 _HEX40 = re.compile(r"^[0-9a-f]{40}$")

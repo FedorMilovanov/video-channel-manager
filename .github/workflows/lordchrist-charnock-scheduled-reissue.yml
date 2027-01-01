@@ -7,6 +7,8 @@ on:
     # Early UTC pre-fire attempts absorb measured ~+6h GitHub cron delivery lag
     # (03:07 UTC + 6h = 09:07 UTC = 12:07 MSK). Pre-window runs exit 0 cleanly
     # with no provider effect; only 12:05-13:59 MSK can ever send.
+    # Covers longer delivery lag on the same approved Tuesday or Friday only.
+    - cron: "47 1 * * 2,5"
     - cron: "7 3 * * 2,5"
     - cron: "37 4 * * 2,5"
     - cron: "13 6 * * 2,5"

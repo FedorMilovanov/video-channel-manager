@@ -21,7 +21,7 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from video_channel_manager.lordchrist_quote_batch import (
-    CANONICAL_BATCH_SCHEDULE_CRONS,
+    batch_trigger_matches,
     QuoteBatchActivation,
     QuoteBatchCalendar,
     QuoteBatchLedger,
@@ -2830,7 +2830,7 @@ def _send_committed_batch(
             raise ValueError("manual batch trigger is owner-only")
         expected_event = "workflow_dispatch"
     else:
-        if os.environ.get("BATCH_TRIGGER_SCHEDULE") not in CANONICAL_BATCH_SCHEDULE_CRONS:
+        if not batch_trigger_matches(os.environ.get("BATCH_TRIGGER_SCHEDULE"), envelope.scheduled_slot):
             raise ValueError("batch dispatch trigger does not match the canonical workflow schedule")
         expected_event = "schedule"
     expected_env = {
@@ -3224,7 +3224,7 @@ def initialize_batch_ledger(
         # calendar item, not inferred from a missing successor file.
         now = utc_now()
         slot = resolve_quote_slot(now)
-        if slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in CANONICAL_BATCH_SCHEDULE_CRONS:
+        if slot is None or not batch_trigger_matches(os.environ.get("BATCH_TRIGGER_SCHEDULE"), slot):
             raise ValueError("scheduled batch initialization requires the exact open slot trigger")
         selection = _strict_next(now)
         if selection.publication_id != context.queue.posts[0].publication_id:
@@ -3267,7 +3267,7 @@ def initialize_batch_ledger(
     if automatic:
         now = utc_now()
         slot = resolve_quote_slot(now)
-        if slot is None or os.environ.get("BATCH_TRIGGER_SCHEDULE") not in CANONICAL_BATCH_SCHEDULE_CRONS:
+        if slot is None or not batch_trigger_matches(os.environ.get("BATCH_TRIGGER_SCHEDULE"), slot):
             raise ValueError("scheduled batch initialization slot expired before state write")
         selected = _strict_next(now)
         if selected.publication_id != context.queue.posts[0].publication_id:
@@ -3581,7 +3581,7 @@ def run_scheduled_batch(
     current_slot = resolve_quote_slot(now)
     if current_slot is None:
         return {"sent": False, "status": "closed", "reason": "no planned batch slot is currently open"}
-    if not manual_owner_trigger and os.environ.get("BATCH_TRIGGER_SCHEDULE") not in CANONICAL_BATCH_SCHEDULE_CRONS:
+    if not manual_owner_trigger and not batch_trigger_matches(os.environ.get("BATCH_TRIGGER_SCHEDULE"), current_slot):
         return {"sent": False, "status": "closed", "reason": "trigger does not match the canonical workflow schedule"}
     hint = preview_batch_schedule(root, now=now, github_get=github_get, github_token=github_token)
     if hint["status"] != "candidate":

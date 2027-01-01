@@ -14,7 +14,7 @@ def _cron_triggers(filename: str) -> list[str]:
 
 
 def test_only_charnock_reissue_owns_tuesday_friday_midday_schedule() -> None:
-    prefire_triggers = ["7 3 * * 2,5", "37 4 * * 2,5", "13 6 * * 2,5"]
+    prefire_triggers = ["47 1 * * 2,5", "7 3 * * 2,5", "37 4 * * 2,5", "13 6 * * 2,5"]
     approved_triggers = ["5 9 * * 2,5", "11 9 * * 2,5", "37 9 * * 2,5", "11 10 * * 2,5"]
     expected_send_triggers = [*prefire_triggers, *approved_triggers]
     assert _cron_triggers("lordchrist-charnock-scheduled-reissue.yml") == [*expected_send_triggers, "19 8 * * *"]
@@ -200,3 +200,15 @@ def test_operational_docs_reflect_merged_v4_without_claiming_delivery() -> None:
     assert "contains no admitted successor activation/queue/review package" not in publisher_runbook
     assert "no real V2 package is admitted" not in publisher_runbook
     assert "These local changes are not evidence" not in publisher_runbook
+
+
+def test_tuesday_friday_windows_cover_long_delays_without_counting_readback() -> None:
+    triggers = _cron_triggers("lordchrist-charnock-scheduled-reissue.yml")
+    minutes = []
+    for cron in triggers:
+        minute, hour, _, _, weekdays = cron.split()
+        if weekdays == "2,5":
+            minutes.append(60 * int(hour) + int(minute))
+    # Moscow 12:05–14:00, allowing five minutes before closing.
+    for lag in range(375, 496):
+        assert any(9 * 60 + 5 <= start + lag < 11 * 60 - 5 for start in minutes), lag

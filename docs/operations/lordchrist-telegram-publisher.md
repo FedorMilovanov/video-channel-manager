@@ -293,24 +293,30 @@ GitHub `schedule` работает только на default branch и испо�
 
 ## Quote successor batch — scheduled wiring and stop conditions
 
-The quote-v6 publisher workflow contains a successor-batch lane sharing the
-`lordchrist-telegram-publisher` concurrency group with V6. The existing 07:00
-UTC trigger covers the 10:00 MSK morning window; the existing 12:00 UTC trigger
-covers 15:00 MSK midday for an activated batch; the added 17:00 UTC trigger
-covers 20:00 MSK evening. Midday is a no-op unless the reviewed calendar
-assigns that slot. A first or final calendar day can contain one morning or
-evening card if only one accepted card or one remaining window is available;
-midday is never a standalone or second slot. This is a future plan, not permission
-to move or backfill an already missed card. Batch-only half-open dispatch windows are 10:00–11:00,
-15:00–16:00 and 20:00–21:00 Moscow time. The actual cron event must also be
-either its anchor or the same-slot offset attempt (07:00/07:23, 12:00/12:23,
-17:00/17:23 UTC respectively). The offset attempts are only additional opportunities,
-not a guarantee: GitHub may delay or drop all events. A delayed event cannot
-dispatch a different slot. The writer rechecks the trigger after the shared lock
-and before provider send; a verified or uncertain outcome is never replayed.
-Events outside their window are closed, not replayed as a missed slot. These
-limits do not change the legacy V6 sender's windows. With no batch activation,
-new batch-only events do not invoke V6 and pre-existing V6 triggers keep their behavior.
+The quote-v6 workflow shares the `lordchrist-telegram-publisher` lock and the
+protected ledger with the other channel writers. A regular scheduled event
+may arrive late. Its cron expression proves its origin. The live Moscow clock,
+reviewed calendar and strict-next card determine what is due. The windows are
+10:00–11:00, 15:00–16:00 and 20:00–21:00, exclusive of the closing minute.
+Midday requires an explicitly reviewed third card. A missed earlier card
+continues to block its successor. Never carry it forward or replay an uncertain send.
+
+Four additional UTC checks cover long delays between the nominal trigger and
+the first admission job. The previous day's 23:31 and the same day's 00:19
+apply only to the morning window. The 09:31 and 10:47 checks apply only to
+the evening window. Each stops outside its assigned window before successor
+preparation. Inside the window it can only check an existing activation and
+use the usual serialized batch path. It cannot fall back to V6. The writer
+rechecks the probe's window on entry, at automatic ledger initialization and
+before dispatch. A valid trigger alone grants no permission to publish.
+
+On the 31 December 2026 UTC schedule, 18 observed quote and quiz admission
+starts lagged the corresponding cron times by 6 h 27 min to 8 h 12 min.
+For example, see runs [53038232865](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/53038232865)
+and [53000669311](https://github.com/FedorMilovanov/video-channel-manager/actions/runs/53000669311).
+Regression tests shift every tick by each whole minute from 6 h 15 min to
+8 h 15 min and require at least five minutes left before closing. Real events
+can be dropped or delayed independently. Only protected receipts establish delivery.
 
 The read-only admission is only a hint. Under the shared lock the batch writer
 re-reads the exact activation, queue, calendar, protected ledgers,
