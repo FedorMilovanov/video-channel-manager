@@ -623,8 +623,29 @@ def test_slot_watch_advances_to_bound_protected_quiz_only_after_terminal_main(mo
     first, second = [
         watch.load_release(directory / f"lordchrist-quiz-series-{v}-runtime.json") for v in ("05-v2", "06")
     ]
-    old, active = map(watch.generic.initialize_ledger, (first, second))
-    watch.generic.skip_expired_pending(first, old, now=now)
+
+    # Model the protected records as data. The observer never opens a ledger
+    # through the publisher, including when S06 needs sequential admission.
+    def snapshot(release):
+        return watch.generic.GenericPublicationLedger(
+            schema_name="video-channel-manager.telegram-generic-publication-ledger",
+            schema_version=1,
+            release_digest=release.digest,
+            release_id=release.release_id,
+            project_key=release.project_key,
+            channel_username=release.channel_username,
+            profile_sha256=release.profile_sha256,
+            entries={
+                item.publication_id: watch.generic.GenericLedgerEntry(
+                    publication_id=item.publication_id,
+                    provider_payload_sha256=item.payload.provider_payload_sha256,
+                )
+                for item in release.items
+            },
+        )
+
+    old, active = snapshot(first), snapshot(second)
+    monkeypatch.setattr(watch.generic, "initialize_ledger", lambda *_a, **_kw: pytest.fail("unexpected writer"))
     pointer = json.loads((directory / "active-series.json").read_text(encoding="utf-8"))
     pointer.update(series_id="lordchrist-quiz-series-06", release_digest=active.release_digest)
 
@@ -648,6 +669,11 @@ def test_slot_watch_advances_to_bound_protected_quiz_only_after_terminal_main(mo
         return old.model_dump_json() if "05-ledger" in path else active.model_dump_json()
 
     monkeypatch.setattr(watch, "_get", get)
+    monkeypatch.setattr(watch, "_created_runs", lambda *_a: [])
+    before = watch.observe("quiz", SHA, now)
+    assert before["publication_id"] == first.items[0].publication_id
+    assert before["status"] == "expired_pending"
+    watch.generic.skip_expired_pending(first, old, now=now)
     result = watch.observe("quiz", SHA, now)
     assert result["release_id"] == second.release_id
     assert result["publication_id"] == second.items[0].publication_id

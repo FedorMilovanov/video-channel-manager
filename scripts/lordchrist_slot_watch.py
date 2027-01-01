@@ -262,28 +262,36 @@ def _batch_slot(sha: str, now: datetime) -> dict:
             raise ValueError("future receipt")
     active = snapshots[-1]
     result = {"release_id": active.queue.release_id, "activation_source": active.activation_source}
+    windows = active.windows()
     if active.ledger is None:
-        pid = active.queue.posts[0].publication_id
-        start, end = active.windows()[pid]
-        return dict(
-            result,
-            status="unknown",
+        # The writer can initialize a protected ledger at the first due slot.
+        # The signed calendar is useful before then, but supplies no receipts.
+        result.update(
             reason="activation_without_ledger",
             stock={"status": "unknown"},
-            publication_id=pid,
-            opens=start.isoformat(),
-            deadline=end.isoformat(),
             planned_count=len(active.queue.posts),
         )
-    result["stock"] = _quote_stock(active.ledger)
-    for post in active.queue.posts:
-        entry = active.ledger.entries[post.publication_id]
-        if entry.state in {"published", "skipped"}:
-            continue
-        if entry.state != "pending" or result["stock"]["status"] == "unknown":
-            return dict(result, status="blocked", publication_id=post.publication_id)
-        start, end = active.windows()[post.publication_id]
-        return dict(result, publication_id=post.publication_id, start=start, end=end)
+    else:
+        result["stock"] = _quote_stock(active.ledger)
+    for index, post in enumerate(active.queue.posts):
+        pid = post.publication_id
+        if active.ledger is not None:
+            entry = active.ledger.entries[pid]
+            if entry.state in {"published", "skipped"}:
+                continue
+            if entry.state != "pending" or result["stock"]["status"] == "unknown":
+                return dict(result, status="blocked", publication_id=pid)
+        start, end = windows[pid]
+        if now >= end and index + 1 < len(active.queue.posts):
+            # A missed strict head can also hold the next planned card.
+            successor = active.queue.posts[index + 1].publication_id
+            opens, deadline = windows[successor]
+            result["next_planned"] = {
+                "publication_id": successor,
+                "opens": opens.astimezone(MOSCOW).isoformat(),
+                "deadline": deadline.astimezone(MOSCOW).isoformat(),
+            }
+        return dict(result, publication_id=pid, start=start, end=end)
     return dict(result, status="complete")
 
 
@@ -348,14 +356,21 @@ def observe(lane: str, sha: str, now: datetime) -> dict:
         "opens": start.astimezone(MOSCOW).isoformat(),
         "deadline": end.astimezone(MOSCOW).isoformat(),
     }
-    for key in ("release_id", "activation_source"):
+    for key in ("release_id", "activation_source", "next_planned", "planned_count", "reason"):
         if key in slot:
             result[key] = slot[key]
     if lane == "quote":
         result["stock"] = slot["stock"]
     else:
         result["recovery"] = slot["recovery"]
-    result.update(_window_signal(lane, start, end, now))
+    if slot.get("reason") == "activation_without_ledger":
+        # Report run coverage for the reviewed first window, including the
+        # last-hour alarm. Never count the row as pending, expired or published.
+        result.update(status="unknown", window_closed=now >= end)
+        if now >= start + GRACE:
+            result.update(_run_coverage(lane, start, end, now))
+    else:
+        result.update(_window_signal(lane, start, end, now))
     return result
 
 
@@ -363,7 +378,13 @@ def _window_signal(lane: str, start: datetime, end: datetime, now: datetime) -> 
     """Only for a bound pending slot. A scheduled run is never a receipt."""
     if now < start + GRACE:
         return {"status": "not_due" if now < start else "grace"}
-    result: dict = {"status": "expired_pending" if now >= end else "pending_without_receipt"}
+    return dict(
+        _run_coverage(lane, start, end, now), status="expired_pending" if now >= end else "pending_without_receipt"
+    )
+
+
+def _run_coverage(lane: str, start: datetime, end: datetime, now: datetime) -> dict:
+    result: dict = {}
     try:
         runs = _created_runs(lane, start, end, now)
     except READ_ERRORS:

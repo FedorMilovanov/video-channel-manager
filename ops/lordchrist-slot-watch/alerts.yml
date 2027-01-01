@@ -47,13 +47,13 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: 'Quote V6: осталось карточек — {{ $value }}. Подготовить следующую серию к проверке, не запускать автоматически.'
+          summary: 'Запас цитат в активной серии — {{ $value }}. Подготовьте следующую серию к проверке.'
       - alert: VcmQuizRecoveryOpen
         expr: vcm_slot_recovery_open{job="vcm-slot-watch",lane="quiz"} > 0
         labels:
           severity: warning
         annotations:
-          summary: 'Quiz S04: незакрытых карточек — {{ $value }}. Сверить recovery.items и решения владельца. Не повторять отправку.'
+          summary: 'В активной серии викторин осталось открытых карточек — {{ $value }}. Сверить recovery.items и решения владельца. Не повторять отправку.'
       # These are observations, not predictions of expiry. Keep the existing warning
       # independent so a missing new series or an older exporter cannot hide a slot.
       - alert: VcmSlotNoCreation

@@ -1,7 +1,7 @@
 """Offline cross-version checks. No production state or credentials needed."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from test_lordchrist_quote_batch import _make_batch_ledger, _make_terminal_v6_ledger
@@ -91,7 +91,8 @@ def test_watch_and_report_use_same_verified_protected_successor(chain, tmp_path,
     assert lanes["quote_v9"]["pending"] == 5
     assert lanes["quote_v10"] == {"source_status": "not_activated"}
     del chain[HEAD]
-    latest = watch._batch_slot(SHA, NOW)
+    monkeypatch.setattr(watch, "_created_runs", lambda *_a: [])
+    latest = watch.observe("quote", SHA, NOW)
     assert latest["reason"] == "activation_without_ledger"
     assert latest["stock"] == {"status": "unknown"}
     waiting = backlog._quote_lanes(tmp_path, SHA, NOW.date())["quote_v9"]
@@ -99,6 +100,40 @@ def test_watch_and_report_use_same_verified_protected_successor(chain, tmp_path,
     del chain[batch_path(8, "publication-ledger")]
     assert watch.observe("quote", SHA, NOW)["status"] == "unknown"
     assert backlog._quote_lanes(tmp_path, SHA, NOW.date())["quote_v7"]["source_status"] == "quote_chain_unresolved"
+
+
+@pytest.mark.parametrize("runs, risk", [([], "no_creation"), ([41], "run_unconfirmed"), (None, "coverage_unknown")])
+def test_first_window_without_ledger_tracks_runs_but_never_invents_stock(chain, tmp_path, monkeypatch, runs, risk):
+    del chain[HEAD]
+    monkeypatch.setattr(watch, "ROOT", tmp_path)
+    monkeypatch.setattr(watch, "_state_files", lambda _sha: set(chain))
+    monkeypatch.setattr(watch, "_get", lambda path: chain[watch.Path(path[9:].split("?")[0])].decode())
+    batch = quote_snapshots(tmp_path, chain, chain.__getitem__)[-1]
+    first, following = batch.queue.posts[:2]
+    start, end = batch.windows()[first.publication_id]
+    calls = []
+
+    def history(lane, opens, deadline, now):
+        calls.append((lane, opens, deadline))
+        if runs is None:
+            raise ValueError("partial response")
+        return runs
+
+    monkeypatch.setattr(watch, "_created_runs", history)
+    early = watch.observe("quote", SHA, start + watch.GRACE - timedelta(seconds=1))
+    assert early["status"] == "unknown" and "coverage" not in early and not calls
+    assert early["planned_count"] == 6 and early["window_closed"] is False
+    due = watch.observe("quote", SHA, start + watch.GRACE)
+    assert due["publication_id"] == first.publication_id and due["last_hour_risk"] == risk
+    assert due["status"] == "unknown" and watch.incomplete(due)
+    assert due["stock"] == {"status": "unknown"} and "next_planned" not in due
+    assert calls == [("quote", start, end)]
+    elapsed = watch.observe("quote", SHA, end)
+    assert elapsed["status"] == "unknown" and elapsed["window_closed"] is True
+    assert "last_hour_risk" not in elapsed and elapsed["publication_id"] == first.publication_id
+    assert elapsed["next_planned"]["publication_id"] == following.publication_id
+    assert elapsed["next_planned"]["opens"] == batch.windows()[following.publication_id][0].isoformat()
+    assert HEAD not in chain
 
 
 @pytest.mark.parametrize(
