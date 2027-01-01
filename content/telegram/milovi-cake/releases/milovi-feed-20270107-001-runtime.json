@@ -1,0 +1,43 @@
+{
+  "schema_name": "video-channel-manager.telegram-release-queue",
+  "schema_version": 1,
+  "release_id": "milovi-feed-20270107-001",
+  "project_key": "milovi-cake",
+  "channel_username": "@MiloviCake",
+  "profile_sha256": "sha256:f1fe9e669895c553264e6127ec0d3495ffc794930616661982c786139082fbdc",
+  "timezone": "Europe/Moscow",
+  "daily_verified_limit": 2,
+  "target_binding_sha256": "sha256:741a8b4b54d785976236c6f15ed5d82cc9ad46aeb96a80cf372f22c421ba047c",
+  "chat_id": -1002215328390,
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "release_authorized": true,
+  "reviewed_candidate_sha256": "sha256:7f2696de893e23055abd532e4a5f8ca87c8e82adab6caa8cc247b6d839d4afc8",
+  "reviewed_publication_id": "milovi-feed-20270107-001",
+  "reviewed_by": "Milovi Cake owner, explicit 2027-01-01 approval for one screened silent portfolio video daily at 19:00 MSK",
+  "reviewed_at": "2027-01-01T03:25:00+03:00",
+  "items": [
+    {
+      "sequence": 1,
+      "publication_id": "milovi-feed-20270107-001",
+      "scheduled_at": "2027-01-07T19:00:00+03:00",
+      "source_sha256": "sha256:53a6f2adb50bc4aff4a57680dd12f17ac2f300603e526fa425c8a2c3779ef31e",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-video-payload",
+        "schema_version": 1,
+        "project_key": "milovi-cake",
+        "channel_username": "@MiloviCake",
+        "publication_id": "milovi-feed-20270107-001",
+        "profile_sha256": "sha256:f1fe9e669895c553264e6127ec0d3495ffc794930616661982c786139082fbdc",
+        "provider_payload_sha256": "sha256:7407a51f3cc38b1acf9461e1d9ecacfec53ae15116726b3812e33c6b529588fa",
+        "caption": "Поздравление под лентой\n\nСначала на торте видно только слово «Ты». Потяните за край бордовой ленты, и под цветами откроется продолжение поздравления.\n\nДругие работы Milovi Cake — https://milovicake.ru/\n\n#MiloviCake #ТортССюрпризом #ТортыСПб",
+        "media_path": ".runtime/milovi-telegram-feed/milovi-feed-20270107-001/milovi-v05-muted.mp4",
+        "media_sha256": "sha256:53a6f2adb50bc4aff4a57680dd12f17ac2f300603e526fa425c8a2c3779ef31e",
+        "media_byte_size": 2645565,
+        "media_filename": "milovi-v05-muted.mp4",
+        "media_mime_type": "video/mp4",
+        "supports_streaming": true
+      }
+    }
+  ]
+}

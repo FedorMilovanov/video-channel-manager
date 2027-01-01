@@ -8,6 +8,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -44,6 +45,7 @@ VIDEO_ARTIFACT_REPOSITORY = "FedorMilovanov/video-channel-manager"
 VIDEO_ARTIFACT_REF = "agent/milovi-video-accepted-73c578eff825"
 VIDEO_EVIDENCE_SHA256 = "sha256:73c578eff82563300c463361bd3998caeba8a083ce0de4ed29cc271617dfd6ae"
 MUTED_VIDEO_VARIANTS_PATH = Path("content/telegram/milovi-cake/accepted-video-variants-2026-11.json")
+VIDEO_REVIEWS_PATH = RELEASE_ROOT / "video-reviews.json"
 MUTED15_EDITORIAL_PLAN_PATH = Path("content/telegram/milovi-cake/november-muted15-editorial-plan-20261106.json")
 MUTED15_PUBLICATION_IDS = frozenset(
     {
@@ -524,6 +526,47 @@ def validate_retired_bundle(publication_id: str) -> dict[str, Any]:
     }
 
 
+def _reviewed_video(
+    release: GenericReleaseQueue,
+    video: MiloviFeedMutedVideoBinding | MiloviFeedAdditionalMutedVideoBinding,
+) -> dict[str, Any] | None:
+    """Keep the original variant registry frozen. A new review applies to exactly one release."""
+    if release.release_id in MUTED15_PUBLICATION_IDS or release.release_id in {
+        "milovi-feed-20261107-002",
+        "milovi-feed-20261124-001",
+    }:
+        return None
+    reviews = _read_json(VIDEO_REVIEWS_PATH)
+    if reviews.get("channel_username") != CHANNEL_USERNAME or reviews.get("project_key") != PROJECT_KEY:
+        raise ValueError("Milovi video review target mismatch")
+    row = reviews["releases"].get(release.release_id)
+    if row is None:
+        return None
+    if not isinstance(row, dict):
+        raise ValueError("Invalid Milovi video review entry")
+    item = release.items[0]
+    canonical_candidate = Path(video.candidate_path).read_text(encoding="utf-8").encode("utf-8")
+    source_id = row["source_publication_id"]
+    source = load_release(exact_paths(source_id)["release"])
+    if (
+        source_id == release.release_id
+        or source.release_id != source_id
+        or source.chat_id != release.chat_id
+        or len(source.items) != 1
+        or not isinstance(source.items[0].payload, GenericVideoPayload)
+        or source.items[0].payload.media_sha256 != video.artifact_sha256
+        or row.get("media_sha256") != video.artifact_sha256
+        or row.get("release_digest") != release.digest
+        or row.get("candidate_sha256") != _sha256_bytes(canonical_candidate)
+        or row.get("scheduled_at") != item.scheduled_at.isoformat()
+        or row.get("media_id") != video.media_id
+        or row.get("duplicate_clearance_verified") is not True
+        or row.get("source_visual_rights_verified") is not True
+    ):
+        raise ValueError("Milovi video review does not match the exact candidate, source or release")
+    return row
+
+
 def validate_bundle(
     publication_id: str,
     *,
@@ -669,6 +712,18 @@ def validate_bundle(
                 or candidate.get("accepted_video", {}).get("artifact_git_blob_sha1") != video.artifact_git_blob_sha1
             ):
                 raise ValueError("Milovi muted candidate lacks exact audio-free source binding")
+            review = _reviewed_video(release, video)
+            if review is not None:
+                guards = candidate.get("editorial_guards")
+                if (
+                    not isinstance(guards, dict)
+                    or guards.get("source_visual_rights_verified") is not True
+                    or guards.get("historical_duplicate_reconciliation_required") is not False
+                    or candidate.get("scheduled_at") != item.scheduled_at.isoformat()
+                ):
+                    raise ValueError("Milovi video review contradicts the candidate")
+            elif isinstance(video, MiloviFeedMutedVideoBinding) and publication_id != "milovi-feed-20261107-002":
+                muted_variant_editorial_blockers.append("historical_duplicate_reconciliation_pending")
             if isinstance(video, MiloviFeedAdditionalMutedVideoBinding):
                 if candidate.get("source", {}).get("parent_sha256") != accepted.get("source_sha256") or accepted.get(
                     "source_video_stream_sha256"
@@ -715,7 +770,7 @@ def validate_bundle(
                     ):
                         muted_variant_editorial_blockers.append("source_visual_rights_not_verified")
                     if (
-                        accepted.get("historical_duplicates_reconciled") is not True
+                        (review is None and accepted.get("historical_duplicates_reconciled") is not True)
                         or not isinstance(editorial_guards, dict)
                         or editorial_guards.get("historical_duplicate_reconciliation_required") is not False
                         or (plan_item is not None and plan_item.get("duplicate_clearance_verified") is not True)
@@ -921,6 +976,49 @@ def _require_inventory(index: MiloviFeedIndex, directory: Path) -> None:
         raise ValueError("duplicate Milovi feed message_id")
 
 
+def _check_video_history(release: GenericReleaseQueue, index: MiloviFeedIndex, state_checkout: Path) -> None:
+    """Recheck the original protected slot, all effects and the Moscow day under the writer lock."""
+    item = release.items[0]
+    if not isinstance(item.payload, GenericVideoPayload):
+        return
+    reviews = _read_json(VIDEO_REVIEWS_PATH)
+    review = reviews["releases"].get(release.release_id)
+    if review is not None:
+        baseline = set(reviews["baseline_publication_ids"])
+        if not baseline.issubset(index.entries):
+            raise ValueError("Milovi video recovery requires the complete protected baseline")
+        for original, message_id in reviews["baseline_receipts"].items():
+            if original not in baseline or index.entries[original].message_id != message_id:
+                raise ValueError("Milovi historical receipt changed; reconcile without replay")
+        source_id = review["source_publication_id"]
+        if source_id not in index.entries:
+            raise ValueError("Milovi video recovery lacks its original ledger")
+        require_never_attempted_pending(source_id, state_checkout=state_checkout)
+    zone = ZoneInfo("Europe/Moscow")
+    day = item.scheduled_at.astimezone(zone).date()
+    for pid, entry in index.entries.items():
+        if pid == release.release_id:
+            continue
+        paths = exact_paths(pid)
+        other = load_release(paths["release"])
+        ledger = _bound_ledger(state_checkout / paths["ledger"], other)
+        verify_index_receipt(entry, other, ledger)
+        prior = ledger.entries[pid]
+        if prior.provider_effect == "may_exist" or prior.state in {"dispatching", "unknown"}:
+            raise ValueError("Milovi feed has an unresolved attempt; reconcile without replay")
+        if prior.state == "pending" and prior.pending_blocker():
+            raise ValueError("Milovi feed contains a pending attempt; reconcile without replay")
+        if prior.provider_effect == "verified":
+            require_raw_receipt_identifiers(pid, state_checkout=state_checkout)
+            if prior.published_at_utc is None or prior.published_at_utc.astimezone(zone).date() == day:
+                raise ValueError("Milovi feed already has a publication on this Moscow day")
+            if any(
+                isinstance(row.payload, GenericVideoPayload) and row.payload.media_sha256 == item.payload.media_sha256
+                for row in other.items
+            ):
+                raise ValueError("Milovi video was already published under another identity")
+
+
 def state_init(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
     validate_bundle(publication_id, require_release_authorized=True)
     paths = exact_paths(publication_id)
@@ -941,6 +1039,7 @@ def state_init(publication_id: str, *, state_checkout: Path) -> dict[str, Any]:
     # Never reconstruct one side as pristine when history exists on the other.
     _require_inventory(index, ledger_path.parent)
     if existing is None:
+        _check_video_history(release, index, state_checkout)
         ledger = initialize_ledger(release)
         index.entries[publication_id] = _index_entry(release, paths["ledger"])
         save_ledger(ledger_path, ledger)
@@ -975,6 +1074,8 @@ def state_check(publication_id: str, *, state_checkout: Path, require_publishabl
         or existing.provider_effect not in {"impossible", "not_dispatched", "confirmed_absent"}
     ):
         raise ValueError("channel-wide Milovi duplicate guard blocks another provider attempt")
+    if require_publishable:
+        _check_video_history(release, index, state_checkout)
     return {
         "valid": True,
         "publication_id": publication_id,

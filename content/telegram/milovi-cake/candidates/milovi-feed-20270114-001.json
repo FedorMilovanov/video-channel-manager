@@ -1,0 +1,43 @@
+{
+  "schema_name": "video-channel-manager.milovi-telegram-next-publication-candidate",
+  "schema_version": 3,
+  "project_key": "milovi-cake",
+  "owning_issue": 809,
+  "status": "provider_inert_exact_candidate",
+  "publication_authorized": false,
+  "execution_authorized": false,
+  "provider_mutation_allowed": false,
+  "publication_id": "milovi-feed-20270114-001",
+  "scheduled_at": "2027-01-14T19:00:00+03:00",
+  "timezone": "Europe/Moscow",
+  "operation": "sendVideo",
+  "media_id": "v13-muted",
+  "variant_media_id": "v13-muted",
+  "audio_removed": true,
+  "caption": "Кто прячется в торте?\n\nЗайчик выглядывает из-под розового отворота с белым бантом. Сверху добавили несколько шариков и тонкую золотистую надпись ко дню рождения.\n\nДругие работы Milovi Cake — https://milovicake.ru/\n\n#MiloviCake #ТортСФигурками #ТортыСПб",
+  "caption_sha256": "sha256:01d68a9ad7b95d98db43307342c09c4e7acae7861ca137e83e921659c03cc939",
+  "source": {
+    "repository": "FedorMilovanov/Milovi_Cake",
+    "gallery_commit": "0456427e10266bde9544f0680a475af477b0c878",
+    "gallery_blob_sha1": "63abde1e044b767ef556d868401a57475a1b28dd",
+    "title": "Видео: детский торт с зайчиком",
+    "description": "Нежный детский торт с зайчиком и цветочным декором",
+    "parent_sha256": "sha256:f1cb88f54f9f9f4f9d02cca83250d79477bdb38f2e4e9e4077979ab3e87895ad"
+  },
+  "accepted_video": {
+    "artifact_ref": "agent/milovi-video-muted15-80ee7f9fea",
+    "artifact_commit": "9331af0c6015404bfda0cd2c6392066b78dc68b3",
+    "artifact_path": "artifacts/milovi-telegram/video-muted15/milovi-v13-muted.mp4",
+    "artifact_git_blob_sha1": "244432c78d275db60eb12b71844907f2862eba6f",
+    "artifact_sha256": "sha256:935bd2e405f61ccb5399227691902056eedd4d9618225db2d2e791e52dbe30f7",
+    "artifact_byte_size": 3906023,
+    "provenance_sha256": "sha256:c62a03c876dfee047f39890d8837056a95f96d2f2a34062db7e5fa5f83ef31ba"
+  },
+  "editorial_guards": {
+    "source_visual_rights_verified": true,
+    "historical_duplicate_reconciliation_required": false,
+    "human_release_approval_required": false
+  },
+  "dispatched_to_provider": false,
+  "source_publication_id": "milovi-feed-20261119-001"
+}

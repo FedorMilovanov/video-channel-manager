@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "project_key": "milovi-cake",
+  "channel_username": "@MiloviCake",
+  "owning_issue": 809,
+  "observed_on_msk": "2027-01-01",
+  "baseline_index_git_blob": "92418dd28d97ad4870802da28862a4f8a1147c52",
+  "baseline_publication_ids": [
+    "milovi-feed-20260821-001",
+    "milovi-feed-20261106-001",
+    "milovi-feed-20261107-002",
+    "milovi-feed-20261107-003",
+    "milovi-feed-20261108-001",
+    "milovi-feed-20261109-001",
+    "milovi-feed-20261110-001",
+    "milovi-feed-20261111-001",
+    "milovi-feed-20261112-001",
+    "milovi-feed-20261113-001",
+    "milovi-feed-20261114-001",
+    "milovi-feed-20261115-001",
+    "milovi-feed-20261116-001",
+    "milovi-feed-20261117-001",
+    "milovi-feed-20261117-002",
+    "milovi-feed-20261118-001",
+    "milovi-feed-20261119-001",
+    "milovi-feed-20261120-001",
+    "milovi-feed-20261121-001",
+    "milovi-feed-20261121-002",
+    "milovi-feed-20261122-001",
+    "milovi-feed-20261124-001",
+    "milovi-feed-20261125-001"
+  ],
+  "baseline_receipts": {
+    "milovi-feed-20261106-001": 27,
+    "milovi-feed-20261107-003": 28,
+    "milovi-feed-20261124-001": 30
+  },
+  "public_history": {
+    "visible_ids": [
+      1,
+      4,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      26,
+      27,
+      29,
+      30
+    ],
+    "native_video_seconds": {
+      "13": 48,
+      "16": 59,
+      "19": 28,
+      "20": 21,
+      "30": 10
+    },
+    "visible_link_previews_with_video": [
+      6,
+      9,
+      11,
+      14
+    ],
+    "private_or_deleted_history_complete": false,
+    "notes": "Message 30 is Books (v01). The four earlier native videos are longer than every reviewed cut. The original receipt for 28 remains protected. Public history cannot exclude excerpts."
+  },
+  "review": "Each retained silent master matches the pinned variant and original ledger. Full decode and one frame per second reviewed. One Moscow evening slot per day. No catch-up. The owner approved this silent portfolio series on 1 January 2027.",
+  "excluded_media": {
+    "v06-muted": "Landscape insert with large black bands",
+    "v10-muted": "Repeated cupcake footage in the Instagram archive. Keep out of this coordinated wave.",
+    "v15-muted": "Player cutout, rights unclear"
+  },
+  "releases": {
+    "milovi-feed-20270104-001": {
+      "scheduled_at": "2027-01-04T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261111-001",
+      "media_id": "v04-muted",
+      "media_sha256": "sha256:8632cc1500bbda59c7da96c8d0a89d9a5567038df59c786a8d3622a6c729c884",
+      "duration_seconds": 9.966667,
+      "candidate_sha256": "sha256:e8baca3a29c6791bc15c5a63b7fca13f6556f1925c9c8b0ecc086f98de2dfaf8",
+      "release_digest": "sha256:c1173d5c58fed4b25dbd304b914972336eb55d616f13ea943eda9a3de98b91d1",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270105-001": {
+      "scheduled_at": "2027-01-05T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261122-001",
+      "media_id": "v16-muted",
+      "media_sha256": "sha256:0a0b0c768fb198daca554529723116f19c440bed67802beb6fc36b86b83cbec4",
+      "duration_seconds": 9.966667,
+      "candidate_sha256": "sha256:3c0cd33d92d3b8458c9e77430986549cc8b066407755f3ade3bab5253fa455e9",
+      "release_digest": "sha256:766336f8303700129558c99c471f2de29f0557fc86ff1e199f279b413eb0d7e1",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270106-001": {
+      "scheduled_at": "2027-01-06T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261116-001",
+      "media_id": "v09-muted",
+      "media_sha256": "sha256:bd9eb7d565d1a6bcc760fb9837827bc6b6a4900959a60b05bbb9f74ecf016c79",
+      "duration_seconds": 9.966667,
+      "candidate_sha256": "sha256:2918f447ff670244521c99c06656e51e98c64576010e977688a8a46f0380d1ac",
+      "release_digest": "sha256:5561f526433d51479986432684345c35fc3ed50438c5c9db03b08358cc1b29f1",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270107-001": {
+      "scheduled_at": "2027-01-07T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261112-001",
+      "media_id": "v05-muted",
+      "media_sha256": "sha256:53a6f2adb50bc4aff4a57680dd12f17ac2f300603e526fa425c8a2c3779ef31e",
+      "duration_seconds": 10.0,
+      "candidate_sha256": "sha256:fe06a80ea8bd62ad6267f102335bea03df0fd68e7b2d264fe635b29b97caac4c",
+      "release_digest": "sha256:3f03a560d7999bc40e018588ac835be19f039c9bceb5308db3a50eda0ed54455",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270108-001": {
+      "scheduled_at": "2027-01-08T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261110-001",
+      "media_id": "v03-muted",
+      "media_sha256": "sha256:016689263305ea032358cb6bf86eece0a469d3d5f755815672c6854411101bc6",
+      "duration_seconds": 9.993293,
+      "candidate_sha256": "sha256:a8cea30b7140d33d637e67ea297fc8cfaf8589c1bc6893b529adeb37f95208e6",
+      "release_digest": "sha256:339b4be5f2283af7a43e2ed00f1c0ff6514f11873d739098e3c2f316f2238bda",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270109-001": {
+      "scheduled_at": "2027-01-09T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261115-001",
+      "media_id": "v08-muted",
+      "media_sha256": "sha256:4326df7c8664224d5a9c6352f48821e81818a97678f43cb79abc7edfcc194450",
+      "duration_seconds": 10.0,
+      "candidate_sha256": "sha256:47c1b8950378297db53aeb525b062603a9b39de0409e1bbecc3337eadb321d7e",
+      "release_digest": "sha256:0bed62fdfdb0b7e64eae64cbc892480a42a50fa7cf8a1350f892e4973faafa53",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270110-001": {
+      "scheduled_at": "2027-01-10T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261109-001",
+      "media_id": "v02-muted",
+      "media_sha256": "sha256:b37ec688a7ce57b07ae89ba84a615cf5aa3db6d809a27d366751da8f3c750050",
+      "duration_seconds": 10.0,
+      "candidate_sha256": "sha256:a3b23a55c98509067738a42a92901d7f83fbc6e10f6059e6c96590c4a4e8bbb5",
+      "release_digest": "sha256:929fd27d19ac4028852211975f99c6644bf03305116446ea8fc4db23b0562624",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270111-001": {
+      "scheduled_at": "2027-01-11T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261114-001",
+      "media_id": "v07-muted",
+      "media_sha256": "sha256:37591c36a5d17ac8abe902906305a596c161e283225ce47756ba0fcb29949a88",
+      "duration_seconds": 6.866667,
+      "candidate_sha256": "sha256:6d376ff7cfde5f9a57591cac3933a188419fcf9792041b18143d3495f235d21e",
+      "release_digest": "sha256:c6e33afeead7bfd3968b9bd108afc19e0c591f5ec90f4d0e709343a510ce8f33",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270112-001": {
+      "scheduled_at": "2027-01-12T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261118-001",
+      "media_id": "v11-muted",
+      "media_sha256": "sha256:f53f1fa455e2a69166361ac0412d8ed5c4aa14afe1bed27e048f41452786518b",
+      "duration_seconds": 10.0,
+      "candidate_sha256": "sha256:f4d2031ae8a43180a3547b29cd950e33a40bedfb15f5d8f7399c600ae3b3db76",
+      "release_digest": "sha256:74580c39144631c40730bc1f2f8f3a5a3fb8c5bfd56ac071e997bbd578b9391d",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270113-001": {
+      "scheduled_at": "2027-01-13T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261120-001",
+      "media_id": "v14-muted",
+      "media_sha256": "sha256:f71a02f13319b7929f46d7abc707f49adce3518873c71ed96d45d4b76f50a31f",
+      "duration_seconds": 10.0,
+      "candidate_sha256": "sha256:0ef4b140e128f12bdd9ca6ff5c722e77f78f57cb061bb851c244f6ceec39d673",
+      "release_digest": "sha256:0d13280247fe21aaa2f554ae4646e909c48fd826ee3d706f1b173db7d40643bf",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270114-001": {
+      "scheduled_at": "2027-01-14T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261119-001",
+      "media_id": "v13-muted",
+      "media_sha256": "sha256:935bd2e405f61ccb5399227691902056eedd4d9618225db2d2e791e52dbe30f7",
+      "duration_seconds": 9.966667,
+      "candidate_sha256": "sha256:c1e5c106678703b5f3b81b870fafc839d881be0523601f1ce19a158eb9a4b893",
+      "release_digest": "sha256:76157f9bda19668b2181c449ea0dd5509d966929dc378e24e97cdf4ff8c9c955",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    },
+    "milovi-feed-20270115-001": {
+      "scheduled_at": "2027-01-15T19:00:00+03:00",
+      "source_publication_id": "milovi-feed-20261107-002",
+      "media_id": "v12-muted",
+      "media_sha256": "sha256:3b680fe94b5007daea9860eeaf16159abf17712887fa3b1714511b48b84143d7",
+      "duration_seconds": 9.966667,
+      "candidate_sha256": "sha256:4b968a829d4572ce294d8642881d54636d8ec1f45174cd8705ec24067c6da059",
+      "release_digest": "sha256:d72d2a828d4ee78e25bdbde0f6bee4ba17b3d1c459953a1b1eb4cd507b84f2d8",
+      "duplicate_clearance_verified": true,
+      "source_visual_rights_verified": true
+    }
+  }
+}

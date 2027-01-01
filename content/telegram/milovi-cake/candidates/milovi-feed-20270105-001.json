@@ -1,0 +1,43 @@
+{
+  "schema_name": "video-channel-manager.milovi-telegram-next-publication-candidate",
+  "schema_version": 3,
+  "project_key": "milovi-cake",
+  "owning_issue": 809,
+  "status": "provider_inert_exact_candidate",
+  "publication_authorized": false,
+  "execution_authorized": false,
+  "provider_mutation_allowed": false,
+  "publication_id": "milovi-feed-20270105-001",
+  "scheduled_at": "2027-01-05T19:00:00+03:00",
+  "timezone": "Europe/Moscow",
+  "operation": "sendVideo",
+  "media_id": "v16-muted",
+  "variant_media_id": "v16-muted",
+  "audio_removed": true,
+  "caption": "Луна и звёзды\n\nЗвёзды на торте разного размера. Самые крупные подняли над голубым кремом, а совсем мелкие рассыпали по бокам. Если посмотреть сбоку, за ними виден серебристый месяц.\n\nДругие работы Milovi Cake — https://milovicake.ru/\n\n#MiloviCake #ДетскийТорт #ТортыСПб",
+  "caption_sha256": "sha256:206418cfdb354d8fbd3c7398e49b5e064756ca1325d8626a22abc6a953487ab6",
+  "source": {
+    "repository": "FedorMilovanov/Milovi_Cake",
+    "gallery_commit": "0456427e10266bde9544f0680a475af477b0c878",
+    "gallery_blob_sha1": "63abde1e044b767ef556d868401a57475a1b28dd",
+    "title": "Видео: торт «Луна и звёзды»",
+    "description": "Голубой торт с космическими мотивами и золотыми звёздами",
+    "parent_sha256": "sha256:bde7984c3ce390b3aec4fdd7359c7b24d79e5206bae853628c0b2039e90f44e0"
+  },
+  "accepted_video": {
+    "artifact_ref": "agent/milovi-video-muted15-80ee7f9fea",
+    "artifact_commit": "9331af0c6015404bfda0cd2c6392066b78dc68b3",
+    "artifact_path": "artifacts/milovi-telegram/video-muted15/milovi-v16-muted.mp4",
+    "artifact_git_blob_sha1": "95af8e80372cee510d91f2b9dcdf4aa414adf967",
+    "artifact_sha256": "sha256:0a0b0c768fb198daca554529723116f19c440bed67802beb6fc36b86b83cbec4",
+    "artifact_byte_size": 3062073,
+    "provenance_sha256": "sha256:c62a03c876dfee047f39890d8837056a95f96d2f2a34062db7e5fa5f83ef31ba"
+  },
+  "editorial_guards": {
+    "source_visual_rights_verified": true,
+    "historical_duplicate_reconciliation_required": false,
+    "human_release_approval_required": false
+  },
+  "dispatched_to_provider": false,
+  "source_publication_id": "milovi-feed-20261122-001"
+}
