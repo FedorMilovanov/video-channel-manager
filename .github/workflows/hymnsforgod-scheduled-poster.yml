@@ -12,26 +12,28 @@ on:
     - cron: "47 6 * * *"
     - cron: "17 7 * * *"
     - cron: "47 8 * * *"
-    - cron: "7 10 * * *"
+    # At +6h15 the previous 10:07 tick arrived at 16:22, then 16:31
+    # arrived at 22:46 (outside both ends of the 16:30–22:30 UTC window).
+    - cron: "43 10 * * *"
     - cron: "31 16 * * *"
     - cron: "31 19 * * *"
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate the exact release, initialize durable state, or publish the exact slot once
+        description: Validate the exact release, reconcile the existing January state, or publish the exact slot once
         required: true
         default: validate
         type: choice
         options:
           - validate
-          - initialize-state
+          - reconcile-january
           - publish
       publication_id:
         description: Exact publication_id (publish only)
         required: false
         type: string
       confirm:
-        description: "INITIALIZE:<release digest> or PUBLISH:@hymnsforgod:<publication_id>:<release digest>"
+        description: "RECONCILE-JANUARY:<release digest> or PUBLISH:@hymnsforgod:<publication_id>:<release digest>"
         required: false
         type: string
 
@@ -58,7 +60,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:fa9fb7f33adba9bc13011f0991ee0964faa335146bd5f32acda7a7e70686b142
+      RELEASE_DIGEST: sha256:6e07c7d3e404a167d4af43f397bf5bf9f0d3b4091ec4b12e74f8132aca5fbc6f
       STATE_DIR: .state/lordchrist
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v3
       LEDGER_RELATIVE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated-v3/ledger.json
@@ -121,9 +123,18 @@ jobs:
           print("exact release validated")
           PY
           if [[ ! -f "$LEDGER_PATH" ]]; then
-            echo "::notice::no ledger yet; scheduled flow waits for manual canary"
+            echo "::error::protected January ledger missing, refusing fresh initialization"
             echo "requires_writer=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            exit 2
+          fi
+          cycle="$STATE_DIR/$RELEASE_RELATIVE_DIR"
+          previous=content/telegram/hymnsforgod/cycle-2027-01-review/predecessor-2026-12-28.json
+          if cmp -s "$previous" "$cycle/release.json" || [[ -e "$cycle/january-2027-transition.json" ]]; then
+            plan="$(python -m video_channel_manager.hymns_january_transition --directory "$cycle" --release "$RELEASE_PATH")"
+            if grep -qx 'changed=true' <<< "$plan"; then
+              echo "requires_writer=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
           cmp -s "$RELEASE_PATH" "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json" || {
             echo "::notice::in-state release copy differs or is missing; no-op"
@@ -180,7 +191,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:fa9fb7f33adba9bc13011f0991ee0964faa335146bd5f32acda7a7e70686b142
+      RELEASE_DIGEST: sha256:6e07c7d3e404a167d4af43f397bf5bf9f0d3b4091ec4b12e74f8132aca5fbc6f
       STATE_BRANCH: state/lordchrist-telegram
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v3
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
@@ -279,13 +290,47 @@ jobs:
           echo "STATE_BASE=$state_sha" >> "$GITHUB_ENV"
           echo "LEDGER_PATH=$STATE_DIR/$RELEASE_RELATIVE_DIR/ledger.json" >> "$GITHUB_ENV"
 
+      - name: Reconcile exact January revision without provider access
+        id: january
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git_state() {
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$auth" >&2
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
+          }
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          cycle="$STATE_DIR/$RELEASE_RELATIVE_DIR"
+          plan="$(python -m video_channel_manager.hymns_january_transition --directory "$cycle" --release "$RELEASE_PATH" --stage)"
+          if grep -qx 'changed=true' <<< "$plan"; then
+            [[ "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
+            git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$RELEASE_RELATIVE_DIR/release.json" "$RELEASE_RELATIVE_DIR/january-2027-transition.json"
+            git -C "$STATE_DIR" commit -m "Reconcile HymnsForGod January cycle without provider access [skip ci]"
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+            git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+            new_state="$(git -C "$STATE_DIR" rev-parse HEAD)"
+            [[ "$new_state" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+            echo "STATE_BASE=$new_state" >> "$GITHUB_ENV"
+          fi
+          cmp "$RELEASE_PATH" "$cycle/release.json"
+          python -m video_channel_manager.telegram_multichannel_cli validate-ledger --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
+          grep -Ex 'eligible=(true|false)' <<< "$plan" >> "$GITHUB_OUTPUT"
+
       - name: Prepare strict-next scheduled dispatch with fresh target proof
+        if: steps.january.outputs.eligible == 'true'
         env:
           LORDCHRIST_TELEGRAM_BOT_TOKEN: ${{ secrets.LORDCHRIST_TELEGRAM_BOT_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
           cmp "$RELEASE_PATH" "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json"
+          python -m video_channel_manager.hymns_january_transition --directory "$STATE_DIR/$RELEASE_RELATIVE_DIR" --release "$RELEASE_PATH" | grep -qx 'changed=false'
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
           python -m video_channel_manager.telegram_multichannel_cli prepare \
@@ -296,6 +341,7 @@ jobs:
             --envelope-output "$ENVELOPE_PATH"
 
       - name: Persist and verify durable intent before provider mutation
+        if: steps.january.outputs.eligible == 'true'
         id: persist_intent
         env:
           GH_TOKEN: ${{ github.token }}
@@ -525,7 +571,7 @@ jobs:
       PROFILE_PATH: content/telegram/channels/hymnsforgod.json
       BINDING_PATH: content/telegram/channels/hymnsforgod-target-binding.json
       RELEASE_PATH: content/telegram/hymnsforgod/cycle-2027-01-redated/release-2027.json
-      RELEASE_DIGEST: sha256:fa9fb7f33adba9bc13011f0991ee0964faa335146bd5f32acda7a7e70686b142
+      RELEASE_DIGEST: sha256:6e07c7d3e404a167d4af43f397bf5bf9f0d3b4091ec4b12e74f8132aca5fbc6f
       STATE_BRANCH: state/lordchrist-telegram
       RELEASE_RELATIVE_DIR: content/telegram/hymnsforgod/cycle-2027-01-redated-v3
       ENVELOPE_PATH: .runtime/hymns-dispatch.json
@@ -569,9 +615,10 @@ jobs:
           release = load_release(Path(sys.argv[3]))
           op, confirm = os.environ["OPERATION"], os.environ.get("CONFIRMATION", "")
           pub = os.environ.get("PUBLICATION_ID", "")
-          assert op in {"validate", "initialize-state", "publish"}
-          if op == "initialize-state":
-              assert confirm == "INITIALIZE:" + release.digest, confirm
+          assert op in {"validate", "reconcile-january", "publish"}
+          if op == "reconcile-january":
+              if pub or confirm != "RECONCILE-JANUARY:" + release.digest:
+                  raise ValueError("the January handoff requires exact confirmation and no publication ID")
           elif op == "publish":
               assert pub, "publication_id is required for publish"
               assert any(i.publication_id == pub for i in release.items)
@@ -626,8 +673,9 @@ jobs:
           echo "STATE_BASE=$state_sha" >> "$GITHUB_ENV"
           echo "LEDGER_PATH=$STATE_DIR/$RELEASE_RELATIVE_DIR/ledger.json" >> "$GITHUB_ENV"
 
-      - name: Initialize exact ledger without provider access
-        if: inputs.operation == 'initialize-state'
+      - name: Reconcile exact January revision without provider access
+        if: inputs.operation == 'reconcile-january'
+        id: january
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -640,16 +688,23 @@ jobs:
             GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git "$@"
           }
-          [[ ! -e "$STATE_DIR/$RELEASE_RELATIVE_DIR" ]]
-          mkdir -p "$STATE_DIR/$RELEASE_RELATIVE_DIR"
-          cp "$RELEASE_PATH" "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json"
-          python -m video_channel_manager.telegram_multichannel_cli initialize-ledger \
-            --release "$RELEASE_PATH" --output "$LEDGER_PATH" --confirm "$CONFIRMATION"
-          [[ "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
-          git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR"
-          git -C "$STATE_DIR" commit -m "Initialize exact HymnsForGod cycle-1 state [skip ci]"
-          git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
-          [[ "$(git -C "$STATE_DIR" rev-parse HEAD)" == "$(git_state ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          cycle="$STATE_DIR/$RELEASE_RELATIVE_DIR"
+          plan="$(python -m video_channel_manager.hymns_january_transition --directory "$cycle" --release "$RELEASE_PATH" --stage)"
+          if grep -qx 'changed=true' <<< "$plan"; then
+            [[ "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" == "$STATE_BASE" ]]
+            git -C "$STATE_DIR" add -- "$RELEASE_RELATIVE_DIR/ledger.json" "$RELEASE_RELATIVE_DIR/release.json" "$RELEASE_RELATIVE_DIR/january-2027-transition.json"
+            git -C "$STATE_DIR" commit -m "Reconcile HymnsForGod January cycle without provider access [skip ci]"
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+            git_state -C "$STATE_DIR" push --no-force origin "HEAD:refs/heads/$STATE_BRANCH"
+            new_state="$(git -C "$STATE_DIR" rev-parse HEAD)"
+            [[ "$new_state" == "$(git_state -C "$STATE_DIR" ls-remote origin "refs/heads/$STATE_BRANCH" | cut -f1)" ]]
+            echo "STATE_BASE=$new_state" >> "$GITHUB_ENV"
+          fi
+          cmp "$RELEASE_PATH" "$cycle/release.json"
+          python -m video_channel_manager.telegram_multichannel_cli validate-ledger --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
+          grep -Ex 'eligible=(true|false)' <<< "$plan" >> "$GITHUB_OUTPUT"
 
       - name: Fresh target preflight and prepare exact manual dispatch
         if: inputs.operation == 'publish'
@@ -660,6 +715,7 @@ jobs:
         run: |
           set -euo pipefail
           cmp "$RELEASE_PATH" "$STATE_DIR/$RELEASE_RELATIVE_DIR/release.json"
+          python -m video_channel_manager.hymns_january_transition --directory "$STATE_DIR/$RELEASE_RELATIVE_DIR" --release "$RELEASE_PATH" | grep -qx 'changed=false'
           python -m video_channel_manager.telegram_multichannel_cli validate-ledger \
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH"
           # Exact-release canary: the first slot is dated 2026-12-28, and the

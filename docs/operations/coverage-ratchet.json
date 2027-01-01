@@ -102,6 +102,7 @@
     "src/video_channel_manager/exchange/instagram_reels.py": 90.82,
     "src/video_channel_manager/exchange/instagram_video.py": 89.07,
     "src/video_channel_manager/github_main_lineage.py": 100.0,
+    "src/video_channel_manager/hymns_january_transition.py": 95.14,
     "src/video_channel_manager/instagram/__init__.py": 100.0,
     "src/video_channel_manager/instagram/artifact.py": 95.37,
     "src/video_channel_manager/instagram/daily_queue.py": 91.26,

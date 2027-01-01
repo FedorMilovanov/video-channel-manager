@@ -1,0 +1,1150 @@
+{
+  "schema_name": "video-channel-manager.telegram-release-queue",
+  "schema_version": 1,
+  "release_id": "hymns-cycle-2027-01-christmas-v1",
+  "project_key": "lord-god-strength",
+  "channel_username": "@hymnsforgod",
+  "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+  "timezone": "Europe/Moscow",
+  "daily_verified_limit": 1,
+  "target_binding_sha256": "sha256:6cbeb9b06afb56cef7bf0f5ed3b9443db9fb50ddd7464d794afd030c97d4eec2",
+  "chat_id": -1001272107432,
+  "bot_id": 8716602202,
+  "bot_username": "preaching_mp3_bot",
+  "release_authorized": true,
+  "reviewed_candidate_sha256": "sha256:eac3938b1b910b4c918e3a722265075122e6099a21f4fa577c50ae2d34ce1c04",
+  "reviewed_publication_id": null,
+  "reviewed_by": "arena-hymns-rich-media-photos-20261228",
+  "reviewed_at": "2026-12-28T22:23:06.723218Z",
+  "items": [
+    {
+      "sequence": 1,
+      "publication_id": "hymnsforgod-silent-night-1818",
+      "scheduled_at": "2026-12-29T19:30:00+03:00",
+      "source_sha256": "sha256:cf7fc91e0229c4ad8b332dc5931a522625fb847bf818c2e3e9a8223873811d8f",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-message-payload",
+        "schema_version": 2,
+        "project_key": "lord-god-strength",
+        "channel_username": "@hymnsforgod",
+        "publication_id": "hymnsforgod-silent-night-1818",
+        "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+        "provider_payload_sha256": "sha256:14fe2defac75c6eae758bd1007159c84fddfc19b1ea4a7394ae18112132ad45f",
+        "html_text": "<b>🎵 Тихая ночь</b>\n<i>Stille Nacht, heilige Nacht</i> · мелодия: Ф. Грубер, 1818\n\n<b>История гимна</b>\nСлова «Тихой ночи» написал молодой католический священник Йозеф Мор в 1816 году в Мариапфарре; мелодию сочинил школьный учитель и органист Франц Грубер. По традиции впервые песнь прозвучала в сочельник 1818 года в церкви св. Николая в Оберндорфе: Мор пел тенором, Грубер — басом, аккомпанемент — гитара; написана она для двух солистов, хора и гитары — так она описана и в утраченной Urschrift 1818 года.\n\nПервое нотное издание вышло в 1832 году: издатель A. R. Friese (Дрезден/Лейпциг) напечатал песнь в нотной тетради «Vier ächte Tyroler Lieder» — без имён авторов и в сильно изменённом виде; а листок с текстом, напечатанный в Штейре типографом Йозефом Грейсом, датируют между 1827 и 1832 годами — раньше тетради Фризе. Позже авторство приписывали даже Михаилу Гайдну. Сохранились автографы обоих авторов: Мора — около 1820–1825 годов (найден в 1995 году), Грубера — несколько, в том числе около 1860 года. В 2011 году песнь внесена в австрийский национальный инвентарь нематериального культурного наследия.\n\n<b>Буквальный перевод</b> (не песнопевческий)\n<i>Stille Nacht, heilige Nacht!\nAlles schläft, einsam wacht\nNur das traute, hochheilige Paar.\nHolder Knabe im lockigen Haar,\nSchlafe in himmlischer Ruh,\nSchlafe in himmlischer Ruh.</i>\nТихая ночь, святая ночь!\nВсё спит; в одиночестве бодрствует\nЛишь милая, пресвятая пара.\nМилое дитя с кудрявыми волосами —\nСпи в небесном покое,\nСпи в небесном покое.\n\nБуквальный перевод с немецкого, не песнопевческий: «traute» — милая, дорогая, близкая; «пресвятая пара» у яслей — Мария и Иосиф; следующая строка обращается к Младенцу отдельно, поэтому чтение «Мария с Младенцем» здесь не держится. Строки даны по печатной редакции: автограф VII (ок. 1860) читает «heilige Paar» и «lockigten Haar».\n\n<b>Разбор слов</b>\n• <b>Stille Nacht</b> — «тихая ночь» — но в немецком это прежде всего «безмолвная, затихшая»: вся природа замерла перед рождением (Лк 2:8–14).\n• <b>himmlischer Ruh</b> — «небесный покой» — сон Младенца; о покое, который принесён людям, говорит третья строфа, а не эта строка.\n\n📖 Лк 2:7, Лк 2:8–14",
+        "expected_plain_text": "🎵 Тихая ночь\nStille Nacht, heilige Nacht · мелодия: Ф. Грубер, 1818\n\nИстория гимна\nСлова «Тихой ночи» написал молодой католический священник Йозеф Мор в 1816 году в Мариапфарре; мелодию сочинил школьный учитель и органист Франц Грубер. По традиции впервые песнь прозвучала в сочельник 1818 года в церкви св. Николая в Оберндорфе: Мор пел тенором, Грубер — басом, аккомпанемент — гитара; написана она для двух солистов, хора и гитары — так она описана и в утраченной Urschrift 1818 года.\n\nПервое нотное издание вышло в 1832 году: издатель A. R. Friese (Дрезден/Лейпциг) напечатал песнь в нотной тетради «Vier ächte Tyroler Lieder» — без имён авторов и в сильно изменённом виде; а листок с текстом, напечатанный в Штейре типографом Йозефом Грейсом, датируют между 1827 и 1832 годами — раньше тетради Фризе. Позже авторство приписывали даже Михаилу Гайдну. Сохранились автографы обоих авторов: Мора — около 1820–1825 годов (найден в 1995 году), Грубера — несколько, в том числе около 1860 года. В 2011 году песнь внесена в австрийский национальный инвентарь нематериального культурного наследия.\n\nБуквальный перевод (не песнопевческий)\nStille Nacht, heilige Nacht!\nAlles schläft, einsam wacht\nNur das traute, hochheilige Paar.\nHolder Knabe im lockigen Haar,\nSchlafe in himmlischer Ruh,\nSchlafe in himmlischer Ruh.\nТихая ночь, святая ночь!\nВсё спит; в одиночестве бодрствует\nЛишь милая, пресвятая пара.\nМилое дитя с кудрявыми волосами —\nСпи в небесном покое,\nСпи в небесном покое.\n\nБуквальный перевод с немецкого, не песнопевческий: «traute» — милая, дорогая, близкая; «пресвятая пара» у яслей — Мария и Иосиф; следующая строка обращается к Младенцу отдельно, поэтому чтение «Мария с Младенцем» здесь не держится. Строки даны по печатной редакции: автограф VII (ок. 1860) читает «heilige Paar» и «lockigten Haar».\n\nРазбор слов\n• Stille Nacht — «тихая ночь» — но в немецком это прежде всего «безмолвная, затихшая»: вся природа замерла перед рождением (Лк 2:8–14).\n• himmlischer Ruh — «небесный покой» — сон Младенца; о покое, который принесён людям, говорит третья строфа, а не эта строка.\n\n📖 Лк 2:7, Лк 2:8–14",
+        "expected_entities": [
+          {
+            "type": "bold",
+            "offset": 0,
+            "length": 13,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 14,
+            "length": 27,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 70,
+            "length": 13,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1095,
+            "length": 18,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1134,
+            "length": 177,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1812,
+            "length": 11,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1826,
+            "length": 12,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1962,
+            "length": 15,
+            "url": null
+          }
+        ],
+        "parse_mode": "HTML",
+        "link_preview_disabled": true
+      }
+    },
+    {
+      "sequence": 2,
+      "publication_id": "hymnsforgod-adeste-fideles",
+      "scheduled_at": "2026-12-30T19:30:00+03:00",
+      "source_sha256": "sha256:d28cc1f9f410ae49d8859ad65e1cb5a50a907cfe9989d4f19f064a42e0619982",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@hymnsforgod",
+        "publication_id": "hymnsforgod-adeste-fideles",
+        "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+        "provider_payload_sha256": "sha256:e71ba6699c6f895a3c4f31ac97c98bc6efb18c12e213b66db205a7fb7ef57db9",
+        "html_text": "<p><b>🎵 Придите, верные</b><br><i>Adeste Fideles</i></p>\n<p>✍️ <b>Слова:</b> Джон Фрэнсис Уэйд; V–VII — Э. Бордерье (1822)<br>🎼 <b>Музыка:</b> приписывается Дж. Ф. Уэйду</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📜 История гимна</b><br>Латинский гимн сохранился в рукописях католика Дж. Ф. Уэйда 1740-х — 1751 годов (Cantus Diversi 1751 — в Стонихёрсте). Первый печатный текст — «Evening Office» (1760, без нот); ноты напечатал С. Веббе (1782). Уэйда обычно зовут автором, хотя надёжно засвидетельствована его роль переписчика (Б. Зон не исключал иного автора).</p>\n<p>В 1822 аббат Э. Бордерье заменил последние строфы Уэйда своими; с анонимной строфой о волхвах (1857) получился восьмистрофный текст. Перевод Ф. Оукли — около 1841 (печ. 1846); начало «O Come, All Ye Faithful» — Ф. Мюррей (1852), форму закрепил «Hymns Ancient & Modern» (1861).</p>\n<img src=\"tg://photo?id=adeste-01-goulding-1799\">\n<p><i>📷 «Adeste Fideles — любимый португальский гимн Рождества» (Goulding & Co., Лондон, ок. 1799): титульный лист издания с фортепианным сопровождением. Источник: Hymnology Archive.</i></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📖 Полный текст и русский перевод</b><br><i>I–IV — Уэйд (печ. 1760); V–VII — Бордерье (1822); VIII — о волхвах (1857). Припев повторяется полностью в каждой строфе.</i></p>\n<p><b>🕯 I</b><br><i>Adeste fideles, laeti triumphantes,<br>Venite, venite in Bethlehem.<br>Natum videte, Regem angelorum:<br>Venite adoremus, venite adoremus, venite adoremus Dominum.</i><br>Придите, верные, радостно торжествующие,<br>Идите, идите в Вифлеем.<br>Узрите рождённого, Царя ангелов:<br>Придите, поклонимся, придите, поклонимся, придите, поклонимся Господу.</p>\n<p><b>🕯 II</b><br><i>Deum de Deo, Lumen de Lumine,<br>gestant puellae viscera;<br>Deum verum, Genitum non factum:<br>Venite adoremus, venite adoremus, venite adoremus Dominum.</i><br>Бога от Бога, Свет от Света<br>носят недра Девы;<br>Бога истинного, Рождённого, не сотворённого:<br>Придите, поклонимся, придите, поклонимся, придите, поклонимся Господу.</p>\n<p><b>🕯 III</b><br><i>Cantet nunc io chorus angelorum,<br>cantet nunc aula caelestium;<br>Gloria in excelsis Deo:<br>Venite adoremus, venite adoremus, venite adoremus Dominum.</i><br>Да поёт ныне «ио!» хор ангелов,<br>да поёт ныне двор небес:<br>«Слава в вышних Богу»:<br>Придите, поклонимся, придите, поклонимся, придите, поклонимся Господу.</p>\n<p><b>🕯 IV</b><br><i>Ergo qui natus, die hodierna,<br>Jesu, tibi sit gloria,<br>Patris aeterni Verbum caro factum:<br>Venite adoremus, venite adoremus, venite adoremus Dominum.</i><br>Итак, Рождённый в сей день,<br>Иисусе, Тебе да будет слава,<br>Вечного Отца Слово, ставшее плотью:<br>Придите, поклонимся, придите, поклонимся, придите, поклонимся Господу.</p>\n<p><b>🕯 V</b><br><i>En grege relicto humiles ad cunas<br>vocati pastores approperant;<br>et nos ovanti gradu festinemus:<br>Venite adoremus, venite adoremus, venite adoremus Dominum.</i><br>Вот, оставив стадо, смиренные<br>призванные пастухи спешат к яслям;<br>и мы радостным шагом поторопимся:<br>Придите, поклонимся, придите, поклонимся, придите, поклонимся Господу.</p>\n<p><b>🕯 VI</b><br><i>Aeterni Parentis splendorem aeternum<br>velatum sub carne videbimus,<br>Deum infantem, pannis involutum:<br>Venite adoremus, venite adoremus, venite adoremus Dominum.</i><br>Вечного Отца вечное сияние,<br>сокрытое под плотью, мы увидим —<br>Бога-Младенца, пеленами повитого:<br>Придите, поклонимся, придите, поклонимся, придите, поклонимся Господу.</p>\n<p><b>🕯 VII</b><br><i>Pro nobis egenum et foeno cubantem,<br>piis foveamus amplexibus;<br>sic nos amantem quis non redamaret?<br>Venite adoremus, venite adoremus, venite adoremus Dominum.</i><br>Нуждающегося ради нас и на сене лежащего<br>тепло обымем в благочестивой любви;<br>так любящего нас — кто не возлюбит в ответ?<br>Придите, поклонимся, придите, поклонимся, придите, поклонимся Господу.</p>\n<p><b>🕯 VIII</b><br><i>Stella duce Magi Christum adorantes,<br>aurum, thus et myrrham dant munera;<br>Jesu infanti corda praebeamus:<br>Venite adoremus, venite adoremus, venite adoremus Dominum.</i><br>Ведомые звездой волхвы, поклоняясь Христу,<br>злато, ладан и смирну дают в дары;<br>Иисусу Младенцу сердца принесём:<br>Придите, поклонимся, придите, поклонимся, придите, поклонимся Господу.</p>\n<img src=\"tg://photo?id=adeste-02-earliest-version\">\n<p><i>📷 Adeste fideles — самая ранняя версия гимна (Wikimedia Commons).</i></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📚 Разбор слов и богословского содержания</b><br>▫️ <b>Adeste / Venite</b> — <i>«предстаньте / идите»</i><br>«Adeste» — предстаньте пред Господом, «Venite» — идите в Вифлеем (в ранних списках V1 читается и «Venite adorate»).<br>▫️ <b>Deum de Deo, Lumen de Lumine</b> — <i>«Бога от Бога, Свет от Света»</i><br>Строка — дословно из Символа веры: «Бог от Бога, Свет от Света… рождён, не сотворён».<br>▫️ <b>gestant puellae viscera</b> — <i>«носят недра Девы»</i><br>Дева вынашивает Бога — anti-гностический акцент: Бог подлинно стал плотью (ср. «Ты не возгнушался чрева Девы» в Te Deum).</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>🌟 Главная весть гимна</b><br>Гимн ведёт верных от хора к яслям: увидеть и поклониться Царю ангелов — Богу от Бога, ставшему плотью.</p>\n<p><b><i>«Придите, поклонимся и припадём, преклоним колени пред Господом, Творцом нашим»</i></b><br><b>Псалом 94:6</b></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p>ℹ️ Русский перевод — непосредственно с латыни, буквальный, не песнопевческий. Припев «Venite adoremus Dominum» повторяется в каждой строфе.<br>#ХристианскиеГимны #ИсторияГимнов #AdesteFideles #Рождество</p>",
+        "expected_plain_text": "🎵 Придите, верные\nAdeste Fideles\n\n\n✍️ Слова: Джон Фрэнсис Уэйд; V–VII — Э. Бордерье (1822)\n🎼 Музыка: приписывается Дж. Ф. Уэйду\n\n\n━━━━━━━━━━━━━━━\n\n\n📜 История гимна\nЛатинский гимн сохранился в рукописях католика Дж. Ф. Уэйда 1740-х — 1751 годов (Cantus Diversi 1751 — в Стонихёрсте). Первый печатный текст — «Evening Office» (1760, без нот); ноты напечатал С. Веббе (1782). Уэйда обычно зовут автором, хотя надёжно засвидетельствована его роль переписчика (Б. Зон не исключал иного автора).\n\n\nВ 1822 аббат Э. Бордерье заменил последние строфы Уэйда своими; с анонимной строфой о волхвах (1857) получился восьмистрофный текст. Перевод Ф. Оукли — около 1841 (печ. 1846); начало «O Come, All Ye Faithful» — Ф. Мюррей (1852), форму закрепил «Hymns Ancient & Modern» (1861).\n\n\n\n📷 «Adeste Fideles — любимый португальский гимн Рождества» (Goulding & Co., Лондон, ок. 1799): титульный лист издания с фортепианным сопровождением. Источник: Hymnology Archive.\n\n\n━━━━━━━━━━━━━━━\n\n\n📖 Полный текст и русский перевод\nI–IV — Уэйд (печ. 1760); V–VII — Бордерье (1822); VIII — о волхвах (1857). Припев повторяется полностью в каждой строфе.\n\n\n🕯 I\nAdeste fideles, laeti triumphantes,\nVenite, venite in Bethlehem.\nNatum videte, Regem angelorum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nПридите, верные, радостно торжествующие,\nИдите, идите в Вифлеем.\nУзрите рождённого, Царя ангелов:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n\n🕯 II\nDeum de Deo, Lumen de Lumine,\ngestant puellae viscera;\nDeum verum, Genitum non factum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nБога от Бога, Свет от Света\nносят недра Девы;\nБога истинного, Рождённого, не сотворённого:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n\n🕯 III\nCantet nunc io chorus angelorum,\ncantet nunc aula caelestium;\nGloria in excelsis Deo:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nДа поёт ныне «ио!» хор ангелов,\nда поёт ныне двор небес:\n«Слава в вышних Богу»:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n\n🕯 IV\nErgo qui natus, die hodierna,\nJesu, tibi sit gloria,\nPatris aeterni Verbum caro factum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nИтак, Рождённый в сей день,\nИисусе, Тебе да будет слава,\nВечного Отца Слово, ставшее плотью:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n\n🕯 V\nEn grege relicto humiles ad cunas\nvocati pastores approperant;\net nos ovanti gradu festinemus:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nВот, оставив стадо, смиренные\nпризванные пастухи спешат к яслям;\nи мы радостным шагом поторопимся:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n\n🕯 VI\nAeterni Parentis splendorem aeternum\nvelatum sub carne videbimus,\nDeum infantem, pannis involutum:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nВечного Отца вечное сияние,\nсокрытое под плотью, мы увидим —\nБога-Младенца, пеленами повитого:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n\n🕯 VII\nPro nobis egenum et foeno cubantem,\npiis foveamus amplexibus;\nsic nos amantem quis non redamaret?\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nНуждающегося ради нас и на сене лежащего\nтепло обымем в благочестивой любви;\nтак любящего нас — кто не возлюбит в ответ?\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n\n🕯 VIII\nStella duce Magi Christum adorantes,\naurum, thus et myrrham dant munera;\nJesu infanti corda praebeamus:\nVenite adoremus, venite adoremus, venite adoremus Dominum.\nВедомые звездой волхвы, поклоняясь Христу,\nзлато, ладан и смирну дают в дары;\nИисусу Младенцу сердца принесём:\nПридите, поклонимся, придите, поклонимся, придите, поклонимся Господу.\n\n\n\n📷 Adeste fideles — самая ранняя версия гимна (Wikimedia Commons).\n\n\n━━━━━━━━━━━━━━━\n\n\n📚 Разбор слов и богословского содержания\n▫️ Adeste / Venite — «предстаньте / идите»\n«Adeste» — предстаньте пред Господом, «Venite» — идите в Вифлеем (в ранних списках V1 читается и «Venite adorate»).\n▫️ Deum de Deo, Lumen de Lumine — «Бога от Бога, Свет от Света»\nСтрока — дословно из Символа веры: «Бог от Бога, Свет от Света… рождён, не сотворён».\n▫️ gestant puellae viscera — «носят недра Девы»\nДева вынашивает Бога — anti-гностический акцент: Бог подлинно стал плотью (ср. «Ты не возгнушался чрева Девы» в Te Deum).\n\n\n━━━━━━━━━━━━━━━\n\n\n🌟 Главная весть гимна\nГимн ведёт верных от хора к яслям: увидеть и поклониться Царю ангелов — Богу от Бога, ставшему плотью.\n\n\n«Придите, поклонимся и припадём, преклоним колени пред Господом, Творцом нашим»\nПсалом 94:6\n\n\n━━━━━━━━━━━━━━━\n\n\nℹ️ Русский перевод — непосредственно с латыни, буквальный, не песнопевческий. Припев «Venite adoremus Dominum» повторяется в каждой строфе.\n#ХристианскиеГимны #ИсторияГимнов #AdesteFideles #Рождество\n\n",
+        "expected_entities": [
+          {
+            "type": "bold",
+            "offset": 0,
+            "length": 18,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 19,
+            "length": 14,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 39,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 95,
+            "length": 7,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 150,
+            "length": 16,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 775,
+            "length": 177,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 973,
+            "length": 33,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1007,
+            "length": 120,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1130,
+            "length": 4,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1135,
+            "length": 154,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1461,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1467,
+            "length": 145,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1777,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1784,
+            "length": 144,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2082,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2088,
+            "length": 146,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2401,
+            "length": 4,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2406,
+            "length": 153,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2732,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2738,
+            "length": 157,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3064,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3071,
+            "length": 156,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3422,
+            "length": 7,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3430,
+            "length": 162,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3778,
+            "length": 66,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3865,
+            "length": 41,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3910,
+            "length": 15,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3928,
+            "length": 21,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 4069,
+            "length": 28,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 4100,
+            "length": 29,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 4219,
+            "length": 23,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 4245,
+            "length": 18,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 4406,
+            "length": 22,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 4534,
+            "length": 79,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 4534,
+            "length": 79,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 4614,
+            "length": 11,
+            "url": null
+          }
+        ],
+        "rich_input_kind": "html",
+        "media": [
+          {
+            "media_id": "adeste-01-goulding-1799",
+            "media_path": "content/telegram/hymnsforgod/corrections/assets/adeste-fideles/01-goulding-1799.jpg",
+            "media_sha256": "sha256:7927c6fa4d7b35769e359114b84508df207c67dc91858d536b7c063ca4684f98",
+            "media_byte_size": 950806,
+            "media_filename": "01-goulding-1799.jpg",
+            "media_mime_type": "image/jpeg"
+          },
+          {
+            "media_id": "adeste-02-earliest-version",
+            "media_path": "content/telegram/hymnsforgod/corrections/assets/adeste-fideles/02-earliest-version.jpg",
+            "media_sha256": "sha256:a9e379801d22173040534023395464632ddc777fafaf50e308c6cbd43148f073",
+            "media_byte_size": 87015,
+            "media_filename": "02-earliest-version.jpg",
+            "media_mime_type": "image/jpeg"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 3,
+      "publication_id": "hymnsforgod-hark-herald-angels",
+      "scheduled_at": "2026-12-31T19:30:00+03:00",
+      "source_sha256": "sha256:3b3b1d66d7afc74686583618e3d7a2f3b4fbe307cc5625302f62466646101f0c",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@hymnsforgod",
+        "publication_id": "hymnsforgod-hark-herald-angels",
+        "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+        "provider_payload_sha256": "sha256:6b3fc62b85fb3823f8b5f1f671e467dbc56060f8d44a86b95853d2e03eab39cc",
+        "html_text": "<p><b>🎵 Слушайте! Ангелы вещают</b><br><i>Hark! The Herald Angels Sing</i></p>\n<p>✍️ <b>Слова:</b> Чарльз Уэсли (1739), ред. Дж. Уайтфилда<br>🎼 <b>Музыка:</b> Ф. Мендельсон (1840), аранж. У. Каммингса</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📜 История гимна</b><br>Первоначальный гимн Ч. Уэсли (1739) — десять коротких строф; современное начало дал Дж. Уайтфилд (1753). Строка «With th’ angelic host proclaim» вошла в 1760 году, форму трёх куплетов с припевом закрепил «Hymns Ancient & Modern» (1861).</p>\n<p>Мелодия Мендельсона (Festgesang, 1840) рождественской не была: в 1855 У. Каммингс адаптировал её с припевом — и соединение стало классическим.</p>\n<img src=\"tg://photo?id=hark-01-wesley-rylands\">\n<p><i>📷 Автограф Чарльза Уэсли, 1739: первоначальный текст «Hark, how all the Welkin rings» (девять строф). Библиотека Джона Райлендса, Манчестер; источник: Methodist Church.</i></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📖 Полный текст и русский перевод</b><br><i>Современная певческая редакция: три восьмистишия с припевом, припев повторяется полностью.</i></p>\n<p><b>🕯 I</b><br><i>Hark! the herald-angels sing,<br>“Glory to the new-born King,”<br>Peace on earth, and mercy mild,<br>God and sinners reconciled!<br>Joyful, all ye nations, rise,<br>Join the triumph of the skies;<br>With the angelic host proclaim,<br>“Christ is born in Bethlehem!”<br>Hark! the herald-angels sing,<br>“Glory to the new-born King.”</i><br>Слушайте! Ангелы-вестники поют:<br>«Слава новорождённому Царю!»<br>Мир на земле и милость кроткая,<br>Бог и грешники примирились!<br>Радуйтесь, все народы, восстаньте,<br>Присоединитесь к торжеству небес;<br>С воинством ангелов провозгласите:<br>«Христос родился в Вифлееме!»<br>Слушайте! Ангелы-вестники поют:<br>«Слава новорождённому Царю!»</p>\n<p><b>🕯 II</b><br><i>Christ, by highest heaven adored,<br>Christ, the everlasting Lord,<br>Late in time behold Him come,<br>Offspring of a virgin’s womb.<br>Veiled in flesh the Godhead see;<br>Hail, the Incarnate Deity!<br>Pleased as Man with man to dwell,<br>Jesus, our Emmanuel.<br>Hark! the herald-angels sing,<br>“Glory to the new-born King.”</i><br>Христос, высшими небесами чтимый,<br>Христос, Господь вечный;<br>В полноте времени смотрите — Он пришёл,<br>Отрасль девического чрева.<br>В плоти сокрытого Бога узрите;<br>Приветствуйте Воплощённое Божество!<br>Доволен Он, как Человек, с людьми пребывать,<br>Иисус, наш Эммануил.<br>Слушайте! Ангелы-вестники поют:<br>«Слава новорождённому Царю!»</p>\n<p><b>🕯 III</b><br><i>Hail, the heaven-born Prince of Peace!<br>Hail, the Sun of Righteousness!<br>Light and Life to all He brings,<br>Risen with healing in His wings.<br>Mild He lays His glory by,<br>Born that man no more may die,<br>Born to raise the sons of earth,<br>Born to give them second birth.<br>Hark! the herald-angels sing,<br>“Glory to the new-born King.”</i><br>Привет, небесрождённый Князь мира!<br>Привет, Сын Праведности!<br>Свет и жизнь всем Он приносит,<br>Восстав с исцелением в крылах.<br>Кротостно Он оставляет славу Свою,<br>Рождённый, чтобы человек не умирал более,<br>Рождённый поднять сынов земли,<br>Рождённый дать им второе рождение.<br>Слушайте! Ангелы-вестники поют:<br>«Слава новорождённому Царю!»</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📚 Разбор слов и богословского содержания</b><br>▫️ <b>reconciled</b> — <i>«примирились»</i><br>Примирение названо уже в первой строфе: рождение — не сценка, а событие примирения (2 Кор 5:18–19). Строка Уэсли; Уайтфилд заменил первое двустишие.<br>▫️ <b>Emmanuel</b> — <i>«Эммануил»</i><br>«С нами Бог» (Мф 1:23): строфу завершает имя — Иисус присутствует с людьми как Человек (Евр 2:14–17).<br>▫️ <b>second birth</b> — <i>«второе рождение»</i><br>«Born to give them second birth» — рождение свыше (Ин 3:3–8): гимн завершается новой жизнью.</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>🌟 Главная весть гимна</b><br>Рождество у Уэсли — примирение Бога и грешников и вступление Царя мира, Который «в плоти сокрыт» и приносит второе рождение.</p>\n<p><b><i>«Ибо ныне родился вам в городе Давидовом Спаситель, Который есть Христос Господь»</i></b><br><b>Луки 2:11</b></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p>ℹ️ Русский перевод — непосредственно с английского (HA&M, 1861), буквальный, не песнопевческий.<br>#ХристианскиеГимны #ИсторияГимнов #HarkTheHerald #Рождество</p>",
+        "expected_plain_text": "🎵 Слушайте! Ангелы вещают\nHark! The Herald Angels Sing\n\n\n✍️ Слова: Чарльз Уэсли (1739), ред. Дж. Уайтфилда\n🎼 Музыка: Ф. Мендельсон (1840), аранж. У. Каммингса\n\n\n━━━━━━━━━━━━━━━\n\n\n📜 История гимна\nПервоначальный гимн Ч. Уэсли (1739) — десять коротких строф; современное начало дал Дж. Уайтфилд (1753). Строка «With th’ angelic host proclaim» вошла в 1760 году, форму трёх куплетов с припевом закрепил «Hymns Ancient & Modern» (1861).\n\n\nМелодия Мендельсона (Festgesang, 1840) рождественской не была: в 1855 У. Каммингс адаптировал её с припевом — и соединение стало классическим.\n\n\n\n📷 Автограф Чарльза Уэсли, 1739: первоначальный текст «Hark, how all the Welkin rings» (девять строф). Библиотека Джона Райлендса, Манчестер; источник: Methodist Church.\n\n\n━━━━━━━━━━━━━━━\n\n\n📖 Полный текст и русский перевод\nСовременная певческая редакция: три восьмистишия с припевом, припев повторяется полностью.\n\n\n🕯 I\nHark! the herald-angels sing,\n“Glory to the new-born King,”\nPeace on earth, and mercy mild,\nGod and sinners reconciled!\nJoyful, all ye nations, rise,\nJoin the triumph of the skies;\nWith the angelic host proclaim,\n“Christ is born in Bethlehem!”\nHark! the herald-angels sing,\n“Glory to the new-born King.”\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\nМир на земле и милость кроткая,\nБог и грешники примирились!\nРадуйтесь, все народы, восстаньте,\nПрисоединитесь к торжеству небес;\nС воинством ангелов провозгласите:\n«Христос родился в Вифлееме!»\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n\n🕯 II\nChrist, by highest heaven adored,\nChrist, the everlasting Lord,\nLate in time behold Him come,\nOffspring of a virgin’s womb.\nVeiled in flesh the Godhead see;\nHail, the Incarnate Deity!\nPleased as Man with man to dwell,\nJesus, our Emmanuel.\nHark! the herald-angels sing,\n“Glory to the new-born King.”\nХристос, высшими небесами чтимый,\nХристос, Господь вечный;\nВ полноте времени смотрите — Он пришёл,\nОтрасль девического чрева.\nВ плоти сокрытого Бога узрите;\nПриветствуйте Воплощённое Божество!\nДоволен Он, как Человек, с людьми пребывать,\nИисус, наш Эммануил.\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n\n🕯 III\nHail, the heaven-born Prince of Peace!\nHail, the Sun of Righteousness!\nLight and Life to all He brings,\nRisen with healing in His wings.\nMild He lays His glory by,\nBorn that man no more may die,\nBorn to raise the sons of earth,\nBorn to give them second birth.\nHark! the herald-angels sing,\n“Glory to the new-born King.”\nПривет, небесрождённый Князь мира!\nПривет, Сын Праведности!\nСвет и жизнь всем Он приносит,\nВосстав с исцелением в крылах.\nКротостно Он оставляет славу Свою,\nРождённый, чтобы человек не умирал более,\nРождённый поднять сынов земли,\nРождённый дать им второе рождение.\nСлушайте! Ангелы-вестники поют:\n«Слава новорождённому Царю!»\n\n\n━━━━━━━━━━━━━━━\n\n\n📚 Разбор слов и богословского содержания\n▫️ reconciled — «примирились»\nПримирение названо уже в первой строфе: рождение — не сценка, а событие примирения (2 Кор 5:18–19). Строка Уэсли; Уайтфилд заменил первое двустишие.\n▫️ Emmanuel — «Эммануил»\n«С нами Бог» (Мф 1:23): строфу завершает имя — Иисус присутствует с людьми как Человек (Евр 2:14–17).\n▫️ second birth — «второе рождение»\n«Born to give them second birth» — рождение свыше (Ин 3:3–8): гимн завершается новой жизнью.\n\n\n━━━━━━━━━━━━━━━\n\n\n🌟 Главная весть гимна\nРождество у Уэсли — примирение Бога и грешников и вступление Царя мира, Который «в плоти сокрыт» и приносит второе рождение.\n\n\n«Ибо ныне родился вам в городе Давидовом Спаситель, Который есть Христос Господь»\nЛуки 2:11\n\n\n━━━━━━━━━━━━━━━\n\n\nℹ️ Русский перевод — непосредственно с английского (HA&M, 1861), буквальный, не песнопевческий.\n#ХристианскиеГимны #ИсторияГимнов #HarkTheHerald #Рождество\n\n",
+        "expected_entities": [
+          {
+            "type": "bold",
+            "offset": 0,
+            "length": 26,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 27,
+            "length": 28,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 61,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 111,
+            "length": 7,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 181,
+            "length": 16,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 583,
+            "length": 169,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 773,
+            "length": 33,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 807,
+            "length": 90,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 900,
+            "length": 4,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 905,
+            "length": 303,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1527,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1533,
+            "length": 298,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2154,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2161,
+            "length": 319,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2827,
+            "length": 41,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2872,
+            "length": 10,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2885,
+            "length": 13,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3051,
+            "length": 8,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3062,
+            "length": 10,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3178,
+            "length": 12,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3193,
+            "length": 17,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3324,
+            "length": 22,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3474,
+            "length": 81,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3474,
+            "length": 81,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3556,
+            "length": 9,
+            "url": null
+          }
+        ],
+        "rich_input_kind": "html",
+        "media": [
+          {
+            "media_id": "hark-01-wesley-rylands",
+            "media_path": "content/telegram/hymnsforgod/corrections/assets/hark-herald-angels/01-wesley-rylands.jpg",
+            "media_sha256": "sha256:c1964dbe8c92031e1b6e0c385b21d57b73f9904d65f6e5cfb43fd2b1f7351320",
+            "media_byte_size": 332827,
+            "media_filename": "01-wesley-rylands.jpg",
+            "media_mime_type": "image/jpeg"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 4,
+      "publication_id": "hymnsforgod-o-little-town",
+      "scheduled_at": "2027-01-01T19:30:00+03:00",
+      "source_sha256": "sha256:94f09363807e15206bf8185326bbafb61369c6a40b92fd07761fb411a7c5e578",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@hymnsforgod",
+        "publication_id": "hymnsforgod-o-little-town",
+        "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+        "provider_payload_sha256": "sha256:cc5afe0a43d0364f36a6698fbe4dc83b2046e8790088684cc7c3680b52f63931",
+        "html_text": "<p><b>🎵 О малый град Вифлеем</b><br><i>O Little Town of Bethlehem</i></p>\n<p>✍️ <b>Слова:</b> Филлипс Брукс (1868)<br>🎼 <b>Музыка:</b> «St. Louis» Л. Реднера; в Британии — «Forest Green» (В. Уильямс)</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📜 История гимна</b><br>Брукс написал текст в конце 1868 года, сохранив впечатление от Вифлеема (1865). Реднер сочинил «St. Louis» в большой спешке перед рождественским служением; в Британии гимн поют на «Forest Green» Воэна Уильямса (English Hymnal, 1906).</p>\n<p>Основа — Мих 5:2. IV строфа обычно опускается.</p>\n<img src=\"tg://photo?id=o-little-town-01-brooks-manuscript\">\n<p><i>📷 Рукопись Филлипса Брукса (фрагмент): первые строки «O little town of Bethlehem». Источник: Википедия.</i></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📖 Полный текст и русский перевод</b><br><i>Все пять строф издания 1870 года; IV обычно опускается.</i></p>\n<p><b>🕯 I</b><br><i>O little town of Bethlehem,<br>How still we see thee lie!<br>Above thy deep and dreamless sleep<br>The silent stars go by;<br>Yet in thy dark streets shineth<br>The Everlasting Light;<br>The hopes and fears of all the years<br>Are met in thee tonight.</i><br>О малый город Вифлеем,<br>Как тихо мы видим тебя лежащим!<br>Над твоим глубоким сном без сновидений<br>Плывут молчаливые звёзды;<br>Но в твоих тёмных улицах сияет<br>Вечный Свет;<br>Надежды и страхи всех лет<br>Сегодня ночью встретились в тебе.</p>\n<p><b>🕯 II</b><br><i>For Christ is born of Mary,<br>And gathered all above,<br>While mortals sleep, the angels keep<br>Their watch of wondering love.<br>O morning stars, together<br>Proclaim the holy birth!<br>And praises sing to God the King,<br>And peace to men on earth.</i><br>Ибо Христос родился от Марии,<br>И собравшиеся превыше —<br>Пока смертные спят, ангелы хранят<br>Стражу чудной любви.<br>О утренние звёзды, вместе<br>Возвестите святое рождение!<br>И песнь хвалы Богу Царю,<br>И мир людям на земле.</p>\n<p><b>🕯 III</b><br><i>How silently, how silently<br>The wondrous gift is given;<br>So God imparts to human hearts<br>The blessing of His heaven;<br>No ear may hear His coming,<br>But in this world of sin,<br>Where meek souls will receive Him still<br>The dear Christ enters in.</i><br>Как тихо, как тихо<br>Совершается чудный дар;<br>Так Бог сообщает человеческим сердцам<br>Благословение небес Своих;<br>Никакое ухо не услышит Его пришествия,<br>Но в этом мире греха,<br>Где кроткие души примут Его ещё,<br>Милый Христос входит.</p>\n<p><b>🕯 IV</b><br><i>Where children pure and happy<br>Pray to the blessed Child:<br>Where Misery cries out to Thee,<br>Son of the undefiled;<br>Where Charity stands watching,<br>And Faith holds wide the door;<br>The dark night wakes, the glory breaks,<br>And Christmas comes once more.</i><br>Где чистые и радостные дети<br>Молятся благословенному Младенцу:<br>Где страдание взывает к Тебе,<br>Сын непорочный;<br>Где Милосердие стоит на страже,<br>И Вера широко держит дверь,<br>Тёмная ночь пробуждается, слава прорывается,<br>И Рождество приходит вновь.</p>\n<p><b>🕯 V</b><br><i>O Holy Child of Bethlehem!<br>Descend to us, we pray;<br>Cast out our sin, and enter in,<br>Be born in us today;<br>We hear the Christmas angels<br>The great glad tidings tell;<br>O come to us, abide with us,<br>Our Lord Emmanuel!</i><br>О святое Дитя Вифлеема!<br>Сойди к нам, мы молим;<br>Изгони наш грех и войди,<br>Родись в нас сегодня;<br>Мы слышим рождественских ангелов,<br>Возвещающих великую радостную весть;<br>О, приди к нам, пребудь с нами,<br>Господь наш Эммануил!</p>\n<img src=\"tg://photo?id=o-little-town-02-nativity-interior\">\n<p><i>📷 Внутри базилики Рождества Христова в Вифлееме. Источник: Wikimedia Commons.</i></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📚 Разбор слов и богословского содержания</b><br>▫️ <b>Everlasting Light</b> — <i>«Вечный Свет»</i><br>Свет сияет именно в тёмных улицах: контраст малого города и вечности — сердце гимна (Ин 1:9).<br>▫️ <b>hopes and fears</b> — <i>«надежды и страхи»</i><br>В Вифлееме сходятся ожидания веков и трепет перед грядущим (Мих 5:2).<br>▫️ <b>dreamless sleep</b> — <i>«сон без сновидений»</i><br>Город спит, небо бодрствует: «silent stars» (у Брукса — «silent hours») плывут над сном.<br>▫️ <b>dear Christ enters in</b> — <i>«милый Христос входит»</i><br>Пришествие негромко: Христос входит туда, где Его принимают кроткие души.</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>🌟 Главная весть гимна</b><br>Гимн движется от внешнего Вифлеема к внутреннему: Христос должен родиться в нас сегодня. Рождество — вселение Эммануила.</p>\n<p><b><i>«С нами Бог»</i></b><br><b>Матфея 1:23 — имя Эммануил</b></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p>ℹ️ Русский перевод — с английского (печ. 1870), буквальный, не песнопевческий. IV строфа приведена полностью.<br>#ХристианскиеГимны #ИсторияГимнов #OLittleTown #Рождество</p>",
+        "expected_plain_text": "🎵 О малый град Вифлеем\nO Little Town of Bethlehem\n\n\n✍️ Слова: Филлипс Брукс (1868)\n🎼 Музыка: «St. Louis» Л. Реднера; в Британии — «Forest Green» (В. Уильямс)\n\n\n━━━━━━━━━━━━━━━\n\n\n📜 История гимна\nБрукс написал текст в конце 1868 года, сохранив впечатление от Вифлеема (1865). Реднер сочинил «St. Louis» в большой спешке перед рождественским служением; в Британии гимн поют на «Forest Green» Воэна Уильямса (English Hymnal, 1906).\n\n\nОснова — Мих 5:2. IV строфа обычно опускается.\n\n\n\n📷 Рукопись Филлипса Брукса (фрагмент): первые строки «O little town of Bethlehem». Источник: Википедия.\n\n\n━━━━━━━━━━━━━━━\n\n\n📖 Полный текст и русский перевод\nВсе пять строф издания 1870 года; IV обычно опускается.\n\n\n🕯 I\nO little town of Bethlehem,\nHow still we see thee lie!\nAbove thy deep and dreamless sleep\nThe silent stars go by;\nYet in thy dark streets shineth\nThe Everlasting Light;\nThe hopes and fears of all the years\nAre met in thee tonight.\nО малый город Вифлеем,\nКак тихо мы видим тебя лежащим!\nНад твоим глубоким сном без сновидений\nПлывут молчаливые звёзды;\nНо в твоих тёмных улицах сияет\nВечный Свет;\nНадежды и страхи всех лет\nСегодня ночью встретились в тебе.\n\n\n🕯 II\nFor Christ is born of Mary,\nAnd gathered all above,\nWhile mortals sleep, the angels keep\nTheir watch of wondering love.\nO morning stars, together\nProclaim the holy birth!\nAnd praises sing to God the King,\nAnd peace to men on earth.\nИбо Христос родился от Марии,\nИ собравшиеся превыше —\nПока смертные спят, ангелы хранят\nСтражу чудной любви.\nО утренние звёзды, вместе\nВозвестите святое рождение!\nИ песнь хвалы Богу Царю,\nИ мир людям на земле.\n\n\n🕯 III\nHow silently, how silently\nThe wondrous gift is given;\nSo God imparts to human hearts\nThe blessing of His heaven;\nNo ear may hear His coming,\nBut in this world of sin,\nWhere meek souls will receive Him still\nThe dear Christ enters in.\nКак тихо, как тихо\nСовершается чудный дар;\nТак Бог сообщает человеческим сердцам\nБлагословение небес Своих;\nНикакое ухо не услышит Его пришествия,\nНо в этом мире греха,\nГде кроткие души примут Его ещё,\nМилый Христос входит.\n\n\n🕯 IV\nWhere children pure and happy\nPray to the blessed Child:\nWhere Misery cries out to Thee,\nSon of the undefiled;\nWhere Charity stands watching,\nAnd Faith holds wide the door;\nThe dark night wakes, the glory breaks,\nAnd Christmas comes once more.\nГде чистые и радостные дети\nМолятся благословенному Младенцу:\nГде страдание взывает к Тебе,\nСын непорочный;\nГде Милосердие стоит на страже,\nИ Вера широко держит дверь,\nТёмная ночь пробуждается, слава прорывается,\nИ Рождество приходит вновь.\n\n\n🕯 V\nO Holy Child of Bethlehem!\nDescend to us, we pray;\nCast out our sin, and enter in,\nBe born in us today;\nWe hear the Christmas angels\nThe great glad tidings tell;\nO come to us, abide with us,\nOur Lord Emmanuel!\nО святое Дитя Вифлеема!\nСойди к нам, мы молим;\nИзгони наш грех и войди,\nРодись в нас сегодня;\nМы слышим рождественских ангелов,\nВозвещающих великую радостную весть;\nО, приди к нам, пребудь с нами,\nГосподь наш Эммануил!\n\n\n\n📷 Внутри базилики Рождества Христова в Вифлееме. Источник: Wikimedia Commons.\n\n\n━━━━━━━━━━━━━━━\n\n\n📚 Разбор слов и богословского содержания\n▫️ Everlasting Light — «Вечный Свет»\nСвет сияет именно в тёмных улицах: контраст малого города и вечности — сердце гимна (Ин 1:9).\n▫️ hopes and fears — «надежды и страхи»\nВ Вифлееме сходятся ожидания веков и трепет перед грядущим (Мих 5:2).\n▫️ dreamless sleep — «сон без сновидений»\nГород спит, небо бодрствует: «silent stars» (у Брукса — «silent hours») плывут над сном.\n▫️ dear Christ enters in — «милый Христос входит»\nПришествие негромко: Христос входит туда, где Его принимают кроткие души.\n\n\n━━━━━━━━━━━━━━━\n\n\n🌟 Главная весть гимна\nГимн движется от внешнего Вифлеема к внутреннему: Христос должен родиться в нас сегодня. Рождество — вселение Эммануила.\n\n\n«С нами Бог»\nМатфея 1:23 — имя Эммануил\n\n\n━━━━━━━━━━━━━━━\n\n\nℹ️ Русский перевод — с английского (печ. 1870), буквальный, не песнопевческий. IV строфа приведена полностью.\n#ХристианскиеГимны #ИсторияГимнов #OLittleTown #Рождество\n\n",
+        "expected_entities": [
+          {
+            "type": "bold",
+            "offset": 0,
+            "length": 23,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 24,
+            "length": 26,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 56,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 87,
+            "length": 7,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 180,
+            "length": 16,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 483,
+            "length": 104,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 608,
+            "length": 33,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 642,
+            "length": 55,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 700,
+            "length": 4,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 705,
+            "length": 230,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1162,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1168,
+            "length": 231,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1612,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1619,
+            "length": 234,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2080,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2086,
+            "length": 243,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2573,
+            "length": 4,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2578,
+            "length": 209,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3010,
+            "length": 78,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3109,
+            "length": 41,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3154,
+            "length": 17,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3174,
+            "length": 13,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3285,
+            "length": 15,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3303,
+            "length": 18,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3395,
+            "length": 15,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3413,
+            "length": 20,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3526,
+            "length": 21,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3550,
+            "length": 22,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3667,
+            "length": 22,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3813,
+            "length": 12,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3813,
+            "length": 12,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3826,
+            "length": 26,
+            "url": null
+          }
+        ],
+        "rich_input_kind": "html",
+        "media": [
+          {
+            "media_id": "o-little-town-01-brooks-manuscript",
+            "media_path": "content/telegram/hymnsforgod/corrections/assets/o-little-town/01-brooks-manuscript.jpg",
+            "media_sha256": "sha256:6b0a636c2b1ef8bc25c76f5ab804965382d82a09a6bb14252226762d130c49bd",
+            "media_byte_size": 15840,
+            "media_filename": "01-brooks-manuscript.jpg",
+            "media_mime_type": "image/jpeg"
+          },
+          {
+            "media_id": "o-little-town-02-nativity-interior",
+            "media_path": "content/telegram/hymnsforgod/corrections/assets/o-little-town/02-nativity-interior.jpg",
+            "media_sha256": "sha256:a10e91bc437e0da5082111b373a2fa557c5903072d809828d49d04d665a39955",
+            "media_byte_size": 563131,
+            "media_filename": "02-nativity-interior.jpg",
+            "media_mime_type": "image/jpeg"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 5,
+      "publication_id": "hymnsforgod-angels-we-have-heard",
+      "scheduled_at": "2027-01-02T19:30:00+03:00",
+      "source_sha256": "sha256:eb25a7d70210c66f2ae0349232e408d515f0aec22e9d129698a63f47b0c6a964",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@hymnsforgod",
+        "publication_id": "hymnsforgod-angels-we-have-heard",
+        "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+        "provider_payload_sha256": "sha256:b69afa156a8fe0c3f08e152fcab82f03339182fec475c65339c57dd6bec5c06b",
+        "html_text": "<p><b>🎵 Ангелы, к нам весть дошла</b><br><i>Les Anges dans nos campagnes</i></p>\n<p>✍️ <b>Слова:</b> традиционная французская песнь, автор не установлен (перв. печ. 1805; ред. 1842)<br>🎼 <b>Музыка:</b> «Gloria», аранж. Э. Ш. Барнса</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📜 История гимна</b><br>«Les Anges dans nos campagnes» («Ангелы на наших полях») — традиционная французская рождественская песнь с неустановленным автором (печатная редакция — Париж, 1842, «Choix de cantiques»; старший слой, по вторичным данным, — «Noël du Gloria in Excelsis» аббата Роша, 1805); английский парафраз выполнил Джеймс Чедвик (впервые напечатан в 1860 году, в знакомой редакции — 1862). Сюжет — явление пастухам в Лк 2:8–20.</p>\n<p>Самая запоминающаяся черта мелодии «Gloria» — припев «Gloria in excelsis Deo», где первый слог «Glo-» в «Gloria» растянут на множество нот плавной мелизмы вверх и вниз (по распространённому описанию — на шестнадцать). В английских сборниках та же мелодия бытует и под именем «Iris» — по ассоциации с гимном Джеймса Монтгомери «Angels from the Realms of Glory» (был напечатан в его газете «Iris» в 1816 году).</p>\n<img src=\"tg://photo?id=angels-01-noel-score\">\n<p><i>📷 «L'Écho des montagnes de Bethléem» — французская рождественская песнь (ноэль), из которой выросла «Les Anges dans nos campagnes». Источник: Википедия (fr).</i></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📖 Полный текст и русский перевод</b><br><i>Французский текст 1842 года; припев — латинское «Gloria in excelsis Deo».</i></p>\n<p><b>🕯 I</b><br><i>Les anges dans nos campagnes<br>Ont entonné lʼhymne des cieux,<br>Et lʼécho de nos montagnes<br>Redit ce chant mélodieux:<br>Gloria in excelsis Deo!</i><br>Ангелы в наших полях<br>Запели гимн небес,<br>И эхо наших гор<br>Повторяет этот напев:<br>«Слава в вышних Богу!»</p>\n<p><b>🕯 II</b><br><i>Bergers, pour qui cette fête?<br>Quel est lʼobjet de tous ces chants?<br>Quel vainqueur, quelle conquête<br>Mérite ces cris triomphants?<br>Gloria in excelsis Deo!</i><br>Пастухи, к чему это торжество?<br>Что за предмет всех этих песен?<br>Какой победитель, какая победа<br>Заслуживает этих торжествующих кликов?<br>«Слава в вышних Богу!»</p>\n<p><b>🕯 III</b><br><i>Ils annoncent la naissance<br>Du libérateur dʼIsraël<br>Et pleins de reconnaissance<br>Chantent en ce jour solennel<br>Gloria in excelsis Deo!</i><br>Они возвещают рождение<br>Избавителя Израиля<br>И, полные благодарения,<br>Поют в этот торжественный день:<br>«Слава в вышних Богу!»</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📚 Разбор слов и богословского содержания</b><br>▫️ <b>campagnes</b> — <i>«поля, сельские просторы»</i><br>Песнь пастухов, а не города: действие у Вифлеемских полей (Лк 2:8), и эхо гор — сам пейзаж становится участником хвалы (Пс 97:8–9).<br>▫️ <b>Gloria in excelsis Deo</b> — <i>«Слава в вышних Богу»</i><br>Припев — латинские слова ангелов из Лк 2:14. Мелизма на «Glo-» (один слог на много нот вверх-вниз) — голос, который «не может остановиться» на слове «слава».<br>▫️ <b>libérateur dʼIsraël</b> — <i>«Избавитель Израиля»</i><br>Ангелы возвещают не только рождение, но его смысл: рождённый — Избавитель Израиля (Лк 2:11, 30–32).<br>▫️ <b>première version (1805)</b> — <i>«первая версия (1805)»</i><br>У Роша (1805) песнь начиналась иначе — «JʼEntends, là sur ces collines…» («Я слышу там, на холмах») и насчитывала двенадцать строф; знакомый текст — редакция 1842 года.</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>🌟 Главная весть гимна</b><br>Весть ангелов — не концерт для неба, а благовестие людям: пастухи первыми слышат «Слава в вышних Богу» и «мир на земле». Гимн движется от полей к Израилю и ко всему человечеству.</p>\n<p><b><i>«Слава в вышних Богу, и на земле мир, в человеках благоволение!»</i></b><br><b>Луки 2:14 (Син. пер.)</b></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p>ℹ️ Русский перевод выполнен непосредственно с французского (ред. 1842), буквальный, не песнопевческий; припев дан латинью, как в оригинале. Английская певческая версия Чедвика (1862) — вольный парафраз, не перевод.<br>#ХристианскиеГимны #ИсторияГимнов #AngelsWeHaveHeard #Рождество</p>",
+        "expected_plain_text": "🎵 Ангелы, к нам весть дошла\nLes Anges dans nos campagnes\n\n\n✍️ Слова: традиционная французская песнь, автор не установлен (перв. печ. 1805; ред. 1842)\n🎼 Музыка: «Gloria», аранж. Э. Ш. Барнса\n\n\n━━━━━━━━━━━━━━━\n\n\n📜 История гимна\n«Les Anges dans nos campagnes» («Ангелы на наших полях») — традиционная французская рождественская песнь с неустановленным автором (печатная редакция — Париж, 1842, «Choix de cantiques»; старший слой, по вторичным данным, — «Noël du Gloria in Excelsis» аббата Роша, 1805); английский парафраз выполнил Джеймс Чедвик (впервые напечатан в 1860 году, в знакомой редакции — 1862). Сюжет — явление пастухам в Лк 2:8–20.\n\n\nСамая запоминающаяся черта мелодии «Gloria» — припев «Gloria in excelsis Deo», где первый слог «Glo-» в «Gloria» растянут на множество нот плавной мелизмы вверх и вниз (по распространённому описанию — на шестнадцать). В английских сборниках та же мелодия бытует и под именем «Iris» — по ассоциации с гимном Джеймса Монтгомери «Angels from the Realms of Glory» (был напечатан в его газете «Iris» в 1816 году).\n\n\n\n📷 «L'Écho des montagnes de Bethléem» — французская рождественская песнь (ноэль), из которой выросла «Les Anges dans nos campagnes». Источник: Википедия (fr).\n\n\n━━━━━━━━━━━━━━━\n\n\n📖 Полный текст и русский перевод\nФранцузский текст 1842 года; припев — латинское «Gloria in excelsis Deo».\n\n\n🕯 I\nLes anges dans nos campagnes\nOnt entonné lʼhymne des cieux,\nEt lʼécho de nos montagnes\nRedit ce chant mélodieux:\nGloria in excelsis Deo!\nАнгелы в наших полях\nЗапели гимн небес,\nИ эхо наших гор\nПовторяет этот напев:\n«Слава в вышних Богу!»\n\n\n🕯 II\nBergers, pour qui cette fête?\nQuel est lʼobjet de tous ces chants?\nQuel vainqueur, quelle conquête\nMérite ces cris triomphants?\nGloria in excelsis Deo!\nПастухи, к чему это торжество?\nЧто за предмет всех этих песен?\nКакой победитель, какая победа\nЗаслуживает этих торжествующих кликов?\n«Слава в вышних Богу!»\n\n\n🕯 III\nIls annoncent la naissance\nDu libérateur dʼIsraël\nEt pleins de reconnaissance\nChantent en ce jour solennel\nGloria in excelsis Deo!\nОни возвещают рождение\nИзбавителя Израиля\nИ, полные благодарения,\nПоют в этот торжественный день:\n«Слава в вышних Богу!»\n\n\n━━━━━━━━━━━━━━━\n\n\n📚 Разбор слов и богословского содержания\n▫️ campagnes — «поля, сельские просторы»\nПеснь пастухов, а не города: действие у Вифлеемских полей (Лк 2:8), и эхо гор — сам пейзаж становится участником хвалы (Пс 97:8–9).\n▫️ Gloria in excelsis Deo — «Слава в вышних Богу»\nПрипев — латинские слова ангелов из Лк 2:14. Мелизма на «Glo-» (один слог на много нот вверх-вниз) — голос, который «не может остановиться» на слове «слава».\n▫️ libérateur dʼIsraël — «Избавитель Израиля»\nАнгелы возвещают не только рождение, но его смысл: рождённый — Избавитель Израиля (Лк 2:11, 30–32).\n▫️ première version (1805) — «первая версия (1805)»\nУ Роша (1805) песнь начиналась иначе — «JʼEntends, là sur ces collines…» («Я слышу там, на холмах») и насчитывала двенадцать строф; знакомый текст — редакция 1842 года.\n\n\n━━━━━━━━━━━━━━━\n\n\n🌟 Главная весть гимна\nВесть ангелов — не концерт для неба, а благовестие людям: пастухи первыми слышат «Слава в вышних Богу» и «мир на земле». Гимн движется от полей к Израилю и ко всему человечеству.\n\n\n«Слава в вышних Богу, и на земле мир, в человеках благоволение!»\nЛуки 2:14 (Син. пер.)\n\n\n━━━━━━━━━━━━━━━\n\n\nℹ️ Русский перевод выполнен непосредственно с французского (ред. 1842), буквальный, не песнопевческий; припев дан латинью, как в оригинале. Английская певческая версия Чедвика (1862) — вольный парафраз, не перевод.\n#ХристианскиеГимны #ИсторияГимнов #AngelsWeHaveHeard #Рождество\n\n",
+        "expected_entities": [
+          {
+            "type": "bold",
+            "offset": 0,
+            "length": 28,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 29,
+            "length": 28,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 63,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 154,
+            "length": 7,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 212,
+            "length": 16,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1058,
+            "length": 158,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1237,
+            "length": 33,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1271,
+            "length": 73,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1347,
+            "length": 4,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1352,
+            "length": 136,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1592,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1598,
+            "length": 151,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1908,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1915,
+            "length": 130,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2187,
+            "length": 41,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2232,
+            "length": 9,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2244,
+            "length": 25,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2405,
+            "length": 22,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2430,
+            "length": 21,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2613,
+            "length": 19,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2635,
+            "length": 20,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2759,
+            "length": 23,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2785,
+            "length": 22,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2997,
+            "length": 22,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3201,
+            "length": 64,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3201,
+            "length": 64,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3266,
+            "length": 21,
+            "url": null
+          }
+        ],
+        "rich_input_kind": "html",
+        "media": [
+          {
+            "media_id": "angels-01-noel-score",
+            "media_path": "content/telegram/hymnsforgod/corrections/assets/angels-we-have-heard/01-noel-score.jpg",
+            "media_sha256": "sha256:cc123c7accbab041f55a4fae18631b97bda4983cc3bc25283e4fe3025a30846a",
+            "media_byte_size": 61047,
+            "media_filename": "01-noel-score.jpg",
+            "media_mime_type": "image/jpeg"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 6,
+      "publication_id": "hymnsforgod-joy-to-the-world",
+      "scheduled_at": "2027-01-03T19:30:00+03:00",
+      "source_sha256": "sha256:f917c6a46b18a9fb8d6a98c72e08acaefc08a5d9e5731656a081c36f1fe6c1fc",
+      "payload": {
+        "schema_name": "video-channel-manager.telegram-generic-rich-media-message-payload",
+        "schema_version": 4,
+        "project_key": "lord-god-strength",
+        "channel_username": "@hymnsforgod",
+        "publication_id": "hymnsforgod-joy-to-the-world",
+        "profile_sha256": "sha256:5463b82b37d3dc8e6a96c09e956213f8dc527a5966d53c9fa67dd7f4a125932a",
+        "provider_payload_sha256": "sha256:cf8c35d4772ef9e224002cf1797aa2acbb7d7cd648509d67e582a8bbd7f1e380",
+        "html_text": "<p><b>🎵 Радуйся, мир!</b><br><i>Joy to the World</i></p>\n<p>✍️ <b>Слова:</b> Айзек Уоттс (1719), парафраз Псалма 97<br>🎼 <b>Музыка:</b> «Antioch» (ранняя форма — «Comfort», 1832/33; аранж. Лоуэлла Мейсона, 1836/1848)</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📜 История гимна</b><br>Айзек Уоттс написал гимн в 1719 году («Пришествие и Царство Мессии») в книге «Псалмы Давида, подражаемые языком Нового Завета». Этот текст — вторая часть парафраза Псалма 97 (в английской нумерации — 98), озаглавленная «Пришествие и Царство Мессии»; Уоттс читал псалмы как пророчества о приближении Христа и Его царстве. Третий куплет при этом отсылает не к псалму, а к Быт 3:17–19 — проклятию земли.</p>\n<p>Мелодия «Antioch» появилась раньше Мейсона: её ранняя форма «Comfort» печаталась уже в 1832/33 годах; Лоуэлл Мейсон адаптировал её и первым соединил с словами Уоттса в 1836 году («arranged from Handel» — «в аранжировке Генделя»), а в современном виде она закрепилась в его издании 1848 года. У Генделя такой мелодии не находится — атрибуция считается случайным сходством с «Мессией». С XX века «Joy to the World» — самый публикуемый рождественский гимн Северной Америки: по данным Dictionary of North American Hymnology он вошёл в 1387 североамериканских сборников — цифра известна по пересказам, сводка не сверена.</p>\n<img src=\"tg://photo?id=joy-01-watts-portrait\">\n<p><i>📷 Исаак Уоттс (1674–1748), автор текста гимна (1719). Источник: Википедия.</i></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📖 Полный текст и русский перевод</b><br><i>Четыре строфы парафраза Уоттса на Псалом 97 (англ. 98), 1719 год.</i></p>\n<p><b>🕯 I</b><br><i>Joy to the world; the Lord is come!<br>Let Earth receive her King;<br>Let every heart prepare Him room,<br>And heaven and nature sing.</i><br>Радость миру: Господь пришёл!<br>Пусть земля примет своего Царя;<br>Пусть каждое сердце приготовит Ему место,<br>И небо, и природа поют.</p>\n<p><b>🕯 II</b><br><i>Joy to the earth; the Savior reigns!<br>Let men their songs employ;<br>While fields and floods, rocks, hills and plains<br>Repeat the sounding joy.</i><br>Радость земле: Спаситель царствует!<br>Да употребят люди песни свои;<br>Пока поля и потоки, скалы, холмы и равнины<br>Повторяют гремящую радость.</p>\n<p><b>🕯 III</b><br><i>No more let sins and sorrows grow,<br>Nor thorns infest the ground;<br>He comes to make His blessings flow<br>Far as the curse is found.</i><br>Больше не дадим грехам и скорбям расти,<br>И терниям завладевать землёй;<br>Он приходит, чтобы поток Его благословений<br>Тёк далеко, как простирается проклятие.</p>\n<p><b>🕯 IV</b><br><i>He rules the world with truth and grace,<br>And makes the nations prove<br>The glories of His righteousness,<br>And wonders of His love.</i><br>Он правит миром истиной и благодатью<br>И даёт народам доказать<br>Славу праведности Своей<br>И чудеса любви Своей.</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>📚 Разбор слов и богословского содержания</b><br>▫️ <b>prepare Him room</b> — <i>«приготовьте Ему место»</i><br>Речь о сердце, а не о постоялом дворе: рождественской сцены с яслями в гимне нет. Строка Уоттса — вольность парафраза над Пс 97 (стихи 4–9), где всё публично: земля, море, реки и холмы.<br>▫️ <b>nature</b> — <i>«природа»</i><br>«Природа» поёт вместе с небом: Уоттс читает псалом как радость всего творения (Рим 8:19–22 — творение стенает в ожидании откровения сынов Божиих).<br>▫️ <b>thorns / curse</b> — <i>«тернии / проклятие»</i><br>Третья строфа отсылает не к псалму, а к Быт 3:17–19 — проклятию земли после грехопадения: благословение Христа дотягивается ровно до границы проклятия («far as the curse is found»).<br>▫️ <b>truth and grace</b> — <i>«истина и благодать»</i><br>Четвёртая строфа — сам комментарий Уоттса к псалму: Царь правит «судами» псалма (Пс 97:9), перечитанными как истина и благодать Нового Завета (Ин 1:14, 17).</p>\n<p>━━━━━━━━━━━━━━━</p>\n<p><b>🌟 Главная весть гимна</b><br>Уоттс не писал «рождественский» гимн в современном смысле: это парафраз Пс 97 о пришествии Мессии-Царя. Благословение измерено мерой проклятия — спасение доходит ровно туда, куда дотянулось грехопадение.</p>\n<p><b><i>«Да возвеселится земля; да ликуют острова многочисленные»</i></b><br><b>Псалом 97:1 (96:1 в евр. нумерации)</b></p>\n<p>━━━━━━━━━━━━━━━</p>\n<p>ℹ️ Русский перевод выполнен непосредственно с английского текста Уоттса (1719), буквальный, не песнопевческий. Атрибуция мелодии Генделю не подтверждается: форма «Antioch» — «Comfort» (1832/33), соединение с текстом — Мейсон (1836).<br>#ХристианскиеГимны #ИсторияГимнов #JoyToTheWorld #Рождество</p>",
+        "expected_plain_text": "🎵 Радуйся, мир!\nJoy to the World\n\n\n✍️ Слова: Айзек Уоттс (1719), парафраз Псалма 97\n🎼 Музыка: «Antioch» (ранняя форма — «Comfort», 1832/33; аранж. Лоуэлла Мейсона, 1836/1848)\n\n\n━━━━━━━━━━━━━━━\n\n\n📜 История гимна\nАйзек Уоттс написал гимн в 1719 году («Пришествие и Царство Мессии») в книге «Псалмы Давида, подражаемые языком Нового Завета». Этот текст — вторая часть парафраза Псалма 97 (в английской нумерации — 98), озаглавленная «Пришествие и Царство Мессии»; Уоттс читал псалмы как пророчества о приближении Христа и Его царстве. Третий куплет при этом отсылает не к псалму, а к Быт 3:17–19 — проклятию земли.\n\n\nМелодия «Antioch» появилась раньше Мейсона: её ранняя форма «Comfort» печаталась уже в 1832/33 годах; Лоуэлл Мейсон адаптировал её и первым соединил с словами Уоттса в 1836 году («arranged from Handel» — «в аранжировке Генделя»), а в современном виде она закрепилась в его издании 1848 года. У Генделя такой мелодии не находится — атрибуция считается случайным сходством с «Мессией». С XX века «Joy to the World» — самый публикуемый рождественский гимн Северной Америки: по данным Dictionary of North American Hymnology он вошёл в 1387 североамериканских сборников — цифра известна по пересказам, сводка не сверена.\n\n\n\n📷 Исаак Уоттс (1674–1748), автор текста гимна (1719). Источник: Википедия.\n\n\n━━━━━━━━━━━━━━━\n\n\n📖 Полный текст и русский перевод\nЧетыре строфы парафраза Уоттса на Псалом 97 (англ. 98), 1719 год.\n\n\n🕯 I\nJoy to the world; the Lord is come!\nLet Earth receive her King;\nLet every heart prepare Him room,\nAnd heaven and nature sing.\nРадость миру: Господь пришёл!\nПусть земля примет своего Царя;\nПусть каждое сердце приготовит Ему место,\nИ небо, и природа поют.\n\n\n🕯 II\nJoy to the earth; the Savior reigns!\nLet men their songs employ;\nWhile fields and floods, rocks, hills and plains\nRepeat the sounding joy.\nРадость земле: Спаситель царствует!\nДа употребят люди песни свои;\nПока поля и потоки, скалы, холмы и равнины\nПовторяют гремящую радость.\n\n\n🕯 III\nNo more let sins and sorrows grow,\nNor thorns infest the ground;\nHe comes to make His blessings flow\nFar as the curse is found.\nБольше не дадим грехам и скорбям расти,\nИ терниям завладевать землёй;\nОн приходит, чтобы поток Его благословений\nТёк далеко, как простирается проклятие.\n\n\n🕯 IV\nHe rules the world with truth and grace,\nAnd makes the nations prove\nThe glories of His righteousness,\nAnd wonders of His love.\nОн правит миром истиной и благодатью\nИ даёт народам доказать\nСлаву праведности Своей\nИ чудеса любви Своей.\n\n\n━━━━━━━━━━━━━━━\n\n\n📚 Разбор слов и богословского содержания\n▫️ prepare Him room — «приготовьте Ему место»\nРечь о сердце, а не о постоялом дворе: рождественской сцены с яслями в гимне нет. Строка Уоттса — вольность парафраза над Пс 97 (стихи 4–9), где всё публично: земля, море, реки и холмы.\n▫️ nature — «природа»\n«Природа» поёт вместе с небом: Уоттс читает псалом как радость всего творения (Рим 8:19–22 — творение стенает в ожидании откровения сынов Божиих).\n▫️ thorns / curse — «тернии / проклятие»\nТретья строфа отсылает не к псалму, а к Быт 3:17–19 — проклятию земли после грехопадения: благословение Христа дотягивается ровно до границы проклятия («far as the curse is found»).\n▫️ truth and grace — «истина и благодать»\nЧетвёртая строфа — сам комментарий Уоттса к псалму: Царь правит «судами» псалма (Пс 97:9), перечитанными как истина и благодать Нового Завета (Ин 1:14, 17).\n\n\n━━━━━━━━━━━━━━━\n\n\n🌟 Главная весть гимна\nУоттс не писал «рождественский» гимн в современном смысле: это парафраз Пс 97 о пришествии Мессии-Царя. Благословение измерено мерой проклятия — спасение доходит ровно туда, куда дотянулось грехопадение.\n\n\n«Да возвеселится земля; да ликуют острова многочисленные»\nПсалом 97:1 (96:1 в евр. нумерации)\n\n\n━━━━━━━━━━━━━━━\n\n\nℹ️ Русский перевод выполнен непосредственно с английского текста Уоттса (1719), буквальный, не песнопевческий. Атрибуция мелодии Генделю не подтверждается: форма «Antioch» — «Comfort» (1832/33), соединение с текстом — Мейсон (1836).\n#ХристианскиеГимны #ИсторияГимнов #JoyToTheWorld #Рождество\n\n",
+        "expected_entities": [
+          {
+            "type": "bold",
+            "offset": 0,
+            "length": 16,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 17,
+            "length": 16,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 39,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 88,
+            "length": 7,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 197,
+            "length": 16,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1236,
+            "length": 75,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1332,
+            "length": 33,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1366,
+            "length": 65,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1434,
+            "length": 4,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1439,
+            "length": 125,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1695,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1701,
+            "length": 138,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 1979,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 1986,
+            "length": 127,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2269,
+            "length": 5,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2275,
+            "length": 127,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2530,
+            "length": 41,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2575,
+            "length": 16,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2594,
+            "length": 23,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2807,
+            "length": 6,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2816,
+            "length": 9,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 2976,
+            "length": 14,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 2993,
+            "length": 20,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3199,
+            "length": 15,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3217,
+            "length": 20,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3415,
+            "length": 22,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3644,
+            "length": 57,
+            "url": null
+          },
+          {
+            "type": "italic",
+            "offset": 3644,
+            "length": 57,
+            "url": null
+          },
+          {
+            "type": "bold",
+            "offset": 3702,
+            "length": 35,
+            "url": null
+          }
+        ],
+        "rich_input_kind": "html",
+        "media": [
+          {
+            "media_id": "joy-01-watts-portrait",
+            "media_path": "content/telegram/hymnsforgod/corrections/assets/joy-to-the-world/01-watts-portrait.jpg",
+            "media_sha256": "sha256:c82907dc22060985aaa3b3ca5352963b126a3c56a37d55948b674db330b21331",
+            "media_byte_size": 13231,
+            "media_filename": "01-watts-portrait.jpg",
+            "media_mime_type": "image/jpeg"
+          }
+        ]
+      }
+    }
+  ]
+}
