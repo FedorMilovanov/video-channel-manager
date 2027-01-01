@@ -289,6 +289,7 @@ def main() -> int:
         )
         result = json.loads(_decision_json(decision))
         result["requires_writer"] = requires_writer
+        result["reconciliation_required"] = decision.reconciliation_required
         print(json.dumps(result, ensure_ascii=False))
         return 0
 
