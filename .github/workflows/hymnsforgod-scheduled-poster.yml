@@ -151,10 +151,21 @@ jobs:
             --release "$RELEASE_PATH" --ledger "$LEDGER_PATH" \
             --max-lag-minutes "$MAX_PUBLICATION_LAG_MINUTES")"
           echo "admission: $decision"
-          requires=false
-          case "$decision" in
-            *'"requires_writer": true'*) requires=true ;;
-          esac
+          # This lane has no automatic reconciliation or stale-skip operation.
+          # Report a hold here instead of contending with quotes and quizzes.
+          requires="$(python - "$decision" <<'PY'
+          import sys
+          from video_channel_manager.telegram_evidence import parse_evidence
+          result = parse_evidence(sys.argv[1])
+          if type(result.get("requires_writer")) is not bool or type(result.get("reconciliation_required")) is not bool:
+              raise SystemExit("invalid scheduled admission result")
+          if result["reconciliation_required"]:
+              raise SystemExit("HymnsForGod requires receipt reconciliation before any further dispatch")
+          if result.get("reason") == "publication_too_stale":
+              raise SystemExit("HymnsForGod strict-next slot expired; review the missed item without replay")
+          print(str(result["requires_writer"]).lower())
+          PY
+          )"
           echo "requires_writer=$requires" >> "$GITHUB_OUTPUT"
 
   scheduled-publish:

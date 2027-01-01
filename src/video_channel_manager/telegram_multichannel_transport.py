@@ -1063,25 +1063,30 @@ def send_message_once(
             http_client.close()
 
 
-def _rich_text_fragments(value: Any) -> list[str]:
+def _rich_text_fragments(value: Any, *, in_text: bool = False) -> list[str]:
+    """Only text segments are visible. Never include a URL, type or media identifier."""
+    if isinstance(value, str):
+        return [value] if in_text else []
     fragments: list[str] = []
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if key == "text" and isinstance(item, str):
-                fragments.append(item)
-            else:
-                fragments.extend(_rich_text_fragments(item))
-    elif isinstance(value, list):
+    if isinstance(value, list):
         for item in value:
-            fragments.extend(_rich_text_fragments(item))
+            fragments.extend(_rich_text_fragments(item, in_text=in_text))
+    elif isinstance(value, dict):
+        if in_text and "text" not in value:
+            raise ValueError("unrecognized inline segment")
+        for key, child in value.items():
+            fragments.extend(_rich_text_fragments(child, in_text=key in {"text", "caption", "credit"}))
+    elif in_text:
+        raise ValueError("invalid inline value")
     return fragments
 
 
 def _rich_visible_text(value: Any) -> str:
     """Visible text of a returned RichMessage, blocks joined as paragraphs."""
-    if isinstance(value, dict) and isinstance(value.get("blocks"), list):
-        return "\n\n".join("".join(_rich_text_fragments(block)) for block in value["blocks"])
-    return "".join(_rich_text_fragments(value))
+    blocks = value.get("blocks") if isinstance(value, dict) else None
+    if not isinstance(blocks, list) or not blocks or not all(isinstance(block, dict) for block in blocks):
+        raise ValueError("missing or malformed rich blocks")
+    return "\n\n".join("".join(_rich_text_fragments(block)) for block in blocks)
 
 
 def _normalize_visible_text(text: str) -> str:
@@ -1095,6 +1100,29 @@ def _normalize_visible_text(text: str) -> str:
     """
     kept = "".join(ch for ch in text if unicodedata.category(ch) != "So" and ch not in "\ufe0f\u200d\u200c\u00ad")
     return "".join(kept.split())
+
+
+def _verified_rich_message_id(message: dict[str, Any], target: GenericTargetProof, expected_text: str) -> int:
+    _verify_returned_chat(message, target)
+    message_id = _message_id(message)
+    # A returned ID is a reconciliation lead only. Do not construct a receipt
+    # until visible text matches. Never retain the post body or provider JSON.
+    evidence = f"unverified_message_id={message_id}"
+    try:
+        actual = _normalize_visible_text(_rich_visible_text(message.get("rich_message")))
+    except (ValueError, RecursionError) as exc:
+        raise TelegramApiError(
+            f"Telegram returned malformed rich_message ({evidence})", provider_effect="may_exist"
+        ) from exc
+    expected = _normalize_visible_text(expected_text)
+    if not expected or actual != expected:
+        raise TelegramApiError(
+            f"Telegram returned rich text that differs from the exact provider payload ({evidence}, "
+            f"expected_sha256={hashlib.sha256(expected.encode()).hexdigest()}, "
+            f"returned_sha256={hashlib.sha256(actual.encode()).hexdigest()})",
+            provider_effect="may_exist",
+        )
+    return message_id
 
 
 def send_rich_message_once(
@@ -1138,20 +1166,7 @@ def send_rich_message_once(
             method="sendRichMessage",
             provider_effect="may_exist",
         )
-        _verify_returned_chat(message, target)
-        returned_rich = message.get("rich_message")
-        if not isinstance(returned_rich, dict):
-            raise TelegramApiError(
-                "Telegram returned no rich_message for the rich payload",
-                provider_effect="may_exist",
-            )
-        returned_text = _rich_visible_text(returned_rich)
-        if _normalize_visible_text(returned_text) != _normalize_visible_text(payload.expected_plain_text):
-            raise TelegramApiError(
-                "Telegram returned rich text that differs from the exact provider payload",
-                provider_effect="may_exist",
-            )
-        message_id = _message_id(message)
+        message_id = _verified_rich_message_id(message, target, payload.expected_plain_text)
         return _receipt(
             profile,
             publication_id=payload.publication_id,
@@ -1255,20 +1270,7 @@ def send_rich_media_message_once(
             method="sendRichMessage",
             provider_effect="may_exist",
         )
-        _verify_returned_chat(message, target)
-        returned_rich = message.get("rich_message")
-        if not isinstance(returned_rich, dict):
-            raise TelegramApiError(
-                "Telegram returned no rich_message for the rich media payload",
-                provider_effect="may_exist",
-            )
-        returned_text = _rich_visible_text(returned_rich)
-        if _normalize_visible_text(returned_text) != _normalize_visible_text(payload.expected_plain_text):
-            raise TelegramApiError(
-                "Telegram returned rich text that differs from the exact provider payload",
-                provider_effect="may_exist",
-            )
-        message_id = _message_id(message)
+        message_id = _verified_rich_message_id(message, target, payload.expected_plain_text)
         return _receipt(
             profile,
             publication_id=payload.publication_id,
