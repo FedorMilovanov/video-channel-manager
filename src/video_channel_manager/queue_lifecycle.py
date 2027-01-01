@@ -45,6 +45,8 @@ class QueueDeclaration(BaseModel):
     executor: str | None = Field(default=None, max_length=200)
     state_ref: str | None = Field(default=None, max_length=160)
     ledger_path: str | None = Field(default=None, max_length=240)
+    activation_path: str | None = Field(default=None, max_length=240)
+    release_id: str | None = Field(default=None, max_length=160)
     lifecycle: Lifecycle
     terminal_disposition: str | None = Field(default=None, max_length=200)
     recovery: Recovery = "none"
@@ -169,6 +171,10 @@ def evaluate_queue(
     consistency = DRIFT_UNREADABLE
     if observed is None:
         consistency, reason = UNMONITORED, "no observation for this queue"
+    elif declaration.activation_path and source == "not_activated":
+        consistency, reason = "inventory_only", "no activation in the inspected trees"
+    elif declaration.activation_path and source == "activation_without_ledger":
+        consistency, reason = "inventory_only", "activation present, awaiting first ledger, receipts unknown"
     elif source != "complete":
         reason = "incomplete evidence; reconcile first"
     elif unknown or ambiguous:

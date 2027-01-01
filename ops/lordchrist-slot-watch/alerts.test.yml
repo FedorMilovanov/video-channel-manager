@@ -98,7 +98,7 @@ tests:
         exp_alerts:
           - exp_labels: {job: vcm-slot-watch, lane: quiz, severity: warning}
             exp_annotations:
-              summary: 'Quiz S04: незакрытых карточек — 2. Сверить recovery.items и решения владельца. Не повторять отправку.'
+              summary: 'В активной серии викторин осталось открытых карточек — 2. Сверить recovery.items и решения владельца. Не повторять отправку.'
       - eval_time: 2m
         alertname: VcmQuizRecoveryOpen
         exp_alerts: []

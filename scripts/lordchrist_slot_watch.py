@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 from scripts.lordchrist_quote_v6_native_readonly import build_attribution_spacing_v6_queue
 from video_channel_manager import telegram_state as quotes
 from video_channel_manager import telegram_multichannel_state as generic
+from video_channel_manager.lordchrist_quote_batch import QuoteBatchLedger
+from video_channel_manager.lordchrist_queue_snapshot import DIRECTORY, quote_snapshots
 from video_channel_manager.lordchrist_quiz import (
     QUIZ_LAG_MINUTES,
     QUIZ_V2_DIGEST,
@@ -120,8 +122,14 @@ def _active_quiz_series_id() -> str | None:
     if not (info.st_mode & 0o100000) or (info.st_mode & 0o170000) == 0o120000:
         raise ValueError("active-series.json must be a regular file")
     doc = parse_evidence(activation_path.read_text(encoding="utf-8"))
+    return _series_from_pointer(doc)
+
+
+def _series_from_pointer(doc: dict) -> str:
     if (
         not isinstance(doc, dict)
+        or type(doc.get("schema_version")) is not int
+        or not isinstance(doc.get("release_digest"), str)
         or doc.get("schema_name") != "video-channel-manager.lordchrist-quiz-activation"
         or doc.get("schema_version") != 1
         or doc.get("automatic_execution") is not True
@@ -134,6 +142,8 @@ def _active_quiz_series_id() -> str | None:
 
 
 def _quiz_slot(raw: dict, now: datetime, *, active_series: str | None = None) -> dict:
+    if type(raw["schema_version"]) is not int:
+        raise ValueError("invalid schema")
     ledger = generic.GenericPublicationLedger.model_validate(raw)
     directory = ROOT / "content/telegram/lordchrist"
     if active_series is not None:
@@ -174,7 +184,7 @@ def _quiz_window(release: GenericReleaseQueue, ledger: generic.GenericPublicatio
     return {"publication_id": item.publication_id, "start": start, "end": end}
 
 
-def _quote_stock(ledger: TelegramLedger) -> dict:
+def _quote_stock(ledger: TelegramLedger | QuoteBatchLedger) -> dict:
     """Count untouched cards, not days or authorizations. Check beyond the strict head."""
     remaining = 0
     for entry in ledger.entries.values():
@@ -220,29 +230,124 @@ def _batch_activation_present() -> bool:
     return True
 
 
+def _state_files(sha: str) -> set[Path]:
+    tree = parse_evidence(_get(f"git/trees/{sha}?recursive=1"))
+    if not isinstance(tree, dict) or tree.get("truncated") is not False or not isinstance(tree.get("tree"), list):
+        raise ValueError("incomplete protected tree")
+    files = set()
+    for entry in tree["tree"]:
+        path = Path(entry["path"])
+        if entry["type"] == "tree" or DIRECTORY not in path.parents:
+            continue
+        if entry["type"] != "blob" or entry.get("mode") != "100644" or path in files:
+            raise ValueError("invalid protected file")
+        files.add(path)
+    return files
+
+
+def _batch_slot(sha: str, now: datetime) -> dict:
+    # Validate the local marker before accessing any state. A malformed
+    # activation must never send the observer back to a drained V6.
+    from video_channel_manager.lordchrist_quote_batch import QuoteBatchActivation
+
+    path = ROOT / DIRECTORY / "quote-batch-activation.json"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("invalid batch activation")
+    QuoteBatchActivation.model_validate(parse_evidence(path.read_text(encoding="utf-8")))
+    snapshots = quote_snapshots(ROOT, _state_files(sha), lambda p: _get(f"contents/{p.as_posix()}?ref={sha}").encode())
+    for snapshot in snapshots:
+        if snapshot.ledger and any(
+            row.published_at_utc and row.published_at_utc > now for row in snapshot.ledger.entries.values()
+        ):
+            raise ValueError("future receipt")
+    active = snapshots[-1]
+    result = {"release_id": active.queue.release_id, "activation_source": active.activation_source}
+    windows = active.windows()
+    if active.ledger is None:
+        # The writer can initialize a protected ledger at the first due slot.
+        # The signed calendar is useful before then, but supplies no receipts.
+        result.update(
+            reason="activation_without_ledger",
+            stock={"status": "unknown"},
+            planned_count=len(active.queue.posts),
+        )
+    else:
+        result["stock"] = _quote_stock(active.ledger)
+    for index, post in enumerate(active.queue.posts):
+        pid = post.publication_id
+        if active.ledger is not None:
+            entry = active.ledger.entries[pid]
+            if entry.state in {"published", "skipped"}:
+                continue
+            if entry.state != "pending" or result["stock"]["status"] == "unknown":
+                return dict(result, status="blocked", publication_id=pid)
+        start, end = windows[pid]
+        if now >= end and index + 1 < len(active.queue.posts):
+            # A missed strict head can also hold the next planned card.
+            successor = active.queue.posts[index + 1].publication_id
+            opens, deadline = windows[successor]
+            result["next_planned"] = {
+                "publication_id": successor,
+                "opens": opens.astimezone(MOSCOW).isoformat(),
+                "deadline": deadline.astimezone(MOSCOW).isoformat(),
+            }
+        return dict(result, publication_id=pid, start=start, end=end)
+    return dict(result, status="complete")
+
+
+def _quiz_snapshot(sha: str, series: str, now: datetime) -> dict:
+    def read(sid: str) -> dict:
+        return parse_evidence(_get(f"contents/{DIRECTORY.as_posix()}/quiz/{sid}-ledger.json?ref={sha}"))
+
+    doc = read(series)
+    main = parse_evidence((ROOT / DIRECTORY / "quiz/active-series.json").read_text(encoding="utf-8"))
+    if _series_from_pointer(main) != series or main["release_digest"] != doc["release_digest"]:
+        raise ValueError("main quiz activation digest mismatch")
+    slot = _quiz_slot(doc, now, active_series=series)
+    if not all(row["state"] in {"published", "skipped"} for row in doc["entries"].values()):
+        return slot
+    # The writer advances the state pointer only once its predecessor is terminal.
+    pointer = DIRECTORY / "quiz/active-series.json"
+    if pointer not in _state_files(sha):
+        return slot
+    activation = parse_evidence(_get(f"contents/{pointer.as_posix()}?ref={sha}"))
+    target = _series_from_pointer(activation)
+    first, last = int(series[-2:]), int(target[-2:])
+    if last < first:
+        raise ValueError("protected quiz pointer moved backwards")
+    for number in range(first + 1, last + 1):
+        sid = f"lordchrist-quiz-series-{number:02}"
+        doc = read(sid)
+        slot = _quiz_slot(doc, now, active_series=sid)
+        if number < last and not all(row["state"] in {"published", "skipped"} for row in doc["entries"].values()):
+            raise ValueError("nonterminal quiz predecessor")
+    if activation["release_digest"] != doc["release_digest"]:
+        raise ValueError("protected quiz activation digest mismatch")
+    return dict(slot, release_id=doc["release_id"])
+
+
 def observe(lane: str, sha: str, now: datetime) -> dict:
-    # This observer understands the legacy V6 ledger only. A selected successor
-    # supersedes it; never report its terminal predecessor as the live queue.
-    if lane == "quote" and _batch_activation_present():
-        return {"status": "unknown", "reason": "active quote batch is not supported by this observer"}
     active_series = _active_quiz_series_id() if lane == "quiz" else None
-    if lane == "quote":
-        filename = "quote-v6-publication-ledger.json"
+    if lane == "quote" and _batch_activation_present():
+        try:
+            slot = _batch_slot(sha, now)
+        except READ_ERRORS:
+            return {"status": "unknown", "reason": "invalid or incomplete quote batch evidence"}
     elif active_series is not None:
-        filename = f"quiz/{active_series}-ledger.json"
+        slot = _quiz_snapshot(sha, active_series, now)
     else:
-        filename = f"{QUIZ}-ledger.json"
-    raw = _get(f"contents/content/telegram/lordchrist/{filename}?ref={sha}")
-    doc = parse_evidence(raw)
-    if type(doc["schema_version"]) is not int:
-        raise ValueError("invalid schema")
-    if lane == "quiz":
-        slot = _quiz_slot(doc, now, active_series=active_series)
-    else:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "snapshot.json"
-            path.write_bytes(raw.encode("utf-8"))
-            slot = _quote_slot(path, now)
+        filename = "quote-v6-publication-ledger.json" if lane == "quote" else f"{QUIZ}-ledger.json"
+        raw = _get(f"contents/content/telegram/lordchrist/{filename}?ref={sha}")
+        doc = parse_evidence(raw)
+        if type(doc["schema_version"]) is not int:
+            raise ValueError("invalid schema")
+        if lane == "quiz":
+            slot = _quiz_slot(doc, now)
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "snapshot.json"
+                path.write_bytes(raw.encode("utf-8"))
+                slot = _quote_slot(path, now)
     if "status" in slot:
         return slot
     start, end = slot["start"], slot["end"]
@@ -251,11 +356,21 @@ def observe(lane: str, sha: str, now: datetime) -> dict:
         "opens": start.astimezone(MOSCOW).isoformat(),
         "deadline": end.astimezone(MOSCOW).isoformat(),
     }
+    for key in ("release_id", "activation_source", "next_planned", "planned_count", "reason"):
+        if key in slot:
+            result[key] = slot[key]
     if lane == "quote":
         result["stock"] = slot["stock"]
     else:
         result["recovery"] = slot["recovery"]
-    result.update(_window_signal(lane, start, end, now))
+    if slot.get("reason") == "activation_without_ledger":
+        # Report run coverage for the reviewed first window, including the
+        # last-hour alarm. Never count the row as pending, expired or published.
+        result.update(status="unknown", window_closed=now >= end)
+        if now >= start + GRACE:
+            result.update(_run_coverage(lane, start, end, now))
+    else:
+        result.update(_window_signal(lane, start, end, now))
     return result
 
 
@@ -263,7 +378,13 @@ def _window_signal(lane: str, start: datetime, end: datetime, now: datetime) -> 
     """Only for a bound pending slot. A scheduled run is never a receipt."""
     if now < start + GRACE:
         return {"status": "not_due" if now < start else "grace"}
-    result: dict = {"status": "expired_pending" if now >= end else "pending_without_receipt"}
+    return dict(
+        _run_coverage(lane, start, end, now), status="expired_pending" if now >= end else "pending_without_receipt"
+    )
+
+
+def _run_coverage(lane: str, start: datetime, end: datetime, now: datetime) -> dict:
+    result: dict = {}
     try:
         runs = _created_runs(lane, start, end, now)
     except READ_ERRORS:
